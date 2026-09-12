@@ -254,6 +254,13 @@ class LauncherConfig {
   List<MenuEntry> get allEntries =>
       [for (final s in sections) ...s.entries];
 
+  /// Returns a copy with the Guide binding updated (used after learning-mode
+  /// re-assignment persists, §7), keeping every other field.
+  LauncherConfig withGuideBinding(String encoded) => LauncherConfig(
+        settings: settings.copyWith(guideBinding: encoded),
+        sections: sections,
+      );
+
   /// Looks up an entry by its stable id.
   MenuEntry? entryById(String id) {
     for (final s in sections) {

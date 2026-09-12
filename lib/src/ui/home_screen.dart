@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 
 import '../config/config_model.dart';
 import 'dock.dart';
-import 'focus_controller.dart';
+import 'focus_state.dart';
 import 'layout.dart';
 import 'page_indicator.dart';
 import 'status_bar.dart';
@@ -31,7 +31,7 @@ class HomeScreen extends StatelessWidget {
 
   final Settings settings;
   final LauncherTheme theme;
-  final FocusController focus;
+  final FocusState focus;
   final String assetsRoot;
   final bool online;
   final bool wired;
@@ -54,9 +54,8 @@ class HomeScreen extends StatelessWidget {
             _background(),
             Padding(
               padding: EdgeInsets.all(metrics.safeInset),
-              child: AnimatedBuilder(
-                animation: focus,
-                builder: (context, _) {
+              child: Builder(
+                builder: (context) {
                   final section = focus.currentSection;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

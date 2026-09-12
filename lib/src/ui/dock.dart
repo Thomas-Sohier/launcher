@@ -6,7 +6,7 @@
 
 import 'package:flutter/material.dart';
 
-import 'focus_controller.dart';
+import 'focus_state.dart';
 import 'layout.dart';
 import 'theme.dart';
 

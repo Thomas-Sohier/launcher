@@ -6,8 +6,10 @@
 // screen. Fully controller-navigable.
 //
 // The only actionable setting in V1 is re-learning the Guide binding (§7); the
-// rest are shown read-only (they live in config.toml). Navigation/live state is
-// held in [SettingsController]; the shell drives it from input events.
+// rest are shown read-only (they live in config.toml). This widget is pure and
+// prop-driven: navigation lives in an immutable [SettingsNavState] (mutated by
+// SettingsNavNotifier), and live values arrive in a [SettingsView]. A Consumer
+// container watches those providers and rebuilds the page.
 
 import 'package:flutter/material.dart';
 
@@ -18,8 +20,16 @@ import 'theme.dart';
 /// Actions a settings row can trigger when confirmed with A.
 enum SettingsRowAction { reassignGuide }
 
-/// Resolves a row's live value string from navigation + config state.
-typedef RowValue = String Function(SettingsController c, Settings s);
+/// Live values shown in settings rows, resolved from providers (Guide binding,
+/// connected gamepad count) rather than baked into the navigation state.
+class SettingsView {
+  const SettingsView({required this.guideBinding, required this.gamepadCount});
+  final Binding guideBinding;
+  final int gamepadCount;
+}
+
+/// Resolves a row's live value string from the live view + config state.
+typedef RowValue = String Function(SettingsView v, Settings s);
 
 /// One right-pane row: a label, an optional live value, an optional action.
 class RowDef {
@@ -47,176 +57,106 @@ String _hex(Color c) {
 final List<CatDef> kSettingsSchema = [
   CatDef('Controllers', Icons.sports_esports, [
     RowDef('Change Guide button',
-        value: (c, s) => c.guideBinding.describe(),
+        value: (v, s) => v.guideBinding.describe(),
         action: SettingsRowAction.reassignGuide),
-    RowDef('Detected controllers', value: (c, s) => '${c.gamepadCount}'),
+    RowDef('Detected controllers', value: (v, s) => '${v.gamepadCount}'),
   ]),
   CatDef('Appearance', Icons.palette_outlined, [
-    RowDef('User name', value: (c, s) => s.userName),
-    RowDef('Accent colour', value: (c, s) => _hex(s.accent)),
-    RowDef('Tile aspect ratio', value: (c, s) => s.tileAspectRatio.toString()),
+    RowDef('User name', value: (v, s) => s.userName),
+    RowDef('Accent colour', value: (v, s) => _hex(s.accent)),
+    RowDef('Tile aspect ratio', value: (v, s) => s.tileAspectRatio.toString()),
   ]),
   CatDef('System', Icons.tune, [
-    RowDef('Launcher app id', value: (c, s) => s.launcherAppId),
-    RowDef('App workspace', value: (c, s) => '${s.appWorkspace}'),
-    RowDef('Launch timeout', value: (c, s) => '${s.launchTimeout.inSeconds}s'),
-    RowDef('Close timeout', value: (c, s) => '${s.closeTimeout.inSeconds}s'),
+    RowDef('Launcher app id', value: (v, s) => s.launcherAppId),
+    RowDef('App workspace', value: (v, s) => '${s.appWorkspace}'),
+    RowDef('Launch timeout', value: (v, s) => '${s.launchTimeout.inSeconds}s'),
+    RowDef('Close timeout', value: (v, s) => '${s.closeTimeout.inSeconds}s'),
   ]),
   CatDef('About', Icons.info_outline, [
-    RowDef('Guide binding', value: (c, s) => c.guideBinding.describe()),
-    RowDef('Version', value: (c, s) => '0.1.0'),
+    RowDef('Guide binding', value: (v, s) => v.guideBinding.describe()),
+    RowDef('Version', value: (v, s) => '0.1.0'),
   ]),
 ];
 
-/// Holds settings-screen navigation and live view state. Mutated by the shell
-/// from controller input; the page rebuilds via [AnimatedBuilder].
-class SettingsController extends ChangeNotifier {
-  SettingsController({required this.guideBinding});
+/// Immutable settings-screen navigation state. Mutated by SettingsNavNotifier
+/// from controller input; the page rebuilds via its Consumer container.
+class SettingsNavState {
+  const SettingsNavState({
+    this.categoryIndex = 0,
+    this.rowIndex = 0,
+    this.onContent = false,
+    this.learning = false,
+  });
 
-  int categoryIndex = 0;
-  int rowIndex = 0;
+  final int categoryIndex;
+  final int rowIndex;
 
   /// True when focus is in the right-hand rows pane, false in the sidebar.
-  bool onContent = false;
+  final bool onContent;
 
   /// True while waiting for the user to press the gesture to assign (§7).
-  bool learning = false;
-
-  /// Live values shown in rows.
-  Binding guideBinding;
-  int gamepadCount = 0;
+  final bool learning;
 
   CatDef get category => kSettingsSchema[categoryIndex];
   RowDef get row => category.rows[rowIndex];
 
-  void enter() {
-    categoryIndex = 0;
-    rowIndex = 0;
-    onContent = false;
-    learning = false;
-    notifyListeners();
-  }
-
-  void up() {
-    if (learning) return;
-    if (onContent) {
-      if (rowIndex > 0) {
-        rowIndex--;
-        notifyListeners();
-      }
-    } else if (categoryIndex > 0) {
-      categoryIndex--;
-      rowIndex = 0;
-      notifyListeners();
-    }
-  }
-
-  void down() {
-    if (learning) return;
-    if (onContent) {
-      if (rowIndex < category.rows.length - 1) {
-        rowIndex++;
-        notifyListeners();
-      }
-    } else if (categoryIndex < kSettingsSchema.length - 1) {
-      categoryIndex++;
-      rowIndex = 0;
-      notifyListeners();
-    }
-  }
-
-  /// Right (or A on a category) moves focus into the rows pane.
-  void intoContent() {
-    if (learning || onContent) return;
-    onContent = true;
-    rowIndex = 0;
-    notifyListeners();
-  }
-
-  /// Left (or B in the rows pane) moves focus back to the sidebar.
-  void backToSidebar() {
-    if (learning || !onContent) return;
-    onContent = false;
-    notifyListeners();
-  }
-
-  void nextCategory() {
-    if (learning) return;
-    categoryIndex = (categoryIndex + 1) % kSettingsSchema.length;
-    rowIndex = 0;
-    notifyListeners();
-  }
-
-  void previousCategory() {
-    if (learning) return;
-    categoryIndex =
-        (categoryIndex - 1 + kSettingsSchema.length) % kSettingsSchema.length;
-    rowIndex = 0;
-    notifyListeners();
-  }
-
-  void setLearning(bool v) {
-    learning = v;
-    notifyListeners();
-  }
-
-  void setGuide(Binding b) {
-    guideBinding = b;
-    notifyListeners();
-  }
-
-  void setGamepadCount(int n) {
-    if (n == gamepadCount) return;
-    gamepadCount = n;
-    notifyListeners();
+  SettingsNavState copyWith({
+    int? categoryIndex,
+    int? rowIndex,
+    bool? onContent,
+    bool? learning,
+  }) {
+    return SettingsNavState(
+      categoryIndex: categoryIndex ?? this.categoryIndex,
+      rowIndex: rowIndex ?? this.rowIndex,
+      onContent: onContent ?? this.onContent,
+      learning: learning ?? this.learning,
+    );
   }
 }
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
-    required this.controller,
+    required this.nav,
+    required this.view,
     required this.settings,
     required this.theme,
   });
 
-  final SettingsController controller;
+  final SettingsNavState nav;
+  final SettingsView view;
   final Settings settings;
   final LauncherTheme theme;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [theme.backgroundTop, theme.backgroundBottom],
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [theme.backgroundTop, theme.backgroundBottom],
+        ),
+      ),
+      child: SafeArea(
+        child: Column(
+          children: [
+            _header(),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(width: 340, child: _sidebar()),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: _content()),
+                ],
+              ),
             ),
-          ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                _header(),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(width: 340, child: _sidebar()),
-                      const VerticalDivider(width: 1),
-                      Expanded(child: _content()),
-                    ],
-                  ),
-                ),
-                _hintBar(),
-              ],
-            ),
-          ),
-        );
-      },
+            _hintBar(),
+          ],
+        ),
+      ),
     );
   }
 
@@ -244,11 +184,11 @@ class SettingsPage extends StatelessWidget {
       itemCount: kSettingsSchema.length,
       itemBuilder: (context, i) {
         final cat = kSettingsSchema[i];
-        final isCurrent = i == controller.categoryIndex;
+        final isCurrent = i == nav.categoryIndex;
         // In the sidebar the current row is strongly highlighted; once focus
         // moves into content it stays marked but dimmer (Switch behaviour).
-        final strong = isCurrent && !controller.onContent;
-        final marked = isCurrent && controller.onContent;
+        final strong = isCurrent && !nav.onContent;
+        final marked = isCurrent && nav.onContent;
         return Container(
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -280,7 +220,7 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _content() {
-    final cat = controller.category;
+    final cat = nav.category;
     return Stack(
       children: [
         ListView(
@@ -299,15 +239,14 @@ class SettingsPage extends StatelessWidget {
             for (var i = 0; i < cat.rows.length; i++) _row(cat.rows[i], i),
           ],
         ),
-        if (controller.learning)
-          Positioned.fill(child: _learningOverlay()),
+        if (nav.learning) Positioned.fill(child: _learningOverlay()),
       ],
     );
   }
 
   Widget _row(RowDef def, int i) {
-    final selected = controller.onContent && i == controller.rowIndex;
-    final value = def.value?.call(controller, settings) ?? '';
+    final selected = nav.onContent && i == nav.rowIndex;
+    final value = def.value?.call(view, settings) ?? '';
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
@@ -393,9 +332,9 @@ class SettingsPage extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          _hint('A', controller.onContent ? 'Select' : 'Enter'),
+          _hint('A', nav.onContent ? 'Select' : 'Enter'),
           const SizedBox(width: 28),
-          _hint('B', controller.onContent ? 'Back' : 'Home'),
+          _hint('B', nav.onContent ? 'Back' : 'Home'),
         ],
       ),
     );

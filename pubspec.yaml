@@ -19,6 +19,8 @@ dependencies:
   # TOML config parsing (§10).
   toml: ^0.16.0
   go_router: ^18.0.1
+  # State management + dependency injection (services as providers).
+  flutter_riverpod: ^3.0.0
 
 dev_dependencies:
   flutter_test:

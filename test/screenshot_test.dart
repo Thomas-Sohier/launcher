@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/input/binding.dart';
-import 'package:switch_launcher/src/ui/focus_controller.dart';
+import 'package:switch_launcher/src/ui/focus_state.dart';
 import 'package:switch_launcher/src/ui/home_screen.dart';
 import 'package:switch_launcher/src/ui/overlay_menu.dart';
 import 'package:switch_launcher/src/ui/settings_page.dart';
@@ -204,34 +204,33 @@ void main() {
   }
 
   Widget home() {
-    final focus = FocusController(config.sections)..tileIndex = 1;
     return HomeScreen(
       settings: config.settings,
       theme: theme,
-      focus: focus,
+      focus: FocusState(sections: config.sections, tileIndex: 1),
       assetsRoot: '/nonexistent', // force placeholder art
     );
   }
 
   Widget homeDockFocused() {
-    final focus = FocusController(config.sections)
-      ..region = FocusRegion.dock
-      ..dockIndex = 5;
     return HomeScreen(
       settings: config.settings,
       theme: theme,
-      focus: focus,
+      focus: FocusState(
+        sections: config.sections,
+        region: FocusRegion.dock,
+        dockIndex: 5,
+      ),
       assetsRoot: '/nonexistent',
     );
   }
 
   Widget overlay() {
-    final focus = FocusController(config.sections)..tileIndex = 1;
     return Stack(children: [
       HomeScreen(
         settings: config.settings,
         theme: theme,
-        focus: focus,
+        focus: FocusState(sections: config.sections, tileIndex: 1),
         assetsRoot: '/nonexistent',
       ),
       const Positioned.fill(
@@ -241,13 +240,9 @@ void main() {
   }
 
   Widget settings({bool onContent = false, bool learning = false}) {
-    final ctrl = SettingsController(guideBinding: Binding.guideButton())
-      ..gamepadCount = 1
-      ..onContent = onContent
-      ..learning = learning;
-    if (onContent) ctrl.rowIndex = 0;
     return SettingsPage(
-      controller: ctrl,
+      nav: SettingsNavState(onContent: onContent, learning: learning),
+      view: SettingsView(guideBinding: Binding.guideButton(), gamepadCount: 1),
       settings: config.settings,
       theme: theme,
     );
