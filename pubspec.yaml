@@ -1,0 +1,32 @@
+name: switch_launcher
+description: >-
+  A controller-first application launcher for Linux/Sway that replicates the
+  Nintendo Switch home screen, with a resident "Guide" overlay that pauses the
+  running app (SIGSTOP) and brings the menu back to the foreground.
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  # Color.withValues() requires Flutter 3.27 / Dart 3.6.
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Foreign-function interface helpers (Utf8, malloc) for the evdev/libc layer.
+  ffi: ^2.1.0
+  # TOML config parsing (§10).
+  toml: ^0.16.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  # Bundled default assets (placeholders live under assets/). User art is
+  # resolved relative to ~/.config/switch-launcher/ at runtime, not bundled.
+  assets:
+    - assets/icons/

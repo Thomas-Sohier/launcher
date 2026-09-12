@@ -1,0 +1,280 @@
+# 🎮 switch_launcher
+
+> Un **launcher d'applications** maison en Flutter pour Linux/Sway, réplica de
+> l'écran d'accueil de la Nintendo Switch, piloté à la manette — avec un
+> **overlay « bouton Guide »** qui met l'appli en cours **en pause**
+> (`SIGSTOP`) et ramène le menu au premier plan, façon console.
+
+Cible : PC x86-64, Debian 12 (Bookworm), sortie HDMI, session kiosk `kiosk`,
+manette Xbox One (Bluetooth) + clavier. Ce n'est **pas** un frontend
+d'émulation ni un media center : c'est un **hub d'applis génériques**.
+
+📄 La spécification complète vit dans [`docs/SPEC.md`](docs/SPEC.md).
+
+---
+
+## ✨ Fonctionnalités
+
+- **UI réplica Switch** : fond noir OLED, rangée horizontale de grandes tuiles
+  carrées, sélection centrale mise en avant, dock d'icônes rondes, barre de
+  statut (avatar, réseau, horloge — pas de batterie).
+- **100 % responsive** : aucune dimension en dur. Le même layout tient du petit
+  moniteur à la TV 4K (16:9 / 16:10 / ultrawide), avec marge d'overscan TV.
+- **Navigation manette-first** : tout est atteignable sans souris ni clavier.
+- **Overlay « en jeu »** : le bouton Guide gèle l'appli et affiche
+  *Reprendre / Quitter / Paramètres*, puis reprend **exactement** où on en
+  était.
+- **Cycle de vie robuste** : machine à états, groupes de processus, association
+  fenêtre↔PID via l'IPC Sway, timeouts de lancement/fermeture, récupération
+  après crash du launcher (aucune appli ne reste gelée).
+- **Input evdev indépendant du focus** : le Guide est capté même quand une
+  appli plein écran a le focus (lecture passive, pas d'`EVIOCGRAB`).
+- **Profils d'appli** : `pausable` (SIGSTOP/SIGCONT), `realtime` (Moonlight —
+  jamais suspendu), `background`.
+- **Config TOML** simple et éditable à la main, avec **mode apprentissage** du
+  binding Guide.
+
+---
+
+## 🧱 Architecture (du plus bas au plus haut niveau)
+
+Le projet est construit **en couches**, chacune ne dépendant que de la couche
+inférieure. C'est l'ordre dans lequel il a été implémenté.
+
+```mermaid
+flowchart TD
+    UI["<b>Couche 5 — UI</b><br/>home_screen · tile_row · dock · status_bar · overlay_menu<br/>theme · layout (responsive) · focus_controller"]
+    CTRL["<b>Couche 4 — Cycle de vie</b><br/>AppController (FSM, orchestration)<br/>ProcessLauncher · AppInstance · lifecycle_state"]
+    SWAY["<b>Couche 2 — Sway IPC</b><br/>SwayCommandClient · SwayEventClient · SwayTree"]
+    CFG["<b>Couche 3 — Config</b><br/>LauncherConfig · Settings · MenuEntry · ConfigLoader (TOML)"]
+    INPUT["<b>Couche 1 — Input evdev</b><br/>InputService · input_isolate · binding · gamepad · evdev_ffi"]
+    FFI["<b>Couche 0 — POSIX/FFI</b><br/>PosixSignals (kill/killpg de groupe)"]
+
+    UI --> CTRL
+    CTRL --> SWAY
+    CTRL --> CFG
+    CTRL --> INPUT
+    CTRL --> FFI
+    INPUT --> FFI
+    UI --> INPUT
+    UI --> CFG
+
+    style FFI fill:#0b3d4d,color:#fff
+    style INPUT fill:#0b3d4d,color:#fff
+    style SWAY fill:#12303a,color:#fff
+    style CFG fill:#12303a,color:#fff
+    style CTRL fill:#1a2a33,color:#fff
+    style UI fill:#22323a,color:#fff
+```
+
+### Détail des couches et fichiers
+
+| Couche | Rôle | Fichiers clés |
+|---|---|---|
+| **0 — POSIX/FFI** | Signaux de **groupe de processus** (`kill(-pgid, …)`) via `dart:ffi`, indispensables au pause/resume/close. | `lib/src/ffi/posix_signals.dart` |
+| **1 — Input evdev** | Lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`), sur une **isolate dédiée** ; détection du binding Guide (bouton/combo/appui long), mode apprentissage, découpe des events en navigation normalisée. | `input/evdev_ffi.dart`, `gamepad.dart`, `binding.dart`, `input_isolate.dart`, `input_service.dart` |
+| **2 — Sway IPC** | Client du protocole i3/sway (socket Unix) : `run_command`, `get_tree`, abonnement aux événements `window` ; recherche de la fenêtre par PID. | `lib/src/sway/sway_ipc.dart` |
+| **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
+| **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
+| **5 — UI** | Réplica Switch responsive, navigation, overlay pause. | `lib/src/ui/*` |
+| **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, route les entrées, bascule menu/overlay. | `lib/main.dart` |
+
+### La séquence « bouton Guide » (le cœur du projet)
+
+1. L'isolate evdev capte le binding **même si une appli est au premier plan**.
+2. `AppController` vérifie le profil de l'appli active :
+   - **`pausable`** → `SIGSTOP` sur le **groupe** de processus (CPU ≈ 0, état
+     conservé), `swaymsg workspace 1`, affichage de l'overlay.
+   - **`realtime`/`background`** → **pas** de `SIGSTOP` ; on applique l'action
+     configurée (retour menu, déconnexion propre, fermeture).
+3. Sur *Reprendre* → `SIGCONT` + retour sur le workspace de l'appli + focus.
+
+---
+
+## 🚀 Build & installation
+
+> ⚠️ Le SDK Flutter et un compilateur C ne sont **pas** requis pour lire le
+> code, mais le sont pour **compiler** (à faire sur la machine cible ou une
+> machine de build Debian 12).
+
+### 1. Prérequis (Debian 12)
+
+```bash
+sudo apt install sway swayidle xwayland dbus foot git clang cmake ninja-build \
+                 pkg-config libgtk-3-dev
+# Flutter : https://docs.flutter.dev/get-started/install/linux
+```
+
+### 2. Générer le dossier plateforme Linux + patch app_id
+
+Le dossier `linux/` (runner GTK) est généré par Flutter, pas versionné :
+
+```bash
+flutter create --platforms=linux .
+```
+
+Puis appliquer le petit patch **`app_id = fl_launcher`** décrit dans
+[`docs/linux-runner-patch.md`](docs/linux-runner-patch.md) (indispensable pour
+que Sway place la fenêtre du launcher).
+
+### 3. Compiler & déployer
+
+```bash
+# Tout d'un coup (build + binaire + fichiers système + fichiers user) :
+./deploy/install.sh all
+
+# …ou étape par étape :
+./deploy/install.sh build     # flutter build linux --release
+sudo ./deploy/install.sh binary   # -> /opt/switch_launcher/
+sudo ./deploy/install.sh system   # autologin, xpadneo, règle udev
+./deploy/install.sh user      # config Sway, service systemd, config.toml
+```
+
+### 4. Manette (Xbox One, Bluetooth) — driver `xpadneo`
+
+```bash
+sudo apt install dkms
+git clone https://github.com/atar-axis/xpadneo && cd xpadneo && sudo ./install.sh
+# xpad est blacklisté par deploy/modprobe/xpadneo.conf
+```
+
+Pour l'adaptateur officiel 2.4 GHz (Moonlight / multi-manettes) : utiliser
+`xone` à la place — voir §7 de la spec.
+
+### 5. Activer la session kiosk
+
+```bash
+# En tant que kiosk :
+systemctl --user enable switch-launcher.service
+# Ajouter deploy/getty/bash_profile.snippet à ~/.bash_profile (lance Sway sur tty1)
+sudo systemctl daemon-reload   # pour l'autologin getty
+```
+
+Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran.
+
+---
+
+## 🎛️ Utilisation & contrôles
+
+| Entrée | Action |
+|---|---|
+| **←/→** (D-pad / stick) | Déplacer la sélection dans la rangée |
+| **↓ / ↑** | Descendre au dock / remonter aux tuiles |
+| **A** | Lancer l'appli / activer le bouton du dock |
+| **B** | Retour (dans l'overlay : reprise rapide) |
+| **X / Y** | Actions contextuelles (favori/infos — réservé) |
+| **L/R** ou **+/−** | Changer de section |
+| **Guide** (configurable) | Overlay pause / retour menu |
+
+Le binding Guide est **configurable et appris** depuis l'app (mode
+apprentissage : « appuyez sur le bouton à assigner »). Pour Moonlight, préférer
+un **combo** (ex. View+Menu) ou un **appui long**, moins susceptible d'être
+transféré à l'hôte distant.
+
+---
+
+## ⚙️ Configuration
+
+Fichier : `~/.config/switch-launcher/config.toml` (créé au premier lancement).
+Exemple complet et commenté : [`config/config.example.toml`](config/config.example.toml).
+
+```toml
+[settings]
+accent        = "#00E5FF"           # couleur de focus (cyan par défaut)
+guide_binding = "GAMEPAD_BTN_MODE"  # ou "combo:0x13a+0x13b", "long:0x13c@600"
+app_workspace = 2
+
+[[menu]]
+name = "Media"
+[[menu.entry]]
+id           = "retroarch"
+title        = "RetroArch"
+icon         = "icons/retroarch.png"   # relatif au dossier de config
+exec         = "retroarch"
+profile      = "pausable"              # pausable | realtime | background
+guide_action = "pause_menu"            # pause_menu | background | disconnect | close
+```
+
+- `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
+  runtime, jamais persistés.
+- Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
+
+---
+
+## 🧪 Tests
+
+Logique pure testée sans matériel ni Sway :
+
+```bash
+flutter test
+```
+
+Couverture : parsing/round-trip des **bindings** + détecteur + apprentissage,
+**FSM** du cycle de vie, parsing **config** TOML, recherche dans l'**arbre
+Sway**, **métriques responsive**.
+
+---
+
+## 🩺 Dépannage (SSH)
+
+La machine est administrée en SSH (aucune interaction physique en régime
+normal). Cibler le socket IPC de la session kiosk :
+
+```bash
+export SWAYSOCK=$(ls /run/user/$(id -u kiosk)/sway-ipc.*.sock | head -1)
+swaymsg reload         # recharge la config Sway
+swaymsg exit           # relance la session (getty relogue)
+swaymsg -t get_tree    # inspecter fenêtres/workspaces (debug placement)
+journalctl --user -u switch-launcher -f   # logs du launcher
+```
+
+| Symptôme | Piste |
+|---|---|
+| Launcher pas sur workspace 1 | `app_id` réel ≠ `fl_launcher` → vérifier le patch runner + `assign` |
+| Guide non détecté | permissions `/dev/input/event*` (groupe `input` en dev, règle udev en prod) ; binding appris ? |
+| Appli lancée sans fenêtre | timeout de démarrage → état `failed`, groupe nettoyé ; voir logs |
+| Appli gelée après crash launcher | récupérée au redémarrage (`recoverOrphans` → `SIGCONT`) |
+
+---
+
+## 🗺️ État & roadmap
+
+Implémenté (structure complète, couches M0→M6) :
+
+- ✅ Couches 0→5 + shell câblé, config TOML, IPC Sway, FSM cycle de vie,
+  input evdev/FFI, UI réplica responsive, overlay pause, fichiers de déploiement
+  (Sway, systemd, udev, xpadneo), tests unitaires de la logique.
+
+À valider **sur cible** (matériel requis) :
+
+- 🔬 Corrélation PID↔fenêtre Sway avec RetroArch + Moonlight (Wayland/XWayland).
+- 🔬 Sortie propre pendant Moonlight (combo/appui long vs combo natif).
+- 🔧 Découverte input par `ioctl(EVIOCGBIT)` + hotplug udev, panneau Paramètres
+  in-app, actions du dock, fond vidéo (M7).
+
+---
+
+## 📁 Structure du dépôt
+
+```
+switch_launcher/
+├── lib/
+│   ├── main.dart                 # shell : câblage de toutes les couches
+│   └── src/
+│       ├── ffi/posix_signals.dart      # Couche 0
+│       ├── input/                      # Couche 1 (evdev, FFI, isolate)
+│       ├── sway/sway_ipc.dart          # Couche 2
+│       ├── config/                     # Couche 3
+│       ├── lifecycle/                  # Couche 4 (FSM, AppController)
+│       └── ui/                         # Couche 5 (réplica Switch)
+├── test/                         # tests de logique pure
+├── config/config.example.toml    # config commentée
+├── deploy/                       # Sway, systemd, getty, udev, modprobe, install.sh
+└── docs/                         # SPEC.md + patch runner Linux
+```
+
+---
+
+*Références : Nintendo Switch (visuel), Pegasus (qualité/assets), Flex Launcher
+(philosophie de config). Assets libres/personnalisés — aucun asset propriétaire
+Nintendo.*

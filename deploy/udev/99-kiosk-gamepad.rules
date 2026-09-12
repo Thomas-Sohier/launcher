@@ -1,0 +1,17 @@
+# Targeted evdev access for the kiosk gamepad (§11, production)
+# Install to: /etc/udev/rules.d/99-kiosk-gamepad.rules
+# Reload:     sudo udevadm control --reload && sudo udevadm trigger
+#
+# Rationale (§11): in production, grant access to the *controller* only instead
+# of adding the kiosk user to the broad `input` group. Adjust the vendor id if
+# your pad differs (045e = Microsoft). Find yours with:
+#   udevadm info -a -n /dev/input/eventN | grep -E 'idVendor|idProduct'
+
+# Xbox One / Series controllers (Microsoft), grant the kiosk user rw.
+KERNEL=="event*", SUBSYSTEM=="input", ATTRS{idVendor}=="045e", \
+    TAG+="uaccess", OWNER="kiosk", MODE="0660"
+
+# Bluetooth-connected pads sometimes lack idVendor on the event node; match by
+# the by-id joystick name as a fallback.
+KERNEL=="event*", SUBSYSTEM=="input", ENV{ID_INPUT_JOYSTICK}=="1", \
+    OWNER="kiosk", MODE="0660"

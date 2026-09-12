@@ -1,0 +1,25 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+
+# Generated platform folders (recreate with `flutter create .`)
+# Kept out of VCS until platform code is customised; see docs/linux-runner-patch.md
+/linux/flutter/ephemeral/
+/android/
+/ios/
+/web/
+/macos/
+/windows/
+
+# Editor / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Strict-golden failure dumps (throwaway; see CLAUDE.md)
+test/failures/

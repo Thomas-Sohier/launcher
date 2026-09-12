@@ -1,0 +1,50 @@
+# switch_launcher — Sway kiosk config (Annexe A.1)
+# Target: Debian 12 (Sway 1.7). On Sway >= 1.8 replace `dpms off/on` with
+# `power off/on`.
+# Install to: ~/.config/sway/config for the `kiosk` user.
+
+# --- Appearance / kiosk ---
+default_border none
+default_floating_border none
+titlebar_border_thickness 0
+gaps inner 0
+gaps outer 0
+# No `bar { }` block => no status bar.
+focus_follows_mouse no
+seat * hide_cursor 3000
+seat * hide_cursor when-typing enable
+
+# --- HDMI output ---
+output * bg #000000 solid_color
+# Sway handles HDMI hotplug/modeset on its own (§8). Optional forced mode:
+# output HDMI-A-1 mode 1920x1080@60Hz
+
+# --- XWayland (X11 emulators / Moonlight) ---
+xwayland enable
+
+# --- Workspaces: 1 = launcher, 2 = launched app ---
+# Must match launcher_app_id in config.toml.
+assign [app_id="fl_launcher"] workspace number 1
+# Safety-net rules (fine control is done by the launcher via swaymsg):
+for_window [app_id="moonlight"] move to workspace number 2, fullscreen enable
+for_window [class="RetroArch"]  move to workspace number 2, fullscreen enable
+
+# --- Screen idle (24/7 server) ---
+exec swayidle -w \
+    timeout 900 'swaymsg "output * dpms off"' \
+    resume      'swaymsg "output * dpms on"'
+# A gamepad does not emit libinput events swayidle sees; the launcher inhibits
+# idle while an interactive app is active and can force DPMS on (§8).
+for_window [app_id="moonlight"] inhibit_idle fullscreen
+for_window [class="RetroArch"]  inhibit_idle fullscreen
+
+# --- Launcher startup ---
+# Point this at the built binary (see deploy/install.sh).
+exec /opt/switch_launcher/switch_launcher
+
+# --- Maintenance shortcuts (minimal — rest over SSH) ---
+set $mod Mod4
+bindsym $mod+Shift+r reload
+bindsym $mod+Shift+q exec swaymsg exit
+# (dev) rescue terminal:
+# bindsym $mod+Return exec foot

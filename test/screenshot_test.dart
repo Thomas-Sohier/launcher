@@ -1,0 +1,262 @@
+// Headless UI capture ("front" preview) — renders the real widget tree and
+// writes PNG goldens. Run with:
+//   flutter test --update-goldens test/screenshot_test.dart
+// The PNGs land in test/goldens/. This is a visual smoke test, not a strict
+// golden comparison (it always regenerates).
+
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/ui/focus_controller.dart';
+import 'package:switch_launcher/src/ui/home_screen.dart';
+import 'package:switch_launcher/src/ui/overlay_menu.dart';
+import 'package:switch_launcher/src/ui/theme.dart';
+
+/// Where generated test art is written; entries point their `icon` here.
+final String _artDir = '${Directory.current.path}/test/fixtures/art';
+
+/// Metadata for a fake app: id, title, badge, and two gradient colours used to
+/// paint a stand-in cover so tiles look like real art (not flat placeholders).
+class _App {
+  const _App(this.id, this.title, this.badge, this.a, this.b);
+  final String id;
+  final String title;
+  final String? badge;
+  final Color a;
+  final Color b;
+}
+
+const List<_App> _media = [
+  _App('retroarch', 'RetroArch', 'RA', Color(0xFF7A2FF2), Color(0xFFE23FA0)),
+  _App('moonlight', 'Moonlight', 'PC', Color(0xFF1E6FFF), Color(0xFF16C4C4)),
+  _App('kodi', 'Kodi', 'TV', Color(0xFF0B2E6B), Color(0xFF17B6E8)),
+  _App('firefox', 'Firefox', null, Color(0xFFFF7A18), Color(0xFFE5202E)),
+];
+const List<_App> _games = [
+  _App('dolphin', 'Dolphin', 'GC', Color(0xFF0E7C7B), Color(0xFF3CC08A)),
+  _App('ppsspp', 'PPSSPP', 'PSP', Color(0xFF3B2FBF), Color(0xFF2F7BE0)),
+  _App('mgba', 'mGBA', 'GBA', Color(0xFF1B7A2F), Color(0xFF9BD100)),
+];
+
+MenuEntry _entry(_App a) => MenuEntry(
+      id: a.id,
+      title: a.title,
+      exec: a.id,
+      badge: a.badge,
+      icon: '$_artDir/${a.id}.png', // absolute → assetsRoot is ignored
+    );
+
+LauncherConfig _sampleConfig() {
+  const settings = Settings(userName: 'Thomas', accent: Color(0xFF00E5FF));
+  return LauncherConfig(
+    settings: settings,
+    sections: [
+      MenuSection(name: 'Media', entries: _media.map(_entry).toList()),
+      MenuSection(name: 'Games', entries: _games.map(_entry).toList()),
+    ],
+  );
+}
+
+/// Paints a 512×512 diagonal-gradient cover with a big initial + the app name,
+/// and writes it as a PNG. Uses dart:ui directly (works in the test renderer).
+Future<void> _makeArt(_App app) async {
+  const size = 512.0;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, size, size));
+
+  // Diagonal gradient background.
+  final bg = Paint()
+    ..shader = ui.Gradient.linear(
+      Offset.zero,
+      const Offset(size, size),
+      [app.a, app.b],
+    );
+  canvas.drawRect(const Rect.fromLTWH(0, 0, size, size), bg);
+
+  // Soft darkening at the bottom for legibility.
+  canvas.drawRect(
+    const Rect.fromLTWH(0, size * 0.6, size, size * 0.4),
+    Paint()
+      ..shader = ui.Gradient.linear(
+        const Offset(0, size * 0.6),
+        const Offset(0, size),
+        [const Color(0x00000000), const Color(0x66000000)],
+      ),
+  );
+
+  void text(String s, double fontSize, double dy, FontWeight w) {
+    final pb = ui.ParagraphBuilder(ui.ParagraphStyle(
+      textAlign: TextAlign.center,
+      fontFamily: 'Roboto',
+      fontSize: fontSize,
+      fontWeight: w,
+    ))
+      ..pushStyle(ui.TextStyle(color: const Color(0xFFFFFFFF)))
+      ..addText(s);
+    final p = pb.build()..layout(const ui.ParagraphConstraints(width: size));
+    canvas.drawParagraph(p, Offset(0, dy));
+  }
+
+  // Big initial as a faux logo, plus the app name near the bottom.
+  text(app.title.substring(0, 1).toUpperCase(), 240, size * 0.16,
+      FontWeight.w800);
+  text(app.title, 44, size * 0.80, FontWeight.w600);
+
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(size.toInt(), size.toInt());
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  final file = File('$_artDir/${app.id}.png');
+  await file.parent.create(recursive: true);
+  await file.writeAsBytes(data!.buffer.asUint8List());
+}
+
+Future<void> _generateArt() async {
+  for (final a in [..._media, ..._games]) {
+    await _makeArt(a);
+  }
+}
+
+Future<void> _loadFontIfPresent(String family, List<String> candidates) async {
+  for (final path in candidates) {
+    final f = File(path);
+    if (f.existsSync()) {
+      final bytes = f.readAsBytesSync().buffer.asByteData();
+      await (FontLoader(family)..addFont(Future.value(bytes))).load();
+      return;
+    }
+  }
+}
+
+Future<void> _loadFonts() async {
+  final home = Platform.environment['HOME'] ?? '/home/thomas';
+  // Real text font (falls back to DejaVu if the SDK copy is absent).
+  await _loadFontIfPresent('Roboto', [
+    '$home/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  ]);
+  // Real icon font from the built bundle so dock/status icons render.
+  await _loadFontIfPresent('MaterialIcons', [
+    'build/linux/x64/release/bundle/data/flutter_assets/fonts/MaterialIcons-Regular.otf',
+    'build/flutter_assets/fonts/MaterialIcons-Regular.otf',
+  ]);
+}
+
+void main() {
+  setUpAll(() async {
+    await _loadFonts();
+    await _generateArt();
+  });
+
+  final config = _sampleConfig();
+  final theme = LauncherTheme(config.settings);
+
+  Future<void> capture(
+    WidgetTester tester,
+    String name,
+    double w,
+    double h,
+    Widget child,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1.0
+      ..physicalSize = Size(w, h);
+    addTearDown(tester.view.reset);
+
+    // File-backed tile art loads asynchronously; precache it (inside runAsync,
+    // since real I/O is involved) so it is painted at capture time. This MUST
+    // happen against a bare tree, BEFORE the real widget tree is pumped:
+    // precaching a FileImage while an Image.file widget for the same file is
+    // already mounted deadlocks the test binding (Flutter ≥ 3.47) in a native
+    // image-resolution path that not even a per-test `--timeout` can interrupt.
+    // Warming the global ImageCache first means Image.file then paints straight
+    // from the cache, so the art still shows up in the golden.
+    await tester.pumpWidget(const MaterialApp(home: SizedBox.expand()));
+    await tester.runAsync(() async {
+      final ctx = tester.element(find.byType(SizedBox).first);
+      for (final e in config.allEntries) {
+        final path = e.icon;
+        if (path == null) continue;
+        final file = File(path);
+        if (file.existsSync()) {
+          await precacheImage(FileImage(file), ctx);
+        }
+      }
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: theme.material,
+      home: Scaffold(backgroundColor: theme.background, body: child),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/$name.png'),
+    );
+    // Dispose the StatusBar's periodic timer before the test ends.
+    await tester.pumpWidget(const SizedBox());
+  }
+
+  Widget home() {
+    final focus = FocusController(config.sections)..tileIndex = 1;
+    return HomeScreen(
+      settings: config.settings,
+      theme: theme,
+      focus: focus,
+      assetsRoot: '/nonexistent', // force placeholder art
+    );
+  }
+
+  Widget homeDockFocused() {
+    final focus = FocusController(config.sections)
+      ..region = FocusRegion.dock
+      ..dockIndex = 5;
+    return HomeScreen(
+      settings: config.settings,
+      theme: theme,
+      focus: focus,
+      assetsRoot: '/nonexistent',
+    );
+  }
+
+  Widget overlay() {
+    final focus = FocusController(config.sections)..tileIndex = 1;
+    return Stack(children: [
+      HomeScreen(
+        settings: config.settings,
+        theme: theme,
+        focus: focus,
+        assetsRoot: '/nonexistent',
+      ),
+      const Positioned.fill(
+        child: _OverlayHost(),
+      ),
+    ]);
+  }
+
+  testWidgets('home 1280x720', (t) => capture(t, 'home_1280x720', 1280, 720, home()));
+  testWidgets('home 1920x1080', (t) => capture(t, 'home_1920x1080', 1920, 1080, home()));
+  testWidgets('home ultrawide 3440x1440',
+      (t) => capture(t, 'home_3440x1440', 3440, 1440, home()));
+  testWidgets('home dock focused 1920x1080',
+      (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()));
+  testWidgets('overlay paused 1920x1080',
+      (t) => capture(t, 'overlay_1920x1080', 1920, 1080, overlay()));
+}
+
+class _OverlayHost extends StatelessWidget {
+  const _OverlayHost();
+  @override
+  Widget build(BuildContext context) {
+    final theme = LauncherTheme(const Settings(accent: Color(0xFF00E5FF)));
+    return OverlayMenu(
+      theme: theme,
+      appTitle: 'Moonlight',
+      selected: OverlayChoice.resume,
+    );
+  }
+}

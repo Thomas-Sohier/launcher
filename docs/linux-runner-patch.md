@@ -1,0 +1,45 @@
+# Linux runner patch — setting the Sway `app_id`
+
+Flutter's Linux desktop platform folder (`linux/`) is **generated**. In this
+repo it has **already been generated and patched** (`flutter create
+--platforms=linux .`), so the notes below are for reference / regeneration.
+
+## 1. (Re)generate the platform folder — only if `linux/` is missing
+
+```bash
+flutter config --enable-linux-desktop
+flutter create --platforms=linux .
+```
+
+This adds `linux/` (CMake + GTK runner) without touching `lib/`.
+
+## 2. Set the Sway `app_id` to `fl_launcher`  ✅ already applied
+
+Sway assigns the launcher to workspace 1 by `app_id`
+(`assign [app_id="fl_launcher"] workspace number 1`, see `deploy/sway/config`).
+Under GDK-Wayland the xdg-shell `app_id` comes from the **program name**, and
+`fl_launcher` is not a valid D-Bus application id (it has no dot). So in
+`linux/runner/my_application.cc`, `my_application_new()` was patched to:
+
+```c
+g_set_prgname("fl_launcher");                 // <- what Sway matches on
+return MY_APPLICATION(g_object_new(my_application_get_type(),
+                                   "application-id", nullptr,   // avoid warning
+                                   "flags", G_APPLICATION_NON_UNIQUE, nullptr));
+```
+
+The window title is set to "Switch Launcher" (cosmetic).
+
+> Verify the resolved id on the target with:
+> `swaymsg -t get_tree | grep app_id`
+> and, if it differs, update it here **and** `launcher_app_id` in `config.toml`
+> **and** the Sway `assign`/`for_window` rules (spec Annexe A.5).
+
+## 3. Build
+
+```bash
+flutter build linux --release
+# bundle: build/linux/x64/release/bundle/switch_launcher
+```
+
+See `deploy/install.sh` for install steps.

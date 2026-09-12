@@ -1,0 +1,86 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:toml/toml.dart';
+
+const _toml = '''
+[settings]
+user_name = "Thomas"
+accent = "#FF8800"
+app_workspace = 3
+launch_timeout_ms = 12000
+
+[[menu]]
+name = "Media"
+[[menu.entry]]
+id = "retroarch"
+title = "RetroArch"
+exec = "retroarch"
+profile = "pausable"
+guide_action = "pause_menu"
+[[menu.entry]]
+id = "moonlight"
+title = "Moonlight"
+exec = "moonlight"
+profile = "realtime"
+guide_action = "background"
+''';
+
+void main() {
+  group('Config parsing', () {
+    late LauncherConfig cfg;
+    setUp(() => cfg = LauncherConfig.fromMap(TomlDocument.parse(_toml).toMap()));
+
+    test('settings parse with overrides and defaults', () {
+      expect(cfg.settings.userName, 'Thomas');
+      expect(cfg.settings.accent.toARGB32(), 0xFFFF8800);
+      expect(cfg.settings.appWorkspace, 3);
+      expect(cfg.settings.launchTimeout, const Duration(milliseconds: 12000));
+      expect(cfg.settings.closeTimeout, const Duration(seconds: 5)); // default
+    });
+
+    test('entries and profiles/actions parse', () {
+      expect(cfg.allEntries.length, 2);
+      final ml = cfg.entryById('moonlight')!;
+      expect(ml.profile, AppProfile.realtime);
+      expect(ml.guideAction, GuideAction.background);
+      final ra = cfg.entryById('retroarch')!;
+      expect(ra.profile, AppProfile.pausable);
+      expect(ra.guideAction, GuideAction.pauseMenu);
+      expect(ra.fullscreen, isTrue); // default
+    });
+
+    test('duplicate ids are rejected', () {
+      final dup = TomlDocument.parse('''
+[[menu]]
+name = "x"
+[[menu.entry]]
+id = "a"
+exec = "a"
+[[menu.entry]]
+id = "a"
+exec = "b"
+''').toMap();
+      expect(() => LauncherConfig.fromMap(dup), throwsFormatException);
+    });
+
+    test('missing exec is rejected', () {
+      expect(
+        () => MenuEntry.fromMap({'id': 'x', 'title': 'X'}),
+        throwsFormatException,
+      );
+    });
+  });
+
+  group('parseColor', () {
+    test('handles #RRGGBB and #AARRGGBB', () {
+      expect(parseColor('#00E5FF', const Color(0x00000000)).toARGB32(),
+          0xFF00E5FF);
+      expect(parseColor('#8000E5FF', const Color(0x00000000)).toARGB32(),
+          0x8000E5FF);
+      expect(parseColor('nope', const Color(0xDEADBEEF)).toARGB32(),
+          0xDEADBEEF);
+    });
+  });
+}
