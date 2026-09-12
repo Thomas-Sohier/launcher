@@ -11,10 +11,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/input/binding.dart';
 import 'package:switch_launcher/src/ui/focus_controller.dart';
 import 'package:switch_launcher/src/ui/home_screen.dart';
 import 'package:switch_launcher/src/ui/overlay_menu.dart';
-import 'package:switch_launcher/src/ui/settings_panel.dart';
+import 'package:switch_launcher/src/ui/settings_page.dart';
 import 'package:switch_launcher/src/ui/theme.dart';
 
 /// Where generated test art is written; entries point their `icon` here.
@@ -239,26 +240,17 @@ void main() {
     ]);
   }
 
-  Widget settings({bool learning = false}) {
-    final focus = FocusController(config.sections)..tileIndex = 1;
-    return Stack(children: [
-      HomeScreen(
-        settings: config.settings,
-        theme: theme,
-        focus: focus,
-        assetsRoot: '/nonexistent',
-      ),
-      Positioned.fill(
-        child: SettingsPanel(
-          theme: theme,
-          guideDescription: 'Guide',
-          selected: SettingsAction.reassignGuide,
-          learning: learning,
-          userName: config.settings.userName,
-          gamepadCount: 1,
-        ),
-      ),
-    ]);
+  Widget settings({bool onContent = false, bool learning = false}) {
+    final ctrl = SettingsController(guideBinding: Binding.guideButton())
+      ..gamepadCount = 1
+      ..onContent = onContent
+      ..learning = learning;
+    if (onContent) ctrl.rowIndex = 0;
+    return SettingsPage(
+      controller: ctrl,
+      settings: config.settings,
+      theme: theme,
+    );
   }
 
   testWidgets('home 1280x720', (t) => capture(t, 'home_1280x720', 1280, 720, home()));
@@ -271,9 +263,12 @@ void main() {
       (t) => capture(t, 'overlay_1920x1080', 1920, 1080, overlay()));
   testWidgets('settings 1920x1080',
       (t) => capture(t, 'settings_1920x1080', 1920, 1080, settings()));
+  testWidgets('settings content focused 1920x1080',
+      (t) => capture(t, 'settings_content_1920x1080', 1920, 1080,
+          settings(onContent: true)));
   testWidgets('settings learning 1920x1080',
       (t) => capture(t, 'settings_learning_1920x1080', 1920, 1080,
-          settings(learning: true)));
+          settings(onContent: true, learning: true)));
 }
 
 class _OverlayHost extends StatelessWidget {

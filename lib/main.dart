@@ -12,17 +12,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import 'src/config/config_loader.dart';
 import 'src/config/config_model.dart';
 import 'src/input/binding.dart';
 import 'src/input/input_service.dart';
 import 'src/lifecycle/app_controller.dart';
+import 'src/lifecycle/lifecycle_state.dart';
 import 'src/sway/sway_ipc.dart';
 import 'src/ui/focus_controller.dart';
 import 'src/ui/home_screen.dart';
 import 'src/ui/overlay_menu.dart';
-import 'src/ui/settings_panel.dart';
+import 'src/ui/settings_page.dart';
 import 'src/ui/theme.dart';
 
 /// Minimal default config seeded on first run if none exists.
@@ -136,23 +138,42 @@ class _LauncherAppState extends State<LauncherApp> {
       LauncherTheme(widget.backend.config.settings);
   late final FocusController _focus =
       FocusController(widget.backend.config.sections);
+  late final SettingsController _settingsCtrl =
+      SettingsController(guideBinding: _guideBinding);
 
   final List<StreamSubscription<dynamic>> _subs = [];
 
-  bool _overlayVisible = false;
-  OverlayChoice _overlayChoice = OverlayChoice.resume;
-  String? _toast;
+  // Pause overlay: null == hidden, else the highlighted choice (§5.5).
+  final ValueNotifier<OverlayChoice?> _overlay = ValueNotifier(null);
+  final ValueNotifier<String?> _toast = ValueNotifier(null);
 
-  // Settings panel (§5.5, §7 learning mode).
-  bool _settingsVisible = false;
-  SettingsAction _settingsChoice = SettingsAction.reassignGuide;
-  bool _learning = false;
-  int _gamepadCount = 0;
+  /// True while the `/settings` route is active — input is routed there.
+  bool _atSettings = false;
+
   late Binding _guideBinding =
       Binding.decode(widget.backend.config.settings.guideBinding);
 
+  // Routes: home (with pause overlay) and the Switch-style settings page (§5.5).
+  late final GoRouter _router = GoRouter(
+    routes: [
+      GoRoute(path: '/', builder: (_, __) => _buildHome()),
+      GoRoute(
+        path: '/settings',
+        builder: (_, __) => Scaffold(
+          backgroundColor: _theme.background,
+          body: SettingsPage(
+            controller: _settingsCtrl,
+            settings: _settings,
+            theme: _theme,
+          ),
+        ),
+      ),
+    ],
+  );
+
   Settings get _settings => widget.backend.config.settings;
   AppController? get _controller => widget.backend.controller;
+  InputService get _input => widget.backend.input;
   String get _assetsRoot => _assetsRootFor(widget.backend.loader.configPath);
 
   static String _assetsRootFor(String configPath) {
@@ -163,14 +184,12 @@ class _LauncherAppState extends State<LauncherApp> {
   @override
   void initState() {
     super.initState();
-    final input = widget.backend.input;
-    _subs.add(input.onKey.listen(_onNav));
-    _subs.add(input.onGuide.listen((_) => _controller?.handleGuide()));
-    _subs.add(input.onActivity.listen((_) => _onActivity()));
-    _subs.add(input.onLearned.listen(_onLearned));
-    _subs.add(input.onDevices.listen((list) {
-      final pads = list.where((d) => d.isGamepad).length;
-      if (mounted) setState(() => _gamepadCount = pads);
+    _subs.add(_input.onKey.listen(_onNav));
+    _subs.add(_input.onGuide.listen((_) => _controller?.handleGuide()));
+    _subs.add(_input.onActivity.listen((_) => _onActivity()));
+    _subs.add(_input.onLearned.listen(_onLearned));
+    _subs.add(_input.onDevices.listen((list) {
+      _settingsCtrl.setGamepadCount(list.where((d) => d.isGamepad).length);
     }));
 
     final ctrl = _controller;
@@ -185,30 +204,28 @@ class _LauncherAppState extends State<LauncherApp> {
   }
 
   void _onControllerSignal(ControllerSignal s) {
-    setState(() {
-      switch (s) {
-        case ControllerSignal.pausedOverlay:
-          _overlayVisible = true;
-          _overlayChoice = OverlayChoice.resume;
-          break;
-        case ControllerSignal.home:
-        case ControllerSignal.error:
-          _overlayVisible = false;
-          break;
-        case ControllerSignal.launching:
-          break;
-      }
-    });
+    switch (s) {
+      case ControllerSignal.pausedOverlay:
+        if (_atSettings) _leaveSettings(showOverlay: false);
+        _overlay.value = OverlayChoice.resume;
+        break;
+      case ControllerSignal.home:
+      case ControllerSignal.error:
+        _overlay.value = null;
+        break;
+      case ControllerSignal.launching:
+        break;
+    }
   }
 
   // Gamepad/keyboard navigation routing (§5.2).
   void _onNav(NavEvent e) {
     if (!e.isDown) return; // act on press edge
-    if (_settingsVisible) {
+    if (_atSettings) {
       _onSettingsNav(e.key);
       return;
     }
-    if (_overlayVisible) {
+    if (_overlay.value != null) {
       _onOverlayNav(e.key);
       return;
     }
@@ -248,18 +265,19 @@ class _LauncherAppState extends State<LauncherApp> {
 
   void _onOverlayNav(NavKey key) {
     const order = OverlayMenu.order;
-    var idx = order.indexOf(_overlayChoice);
+    final current = _overlay.value ?? OverlayChoice.resume;
+    var idx = order.indexOf(current);
     switch (key) {
       case NavKey.up:
         idx = (idx - 1 + order.length) % order.length;
-        setState(() => _overlayChoice = order[idx]);
+        _overlay.value = order[idx];
         break;
       case NavKey.down:
         idx = (idx + 1) % order.length;
-        setState(() => _overlayChoice = order[idx]);
+        _overlay.value = order[idx];
         break;
       case NavKey.a:
-        _confirmOverlay();
+        _confirmOverlay(current);
         break;
       case NavKey.b:
         _controller?.resume(); // B = quick resume
@@ -269,74 +287,86 @@ class _LauncherAppState extends State<LauncherApp> {
     }
   }
 
-  // --- Settings panel + learning mode (§5.5, §7) ---------------------------
+  // --- Settings route + learning mode (§5.5, §7) ---------------------------
 
   void _openSettings() {
-    setState(() {
-      _settingsVisible = true;
-      _settingsChoice = SettingsAction.reassignGuide;
-      _learning = false;
-    });
-    widget.backend.input.rescan(); // refresh the "controllers detected" count
+    _settingsCtrl.enter();
+    _settingsCtrl.setGuide(_guideBinding);
+    _overlay.value = null; // hide the pause overlay while in settings
+    _atSettings = true;
+    _input.rescan(); // refresh the "detected controllers" count
+    _router.go('/settings');
   }
 
-  void _closeSettings() {
-    if (_learning) widget.backend.input.cancelLearn();
-    setState(() {
-      _settingsVisible = false;
-      _learning = false;
-    });
+  void _leaveSettings({bool showOverlay = true}) {
+    if (_settingsCtrl.learning) _input.cancelLearn();
+    _settingsCtrl.setLearning(false);
+    _atSettings = false;
+    _router.go('/');
+    // If an app is still paused underneath, bring its pause overlay back.
+    if (showOverlay && _controller?.state == LifecycleState.paused) {
+      _overlay.value = OverlayChoice.resume;
+    }
   }
 
   void _onSettingsNav(NavKey key) {
-    if (_learning) {
-      // While learning, the isolate consumes gestures exclusively; the only
-      // local control is B to abort (may not arrive if it's captured first).
+    final sc = _settingsCtrl;
+    if (sc.learning) {
+      // While learning, the isolate consumes gestures exclusively; B aborts
+      // (may not arrive if it's captured as the gesture first).
       if (key == NavKey.b) {
-        widget.backend.input.cancelLearn();
-        setState(() => _learning = false);
+        _input.cancelLearn();
+        sc.setLearning(false);
       }
       return;
     }
-    const order = SettingsPanel.order;
-    var idx = order.indexOf(_settingsChoice);
     switch (key) {
       case NavKey.up:
-        idx = (idx - 1 + order.length) % order.length;
-        setState(() => _settingsChoice = order[idx]);
+        sc.up();
         break;
       case NavKey.down:
-        idx = (idx + 1) % order.length;
-        setState(() => _settingsChoice = order[idx]);
+        sc.down();
+        break;
+      case NavKey.left:
+        sc.backToSidebar();
+        break;
+      case NavKey.right:
+        sc.intoContent();
+        break;
+      case NavKey.l:
+      case NavKey.minus:
+        sc.previousCategory();
+        break;
+      case NavKey.r:
+      case NavKey.plus:
+        sc.nextCategory();
         break;
       case NavKey.a:
-        _confirmSettings();
+        if (!sc.onContent) {
+          sc.intoContent();
+        } else if (sc.row.action == SettingsRowAction.reassignGuide) {
+          _input.learnNext();
+          sc.setLearning(true);
+        }
         break;
       case NavKey.b:
-        _closeSettings();
+        if (sc.onContent) {
+          sc.backToSidebar();
+        } else {
+          _leaveSettings();
+        }
         break;
       default:
         break;
     }
   }
 
-  void _confirmSettings() {
-    switch (_settingsChoice) {
-      case SettingsAction.reassignGuide:
-        widget.backend.input.learnNext();
-        setState(() => _learning = true);
-        break;
-      case SettingsAction.close:
-        _closeSettings();
-        break;
-    }
-  }
-
   Future<void> _onLearned(Binding learned) async {
-    if (!_learning) return; // stray event from an aborted session
+    if (!_settingsCtrl.learning) return; // stray event from an aborted session
     _guideBinding = learned;
+    _settingsCtrl.setGuide(learned);
     // Apply live (guide + any configured keyboard fallbacks stay active).
-    widget.backend.input.setBindings([
+    _input.setBindings([
       learned,
       for (final b in _settings.fallbackBindings) Binding.decode(b),
     ]);
@@ -346,8 +376,7 @@ class _LauncherAppState extends State<LauncherApp> {
     } catch (e) {
       _showToast('Guide learned but could not be saved: $e');
     }
-    if (!mounted) return;
-    setState(() => _learning = false);
+    _settingsCtrl.setLearning(false);
     _showToast('Guide set to: ${learned.describe()}');
   }
 
@@ -366,9 +395,9 @@ class _LauncherAppState extends State<LauncherApp> {
     }
   }
 
-  void _confirmOverlay() {
+  void _confirmOverlay(OverlayChoice choice) {
     final ctrl = _controller;
-    switch (_overlayChoice) {
+    switch (choice) {
       case OverlayChoice.resume:
         ctrl?.resume();
         break;
@@ -399,9 +428,9 @@ class _LauncherAppState extends State<LauncherApp> {
   }
 
   void _showToast(String msg) {
-    setState(() => _toast = msg);
+    _toast.value = msg;
     Future.delayed(const Duration(seconds: 4), () {
-      if (mounted && _toast == msg) setState(() => _toast = null);
+      if (mounted && _toast.value == msg) _toast.value = null;
     });
   }
 
@@ -410,49 +439,62 @@ class _LauncherAppState extends State<LauncherApp> {
     for (final s in _subs) {
       s.cancel();
     }
-    widget.backend.input.dispose();
+    _input.dispose();
     _controller?.dispose();
+    _settingsCtrl.dispose();
+    _overlay.dispose();
+    _toast.dispose();
     super.dispose();
+  }
+
+  Widget _buildHome() {
+    return Scaffold(
+      backgroundColor: _theme.background,
+      body: Stack(
+        children: [
+          HomeScreen(
+            settings: _settings,
+            theme: _theme,
+            focus: _focus,
+            assetsRoot: _assetsRoot,
+          ),
+          ValueListenableBuilder<OverlayChoice?>(
+            valueListenable: _overlay,
+            builder: (context, choice, _) {
+              if (choice == null) return const SizedBox.shrink();
+              return Positioned.fill(
+                child: OverlayMenu(
+                  theme: _theme,
+                  appTitle: _controller?.active?.entry.title ?? '',
+                  selected: choice,
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: _theme.material,
-      home: Scaffold(
-        backgroundColor: _theme.background,
-        body: Stack(
+      routerConfig: _router,
+      builder: (context, child) {
+        // Global toast layer above every route.
+        return Stack(
           children: [
-            HomeScreen(
-              settings: _settings,
-              theme: _theme,
-              focus: _focus,
-              assetsRoot: _assetsRoot,
+            child ?? const SizedBox.shrink(),
+            ValueListenableBuilder<String?>(
+              valueListenable: _toast,
+              builder: (context, msg, _) =>
+                  msg == null ? const SizedBox.shrink() : _toastWidget(msg),
             ),
-            if (_overlayVisible)
-              Positioned.fill(
-                child: OverlayMenu(
-                  theme: _theme,
-                  appTitle: _controller?.active?.entry.title ?? '',
-                  selected: _overlayChoice,
-                ),
-              ),
-            if (_settingsVisible)
-              Positioned.fill(
-                child: SettingsPanel(
-                  theme: _theme,
-                  guideDescription: _guideBinding.describe(),
-                  selected: _settingsChoice,
-                  learning: _learning,
-                  userName: _settings.userName,
-                  gamepadCount: _gamepadCount,
-                ),
-              ),
-            if (_toast != null) _toastWidget(_toast!),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 
