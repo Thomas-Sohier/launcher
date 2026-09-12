@@ -254,6 +254,28 @@ class AppController {
     }
   }
 
+  // --- Display wake on controller activity (§8, Annexe A) ------------------
+
+  DateTime _lastWake = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Forces the display back on. A gamepad emits no libinput events, so
+  /// swayidle never sees controller activity and can leave the HDMI output
+  /// asleep mid-session; the shell calls this on any input. Throttled so we
+  /// don't spam Sway IPC while the user is actively playing.
+  Future<void> wakeDisplay() async {
+    final now = DateTime.now();
+    if (now.difference(_lastWake) < const Duration(seconds: 5)) return;
+    _lastWake = now;
+    try {
+      // Debian 12 ships Sway 1.7 (dpms). Sway ≥ 1.8 renamed it to `power`;
+      // fall back to that if dpms is rejected (Annexe A note).
+      final ok = await _sway.runCommand('output * dpms on');
+      if (!ok) await _sway.runCommand('output * power on');
+    } catch (_) {
+      // Best-effort: never let a wake attempt break input handling.
+    }
+  }
+
   // --- Crash recovery (§6.13) ---------------------------------------------
 
   /// Called once at startup by the shell. If a previous launcher instance died

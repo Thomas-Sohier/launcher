@@ -13,6 +13,7 @@ import '../config/config_model.dart';
 import 'dock.dart';
 import 'focus_controller.dart';
 import 'layout.dart';
+import 'page_indicator.dart';
 import 'status_bar.dart';
 import 'theme.dart';
 import 'tile_row.dart';
@@ -77,6 +78,12 @@ class HomeScreen extends StatelessWidget {
                           focused: focus.region == FocusRegion.tiles,
                           assetsRoot: assetsRoot,
                         ),
+                      ),
+                      PageIndicator(
+                        count: section?.entries.length ?? 0,
+                        index: focus.tileIndex,
+                        metrics: metrics,
+                        theme: theme,
                       ),
                       Dock(
                         actions: focus.dock,

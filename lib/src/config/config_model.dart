@@ -75,6 +75,7 @@ class MenuEntry {
     this.profile = AppProfile.pausable,
     this.guideAction = GuideAction.pauseMenu,
     this.badge,
+    this.subtitle,
   });
 
   final String id; // stable, unique
@@ -91,6 +92,10 @@ class MenuEntry {
 
   /// Optional platform/category pill shown top-right of the tile (§5.1).
   final String? badge;
+
+  /// Optional one-line tagline shown under the title inside the card
+  /// (e.g. "Stream your PC"). Kept short and discreet.
+  final String? subtitle;
 
   factory MenuEntry.fromMap(Map<String, dynamic> m) {
     final id = m['id'];
@@ -114,6 +119,7 @@ class MenuEntry {
       profile: _profileFrom(m['profile'] as String?),
       guideAction: _guideActionFrom(m['guide_action'] as String?),
       badge: m['badge'] as String?,
+      subtitle: m['subtitle'] as String?,
     );
   }
 }
@@ -145,7 +151,7 @@ class Settings {
     this.fallbackBindings = const [],
     this.accent = const Color(0xFF00E5FF), // cyan default (§5.4)
     this.cornerRadiusFraction = 0.14,
-    this.tileAspectRatio = 1.0, // square default (§5, décisions v1)
+    this.tileAspectRatio = 1.6, // landscape cards (Switch-style covers)
     this.launchTimeout = const Duration(seconds: 8),
     this.closeTimeout = const Duration(seconds: 5),
     this.launcherWorkspace = 1,
@@ -198,7 +204,7 @@ class Settings {
       accent: parseColor(m['accent'] as String?, const Color(0xFF00E5FF)),
       cornerRadiusFraction:
           (m['corner_radius_fraction'] as num?)?.toDouble() ?? 0.14,
-      tileAspectRatio: (m['tile_aspect_ratio'] as num?)?.toDouble() ?? 1.0,
+      tileAspectRatio: (m['tile_aspect_ratio'] as num?)?.toDouble() ?? 1.6,
       launchTimeout: ms('launch_timeout_ms', const Duration(seconds: 8)),
       closeTimeout: ms('close_timeout_ms', const Duration(seconds: 5)),
       launcherWorkspace: (m['launcher_workspace'] as int?) ?? 1,

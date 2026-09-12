@@ -32,14 +32,16 @@ class ResponsiveMetrics {
     required this.statusBarHeight,
     required this.dockHeight,
     required this.tileSize,
+    required this.tileHeight,
     required this.tileGap,
     required this.tileRadius,
     required this.dockButtonSize,
     required this.titleFontSize,
+    required this.subtitleFontSize,
     required this.statusFontSize,
     required this.badgeFontSize,
     required this.centerHeight,
-    required this.titleStripHeight,
+    required this.indicatorHeight,
   });
 
   final Size screen;
@@ -54,34 +56,44 @@ class ResponsiveMetrics {
   final double dockHeight;
   final double centerHeight;
 
-  /// Height reserved *below* the tiles for the selected entry's title, so the
-  /// title is never clipped by the scaled tile (kept out of the tile itself).
-  final double titleStripHeight;
+  /// Height of the strip *below* the carousel that holds the page indicator
+  /// (dots). The app title now lives inside the card, not in this strip.
+  final double indicatorHeight;
 
-  /// Side length of a (square by default) tile.
+  /// Width and height of a card (landscape by `tileAspectRatio`).
   final double tileSize;
+  final double tileHeight;
   final double tileGap;
   final double tileRadius;
   final double dockButtonSize;
+
+  /// In-card app-name size and its one-line subtitle size.
   final double titleFontSize;
+  final double subtitleFontSize;
   final double statusFontSize;
   final double badgeFontSize;
 
   /// How many tiles fit fully across the central band (informational; the row
   /// scrolls, selection stays focal — §5.1).
-  int get visibleTiles =>
-      math.max(1, ((screen.width - 2 * safeInset) / (tileSize + tileGap)).floor());
+  int get visibleTiles => math.max(
+      1, ((screen.width - 2 * safeInset) / (tileSize + tileGap)).floor());
 
   // --- Reference layout, authored for a 1080p viewport (scale == 1.0) -------
   // Overscan at the reference is 0.05 * 1080 = 54 on each edge.
   static const double _refUsableH = 1080 - 2 * 54; // 972
   static const double _refStatusBar = 84;
   static const double _refDock = 150;
-  static const double _refTitleStrip = 86;
-  // Tiles fill ~72% of the band left between status bar, title strip and dock,
-  // leaving headroom for the 1.18× selection scale and the breathing ring.
-  static const double _refTileHeight =
-      (_refUsableH - _refStatusBar - _refDock - _refTitleStrip) * 0.72; // ~469
+  static const double _refIndicator = 44; // page-dots strip below the carousel
+
+  /// Card width as a fraction of the viewport width. A landscape card at ~27%
+  /// keeps roughly three cards across at any width — the compact "console"
+  /// carousel from the design guide — regardless of the height-based [scale].
+  static const double _tileWidthFraction = 0.27;
+
+  /// Never let a card's height exceed this share of the vertical band left for
+  /// the carousel (keeps focus ring + glow headroom, and caps very tall cards
+  /// on narrow/tall viewports).
+  static const double _tileBandFill = 0.90;
 
   /// Computes metrics for a viewport of [size], honouring the config's overscan
   /// fraction, tile aspect ratio and [uiScale] density multiplier.
@@ -96,7 +108,8 @@ class ResponsiveMetrics {
     final h = size.height;
 
     // Safe area: a fraction of the smaller dimension, bounded for sanity.
-    final safeInset = (math.min(w, h) * overscanFraction).clamp(8.0, 96.0).toDouble();
+    final safeInset =
+        (math.min(w, h) * overscanFraction).clamp(8.0, 96.0).toDouble();
     final usableH = h - 2 * safeInset;
 
     // The one scale factor: height of the usable band vs the reference,
@@ -107,32 +120,38 @@ class ResponsiveMetrics {
     final autoScale = usableH / _refUsableH;
     final scale = (autoScale * uiScale).clamp(0.5, 3.0).toDouble();
 
-    // Everything below is reference × scale — homogeneous by construction.
+    // Chrome (status bar, dock, indicator, fonts) is reference × scale —
+    // homogeneous by construction.
     final statusBarHeight = _refStatusBar * scale;
     final dockHeight = _refDock * scale;
-    final titleStripHeight = _refTitleStrip * scale;
+    final indicatorHeight = _refIndicator * scale;
+    final centerHeight = math.max(0.0, usableH - statusBarHeight - dockHeight);
 
-    // Vertical space actually left for the tile band. With uiScale == 1 this is
-    // exactly the reference tile band × scale; with a non-neutral uiScale the
-    // tile height is capped so an oversized knob can never overflow the screen.
-    final centerHeight =
-        math.max(0.0, usableH - statusBarHeight - dockHeight);
-    final tileHeight = math.min(
-      _refTileHeight * scale,
-      math.max(0.0, centerHeight - titleStripHeight) * 0.98,
-    );
-    final tileWidth = tileHeight * tileAspectRatio;
+    // Cards are landscape and WIDTH-relative (see _tileWidthFraction), so the
+    // carousel keeps ~3 cards across at any width. Height derives from the
+    // aspect ratio, capped so a card never overflows the vertical band.
+    final tileBand = math.max(0.0, centerHeight - indicatorHeight);
+    final maxTileHeight = tileBand * _tileBandFill;
+    var tileWidth = w * _tileWidthFraction;
+    var tileHeight = tileWidth / tileAspectRatio;
+    if (tileHeight > maxTileHeight) {
+      tileHeight = maxTileHeight;
+      tileWidth = tileHeight * tileAspectRatio;
+    }
 
-    // Wide enough that a selected tile (scaled 1.18× + breathing ring) never
-    // touches its neighbours.
-    final tileGap = tileWidth * 0.20;
-    final tileRadius = tileWidth * cornerRadiusFraction;
+    // Compact carousel: a tight base gap keeps non-selected cards close (they
+    // recede via scale + opacity, which adds the visual separation). Adjacent
+    // cards stay partly visible to suggest the row is swipeable.
+    final tileGap = tileWidth * 0.06;
+    final tileRadius = tileHeight * cornerRadiusFraction;
     final dockButtonSize = dockHeight * 0.52;
 
-    // Typography, all off the same scale.
-    final titleFontSize = titleStripHeight * 0.44;
+    // Typography. In-card app name + subtitle scale off the card; status bar off
+    // its own band; badge kept small and discreet.
+    final titleFontSize = tileHeight * 0.12;
+    final subtitleFontSize = tileHeight * 0.072;
     final statusFontSize = statusBarHeight * 0.34;
-    final badgeFontSize = tileHeight * 0.085;
+    final badgeFontSize = tileHeight * 0.075;
 
     return ResponsiveMetrics._(
       screen: size,
@@ -141,12 +160,14 @@ class ResponsiveMetrics {
       statusBarHeight: statusBarHeight,
       dockHeight: dockHeight,
       centerHeight: centerHeight,
-      titleStripHeight: titleStripHeight,
-      tileSize: tileWidth, // width of a tile
+      indicatorHeight: indicatorHeight,
+      tileSize: tileWidth, // width of a card
+      tileHeight: tileHeight,
       tileGap: tileGap,
       tileRadius: tileRadius,
       dockButtonSize: dockButtonSize,
       titleFontSize: titleFontSize,
+      subtitleFontSize: subtitleFontSize,
       statusFontSize: statusFontSize,
       badgeFontSize: badgeFontSize,
     );

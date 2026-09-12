@@ -22,6 +22,7 @@ import 'src/sway/sway_ipc.dart';
 import 'src/ui/focus_controller.dart';
 import 'src/ui/home_screen.dart';
 import 'src/ui/overlay_menu.dart';
+import 'src/ui/settings_panel.dart';
 import 'src/ui/theme.dart';
 
 /// Minimal default config seeded on first run if none exists.
@@ -142,6 +143,14 @@ class _LauncherAppState extends State<LauncherApp> {
   OverlayChoice _overlayChoice = OverlayChoice.resume;
   String? _toast;
 
+  // Settings panel (§5.5, §7 learning mode).
+  bool _settingsVisible = false;
+  SettingsAction _settingsChoice = SettingsAction.reassignGuide;
+  bool _learning = false;
+  int _gamepadCount = 0;
+  late Binding _guideBinding =
+      Binding.decode(widget.backend.config.settings.guideBinding);
+
   Settings get _settings => widget.backend.config.settings;
   AppController? get _controller => widget.backend.controller;
   String get _assetsRoot => _assetsRootFor(widget.backend.loader.configPath);
@@ -158,6 +167,11 @@ class _LauncherAppState extends State<LauncherApp> {
     _subs.add(input.onKey.listen(_onNav));
     _subs.add(input.onGuide.listen((_) => _controller?.handleGuide()));
     _subs.add(input.onActivity.listen((_) => _onActivity()));
+    _subs.add(input.onLearned.listen(_onLearned));
+    _subs.add(input.onDevices.listen((list) {
+      final pads = list.where((d) => d.isGamepad).length;
+      if (mounted) setState(() => _gamepadCount = pads);
+    }));
 
     final ctrl = _controller;
     if (ctrl != null) {
@@ -190,6 +204,10 @@ class _LauncherAppState extends State<LauncherApp> {
   // Gamepad/keyboard navigation routing (§5.2).
   void _onNav(NavEvent e) {
     if (!e.isDown) return; // act on press edge
+    if (_settingsVisible) {
+      _onSettingsNav(e.key);
+      return;
+    }
     if (_overlayVisible) {
       _onOverlayNav(e.key);
       return;
@@ -251,6 +269,88 @@ class _LauncherAppState extends State<LauncherApp> {
     }
   }
 
+  // --- Settings panel + learning mode (§5.5, §7) ---------------------------
+
+  void _openSettings() {
+    setState(() {
+      _settingsVisible = true;
+      _settingsChoice = SettingsAction.reassignGuide;
+      _learning = false;
+    });
+    widget.backend.input.rescan(); // refresh the "controllers detected" count
+  }
+
+  void _closeSettings() {
+    if (_learning) widget.backend.input.cancelLearn();
+    setState(() {
+      _settingsVisible = false;
+      _learning = false;
+    });
+  }
+
+  void _onSettingsNav(NavKey key) {
+    if (_learning) {
+      // While learning, the isolate consumes gestures exclusively; the only
+      // local control is B to abort (may not arrive if it's captured first).
+      if (key == NavKey.b) {
+        widget.backend.input.cancelLearn();
+        setState(() => _learning = false);
+      }
+      return;
+    }
+    const order = SettingsPanel.order;
+    var idx = order.indexOf(_settingsChoice);
+    switch (key) {
+      case NavKey.up:
+        idx = (idx - 1 + order.length) % order.length;
+        setState(() => _settingsChoice = order[idx]);
+        break;
+      case NavKey.down:
+        idx = (idx + 1) % order.length;
+        setState(() => _settingsChoice = order[idx]);
+        break;
+      case NavKey.a:
+        _confirmSettings();
+        break;
+      case NavKey.b:
+        _closeSettings();
+        break;
+      default:
+        break;
+    }
+  }
+
+  void _confirmSettings() {
+    switch (_settingsChoice) {
+      case SettingsAction.reassignGuide:
+        widget.backend.input.learnNext();
+        setState(() => _learning = true);
+        break;
+      case SettingsAction.close:
+        _closeSettings();
+        break;
+    }
+  }
+
+  Future<void> _onLearned(Binding learned) async {
+    if (!_learning) return; // stray event from an aborted session
+    _guideBinding = learned;
+    // Apply live (guide + any configured keyboard fallbacks stay active).
+    widget.backend.input.setBindings([
+      learned,
+      for (final b in _settings.fallbackBindings) Binding.decode(b),
+    ]);
+    // Persist, touching only the guide_binding line (§7).
+    try {
+      await widget.backend.loader.saveGuideBinding(learned.encode());
+    } catch (e) {
+      _showToast('Guide learned but could not be saved: $e');
+    }
+    if (!mounted) return;
+    setState(() => _learning = false);
+    _showToast('Guide set to: ${learned.describe()}');
+  }
+
   void _confirm() {
     if (_focus.region == FocusRegion.tiles) {
       final entry = _focus.selectedEntry;
@@ -276,21 +376,26 @@ class _LauncherAppState extends State<LauncherApp> {
         ctrl?.closeActive();
         break;
       case OverlayChoice.settings:
-        _showToast('Settings panel: not implemented in V1.');
+        _openSettings();
         break;
     }
   }
 
   void _onDockAction(DockAction action) {
-    // V1: most dock actions are placeholders (§5.1 composition configurable).
+    if (action == DockAction.settings) {
+      _openSettings();
+      return;
+    }
+    // V1: the remaining dock actions are placeholders (§5.1 composition
+    // configurable — full sections land in M6).
     _showToast('Dock action: ${action.name} (not implemented in V1)');
   }
 
   void _onActivity() {
     // A gamepad emits no libinput events swayidle can see, so any controller
-    // activity while an app is active should keep the display awake (§8).
-    // Best-effort DPMS wake could be issued here via a Sway command; omitted
-    // to avoid spamming IPC — the supervisor/swayidle config handles idle.
+    // activity keeps the display awake (§8, Annexe A). The controller throttles
+    // the actual IPC so this is safe to call on every input.
+    _controller?.wakeDisplay();
   }
 
   void _showToast(String msg) {
@@ -331,6 +436,17 @@ class _LauncherAppState extends State<LauncherApp> {
                   theme: _theme,
                   appTitle: _controller?.active?.entry.title ?? '',
                   selected: _overlayChoice,
+                ),
+              ),
+            if (_settingsVisible)
+              Positioned.fill(
+                child: SettingsPanel(
+                  theme: _theme,
+                  guideDescription: _guideBinding.describe(),
+                  selected: _settingsChoice,
+                  learning: _learning,
+                  userName: _settings.userName,
+                  gamepadCount: _gamepadCount,
                 ),
               ),
             if (_toast != null) _toastWidget(_toast!),

@@ -76,6 +76,17 @@ class _InputLoop {
   BindingLearner? _learner;
   bool _running = true;
 
+  /// Key codes that participate in a Guide binding. Nav is suppressed for these
+  /// so a combo like Start+Select (mapped to +/- section nav) doesn't also
+  /// trigger navigation while it fires the Guide gesture (§7 vigilance).
+  final Set<int> _bindingCodes = {};
+
+  /// Cheap hotplug: the input layer has no udev listener, so we re-scan the
+  /// device set periodically (spec's "plan B" polling, §8) and only re-open
+  /// when membership actually changed.
+  DateTime _lastRescan = DateTime.fromMillisecondsSinceEpoch(0);
+  static const Duration _rescanInterval = Duration(seconds: 3);
+
   void start() {
     _out.send({'tag': InputMsg.ready, 'port': _in.sendPort});
     _in.listen(_onCommand);
@@ -89,6 +100,9 @@ class _InputLoop {
       case InputCmd.setBindings:
         final list = (raw['bindings'] as List).cast<String>();
         _detector.bindings = list.map(Binding.decode).toList();
+        _bindingCodes
+          ..clear()
+          ..addAll(_detector.bindings.expand((b) => b.codes));
         break;
       case InputCmd.learn:
         _learner = BindingLearner();
@@ -161,6 +175,17 @@ class _InputLoop {
       _out.send({'tag': InputMsg.guide, 'binding': long.encode()});
     }
 
+    // Periodic hotplug re-scan (cheap; only re-opens on membership change).
+    final now = DateTime.now();
+    if (now.difference(_lastRescan) >= _rescanInterval) {
+      _lastRescan = now;
+      final targets = InputDiscovery.listenTargets().toSet();
+      final current = _devices.keys.toSet();
+      if (targets.length != current.length || !targets.containsAll(current)) {
+        _openDevices();
+      }
+    }
+
     // Re-schedule promptly.
     Timer(const Duration(milliseconds: 1), _pump);
   }
@@ -183,7 +208,8 @@ class _InputLoop {
       if (fired != null) {
         _out.send({'tag': InputMsg.guide, 'binding': fired.encode()});
       }
-      _emitNav(e);
+      // Don't drive navigation with a key that's part of a Guide binding.
+      if (!_bindingCodes.contains(e.code)) _emitNav(e);
     } else if (e.type == evAbs) {
       _emitHatNav(e);
     }
