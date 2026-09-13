@@ -9,6 +9,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/ui/layout.dart';
 
 import 'src/providers/bootstrap.dart';
 import 'src/providers/config_providers.dart';
@@ -21,85 +22,170 @@ void main() {
   runApp(const ProviderScope(child: LauncherApp()));
 }
 
-/// Gates on the backend bootstrap: splash while loading, diagnostic on error,
-/// the real app once ready.
+/// Écran d'aiguillage principal selon le bootstrap asynchrone (Sway, config, input).
 class LauncherApp extends ConsumerWidget {
   const LauncherApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ref.watch(bootstrapProvider).when(
-          loading: () =>
-              const _DiagnosticApp(message: 'Starting…', spinner: true),
-          error: (e, _) => _DiagnosticApp(message: 'Startup failed:\n$e'),
-          data: (_) => const _LauncherRoot(),
+          loading: () => const _DiagnosticApp(message: 'Starting…', spinner: true),
+          error: (err, _) => _DiagnosticApp(message: 'Startup failed:\n$err'),
+          data: (_) => const _LauncherAppShell(),
         );
   }
 }
 
-/// The router-driven app. Activating [shellControllerProvider] here wires all
-/// input/controller routing for the session; the builder hosts a global toast
-/// layer above every route.
-class _LauncherRoot extends ConsumerWidget {
-  const _LauncherRoot();
+/// Coquille de l'application : configure MaterialApp.router de manière pérenne.
+/// Ce widget NE DOIT PAS être reconstruit lors des changements d'état fréquents.
+class _LauncherAppShell extends ConsumerWidget {
+  const _LauncherAppShell();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(shellControllerProvider); // activate input routing + stream wiring
-    final theme = ref.watch(themeProvider);
+    // Écoute du thème uniquement pour la configuration de base de MaterialApp
+    final theme = ref.watch(themeProvider.select((t) => t.material));
+    final router = ref.watch(goRouterProvider);
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      theme: theme.material,
-      routerConfig: ref.watch(goRouterProvider),
+      theme: theme,
+      routerConfig: router,
       builder: (context, child) {
-        return Stack(
-          children: [
-            child ?? const SizedBox.shrink(),
-            Consumer(
-              builder: (context, ref, _) {
-                final msg = ref.watch(toastProvider);
-                if (msg == null) return const SizedBox.shrink();
-                return _Toast(theme: theme, message: msg);
-              },
-            ),
-          ],
-        );
+        // Enregistrement synchrone de la taille de l'écran hôte sans frame delay
+        final view = View.of(context);
+        final physicalSize = view.physicalSize;
+        final dpr = view.devicePixelRatio;
+        final logicalSize = physicalSize / dpr;
+
+        if (logicalSize.width > 0 && logicalSize.height > 0) {
+          final current = ref.read(screenSizeProvider);
+          if (current != logicalSize) {
+            // Mise à jour synchrone dans le microtask queue pour éviter le conflit d'arbre en cours de build
+            Future.microtask(() {
+              ref.read(screenSizeProvider.notifier).state = logicalSize;
+            });
+          }
+        }
+
+        // Active le shell controller (gestion des gamepads & signaux Sway) une fois le MaterialApp prêt
+        return _ShellHost(child: child);
       },
     );
   }
 }
 
-/// Transient status message pinned near the bottom, above every route.
-class _Toast extends StatelessWidget {
-  const _Toast({required this.theme, required this.message});
-  final LauncherTheme theme;
+/// Hôte de premier plan : active le shellController et empile la couche de notification (Toast).
+class _ShellHost extends ConsumerWidget {
+  const _ShellHost({required this.child});
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
+    ref.watch(shellControllerProvider);
+
+    return Stack(
+      children: [
+        if (child != null) child!,
+        // RepaintBoundary isole le toast pour qu'une apparition/disparition
+        // ne force pas le re-render de l'écran de jeu situé dessous.
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 28,
+          child: RepaintBoundary(
+            child: _GlobalToastLayer(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Couche d'affichage réactive des Toasts avec animation fluide (Switch-like)
+class _GlobalToastLayer extends ConsumerWidget {
+  const _GlobalToastLayer();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final message = ref.watch(toastProvider);
+    final theme = ref.watch(themeProvider);
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      reverseDuration: const Duration(milliseconds: 150),
+      transitionBuilder: (child, animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.25),
+              end: Offset.zero,
+            ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+            child: child,
+          ),
+        );
+      },
+      child: message == null
+          ? const SizedBox.shrink()
+          : _ToastPill(
+              key: ValueKey(message),
+              message: message,
+              theme: theme,
+            ),
+    );
+  }
+}
+
+class _ToastPill extends StatelessWidget {
+  const _ToastPill({
+    super.key,
+    required this.message,
+    required this.theme,
+  });
+
   final String message;
+  final LauncherTheme theme;
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 24,
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.accent.withValues(alpha: 0.4)),
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xEB1A1A1A), // Noir Switch opaque à 92%
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: theme.accent.withValues(alpha: 0.5),
+            width: 1.5,
           ),
-          child: Text(message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: theme.onSurface, fontSize: 16)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.4),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: theme.onSurface,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.none, // Empêche les soulignés jaunes sans Scaffold
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Fallback UI for startup errors / loading.
+/// Écran de secours minimal (Kernel Panic / Fail-soft)
 class _DiagnosticApp extends StatelessWidget {
   const _DiagnosticApp({required this.message, this.spinner = false});
   final String message;
@@ -110,19 +196,28 @@ class _DiagnosticApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
-        backgroundColor: const Color(0xFF000000),
+        backgroundColor: const Color(0xFF101010),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (spinner) const CircularProgressIndicator(),
-              if (spinner) const SizedBox(height: 24),
+              if (spinner)
+                const SizedBox.square(
+                  dimension: 36,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+              if (spinner) const SizedBox(height: 28),
               Padding(
-                padding: const EdgeInsets.all(32),
+                padding: const EdgeInsets.symmetric(horizontal: 40),
                 child: Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70, fontSize: 18),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 16,
+                    fontFamily: 'monospace',
+                    height: 1.4,
+                  ),
                 ),
               ),
             ],

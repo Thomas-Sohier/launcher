@@ -30,16 +30,9 @@ class TileRow extends StatelessWidget {
   final int selectedIndex;
   final ResponsiveMetrics metrics;
   final LauncherTheme theme;
-
-  /// Whether the tile row (vs the dock) currently holds focus.
   final bool focused;
-
-  /// Base directory that relative icon paths resolve against.
   final String assetsRoot;
 
-  // Graduated sizing by distance from the selection (Selected > Adjacent >
-  // Peripheral). The focal card is the reference size; neighbours recede in
-  // both scale and opacity so exactly one card ever reads as selected.
   static const double _selectedScale = 1.0;
   static const double _adjacentScale = 0.9;
   static const double _peripheralScale = 0.82;
@@ -65,8 +58,10 @@ class TileRow extends StatelessWidget {
       return SizedBox(
         height: m.centerHeight,
         child: Center(
-          child: Text('No apps configured',
-              style: TextStyle(color: theme.muted, fontSize: m.titleFontSize)),
+          child: Text(
+            'No apps configured',
+            style: TextStyle(color: theme.muted, fontSize: m.titleFontSize),
+          ),
         ),
       );
     }
@@ -78,65 +73,104 @@ class TileRow extends StatelessWidget {
       builder: (context, outer) {
         final rowHeight = outer.maxHeight;
         final centre = outer.maxWidth / 2;
+        // Décalage pour centrer exactement la tuile sélectionnée
         final targetOffset = centre - (sel * step + m.tileSize / 2);
         final top = (rowHeight - m.tileHeight) / 2;
 
-        // Clip only horizontally (cards sliding off the sides) so the selected
-        // card's ring/glow is never cut top or bottom.
+        // CULLING OPTIMIZATION :
+        // Calcule combien de tuiles peuvent tenir sur l'écran pour éviter de
+        // rendre les dizaines d'autres tuiles invisibles.
+        final visibleRadius = (outer.maxWidth / (2 * step)).ceil() + 1;
+        final minIdx = (sel - visibleRadius).clamp(0, entries.length - 1);
+        final maxIdx = (sel + visibleRadius).clamp(0, entries.length - 1);
+
+        // Ordonnancement Z : de l'extérieur vers l'intérieur pour le chevauchement
+        final visibleIndices = <int>[];
+        for (var i = minIdx; i <= maxIdx; i++) {
+          if (i != sel) visibleIndices.add(i);
+        }
+        visibleIndices.sort((a, b) => (b - sel).abs().compareTo((a - sel).abs()));
+
         return ClipRect(
-          clipper: _HorizontalRowClip(),
+          clipper: const _HorizontalRowClip(),
+          // L'animation anime uniquement la translation X globale.
+          // Transform.translate opère au niveau Layer GPU, évitant le relayout de chaque carte.
           child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: targetOffset, end: targetOffset),
+            tween: Tween<double>(begin: targetOffset, end: targetOffset),
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            builder: (context, offset, _) {
-              Widget tileAt(int i) {
-                final d = (i - sel).abs();
-                return Positioned(
-                  left: offset + i * step,
-                  top: top,
-                  child: _Tile(
-                    entry: entries[i],
-                    width: m.tileSize,
-                    height: m.tileHeight,
-                    radius: m.tileRadius,
-                    theme: theme,
-                    selected: i == sel,
-                    focused: focused,
-                    scale: _scaleForDistance(d),
-                    opacity: _opacityForDistance(d),
-                    titleFontSize: m.titleFontSize,
-                    subtitleFontSize: m.subtitleFontSize,
-                    badgeFontSize: m.badgeFontSize,
-                    assetsRoot: assetsRoot,
-                  ),
-                );
-              }
-
-              // Paint from the farthest card inward, selected last, so nearer
-              // cards overlap farther ones and the selected card's ring is
-              // never covered by a neighbour.
-              final order = [
-                for (var i = 0; i < entries.length; i++)
-                  if (i != sel) i
-              ]..sort((a, b) => (b - sel).abs().compareTo((a - sel).abs()));
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  for (final i in order) tileAt(i),
-                  tileAt(sel),
-                ],
+            builder: (context, offset, child) {
+              return Transform.translate(
+                offset: Offset(offset, 0),
+                child: child,
               );
             },
+            // On passe les tuiles en "child" pré-construit du TweenAnimationBuilder :
+            // Elles ne sont PAS reconstruites à chaque tick d'animation !
+            child: SizedBox(
+              height: rowHeight,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  for (final i in visibleIndices)
+                    _buildTilePositioned(
+                      index: i,
+                      sel: sel,
+                      step: step,
+                      top: top,
+                      m: m,
+                    ),
+                  // La tuile sélectionnée est placée en dernier (sommet de pile Z)
+                  _buildTilePositioned(
+                    index: sel,
+                    sel: sel,
+                    step: step,
+                    top: top,
+                    m: m,
+                  ),
+                ],
+              ),
+            ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTilePositioned({
+    required int index,
+    required int sel,
+    required double step,
+    required double top,
+    required ResponsiveMetrics m,
+  }) {
+    final d = (index - sel).abs();
+    return Positioned(
+      key: ValueKey(entries[index].title), // Clé stable pour le recycling d'éléments
+      left: index * step,
+      top: top,
+      child: _Tile(
+        entry: entries[index],
+        width: m.tileSize,
+        height: m.tileHeight,
+        radius: m.tileRadius,
+        theme: theme,
+        selected: index == sel,
+        focused: focused,
+        scale: _scaleForDistance(d),
+        opacity: _opacityForDistance(d),
+        titleFontSize: m.titleFontSize,
+        subtitleFontSize: m.subtitleFontSize,
+        badgeFontSize: m.badgeFontSize,
+        assetsRoot: assetsRoot,
+      ),
     );
   }
 }
 
 class _Tile extends StatelessWidget {
   const _Tile({
+    super.key,
     required this.entry,
     required this.width,
     required this.height,
@@ -172,197 +206,221 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highlight = selected && focused;
-    final art = _art();
+    final iconPath = _resolvePath();
+    final dpr = MediaQuery.devicePixelRatioOf(context);
 
-    // White focus ring: a thin (2–3 px) outline just outside the card, radius
-    // slightly larger than the card's, drawn via negative insets so it is never
-    // clipped and does not shift the layout. Sized off the shorter edge.
     final gap = height * 0.03;
     final ringWidth = (height * 0.011).clamp(2.0, 3.0).toDouble();
 
-    return AnimatedScale(
-      scale: scale,
-      duration: _anim,
-      curve: _curve,
-      child: AnimatedOpacity(
-        opacity: opacity,
+    // RepaintBoundary sur chaque tuile : le raster de la jaquette et du dégradé
+    // est mis en cache mémoire GPU et n'est pas recalculé lors des zooms/slides.
+    return RepaintBoundary(
+      child: AnimatedScale(
+        scale: scale,
         duration: _anim,
         curve: _curve,
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (highlight)
-                Positioned(
-                  left: -gap,
-                  top: -gap,
-                  right: -gap,
-                  bottom: -gap,
+        child: AnimatedOpacity(
+          opacity: opacity,
+          duration: _anim,
+          curve: _curve,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (highlight)
+                  Positioned(
+                    left: -gap,
+                    top: -gap,
+                    right: -gap,
+                    bottom: -gap,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(radius + gap),
+                        border: Border.all(
+                          color: theme.selectionRing,
+                          width: ringWidth,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            blurRadius: height * 0.06,
+                            spreadRadius: height * 0.004,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(radius + gap),
+                      color: theme.tilePlaceholder,
+                      borderRadius: BorderRadius.circular(radius),
                       border: Border.all(
-                        color: theme.selectionRing,
-                        width: ringWidth,
+                        color: Colors.white.withValues(alpha: 0.06),
+                        width: 1,
                       ),
-                      // Very subtle glow so focus stays visible on a
-                      // low-contrast TV without reading as a neon effect.
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          blurRadius: height * 0.06,
-                          spreadRadius: height * 0.004,
-                        ),
-                      ],
                     ),
-                  ),
-                ),
-              Positioned.fill(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: theme.tilePlaceholder,
-                    borderRadius: BorderRadius.circular(radius),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      width: 1,
-                    ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (art != null)
-                        Image.file(art,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _placeholder())
-                      else
-                        _placeholder(),
-                      _labelOverlay(),
-                      if (entry.badge != null)
-                        Positioned(
-                          top: height * 0.06,
-                          right: height * 0.06,
-                          child: _Badge(
-                            text: entry.badge!,
-                            theme: theme,
-                            fontSize: badgeFontSize,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(radius),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (iconPath != null)
+                            Image.file(
+                              File(iconPath),
+                              fit: BoxFit.cover,
+                              // Optimisation VRAM : décodage à la taille réelle affichée
+                              cacheWidth: (width * dpr).round(),
+                              cacheHeight: (height * dpr).round(),
+                              // Zéro appel à existsSync() : si le fichier n'existe pas,
+                              // le framework bascule de façon asynchrone sur errorBuilder.
+                              errorBuilder: (_, __, ___) => _placeholder(),
+                            )
+                          else
+                            _placeholder(),
+                          _LabelOverlay(
+                            title: entry.title,
+                            subtitle: entry.subtitle,
+                            height: height,
+                            titleFontSize: titleFontSize,
+                            subtitleFontSize: subtitleFontSize,
                           ),
-                        ),
-                    ],
+                          if (entry.badge != null)
+                            Positioned(
+                              top: height * 0.06,
+                              right: height * 0.06,
+                              child: _Badge(
+                                text: entry.badge!,
+                                theme: theme,
+                                fontSize: badgeFontSize,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Bottom scrim + app name (and optional subtitle), rendered by the UI so the
-  /// typography is consistent across every card.
-  Widget _labelOverlay() {
-    final subtitle = entry.subtitle;
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: Container(
-        padding: EdgeInsets.fromLTRB(
-          height * 0.08,
-          height * 0.22,
-          height * 0.08,
-          height * 0.07,
-        ),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x00000000), Color(0xB3000000)],
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              entry.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: titleFontSize,
-                fontWeight: FontWeight.w700,
-                height: 1.05,
-              ),
+              ],
             ),
-            if (subtitle != null && subtitle.isNotEmpty)
-              Padding(
-                padding: EdgeInsets.only(top: height * 0.02),
-                child: Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: subtitleFontSize,
-                    fontWeight: FontWeight.w500,
-                    height: 1.1,
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  File? _art() {
+  String? _resolvePath() {
     final icon = entry.icon;
     if (icon == null || icon.isEmpty) return null;
-    final path = icon.startsWith('/') ? icon : '$assetsRoot/$icon';
-    final f = File(path);
-    return f.existsSync() ? f : null;
+    return icon.startsWith('/') ? icon : '$assetsRoot/$icon';
   }
 
   Widget _placeholder() {
-    // Deterministic colour from the title so placeholders stay stable, with the
-    // app's initial as a stand-in logo (the name is drawn by the overlay).
     final hash = entry.title.codeUnits.fold<int>(0, (a, c) => a + c);
     final hue = (hash * 37) % 360;
     final color = HSVColor.fromAHSV(1, hue.toDouble(), 0.35, 0.28).toColor();
-    final initial =
-        entry.title.isEmpty ? '?' : entry.title.characters.first.toUpperCase();
-    return Container(
+    final initial = entry.title.isEmpty ? '?' : entry.title.characters.first.toUpperCase();
+
+    return ColoredBox(
       color: color,
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.95),
-          fontSize: height * 0.42,
-          fontWeight: FontWeight.w800,
-          height: 1.0,
+      child: Center(
+        child: Text(
+          initial,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.95),
+            fontSize: height * 0.42,
+            fontWeight: FontWeight.w800,
+            height: 1.0,
+          ),
         ),
       ),
     );
   }
 }
 
-/// Small pill that badges a card (e.g. "PC", "GBA"). Sizes off the central
-/// scale unit ([fontSize] comes from `metrics.badgeFontSize`) and echoes the
-/// dock buttons' visual language — a rounded, bordered chip — while keeping a
-/// dark scrim so it stays legible over bright cover art.
+class _LabelOverlay extends StatelessWidget {
+  const _LabelOverlay({
+    required this.title,
+    required this.subtitle,
+    required this.height,
+    required this.titleFontSize,
+    required this.subtitleFontSize,
+  });
+
+  final String title;
+  final String? subtitle;
+  final double height;
+  final double titleFontSize;
+  final double subtitleFontSize;
+
+  static const _scrimGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x00000000), Color(0xB3000000)],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(gradient: _scrimGradient),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            height * 0.08,
+            height * 0.22,
+            height * 0.08,
+            height * 0.07,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: titleFontSize,
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                ),
+              ),
+              if (subtitle != null && subtitle!.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.only(top: height * 0.02),
+                  child: Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.7),
+                      fontSize: subtitleFontSize,
+                      fontWeight: FontWeight.w500,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Badge extends StatelessWidget {
   const _Badge({
     required this.text,
     required this.theme,
     required this.fontSize,
   });
+
   final String text;
   final LauncherTheme theme;
   final double fontSize;
@@ -370,11 +428,7 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderWidth = (fontSize * 0.09).clamp(1.0, 3.0).toDouble();
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: fontSize * 0.6,
-        vertical: fontSize * 0.28,
-      ),
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(999),
@@ -383,27 +437,31 @@ class _Badge extends StatelessWidget {
           width: borderWidth,
         ),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: theme.accent,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          letterSpacing: fontSize * 0.02,
-          height: 1.0,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: fontSize * 0.6,
+          vertical: fontSize * 0.28,
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: theme.accent,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
+            letterSpacing: fontSize * 0.02,
+            height: 1.0,
+          ),
         ),
       ),
     );
   }
 }
 
-/// Clips a widget on the horizontal axis only, leaving vertical overflow
-/// untouched — used so the selected card's ring/glow (which extends a few
-/// pixels above/below the card) is not cut off.
 class _HorizontalRowClip extends CustomClipper<Rect> {
+  const _HorizontalRowClip();
+
   @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(0, -size.height, size.width, size.height * 3);
+  Rect getClip(Size size) => Rect.fromLTWH(0, -size.height, size.width, size.height * 3);
 
   @override
   bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;

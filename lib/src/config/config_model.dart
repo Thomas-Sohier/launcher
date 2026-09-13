@@ -5,7 +5,9 @@
 // con_id, state) are deliberately absent — those belong to the runtime
 // registry (§6.3) and are never persisted.
 
+import 'dart:developer' as developer;
 import 'dart:ui' show Color;
+import 'package:flutter/foundation.dart';
 
 /// General app behaviour/capability of a launched entry (§6.11).
 enum AppProfile { pausable, realtime, background }
@@ -16,7 +18,7 @@ enum GuideAction { pauseMenu, background, disconnect, close }
 /// Windowing hint used only to bias PID↔window correlation (§6.4).
 enum EntryType { native, x11 }
 
-AppProfile _profileFrom(String? s) {
+AppProfile _profileFrom(String? s, String entryId) {
   switch (s) {
     case 'realtime':
       return AppProfile.realtime;
@@ -26,11 +28,15 @@ AppProfile _profileFrom(String? s) {
     case null:
       return AppProfile.pausable;
     default:
-      throw FormatException('Unknown profile: "$s"');
+      developer.log(
+        'Unknown profile "$s" for entry "$entryId". Defaulting to "pausable".',
+        name: 'ConfigModel',
+      );
+      return AppProfile.pausable;
   }
 }
 
-GuideAction _guideActionFrom(String? s) {
+GuideAction _guideActionFrom(String? s, String entryId) {
   switch (s) {
     case 'background':
       return GuideAction.background;
@@ -42,12 +48,15 @@ GuideAction _guideActionFrom(String? s) {
     case null:
       return GuideAction.pauseMenu;
     default:
-      throw FormatException('Unknown guide_action: "$s"');
+      developer.log(
+        'Unknown guide_action "$s" for entry "$entryId". Defaulting to "pause_menu".',
+        name: 'ConfigModel',
+      );
+      return GuideAction.pauseMenu;
   }
 }
 
-EntryType _typeFrom(String? s) =>
-    s == 'x11' ? EntryType.x11 : EntryType.native;
+EntryType _typeFrom(String? s) => s == 'x11' ? EntryType.x11 : EntryType.native;
 
 /// Parses "#RRGGBB" / "#AARRGGBB" into a [Color], defaulting to [fallback].
 Color parseColor(String? hex, Color fallback) {
@@ -61,6 +70,7 @@ Color parseColor(String? hex, Color fallback) {
 }
 
 /// One launchable application (§10 "Champs par entrée").
+@immutable
 class MenuEntry {
   const MenuEntry({
     required this.id,
@@ -78,7 +88,7 @@ class MenuEntry {
     this.subtitle,
   });
 
-  final String id; // stable, unique
+  final String id;
   final String title;
   final String exec;
   final String? icon;
@@ -89,42 +99,105 @@ class MenuEntry {
   final EntryType type;
   final AppProfile profile;
   final GuideAction guideAction;
-
-  /// Optional platform/category pill shown top-right of the tile (§5.1).
   final String? badge;
-
-  /// Optional one-line tagline shown under the title inside the card
-  /// (e.g. "Stream your PC"). Kept short and discreet.
   final String? subtitle;
 
   factory MenuEntry.fromMap(Map<String, dynamic> m) {
     final id = m['id'];
     final exec = m['exec'];
     if (id is! String || id.isEmpty) {
-      throw const FormatException('menu entry missing string "id"');
+      throw const FormatException('Menu entry is missing mandatory string "id"');
     }
     if (exec is! String || exec.isEmpty) {
-      throw FormatException('entry "$id" missing "exec"');
+      throw FormatException('Entry "$id" is missing mandatory "exec" command');
     }
+
+    final rawArgs = m['args'];
+    final args = rawArgs is List ? List<String>.unmodifiable(rawArgs.map((e) => '$e')) : const <String>[];
+
     return MenuEntry(
       id: id,
-      title: (m['title'] as String?) ?? id,
+      title: (m['title'] as String?)?.trim().isNotEmpty == true ? (m['title'] as String).trim() : id,
       exec: exec,
       icon: m['icon'] as String?,
       selectedIcon: m['selected_icon'] as String?,
-      args: (m['args'] as List?)?.map((e) => '$e').toList() ?? const [],
+      args: args,
       cwd: (m['cwd'] as String?)?.isEmpty ?? true ? null : m['cwd'] as String,
       fullscreen: (m['fullscreen'] as bool?) ?? true,
       type: _typeFrom(m['type'] as String?),
-      profile: _profileFrom(m['profile'] as String?),
-      guideAction: _guideActionFrom(m['guide_action'] as String?),
+      profile: _profileFrom(m['profile'] as String?, id),
+      guideAction: _guideActionFrom(m['guide_action'] as String?, id),
       badge: m['badge'] as String?,
       subtitle: m['subtitle'] as String?,
     );
   }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'exec': exec,
+      if (icon != null) 'icon': icon,
+      if (selectedIcon != null) 'selected_icon': selectedIcon,
+      if (args.isNotEmpty) 'args': args,
+      if (cwd != null) 'cwd': cwd,
+      'fullscreen': fullscreen,
+      'type': type.name,
+      'profile': switch (profile) {
+        AppProfile.pausable => 'pausable',
+        AppProfile.realtime => 'realtime',
+        AppProfile.background => 'background',
+      },
+      'guide_action': switch (guideAction) {
+        GuideAction.pauseMenu => 'pause_menu',
+        GuideAction.background => 'background',
+        GuideAction.disconnect => 'disconnect',
+        GuideAction.close => 'close',
+      },
+      if (badge != null) 'badge': badge,
+      if (subtitle != null) 'subtitle': subtitle,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MenuEntry &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          exec == other.exec &&
+          icon == other.icon &&
+          selectedIcon == other.selectedIcon &&
+          listEquals(args, other.args) &&
+          cwd == other.cwd &&
+          fullscreen == other.fullscreen &&
+          type == other.type &&
+          profile == other.profile &&
+          guideAction == other.guideAction &&
+          badge == other.badge &&
+          subtitle == other.subtitle;
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        title,
+        exec,
+        icon,
+        selectedIcon,
+        Object.hashAll(args),
+        cwd,
+        fullscreen,
+        type,
+        profile,
+        guideAction,
+        badge,
+        subtitle,
+      );
 }
 
 /// A named row/section of entries (§5.1 tile row; dock sections group them).
+@immutable
 class MenuSection {
   const MenuSection({required this.name, required this.entries});
 
@@ -134,14 +207,33 @@ class MenuSection {
   factory MenuSection.fromMap(Map<String, dynamic> m) {
     final name = (m['name'] as String?) ?? 'Apps';
     final rawEntries = (m['entry'] as List?) ?? const [];
-    final entries = rawEntries
-        .map((e) => MenuEntry.fromMap((e as Map).cast<String, dynamic>()))
-        .toList();
+    final entries = List<MenuEntry>.unmodifiable(
+      rawEntries.map((e) => MenuEntry.fromMap((e as Map).cast<String, dynamic>())),
+    );
     return MenuSection(name: name, entries: entries);
   }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'entry': entries.map((e) => e.toMap()).toList(growable: false),
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MenuSection &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          listEquals(entries, other.entries);
+
+  @override
+  int get hashCode => Object.hash(name, Object.hashAll(entries));
 }
 
 /// Global settings + theme hooks (§5.6, §10).
+@immutable
 class Settings {
   const Settings({
     this.iconSize = 256,
@@ -149,9 +241,9 @@ class Settings {
     this.background,
     this.guideBinding = 'GAMEPAD_BTN_MODE',
     this.fallbackBindings = const [],
-    this.accent = const Color(0xFF00E5FF), // cyan default (§5.4)
+    this.accent = const Color(0xFF00E5FF),
     this.cornerRadiusFraction = 0.14,
-    this.tileAspectRatio = 1.6, // landscape cards (Switch-style covers)
+    this.tileAspectRatio = 1.6,
     this.launchTimeout = const Duration(seconds: 8),
     this.closeTimeout = const Duration(seconds: 5),
     this.launcherWorkspace = 1,
@@ -160,8 +252,8 @@ class Settings {
     this.userName = 'Kiosk',
     this.showClock = true,
     this.showNetwork = true,
-    this.overscanSafeAreaFraction = 0.05, // §5.3 TV overscan margin
-    this.uiScale = 1.0, // global UI density multiplier (1.0 == auto, §5.3)
+    this.overscanSafeAreaFraction = 0.05,
+    this.uiScale = 1.0,
   });
 
   final int iconSize;
@@ -181,29 +273,26 @@ class Settings {
   final bool showClock;
   final bool showNetwork;
   final double overscanSafeAreaFraction;
-
-  /// Global UI density multiplier applied on top of the resolution-derived
-  /// auto scale (see [ResponsiveMetrics]). 1.0 == pure auto; 1.1 == +10% on
-  /// every dimension, 0.9 == -10%. The single knob that rescales the whole UI.
   final double uiScale;
 
   factory Settings.fromMap(Map<String, dynamic> m) {
-    Duration ms(String key, Duration d) {
+    Duration ms(String key, Duration fallback) {
       final v = m[key];
-      return v is int ? Duration(milliseconds: v) : d;
+      return v is int ? Duration(milliseconds: v) : fallback;
     }
+
+    final rawFallbacks = m['fallback_bindings'] as List?;
+    final fallbacks =
+        rawFallbacks != null ? List<String>.unmodifiable(rawFallbacks.map((e) => '$e')) : const <String>[];
 
     return Settings(
       iconSize: (m['icon_size'] as int?) ?? 256,
       columns: (m['columns'] as int?) ?? 5,
       background: m['background'] as String?,
       guideBinding: (m['guide_binding'] as String?) ?? 'GAMEPAD_BTN_MODE',
-      fallbackBindings:
-          (m['fallback_bindings'] as List?)?.map((e) => '$e').toList() ??
-              const [],
+      fallbackBindings: fallbacks,
       accent: parseColor(m['accent'] as String?, const Color(0xFF00E5FF)),
-      cornerRadiusFraction:
-          (m['corner_radius_fraction'] as num?)?.toDouble() ?? 0.14,
+      cornerRadiusFraction: (m['corner_radius_fraction'] as num?)?.toDouble() ?? 0.14,
       tileAspectRatio: (m['tile_aspect_ratio'] as num?)?.toDouble() ?? 1.6,
       launchTimeout: ms('launch_timeout_ms', const Duration(seconds: 8)),
       closeTimeout: ms('close_timeout_ms', const Duration(seconds: 5)),
@@ -213,79 +302,185 @@ class Settings {
       userName: (m['user_name'] as String?) ?? 'Kiosk',
       showClock: (m['show_clock'] as bool?) ?? true,
       showNetwork: (m['show_network'] as bool?) ?? true,
-      overscanSafeAreaFraction:
-          (m['overscan_safe_area_fraction'] as num?)?.toDouble() ?? 0.05,
+      overscanSafeAreaFraction: (m['overscan_safe_area_fraction'] as num?)?.toDouble() ?? 0.05,
       uiScale: (m['ui_scale'] as num?)?.toDouble() ?? 1.0,
     );
   }
 
-  Settings copyWith({String? guideBinding, List<String>? fallbackBindings}) {
+  Settings copyWith({
+    int? iconSize,
+    int? columns,
+    String? background,
+    String? guideBinding,
+    List<String>? fallbackBindings,
+    Color? accent,
+    double? cornerRadiusFraction,
+    double? tileAspectRatio,
+    Duration? launchTimeout,
+    Duration? closeTimeout,
+    int? launcherWorkspace,
+    int? appWorkspace,
+    String? launcherAppId,
+    String? userName,
+    bool? showClock,
+    bool? showNetwork,
+    double? overscanSafeAreaFraction,
+    double? uiScale,
+  }) {
     return Settings(
-      iconSize: iconSize,
-      columns: columns,
-      background: background,
+      iconSize: iconSize ?? this.iconSize,
+      columns: columns ?? this.columns,
+      background: background ?? this.background,
       guideBinding: guideBinding ?? this.guideBinding,
       fallbackBindings: fallbackBindings ?? this.fallbackBindings,
-      accent: accent,
-      cornerRadiusFraction: cornerRadiusFraction,
-      tileAspectRatio: tileAspectRatio,
-      launchTimeout: launchTimeout,
-      closeTimeout: closeTimeout,
-      launcherWorkspace: launcherWorkspace,
-      appWorkspace: appWorkspace,
-      launcherAppId: launcherAppId,
-      userName: userName,
-      showClock: showClock,
-      showNetwork: showNetwork,
-      overscanSafeAreaFraction: overscanSafeAreaFraction,
-      uiScale: uiScale,
+      accent: accent ?? this.accent,
+      cornerRadiusFraction: cornerRadiusFraction ?? this.cornerRadiusFraction,
+      tileAspectRatio: tileAspectRatio ?? this.tileAspectRatio,
+      launchTimeout: launchTimeout ?? this.launchTimeout,
+      closeTimeout: closeTimeout ?? this.closeTimeout,
+      launcherWorkspace: launcherWorkspace ?? this.launcherWorkspace,
+      appWorkspace: appWorkspace ?? this.appWorkspace,
+      launcherAppId: launcherAppId ?? this.launcherAppId,
+      userName: userName ?? this.userName,
+      showClock: showClock ?? this.showClock,
+      showNetwork: showNetwork ?? this.showNetwork,
+      overscanSafeAreaFraction: overscanSafeAreaFraction ?? this.overscanSafeAreaFraction,
+      uiScale: uiScale ?? this.uiScale,
     );
   }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'icon_size': iconSize,
+      'columns': columns,
+      if (background != null) 'background': background,
+      'guide_binding': guideBinding,
+      'fallback_bindings': fallbackBindings,
+      'accent': _colorToHex(accent),
+      'corner_radius_fraction': cornerRadiusFraction,
+      'tile_aspect_ratio': tileAspectRatio,
+      'launch_timeout_ms': launchTimeout.inMilliseconds,
+      'close_timeout_ms': closeTimeout.inMilliseconds,
+      'launcher_workspace': launcherWorkspace,
+      'app_workspace': appWorkspace,
+      'launcher_app_id': launcherAppId,
+      'user_name': userName,
+      'show_clock': showClock,
+      'show_network': showNetwork,
+      'overscan_safe_area_fraction': overscanSafeAreaFraction,
+      'ui_scale': uiScale,
+    };
+  }
+
+  String _colorToHex(Color c) {
+    String h(double v) => (v * 255).round().toRadixString(16).padLeft(2, '0');
+    return '#${h(c.r)}${h(c.g)}${h(c.b)}'.toUpperCase();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Settings &&
+          runtimeType == other.runtimeType &&
+          iconSize == other.iconSize &&
+          columns == other.columns &&
+          background == other.background &&
+          guideBinding == other.guideBinding &&
+          listEquals(fallbackBindings, other.fallbackBindings) &&
+          accent == other.accent &&
+          cornerRadiusFraction == other.cornerRadiusFraction &&
+          tileAspectRatio == other.tileAspectRatio &&
+          launchTimeout == other.launchTimeout &&
+          closeTimeout == other.closeTimeout &&
+          launcherWorkspace == other.launcherWorkspace &&
+          appWorkspace == other.appWorkspace &&
+          launcherAppId == other.launcherAppId &&
+          userName == other.userName &&
+          showClock == other.showClock &&
+          showNetwork == other.showNetwork &&
+          overscanSafeAreaFraction == other.overscanSafeAreaFraction &&
+          uiScale == other.uiScale;
+
+  @override
+  int get hashCode => Object.hashAll([
+        iconSize,
+        columns,
+        background,
+        guideBinding,
+        Object.hashAll(fallbackBindings),
+        accent,
+        cornerRadiusFraction,
+        tileAspectRatio,
+        launchTimeout,
+        closeTimeout,
+        launcherWorkspace,
+        appWorkspace,
+        launcherAppId,
+        userName,
+        showClock,
+        showNetwork,
+        overscanSafeAreaFraction,
+        uiScale,
+      ]);
 }
 
 /// The whole parsed configuration.
+@immutable
 class LauncherConfig {
-  const LauncherConfig({required this.settings, required this.sections});
+  LauncherConfig({required this.settings, required List<MenuSection> sections})
+      : sections = List.unmodifiable(sections),
+        _indexById = {
+          for (final s in sections)
+            for (final e in s.entries) e.id: e,
+        };
 
   final Settings settings;
   final List<MenuSection> sections;
+  final Map<String, MenuEntry> _indexById;
 
   /// Flattened list of every entry across sections.
-  List<MenuEntry> get allEntries =>
-      [for (final s in sections) ...s.entries];
+  List<MenuEntry> get allEntries => [for (final s in sections) ...s.entries];
 
-  /// Returns a copy with the Guide binding updated (used after learning-mode
-  /// re-assignment persists, §7), keeping every other field.
   LauncherConfig withGuideBinding(String encoded) => LauncherConfig(
         settings: settings.copyWith(guideBinding: encoded),
         sections: sections,
       );
 
-  /// Looks up an entry by its stable id.
-  MenuEntry? entryById(String id) {
-    for (final s in sections) {
-      for (final e in s.entries) {
-        if (e.id == id) return e;
-      }
-    }
-    return null;
-  }
+  /// Lookup instantané en O(1).
+  MenuEntry? entryById(String id) => _indexById[id];
 
   factory LauncherConfig.fromMap(Map<String, dynamic> m) {
-    final settings =
-        Settings.fromMap((m['settings'] as Map?)?.cast<String, dynamic>() ?? {});
+    final settings = Settings.fromMap((m['settings'] as Map?)?.cast<String, dynamic>() ?? {});
     final rawMenus = (m['menu'] as List?) ?? const [];
-    final sections = rawMenus
-        .map((e) => MenuSection.fromMap((e as Map).cast<String, dynamic>()))
-        .toList();
+    final sections = rawMenus.map((e) => MenuSection.fromMap((e as Map).cast<String, dynamic>())).toList();
 
-    // Validate id uniqueness (§10: id stable et unique).
+    // Validation stricte d'unicité d'ID (§10).
     final seen = <String>{};
-    for (final e in [for (final s in sections) ...s.entries]) {
-      if (!seen.add(e.id)) {
-        throw FormatException('Duplicate entry id: "${e.id}"');
+    for (final s in sections) {
+      for (final e in s.entries) {
+        if (!seen.add(e.id)) {
+          throw FormatException('Duplicate entry id detected in config: "${e.id}"');
+        }
       }
     }
     return LauncherConfig(settings: settings, sections: sections);
   }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'settings': settings.toMap(),
+      'menu': sections.map((s) => s.toMap()).toList(growable: false),
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LauncherConfig &&
+          runtimeType == other.runtimeType &&
+          settings == other.settings &&
+          listEquals(sections, other.sections);
+
+  @override
+  int get hashCode => Object.hash(settings, Object.hashAll(sections));
 }

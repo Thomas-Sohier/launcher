@@ -1,76 +1,91 @@
 // Layer 3 — config loading & persistence (§10).
 //
-// Resolves ~/.config/switch-launcher/config.toml, parses it into a
-// [LauncherConfig], and can persist a couple of learned settings back (the
-// Guide binding captured via learning mode, §7). It does *not* rewrite the
-// whole file: to avoid clobbering user comments/formatting it edits only the
-// `guide_binding` line, falling back to append if absent.
+// Resolves ~/.config/{appName}/config.toml (honouring $XDG_CONFIG_HOME),
+// parses it into a [LauncherConfig], and provides both full atomic save and
+// targeted line-preserving updates.
 
 import 'dart:io';
-
 import 'package:toml/toml.dart';
 
 import 'config_model.dart';
 
 class ConfigLoader {
-  ConfigLoader({String? explicitPath}) : _explicitPath = explicitPath;
+  ConfigLoader({
+    this.appName = 'switch-launcher',
+    String? explicitPath,
+  }) : _explicitPath = explicitPath;
 
+  /// Nom du sous-dossier sous ~/.config/ (ex: "switch-launcher" ou injecté via settings).
+  final String appName;
   final String? _explicitPath;
 
-  static const String appDir = 'switch-launcher';
   static const String fileName = 'config.toml';
 
-  /// The resolved config path (honours $XDG_CONFIG_HOME, else ~/.config).
+  /// Chemin résolu vers ~/.config/{appName}/config.toml (ou $XDG_CONFIG_HOME/{appName}/config.toml).
   String get configPath {
     final explicit = _explicitPath;
     if (explicit != null) return explicit;
+
     final env = Platform.environment;
-    final base = env['XDG_CONFIG_HOME'] ??
-        '${env['HOME'] ?? Directory.current.path}/.config';
-    return '$base/$appDir/$fileName';
+    final home = env['HOME'] ?? Directory.current.path;
+    final xdgConfig = env['XDG_CONFIG_HOME'];
+    final base = (xdgConfig != null && xdgConfig.isNotEmpty) ? xdgConfig : '$home/.config';
+
+    return '$base/$appName/$fileName';
   }
 
-  /// Loads and parses config. Throws [FileSystemException] if missing and
-  /// [FormatException] on invalid TOML/schema.
+  /// Charge et parse le fichier ~/.config/{appName}/config.toml.
   Future<LauncherConfig> load() async {
     final file = File(configPath);
     if (!await file.exists()) {
-      throw FileSystemException('Config not found', configPath);
+      throw FileSystemException('Config file not found', configPath);
     }
     final text = await file.readAsString();
     final doc = TomlDocument.parse(text).toMap();
     return LauncherConfig.fromMap(doc);
   }
 
-  /// Writes [content] to the config path if no file exists yet (first-run
-  /// seeding from the bundled example).
+  /// Écrit l'intégralité de la configuration [config] en TOML dans ~/.config/{appName}/config.toml.
+  /// L'écriture est atomique (fichier temporaire + rename POSIX).
+  Future<void> save(LauncherConfig config) async {
+    final tomlString = TomlDocument.fromMap(config.toMap()).toString();
+    final file = File(configPath);
+    await _atomicWrite(file, tomlString);
+  }
+
+  /// Écrit le contenu par défaut au premier lancement si aucun fichier n'existe.
   Future<bool> seedIfMissing(String content) async {
     final file = File(configPath);
     if (await file.exists()) return false;
-    await file.parent.create(recursive: true);
-    await file.writeAsString(content);
+    await _atomicWrite(file, content);
     return true;
   }
 
-  /// Persists a newly learned Guide binding into the `[settings]` section,
-  /// touching only the relevant line.
+  /// Met à jour uniquement la ligne `guide_binding` sous `[settings]`
+  /// pour préserver les commentaires et le formatage manuel de l'utilisateur.
   Future<void> saveGuideBinding(String encoded) async {
     final file = File(configPath);
-    final lines = await file.exists()
-        ? await file.readAsLines()
-        : <String>['[settings]'];
+    final lines = await file.exists() ? await file.readAsLines() : <String>['[settings]'];
 
-    final re = RegExp(r'^\s*guide_binding\s*=');
+    var inSettings = false;
     var replaced = false;
+    final guideRegex = RegExp(r'^\s*guide_binding\s*=');
+
     for (var i = 0; i < lines.length; i++) {
-      if (re.hasMatch(lines[i])) {
+      final trimmed = lines[i].trim();
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        inSettings = (trimmed == '[settings]');
+        continue;
+      }
+
+      if (inSettings && guideRegex.hasMatch(lines[i])) {
         lines[i] = 'guide_binding = "$encoded"';
         replaced = true;
         break;
       }
     }
+
     if (!replaced) {
-      // Insert right after the [settings] header, else append a section.
       final idx = lines.indexWhere((l) => l.trim() == '[settings]');
       if (idx >= 0) {
         lines.insert(idx + 1, 'guide_binding = "$encoded"');
@@ -81,7 +96,20 @@ class ConfigLoader {
           ..add('guide_binding = "$encoded"');
       }
     }
-    await file.parent.create(recursive: true);
-    await file.writeAsString('${lines.join('\n')}\n');
+
+    await _atomicWrite(file, '${lines.join('\n')}\n');
+  }
+
+  /// Écriture atomique sécurisée :
+  /// 1. Écrit dans un fichier temporaire `config.toml.tmp.PID_TIMESTAMP`
+  /// 2. Force l'écriture disque physique (flush: true)
+  /// 3. Remplace la cible via l'appel système renameat(2) (atomique sur Linux)
+  Future<void> _atomicWrite(File target, String content) async {
+    await target.parent.create(recursive: true);
+    final tmpPath = '${target.path}.tmp.${pid}_${DateTime.now().microsecondsSinceEpoch}';
+    final tmpFile = File(tmpPath);
+
+    await tmpFile.writeAsString(content, flush: true);
+    await tmpFile.rename(target.path);
   }
 }

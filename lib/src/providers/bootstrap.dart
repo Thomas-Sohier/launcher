@@ -1,22 +1,48 @@
 // App bootstrap — sequences the async backend bring-up (§4 architecture):
-//   config → input (evdev/FFI) → Sway IPC / lifecycle.
+//   config → [input (evdev/FFI) + Sway IPC / lifecycle] in parallel.
 //
 // The order matters: config must be loaded before input (which reads the Guide
-// binding) and Sway (which reads the workspace/app-id settings). Each step is
-// its own provider; this just awaits them in dependency order so the UI can
-// gate on a single async value and show a splash until the backend is ready.
+// binding) and Sway (which reads the workspace/app-id settings). Once config
+// is ready, input and Sway initialize concurrently to minimize boot time.
 
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'config_providers.dart';
 import 'input_providers.dart';
 import 'sway_providers.dart';
 
-/// Completes once the whole backend is up. The root widget watches this to swap
-/// the splash for the real UI. Fails only on a hard config/input error — Sway is
-/// soft-failed inside [swayBootProvider], never here.
+/// Timeout de garde maximal pour le démarrage complet de la session kiosk.
+const Duration _kBootstrapTimeout = Duration(seconds: 5);
+
+/// Complété une fois que tout le backend est prêt.
+/// Gère le parallélisme post-config et protège la session contre les blocages.
 final bootstrapProvider = FutureProvider<void>((ref) async {
-  await ref.watch(configProvider.future);
-  await ref.watch(inputReadyProvider.future);
-  await ref.watch(swayBootProvider.future);
+  try {
+    await _bootSequence(ref).timeout(
+      _kBootstrapTimeout,
+      onTimeout: () {
+        throw TimeoutException(
+          'Bootstrap timed out after ${_kBootstrapTimeout.inSeconds}s.\n'
+          'Check systemd logs, Sway IPC socket, and /dev/input permissions.',
+        );
+      },
+    );
+  } catch (e) {
+    // Fait remonter l'erreur proprement vers _DiagnosticApp dans LauncherApp
+    rethrow;
+  }
 });
+
+/// Séquence d'initialisation optimisée.
+Future<void> _bootSequence(Ref ref) async {
+  // Étape 1 : Chargement obligatoire de la configuration en premier
+  await ref.watch(configProvider.future);
+
+  // Étape 2 : Lancement simultané des sous-systèmes indépendants
+  // L'Isolate evdev et les sockets Sway IPC s'initialisent en parallèle.
+  await Future.wait([
+    ref.watch(inputReadyProvider.future),
+    ref.watch(swayBootProvider.future),
+  ]);
+}

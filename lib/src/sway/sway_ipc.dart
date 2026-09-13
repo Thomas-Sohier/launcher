@@ -7,15 +7,16 @@
 // the Sway config are only safety nets (Annexe A.5).
 //
 // Wire format (i3 IPC): the 6-byte magic "i3-ipc", a uint32 payload length and
-// a uint32 message type (both host-endian → little-endian on x86-64), then a
-// JSON payload. Event replies have the high bit (0x80000000) set on the type.
+// a uint32 message type (both host-endian → little-endian on x86-64/aarch64),
+// then a JSON payload. Event replies have the high bit (0x80000000) set on the type.
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// IPC message / reply types we use.
+/// Types de messages et requêtes IPC Sway/i3.
 class SwayMsgType {
   static const int runCommand = 0;
   static const int getWorkspaces = 1;
@@ -27,75 +28,112 @@ class SwayMsgType {
 }
 
 const int _eventBit = 0x80000000;
-// Event type (low bits) for the "window" event.
 const int _windowEventType = 3;
 
 final Uint8List _magic = Uint8List.fromList(utf8.encode('i3-ipc'));
 
-/// Resolves the Sway IPC socket path: prefer $SWAYSOCK (set inside the
-/// session), else fall back to the $I3SOCK / documented run path.
+/// Résout le chemin de la socket IPC Sway selon la spécification Linux XDG.
 String? resolveSwaySocketPath() {
   final env = Platform.environment;
+
+  // 1. Variable d'environnement directe (priorité absolue)
   final sock = env['SWAYSOCK'] ?? env['I3SOCK'];
-  if (sock != null && sock.isNotEmpty) return sock;
-  // Best-effort scan of the XDG runtime dir (mirrors Annexe A.4).
-  final uid = env['UID'];
-  final run = uid != null ? '/run/user/$uid' : null;
-  if (run != null && Directory(run).existsSync()) {
-    for (final f in Directory(run).listSync()) {
+  if (sock != null && sock.isNotEmpty && File(sock).existsSync()) {
+    return sock;
+  }
+
+  // 2. Exploration via XDG_RUNTIME_DIR (standard freedesktop / systemd)
+  final xdgRuntime = env['XDG_RUNTIME_DIR'];
+  if (xdgRuntime != null && xdgRuntime.isNotEmpty) {
+    final candidate = _findSwaySocketInDir(xdgRuntime);
+    if (candidate != null) return candidate;
+  }
+
+  // 3. Repli : Scan automatique de tous les répertoires d'utilisateurs /run/user/*
+  final runUserDir = Directory('/run/user');
+  if (runUserDir.existsSync()) {
+    try {
+      for (final userDir in runUserDir.listSync()) {
+        if (userDir is Directory) {
+          final candidate = _findSwaySocketInDir(userDir.path);
+          if (candidate != null) return candidate;
+        }
+      }
+    } catch (_) {}
+  }
+
+  return null;
+}
+
+String? _findSwaySocketInDir(String dirPath) {
+  final dir = Directory(dirPath);
+  if (!dir.existsSync()) return null;
+  try {
+    for (final f in dir.listSync()) {
       final base = f.path.split('/').last;
       if (base.startsWith('sway-ipc.') && base.endsWith('.sock')) {
         return f.path;
       }
     }
-  }
+  } catch (_) {}
   return null;
 }
 
-/// One decoded IPC frame (either a reply or an event).
+/// Trame IPC i3/Sway décodée.
 class _Frame {
-  _Frame(this.type, this.payload);
+  const _Frame(this.type, this.payload);
   final int type;
   final String payload;
   bool get isEvent => (type & _eventBit) != 0;
   int get eventType => type & ~_eventBit;
 }
 
-/// Incremental parser that turns a byte stream into [_Frame]s.
+/// Parseur incrémental haute performance pour le flux binaire i3-ipc.
 class _FrameParser {
-  final BytesBuilder _buf = BytesBuilder(copy: false);
+  final BytesBuilder _buffer = BytesBuilder(copy: false);
 
   Iterable<_Frame> add(List<int> chunk) sync* {
-    _buf.add(chunk);
-    final data = _buf.takeBytes();
+    _buffer.add(chunk);
+    final data = _buffer.toBytes();
     var offset = 0;
 
-    while (true) {
-      if (data.length - offset < 14) break; // 6 magic + 4 len + 4 type
-      // Validate magic.
-      var magicOk = true;
+    while (data.length - offset >= 14) {
+      // Validation du magic "i3-ipc" (6 octets)
+      var magicValid = true;
       for (var i = 0; i < 6; i++) {
         if (data[offset + i] != _magic[i]) {
-          magicOk = false;
+          magicValid = false;
           break;
         }
       }
-      if (!magicOk) {
-        throw const FormatException('Sway IPC: bad magic in stream');
+
+      if (!magicValid) {
+        _buffer.clear();
+        throw const FormatException('Sway IPC: bad stream magic sequence');
       }
+
       final view = ByteData.sublistView(data, offset);
-      final len = view.getUint32(6, Endian.little);
+      final length = view.getUint32(6, Endian.little);
       final type = view.getUint32(10, Endian.little);
-      final total = 14 + len;
-      if (data.length - offset < total) break; // wait for more bytes
-      final payload =
-          utf8.decode(Uint8List.sublistView(data, offset + 14, offset + total));
+      final frameTotal = 14 + length;
+
+      // Attendre les octets restants si la trame est incomplète
+      if (data.length - offset < frameTotal) break;
+
+      final payloadBytes = Uint8List.sublistView(
+        data,
+        offset + 14,
+        offset + frameTotal,
+      );
+      final payload = utf8.decode(payloadBytes);
+
       yield _Frame(type, payload);
-      offset += total;
+      offset += frameTotal;
     }
 
+    _buffer.clear();
     if (offset < data.length) {
-      _buf.add(Uint8List.sublistView(data, offset));
+      _buffer.add(Uint8List.sublistView(data, offset));
     }
   }
 }
@@ -104,22 +142,21 @@ Uint8List _encode(int type, String payload) {
   final body = utf8.encode(payload);
   final out = BytesBuilder(copy: false);
   out.add(_magic);
+
   final header = ByteData(8)
     ..setUint32(0, body.length, Endian.little)
     ..setUint32(4, type, Endian.little);
+
   out.add(header.buffer.asUint8List());
   out.add(body);
   return out.toBytes();
 }
 
-/// A launcher-relevant window event.
+/// Événement de fenêtre pertinent émis par Sway.
 class SwayWindowEvent {
-  SwayWindowEvent(this.change, this.container);
+  const SwayWindowEvent(this.change, this.container);
 
-  /// e.g. "new", "close", "focus", "title", "fullscreen_mode".
   final String change;
-
-  /// The `container` object from the event (a Sway tree node).
   final Map<String, dynamic> container;
 
   int? get conId => container['id'] as int?;
@@ -131,46 +168,66 @@ class SwayWindowEvent {
   }
 }
 
-/// Command connection to Sway: request/response over its own socket.
+/// Client de commandes Sway : canal requête/réponse avec FIFO pour éliminer les race conditions.
 class SwayCommandClient {
-  SwayCommandClient._(this._socket, this._frames);
+  SwayCommandClient._(this._socket) {
+    final parser = _FrameParser();
+    _subscription = _socket.listen(
+      (chunk) {
+        for (final frame in parser.add(chunk)) {
+          _handleReply(frame);
+        }
+      },
+      onError: (Object err) => _abortQueue(err),
+      onDone: () => _abortQueue(const SocketException('Sway command socket closed')),
+    );
+  }
 
   final Socket _socket;
-  final Stream<_Frame> _frames;
+  late final StreamSubscription<List<int>> _subscription;
+
+  // File d'attente séquentielle pour garantir l'ordre des réponses
+  final Queue<Completer<String>> _pendingRequests = Queue<Completer<String>>();
 
   static Future<SwayCommandClient> connect([String? socketPath]) async {
     final path = socketPath ?? resolveSwaySocketPath();
     if (path == null) {
-      throw StateError('SWAYSOCK not set and no sway-ipc socket found');
+      throw StateError('SWAYSOCK not set and no sway-ipc socket found on system');
     }
     final socket = await Socket.connect(
-        InternetAddress(path, type: InternetAddressType.unix), 0);
-    final parser = _FrameParser();
-    final frames = socket
-        .expand((chunk) => parser.add(chunk))
-        .asBroadcastStream();
-    return SwayCommandClient._(socket, frames);
+      InternetAddress(path, type: InternetAddressType.unix),
+      0,
+    );
+    return SwayCommandClient._(socket);
   }
 
-  Future<String> _request(int type, [String payload = '']) async {
-    final done = Completer<String>();
-    late StreamSubscription<_Frame> sub;
-    sub = _frames.listen((f) {
-      if (f.isEvent) return; // ignore stray events on this socket
-      if (!done.isCompleted) {
-        done.complete(f.payload);
-        sub.cancel();
+  void _handleReply(_Frame frame) {
+    if (frame.isEvent) return; // Ignore les événements parasites
+    if (_pendingRequests.isNotEmpty) {
+      final completer = _pendingRequests.removeFirst();
+      if (!completer.isCompleted) {
+        completer.complete(frame.payload);
       }
-    }, onError: (Object e) {
-      if (!done.isCompleted) done.completeError(e);
-    });
-    _socket.add(_encode(type, payload));
-    return done.future;
+    }
   }
 
-  /// Runs one or more Sway commands (e.g. `workspace number 2`,
-  /// `[con_id=42] fullscreen enable`). Returns true if every sub-command
-  /// reported success.
+  void _abortQueue(Object error) {
+    while (_pendingRequests.isNotEmpty) {
+      final completer = _pendingRequests.removeFirst();
+      if (!completer.isCompleted) {
+        completer.completeError(error);
+      }
+    }
+  }
+
+  Future<String> _request(int type, [String payload = '']) {
+    final completer = Completer<String>();
+    _pendingRequests.addLast(completer);
+    _socket.add(_encode(type, payload));
+    return completer.future;
+  }
+
+  /// Exécute une ou plusieurs commandes Sway groupées (ex: `workspace 2; [con_id=42] focus`).
   Future<bool> runCommand(String command) async {
     final reply = await _request(SwayMsgType.runCommand, command);
     final results = jsonDecode(reply);
@@ -180,16 +237,20 @@ class SwayCommandClient {
     return false;
   }
 
-  /// Returns the full window tree as a decoded JSON map.
+  /// Récupère l'arbre complet des fenêtres sous forme de Map JSON.
   Future<Map<String, dynamic>> getTree() async {
     final reply = await _request(SwayMsgType.getTree);
     return jsonDecode(reply) as Map<String, dynamic>;
   }
 
-  Future<void> close() => _socket.close();
+  Future<void> close() async {
+    _abortQueue(const SocketException('SwayCommandClient closed'));
+    await _subscription.cancel();
+    await _socket.close();
+  }
 }
 
-/// Event subscription connection (its own socket, per i3 IPC recommendation).
+/// Client d'écoute des événements Sway (sur sa propre socket dédiée).
 class SwayEventClient {
   SwayEventClient._(this._socket);
 
@@ -206,33 +267,39 @@ class SwayEventClient {
   ]) async {
     final path = socketPath ?? resolveSwaySocketPath();
     if (path == null) {
-      throw StateError('SWAYSOCK not set and no sway-ipc socket found');
+      throw StateError('SWAYSOCK not set and no sway-ipc socket found on system');
     }
     final socket = await Socket.connect(
-        InternetAddress(path, type: InternetAddressType.unix), 0);
+      InternetAddress(path, type: InternetAddressType.unix),
+      0,
+    );
     final client = SwayEventClient._(socket);
     final parser = _FrameParser();
+
     socket.listen(
       (chunk) {
-        for (final f in parser.add(chunk)) {
-          client._dispatch(f);
+        for (final frame in parser.add(chunk)) {
+          client._dispatch(frame);
         }
       },
       onDone: () => client._shutdown.add(null),
       onError: (Object e) => client._shutdown.addError(e),
     );
+
     socket.add(_encode(SwayMsgType.subscribe, jsonEncode(events)));
     return client;
   }
 
   void _dispatch(_Frame f) {
-    if (!f.isEvent) return; // the SUBSCRIBE ack reply
+    if (!f.isEvent) return; // Réponse d'acquittement du SUBSCRIBE
     if (f.eventType == _windowEventType) {
       final obj = jsonDecode(f.payload) as Map<String, dynamic>;
       final change = obj['change'] as String? ?? '';
-      final container = (obj['container'] as Map?)?.cast<String, dynamic>();
-      if (container != null) {
+      final container = obj['container'];
+      if (container is Map<String, dynamic>) {
         _windows.add(SwayWindowEvent(change, container));
+      } else if (container is Map) {
+        _windows.add(SwayWindowEvent(change, container.cast<String, dynamic>()));
       }
     }
   }
@@ -244,27 +311,30 @@ class SwayEventClient {
   }
 }
 
-/// Pure helpers to search a decoded Sway tree.
+/// Utilitaires de recherche rapide dans l'arbre Sway (zéro allocation intermédiaire).
 class SwayTree {
   const SwayTree._();
 
-  /// Depth-first search for the first container whose `pid` is in [pids].
-  /// Sway reports `pid` on the top-level window node; since we launch each app
-  /// in its own process group, matching any PID in the group's tree is enough.
+  /// Parcours en profondeur pour associer un conteneur Sway aux PIDs de l'application.
   static Map<String, dynamic>? findByPids(
     Map<String, dynamic> tree,
     Set<int> pids,
   ) {
-    final stack = <Map<String, dynamic>>[tree];
+    final stack = <Map<dynamic, dynamic>>[tree];
+
     while (stack.isNotEmpty) {
       final node = stack.removeLast();
       final pid = node['pid'];
-      if (pid is int && pids.contains(pid)) return node;
+      if (pid is int && pids.contains(pid)) {
+        return node is Map<String, dynamic> ? node : node.cast<String, dynamic>();
+      }
+
       for (final key in const ['nodes', 'floating_nodes']) {
         final children = node[key];
         if (children is List) {
-          for (final c in children) {
-            if (c is Map) stack.add(c.cast<String, dynamic>());
+          for (var i = 0; i < children.length; i++) {
+            final child = children[i];
+            if (child is Map) stack.add(child);
           }
         }
       }
@@ -272,20 +342,22 @@ class SwayTree {
     return null;
   }
 
-  /// Collects every con_id currently in the tree (used by crash recovery to
-  /// reconcile the registry with reality, §6.13).
+  /// Collecte l'ensemble des `con_id` actifs dans l'arbre.
   static Set<int> allConIds(Map<String, dynamic> tree) {
     final ids = <int>{};
-    final stack = <Map<String, dynamic>>[tree];
+    final stack = <Map<dynamic, dynamic>>[tree];
+
     while (stack.isNotEmpty) {
       final node = stack.removeLast();
       final id = node['id'];
       if (id is int && node['pid'] != null) ids.add(id);
+
       for (final key in const ['nodes', 'floating_nodes']) {
         final children = node[key];
         if (children is List) {
-          for (final c in children) {
-            if (c is Map) stack.add(c.cast<String, dynamic>());
+          for (var i = 0; i < children.length; i++) {
+            final child = children[i];
+            if (child is Map) stack.add(child);
           }
         }
       }

@@ -10,6 +10,11 @@ analyzer:
   exclude:
     - build/**
     - linux/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
 
 linter:
   rules:

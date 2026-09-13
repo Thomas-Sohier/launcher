@@ -6,8 +6,10 @@
 // watch the derived providers. No I/O, no Sway, no FFI here.
 
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 
 import '../input/binding.dart';
 import '../ui/focus_state.dart';
@@ -18,110 +20,162 @@ import 'input_providers.dart';
 
 // --- Home-grid focus --------------------------------------------------------
 
-final focusProvider =
-    NotifierProvider<FocusNotifier, FocusState>(FocusNotifier.new);
+final focusProvider = NotifierProvider<FocusNotifier, FocusState>(FocusNotifier.new);
 
 class FocusNotifier extends Notifier<FocusState> {
   @override
-  FocusState build() => FocusState(sections: ref.watch(sectionsProvider));
+  FocusState build() {
+    // Écoute dynamique des sections sans réinitialiser la position du curseur
+    ref.listen(sectionsProvider, (_, nextSections) {
+      _updateSections(nextSections);
+    });
 
-  void left() {
+    return FocusState(sections: ref.read(sectionsProvider));
+  }
+
+  void _updateSections(List<MenuSection> newSections) {
+    if (newSections.isEmpty) {
+      state = state.copyWith(sections: const [], sectionIndex: 0, tileIndex: 0);
+      return;
+    }
+    // Conserve et borne les index actuels pour éviter tout saut de sélection inopiné
+    final newSectionIndex = state.sectionIndex.clamp(0, newSections.length - 1);
+    final maxTiles = newSections[newSectionIndex].entries.length;
+    final newTileIndex = maxTiles > 0 ? state.tileIndex.clamp(0, maxTiles - 1) : 0;
+
+    state = state.copyWith(
+      sections: newSections,
+      sectionIndex: newSectionIndex,
+      tileIndex: newTileIndex,
+    );
+  }
+
+  /// Renvoie true si le curseur a effectivement bougé, false si butée atteinte (utile pour les SFX).
+  bool left() {
     if (state.region == FocusRegion.tiles) {
       if (state.tileIndex > 0) {
         state = state.copyWith(tileIndex: state.tileIndex - 1);
+        return true;
       }
     } else if (state.dockIndex > 0) {
       state = state.copyWith(dockIndex: state.dockIndex - 1);
+      return true;
     }
+    return false;
   }
 
-  void right() {
+  bool right() {
     if (state.region == FocusRegion.tiles) {
       final n = state.currentSection?.entries.length ?? 0;
       if (state.tileIndex < n - 1) {
         state = state.copyWith(tileIndex: state.tileIndex + 1);
+        return true;
       }
     } else if (state.dockIndex < state.dock.length - 1) {
       state = state.copyWith(dockIndex: state.dockIndex + 1);
+      return true;
     }
+    return false;
   }
 
-  void down() {
+  bool down() {
     if (state.region == FocusRegion.tiles) {
       state = state.copyWith(region: FocusRegion.dock);
+      return true;
     }
+    return false;
   }
 
-  void up() {
+  bool up() {
     if (state.region == FocusRegion.dock) {
       state = state.copyWith(region: FocusRegion.tiles);
+      return true;
     }
+    return false;
   }
 
-  /// L/R shoulders or +/- : change section, keeping tile selection valid.
-  void nextSection() {
-    if (state.sections.length < 2) return;
+  bool nextSection() {
+    if (state.sections.length < 2) return false;
     state = state.copyWith(
       sectionIndex: (state.sectionIndex + 1) % state.sections.length,
       tileIndex: 0,
       region: FocusRegion.tiles,
     );
+    return true;
   }
 
-  void previousSection() {
-    if (state.sections.length < 2) return;
+  bool previousSection() {
+    if (state.sections.length < 2) return false;
     final len = state.sections.length;
     state = state.copyWith(
       sectionIndex: (state.sectionIndex - 1 + len) % len,
       tileIndex: 0,
       region: FocusRegion.tiles,
     );
+    return true;
   }
 }
 
+// --- Sélecteurs haute performance pour le Home Grid ---
+
+/// Permet à la grille de jeux d'ignorer complètement les navigations dans le dock.
+final isTilesFocusedProvider = Provider<bool>((ref) {
+  return ref.watch(focusProvider.select((s) => s.region == FocusRegion.tiles));
+});
+
+/// Ne rebuilde que si la tuile active change.
+final selectedTileIndexProvider = Provider<int>((ref) {
+  return ref.watch(focusProvider.select((s) => s.tileIndex));
+});
+
 // --- Settings-screen navigation ---------------------------------------------
 
-final settingsNavProvider =
-    NotifierProvider<SettingsNavNotifier, SettingsNavState>(
-        SettingsNavNotifier.new);
+final settingsNavProvider = NotifierProvider<SettingsNavNotifier, SettingsNavState>(SettingsNavNotifier.new);
 
 class SettingsNavNotifier extends Notifier<SettingsNavState> {
   @override
   SettingsNavState build() => const SettingsNavState();
 
-  /// Resets navigation on entering the settings route.
   void enter() => state = const SettingsNavState();
 
-  void up() {
-    if (state.learning) return;
+  bool up() {
+    if (state.learning) return false;
     if (state.onContent) {
-      if (state.rowIndex > 0) state = state.copyWith(rowIndex: state.rowIndex - 1);
+      if (state.rowIndex > 0) {
+        state = state.copyWith(rowIndex: state.rowIndex - 1);
+        return true;
+      }
     } else if (state.categoryIndex > 0) {
       state = state.copyWith(categoryIndex: state.categoryIndex - 1, rowIndex: 0);
+      return true;
     }
+    return false;
   }
 
-  void down() {
-    if (state.learning) return;
+  bool down() {
+    if (state.learning) return false;
     if (state.onContent) {
       if (state.rowIndex < state.category.rows.length - 1) {
         state = state.copyWith(rowIndex: state.rowIndex + 1);
+        return true;
       }
     } else if (state.categoryIndex < kSettingsSchema.length - 1) {
       state = state.copyWith(categoryIndex: state.categoryIndex + 1, rowIndex: 0);
+      return true;
     }
+    return false;
   }
 
-  /// Right (or A on a category) moves focus into the rows pane.
-  void intoContent() {
-    if (state.learning || state.onContent) return;
+  bool intoContent() {
+    if (state.learning || state.onContent) return false;
     state = state.copyWith(onContent: true, rowIndex: 0);
+    return true;
   }
 
-  /// Left (or B in the rows pane) moves focus back to the sidebar.
-  void backToSidebar() {
-    if (state.learning || !state.onContent) return;
+  bool backToSidebar() {
+    if (state.learning || !state.onContent) return false;
     state = state.copyWith(onContent: false);
+    return true;
   }
 
   void nextCategory() {
@@ -144,20 +198,29 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   void setLearning(bool v) => state = state.copyWith(learning: v);
 }
 
-/// Live values shown on the settings screen (Guide binding + gamepad count),
-/// resolved from config and the device stream rather than held in nav state.
+/// Valeurs dynamiques pour l'écran de réglages.
+/// Filtré par .select() : ignore les modifications des autres réglages.
 final settingsViewProvider = Provider<SettingsView>((ref) {
+  final rawGuide = ref.watch(settingsProvider.select((s) => s.guideBinding));
+  final gamepadCount = ref.watch(gamepadCountProvider);
+
+  Binding guideBinding;
+  try {
+    guideBinding = Binding.decode(rawGuide);
+  } catch (e) {
+    developer.log('Invalid guide binding in settingsViewProvider: "$rawGuide"', name: 'SettingsView');
+    guideBinding = Binding.defaultGuide;
+  }
+
   return SettingsView(
-    guideBinding: Binding.decode(ref.watch(settingsProvider).guideBinding),
-    gamepadCount: ref.watch(gamepadCountProvider),
+    guideBinding: guideBinding,
+    gamepadCount: gamepadCount,
   );
 });
 
 // --- Pause overlay ----------------------------------------------------------
 
-/// Pause overlay selection: null == hidden, else the highlighted choice (§5.5).
-final overlayProvider =
-    NotifierProvider<OverlayNotifier, OverlayChoice?>(OverlayNotifier.new);
+final overlayProvider = NotifierProvider<OverlayNotifier, OverlayChoice?>(OverlayNotifier.new);
 
 class OverlayNotifier extends Notifier<OverlayChoice?> {
   @override
@@ -166,7 +229,6 @@ class OverlayNotifier extends Notifier<OverlayChoice?> {
   void show([OverlayChoice choice = OverlayChoice.resume]) => state = choice;
   void hide() => state = null;
 
-  /// Moves the highlight up/down through the overlay options, wrapping.
   void move(int delta) {
     const order = OverlayMenu.order;
     final current = state ?? OverlayChoice.resume;
@@ -177,9 +239,7 @@ class OverlayNotifier extends Notifier<OverlayChoice?> {
 
 // --- Transient toast --------------------------------------------------------
 
-/// A transient status message shown above every route; auto-clears after 4s.
-final toastProvider =
-    NotifierProvider<ToastNotifier, String?>(ToastNotifier.new);
+final toastProvider = NotifierProvider<ToastNotifier, String?>(ToastNotifier.new);
 
 class ToastNotifier extends Notifier<String?> {
   Timer? _timer;
@@ -191,10 +251,15 @@ class ToastNotifier extends Notifier<String?> {
   }
 
   void show(String message) {
-    state = message;
     _timer?.cancel();
+    state = message;
     _timer = Timer(const Duration(seconds: 4), () {
       if (state == message) state = null;
     });
+  }
+
+  void clear() {
+    _timer?.cancel();
+    state = null;
   }
 }

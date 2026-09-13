@@ -78,17 +78,9 @@ class HomeScreen extends StatelessWidget {
                           assetsRoot: assetsRoot,
                         ),
                       ),
-                      PageIndicator(
-                        count: section?.entries.length ?? 0,
-                        index: focus.tileIndex,
-                        metrics: metrics,
-                        theme: theme,
-                      ),
+                      PageIndicator(count: section?.entries.length ?? 0),
                       Dock(
                         actions: focus.dock,
-                        selectedIndex: focus.dockIndex,
-                        focused: focus.region == FocusRegion.dock,
-                        metrics: metrics,
                         theme: theme,
                       ),
                     ],
@@ -123,9 +115,7 @@ class HomeScreen extends StatelessWidget {
       final path = bg.startsWith('/') ? bg : '$assetsRoot/$bg';
       final f = File(path);
       if (f.existsSync()) {
-        return Image.file(f,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => _gradient());
+        return Image.file(f, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _gradient());
       }
     }
     return _gradient();

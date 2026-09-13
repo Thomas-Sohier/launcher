@@ -10,6 +10,7 @@ import 'dart:io';
 import '../config/config_model.dart';
 import 'lifecycle_state.dart';
 
+/// Représentation en mémoire du processus et de la surface Wayland d'un jeu actif.
 class AppInstance {
   AppInstance({
     required this.entry,
@@ -17,34 +18,94 @@ class AppInstance {
     required this.pid,
     required this.pgid,
     required this.workspace,
-    this.state = LifecycleState.starting,
-  });
+    LifecycleState state = LifecycleState.starting,
+    DateTime? startedAt,
+  })  : _state = state,
+        startedAt = startedAt ?? DateTime.now();
 
-  /// Stable config id (§6.3 `id`).
+  /// Identifiant stable issu de config.toml (§6.3 `id`).
   String get id => entry.id;
+
+  /// Définition de configuration du jeu lancé.
   final MenuEntry entry;
 
-  /// The Dart process handle for exit-watching (natural termination/crash).
+  /// Handle du processus système Dart (surveillance de terminaison/crash).
   final Process process;
 
+  /// PID du processus leader.
   final int pid;
+
+  /// PGID (Process Group ID) ciblé par les signaux POSIX kill(-pgid).
   final int pgid;
 
-  /// Workspace the app was placed on (usually 2).
+  /// Workspace Sway hébergeant la fenêtre (généralement 2).
   final int workspace;
 
-  /// Sway container id, resolved once the window is correlated (§6.4). May be
-  /// null while `starting`.
-  int? conId;
-  String? appId;
-  String? windowClass;
+  /// Horodatage de lancement pour le calcul du temps de jeu.
+  final DateTime startedAt;
 
-  LifecycleState state;
+  // --- Propriétés de surface Wayland / Sway (résolues après corrélation §6.4) ---
+  int? _conId;
+  String? _appId;
+  String? _windowClass;
+
+  int? get conId => _conId;
+  String? get appId => _appId;
+  String? get windowClass => _windowClass;
+
+  bool get hasWindow => _conId != null;
+
+  // --- Machine à états sécurisée (FSM) ---
+  LifecycleState _state;
+  LifecycleState get state => _state;
+
+  /// Valide automatiquement la conformité de la transition.
+  set state(LifecycleState nextState) {
+    _state = assertTransition(_state, nextState);
+  }
+
+  void transitionTo(LifecycleState nextState) {
+    _state = assertTransition(_state, nextState);
+  }
+
+  /// Associe atomiquement la fenêtre Sway dès que la corrélation PID est établie.
+  void attachWindow({
+    required int conId,
+    String? appId,
+    String? windowClass,
+  }) {
+    _conId = conId;
+    _appId = appId;
+    _windowClass = windowClass;
+  }
+
+  /// Invalide la référence de conteneur lorsque Sway émet un événement de fermeture.
+  void detachWindow() {
+    _conId = null;
+  }
+
+  // --- Helpers de comportement et de diagnostic ---
 
   bool get isPausable => entry.profile == AppProfile.pausable;
+  bool get isRunning => _state == LifecycleState.running;
+  bool get isPaused => _state == LifecycleState.paused;
+  bool get isTransitioning => _state.isTransitioning;
+
+  /// Durée de la session de jeu actuelle.
+  Duration get sessionDuration => DateTime.now().difference(startedAt);
+
+  /// Sérialisation pour le fichier d'état de crash recovery (`active.json`, §6.13).
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'pgid': pgid,
+        'pid': pid,
+        'con_id': _conId,
+        'workspace': workspace,
+        'state': _state.name,
+        'started_at': startedAt.toIso8601String(),
+      };
 
   @override
-  String toString() =>
-      'AppInstance(id:$id pid:$pid pgid:$pgid con:$conId ws:$workspace '
-      'state:${state.name})';
+  String toString() => 'AppInstance(id:$id pid:$pid pgid:$pgid con:$_conId ws:$workspace '
+      'state:${_state.name} duration:${sessionDuration.inMinutes}m)';
 }

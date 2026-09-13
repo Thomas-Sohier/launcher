@@ -12,41 +12,68 @@
 // single event per completed gesture. It is deliberately pure (no I/O, no
 // timers of its own beyond a monotonic clock hook) so it is unit-testable.
 
+import 'package:flutter/foundation.dart';
+
 import 'evdev_ffi.dart';
 import 'gamepad.dart';
 
 enum BindingKind { simple, combo, longPress }
 
+/// Horloge système strictement monotone pour éviter les dérives NTP/fuseaux horaires.
+final Stopwatch _monotonicStopwatch = Stopwatch()..start();
+int _defaultMonotonicClock() => _monotonicStopwatch.elapsedMilliseconds;
+
 /// An immutable, serialisable binding definition (stored in config.toml).
+@immutable
 class Binding {
-  const Binding({
+  Binding({
     required this.kind,
-    required this.codes,
+    required List<int> codes,
     this.longPress = const Duration(milliseconds: 600),
-  });
+  }) : codes = List.unmodifiable(codes) {
+    // Validation stricte des invariants
+    if (codes.isEmpty) {
+      throw ArgumentError.value(codes, 'codes', 'A binding must have at least one code.');
+    }
+    switch (kind) {
+      case BindingKind.simple:
+      case BindingKind.longPress:
+        if (codes.length != 1) {
+          throw ArgumentError('$kind binding requires exactly 1 key code, got ${codes.length}');
+        }
+        break;
+      case BindingKind.combo:
+        if (codes.length < 2) {
+          throw ArgumentError('Combo binding requires at least 2 key codes, got ${codes.length}');
+        }
+        break;
+    }
+  }
 
   final BindingKind kind;
 
-  /// Key codes involved. For [BindingKind.simple] and [BindingKind.longPress]
-  /// there is exactly one; for [BindingKind.combo] there are two or more.
+  /// Codes touches ordonnés et immuables.
   final List<int> codes;
 
-  /// Hold threshold for [BindingKind.longPress].
+  /// Seuil de maintien pour [BindingKind.longPress].
   final Duration longPress;
 
-  /// A sensible default matching the spec example: Guide button, single press.
-  factory Binding.guideButton() =>
-      const Binding(kind: BindingKind.simple, codes: [GamepadCode.btnMode]);
+  /// Guide par défaut standard (Xbox/Playstation/Home button).
+  static final Binding defaultGuide = Binding(
+    kind: BindingKind.simple,
+    codes: const [GamepadCode.btnMode],
+  );
 
-  /// Moonlight-friendly default: View + Menu held together (rarely forwarded
-  /// as a pair, §7).
-  factory Binding.startSelectCombo() => const Binding(
-        kind: BindingKind.combo,
-        codes: [GamepadCode.btnSelect, GamepadCode.btnStart],
-      );
+  /// Moonlight-friendly default: View + Menu maintenus ensemble (§7).
+  static final Binding defaultStartSelect = Binding(
+    kind: BindingKind.combo,
+    codes: const [GamepadCode.btnSelect, GamepadCode.btnStart],
+  );
 
-  /// Serialises to the compact string form used in config.toml, e.g.
-  /// `simple:0x13c`, `combo:0x13a+0x13b`, `long:0x13c@600`.
+  factory Binding.guideButton() => defaultGuide;
+  factory Binding.startSelectCombo() => defaultStartSelect;
+
+  /// Sérialisation compacte pour config.toml (`combo:0x13a+0x13b`, `long:0x13c@600`).
   String encode() {
     final hex = codes.map((c) => '0x${c.toRadixString(16)}').join('+');
     switch (kind) {
@@ -59,36 +86,45 @@ class Binding {
     }
   }
 
-  /// Parses the string form produced by [encode]. Also accepts the legacy
-  /// `GAMEPAD_BTN_MODE` token from the spec's example config.
+  /// Décode la chaîne de config avec parsing sécurisé.
   static Binding decode(String raw) {
     final s = raw.trim();
+    if (s.isEmpty) throw const FormatException('Empty binding string');
     if (s == 'GAMEPAD_BTN_MODE') return Binding.guideButton();
 
     final colon = s.indexOf(':');
     if (colon < 0) {
-      throw FormatException('Invalid binding: "$raw"');
+      throw FormatException('Invalid binding format (missing kind prefix): "$raw"');
     }
-    final kindStr = s.substring(0, colon);
-    var rest = s.substring(colon + 1);
+
+    final kindStr = s.substring(0, colon).trim();
+    var rest = s.substring(colon + 1).trim();
     var ms = 600;
+
     if (kindStr == 'long') {
       final at = rest.indexOf('@');
       if (at >= 0) {
-        ms = int.parse(rest.substring(at + 1));
-        rest = rest.substring(0, at);
+        ms = int.tryParse(rest.substring(at + 1).trim()) ?? 600;
+        rest = rest.substring(0, at).trim();
       }
     }
-    final codes = rest.split('+').map(_parseCode).toList();
+
+    final codes =
+        rest.split('+').map((token) => token.trim()).where((token) => token.isNotEmpty).map(_parseCode).toList();
+
+    if (codes.isEmpty) {
+      throw FormatException('No key codes found in binding: "$raw"');
+    }
+
     switch (kindStr) {
       case 'simple':
-        return Binding(kind: BindingKind.simple, codes: codes);
+        return Binding(kind: BindingKind.simple, codes: [codes.first]);
       case 'combo':
         return Binding(kind: BindingKind.combo, codes: codes);
       case 'long':
         return Binding(
           kind: BindingKind.longPress,
-          codes: codes,
+          codes: [codes.first],
           longPress: Duration(milliseconds: ms),
         );
       default:
@@ -98,9 +134,11 @@ class Binding {
 
   static int _parseCode(String t) {
     final v = t.trim();
-    return v.startsWith('0x')
-        ? int.parse(v.substring(2), radix: 16)
-        : int.parse(v);
+    final parsed = v.startsWith('0x') || v.startsWith('0X') ? int.tryParse(v.substring(2), radix: 16) : int.tryParse(v);
+    if (parsed == null) {
+      throw FormatException('Invalid button keycode: "$t"');
+    }
+    return parsed;
   }
 
   String describe() {
@@ -116,57 +154,66 @@ class Binding {
   }
 
   @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Binding &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          longPress == other.longPress &&
+          listEquals(codes, other.codes);
+
+  @override
+  int get hashCode => Object.hash(kind, Object.hashAll(codes), longPress);
+
+  @override
   String toString() => 'Binding(${encode()})';
 }
 
-/// Tracks the current pressed-key set and decides when a [Binding] fires.
-///
-/// [nowMs] is injected so tests can drive time deterministically; in
-/// production it is a monotonic millisecond clock.
+/// Détecteur d'événements de touches basé sur une horloge monotone pure.
 class BindingDetector {
-  BindingDetector(this.bindings, {int Function()? nowMs})
-      : _now = nowMs ?? _defaultClock;
+  BindingDetector(List<Binding> initialBindings, {int Function()? nowMs})
+      : _now = nowMs ?? _defaultMonotonicClock,
+        bindings = List.unmodifiable(initialBindings);
 
   List<Binding> bindings;
   final int Function() _now;
 
   final Set<int> _pressed = {};
-  // For long-press: code -> press timestamp; and which bindings have already
-  // fired for the current hold (so we don't re-fire on autorepeat).
   final Map<int, int> _pressedAt = {};
   final Set<Binding> _firedThisHold = {};
 
-  static int _defaultClock() => DateTime.now().millisecondsSinceEpoch;
+  /// Met à jour les bindings dynamiquement (ex: après un apprentissage).
+  void updateBindings(List<Binding> newBindings) {
+    bindings = List.unmodifiable(newBindings);
+    _firedThisHold.removeWhere((b) => !bindings.contains(b));
+  }
 
-  /// Feeds one decoded event. Returns the binding that fired, or null.
-  ///
-  /// Semantics:
-  ///  * simple  — fires on the key's press edge.
-  ///  * combo   — fires the instant the last key of the set becomes pressed.
-  ///  * long    — fires when [feedTick] observes the hold reaching threshold;
-  ///              the press itself does not fire.
+  /// Traite un événement EV_KEY brut.
   Binding? feed(InputEvent e) {
     if (!e.isKey) return null;
 
     if (e.isPress) {
-      final wasPressed = _pressed.contains(e.code);
-      _pressed.add(e.code);
-      _pressedAt.putIfAbsent(e.code, () => _now());
-      if (wasPressed) return null; // autorepeat, ignore edges
+      final wasPressed = !_pressed.add(e.code);
+      if (wasPressed) return null; // Autorepeat ignoré
 
-      for (final b in bindings) {
+      _pressedAt[e.code] = _now();
+
+      for (var i = 0; i < bindings.length; i++) {
+        final b = bindings[i];
         switch (b.kind) {
           case BindingKind.simple:
-            if (b.codes.single == e.code) return b;
+            // codes[0] au lieu de codes.single (évite les exceptions et checks inutiles)
+            if (b.codes[0] == e.code) return b;
             break;
           case BindingKind.combo:
-            if (b.codes.contains(e.code) &&
-                b.codes.every(_pressed.contains)) {
-              return b;
+            if (b.codes.contains(e.code) && b.codes.every(_pressed.contains)) {
+              if (_firedThisHold.add(b)) {
+                return b;
+              }
             }
             break;
           case BindingKind.longPress:
-            break; // handled by feedTick
+            break; // Pris en compte lors du tick
         }
       }
     } else if (e.isRelease) {
@@ -177,15 +224,17 @@ class BindingDetector {
     return null;
   }
 
-  /// Must be called periodically (the input loop already polls with a
-  /// timeout). Returns a long-press binding whose threshold has just elapsed.
+  /// Appelé périodiquement par la boucle d'événements pour les appuis longs.
   Binding? feedTick() {
+    if (_pressedAt.isEmpty) return null;
     final now = _now();
-    for (final b in bindings) {
+
+    for (var i = 0; i < bindings.length; i++) {
+      final b = bindings[i];
       if (b.kind != BindingKind.longPress) continue;
       if (_firedThisHold.contains(b)) continue;
-      final code = b.codes.single;
-      final since = _pressedAt[code];
+
+      final since = _pressedAt[b.codes[0]];
       if (since != null && now - since >= b.longPress.inMilliseconds) {
         _firedThisHold.add(b);
         return b;
@@ -201,25 +250,17 @@ class BindingDetector {
   }
 }
 
-/// Captures the next gesture for the UI "press the button to assign" flow
-/// (§7 mode apprentissage). It watches presses/releases and yields a [Binding]
-/// once a stable gesture is observed.
+/// Capture l'assignation d'une touche ou d'un combo lors du mode apprentissage (§7).
 class BindingLearner {
-  BindingLearner({int Function()? nowMs}) : _now = nowMs ?? _defaultClock;
+  BindingLearner({int Function()? nowMs}) : _now = nowMs ?? _defaultMonotonicClock;
 
   final int Function() _now;
   final Set<int> _held = {};
   int? _firstDownAt;
   bool _done = false;
 
-  static int _defaultClock() => DateTime.now().millisecondsSinceEpoch;
-
-  /// Feeds an event. Returns a learned [Binding] once the user releases all
-  /// keys, or null while still capturing.
-  ///
-  ///  * A single key held briefly → simple.
-  ///  * Two or more keys held at the same time → combo.
-  ///  * A single key held past 600 ms before release → longPress.
+  /// Traite un événement pour apprendre le geste.
+  /// Renvoie le [Binding] détecté au premier relâchement, ou null tant que la capture est en cours.
   Binding? feed(InputEvent e) {
     if (_done || !e.isKey) return null;
 
@@ -230,8 +271,8 @@ class BindingLearner {
     }
 
     if (e.isRelease) {
-      // Capture on the first release, using the peak simultaneous set.
       if (_held.isEmpty) return null;
+
       final codes = _held.toList()..sort();
       final heldMs = _now() - (_firstDownAt ?? _now());
       _done = true;
@@ -242,13 +283,19 @@ class BindingLearner {
       if (heldMs >= 600) {
         return Binding(
           kind: BindingKind.longPress,
-          codes: codes,
+          codes: [codes.first],
           longPress: const Duration(milliseconds: 600),
         );
       }
-      return Binding(kind: BindingKind.simple, codes: codes);
+      return Binding(kind: BindingKind.simple, codes: [codes.first]);
     }
     return null;
+  }
+
+  void reset() {
+    _held.clear();
+    _firstDownAt = null;
+    _done = false;
   }
 
   bool get isComplete => _done;

@@ -7,6 +7,7 @@
 // restarting the isolate — so this layer deliberately reads config bindings
 // non-reactively.
 
+import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../input/binding.dart';
@@ -14,39 +15,81 @@ import '../input/gamepad.dart';
 import '../input/input_service.dart';
 import 'config_providers.dart';
 
-/// The evdev input facade. Created eagerly; started by [inputReadyProvider].
+/// Facade evdev globale (singleton au niveau du ProviderScope).
 final inputServiceProvider = Provider<InputService>((ref) {
   final service = InputService();
+  // Garantit la fermeture propre de l'Isolate evdev et des descripteurs de fichiers (/dev/input)
   ref.onDispose(service.dispose);
   return service;
 });
 
-/// Bindings decoded from config: the Guide gesture plus keyboard fallbacks.
+/// Décodage sécurisé des bindings depuis la configuration.
+/// En mode Kiosk, une faute de frappe dans config.toml ne doit JAMAIS faire crasher le démarrage.
 List<Binding> _bindingsFor(Ref ref) {
   final settings = ref.read(settingsProvider);
-  return <Binding>[
-    Binding.decode(settings.guideBinding),
-    for (final b in settings.fallbackBindings) Binding.decode(b),
-  ];
+  final bindings = <Binding>[];
+
+  // 1. Décodage du bouton Guide principal
+  try {
+    bindings.add(Binding.decode(settings.guideBinding));
+  } catch (e, st) {
+    developer.log(
+      'Invalid guideBinding in config: "${settings.guideBinding}". Falling back to default Guide.',
+      name: 'InputBootstrap',
+      error: e,
+      stackTrace: st,
+    );
+    bindings.add(Binding.defaultGuide); // Fallback garanti
+  }
+
+  // 2. Décodage des raccourcis clavier de secours
+  for (final raw in settings.fallbackBindings) {
+    try {
+      bindings.add(Binding.decode(raw));
+    } catch (e) {
+      developer.log(
+        'Ignoring invalid fallback binding: "$raw"',
+        name: 'InputBootstrap',
+        error: e,
+      );
+    }
+  }
+
+  return bindings;
 }
 
-/// Boots the input isolate and waits until it is ready. Awaited by the app
-/// bootstrap. Works without Sway/gamepad — the UI stays navigable.
+/// Démarre l'isolate d'entrée et attend qu'il soit opérationnel.
+/// Awaité par le bootstrap de démarrage dans LauncherApp.
 final inputReadyProvider = FutureProvider<void>((ref) async {
   final service = ref.watch(inputServiceProvider);
-  await service.start(_bindingsFor(ref));
+  final bindings = _bindingsFor(ref);
+  await service.start(bindings);
 });
 
-/// Device-set changes (hotplug / rescan). The only input stream exposed as a
-/// provider — the shell subscribes to the rest of the service's streams
-/// directly, since their events (navigation edges, void activity pulses) don't
-/// map cleanly onto AsyncValue's dedup semantics.
+/// Flux brut des périphériques connectés (Hotplug / Rescan).
+/// Utilise StreamProvider avec gestion propre de la souscription.
 final inputDevicesProvider = StreamProvider<List<InputDeviceInfo>>((ref) {
-  return ref.watch(inputServiceProvider).onDevices;
+  final service = ref.watch(inputServiceProvider);
+  return service.onDevices;
 });
 
-/// Live count of connected gamepads (drives the settings screen).
+/// Liste filtrée des manettes actives uniquement.
+/// Isolé pour éviter de réévaluer l'UI lors de l'ajout/retrait de claviers, souris, ou hubs USB.
+final connectedGamepadsProvider = Provider<List<InputDeviceInfo>>((ref) {
+  final asyncDevices = ref.watch(inputDevicesProvider);
+  return asyncDevices.maybeWhen(
+    data: (devices) => devices.where((d) => d.isGamepad).toList(growable: false),
+    orElse: () => const <InputDeviceInfo>[],
+  );
+});
+
+/// Nombre de manettes connectées (conduit l'écran Settings et la barre d'état).
+/// Ne notifie l'UI QUE si l'entier change réellement (zéro rebuild inutile).
 final gamepadCountProvider = Provider<int>((ref) {
-  final devices = ref.watch(inputDevicesProvider).value ?? const [];
-  return devices.where((d) => d.isGamepad).length;
+  return ref.watch(connectedGamepadsProvider.select((gamepads) => gamepads.length));
+});
+
+/// Indicateur booléen haute performance pour l'UI (ex: warning "Aucune manette").
+final hasGamepadProvider = Provider<bool>((ref) {
+  return ref.watch(gamepadCountProvider.select((count) => count > 0));
 });

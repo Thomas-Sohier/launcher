@@ -36,9 +36,7 @@ class HomeContainer extends ConsumerWidget {
           if (overlay != null)
             Positioned.fill(
               child: OverlayMenu(
-                theme: theme,
                 appTitle: ref.watch(appControllerProvider)?.active?.entry.title ?? '',
-                selected: overlay,
               ),
             ),
         ],

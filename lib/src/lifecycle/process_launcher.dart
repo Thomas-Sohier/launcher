@@ -6,9 +6,6 @@
 // itself). Because Dart's child is not a process-group leader, `setsid` execs
 // in place rather than forking, so the returned PID *is* the program's PID.
 // To be robust regardless, we read the real PGID back from /proc/<pid>/stat.
-//
-// No implicit shell (§11): `exec` and `args` are passed as separate argv
-// entries to `setsid --`, never through `sh -c`.
 
 import 'dart:io';
 
@@ -16,48 +13,60 @@ import '../config/config_model.dart';
 import '../ffi/posix_signals.dart';
 
 class LaunchResult {
-  LaunchResult({required this.process, required this.pid, required this.pgid});
+  const LaunchResult({
+    required this.process,
+    required this.pid,
+    required this.pgid,
+  });
+
   final Process process;
   final int pid;
   final int pgid;
 }
 
 class ProcessLauncher {
-  ProcessLauncher({PosixSignals? signals})
-      : _signals = signals ?? PosixSignals();
+  ProcessLauncher({PosixSignals? signals}) : _signals = signals ?? PosixSignals.instance;
 
   final PosixSignals _signals;
 
-  /// Spawns [entry] in a fresh process group.
+  /// Lance [entry] dans sa propre session et son propre groupe de processus via `setsid`.
   Future<LaunchResult> launch(MenuEntry entry) async {
     final args = <String>['--', entry.exec, ...entry.args];
+
     final process = await Process.start(
       'setsid',
       args,
       workingDirectory: entry.cwd,
-      // Inherit stdio into the session's journal; the launcher itself is under
-      // systemd --user so this lands in the journal (§9, §5 robustness).
       mode: ProcessStartMode.inheritStdio,
     );
+
     final pid = process.pid;
-    final pgid = _readPgid(pid) ?? pid;
+    final pgid = await _readPgid(pid) ?? pid;
+
     return LaunchResult(process: process, pid: pid, pgid: pgid);
   }
 
-  /// Reads field 5 (pgrp) from /proc/<pid>/stat. The `comm` field (2) can
-  /// contain spaces and parentheses, so we split after the final ')'.
-  static int? _readPgid(int pid) {
+  /// Extrait le champ 5 (pgrp) depuis /proc/<pid>/stat de manière asynchrone.
+  static Future<int?> _readPgid(int pid) async {
     try {
-      final stat = File('/proc/$pid/stat').readAsStringSync();
-      final close = stat.lastIndexOf(')');
-      if (close < 0) return null;
-      final rest = stat.substring(close + 2).split(' ');
-      // rest[0] = state, rest[1] = ppid, rest[2] = pgrp
-      return int.tryParse(rest[2]);
-    } on FileSystemException {
-      return null; // process already gone
+      final file = File('/proc/$pid/stat');
+      if (!await file.exists()) return null;
+
+      final stat = await file.readAsString();
+      final closeIndex = stat.lastIndexOf(')');
+      if (closeIndex < 0) return null;
+
+      final fields = stat.substring(closeIndex + 2).split(' ');
+      if (fields.length > 2) {
+        return int.tryParse(fields[2]);
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
   }
+
+  // --- Primitives de signaux déléguées à PosixSignals ---
 
   bool stop(int pgid) => _signals.stopGroup(pgid);
   bool cont(int pgid) => _signals.contGroup(pgid);
@@ -65,21 +74,35 @@ class ProcessLauncher {
   bool kill(int pgid) => _signals.killGroup(pgid);
   bool groupAlive(int pgid) => _signals.groupAlive(pgid);
 
-  /// Graceful shutdown of a group: SIGTERM, wait up to [timeout], SIGKILL if
-  /// the group survives, then confirm disappearance (§6.9).
+  /// Arrêt gracieux avec secours forcé (§6.9) :
+  /// 1. SIGTERM + SIGCONT (au cas où le groupe était en pause).
+  /// 2. Attente adaptative jusqu'à [timeout].
+  /// 3. SIGKILL si le groupe survit après expiration du délai.
   Future<void> terminateGroup(int pgid, Duration timeout) async {
     if (!groupAlive(pgid)) return;
+
+    // 1. Demande de terminaison propre
     term(pgid);
-    final deadline = DateTime.now().add(timeout);
-    while (DateTime.now().isBefore(deadline)) {
+    // Réveille obligatoirement les processus suspendus (SIGSTOP)
+    cont(pgid);
+
+    // 2. Attente adaptative basée sur une horloge monotone
+    final stopwatch = Stopwatch()..start();
+    var pollDelayMs = 20;
+
+    while (stopwatch.elapsed < timeout) {
       if (!groupAlive(pgid)) return;
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      await Future<void>.delayed(Duration(milliseconds: pollDelayMs));
+      if (pollDelayMs < 100) pollDelayMs = (pollDelayMs * 2).clamp(20, 100);
     }
+
+    // 3. Secours forcé : SIGKILL immédiat si le groupe résiste
     if (groupAlive(pgid)) {
       kill(pgid);
-      // Give the kernel a moment to reap.
-      for (var i = 0; i < 20 && groupAlive(pgid); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      for (var i = 0; i < 15 && groupAlive(pgid); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
       }
     }
   }

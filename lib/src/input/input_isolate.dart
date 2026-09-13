@@ -1,11 +1,13 @@
 // Layer 1 — input isolate (Annexe B, `input_isolate.dart`).
 //
-// Owns the blocking evdev poll loop on a dedicated isolate so the Flutter UI
-// thread never stalls. Communicates with the main isolate over SendPorts using
-// small tagged maps. The main-isolate facade is [InputService].
+// Owns the multiplexed, non-blocking evdev poll loop on a dedicated isolate
+// so the Flutter UI thread never stalls.
+// Communicates with the main isolate over SendPorts using small tagged maps.
 
 import 'dart:async';
+import 'dart:ffi' as ffi;
 import 'dart:isolate';
+import 'package:ffi/ffi.dart';
 
 import 'binding.dart';
 import 'evdev_ffi.dart';
@@ -13,21 +15,21 @@ import 'gamepad.dart';
 
 /// Message tags (isolate -> main).
 class InputMsg {
-  static const String ready = 'ready'; // {port: SendPort}
-  static const String guide = 'guide'; // {binding: String}
-  static const String learned = 'learned'; // {binding: String}
-  static const String devices = 'devices'; // {list: [ {path,name,pad} ]}
-  static const String key = 'key'; // {nav: String, pressed: bool}
-  static const String activity = 'activity'; // {} — any input, for idle inhibit
-  static const String error = 'error'; // {message: String}
+  static const String ready = 'ready';
+  static const String guide = 'guide';
+  static const String learned = 'learned';
+  static const String devices = 'devices';
+  static const String key = 'key';
+  static const String activity = 'activity';
+  static const String error = 'error';
 
   const InputMsg._();
 }
 
 /// Message tags (main -> isolate).
 class InputCmd {
-  static const String setBindings = 'setBindings'; // {bindings: [String]}
-  static const String learn = 'learn'; // {} — capture next gesture
+  static const String setBindings = 'setBindings';
+  static const String learn = 'learn';
   static const String cancelLearn = 'cancelLearn';
   static const String rescan = 'rescan';
   static const String shutdown = 'shutdown';
@@ -35,8 +37,7 @@ class InputCmd {
   const InputCmd._();
 }
 
-/// Normalised navigation keys derived from raw evdev, so the UI does not need
-/// to know controller codes.
+/// Touches de navigation unifiées transmises à l'UI.
 enum NavKey { up, down, left, right, a, b, x, y, l, r, plus, minus }
 
 const Map<int, NavKey> _codeToNav = {
@@ -54,12 +55,14 @@ const Map<int, NavKey> _codeToNav = {
   GamepadCode.btnDpadRight: NavKey.right,
 };
 
-// ABS axis codes for the d-pad hat.
-const int _absHat0x = 0x10;
-const int _absHat0y = 0x11;
+// Linux EV_ABS axis codes
+const int _absX = 0x00; // Stick gauche horizontal
+const int _absY = 0x01; // Stick gauche vertical
+const int _absHat0x = 0x10; // D-pad Hat horizontal
+const int _absHat0y = 0x11; // D-pad Hat vertical
 
-/// Isolate entry point. [mainSend] is the port the main isolate is listening
-/// on; the first thing we do is hand back our own command port.
+const int _stickDeadzone = 16000;
+
 void inputIsolateMain(SendPort mainSend) {
   final loop = _InputLoop(mainSend);
   loop.start();
@@ -76,16 +79,16 @@ class _InputLoop {
   BindingLearner? _learner;
   bool _running = true;
 
-  /// Key codes that participate in a Guide binding. Nav is suppressed for these
-  /// so a combo like Start+Select (mapped to +/- section nav) doesn't also
-  /// trigger navigation while it fires the Guide gesture (§7 vigilance).
   final Set<int> _bindingCodes = {};
 
-  /// Cheap hotplug: the input layer has no udev listener, so we re-scan the
-  /// device set periodically (spec's "plan B" polling, §8) and only re-open
-  /// when membership actually changed.
-  DateTime _lastRescan = DateTime.fromMillisecondsSinceEpoch(0);
-  static const Duration _rescanInterval = Duration(seconds: 3);
+  ffi.Pointer<PollFd>? _pollFdsBuffer;
+  int _pollFdsCapacity = 0;
+
+  int _lastActivitySent = 0;
+  static const int _activityThrottleMs = 2000;
+
+  int _lastRescanTime = 0;
+  static const int _rescanIntervalMs = 3000;
 
   void start() {
     _out.send({'tag': InputMsg.ready, 'port': _in.sendPort});
@@ -98,11 +101,16 @@ class _InputLoop {
     if (raw is! Map) return;
     switch (raw['tag']) {
       case InputCmd.setBindings:
-        final list = (raw['bindings'] as List).cast<String>();
-        _detector.bindings = list.map(Binding.decode).toList();
-        _bindingCodes
-          ..clear()
-          ..addAll(_detector.bindings.expand((b) => b.codes));
+        try {
+          final list = (raw['bindings'] as List).cast<String>();
+          final decoded = list.map(Binding.decode).toList();
+          _detector.updateBindings(decoded);
+          _bindingCodes
+            ..clear()
+            ..addAll(decoded.expand((b) => b.codes));
+        } catch (e) {
+          _out.send({'tag': InputMsg.error, 'message': 'setBindings error: $e'});
+        }
         break;
       case InputCmd.learn:
         _learner = BindingLearner();
@@ -121,13 +129,13 @@ class _InputLoop {
 
   void _openDevices() {
     final targets = InputDiscovery.listenTargets();
-    // Close nodes that vanished (hotplug unplug).
+
     for (final path in _devices.keys.toList()) {
       if (!targets.contains(path)) {
         _devices.remove(path)?.close();
       }
     }
-    // Open new nodes.
+
     for (final path in targets) {
       if (_devices.containsKey(path)) continue;
       try {
@@ -136,49 +144,68 @@ class _InputLoop {
         _out.send({'tag': InputMsg.error, 'message': 'open $path: $e'});
       }
     }
+
+    _reallocatePollBuffer();
+
     final infos = InputDiscovery.scan();
     _out.send({
       'tag': InputMsg.devices,
       'list': [
-        for (final d in infos)
-          {'path': d.eventPath, 'name': d.name, 'pad': d.isGamepad}
+        for (final d in infos) {'path': d.eventPath, 'name': d.name, 'pad': d.isGamepad}
       ],
     });
   }
 
-  /// The core loop. Runs on the isolate's microtask/timer queue via repeated
-  /// scheduling so incoming commands are still serviced between polls.
+  void _reallocatePollBuffer() {
+    final count = _devices.length;
+    if (count > _pollFdsCapacity) {
+      if (_pollFdsBuffer != null) malloc.free(_pollFdsBuffer!);
+      _pollFdsCapacity = count + 4;
+      _pollFdsBuffer = malloc<PollFd>(_pollFdsCapacity);
+    }
+  }
+
   void _pump() {
     if (!_running) {
-      for (final d in _devices.values) {
-        d.close();
-      }
-      _in.close();
+      _cleanup();
       return;
     }
 
-    // Poll each device with a short timeout; the aggregate cadence keeps
-    // latency low while leaving room for command handling.
-    for (final device in _devices.values.toList()) {
-      final events = device.readAvailable(const Duration(milliseconds: 4));
-      if (events.isNotEmpty) {
-        _out.send({'tag': InputMsg.activity});
+    final count = _devices.length;
+    if (count > 0 && _pollFdsBuffer != null) {
+      final devicesList = _devices.values.toList(growable: false);
+
+      for (var i = 0; i < count; i++) {
+        final struct = _pollFdsBuffer![i];
+        struct.fd = devicesList[i].fd;
+        struct.events = 0x0001; // POLLIN
+        struct.revents = 0;
       }
-      for (final e in events) {
-        _handleEvent(e);
+
+      // Utilise la méthode native sécurisée de EvdevDevice
+      final ready = EvdevDevice.poll(_pollFdsBuffer!, count, 50);
+
+      if (ready > 0) {
+        _notifyActivity();
+        for (var i = 0; i < count; i++) {
+          if ((_pollFdsBuffer![i].revents & 0x0001) != 0) {
+            final events = devicesList[i].drainAvailable();
+            for (var j = 0; j < events.length; j++) {
+              _handleEvent(events[j]);
+            }
+          }
+        }
       }
     }
 
-    // Long-press maturation.
     final long = _detector.feedTick();
     if (long != null) {
       _out.send({'tag': InputMsg.guide, 'binding': long.encode()});
     }
 
-    // Periodic hotplug re-scan (cheap; only re-opens on membership change).
-    final now = DateTime.now();
-    if (now.difference(_lastRescan) >= _rescanInterval) {
-      _lastRescan = now;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastRescanTime >= _rescanIntervalMs) {
+      _lastRescanTime = now;
       final targets = InputDiscovery.listenTargets().toSet();
       final current = _devices.keys.toSet();
       if (targets.length != current.length || !targets.containsAll(current)) {
@@ -186,12 +213,18 @@ class _InputLoop {
       }
     }
 
-    // Re-schedule promptly.
-    Timer(const Duration(milliseconds: 1), _pump);
+    Timer.run(_pump);
+  }
+
+  void _notifyActivity() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastActivitySent >= _activityThrottleMs) {
+      _lastActivitySent = now;
+      _out.send({'tag': InputMsg.activity});
+    }
   }
 
   void _handleEvent(InputEvent e) {
-    // Learning mode consumes events exclusively.
     final learner = _learner;
     if (learner != null) {
       final learned = learner.feed(e);
@@ -202,53 +235,87 @@ class _InputLoop {
       return;
     }
 
-    // Guide binding detection.
     if (e.isKey) {
       final fired = _detector.feed(e);
       if (fired != null) {
         _out.send({'tag': InputMsg.guide, 'binding': fired.encode()});
       }
-      // Don't drive navigation with a key that's part of a Guide binding.
-      if (!_bindingCodes.contains(e.code)) _emitNav(e);
-    } else if (e.type == evAbs) {
-      _emitHatNav(e);
+      if (!_bindingCodes.contains(e.code)) {
+        _emitKeyNav(e);
+      }
+    } else if (e.isAbs) {
+      _emitAxisNav(e);
     }
   }
 
-  void _emitNav(InputEvent e) {
+  void _emitKeyNav(InputEvent e) {
     final nav = _codeToNav[e.code];
-    if (nav == null) return;
-    if (e.value == 2) return; // ignore autorepeat
+    if (nav == null || e.isRepeat) return;
+    _sendKey(nav, e.isPress);
+  }
+
+  int _lastHatX = 0;
+  int _lastHatY = 0;
+  int _lastStickX = 0;
+  int _lastStickY = 0;
+
+  void _emitAxisNav(InputEvent e) {
+    switch (e.code) {
+      case _absHat0x:
+        _emitDiscreteAxis(e.value, _lastHatX, NavKey.left, NavKey.right);
+        _lastHatX = e.value;
+        break;
+      case _absHat0y:
+        _emitDiscreteAxis(e.value, _lastHatY, NavKey.up, NavKey.down);
+        _lastHatY = e.value;
+        break;
+      case _absX:
+        final current = _normalizeStick(e.value);
+        if (current != _lastStickX) {
+          _emitDiscreteAxis(current, _lastStickX, NavKey.left, NavKey.right);
+          _lastStickX = current;
+        }
+        break;
+      case _absY:
+        final current = _normalizeStick(e.value);
+        if (current != _lastStickY) {
+          _emitDiscreteAxis(current, _lastStickY, NavKey.up, NavKey.down);
+          _lastStickY = current;
+        }
+        break;
+    }
+  }
+
+  int _normalizeStick(int raw) {
+    if (raw < -_stickDeadzone) return -1;
+    if (raw > _stickDeadzone) return 1;
+    return 0;
+  }
+
+  void _emitDiscreteAxis(int value, int last, NavKey neg, NavKey pos) {
+    if (last < 0 && value >= 0) _sendKey(neg, false);
+    if (last > 0 && value <= 0) _sendKey(pos, false);
+    if (value < 0 && last >= 0) _sendKey(neg, true);
+    if (value > 0 && last <= 0) _sendKey(pos, true);
+  }
+
+  void _sendKey(NavKey nav, bool pressed) {
     _out.send({
       'tag': InputMsg.key,
       'nav': nav.name,
-      'pressed': e.value == 1,
+      'pressed': pressed,
     });
   }
 
-  // Track hat state so we can synthesise press/release for the d-pad.
-  int _lastHatX = 0;
-  int _lastHatY = 0;
-
-  void _emitHatNav(InputEvent e) {
-    if (e.code == _absHat0x) {
-      _emitHatAxis(e.value, _lastHatX, NavKey.left, NavKey.right);
-      _lastHatX = e.value;
-    } else if (e.code == _absHat0y) {
-      _emitHatAxis(e.value, _lastHatY, NavKey.up, NavKey.down);
-      _lastHatY = e.value;
+  void _cleanup() {
+    for (final d in _devices.values) {
+      d.close();
     }
+    _devices.clear();
+    if (_pollFdsBuffer != null) {
+      malloc.free(_pollFdsBuffer!);
+      _pollFdsBuffer = null;
+    }
+    _in.close();
   }
-
-  void _emitHatAxis(int value, int last, NavKey neg, NavKey pos) {
-    // Release the previous direction.
-    if (last < 0) _sendKey(neg, false);
-    if (last > 0) _sendKey(pos, false);
-    // Press the new one.
-    if (value < 0) _sendKey(neg, true);
-    if (value > 0) _sendKey(pos, true);
-  }
-
-  void _sendKey(NavKey nav, bool pressed) =>
-      _out.send({'tag': InputMsg.key, 'nav': nav.name, 'pressed': pressed});
 }

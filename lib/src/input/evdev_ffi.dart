@@ -1,13 +1,4 @@
 // Layer 1 — evdev FFI (Annexe B, `evdev_ffi.dart`).
-//
-// Focus-independent input at the kernel evdev level: we open /dev/input/event*
-// directly, poll() for readiness and read() fixed-size `struct input_event`
-// records. This is what lets the launcher see the Guide button even while a
-// fullscreen application (RetroArch, Moonlight) is in the foreground — no
-// Wayland focus stealing, no EVIOCGRAB (§7 "écoute passive").
-//
-// Only the read path is bound here (open/read/close/poll). Discovery,
-// binding detection and the learning mode live in the layers above.
 
 import 'dart:ffi' as ffi;
 import 'dart:io';
@@ -15,42 +6,35 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-/// Size of `struct input_event` on Linux/x86-64:
-/// struct timeval (2×long = 16) + type(u16) + code(u16) + value(s32) = 24.
 const int kInputEventSize = 24;
+const int _kEventsBatchCount = 64;
+const int _kReadBufferSize = kInputEventSize * _kEventsBatchCount;
 
-// open flags
 const int _oRdonly = 0x0000;
 const int _oNonblock = 0x0800;
-
-// poll events
 const int pollin = 0x0001;
 
-// evdev event types (linux/input-event-codes.h)
 const int evSyn = 0x00;
 const int evKey = 0x01;
+const int evRel = 0x02;
 const int evAbs = 0x03;
 
-// int open(const char *pathname, int flags);
 typedef _OpenNative = ffi.Int32 Function(ffi.Pointer<Utf8>, ffi.Int32);
 typedef _OpenDart = int Function(ffi.Pointer<Utf8>, int);
 
-// ssize_t read(int fd, void *buf, size_t count);
-typedef _ReadNative = ffi.IntPtr Function(
-    ffi.Int32, ffi.Pointer<ffi.Uint8>, ffi.IntPtr);
-typedef _ReadDart = int Function(int, ffi.Pointer<ffi.Uint8>, int);
+typedef _ReadNative = ffi.IntPtr Function(ffi.Int32, ffi.Pointer<ffi.Void>, ffi.IntPtr);
+typedef _ReadDart = int Function(int, ffi.Pointer<ffi.Void>, int);
 
-// int close(int fd);
 typedef _CloseNative = ffi.Int32 Function(ffi.Int32);
 typedef _CloseDart = int Function(int);
 
-// int poll(struct pollfd *fds, nfds_t nfds, int timeout);
-typedef _PollNative = ffi.Int32 Function(
-    ffi.Pointer<_PollFd>, ffi.Uint64, ffi.Int32);
-typedef _PollDart = int Function(ffi.Pointer<_PollFd>, int, int);
+typedef _PollNative = ffi.Int32 Function(ffi.Pointer<PollFd>, ffi.Uint64, ffi.Int32);
+typedef _PollDart = int Function(ffi.Pointer<PollFd>, int, int);
 
-/// struct pollfd { int fd; short events; short revents; }
-final class _PollFd extends ffi.Struct {
+typedef _ErrnoLocationNative = ffi.Pointer<ffi.Int32> Function();
+typedef _ErrnoLocationDart = ffi.Pointer<ffi.Int32> Function();
+
+final class PollFd extends ffi.Struct {
   @ffi.Int32()
   external int fd;
   @ffi.Int16()
@@ -59,7 +43,22 @@ final class _PollFd extends ffi.Struct {
   external int revents;
 }
 
-/// A single decoded kernel input event.
+final class NativeInputEvent extends ffi.Struct {
+  @ffi.Int64()
+  external int tvSec;
+  @ffi.Int64()
+  external int tvUsec;
+
+  @ffi.Uint16()
+  external int type;
+
+  @ffi.Uint16()
+  external int code;
+
+  @ffi.Int32()
+  external int value;
+}
+
 class InputEvent {
   const InputEvent(this.type, this.code, this.value);
 
@@ -69,39 +68,54 @@ class InputEvent {
 
   bool get isSyn => type == evSyn;
   bool get isKey => type == evKey;
+  bool get isAbs => type == evAbs;
 
-  /// For EV_KEY: value 1 = press, 0 = release, 2 = autorepeat.
   bool get isPress => type == evKey && value == 1;
   bool get isRelease => type == evKey && value == 0;
+  bool get isRepeat => type == evKey && value == 2;
 
   @override
-  String toString() => 'InputEvent(type:$type code:0x${code.toRadixString(16)} '
-      'value:$value)';
+  String toString() => 'InputEvent(type:$type code:0x${code.toRadixString(16)} value:$value)';
 }
 
-/// Low-level, blocking-with-timeout reader for one evdev device node.
-///
-/// This class holds an OS file descriptor; call [close] when done. It is
-/// intended to be driven from a dedicated isolate (see [input_isolate.dart]).
 class EvdevDevice {
-  EvdevDevice._(this._ffi, this.path, this._fd);
+  EvdevDevice._(this._ffi, this.path, this._fd)
+      : _pollFd = malloc<PollFd>(),
+        _readBuffer = malloc<ffi.Uint8>(_kReadBufferSize) {
+    _pollFd.ref
+      ..fd = _fd
+      ..events = pollin
+      ..revents = 0;
+  }
 
   final _EvdevFfi _ffi;
   final String path;
   int _fd;
 
+  final ffi.Pointer<PollFd> _pollFd;
+  final ffi.Pointer<ffi.Uint8> _readBuffer;
+
+  int get fd => _fd;
   bool get isOpen => _fd >= 0;
 
-  /// Opens [path] in non-blocking mode. Throws [FileSystemException] if the
-  /// node cannot be opened (missing device, or permission — see §11: the
-  /// user must be in the `input` group or covered by a udev rule).
+  /// Helper statique pour exécuter un poll() multiplexé depuis l'Isolate.
+  static int poll(ffi.Pointer<PollFd> fds, int count, int timeoutMs) {
+    return _EvdevFfi.instance.poll(fds, count, timeoutMs);
+  }
+
   static EvdevDevice open(String path) {
     final lib = _EvdevFfi.instance;
     final cPath = path.toNativeUtf8();
     try {
       final fd = lib.open(cPath, _oRdonly | _oNonblock);
       if (fd < 0) {
-        throw FileSystemException('Cannot open evdev node', path);
+        final err = lib.errno;
+        final reason = switch (err) {
+          13 => 'Permission denied (EACCES). Is user in the "input" group?',
+          2 => 'Device node not found (ENOENT).',
+          _ => 'POSIX errno: $err',
+        };
+        throw FileSystemException('Cannot open evdev node ($reason)', path);
       }
       return EvdevDevice._(lib, path, fd);
     } finally {
@@ -109,84 +123,75 @@ class EvdevDevice {
     }
   }
 
-  /// Waits up to [timeout] for the device to become readable, then drains all
-  /// currently available complete events. Returns an empty list on timeout.
-  ///
-  /// Partial trailing bytes (a record split across two reads) are buffered and
-  /// completed on the next call.
   List<InputEvent> readAvailable(Duration timeout) {
     if (!isOpen) return const [];
-    final pollFd = malloc<_PollFd>();
-    final buf = malloc<ffi.Uint8>(kInputEventSize * 64);
-    try {
-      pollFd.ref
-        ..fd = _fd
-        ..events = pollin
-        ..revents = 0;
-      final ready = _ffi.poll(pollFd, 1, timeout.inMilliseconds);
-      if (ready <= 0) return const [];
-      if ((pollFd.ref.revents & pollin) == 0) return const [];
 
-      final events = <InputEvent>[];
-      while (true) {
-        final n = _ffi.read(_fd, buf, kInputEventSize * 64);
-        if (n <= 0) break; // EAGAIN / EOF: nothing more right now.
-        _decodeInto(buf.asTypedList(n), events);
-        if (n < kInputEventSize * 64) break;
-      }
-      return events;
-    } finally {
-      malloc.free(pollFd);
-      malloc.free(buf);
-    }
+    _pollFd.ref.revents = 0;
+    final ready = _ffi.poll(_pollFd, 1, timeout.inMilliseconds);
+    if (ready <= 0) return const [];
+    if ((_pollFd.ref.revents & pollin) == 0) return const [];
+
+    return drainAvailable();
   }
 
-  final BytesBuilder _carry = BytesBuilder(copy: false);
+  List<InputEvent> drainAvailable() {
+    if (!isOpen) return const [];
 
-  void _decodeInto(Uint8List raw, List<InputEvent> out) {
-    // Prepend any carried-over partial record.
-    Uint8List data;
-    if (_carry.isEmpty) {
-      data = raw;
-    } else {
-      final carried = _carry.takeBytes();
-      final merged = Uint8List(carried.length + raw.length)
-        ..setRange(0, carried.length, carried)
-        ..setRange(carried.length, carried.length + raw.length, raw);
-      data = merged;
+    final events = <InputEvent>[];
+    final nativeEvents = _readBuffer.cast<NativeInputEvent>();
+
+    while (true) {
+      final bytesRead = _ffi.read(_fd, _readBuffer.cast<ffi.Void>(), _kReadBufferSize);
+      if (bytesRead <= 0) break;
+
+      final count = bytesRead ~/ kInputEventSize;
+      for (var i = 0; i < count; i++) {
+        final ev = nativeEvents[i];
+        events.add(InputEvent(ev.type, ev.code, ev.value));
+      }
+
+      if (bytesRead < _kReadBufferSize) break;
     }
 
-    final view = ByteData.sublistView(data);
-    var offset = 0;
-    while (offset + kInputEventSize <= data.length) {
-      // type/code are u16 LE at +16/+18, value is s32 LE at +20.
-      final type = view.getUint16(offset + 16, Endian.little);
-      final code = view.getUint16(offset + 18, Endian.little);
-      final value = view.getInt32(offset + 20, Endian.little);
-      out.add(InputEvent(type, code, value));
-      offset += kInputEventSize;
-    }
-    if (offset < data.length) {
-      _carry.add(Uint8List.sublistView(data, offset));
-    }
+    return events;
   }
 
   void close() {
     if (_fd >= 0) {
       _ffi.close(_fd);
       _fd = -1;
+      malloc.free(_pollFd);
+      malloc.free(_readBuffer);
     }
   }
 }
 
-/// Resolved libc symbols, loaded once.
+ffi.DynamicLibrary _openLibc() {
+  const candidates = ['libc.so.6', 'libc.so'];
+  for (final name in candidates) {
+    try {
+      return ffi.DynamicLibrary.open(name);
+    } catch (_) {}
+  }
+  return ffi.DynamicLibrary.process();
+}
+
 class _EvdevFfi {
-  _EvdevFfi._(this.open, this.read, this.close, this.poll);
+  _EvdevFfi._(
+    this.open,
+    this.read,
+    this.close,
+    this.poll,
+    this._errnoLocation,
+  );
 
   final _OpenDart open;
   final _ReadDart read;
   final _CloseDart close;
   final _PollDart poll;
+  final _ErrnoLocationDart? _errnoLocation;
+
+  int get errno => _errnoLocation?.call().value ?? -1;
 
   static _EvdevFfi? _cached;
   static _EvdevFfi get instance {
@@ -195,12 +200,24 @@ class _EvdevFfi {
     if (!Platform.isLinux) {
       throw UnsupportedError('evdev input is only supported on Linux.');
     }
-    final libc = ffi.DynamicLibrary.process();
+
+    final libc = _openLibc();
+
+    _ErrnoLocationDart? errnoFunc;
+    try {
+      errnoFunc = libc.lookupFunction<_ErrnoLocationNative, _ErrnoLocationDart>('__errno_location');
+    } catch (_) {
+      try {
+        errnoFunc = libc.lookupFunction<_ErrnoLocationNative, _ErrnoLocationDart>('__errno');
+      } catch (_) {}
+    }
+
     return _cached = _EvdevFfi._(
       libc.lookupFunction<_OpenNative, _OpenDart>('open'),
       libc.lookupFunction<_ReadNative, _ReadDart>('read'),
       libc.lookupFunction<_CloseNative, _CloseDart>('close'),
       libc.lookupFunction<_PollNative, _PollDart>('poll'),
+      errnoFunc,
     );
   }
 }

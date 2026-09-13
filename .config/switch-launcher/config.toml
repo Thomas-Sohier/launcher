@@ -1,0 +1,7 @@
+[settings]
+user_name = "Kiosk"
+accent = "#00E5FF"
+guide_binding = "GAMEPAD_BTN_MODE"
+
+[[menu]]
+name = "Apps"

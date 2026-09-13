@@ -2,11 +2,12 @@
 //
 // This is the old `_LauncherAppState` logic, extracted into a Riverpod service:
 // it wires input/controller streams to intents and routes navigation by mode
-// (home grid · pause overlay · settings route). Its own state is a single bool
-// — whether the `/settings` route is active — which decides where input goes.
+// (home grid · pause overlay · settings route). Its own state is a single enum
+// — whether the shell is in home or settings mode.
 // Everything else lives in the focused notifiers it drives.
 
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,10 +25,13 @@ import 'input_providers.dart';
 import 'sway_providers.dart';
 import 'ui_state.dart';
 
-/// The app's GoRouter: home (with pause overlay) and the Switch-style settings
-/// page (§5.5). Route content is provided by Consumer containers.
+/// Modes principaux d'affichage du shell.
+enum ShellMode { home, settings }
+
+/// Routeur principal de l'application.
 final goRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
+    initialLocation: '/',
     routes: [
       GoRoute(path: '/', builder: (_, __) => const HomeContainer()),
       GoRoute(path: '/settings', builder: (_, __) => const SettingsContainer()),
@@ -35,58 +39,60 @@ final goRouterProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Whether the `/settings` route is active — the single bit of state the router
-/// owns. Reading it activates the controller and wires all stream listeners.
-final shellControllerProvider =
-    NotifierProvider<ShellController, bool>(ShellController.new);
+/// État du Shell : pilote le mode actuel et coordonne les entrées manette.
+final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(ShellController.new);
 
-class ShellController extends Notifier<bool> {
+class ShellController extends Notifier<ShellMode> {
   AppController? get _controller => ref.read(appControllerProvider);
   InputService get _input => ref.read(inputServiceProvider);
   GoRouter get _router => ref.read(goRouterProvider);
 
-  bool get _atSettings => state;
+  // Horodatage pour éviter les doubles déclenchements involontaires (debounce bouton A)
+  int _lastConfirmTime = 0;
+  static const int _confirmCooldownMs = 300;
 
   @override
-  bool build() {
-    // Route input and controller intents to the right place. Subscribing to the
-    // service streams directly (rather than via StreamProviders) keeps every
-    // event — including void activity pulses and repeated navigation edges —
-    // instead of having AsyncValue dedup collapse them.
+  ShellMode build() {
     final input = _input;
     final subs = <StreamSubscription<dynamic>>[
-      input.onKey.listen(_onNav),
+      input.onKey.listen(_onNav, onError: (e) => _toast('Input error: $e')),
       input.onGuide.listen((_) => _controller?.handleGuide()),
       input.onActivity.listen((_) => _controller?.wakeDisplay()),
       input.onLearned.listen(_onLearned),
       input.onError.listen(_toast),
     ];
+
     final ctrl = _controller;
     if (ctrl != null) {
       subs
         ..add(ctrl.onSignal.listen(_onControllerSignal))
         ..add(ctrl.onError.listen(_toast));
     }
+
     ref.onDispose(() {
       for (final s in subs) {
         s.cancel();
       }
     });
 
-    // Surface a one-time Sway-unavailable warning once the tree is up.
+    // Avertissement Sway après initialisation
     final warning = ref.read(swayWarningProvider);
-    if (warning != null) Future(() => _toast(warning));
+    if (warning != null) {
+      scheduleMicrotask(() => _toast(warning));
+    }
 
-    return false; // not at settings initially
+    return ShellMode.home;
   }
 
   void _toast(String msg) => ref.read(toastProvider.notifier).show(msg);
 
-  // --- Navigation routing (§5.2) --------------------------------------------
+  // --- Routage des entrées Gamepad (§5.2) ------------------------------------
 
   void _onNav(NavEvent e) {
-    if (!e.isDown) return; // act on press edge
-    if (_atSettings) {
+    if (!e.isDown) return; // Uniquement sur le front montant (press edge)
+
+    // Hiérarchie modale stricte
+    if (state == ShellMode.settings) {
       _onSettingsNav(e.key);
     } else if (ref.read(overlayProvider) != null) {
       _onOverlayNav(e.key);
@@ -113,11 +119,11 @@ class ShellController extends Notifier<bool> {
       case NavKey.plus:
         focus.nextSection();
       case NavKey.a:
-        _confirm();
+        _throttledConfirm();
       case NavKey.b:
       case NavKey.x:
       case NavKey.y:
-        break; // reserved / no-op at home in V1 (§5.2)
+        break; // Réservé / sans effet sur l'accueil (§5.2)
     }
   }
 
@@ -131,7 +137,7 @@ class ShellController extends Notifier<bool> {
       case NavKey.a:
         _confirmOverlay(ref.read(overlayProvider) ?? OverlayChoice.resume);
       case NavKey.b:
-        _controller?.resume(); // B = quick resume
+        _controller?.resume(); // Touche B = reprise rapide
       default:
         break;
     }
@@ -140,15 +146,16 @@ class ShellController extends Notifier<bool> {
   void _onSettingsNav(NavKey key) {
     final nav = ref.read(settingsNavProvider);
     final notifier = ref.read(settingsNavProvider.notifier);
+
     if (nav.learning) {
-      // While learning, the isolate consumes gestures exclusively; B aborts
-      // (may not arrive if it's captured as the gesture first).
+      // En apprentissage, l'Isolate capture les touches; B annule
       if (key == NavKey.b) {
         _input.cancelLearn();
         notifier.setLearning(false);
       }
       return;
     }
+
     switch (key) {
       case NavKey.up:
         notifier.up();
@@ -182,7 +189,16 @@ class ShellController extends Notifier<bool> {
     }
   }
 
-  // --- Confirm actions ------------------------------------------------------
+  // --- Confirmations & Anti-Rebond -------------------------------------------
+
+  void _throttledConfirm() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastConfirmTime < _confirmCooldownMs) {
+      return; // Anti-double-clic gamepad
+    }
+    _lastConfirmTime = now;
+    _confirm();
+  }
 
   void _confirm() {
     final focus = ref.read(focusProvider);
@@ -216,18 +232,16 @@ class ShellController extends Notifier<bool> {
       openSettings();
       return;
     }
-    // V1: the remaining dock actions are placeholders (§5.1 — full sections
-    // land in M6).
     _toast('Dock action: ${action.name} (not implemented in V1)');
   }
 
-  // --- Settings route + learning mode (§5.5, §7) ----------------------------
+  // --- Gestion de la route Settings & Apprentissage (§5.5, §7) --------------
 
   void openSettings() {
     ref.read(settingsNavProvider.notifier).enter();
-    ref.read(overlayProvider.notifier).hide(); // hide pause overlay in settings
-    state = true;
-    _input.rescan(); // refresh the "detected controllers" count
+    ref.read(overlayProvider.notifier).hide();
+    state = ShellMode.settings;
+    _input.rescan();
     _router.go('/settings');
   }
 
@@ -235,9 +249,10 @@ class ShellController extends Notifier<bool> {
     final nav = ref.read(settingsNavProvider);
     if (nav.learning) _input.cancelLearn();
     ref.read(settingsNavProvider.notifier).setLearning(false);
-    state = false;
+    state = ShellMode.home;
     _router.go('/');
-    // If an app is still paused underneath, bring its pause overlay back.
+
+    // Si une application est en pause à l'arrière-plan, restaurer l'overlay
     if (showOverlay && _controller?.state == LifecycleState.paused) {
       ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
     }
@@ -246,7 +261,9 @@ class ShellController extends Notifier<bool> {
   void _onControllerSignal(ControllerSignal s) {
     switch (s) {
       case ControllerSignal.pausedOverlay:
-        if (_atSettings) leaveSettings(showOverlay: false);
+        if (state == ShellMode.settings) {
+          leaveSettings(showOverlay: false);
+        }
         ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
       case ControllerSignal.home:
       case ControllerSignal.error:
@@ -257,23 +274,31 @@ class ShellController extends Notifier<bool> {
   }
 
   Future<void> _onLearned(Binding learned) async {
-    if (!ref.read(settingsNavProvider).learning) {
-      return; // stray event from an aborted session
-    }
-    // Apply live (guide + any configured keyboard fallbacks stay active).
+    final nav = ref.read(settingsNavProvider);
+    if (!nav.learning) return;
+
+    // Décodage défensif des touches de secours
     final settings = ref.read(settingsProvider);
-    _input.setBindings([
-      learned,
-      for (final b in settings.fallbackBindings) Binding.decode(b),
-    ]);
-    // Persist, touching only the guide_binding line (§7); updates config state
-    // so the settings screen reflects the new binding.
+    final fallbackList = <Binding>[];
+    for (final raw in settings.fallbackBindings) {
+      try {
+        fallbackList.add(Binding.decode(raw));
+      } catch (e) {
+        developer.log('Skipping malformed fallback: "$raw"', name: 'ShellController');
+      }
+    }
+
+    _input.setBindings([learned, ...fallbackList]);
+
+    // Persistance asynchrone sécurisée
     try {
       await ref.read(configProvider.notifier).saveGuideBinding(learned);
+      _toast('Guide set to: ${learned.describe()}');
     } catch (e) {
       _toast('Guide learned but could not be saved: $e');
+    } finally {
+      // Garantit la réactivation de l'interface même si l'I/O disque a échoué
+      ref.read(settingsNavProvider.notifier).setLearning(false);
     }
-    ref.read(settingsNavProvider.notifier).setLearning(false);
-    _toast('Guide set to: ${learned.describe()}');
   }
 }

@@ -1,15 +1,4 @@
 // Layer 5 — Settings page (§5.5, §7), Nintendo-Switch "System Settings" style.
-//
-// A full route (`/settings`, via go_router) rather than a modal overlay: a
-// two-pane layout with a category list on the left and the selected category's
-// rows on the right, plus a bottom hint bar — mirroring the Switch settings
-// screen. Fully controller-navigable.
-//
-// The only actionable setting in V1 is re-learning the Guide binding (§7); the
-// rest are shown read-only (they live in config.toml). This widget is pure and
-// prop-driven: navigation lives in an immutable [SettingsNavState] (mutated by
-// SettingsNavNotifier), and live values arrive in a [SettingsView]. A Consumer
-// container watches those providers and rebuilds the page.
 
 import 'package:flutter/material.dart';
 
@@ -17,21 +6,16 @@ import '../config/config_model.dart';
 import '../input/binding.dart';
 import 'theme.dart';
 
-/// Actions a settings row can trigger when confirmed with A.
 enum SettingsRowAction { reassignGuide }
 
-/// Live values shown in settings rows, resolved from providers (Guide binding,
-/// connected gamepad count) rather than baked into the navigation state.
 class SettingsView {
   const SettingsView({required this.guideBinding, required this.gamepadCount});
   final Binding guideBinding;
   final int gamepadCount;
 }
 
-/// Resolves a row's live value string from the live view + config state.
 typedef RowValue = String Function(SettingsView v, Settings s);
 
-/// One right-pane row: a label, an optional live value, an optional action.
 class RowDef {
   const RowDef(this.label, {this.value, this.action});
   final String label;
@@ -39,7 +23,6 @@ class RowDef {
   final SettingsRowAction? action;
 }
 
-/// One left-pane category.
 class CatDef {
   const CatDef(this.title, this.icon, this.rows);
   final String title;
@@ -52,13 +35,9 @@ String _hex(Color c) {
   return '#${h(c.r)}${h(c.g)}${h(c.b)}'.toUpperCase();
 }
 
-/// The settings structure. Values are resolved live so learning-mode changes
-/// and controller hotplug are reflected without rebuilding the schema.
 final List<CatDef> kSettingsSchema = [
   CatDef('Controllers', Icons.sports_esports, [
-    RowDef('Change Guide button',
-        value: (v, s) => v.guideBinding.describe(),
-        action: SettingsRowAction.reassignGuide),
+    RowDef('Change Guide button', value: (v, s) => v.guideBinding.describe(), action: SettingsRowAction.reassignGuide),
     RowDef('Detected controllers', value: (v, s) => '${v.gamepadCount}'),
   ]),
   CatDef('Appearance', Icons.palette_outlined, [
@@ -78,8 +57,6 @@ final List<CatDef> kSettingsSchema = [
   ]),
 ];
 
-/// Immutable settings-screen navigation state. Mutated by SettingsNavNotifier
-/// from controller input; the page rebuilds via its Consumer container.
 class SettingsNavState {
   const SettingsNavState({
     this.categoryIndex = 0,
@@ -90,11 +67,7 @@ class SettingsNavState {
 
   final int categoryIndex;
   final int rowIndex;
-
-  /// True when focus is in the right-hand rows pane, false in the sidebar.
   final bool onContent;
-
-  /// True while waiting for the user to press the gesture to assign (§7).
   final bool learning;
 
   CatDef get category => kSettingsSchema[categoryIndex];
@@ -114,6 +87,10 @@ class SettingsNavState {
     );
   }
 }
+
+// -----------------------------------------------------------------------------
+// MAIN PAGE
+// -----------------------------------------------------------------------------
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -142,122 +119,273 @@ class SettingsPage extends StatelessWidget {
       child: SafeArea(
         child: Column(
           children: [
-            _header(),
+            _SettingsHeader(color: theme.onSurface),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(width: 340, child: _sidebar()),
+                  // RepaintBoundary isole le panneau gauche des interactions de droite
+                  RepaintBoundary(
+                    child: SizedBox(
+                      width: 340,
+                      child: _SettingsSidebar(
+                        selectedCategory: nav.categoryIndex,
+                        onContent: nav.onContent,
+                        theme: theme,
+                      ),
+                    ),
+                  ),
                   const VerticalDivider(width: 1),
-                  Expanded(child: _content()),
+                  Expanded(
+                    child: RepaintBoundary(
+                      child: _SettingsContentPane(
+                        nav: nav,
+                        view: view,
+                        settings: settings,
+                        theme: theme,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            _hintBar(),
+            _SettingsHintBar(
+              onContent: nav.onContent,
+              theme: theme,
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _header() {
+// -----------------------------------------------------------------------------
+// SUB-WIDGETS ISOLÉS (Minimum de Rebuilds & Isolation GPU)
+// -----------------------------------------------------------------------------
+
+class _SettingsHeader extends StatelessWidget {
+  const _SettingsHeader({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(40, 28, 40, 20),
       child: Row(
         children: [
-          Icon(Icons.settings, color: theme.onSurface, size: 30),
+          Icon(Icons.settings, color: color, size: 30),
           const SizedBox(width: 14),
-          Text('System Settings',
-              style: TextStyle(
-                color: theme.onSurface,
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-              )),
+          Text(
+            'System Settings',
+            style: TextStyle(
+              color: color,
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _sidebar() {
+class _SettingsSidebar extends StatelessWidget {
+  const _SettingsSidebar({
+    required this.selectedCategory,
+    required this.onContent,
+    required this.theme,
+  });
+
+  final int selectedCategory;
+  final bool onContent;
+  final LauncherTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: kSettingsSchema.length,
       itemBuilder: (context, i) {
         final cat = kSettingsSchema[i];
-        final isCurrent = i == nav.categoryIndex;
-        // In the sidebar the current row is strongly highlighted; once focus
-        // moves into content it stays marked but dimmer (Switch behaviour).
-        final strong = isCurrent && !nav.onContent;
-        final marked = isCurrent && nav.onContent;
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: strong
-                ? theme.accent
-                : marked
-                    ? theme.accent.withValues(alpha: 0.16)
-                    : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(cat.icon,
-                  size: 24,
-                  color: strong ? Colors.black : theme.onSurface),
-              const SizedBox(width: 16),
-              Text(cat.title,
-                  style: TextStyle(
-                    color: strong ? Colors.black : theme.onSurface,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                  )),
-            ],
-          ),
+        final isCurrent = i == selectedCategory;
+        return _SidebarItem(
+          key: ValueKey(cat.title),
+          title: cat.title,
+          icon: cat.icon,
+          isCurrent: isCurrent,
+          dimmed: isCurrent && onContent,
+          theme: theme,
         );
       },
     );
   }
+}
 
-  Widget _content() {
-    final cat = nav.category;
-    return Stack(
-      children: [
-        ListView(
-          padding: const EdgeInsets.fromLTRB(32, 12, 40, 32),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12, left: 8),
-              child: Text(cat.title,
-                  style: TextStyle(
-                    color: theme.muted,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                  )),
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.isCurrent,
+    required this.dimmed,
+    required this.theme,
+  });
+
+  final String title;
+  final IconData icon;
+  final bool isCurrent;
+  final bool dimmed;
+  final LauncherTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = isCurrent && !dimmed;
+    final color = strong ? theme.accent : (dimmed ? theme.accent.withValues(alpha: 0.16) : Colors.transparent);
+    final foreground = strong ? Colors.black : theme.onSurface;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 24, color: foreground),
+          const SizedBox(width: 16),
+          Text(
+            title,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
             ),
-            for (var i = 0; i < cat.rows.length; i++) _row(cat.rows[i], i),
-          ],
-        ),
-        if (nav.learning) Positioned.fill(child: _learningOverlay()),
-      ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsContentPane extends StatefulWidget {
+  const _SettingsContentPane({
+    required this.nav,
+    required this.view,
+    required this.settings,
+    required this.theme,
+  });
+
+  final SettingsNavState nav;
+  final SettingsView view;
+  final Settings settings;
+  final LauncherTheme theme;
+
+  @override
+  State<_SettingsContentPane> createState() => _SettingsContentPaneState();
+}
+
+class _SettingsContentPaneState extends State<_SettingsContentPane> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void didUpdateWidget(covariant _SettingsContentPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Auto-scroll pour garantir la visibilité au gamepad
+    if (widget.nav.onContent && widget.nav.rowIndex != oldWidget.nav.rowIndex && _scrollController.hasClients) {
+      _scrollToIndex(widget.nav.rowIndex);
+    }
+  }
+
+  void _scrollToIndex(int index) {
+    // Hauteur moyenne d'un row (~64px + 8px margin)
+    const rowHeight = 72.0;
+    final targetOffset = (index * rowHeight).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+    _scrollController.animateTo(
+      targetOffset,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
     );
   }
 
-  Widget _row(RowDef def, int i) {
-    final selected = nav.onContent && i == nav.rowIndex;
-    final value = def.value?.call(view, settings) ?? '';
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = widget.nav.category;
+
+    return Stack(
+      children: [
+        ListView.builder(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(32, 12, 40, 32),
+          itemCount: cat.rows.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12, left: 8),
+                child: Text(
+                  cat.title,
+                  style: TextStyle(
+                    color: widget.theme.muted,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              );
+            }
+            final rowIndex = index - 1;
+            final def = cat.rows[rowIndex];
+            return _SettingRowTile(
+              def: def,
+              isSelected: widget.nav.onContent && rowIndex == widget.nav.rowIndex,
+              value: def.value?.call(widget.view, widget.settings) ?? '',
+              theme: widget.theme,
+            );
+          },
+        ),
+        if (widget.nav.learning)
+          RepaintBoundary(
+            child: _LearningOverlay(theme: widget.theme),
+          ),
+      ],
+    );
+  }
+}
+
+class _SettingRowTile extends StatelessWidget {
+  const _SettingRowTile({
+    required this.def,
+    required this.isSelected,
+    required this.value,
+    required this.theme,
+  });
+
+  final RowDef def;
+  final bool isSelected;
+  final String value;
+  final LauncherTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       decoration: BoxDecoration(
-        color: selected
-            ? Colors.white.withValues(alpha: 0.10)
-            : Colors.transparent,
+        color: isSelected ? Colors.white.withValues(alpha: 0.10) : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         border: Border(
           left: BorderSide(
-            color: selected ? theme.accent : Colors.transparent,
+            color: isSelected ? theme.accent : Colors.transparent,
             width: 4,
           ),
         ),
@@ -265,19 +393,23 @@ class SettingsPage extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(def.label,
-                style: TextStyle(
-                  color: theme.onSurface,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w500,
-                )),
-          ),
-          Text(value,
+            child: Text(
+              def.label,
               style: TextStyle(
-                color: def.action != null ? theme.accent : theme.muted,
-                fontSize: 19,
-                fontWeight: FontWeight.w600,
-              )),
+                color: theme.onSurface,
+                fontSize: 20,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              color: def.action != null ? theme.accent : theme.muted,
+              fontSize: 19,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           if (def.action != null) ...[
             const SizedBox(width: 10),
             Icon(Icons.chevron_right, color: theme.muted, size: 24),
@@ -286,42 +418,64 @@ class SettingsPage extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _learningOverlay() {
-    return Container(
+class _LearningOverlay extends StatelessWidget {
+  const _LearningOverlay({required this.theme});
+  final LauncherTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
       color: theme.overlayScrim,
-      alignment: Alignment.center,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 40),
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-        decoration: BoxDecoration(
-          color: theme.backgroundBottom,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: theme.accent, width: 2),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.radio_button_checked, color: theme.accent, size: 34),
-            const SizedBox(height: 14),
-            Text('Press the button or combo to assign…',
+      child: Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+          decoration: BoxDecoration(
+            color: theme.backgroundBottom,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: theme.accent, width: 2),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.radio_button_checked, color: theme.accent, size: 34),
+              const SizedBox(height: 14),
+              Text(
+                'Press the button or combo to assign…',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: theme.onSurface,
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
-                )),
-            const SizedBox(height: 8),
-            Text('The next gesture becomes your Guide binding.  (B to cancel)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'The next gesture becomes your Guide binding.  (B to cancel)',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: theme.muted, fontSize: 15)),
-          ],
+                style: TextStyle(color: theme.muted, fontSize: 15),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _hintBar() {
+class _SettingsHintBar extends StatelessWidget {
+  const _SettingsHintBar({
+    required this.onContent,
+    required this.theme,
+  });
+
+  final bool onContent;
+  final LauncherTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
       decoration: BoxDecoration(
@@ -332,16 +486,30 @@ class SettingsPage extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          _hint('A', nav.onContent ? 'Select' : 'Enter'),
+          _HintChip(button: 'A', label: onContent ? 'Select' : 'Enter', theme: theme),
           const SizedBox(width: 28),
-          _hint('B', nav.onContent ? 'Back' : 'Home'),
+          _HintChip(button: 'B', label: onContent ? 'Back' : 'Home', theme: theme),
         ],
       ),
     );
   }
+}
 
-  Widget _hint(String button, String label) {
+class _HintChip extends StatelessWidget {
+  const _HintChip({
+    required this.button,
+    required this.label,
+    required this.theme,
+  });
+
+  final String button;
+  final String label;
+  final LauncherTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 28,
@@ -351,12 +519,14 @@ class SettingsPage extends StatelessWidget {
             color: Colors.white.withValues(alpha: 0.12),
             shape: BoxShape.circle,
           ),
-          child: Text(button,
-              style: TextStyle(
-                color: theme.onSurface,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              )),
+          child: Text(
+            button,
+            style: TextStyle(
+              color: theme.onSurface,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
         const SizedBox(width: 8),
         Text(label, style: TextStyle(color: theme.muted, fontSize: 16)),
