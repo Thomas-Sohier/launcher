@@ -40,10 +40,14 @@ void main() {
     });
 
     test('running can be interrupted by natural exit or stopping', () {
-      expect(() => assertTransition(LifecycleState.running,
-          LifecycleState.stopped), returnsNormally);
-      expect(() => assertTransition(LifecycleState.running,
-          LifecycleState.stopping), returnsNormally);
+      expect(
+          () =>
+              assertTransition(LifecycleState.running, LifecycleState.stopped),
+          returnsNormally);
+      expect(
+          () =>
+              assertTransition(LifecycleState.running, LifecycleState.stopping),
+          returnsNormally);
     });
   });
 }

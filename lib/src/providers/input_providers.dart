@@ -7,17 +7,20 @@
 // restarting the isolate — so this layer deliberately reads config bindings
 // non-reactively.
 
+import 'dart:async';
 import 'dart:developer' as developer;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:io';
 
-import '../input/binding.dart';
-import '../input/gamepad.dart';
-import '../input/input_service.dart';
-import 'config_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_linux/launcher_input_linux.dart';
+
+import 'package:switch_launcher/src/providers/config_providers.dart';
 
 /// Facade evdev globale (singleton au niveau du ProviderScope).
 final inputServiceProvider = Provider<InputService>((ref) {
-  final service = InputService();
+  final InputService service =
+      Platform.isLinux ? LinuxInputService() : ManualInputService();
   // Garantit la fermeture propre de l'Isolate evdev et des descripteurs de fichiers (/dev/input)
   ref.onDispose(service.dispose);
   return service;
@@ -70,7 +73,15 @@ final inputReadyProvider = FutureProvider<void>((ref) async {
 /// Utilise StreamProvider avec gestion propre de la souscription.
 final inputDevicesProvider = StreamProvider<List<InputDeviceInfo>>((ref) {
   final service = ref.watch(inputServiceProvider);
-  return service.onDevices;
+  return Stream.multi((controller) {
+    final subscription = service.onDevices.listen(
+      controller.add,
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.add(service.currentDevices);
+    controller.onCancel = subscription.cancel;
+  });
 });
 
 /// Liste filtrée des manettes actives uniquement.
@@ -78,7 +89,8 @@ final inputDevicesProvider = StreamProvider<List<InputDeviceInfo>>((ref) {
 final connectedGamepadsProvider = Provider<List<InputDeviceInfo>>((ref) {
   final asyncDevices = ref.watch(inputDevicesProvider);
   return asyncDevices.maybeWhen(
-    data: (devices) => devices.where((d) => d.isGamepad).toList(growable: false),
+    data: (devices) =>
+        devices.where((d) => d.isGamepad).toList(growable: false),
     orElse: () => const <InputDeviceInfo>[],
   );
 });
@@ -86,7 +98,8 @@ final connectedGamepadsProvider = Provider<List<InputDeviceInfo>>((ref) {
 /// Nombre de manettes connectées (conduit l'écran Settings et la barre d'état).
 /// Ne notifie l'UI QUE si l'entier change réellement (zéro rebuild inutile).
 final gamepadCountProvider = Provider<int>((ref) {
-  return ref.watch(connectedGamepadsProvider.select((gamepads) => gamepads.length));
+  return ref
+      .watch(connectedGamepadsProvider.select((gamepads) => gamepads.length));
 });
 
 /// Indicateur booléen haute performance pour l'UI (ex: warning "Aucune manette").

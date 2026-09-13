@@ -47,7 +47,7 @@ flowchart TD
     CTRL["<b>Couche 4 — Cycle de vie</b><br/>AppController (FSM, orchestration)<br/>ProcessLauncher · AppInstance · lifecycle_state"]
     SWAY["<b>Couche 2 — Sway IPC</b><br/>SwayCommandClient · SwayEventClient · SwayTree"]
     CFG["<b>Couche 3 — Config</b><br/>LauncherConfig · Settings · MenuEntry · ConfigLoader (TOML)"]
-    INPUT["<b>Couche 1 — Input evdev</b><br/>InputService · input_isolate · binding · gamepad · evdev_ffi"]
+    INPUT["<b>Couche 1 — Input evdev</b><br/>launcher_input · launcher_input_linux · launcher_linux_ffi"]
     FFI["<b>Couche 0 — POSIX/FFI</b><br/>PosixSignals (kill/killpg de groupe)"]
 
     UI --> CTRL
@@ -71,8 +71,8 @@ flowchart TD
 
 | Couche | Rôle | Fichiers clés |
 |---|---|---|
-| **0 — POSIX/FFI** | Signaux de **groupe de processus** (`kill(-pgid, …)`) via `dart:ffi`, indispensables au pause/resume/close. | `lib/src/ffi/posix_signals.dart` |
-| **1 — Input evdev** | Lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`), sur une **isolate dédiée** ; détection du binding Guide (bouton/combo/appui long), mode apprentissage, découpe des events en navigation normalisée. | `input/evdev_ffi.dart`, `gamepad.dart`, `binding.dart`, `input_isolate.dart`, `input_service.dart` |
+| **0 — POSIX/FFI** | Signaux de **groupe de processus** (`kill(-pgid, …)`) via `dart:ffi`, indispensables au pause/resume/close. | `packages/launcher_linux_ffi/lib/posix_signals.dart` |
+| **1 — Input evdev** | Lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`), sur une **isolate dédiée** ; détection du binding Guide (bouton/combo/appui long), mode apprentissage, découpe des events en navigation normalisée. | `packages/launcher_input/`, `packages/launcher_input_linux/`, `packages/launcher_linux_ffi/` |
 | **2 — Sway IPC** | Client du protocole i3/sway (socket Unix) : `run_command`, `get_tree`, abonnement aux événements `window` ; recherche de la fenêtre par PID. | `lib/src/sway/sway_ipc.dart` |
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
@@ -206,7 +206,7 @@ guide_action = "pause_menu"            # pause_menu | background | disconnect | 
 Logique pure testée sans matériel ni Sway :
 
 ```bash
-flutter test
+dart run tool/check.dart
 ```
 
 Couverture : parsing/round-trip des **bindings** + détecteur + apprentissage,
@@ -256,18 +256,27 @@ Implémenté (structure complète, couches M0→M6) :
 
 ## 📁 Structure du dépôt
 
+Architecture des packages : [workspace monorepo](docs/monorepo.md). Organisation des écrans et modèles : [architecture UI](docs/ui-architecture.md).
+
 ```
 switch_launcher/
 ├── lib/
 │   ├── main.dart                 # shell : câblage de toutes les couches
 │   └── src/
-│       ├── ffi/posix_signals.dart      # Couche 0
-│       ├── input/                      # Couche 1 (evdev, FFI, isolate)
 │       ├── sway/sway_ipc.dart          # Couche 2
 │       ├── config/                     # Couche 3
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
-│       └── ui/                         # Couche 5 (réplica Switch)
-├── test/                         # tests de logique pure
+│       ├── app/                        # routeur et mode du shell
+│       ├── features/                   # home, settings, overlay
+│       └── shared/                     # thème, layout, assets, notifications
+├── packages/
+│   ├── launcher_input/           # contrats et logique Dart pure
+│   ├── launcher_linux_ffi/       # appels natifs Linux
+│   └── launcher_input_linux/     # backend evdev et isolate
+├── tool/check.dart               # validation du workspace
+├── pubspec.yaml                  # application et workspace Pub
+├── pubspec.lock                  # résolution partagée
+├── test/                         # tests Flutter de l'application
 ├── config/config.example.toml    # config commentée
 ├── deploy/                       # Sway, systemd, getty, udev, modprobe, install.sh
 └── docs/                         # SPEC.md + patch runner Linux

@@ -9,8 +9,9 @@
 
 import 'dart:io';
 
-import '../config/config_model.dart';
-import '../ffi/posix_signals.dart';
+import 'package:launcher_linux_ffi/posix_signals.dart';
+
+import 'package:switch_launcher/src/config/config_model.dart';
 
 class LaunchResult {
   const LaunchResult({
@@ -25,7 +26,8 @@ class LaunchResult {
 }
 
 class ProcessLauncher {
-  ProcessLauncher({PosixSignals? signals}) : _signals = signals ?? PosixSignals.instance;
+  ProcessLauncher({PosixSignals? signals})
+      : _signals = signals ?? PosixSignals.instance;
 
   final PosixSignals _signals;
 

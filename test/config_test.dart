@@ -30,7 +30,8 @@ guide_action = "background"
 void main() {
   group('Config parsing', () {
     late LauncherConfig cfg;
-    setUp(() => cfg = LauncherConfig.fromMap(TomlDocument.parse(_toml).toMap()));
+    setUp(
+        () => cfg = LauncherConfig.fromMap(TomlDocument.parse(_toml).toMap()));
 
     test('settings parse with overrides and defaults', () {
       expect(cfg.settings.userName, 'Thomas');
@@ -67,7 +68,7 @@ exec = "b"
 
     test('missing exec is rejected', () {
       expect(
-        () => MenuEntry.fromMap({'id': 'x', 'title': 'X'}),
+        () => MenuEntry.fromMap(const {'id': 'x', 'title': 'X'}),
         throwsFormatException,
       );
     });
@@ -79,8 +80,8 @@ exec = "b"
           0xFF00E5FF);
       expect(parseColor('#8000E5FF', const Color(0x00000000)).toARGB32(),
           0x8000E5FF);
-      expect(parseColor('nope', const Color(0xDEADBEEF)).toARGB32(),
-          0xDEADBEEF);
+      expect(
+          parseColor('nope', const Color(0xDEADBEEF)).toARGB32(), 0xDEADBEEF);
     });
   });
 }

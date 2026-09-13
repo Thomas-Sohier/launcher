@@ -1,0 +1,47 @@
+# Organisation de l'interface
+
+L'interface est rangée par fonctionnalité. Les widgets ne définissent ni enums de navigation ni modèles d'état. Les imports de modèles sont explicites ; les fichiers de widgets ne les réexportent pas.
+
+```text
+lib/src/
+  app/
+    router.dart                    configuration GoRouter
+    shell_mode.dart                mode home/settings
+    routes/route_containers.dart   exports des conteneurs utilisés par le routeur
+  features/
+    home/
+      models/                     FocusState, FocusRegion, DockAction
+      application/                focus_provider.dart et sélecteurs
+      presentation/
+        home_container.dart       adaptateur Riverpod de la route
+        home_screen.dart          composition de présentation
+        widgets/                  dock, carrousel, indicateur, barre d'état
+    overlay/
+      models/                     OverlayChoice
+      application/                overlay_provider.dart
+      presentation/               PauseOverlay et OverlayMenu
+    settings/
+      models/                     état de navigation, valeurs, actions et schéma
+      application/                settings_providers.dart
+      presentation/               SettingsContainer et SettingsPage
+  shared/
+    assets/                       résolution des chemins d'images
+    layout/                       ResponsiveMetrics
+    theme/                        LauncherTheme
+    notifications/                toast_provider.dart
+  providers/                      injection des services, bootstrap, orchestration du shell
+```
+
+## Où ajouter du code
+
+- **Une enum ou une valeur d'état** : `models/` de sa fonctionnalité. Un fichier dédié pour chaque enum. Les modèles n'importent pas les widgets. Le schéma des réglages contient les libellés et icônes d'affichage ; il dépend donc de Flutter mais ne contient aucun widget.
+- **Une intention de navigation ou un provider d'état UI** : `application/` de la fonctionnalité. Les abonnements aux services passent par les providers d'injection existants.
+- **Un écran ou un composant** : `presentation/`. Les composants de l'accueil sont dans `widgets/` ; un petit helper privé utilisé par un seul composant peut rester dans le même fichier pour éviter une dispersion inutile.
+- **Une adaptation Riverpod de route** : le fichier `*_container.dart`. Les abonnements fréquents restent proches des zones qui changent, pour préserver les optimisations de rebuild.
+- **Une ressource réellement partagée** : `shared/`, avec un dossier nommé d'après sa responsabilité. Ne pas y déplacer un composant utilisé par un seul écran.
+
+Le fichier `settings_model.dart` est un point d'entrée des modèles des réglages : il exporte `settings_nav_state.dart`, `settings_view.dart`, `settings_row_action.dart` et `settings_schema.dart`. Les définitions sont dans ces fichiers dédiés. `focus_state.dart` exporte les deux enums nécessaires à ses consommateurs. Les exports sont réservés aux APIs de modèles et au point d'entrée du routeur, pas aux vues.
+
+Les services Linux et les packages d'entrée conservent leur structure décrite dans [monorepo.md](monorepo.md). Cette réorganisation n'ajoute pas de dépendance des packages vers l'UI.
+
+Validation depuis la racine : `dart run tool/check.dart`. Les captures existantes restent opt-in avec `--goldens`.

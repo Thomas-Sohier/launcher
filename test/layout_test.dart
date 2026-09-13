@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/ui/layout.dart';
+import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 
 ResponsiveMetrics metricsFor(double w, double h) => ResponsiveMetrics.of(
       Size(w, h),

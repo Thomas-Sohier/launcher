@@ -1,0 +1,36 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/providers/bootstrap.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+
+class _MemoryConfig extends ConfigNotifier {
+  @override
+  Future<LauncherConfig> build() async =>
+      LauncherConfig(settings: const Settings(), sections: const []);
+
+  void changeBinding() =>
+      state = AsyncData(state.requireValue.withGuideBinding('KEY_F12'));
+}
+
+void main() {
+  test('saving configuration does not restart the bootstrap gate', () async {
+    final container = ProviderContainer(overrides: [
+      configProvider.overrideWith(_MemoryConfig.new),
+      inputReadyProvider.overrideWith((ref) async {}),
+      swayBootProvider
+          .overrideWith((ref) async => const SwayBootFailure('test')),
+    ]);
+    addTearDown(container.dispose);
+    var notifications = 0;
+    container.listen(bootstrapProvider, (_, next) => notifications++);
+    await container.read(bootstrapProvider.future);
+    final initial = notifications;
+    (container.read(configProvider.notifier) as _MemoryConfig).changeBinding();
+    await container.pump();
+    expect(notifications, initial);
+    expect(container.read(bootstrapProvider).hasValue, isTrue);
+  });
+}

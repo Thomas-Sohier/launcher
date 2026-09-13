@@ -9,11 +9,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import '../config/config_model.dart';
-import '../sway/sway_ipc.dart';
-import 'app_instance.dart';
-import 'lifecycle_state.dart';
-import 'process_launcher.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/lifecycle/app_instance.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/lifecycle/process_launcher.dart';
+import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
 enum ControllerSignal { home, pausedOverlay, launching, error }
 

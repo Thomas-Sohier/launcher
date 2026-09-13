@@ -1,0 +1,1 @@
+enum ShellMode { home, settings }

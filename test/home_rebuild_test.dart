@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/app/routes/route_containers.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+
+void main() {
+  testWidgets('navigation preserves unrelated home subtrees', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(overrides: [
+      settingsProvider.overrideWithValue(const Settings(showClock: false)),
+      sectionsProvider.overrideWithValue([
+        const MenuSection(name: 'Apps', entries: [
+          MenuEntry(id: 'one', title: 'Same title', exec: 'one'),
+          MenuEntry(id: 'two', title: 'Same title', exec: 'two'),
+        ]),
+      ]),
+      assetsRootProvider.overrideWithValue('/unused'),
+      appControllerProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: HomeContainer()),
+    ));
+    final status = tester.widget<StatusBar>(find.byType(StatusBar));
+    final focus = container.read(focusProvider.notifier);
+    focus.right();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TileRow>(find.byType(TileRow)).selectedIndex, 1);
+    expect(identical(status, tester.widget(find.byType(StatusBar))), isTrue);
+
+    focus.down();
+    await tester.pumpAndSettle();
+    final tiles = tester.widget<TileRow>(find.byType(TileRow));
+    focus.right();
+    await tester.pumpAndSettle();
+    expect(identical(tiles, tester.widget(find.byType(TileRow))), isTrue);
+
+    container.read(overlayProvider.notifier).show();
+    await tester.pumpAndSettle();
+    final overlay = tester.widget<OverlayMenu>(find.byType(OverlayMenu));
+    container.read(overlayProvider.notifier).move(1);
+    await tester.pumpAndSettle();
+    expect(identical(overlay, tester.widget(find.byType(OverlayMenu))), isTrue);
+    expect(identical(tiles, tester.widget(find.byType(TileRow))), isTrue);
+    expect(identical(status, tester.widget(find.byType(StatusBar))), isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

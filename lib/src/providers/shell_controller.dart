@@ -11,36 +11,27 @@ import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
-import '../input/binding.dart';
-import '../input/input_service.dart';
-import '../lifecycle/app_controller.dart';
-import '../lifecycle/lifecycle_state.dart';
-import '../ui/focus_state.dart';
-import '../ui/overlay_menu.dart';
-import '../ui/settings_page.dart';
-import '../ui/shell_routes.dart';
-import 'config_providers.dart';
-import 'input_providers.dart';
-import 'sway_providers.dart';
-import 'ui_state.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/router.dart';
+import 'package:switch_launcher/src/app/shell_mode.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// Modes principaux d'affichage du shell.
-enum ShellMode { home, settings }
-
-/// Routeur principal de l'application.
-final goRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
-    initialLocation: '/',
-    routes: [
-      GoRoute(path: '/', builder: (_, __) => const HomeContainer()),
-      GoRoute(path: '/settings', builder: (_, __) => const SettingsContainer()),
-    ],
-  );
-});
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
-final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(ShellController.new);
+final shellControllerProvider =
+    NotifierProvider<ShellController, ShellMode>(ShellController.new);
 
 class ShellController extends Notifier<ShellMode> {
   AppController? get _controller => ref.read(appControllerProvider);
@@ -284,7 +275,8 @@ class ShellController extends Notifier<ShellMode> {
       try {
         fallbackList.add(Binding.decode(raw));
       } catch (e) {
-        developer.log('Skipping malformed fallback: "$raw"', name: 'ShellController');
+        developer.log('Skipping malformed fallback: "$raw"',
+            name: 'ShellController');
       }
     }
 

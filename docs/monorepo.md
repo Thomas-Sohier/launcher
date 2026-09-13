@@ -1,0 +1,65 @@
+# Workspace Flutter et packages d'entrée
+
+Le dépôt utilise les [Pub workspaces](https://dart.dev/tools/pub/workspaces), disponibles depuis Dart 3.6. Une seule résolution de dépendances et un seul `pubspec.lock` à la racine couvrent l'application et les trois packages locaux. Les versions déclarées dans les dépendances sont résolues vers les membres du workspace, sans `dependency_overrides` ni outil de bootstrap supplémentaire.
+
+L'application reste à la racine : `flutter run`, les runners natifs, les assets et les scripts de déploiement gardent leurs chemins. Les packages extraits sont en Dart pur et ne dépendent ni de Flutter ni de Riverpod.
+
+```text
+./                              switch_launcher, application Flutter
+packages/
+  launcher_input/               contrats, valeurs, bindings et backend manuel
+  launcher_linux_ffi/           evdev, poll et signaux POSIX
+  launcher_input_linux/         découverte Linux, isolate, LinuxInputService
+tool/check.dart                 analyse et tests du workspace
+```
+
+## Responsabilités et dépendances
+
+```mermaid
+flowchart TD
+  App[Application Flutter et providers Riverpod] --> Core[launcher_input]
+  App --> Linux[launcher_input_linux]
+  App --> Native[launcher_linux_ffi / posix_signals]
+  Linux --> Core
+  Linux --> Native
+  Native --> Core
+```
+
+- **`launcher_input`** : `InputService`, `NavKey`, `NavEvent`, `InputDeviceInfo`, `InputEvent`, codes, bindings, détecteur et apprentissage. Aucune bibliothèque native, aucun accès disque et aucune dépendance au launcher. Les codes numériques conservent la convention evdev existante pour préserver les configurations TOML ; un autre backend doit traduire ses codes vers cette convention. `ManualInputService` permet d'injecter des événements, sans simuler une détection de matériel.
+- **`launcher_linux_ffi`** : seuls fichiers important `dart:ffi` et `package:ffi`. `EvdevDevice` possède ses descripteurs et buffers ; `EvdevPoller` possède le buffer de poll multiplexé. L'API publique ne transmet aucun pointeur. Les événements retournés sont les valeurs Dart du package de contrats. `posix_signals.dart` fournit les signaux au service de lancement, indépendamment du backend d'entrée. Les bibliothèques natives sont chargées lors des appels, pas à l'import. L'ABI evdev actuelle exige Linux 64 bits.
+- **`launcher_input_linux`** : implémente `InputService`, découvre `/dev/input` et `/sys`, orchestre l'isolate et traduit les événements en navigation. Le protocole entre isolates et la découverte restent privés sous `lib/src`. Le polling bloquant reste sur l'isolate de travail ; sans périphérique, un délai empêche une boucle consommant un cœur CPU. À la fermeture, le service laisse le worker libérer ses ressources avant un arrêt forcé de secours.
+- **Application** : décide du backend et de sa durée de vie dans `inputServiceProvider`. Le shell ne connaît que `InputService`. Linux utilise `LinuxInputService` ; Windows et les autres plateformes natives utilisent `ManualInputService`, sans charger evdev. Ce backend n'est pas un pilote gamepad Windows et n'ajoute pas automatiquement de navigation clavier. Sway et le lancement d'applications restent spécifiques à Linux.
+
+Les imports externes passent par les fichiers publics des packages, jamais par `package:.../src/...`. Garder l'état UI et les providers Riverpod dans l'application ; ajouter une implémentation du contrat pour un nouveau backend plutôt que des branches de plateforme dans les widgets.
+
+## Développement et tests
+
+Depuis la racine, avec Flutter et Dart dans le PATH :
+
+```sh
+flutter pub get
+dart pub workspace list
+dart run tool/check.dart
+dart run tool/check.dart --goldens
+```
+
+La commande de contrôle lance l'analyse, les tests Dart de chaque package et les tests Flutter de l'application. Les comparaisons de captures existantes sont opt-in car elles divergent déjà des références ; aucun golden n'est régénéré automatiquement. Les commandes Flutter habituelles restent disponibles. `flutter test` à la racine ne remplace pas les tests des packages, désormais rangés dans leurs propres dossiers.
+
+Pour tester uniquement les bindings, depuis `packages/launcher_input` : `dart test`. Cela fonctionne sous Windows sans runner Flutter ni libc Linux. Les tests FFI vérifient le rejet des appels natifs hors Linux ; les tests marqués Linux nécessitent la cible. Le hotplug, les axes, les permissions evdev et la fermeture effective des descripteurs restent à vérifier sur Linux avec matériel.
+
+## Injection d'un backend
+
+```dart
+final input = ManualInputService();
+final container = ProviderContainer(overrides: [
+  inputServiceProvider.overrideWithValue(input),
+]);
+await input.start([Binding.defaultGuide]);
+input.sendKey(NavKey.right);
+input.sendBinding(Binding.defaultGuide);
+// Dans un test qui utilise overrideWithValue, le test possède le service :
+container.dispose();
+await input.dispose();
+```
+
+Les abonnements de périphériques reçoivent le snapshot actuel avant les changements suivants : une UI montée après le démarrage ne perd plus la liste initiale broadcast. Les snapshots exposés par les backends ne sont pas modifiables par les consommateurs. Un service est à démarrage unique ; créer une nouvelle instance après sa destruction.

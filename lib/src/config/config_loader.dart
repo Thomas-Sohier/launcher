@@ -5,9 +5,9 @@
 // targeted line-preserving updates.
 
 import 'dart:io';
-import 'package:toml/toml.dart';
 
-import 'config_model.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:toml/toml.dart';
 
 class ConfigLoader {
   ConfigLoader({

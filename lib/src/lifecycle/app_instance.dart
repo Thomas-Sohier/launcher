@@ -7,8 +7,8 @@
 
 import 'dart:io';
 
-import '../config/config_model.dart';
-import 'lifecycle_state.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
 /// Représentation en mémoire du processus et de la surface Wayland d'un jeu actif.
 class AppInstance {

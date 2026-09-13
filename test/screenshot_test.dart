@@ -1,22 +1,29 @@
 // Headless UI capture ("front" preview) — renders the real widget tree and
 // writes PNG goldens. Run with:
 //   flutter test --update-goldens test/screenshot_test.dart
-// The PNGs land in test/goldens/. This is a visual smoke test, not a strict
-// golden comparison (it always regenerates).
+// The PNGs land in test/goldens/. References are updated only with --update-goldens.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/input/binding.dart';
-import 'package:switch_launcher/src/ui/focus_state.dart';
-import 'package:switch_launcher/src/ui/home_screen.dart';
-import 'package:switch_launcher/src/ui/overlay_menu.dart';
-import 'package:switch_launcher/src/ui/settings_page.dart';
-import 'package:switch_launcher/src/ui/theme.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 /// Where generated test art is written; entries point their `icon` here.
 final String _artDir = '${Directory.current.path}/test/fixtures/art';
@@ -135,8 +142,23 @@ Future<void> _loadFontIfPresent(String family, List<String> candidates) async {
 
 Future<void> _loadFonts() async {
   final home = Platform.environment['HOME'] ?? '/home/thomas';
+  // package:flutter resolves inside the active SDK, on Windows and Linux.
+  final packageConfig =
+      jsonDecode(await File('.dart_tool/package_config.json').readAsString())
+          as Map<String, dynamic>;
+  final packages = packageConfig['packages'] as List<dynamic>;
+  final flutter = packages
+      .cast<Map<String, dynamic>>()
+      .firstWhere((p) => p['name'] == 'flutter');
+  final root = File('.dart_tool/package_config.json')
+      .absolute
+      .uri
+      .resolve((flutter['rootUri'] as String).replaceFirst(RegExp(r'/?$'), '/'))
+      .resolve('../../')
+      .toFilePath();
   // Real text font (falls back to DejaVu if the SDK copy is absent).
   await _loadFontIfPresent('Roboto', [
+    '$root/engine/src/flutter/txt/third_party/fonts/Roboto-Regular.ttf',
     '$home/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
   ]);
@@ -150,11 +172,12 @@ Future<void> _loadFonts() async {
 void main() {
   setUpAll(() async {
     await _loadFonts();
-    await _generateArt();
+    // Keep checked-in artwork stable; only generate missing fixtures.
+    if (!await File('$_artDir/moonlight.png').exists()) await _generateArt();
   });
 
   final config = _sampleConfig();
-  final theme = LauncherTheme(config.settings);
+  final theme = LauncherTheme(accent: config.settings.accent);
 
   Future<void> capture(
     WidgetTester tester,
@@ -184,7 +207,19 @@ void main() {
         if (path == null) continue;
         final file = File(path);
         if (file.existsSync()) {
-          await precacheImage(FileImage(file), ctx);
+          final metrics = ResponsiveMetrics.of(
+            Size(w, h),
+            overscanFraction: config.settings.overscanSafeAreaFraction,
+            tileAspectRatio: config.settings.tileAspectRatio,
+            cornerRadiusFraction: config.settings.cornerRadiusFraction,
+            uiScale: config.settings.uiScale,
+          );
+          await precacheImage(
+              ResizeImage(
+                FileImage(file),
+                width: metrics.tileSize.round(),
+              ),
+              ctx);
         }
       }
     });
@@ -204,7 +239,7 @@ void main() {
   }
 
   Widget home() {
-    return HomeScreen(
+    return _homePreview(
       settings: config.settings,
       theme: theme,
       focus: FocusState(sections: config.sections, tileIndex: 1),
@@ -213,7 +248,7 @@ void main() {
   }
 
   Widget homeDockFocused() {
-    return HomeScreen(
+    return _homePreview(
       settings: config.settings,
       theme: theme,
       focus: FocusState(
@@ -227,7 +262,7 @@ void main() {
 
   Widget overlay() {
     return Stack(children: [
-      HomeScreen(
+      _homePreview(
         settings: config.settings,
         theme: theme,
         focus: FocusState(sections: config.sections, tileIndex: 1),
@@ -248,8 +283,10 @@ void main() {
     );
   }
 
-  testWidgets('home 1280x720', (t) => capture(t, 'home_1280x720', 1280, 720, home()));
-  testWidgets('home 1920x1080', (t) => capture(t, 'home_1920x1080', 1920, 1080, home()));
+  testWidgets(
+      'home 1280x720', (t) => capture(t, 'home_1280x720', 1280, 720, home()));
+  testWidgets('home 1920x1080',
+      (t) => capture(t, 'home_1920x1080', 1920, 1080, home()));
   testWidgets('home ultrawide 3440x1440',
       (t) => capture(t, 'home_3440x1440', 3440, 1440, home()));
   testWidgets('home dock focused 1920x1080',
@@ -258,10 +295,12 @@ void main() {
       (t) => capture(t, 'overlay_1920x1080', 1920, 1080, overlay()));
   testWidgets('settings 1920x1080',
       (t) => capture(t, 'settings_1920x1080', 1920, 1080, settings()));
-  testWidgets('settings content focused 1920x1080',
+  testWidgets(
+      'settings content focused 1920x1080',
       (t) => capture(t, 'settings_content_1920x1080', 1920, 1080,
           settings(onContent: true)));
-  testWidgets('settings learning 1920x1080',
+  testWidgets(
+      'settings learning 1920x1080',
       (t) => capture(t, 'settings_learning_1920x1080', 1920, 1080,
           settings(onContent: true, learning: true)));
 }
@@ -270,11 +309,43 @@ class _OverlayHost extends StatelessWidget {
   const _OverlayHost();
   @override
   Widget build(BuildContext context) {
-    final theme = LauncherTheme(const Settings(accent: Color(0xFF00E5FF)));
-    return OverlayMenu(
-      theme: theme,
-      appTitle: 'Moonlight',
-      selected: OverlayChoice.resume,
-    );
+    return ProviderScope(
+        overrides: [
+          themeProvider.overrideWithValue(
+              LauncherTheme(accent: const Color(0xFF00E5FF))),
+          overlayProvider.overrideWith(_PreviewOverlay.new)
+        ],
+        child: const OverlayMenu(
+          appTitle: 'Moonlight',
+        ));
   }
+}
+
+Widget _homePreview({
+  required Settings settings,
+  required LauncherTheme theme,
+  required FocusState focus,
+  required String assetsRoot,
+}) =>
+    ProviderScope(
+      overrides: [
+        settingsProvider.overrideWithValue(settings),
+        themeProvider.overrideWithValue(theme),
+        sectionsProvider.overrideWithValue(focus.sections),
+        focusProvider.overrideWith(() => _PreviewFocus(focus)),
+        assetsRootProvider.overrideWithValue(assetsRoot),
+      ],
+      child: const HomeContainer(),
+    );
+
+class _PreviewFocus extends FocusNotifier {
+  _PreviewFocus(this.initial);
+  final FocusState initial;
+  @override
+  FocusState build() => initial;
+}
+
+class _PreviewOverlay extends OverlayNotifier {
+  @override
+  OverlayChoice? build() => OverlayChoice.resume;
 }

@@ -9,11 +9,11 @@ import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart';
 
-import '../config/config_loader.dart';
-import '../config/config_model.dart';
-import '../input/binding.dart';
-import '../ui/theme.dart';
+import 'package:switch_launcher/src/config/config_loader.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 /// Configuration par défaut injectée à la première exécution si aucun fichier n'existe.
 const String kDefaultConfig = '''
@@ -37,7 +37,8 @@ final configLoaderProvider = Provider<ConfigLoader>((ref) {
 });
 
 /// Source de vérité asynchrone pour la configuration complète.
-final configProvider = AsyncNotifierProvider<ConfigNotifier, LauncherConfig>(ConfigNotifier.new);
+final configProvider =
+    AsyncNotifierProvider<ConfigNotifier, LauncherConfig>(ConfigNotifier.new);
 
 class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   ConfigLoader get _loader => ref.read(configLoaderProvider);

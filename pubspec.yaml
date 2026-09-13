@@ -6,6 +6,11 @@ description: >-
 publish_to: "none"
 version: 0.1.0
 
+workspace:
+  - packages/launcher_input
+  - packages/launcher_linux_ffi
+  - packages/launcher_input_linux
+
 environment:
   # Color.withValues() requires Flutter 3.27 / Dart 3.6.
   sdk: ">=3.6.0 <4.0.0"
@@ -14,8 +19,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # Foreign-function interface helpers (Utf8, malloc) for the evdev/libc layer.
-  ffi: ^2.1.0
+  launcher_input: ^0.1.0
+  launcher_linux_ffi: ^0.1.0
+  launcher_input_linux: ^0.1.0
   # TOML config parsing (§10).
   toml: ^0.16.0
   go_router: ^18.0.1

@@ -53,7 +53,7 @@ void main() {
 
   group('SwayWindowEvent', () {
     test('extracts con_id / pid / app_id / class', () {
-      final e = SwayWindowEvent('new', {
+      const e = SwayWindowEvent('new', {
         'id': 7,
         'pid': 555,
         'app_id': 'fl_launcher',

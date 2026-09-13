@@ -9,13 +9,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/ui/layout.dart';
-
-import 'src/providers/bootstrap.dart';
-import 'src/providers/config_providers.dart';
-import 'src/providers/shell_controller.dart';
-import 'src/providers/ui_state.dart';
-import 'src/ui/theme.dart';
+import 'package:switch_launcher/src/app/router.dart';
+import 'package:switch_launcher/src/providers/bootstrap.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/shell_controller.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +28,8 @@ class LauncherApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ref.watch(bootstrapProvider).when(
-          loading: () => const _DiagnosticApp(message: 'Starting…', spinner: true),
+          loading: () =>
+              const _DiagnosticApp(message: 'Starting…', spinner: true),
           error: (err, _) => _DiagnosticApp(message: 'Startup failed:\n$err'),
           data: (_) => const _LauncherAppShell(),
         );
@@ -52,22 +52,6 @@ class _LauncherAppShell extends ConsumerWidget {
       theme: theme,
       routerConfig: router,
       builder: (context, child) {
-        // Enregistrement synchrone de la taille de l'écran hôte sans frame delay
-        final view = View.of(context);
-        final physicalSize = view.physicalSize;
-        final dpr = view.devicePixelRatio;
-        final logicalSize = physicalSize / dpr;
-
-        if (logicalSize.width > 0 && logicalSize.height > 0) {
-          final current = ref.read(screenSizeProvider);
-          if (current != logicalSize) {
-            // Mise à jour synchrone dans le microtask queue pour éviter le conflit d'arbre en cours de build
-            Future.microtask(() {
-              ref.read(screenSizeProvider.notifier).state = logicalSize;
-            });
-          }
-        }
-
         // Active le shell controller (gestion des gamepads & signaux Sway) une fois le MaterialApp prêt
         return _ShellHost(child: child);
       },
@@ -83,7 +67,7 @@ class _ShellHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
-    ref.watch(shellControllerProvider);
+    ref.watch(shellControllerProvider.notifier);
 
     return Stack(
       children: [
@@ -122,7 +106,8 @@ class _GlobalToastLayer extends ConsumerWidget {
             position: Tween<Offset>(
               begin: const Offset(0, 0.25),
               end: Offset.zero,
-            ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+            ).animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
             child: child,
           ),
         );
@@ -176,7 +161,8 @@ class _ToastPill extends StatelessWidget {
               color: theme.onSurface,
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              decoration: TextDecoration.none, // Empêche les soulignés jaunes sans Scaffold
+              decoration: TextDecoration
+                  .none, // Empêche les soulignés jaunes sans Scaffold
             ),
           ),
         ),

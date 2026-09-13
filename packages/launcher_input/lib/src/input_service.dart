@@ -1,0 +1,22 @@
+import 'binding.dart';
+import 'input_device_info.dart';
+import 'navigation.dart';
+
+/// Input boundary consumed by the application. No Flutter, Riverpod or FFI.
+/// Services are single-use: start once and dispose when their owner is released.
+abstract interface class InputService {
+  List<InputDeviceInfo> get currentDevices;
+  Stream<Binding> get onGuide;
+  Stream<Binding> get onLearned;
+  Stream<List<InputDeviceInfo>> get onDevices;
+  Stream<NavEvent> get onKey;
+  Stream<void> get onActivity;
+  Stream<String> get onError;
+
+  Future<void> start(List<Binding> bindings);
+  void setBindings(List<Binding> bindings);
+  void learnNext();
+  void cancelLearn();
+  void rescan();
+  Future<void> dispose();
+}

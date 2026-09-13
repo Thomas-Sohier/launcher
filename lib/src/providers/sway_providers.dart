@@ -7,12 +7,12 @@
 // restart-loop on a hard crash.
 
 import 'dart:developer' as developer;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../lifecycle/app_controller.dart';
-import '../sway/sway_ipc.dart';
-import 'config_providers.dart';
+import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
 /// Résultat scellé de la tentative de connexion Sway (Dart 3 Sealed Class).
 @immutable
