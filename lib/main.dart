@@ -9,6 +9,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/app/keyboard_navigation.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -69,7 +70,8 @@ class _ShellHost extends ConsumerWidget {
     // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
     ref.watch(shellControllerProvider.notifier);
 
-    return Stack(
+    return KeyboardNavigation(
+        child: Stack(
       children: [
         if (child != null) child!,
         // RepaintBoundary isole le toast pour qu'une apparition/disparition
@@ -83,7 +85,7 @@ class _ShellHost extends ConsumerWidget {
           ),
         ),
       ],
-    );
+    ));
   }
 }
 

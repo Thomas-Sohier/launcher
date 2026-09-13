@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/main.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
+import 'package:switch_launcher/src/providers/bootstrap.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+
+void main() {
+  testWidgets('keyboard navigates home, settings, learning and overlay',
+      (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final input = ManualInputService();
+    await input.start([]);
+    final container = ProviderContainer(overrides: [
+      bootstrapProvider.overrideWith((ref) async {}),
+      inputServiceProvider.overrideWithValue(input),
+      appControllerProvider.overrideWithValue(null),
+      swayWarningProvider.overrideWithValue(null),
+      settingsProvider.overrideWithValue(const Settings(showClock: false)),
+      assetsRootProvider.overrideWithValue('/unused'),
+      sectionsProvider.overrideWithValue(const [
+        MenuSection(name: 'First', entries: [
+          MenuEntry(id: 'one', title: 'One', exec: 'one'),
+          MenuEntry(id: 'two', title: 'Two', exec: 'two'),
+          MenuEntry(id: 'three', title: 'Three', exec: 'three'),
+        ]),
+        MenuSection(name: 'Second', entries: []),
+      ]),
+    ]);
+    addTearDown(() async {
+      container.dispose();
+      await input.dispose();
+    });
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const LauncherApp()));
+    await tester.pumpAndSettle();
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(container.read(focusProvider).tileIndex, 1);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(container.read(focusProvider).tileIndex, 2);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await press(LogicalKeyboardKey.pageDown);
+    expect(container.read(focusProvider).sectionIndex, 1);
+    await press(LogicalKeyboardKey.pageUp);
+    expect(container.read(focusProvider).sectionIndex, 0);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(container.read(focusProvider).tileIndex, 0);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(container.read(focusProvider).region, FocusRegion.dock);
+    for (var i = 0; i < 5; i++) {
+      await press(LogicalKeyboardKey.arrowRight);
+    }
+    await press(LogicalKeyboardKey.enter);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await press(LogicalKeyboardKey.numpadEnter);
+    expect(container.read(settingsNavProvider).onContent, isTrue);
+    await press(LogicalKeyboardKey.space);
+    expect(input.learning, isTrue);
+    await press(LogicalKeyboardKey.escape);
+    expect(input.learning, isFalse);
+    expect(container.read(settingsNavProvider).learning, isFalse);
+    await press(LogicalKeyboardKey.backspace);
+    expect(container.read(settingsNavProvider).onContent, isFalse);
+    await press(LogicalKeyboardKey.escape);
+    expect(find.byType(SettingsPage), findsNothing);
+
+    container.read(overlayProvider.notifier).show();
+    await tester.pumpAndSettle();
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(container.read(overlayProvider), OverlayChoice.quit);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.enter);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

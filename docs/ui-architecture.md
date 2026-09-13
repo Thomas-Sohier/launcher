@@ -45,3 +45,16 @@ Le fichier `settings_model.dart` est un point d'entrée des modèles des réglag
 Les services Linux et les packages d'entrée conservent leur structure décrite dans [monorepo.md](monorepo.md). Cette réorganisation n'ajoute pas de dépendance des packages vers l'UI.
 
 Validation depuis la racine : `dart run tool/check.dart`. Les captures existantes restent opt-in avec `--goldens`.
+
+## Navigation clavier
+
+`app/keyboard_navigation.dart` adapte les touches reçues par Flutter vers `ShellController.navigate`, également utilisé par le gamepad. Il est monté autour des routes et fonctionne lorsque la fenêtre du launcher a le focus.
+
+| Touches | Action |
+|---|---|
+| Flèches | Déplacer la sélection |
+| Entrée, Entrée pavé numérique, Espace | Confirmer |
+| Échap, Retour arrière | Retour / annuler ; reprendre dans l'overlay |
+| Page précédente / Page suivante | Section ou catégorie précédente / suivante |
+
+Les flèches acceptent la répétition du clavier. Confirmer et revenir agissent uniquement au premier appui. Les combinaisons Ctrl, Alt ou Meta et les champs de texte gardent leurs touches. Échap sur l'accueil conserve le comportement du bouton B du gamepad, sans quitter le launcher. La capture globale du Guide pour une application Linux au premier plan reste gérée par evdev.

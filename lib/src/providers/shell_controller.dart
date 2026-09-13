@@ -81,14 +81,18 @@ class ShellController extends Notifier<ShellMode> {
 
   void _onNav(NavEvent e) {
     if (!e.isDown) return; // Uniquement sur le front montant (press edge)
+    navigate(e.key);
+  }
 
+  /// Shared entry point for gamepad events and foreground keyboard shortcuts.
+  void navigate(NavKey key) {
     // Hiérarchie modale stricte
     if (state == ShellMode.settings) {
-      _onSettingsNav(e.key);
+      _onSettingsNav(key);
     } else if (ref.read(overlayProvider) != null) {
-      _onOverlayNav(e.key);
+      _onOverlayNav(key);
     } else {
-      _onHomeNav(e.key);
+      _onHomeNav(key);
     }
   }
 
