@@ -23,6 +23,7 @@ dependencies:
   launcher_input: ^0.1.0
   launcher_linux_ffi: ^0.1.0
   launcher_input_linux: ^0.1.0
+  launcher_moonlight: ^0.1.0
   # TOML config parsing (§10).
   toml: ^0.16.0
   go_router: ^18.0.1

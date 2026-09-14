@@ -89,6 +89,15 @@ final List<CatDef> kSettingsSchema = [
         value: (v, s) => tileRatioChoiceLabel(s.tileAspectRatio),
         action: SettingsRowAction.cycleTileRatio),
   ]),
+  CatDef('Moonlight', Icons.cast_connected, [
+    RowDef('Host',
+        value: (v, s) => v.moonlightHost,
+        action: SettingsRowAction.cycleMoonlightHost),
+    RowDef('Application', value: (v, s) => v.moonlightApplication),
+    RowDef('Stream quality',
+        value: (v, s) => v.moonlightProfile,
+        action: SettingsRowAction.cycleMoonlightProfile),
+  ]),
   CatDef('About', Icons.info_outline, [
     RowDef('Version', value: (v, s) => '0.1.0'),
   ]),

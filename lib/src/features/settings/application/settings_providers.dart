@@ -10,6 +10,7 @@ import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
+import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
@@ -112,8 +113,13 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
     guideBinding = Binding.defaultGuide;
   }
 
+  final moonlight = ref.watch(moonlightSettingsProvider).value;
+
   return SettingsView(
     guideBinding: guideBinding,
     gamepadCount: gamepadCount,
+    moonlightHost: moonlight?.selectedHost?.name ?? 'Not configured',
+    moonlightProfile: moonlight?.selectedProfile.label ?? 'Loading…',
+    moonlightApplication: moonlight?.selectedApplication ?? 'Loading…',
   );
 });

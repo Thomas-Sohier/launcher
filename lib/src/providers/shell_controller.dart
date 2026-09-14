@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/features/home/application/focus_provider.dar
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -179,6 +180,10 @@ class ShellController extends Notifier<ShellMode> {
               _cycleAccent();
             case SettingsRowAction.cycleTileRatio:
               _cycleTileRatio();
+            case SettingsRowAction.cycleMoonlightHost:
+              _cycleMoonlightHost();
+            case SettingsRowAction.cycleMoonlightProfile:
+              _cycleMoonlightProfile();
             case null:
               break;
           }
@@ -215,6 +220,28 @@ class ShellController extends Notifier<ShellMode> {
       _toast(confirmation);
     } catch (e) {
       _toast('Could not save setting: $e');
+    }
+  }
+
+  Future<void> _cycleMoonlightHost() async {
+    try {
+      final name =
+          await ref.read(moonlightSettingsProvider.notifier).nextHost();
+      _toast(name == null
+          ? 'Add a host to moonlight.toml first'
+          : 'Moonlight host: $name');
+    } catch (e) {
+      _toast('Could not save Moonlight host: $e');
+    }
+  }
+
+  Future<void> _cycleMoonlightProfile() async {
+    try {
+      final label =
+          await ref.read(moonlightSettingsProvider.notifier).nextProfile();
+      if (label != null) _toast('Stream quality: $label');
+    } catch (e) {
+      _toast('Could not save Moonlight profile: $e');
     }
   }
 
