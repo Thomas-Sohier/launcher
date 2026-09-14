@@ -89,12 +89,6 @@ final List<CatDef> kSettingsSchema = [
         value: (v, s) => tileRatioChoiceLabel(s.tileAspectRatio),
         action: SettingsRowAction.cycleTileRatio),
   ]),
-  CatDef('System', Icons.tune, [
-    RowDef('Launcher app id', value: (v, s) => s.launcherAppId),
-    RowDef('App workspace', value: (v, s) => '${s.appWorkspace}'),
-    RowDef('Launch timeout', value: (v, s) => '${s.launchTimeout.inSeconds}s'),
-    RowDef('Close timeout', value: (v, s) => '${s.closeTimeout.inSeconds}s'),
-  ]),
   CatDef('About', Icons.info_outline, [
     RowDef('Guide binding', value: (v, s) => v.guideBinding.describe()),
     RowDef('Version', value: (v, s) => '0.1.0'),
