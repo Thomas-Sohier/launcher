@@ -274,10 +274,28 @@ void main() {
     ]);
   }
 
-  Widget settings({bool onContent = false, bool learning = false}) {
+  Widget settings({
+    bool onContent = false,
+    bool learning = false,
+    int categoryIndex = 0,
+    int rowIndex = 0,
+    String? pairingPin,
+  }) {
     return SettingsPage(
-      nav: SettingsNavState(onContent: onContent, learning: learning),
-      view: SettingsView(guideBinding: Binding.guideButton(), gamepadCount: 1),
+      nav: SettingsNavState(
+        categoryIndex: categoryIndex,
+        rowIndex: rowIndex,
+        onContent: onContent,
+        learning: learning,
+        pairingPin: pairingPin,
+      ),
+      view: SettingsView(
+        guideBinding: Binding.guideButton(),
+        gamepadCount: 1,
+        moonlightHost: 'Gaming PC',
+        moonlightProfile: '1080p · 60 FPS',
+        moonlightApplication: 'Steam Big Picture',
+      ),
       settings: config.settings,
       theme: theme,
     );
@@ -303,6 +321,22 @@ void main() {
       'settings learning 1920x1080',
       (t) => capture(t, 'settings_learning_1920x1080', 1920, 1080,
           settings(onContent: true, learning: true)));
+  testWidgets(
+      'Moonlight settings 1920x1080',
+      (t) => capture(t, 'settings_moonlight_1920x1080', 1920, 1080,
+          settings(categoryIndex: 2, onContent: true)));
+  testWidgets(
+      'Moonlight pairing 1920x1080',
+      (t) => capture(
+          t,
+          'settings_moonlight_pairing_1920x1080',
+          1920,
+          1080,
+          settings(
+              categoryIndex: 2,
+              rowIndex: 2,
+              onContent: true,
+              pairingPin: '0427')));
 }
 
 class _OverlayHost extends StatelessWidget {
