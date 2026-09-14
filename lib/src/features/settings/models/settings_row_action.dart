@@ -1,1 +1,1 @@
-enum SettingsRowAction { reassignGuide }
+enum SettingsRowAction { reassignGuide, cycleAccent, cycleTileRatio }

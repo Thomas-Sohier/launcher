@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell_mode.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -169,9 +170,18 @@ class ShellController extends Notifier<ShellMode> {
       case NavKey.a:
         if (!nav.onContent) {
           notifier.intoContent();
-        } else if (nav.row.action == SettingsRowAction.reassignGuide) {
-          _input.learnNext();
-          notifier.setLearning(true);
+        } else {
+          switch (nav.row.action) {
+            case SettingsRowAction.reassignGuide:
+              _input.learnNext();
+              notifier.setLearning(true);
+            case SettingsRowAction.cycleAccent:
+              _cycleAccent();
+            case SettingsRowAction.cycleTileRatio:
+              _cycleTileRatio();
+            case null:
+              break;
+          }
         }
       case NavKey.b:
         if (nav.onContent) {
@@ -181,6 +191,30 @@ class ShellController extends Notifier<ShellMode> {
         }
       default:
         break;
+    }
+  }
+
+  void _cycleAccent() {
+    final settings = ref.read(settingsProvider);
+    final next = nextAccentChoice(settings.accent);
+    _saveSettings(settings.copyWith(accent: next.color),
+        confirmation: 'Accent colour: ${next.label}');
+  }
+
+  void _cycleTileRatio() {
+    final settings = ref.read(settingsProvider);
+    final next = nextTileRatioChoice(settings.tileAspectRatio);
+    _saveSettings(settings.copyWith(tileAspectRatio: next.ratio),
+        confirmation: 'Tile shape: ${next.label}');
+  }
+
+  Future<void> _saveSettings(Settings settings,
+      {required String confirmation}) async {
+    try {
+      await ref.read(configProvider.notifier).saveSettings(settings);
+      _toast(confirmation);
+    } catch (e) {
+      _toast('Could not save setting: $e');
     }
   }
 

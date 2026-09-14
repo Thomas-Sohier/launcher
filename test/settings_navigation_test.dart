@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 
 void main() {
   test('controller focus skips informational settings rows', () {
@@ -15,13 +17,23 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, 0);
   });
 
-  test('categories without actions cannot receive content focus', () {
+  test('appearance choices cycle and recover from custom values', () {
+    expect(nextAccentChoice(const Color(0xFF00E5FF)).label, 'Blue');
+    expect(nextAccentChoice(const Color(0xFF123456)).label, 'Cyan');
+    expect(nextTileRatioChoice(16 / 9).label, '3:2');
+    expect(nextTileRatioChoice(1.234).label, '16:9');
+  });
+
+  test('appearance exposes only its two controller-friendly choices', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    navigation.down(); // Appearance only contains informational mockups.
-    expect(navigation.intoContent(), isFalse);
-    expect(container.read(settingsNavProvider).onContent, isFalse);
+    navigation.down();
+    expect(navigation.intoContent(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 0);
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+    expect(navigation.down(), isFalse);
   });
 }

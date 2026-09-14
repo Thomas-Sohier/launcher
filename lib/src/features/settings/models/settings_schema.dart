@@ -28,9 +28,47 @@ class CatDef {
       ];
 }
 
-String _hex(Color c) {
-  String h(double v) => (v * 255).round().toRadixString(16).padLeft(2, '0');
-  return '#${h(c.r)}${h(c.g)}${h(c.b)}'.toUpperCase();
+const settingsAccentChoices = <({String label, Color color})>[
+  (label: 'Cyan', color: Color(0xFF00E5FF)),
+  (label: 'Blue', color: Color(0xFF448AFF)),
+  (label: 'Purple', color: Color(0xFFB06CFF)),
+  (label: 'Green', color: Color(0xFF35D49A)),
+  (label: 'Orange', color: Color(0xFFFF7849)),
+  (label: 'Red', color: Color(0xFFFF4D67)),
+];
+
+const settingsTileRatioChoices = <({String label, double ratio})>[
+  (label: '16:9', ratio: 16 / 9),
+  (label: '3:2', ratio: 3 / 2),
+  (label: '4:3', ratio: 4 / 3),
+  (label: 'Square', ratio: 1),
+];
+
+String accentChoiceLabel(Color color) =>
+    settingsAccentChoices
+        .where((choice) => choice.color == color)
+        .map((choice) => choice.label)
+        .firstOrNull ??
+    'Custom';
+
+String tileRatioChoiceLabel(double ratio) =>
+    settingsTileRatioChoices
+        .where((choice) => (choice.ratio - ratio).abs() < .01)
+        .map((choice) => choice.label)
+        .firstOrNull ??
+    'Custom';
+
+({String label, Color color}) nextAccentChoice(Color currentColor) {
+  final current = settingsAccentChoices
+      .indexWhere((choice) => choice.color == currentColor);
+  return settingsAccentChoices[(current + 1) % settingsAccentChoices.length];
+}
+
+({String label, double ratio}) nextTileRatioChoice(double currentRatio) {
+  final current = settingsTileRatioChoices
+      .indexWhere((choice) => (choice.ratio - currentRatio).abs() < .01);
+  return settingsTileRatioChoices[
+      (current + 1) % settingsTileRatioChoices.length];
 }
 
 final List<CatDef> kSettingsSchema = [
@@ -44,9 +82,12 @@ final List<CatDef> kSettingsSchema = [
             : '${v.gamepadCount} controllers connected'),
   ]),
   CatDef('Appearance', Icons.palette_outlined, [
-    RowDef('User name', value: (v, s) => s.userName),
-    RowDef('Accent colour', value: (v, s) => _hex(s.accent)),
-    RowDef('Tile aspect ratio', value: (v, s) => s.tileAspectRatio.toString()),
+    RowDef('Accent colour',
+        value: (v, s) => accentChoiceLabel(s.accent),
+        action: SettingsRowAction.cycleAccent),
+    RowDef('Tile shape',
+        value: (v, s) => tileRatioChoiceLabel(s.tileAspectRatio),
+        action: SettingsRowAction.cycleTileRatio),
   ]),
   CatDef('System', Icons.tune, [
     RowDef('Launcher app id', value: (v, s) => s.launcherAppId),
