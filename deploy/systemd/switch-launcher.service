@@ -31,6 +31,7 @@ RestartSec=1
 SuccessExitStatus=0
 # Let the launcher inherit the session bus / Wayland display.
 Environment=GDK_BACKEND=wayland
+Environment=LD_LIBRARY_PATH=/opt/switch_launcher/lib
 
 [Install]
 WantedBy=graphical-session.target

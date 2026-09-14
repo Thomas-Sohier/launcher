@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell_mode.dart';
+import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -191,6 +192,11 @@ class ShellController extends Notifier<ShellMode> {
               _cycleMoonlightHost();
             case SettingsRowAction.cycleMoonlightProfile:
               _cycleMoonlightProfile();
+            case SettingsRowAction.cycleMoonlightApplication:
+              _cycleMoonlightApplication();
+            case SettingsRowAction.refreshMoonlightCatalog:
+              ref.invalidate(moonlightCatalogProvider);
+              _toast('Refreshing Moonlight applications…');
             case null:
               break;
           }
@@ -271,6 +277,27 @@ class ShellController extends Notifier<ShellMode> {
           : 'Moonlight host: $name');
     } catch (e) {
       _toast('Could not save Moonlight host: $e');
+    }
+  }
+
+  Future<void> _cycleMoonlightApplication() async {
+    try {
+      final config = ref.read(moonlightSettingsProvider).value;
+      final host = config?.selectedHost;
+      if (host == null) {
+        _toast('Select a Sunshine host first');
+        return;
+      }
+      final apps = await ref
+          .read(moonlightHelperClientProvider)
+          .applications(host.address);
+      final title = await ref
+          .read(moonlightSettingsProvider.notifier)
+          .selectApplication(apps);
+      if (title != null) _toast('Moonlight application: $title');
+      ref.invalidate(moonlightCatalogProvider);
+    } catch (e) {
+      _toast('Could not load applications: $e');
     }
   }
 

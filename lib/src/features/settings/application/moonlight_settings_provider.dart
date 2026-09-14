@@ -7,6 +7,9 @@ final moonlightRepositoryProvider = Provider<MoonlightRepository>(
   (_) => MoonlightRepository(),
 );
 
+final moonlightHelperClientProvider =
+    Provider<MoonlightHelperClient>((_) => MoonlightHelperClient());
+
 final moonlightClientProvider = Provider<MoonlightClient>((_) {
   final local = '${Platform.environment['HOME']}/.local/bin/moonlight';
   return MoonlightClient(
@@ -49,7 +52,7 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
     if (host == null) {
       throw const MoonlightException('Discover or select a host first');
     }
-    await ref.read(moonlightClientProvider).pair(host.address, pin);
+    await ref.read(moonlightHelperClientProvider).pair(host.address, pin);
   }
 
   Future<String?> nextHost() async {
@@ -67,6 +70,17 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
       selectedApplication: config.selectedApplication,
     ));
     return next.name;
+  }
+
+  Future<String?> selectApplication(
+      List<MoonlightApplication> applications) async {
+    final config = state.value;
+    if (config == null || applications.isEmpty) return null;
+    final current = applications
+        .indexWhere((app) => app.title == config.selectedApplication);
+    final next = applications[(current + 1) % applications.length];
+    await _save(config.copyWith(selectedApplication: next.title));
+    return next.title;
   }
 
   Future<String?> nextProfile() async {

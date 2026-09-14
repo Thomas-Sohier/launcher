@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
@@ -27,7 +27,7 @@ class TileRow extends StatelessWidget {
     required this.assetsRoot,
   });
 
-  final List<MenuEntry> entries;
+  final List<CatalogApplication> entries;
   final int selectedIndex;
   final ResponsiveMetrics metrics;
   final LauncherTheme theme;
@@ -187,7 +187,7 @@ class _Tile extends StatelessWidget {
     required this.assetsRoot,
   });
 
-  final MenuEntry entry;
+  final CatalogApplication entry;
   final double width;
   final double height;
   final double radius;
@@ -311,9 +311,11 @@ class _Tile extends StatelessWidget {
   }
 
   String? _resolvePath() {
-    final icon = entry.icon;
-    if (icon == null || icon.isEmpty) return null;
-    return resolveAssetPath(assetsRoot, icon);
+    final artwork = entry.artwork;
+    if (artwork == null) return null;
+    if (artwork.scheme == 'file') return artwork.toFilePath();
+    final raw = artwork.toString();
+    return resolveAssetPath(assetsRoot, raw);
   }
 
   Widget _placeholder() {

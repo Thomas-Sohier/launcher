@@ -6,4 +6,6 @@ enum SettingsRowAction {
   pairMoonlightHost,
   cycleMoonlightHost,
   cycleMoonlightProfile,
+  cycleMoonlightApplication,
+  refreshMoonlightCatalog,
 }

@@ -1,0 +1,8 @@
+This helper is licensed under the GNU General Public License version 3 or later.
+
+The complete license text is available at:
+https://www.gnu.org/licenses/gpl-3.0.txt
+
+It links against libgamestream from Moonlight Embedded v2.7.1:
+https://github.com/moonlight-stream/moonlight-embedded/tree/v2.7.1
+Copyright its respective contributors.

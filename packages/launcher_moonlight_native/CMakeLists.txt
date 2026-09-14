@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.13)
+project(launcher_moonlight_helper C)
+set(CMAKE_C_STANDARD 11)
+find_library(GAMESTREAM_LIBRARY gamestream
+  HINTS "$ENV{HOME}/.local/lib" REQUIRED)
+add_executable(launcher-moonlight-helper src/main.c)
+target_include_directories(launcher-moonlight-helper PRIVATE include)
+target_link_libraries(launcher-moonlight-helper PRIVATE ${GAMESTREAM_LIBRARY})
+set_target_properties(launcher-moonlight-helper PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+target_compile_options(launcher-moonlight-helper PRIVATE -Wall -Wextra -Werror)

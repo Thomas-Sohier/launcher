@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
+import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
@@ -116,11 +117,13 @@ final settingsProvider = Provider<Settings>((ref) {
 /// 🎯 Slice Jeux/Apps : Ne notifie QUE si la liste des sections change.
 /// Remapper une touche ou modifier la couleur d'accent n'invalidera JAMAIS la grille de jeux.
 final sectionsProvider = Provider<List<MenuSection>>((ref) {
-  return ref.watch(
-    configProvider.select(
-      (asyncConfig) => asyncConfig.value?.sections ?? const <MenuSection>[],
-    ),
-  );
+  final local = ref.watch(configProvider.select(
+    (config) => config.value?.sections ?? const <MenuSection>[],
+  ));
+  final remote =
+      ref.watch(moonlightCatalogProvider).value ?? const <MenuEntry>[];
+  if (remote.isEmpty) return local;
+  return [...local, MenuSection(name: 'Moonlight', entries: remote)];
 });
 
 /// 🎯 Thème visuel : Ne recrée le LauncherTheme que si la couleur d'accent change.

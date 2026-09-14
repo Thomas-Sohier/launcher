@@ -8,15 +8,10 @@
 import 'dart:developer' as developer;
 import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 
-/// General app behaviour/capability of a launched entry (§6.11).
-enum AppProfile { pausable, realtime, background }
-
-/// What the Guide button does for an entry (§6.11).
-enum GuideAction { pauseMenu, background, disconnect, close }
-
-/// Windowing hint used only to bias PID↔window correlation (§6.4).
-enum EntryType { native, x11 }
+export 'package:switch_launcher/src/catalog/catalog_application.dart'
+    show AppProfile, EntryType, GuideAction;
 
 AppProfile _profileFrom(String? s, String entryId) {
   switch (s) {
@@ -71,7 +66,7 @@ Color parseColor(String? hex, Color fallback) {
 
 /// One launchable application (§10 "Champs par entrée").
 @immutable
-class MenuEntry {
+class MenuEntry implements CatalogApplication {
   const MenuEntry({
     required this.id,
     required this.title,
@@ -88,7 +83,9 @@ class MenuEntry {
     this.subtitle,
   });
 
+  @override
   final String id;
+  @override
   final String title;
   final String exec;
   final String? icon;
@@ -99,25 +96,46 @@ class MenuEntry {
   final EntryType type;
   final AppProfile profile;
   final GuideAction guideAction;
+  @override
   final String? badge;
+  @override
   final String? subtitle;
+
+  @override
+  Uri? get artwork => icon == null || icon!.isEmpty ? null : Uri.parse(icon!);
+
+  @override
+  ApplicationLaunchSpec get launchSpec => ApplicationLaunchSpec(
+        executable: exec,
+        arguments: args,
+        cwd: cwd,
+        fullscreen: fullscreen,
+        type: type,
+        profile: profile,
+        guideAction: guideAction,
+      );
 
   factory MenuEntry.fromMap(Map<String, dynamic> m) {
     final id = m['id'];
     final exec = m['exec'];
     if (id is! String || id.isEmpty) {
-      throw const FormatException('Menu entry is missing mandatory string "id"');
+      throw const FormatException(
+          'Menu entry is missing mandatory string "id"');
     }
     if (exec is! String || exec.isEmpty) {
       throw FormatException('Entry "$id" is missing mandatory "exec" command');
     }
 
     final rawArgs = m['args'];
-    final args = rawArgs is List ? List<String>.unmodifiable(rawArgs.map((e) => '$e')) : const <String>[];
+    final args = rawArgs is List
+        ? List<String>.unmodifiable(rawArgs.map((e) => '$e'))
+        : const <String>[];
 
     return MenuEntry(
       id: id,
-      title: (m['title'] as String?)?.trim().isNotEmpty == true ? (m['title'] as String).trim() : id,
+      title: (m['title'] as String?)?.trim().isNotEmpty == true
+          ? (m['title'] as String).trim()
+          : id,
       exec: exec,
       icon: m['icon'] as String?,
       selectedIcon: m['selected_icon'] as String?,
@@ -208,7 +226,8 @@ class MenuSection {
     final name = (m['name'] as String?) ?? 'Apps';
     final rawEntries = (m['entry'] as List?) ?? const [];
     final entries = List<MenuEntry>.unmodifiable(
-      rawEntries.map((e) => MenuEntry.fromMap((e as Map).cast<String, dynamic>())),
+      rawEntries
+          .map((e) => MenuEntry.fromMap((e as Map).cast<String, dynamic>())),
     );
     return MenuSection(name: name, entries: entries);
   }
@@ -282,8 +301,9 @@ class Settings {
     }
 
     final rawFallbacks = m['fallback_bindings'] as List?;
-    final fallbacks =
-        rawFallbacks != null ? List<String>.unmodifiable(rawFallbacks.map((e) => '$e')) : const <String>[];
+    final fallbacks = rawFallbacks != null
+        ? List<String>.unmodifiable(rawFallbacks.map((e) => '$e'))
+        : const <String>[];
 
     return Settings(
       iconSize: (m['icon_size'] as int?) ?? 256,
@@ -292,7 +312,8 @@ class Settings {
       guideBinding: (m['guide_binding'] as String?) ?? 'GAMEPAD_BTN_MODE',
       fallbackBindings: fallbacks,
       accent: parseColor(m['accent'] as String?, const Color(0xFF00E5FF)),
-      cornerRadiusFraction: (m['corner_radius_fraction'] as num?)?.toDouble() ?? 0.14,
+      cornerRadiusFraction:
+          (m['corner_radius_fraction'] as num?)?.toDouble() ?? 0.14,
       tileAspectRatio: (m['tile_aspect_ratio'] as num?)?.toDouble() ?? 1.6,
       launchTimeout: ms('launch_timeout_ms', const Duration(seconds: 8)),
       closeTimeout: ms('close_timeout_ms', const Duration(seconds: 5)),
@@ -302,7 +323,8 @@ class Settings {
       userName: (m['user_name'] as String?) ?? 'Kiosk',
       showClock: (m['show_clock'] as bool?) ?? true,
       showNetwork: (m['show_network'] as bool?) ?? true,
-      overscanSafeAreaFraction: (m['overscan_safe_area_fraction'] as num?)?.toDouble() ?? 0.05,
+      overscanSafeAreaFraction:
+          (m['overscan_safe_area_fraction'] as num?)?.toDouble() ?? 0.05,
       uiScale: (m['ui_scale'] as num?)?.toDouble() ?? 1.0,
     );
   }
@@ -344,7 +366,8 @@ class Settings {
       userName: userName ?? this.userName,
       showClock: showClock ?? this.showClock,
       showNetwork: showNetwork ?? this.showNetwork,
-      overscanSafeAreaFraction: overscanSafeAreaFraction ?? this.overscanSafeAreaFraction,
+      overscanSafeAreaFraction:
+          overscanSafeAreaFraction ?? this.overscanSafeAreaFraction,
       uiScale: uiScale ?? this.uiScale,
     );
   }
@@ -450,16 +473,20 @@ class LauncherConfig {
   MenuEntry? entryById(String id) => _indexById[id];
 
   factory LauncherConfig.fromMap(Map<String, dynamic> m) {
-    final settings = Settings.fromMap((m['settings'] as Map?)?.cast<String, dynamic>() ?? {});
+    final settings = Settings.fromMap(
+        (m['settings'] as Map?)?.cast<String, dynamic>() ?? {});
     final rawMenus = (m['menu'] as List?) ?? const [];
-    final sections = rawMenus.map((e) => MenuSection.fromMap((e as Map).cast<String, dynamic>())).toList();
+    final sections = rawMenus
+        .map((e) => MenuSection.fromMap((e as Map).cast<String, dynamic>()))
+        .toList();
 
     // Validation stricte d'unicité d'ID (§10).
     final seen = <String>{};
     for (final s in sections) {
       for (final e in s.entries) {
         if (!seen.add(e.id)) {
-          throw FormatException('Duplicate entry id detected in config: "${e.id}"');
+          throw FormatException(
+              'Duplicate entry id detected in config: "${e.id}"');
         }
       }
     }
