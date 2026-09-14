@@ -1,0 +1,117 @@
+import 'moonlight_host.dart';
+import 'moonlight_profile.dart';
+
+class MoonlightConfig {
+  MoonlightConfig({
+    required List<MoonlightHost> hosts,
+    List<MoonlightProfile>? profiles,
+    this.selectedHostId,
+    this.selectedProfileId = '1080p60',
+    this.selectedApplication = 'Desktop',
+  })  : hosts = List.unmodifiable(hosts),
+        profiles = List.unmodifiable(profiles ?? MoonlightProfile.presets) {
+    _validateUniqueIds(this.hosts.map((host) => host.id), 'host');
+    _validateUniqueIds(this.profiles.map((profile) => profile.id), 'profile');
+  }
+
+  final List<MoonlightHost> hosts;
+  final List<MoonlightProfile> profiles;
+  final String? selectedHostId;
+  final String selectedProfileId;
+  final String selectedApplication;
+
+  MoonlightHost? get selectedHost {
+    for (final host in hosts) {
+      if (host.id == selectedHostId) return host;
+    }
+    return null;
+  }
+
+  MoonlightProfile get selectedProfile {
+    for (final profile in profiles) {
+      if (profile.id == selectedProfileId) return profile;
+    }
+    return profiles.first;
+  }
+
+  factory MoonlightConfig.fromMap(Map<String, dynamic> map) {
+    final rawHosts = map['host'] as List? ?? const [];
+    final rawProfiles = map['profile'] as List?;
+    return MoonlightConfig(
+      hosts: rawHosts
+          .map((host) =>
+              MoonlightHost.fromMap((host as Map).cast<String, dynamic>()))
+          .toList(),
+      profiles: rawProfiles
+          ?.map((profile) =>
+              _profileFromMap((profile as Map).cast<String, dynamic>()))
+          .toList(),
+      selectedHostId: map['selected_host'] as String?,
+      selectedProfileId: (map['selected_profile'] as String?) ?? '1080p60',
+      selectedApplication:
+          (map['selected_application'] as String?) ?? 'Desktop',
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        if (selectedHostId != null) 'selected_host': selectedHostId,
+        'selected_profile': selectedProfileId,
+        'selected_application': selectedApplication,
+        'host': hosts.map((host) => host.toMap()).toList(),
+        'profile': profiles.map(_profileToMap).toList(),
+      };
+
+  static MoonlightProfile _profileFromMap(Map<String, dynamic> map) {
+    String requiredString(String key) {
+      final value = map[key];
+      if (value is! String || value.trim().isEmpty) {
+        throw FormatException('Moonlight profile requires $key');
+      }
+      return value.trim();
+    }
+
+    int requiredInt(String key) {
+      final value = map[key];
+      if (value is! int || value <= 0) {
+        throw FormatException('Moonlight profile requires positive $key');
+      }
+      return value;
+    }
+
+    final codecName = (map['codec'] as String?) ?? 'auto';
+    final codec = MoonlightCodec.values.where((item) => item.name == codecName);
+    if (codec.isEmpty) {
+      throw FormatException('Unsupported Moonlight codec "$codecName"');
+    }
+    return MoonlightProfile(
+      id: requiredString('id'),
+      label: requiredString('label'),
+      width: requiredInt('width'),
+      height: requiredInt('height'),
+      fps: requiredInt('fps'),
+      bitrateKbps: requiredInt('bitrate_kbps'),
+      codec: codec.first,
+      hdr: (map['hdr'] as bool?) ?? false,
+    );
+  }
+
+  static Map<String, dynamic> _profileToMap(MoonlightProfile profile) => {
+        'id': profile.id,
+        'label': profile.label,
+        'width': profile.width,
+        'height': profile.height,
+        'fps': profile.fps,
+        'bitrate_kbps': profile.bitrateKbps,
+        'codec': profile.codec.name,
+        'hdr': profile.hdr,
+      };
+
+  static void _validateUniqueIds(Iterable<String> ids, String kind) {
+    final seen = <String>{};
+    for (final id in ids) {
+      if (!seen.add(id)) {
+        throw FormatException('Duplicate Moonlight $kind id "$id"');
+      }
+    }
+  }
+}
