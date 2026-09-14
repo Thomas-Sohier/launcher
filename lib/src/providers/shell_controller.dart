@@ -180,6 +180,8 @@ class ShellController extends Notifier<ShellMode> {
               _cycleAccent();
             case SettingsRowAction.cycleTileRatio:
               _cycleTileRatio();
+            case SettingsRowAction.discoverMoonlightHost:
+              _discoverMoonlightHost();
             case SettingsRowAction.cycleMoonlightHost:
               _cycleMoonlightHost();
             case SettingsRowAction.cycleMoonlightProfile:
@@ -220,6 +222,19 @@ class ShellController extends Notifier<ShellMode> {
       _toast(confirmation);
     } catch (e) {
       _toast('Could not save setting: $e');
+    }
+  }
+
+  Future<void> _discoverMoonlightHost() async {
+    _toast('Searching for Sunshine…');
+    try {
+      final host =
+          await ref.read(moonlightSettingsProvider.notifier).discoverHost();
+      _toast(host == null
+          ? 'No Sunshine host found'
+          : 'Sunshine host found: ${host.name}');
+    } catch (e) {
+      _toast('Moonlight discovery failed: $e');
     }
   }
 

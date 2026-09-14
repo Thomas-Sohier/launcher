@@ -27,6 +27,21 @@ class MoonlightConfig {
     return null;
   }
 
+  MoonlightConfig copyWith({
+    List<MoonlightHost>? hosts,
+    List<MoonlightProfile>? profiles,
+    String? selectedHostId,
+    String? selectedProfileId,
+    String? selectedApplication,
+  }) =>
+      MoonlightConfig(
+        hosts: hosts ?? this.hosts,
+        profiles: profiles ?? this.profiles,
+        selectedHostId: selectedHostId ?? this.selectedHostId,
+        selectedProfileId: selectedProfileId ?? this.selectedProfileId,
+        selectedApplication: selectedApplication ?? this.selectedApplication,
+      );
+
   MoonlightProfile get selectedProfile {
     for (final profile in profiles) {
       if (profile.id == selectedProfileId) return profile;

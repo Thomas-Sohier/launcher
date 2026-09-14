@@ -1,9 +1,18 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
 
 final moonlightRepositoryProvider = Provider<MoonlightRepository>(
   (_) => MoonlightRepository(),
 );
+
+final moonlightClientProvider = Provider<MoonlightClient>((_) {
+  final local = '${Platform.environment['HOME']}/.local/bin/moonlight';
+  return MoonlightClient(
+    executable: File(local).existsSync() ? local : 'moonlight',
+  );
+});
 
 final moonlightSettingsProvider =
     AsyncNotifierProvider<MoonlightSettingsNotifier, MoonlightConfig>(
@@ -15,6 +24,25 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
 
   @override
   Future<MoonlightConfig> build() => _repository.load();
+
+  Future<MoonlightHost?> discoverHost() async {
+    final address = await ref.read(moonlightClientProvider).discoverHost();
+    if (address == null) return null;
+    final config = state.value ?? MoonlightConfig(hosts: const []);
+    for (final host in config.hosts) {
+      if (host.address == address) {
+        await _save(config.copyWith(selectedHostId: host.id));
+        return host;
+      }
+    }
+    final id = address.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+    final host = MoonlightHost(id: id, name: address, address: address);
+    await _save(config.copyWith(
+      hosts: [...config.hosts, host],
+      selectedHostId: host.id,
+    ));
+    return host;
+  }
 
   Future<String?> nextHost() async {
     final config = state.value;

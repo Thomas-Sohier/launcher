@@ -48,6 +48,18 @@ class MoonlightClient {
     return match.group(1)!;
   }
 
+  /// Uses Moonlight Embedded's built-in mDNS lookup and returns the first
+  /// Sunshine address it finds.
+  Future<String?> discoverHost() async {
+    final result = await _processRunner(
+      executable,
+      MoonlightCommand.list().processArguments,
+    );
+    final output = '${result.stdout}\n${result.stderr}';
+    final match = RegExp(r'Connecting to (.+?)\.\.\.').firstMatch(output);
+    return match?.group(1);
+  }
+
   Future<MoonlightResult> run(MoonlightCommand command) async {
     final result = await _processRunner(executable, command.processArguments);
     final output = MoonlightResult(

@@ -14,8 +14,8 @@ class MoonlightCommand {
   factory MoonlightCommand.unpair(String host) =>
       MoonlightCommand('unpair', [host]);
 
-  factory MoonlightCommand.list(String host) =>
-      MoonlightCommand('list', [host]);
+  factory MoonlightCommand.list([String? host]) =>
+      MoonlightCommand('list', [if (host != null) host]);
 
   factory MoonlightCommand.quit(String host) =>
       MoonlightCommand('quit', [host]);

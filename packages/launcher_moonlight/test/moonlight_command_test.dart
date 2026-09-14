@@ -38,6 +38,19 @@ void main() {
     expect(await client.version(), '2.7.1');
   });
 
+  test('discovers the Sunshine address from Moonlight output', () async {
+    final client = MoonlightClient(processRunner: (_, __) async {
+      return ProcessResult(
+        1,
+        0,
+        'Searching for server...\nConnecting to gaming-pc.local...\n',
+        '',
+      );
+    });
+
+    expect(await client.discoverHost(), 'gaming-pc.local');
+  });
+
   test('reports failed commands', () async {
     final client = MoonlightClient(processRunner: (_, __) async {
       return ProcessResult(1, 2, '', 'Host not found');

@@ -90,6 +90,9 @@ final List<CatDef> kSettingsSchema = [
         action: SettingsRowAction.cycleTileRatio),
   ]),
   CatDef('Moonlight', Icons.cast_connected, [
+    RowDef('Discover Sunshine host',
+        value: (v, s) => 'Scan network',
+        action: SettingsRowAction.discoverMoonlightHost),
     RowDef('Host',
         value: (v, s) => v.moonlightHost,
         action: SettingsRowAction.cycleMoonlightHost),
