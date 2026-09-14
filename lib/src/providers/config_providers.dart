@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
 import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -139,11 +140,23 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
       .toList(growable: false);
   final remote =
       ref.watch(moonlightCatalogProvider).value ?? const <CatalogApplication>[];
-  if (remote.isEmpty) return local;
-  return [
-    ...local,
-    CatalogApplicationSection(name: 'Moonlight', entries: remote),
+  final folderSources =
+      ref.watch(settingsProvider.select((s) => s.folderSources));
+  if (!folderSources.contains('local') &&
+      !folderSources.contains('moonlight')) {
+    return [
+      ...local,
+      if (remote.isNotEmpty)
+        CatalogApplicationSection(name: 'Moonlight', entries: remote),
+    ];
+  }
+  final applications = <CatalogApplication>[
+    for (final section in local)
+      ...section.entries.whereType<CatalogApplication>(),
+    ...remote,
   ];
+  final nodes = CatalogOrganizer(folderSources).organize(applications);
+  return [CatalogNodeSection(name: 'Accueil', entries: nodes)];
 });
 
 /// 🎯 Thème visuel : Ne recrée le LauncherTheme que si la couleur d'accent change.

@@ -30,6 +30,52 @@ void main() {
     ]);
   });
 
+  test('adds advanced streaming options to the CLI command', () {
+    final profile = MoonlightProfile.presets.first.copyWith(
+      codec: MoonlightCodec.h265,
+      hdr: true,
+      rotation: 90,
+      remote: MoonlightRemote.yes,
+      localAudio: true,
+      surround: MoonlightSurround.fiveOne,
+      allowGameSettings: false,
+      allowUnsupported: false,
+      quitAppAfter: false,
+      viewOnly: true,
+      mouseEmulation: false,
+      windowed: true,
+      platform: MoonlightPlatform.sdl,
+      logLevel: MoonlightLogLevel.debug,
+    );
+    final arguments = MoonlightCommand.stream(
+      host: 'host',
+      application: 'Desktop',
+      profile: profile,
+    ).processArguments;
+
+    expect(
+        arguments,
+        containsAll([
+          '-debug',
+          '-rotate',
+          '90',
+          '-remote',
+          'yes',
+          '-hdr',
+          '-localaudio',
+          '-surround',
+          '5.1',
+          '-nosops',
+          '-nounsupported',
+          '-viewonly',
+          '-nomouseemulation',
+          '-windowed',
+          '-platform',
+          'sdl',
+        ]));
+    expect(arguments, isNot(contains('-quitappafter')));
+  });
+
   test('detects the embedded version', () async {
     final client = MoonlightClient(processRunner: (_, __) async {
       return ProcessResult(1, 0, '', 'Moonlight Embedded 2.7.1\nUsage:');

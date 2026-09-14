@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
@@ -31,7 +32,17 @@ class _HomeContent extends ConsumerWidget {
     return HomeScreen(
       settings: ref.watch(settingsProvider),
       theme: theme,
-      section: ref.watch(focusProvider.select((s) => s.currentSection)),
+      selectedFolder: ref.watch(focusProvider.select((s) =>
+          s.selectedNode is CatalogFolder
+              ? s.selectedNode as CatalogFolder
+              : s.currentFolder)),
+      section: ref.watch(focusProvider.select((s) {
+        final section = s.currentSection;
+        final folder = s.currentFolder;
+        if (folder == null) return section;
+        return CatalogNodeSection(
+            name: 'Accueil  ›  ${folder.title}', entries: s.currentEntries);
+      })),
       assetsRoot: ref.watch(assetsRootProvider),
       tileRowBuilder: (metrics) => _FocusedTileRow(metrics: metrics),
       indicatorBuilder: (metrics) =>
@@ -47,9 +58,7 @@ class _FocusedTileRow extends ConsumerWidget {
   final ResponsiveMetrics metrics;
   @override
   Widget build(BuildContext context, WidgetRef ref) => TileRow(
-        entries:
-            ref.watch(focusProvider.select((s) => s.currentSection?.entries)) ??
-                const [],
+        entries: ref.watch(focusProvider.select((s) => s.currentEntries)),
         selectedIndex: ref.watch(selectedTileIndexProvider),
         focused: ref.watch(isTilesFocusedProvider),
         metrics: metrics,

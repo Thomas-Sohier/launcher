@@ -12,6 +12,7 @@ import 'package:launcher_input/launcher_input.dart';
 
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 
@@ -122,8 +123,9 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
   return SettingsView(
     guideBinding: guideBinding,
     gamepadCount: gamepadCount,
-    moonlightHost: moonlight?.selectedHost?.name ?? 'Not configured',
-    moonlightProfile: moonlight?.selectedProfile.label ?? 'Loading…',
-    moonlightApplication: moonlight?.selectedApplication ?? 'Loading…',
+    moonlightHost: moonlight?.selectedHost?.name ?? tr('Not configured'),
+    moonlightProfile: moonlight?.selectedProfile.label ?? tr('Loading…'),
+    moonlightApplication: moonlight?.selectedApplication ?? tr('Loading…'),
+    streamProfile: moonlight?.selectedProfile,
   );
 });

@@ -107,6 +107,22 @@ class MoonlightConfig {
       bitrateKbps: requiredInt('bitrate_kbps'),
       codec: codec.first,
       hdr: (map['hdr'] as bool?) ?? false,
+      rotation: (map['rotation'] as int?) ?? 0,
+      remote: _enumValue(
+          MoonlightRemote.values, map['remote'], MoonlightRemote.auto),
+      localAudio: (map['local_audio'] as bool?) ?? false,
+      surround: _enumValue(
+          MoonlightSurround.values, map['surround'], MoonlightSurround.off),
+      allowGameSettings: (map['allow_game_settings'] as bool?) ?? true,
+      allowUnsupported: (map['allow_unsupported'] as bool?) ?? true,
+      quitAppAfter: (map['quit_app_after'] as bool?) ?? true,
+      viewOnly: (map['view_only'] as bool?) ?? false,
+      mouseEmulation: (map['mouse_emulation'] as bool?) ?? true,
+      windowed: (map['windowed'] as bool?) ?? false,
+      platform: _enumValue(
+          MoonlightPlatform.values, map['platform'], MoonlightPlatform.auto),
+      logLevel: _enumValue(
+          MoonlightLogLevel.values, map['log_level'], MoonlightLogLevel.normal),
     );
   }
 
@@ -119,7 +135,26 @@ class MoonlightConfig {
         'bitrate_kbps': profile.bitrateKbps,
         'codec': profile.codec.name,
         'hdr': profile.hdr,
+        'rotation': profile.rotation,
+        'remote': profile.remote.name,
+        'local_audio': profile.localAudio,
+        'surround': profile.surround.name,
+        'allow_game_settings': profile.allowGameSettings,
+        'allow_unsupported': profile.allowUnsupported,
+        'quit_app_after': profile.quitAppAfter,
+        'view_only': profile.viewOnly,
+        'mouse_emulation': profile.mouseEmulation,
+        'windowed': profile.windowed,
+        'platform': profile.platform.name,
+        'log_level': profile.logLevel.name,
       };
+
+  static T _enumValue<T extends Enum>(List<T> values, Object? raw, T fallback) {
+    for (final value in values) {
+      if (value.name == raw) return value;
+    }
+    return fallback;
+  }
 
   static void _validateUniqueIds(Iterable<String> ids, String kind) {
     final seen = <String>{};

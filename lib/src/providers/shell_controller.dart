@@ -10,11 +10,13 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell_mode.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
@@ -120,6 +122,7 @@ class ShellController extends Notifier<ShellMode> {
       case NavKey.a:
         _throttledConfirm();
       case NavKey.b:
+        focus.back();
       case NavKey.x:
       case NavKey.y:
         break; // Réservé / sans effet sur l'accueil (§5.2)
@@ -184,6 +187,8 @@ class ShellController extends Notifier<ShellMode> {
               _cycleAccent();
             case SettingsRowAction.cycleTileRatio:
               _cycleTileRatio();
+            case SettingsRowAction.cycleFolderSources:
+              _cycleFolderSources();
             case SettingsRowAction.discoverMoonlightHost:
               _discoverMoonlightHost();
             case SettingsRowAction.pairMoonlightHost:
@@ -197,6 +202,34 @@ class ShellController extends Notifier<ShellMode> {
             case SettingsRowAction.refreshMoonlightCatalog:
               ref.invalidate(moonlightCatalogProvider);
               _toast('Refreshing Moonlight applications…');
+            case SettingsRowAction.cycleMoonlightCodec:
+              _cycleMoonlightOption('codec');
+            case SettingsRowAction.toggleMoonlightHdr:
+              _cycleMoonlightOption('hdr');
+            case SettingsRowAction.cycleMoonlightRotation:
+              _cycleMoonlightOption('rotation');
+            case SettingsRowAction.cycleMoonlightRemote:
+              _cycleMoonlightOption('remote');
+            case SettingsRowAction.toggleMoonlightLocalAudio:
+              _cycleMoonlightOption('localAudio');
+            case SettingsRowAction.cycleMoonlightSurround:
+              _cycleMoonlightOption('surround');
+            case SettingsRowAction.toggleMoonlightGameSettings:
+              _cycleMoonlightOption('gameSettings');
+            case SettingsRowAction.toggleMoonlightUnsupported:
+              _cycleMoonlightOption('unsupported');
+            case SettingsRowAction.toggleMoonlightQuitAfter:
+              _cycleMoonlightOption('quitAfter');
+            case SettingsRowAction.toggleMoonlightViewOnly:
+              _cycleMoonlightOption('viewOnly');
+            case SettingsRowAction.toggleMoonlightMouseEmulation:
+              _cycleMoonlightOption('mouseEmulation');
+            case SettingsRowAction.toggleMoonlightWindowed:
+              _cycleMoonlightOption('windowed');
+            case SettingsRowAction.cycleMoonlightPlatform:
+              _cycleMoonlightOption('platform');
+            case SettingsRowAction.cycleMoonlightLogLevel:
+              _cycleMoonlightOption('logLevel');
             case null:
               break;
           }
@@ -217,6 +250,28 @@ class ShellController extends Notifier<ShellMode> {
     final next = nextAccentChoice(settings.accent);
     _saveSettings(settings.copyWith(accent: next.color),
         confirmation: 'Accent colour: ${next.label}');
+  }
+
+  void _cycleFolderSources() {
+    final settings = ref.read(settingsProvider);
+    const choices = <Set<String>>[
+      {},
+      {'local'},
+      {'moonlight'},
+      {'local', 'moonlight'}
+    ];
+    final known = settings.folderSources
+        .where((v) => v == 'local' || v == 'moonlight')
+        .toSet();
+    final current = choices.indexWhere((choice) => setEquals(choice, known));
+    final next = choices[(current + 1) % choices.length];
+    final unknown =
+        settings.folderSources.where((v) => v != 'local' && v != 'moonlight');
+    final updated = {...unknown, ...next};
+    const labels = ['Aucun', 'PC local', 'Moonlight', 'Les deux'];
+    _saveSettings(settings.copyWith(folderSources: updated),
+        confirmation:
+            'Organisation en dossiers : ${labels[(current + 1) % labels.length]}');
   }
 
   void _cycleTileRatio() {
@@ -311,6 +366,18 @@ class ShellController extends Notifier<ShellMode> {
     }
   }
 
+  Future<void> _cycleMoonlightOption(String option) async {
+    try {
+      await ref
+          .read(moonlightSettingsProvider.notifier)
+          .cycleStreamOption(option);
+      ref.invalidate(moonlightCatalogProvider);
+      _toast('Moonlight option updated');
+    } catch (e) {
+      _toast('Could not save Moonlight option: $e');
+    }
+  }
+
   // --- Confirmations & Anti-Rebond -------------------------------------------
 
   void _throttledConfirm() {
@@ -325,6 +392,10 @@ class ShellController extends Notifier<ShellMode> {
   void _confirm() {
     final focus = ref.read(focusProvider);
     if (focus.region == FocusRegion.tiles) {
+      if (focus.selectedNode is CatalogFolder) {
+        ref.read(focusProvider.notifier).openSelectedFolder();
+        return;
+      }
       final entry = focus.selectedEntry;
       if (entry == null) return;
       final ctrl = _controller;

@@ -27,7 +27,7 @@ class TileRow extends StatelessWidget {
     required this.assetsRoot,
   });
 
-  final List<CatalogApplication> entries;
+  final List<CatalogNode> entries;
   final int selectedIndex;
   final ResponsiveMetrics metrics;
   final LauncherTheme theme;
@@ -187,7 +187,7 @@ class _Tile extends StatelessWidget {
     required this.assetsRoot,
   });
 
-  final CatalogApplication entry;
+  final CatalogNode entry;
   final double width;
   final double height;
   final double radius;
@@ -268,7 +268,9 @@ class _Tile extends StatelessWidget {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          if (iconPath != null)
+                          if (entry is CatalogFolder)
+                            _folderPreview(entry as CatalogFolder)
+                          else if (iconPath != null)
                             Image.file(
                               File(iconPath),
                               fit: BoxFit.cover,
@@ -307,6 +309,64 @@ class _Tile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _folderPreview(CatalogFolder folder) {
+    final artworks = folder.children
+        .map((child) => child.artwork)
+        .whereType<Uri>()
+        .take(4)
+        .toList();
+    if (artworks.isEmpty) {
+      return Icon(Icons.folder,
+          size: height * .45, color: theme.accent.withValues(alpha: .8));
+    }
+    Widget image(Uri artwork) {
+      final path = artwork.scheme == 'file'
+          ? artwork.toFilePath()
+          : resolveAssetPath(assetsRoot, artwork.toString());
+      return Image.file(File(path),
+          fit: BoxFit.cover,
+          cacheWidth: width.round(),
+          errorBuilder: (_, __, ___) => ColoredBox(
+                color: theme.tilePlaceholder,
+                child: Icon(Icons.image_not_supported_outlined,
+                    color: theme.muted),
+              ));
+    }
+
+    Widget row(List<Uri> items) => Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(child: image(items[i])),
+            ],
+          ],
+        );
+
+    return Padding(
+      padding: const EdgeInsets.all(2),
+      child: switch (artworks.length) {
+        1 => image(artworks.first),
+        2 => row(artworks),
+        3 => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: image(artworks[0])),
+            const SizedBox(width: 2),
+            Expanded(
+                child: Column(children: [
+              Expanded(child: image(artworks[1])),
+              const SizedBox(height: 2),
+              Expanded(child: image(artworks[2])),
+            ])),
+          ]),
+        _ => Column(children: [
+            Expanded(child: row(artworks.take(2).toList())),
+            const SizedBox(height: 2),
+            Expanded(child: row(artworks.skip(2).toList())),
+          ]),
+      },
     );
   }
 

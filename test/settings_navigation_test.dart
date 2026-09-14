@@ -57,7 +57,8 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, 5);
   });
 
-  test('appearance exposes only its two controller-friendly choices', () {
+  test('appearance includes home organisation and skips its section heading',
+      () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
@@ -67,6 +68,8 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, 0);
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 1);
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 3);
     expect(navigation.down(), isFalse);
   });
 }

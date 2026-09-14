@@ -32,17 +32,37 @@ class FocusNotifier extends Notifier<FocusState> {
       state = state.copyWith(sections: const [], sectionIndex: 0, tileIndex: 0);
       return;
     }
-    // Conserve et borne les index actuels pour éviter tout saut de sélection inopiné
+    final oldId = state.selectedNode?.id;
+    final oldIndex = state.tileIndex;
     final newSectionIndex = state.sectionIndex.clamp(0, newSections.length - 1);
-    final maxTiles = newSections[newSectionIndex].entries.length;
-    final newTileIndex =
-        maxTiles > 0 ? state.tileIndex.clamp(0, maxTiles - 1) : 0;
-
+    final actualPath = [...state.folderPath];
+    var nodes = newSections[newSectionIndex].entries;
+    while (true) {
+      var valid = true;
+      nodes = newSections[newSectionIndex].entries;
+      for (final id in actualPath) {
+        final folders =
+            nodes.whereType<CatalogFolder>().where((f) => f.id == id);
+        if (folders.isEmpty) {
+          valid = false;
+          break;
+        }
+        nodes = folders.first.children;
+      }
+      if (valid || actualPath.isEmpty) break;
+      actualPath.removeLast();
+    }
+    final byId = nodes.indexWhere((node) => node.id == oldId);
+    final newTileIndex = nodes.isEmpty
+        ? 0
+        : byId >= 0
+            ? byId
+            : oldIndex.clamp(0, nodes.length - 1);
     state = state.copyWith(
-      sections: newSections,
-      sectionIndex: newSectionIndex,
-      tileIndex: newTileIndex,
-    );
+        sections: newSections,
+        sectionIndex: newSectionIndex,
+        tileIndex: newTileIndex,
+        folderPath: actualPath);
   }
 
   /// Renvoie true si le curseur a effectivement bougé, false si butée atteinte (utile pour les SFX).
@@ -61,7 +81,7 @@ class FocusNotifier extends Notifier<FocusState> {
 
   bool right() {
     if (state.region == FocusRegion.tiles) {
-      final n = state.currentSection?.entries.length ?? 0;
+      final n = state.currentEntries.length;
       if (state.tileIndex < n - 1) {
         state = state.copyWith(tileIndex: state.tileIndex + 1);
         return true;
@@ -71,6 +91,44 @@ class FocusNotifier extends Notifier<FocusState> {
       return true;
     }
     return false;
+  }
+
+  bool openSelectedFolder() {
+    final folder = state.selectedNode;
+    if (folder is! CatalogFolder) return false;
+    final remembered = state.rememberedSelectionByPath;
+    final path = [...state.folderPath, folder.id];
+    final key = '/${path.join('/')}';
+    final wanted = remembered[key];
+    final index = folder.children.indexWhere((node) => node.id == wanted);
+    state = state.copyWith(
+        folderPath: path,
+        tileIndex: index < 0 ? 0 : index,
+        region: FocusRegion.tiles);
+    return true;
+  }
+
+  bool back() {
+    if (state.folderPath.isEmpty) return false;
+    final folderId = state.folderPath.last;
+    final remembered = {...state.rememberedSelectionByPath};
+    final selected = state.selectedNode;
+    if (selected != null) remembered[state.catalogPath] = selected.id;
+    final path = state.folderPath.sublist(0, state.folderPath.length - 1);
+    var nodes = state.currentSection?.entries ?? const <CatalogNode>[];
+    for (final id in path) {
+      nodes = nodes
+          .whereType<CatalogFolder>()
+          .firstWhere((f) => f.id == id)
+          .children;
+    }
+    final index = nodes.indexWhere((node) => node.id == folderId);
+    state = state.copyWith(
+        folderPath: path,
+        tileIndex: index < 0 ? 0 : index,
+        rememberedSelectionByPath: remembered,
+        region: FocusRegion.tiles);
+    return true;
   }
 
   bool down() {

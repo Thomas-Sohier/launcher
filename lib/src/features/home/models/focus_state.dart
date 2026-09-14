@@ -23,6 +23,8 @@ class FocusState {
     this.sectionIndex = 0,
     this.tileIndex = 0,
     this.dockIndex = 0,
+    this.folderPath = const [],
+    this.rememberedSelectionByPath = const {},
   });
 
   final List<CatalogSection> sections;
@@ -31,6 +33,11 @@ class FocusState {
   final int sectionIndex;
   final int tileIndex;
   final int dockIndex;
+  final List<String> folderPath;
+  final Map<String, String> rememberedSelectionByPath;
+
+  String get catalogPath =>
+      folderPath.isEmpty ? '/' : '/${folderPath.join('/')}';
 
   // --- Helpers de requêtage pour les sélecteurs UI (0 rebuild) -------------
 
@@ -51,10 +58,35 @@ class FocusState {
       ? null
       : sections[sectionIndex.clamp(0, sections.length - 1)];
 
-  CatalogApplication? get selectedEntry {
-    final s = currentSection;
-    if (s == null || s.entries.isEmpty) return null;
-    return s.entries[tileIndex.clamp(0, s.entries.length - 1)];
+  List<CatalogNode> get currentEntries {
+    var nodes = currentSection?.entries ?? const <CatalogNode>[];
+    for (final id in folderPath) {
+      final folders = nodes.whereType<CatalogFolder>().where((f) => f.id == id);
+      if (folders.isEmpty) return const [];
+      nodes = folders.first.children;
+    }
+    return nodes;
+  }
+
+  CatalogNode? get selectedNode => currentEntries.isEmpty
+      ? null
+      : currentEntries[tileIndex.clamp(0, currentEntries.length - 1)];
+
+  CatalogApplication? get selectedEntry => selectedNode is CatalogApplication
+      ? selectedNode as CatalogApplication
+      : null;
+
+  CatalogFolder? get currentFolder {
+    if (folderPath.isEmpty) return null;
+    var nodes = currentSection?.entries ?? const <CatalogNode>[];
+    CatalogFolder? result;
+    for (final id in folderPath) {
+      final folders = nodes.whereType<CatalogFolder>().where((f) => f.id == id);
+      if (folders.isEmpty) return null;
+      result = folders.first;
+      nodes = result.children;
+    }
+    return result;
   }
 
   DockAction get selectedDock => dock[dockIndex.clamp(0, dock.length - 1)];
@@ -68,6 +100,8 @@ class FocusState {
     int? sectionIndex,
     int? tileIndex,
     int? dockIndex,
+    List<String>? folderPath,
+    Map<String, String>? rememberedSelectionByPath,
   }) {
     return FocusState(
       sections: sections ?? this.sections,
@@ -76,6 +110,9 @@ class FocusState {
       sectionIndex: sectionIndex ?? this.sectionIndex,
       tileIndex: tileIndex ?? this.tileIndex,
       dockIndex: dockIndex ?? this.dockIndex,
+      folderPath: folderPath ?? this.folderPath,
+      rememberedSelectionByPath:
+          rememberedSelectionByPath ?? this.rememberedSelectionByPath,
     );
   }
 

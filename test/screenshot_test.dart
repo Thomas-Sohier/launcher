@@ -15,6 +15,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -131,7 +132,7 @@ Future<void> _makeArt(_App app) async {
   await file.writeAsBytes(data!.buffer.asUint8List());
 }
 
-CatalogSection _agnosticSection() {
+CatalogApplicationSection _agnosticSection() {
   const profile = MoonlightProfile(
     id: '1080p60',
     label: '1080p · 60 FPS',
@@ -317,6 +318,38 @@ void main() {
     );
   }
 
+  FocusState folderFocus({required bool opened}) {
+    final localApps = _media.map((app) => CatalogApplicationAdapter(
+          namespace: 'local',
+          sourceId: app.id,
+          title: app.title,
+          badge: app.badge,
+          artwork: Uri.file('$_artDir/${app.id}.png'),
+          launchSpec: ApplicationLaunchSpec(executable: app.id),
+        ));
+    final applications = <CatalogApplication>[
+      ...localApps,
+      _agnosticSection().entries.last,
+    ];
+    final nodes =
+        const CatalogOrganizer({'local', 'moonlight'}).organize(applications);
+    final section = CatalogNodeSection(name: 'Accueil', entries: nodes);
+    return FocusState(
+      sections: [section],
+      folderPath: opened ? const ['folder:local'] : const [],
+      tileIndex: 0,
+    );
+  }
+
+  Widget foldersHome({required bool opened}) => _homePreview(
+        settings: config.settings.copyWith(
+          folderSources: const {'local', 'moonlight'},
+        ),
+        theme: theme,
+        focus: folderFocus(opened: opened),
+        assetsRoot: '/nonexistent',
+      );
+
   Widget homeDockFocused() {
     return _homePreview(
       settings: config.settings,
@@ -401,6 +434,14 @@ void main() {
     await capture(
         t, 'home_agnostic_catalog_1920x1080', 1920, 1080, agnosticHome());
   });
+  testWidgets(
+      'folders before opening 1920x1080',
+      (t) => capture(t, 'home_folders_before_click_1920x1080', 1920, 1080,
+          foldersHome(opened: false)));
+  testWidgets(
+      'local folder after opening 1920x1080',
+      (t) => capture(t, 'home_folder_local_after_click_1920x1080', 1920, 1080,
+          foldersHome(opened: true)));
   testWidgets('home dock focused 1920x1080',
       (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()));
   testWidgets('overlay paused 1920x1080',

@@ -275,6 +275,7 @@ class Settings {
     this.showNetwork = true,
     this.overscanSafeAreaFraction = 0.05,
     this.uiScale = 1.0,
+    this.folderSources = const {},
   });
 
   final int iconSize;
@@ -295,6 +296,7 @@ class Settings {
   final bool showNetwork;
   final double overscanSafeAreaFraction;
   final double uiScale;
+  final Set<String> folderSources;
 
   factory Settings.fromMap(Map<String, dynamic> m) {
     Duration ms(String key, Duration fallback) {
@@ -328,6 +330,9 @@ class Settings {
       overscanSafeAreaFraction:
           (m['overscan_safe_area_fraction'] as num?)?.toDouble() ?? 0.05,
       uiScale: (m['ui_scale'] as num?)?.toDouble() ?? 1.0,
+      folderSources: Set<String>.unmodifiable(
+        (m['folder_sources'] as List? ?? const []).map((value) => '$value'),
+      ),
     );
   }
 
@@ -350,6 +355,7 @@ class Settings {
     bool? showNetwork,
     double? overscanSafeAreaFraction,
     double? uiScale,
+    Set<String>? folderSources,
   }) {
     return Settings(
       iconSize: iconSize ?? this.iconSize,
@@ -371,6 +377,7 @@ class Settings {
       overscanSafeAreaFraction:
           overscanSafeAreaFraction ?? this.overscanSafeAreaFraction,
       uiScale: uiScale ?? this.uiScale,
+      folderSources: folderSources ?? this.folderSources,
     );
   }
 
@@ -394,6 +401,7 @@ class Settings {
       'show_network': showNetwork,
       'overscan_safe_area_fraction': overscanSafeAreaFraction,
       'ui_scale': uiScale,
+      'folder_sources': folderSources.toList(growable: false),
     };
   }
 
@@ -424,7 +432,8 @@ class Settings {
           showClock == other.showClock &&
           showNetwork == other.showNetwork &&
           overscanSafeAreaFraction == other.overscanSafeAreaFraction &&
-          uiScale == other.uiScale;
+          uiScale == other.uiScale &&
+          setEquals(folderSources, other.folderSources);
 
   @override
   int get hashCode => Object.hashAll([
@@ -446,6 +455,7 @@ class Settings {
         showNetwork,
         overscanSafeAreaFraction,
         uiScale,
+        Object.hashAllUnordered(folderSources),
       ]);
 }
 

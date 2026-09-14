@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -102,7 +103,7 @@ class _SettingsHeader extends StatelessWidget {
                 size: theme.settings.headerIconSize * unit),
           ),
           SizedBox(width: theme.settings.headerGap * unit),
-          Text('System Settings',
+          Text(tr('System Settings'),
               style: TextStyle(
                   color: theme.onSurface,
                   fontSize: theme.settings.headerTitleSize * unit,
@@ -290,6 +291,10 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
             }
             final rowIndex = index - 1;
             final def = cat.rows[rowIndex];
+            if (def.isSectionHeading) {
+              return _SectionHeading(
+                  label: def.label, theme: widget.theme, unit: widget.unit);
+            }
             return _SettingRowTile(
               def: def,
               isSelected:
@@ -326,7 +331,7 @@ class _CategoryHeading extends StatelessWidget {
           Icon(cat.icon,
               color: theme.accent, size: theme.settings.headingIconSize * unit),
           SizedBox(width: theme.settings.headingGap * unit),
-          Text(cat.title,
+          Text(tr(cat.title),
               style: TextStyle(
                   color: theme.onSurface,
                   fontSize: theme.settings.headingSize * unit,
@@ -335,6 +340,33 @@ class _CategoryHeading extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(
+      {required this.label, required this.theme, required this.unit});
+  final String label;
+  final LauncherTheme theme;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          theme.settings.rowHorizontalPadding * unit,
+          theme.settings.rowBottomMargin * 2 * unit,
+          theme.settings.rowHorizontalPadding * unit,
+          theme.settings.rowBottomMargin * unit,
+        ),
+        child: Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            color: theme.muted,
+            fontSize: theme.settings.rowValueSize * unit,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 1.2 * unit,
+          ),
+        ),
+      );
 }
 
 class _SettingRowTile extends StatelessWidget {
@@ -381,7 +413,7 @@ class _SettingRowTile extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-              child: Text(def.label,
+              child: Text(tr(def.label),
                   style: TextStyle(
                       color: theme.onSurface,
                       fontSize: theme.settings.rowLabelSize * unit,
@@ -437,20 +469,20 @@ class _LearningOverlay extends StatelessWidget {
                 color: theme.accent,
                 size: theme.settings.learningIconSize * unit),
             SizedBox(height: theme.settings.learningTitleGap * unit),
-            Text('Press a button or combo',
+            Text(tr('Press a button or combo'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     color: theme.onSurface,
                     fontSize: theme.settings.learningTitleSize * unit,
                     fontWeight: FontWeight.w500)),
             SizedBox(height: theme.settings.learningBodyGap * unit),
-            Text('The next gesture will become your Guide button.',
+            Text(tr('The next gesture will become your Guide button.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     color: theme.muted,
                     fontSize: theme.settings.learningBodySize * unit)),
             SizedBox(height: theme.settings.learningHintGap * unit),
-            _Hint(button: 'B', label: 'Cancel', theme: theme, unit: unit),
+            _Hint(button: 'B', label: tr('Cancel'), theme: theme, unit: unit),
           ]),
         ),
       ),
@@ -485,7 +517,7 @@ class _PairingOverlay extends StatelessWidget {
                   color: theme.accent,
                   size: theme.settings.learningIconSize * unit),
               SizedBox(height: theme.settings.learningTitleGap * unit),
-              Text('Enter this PIN in Sunshine',
+              Text(tr('Enter this PIN in Sunshine'),
                   style: TextStyle(
                       color: theme.onSurface,
                       fontSize: theme.settings.learningTitleSize * unit)),
@@ -497,7 +529,7 @@ class _PairingOverlay extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       letterSpacing: 12)),
               SizedBox(height: theme.settings.learningBodyGap * unit),
-              Text('Waiting for the host…',
+              Text(tr('Waiting for the host…'),
                   style: TextStyle(
                       color: theme.muted,
                       fontSize: theme.settings.learningBodySize * unit)),

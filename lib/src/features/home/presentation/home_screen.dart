@@ -27,6 +27,7 @@ class HomeScreen extends StatelessWidget {
     required this.assetsRoot,
     this.online = true,
     this.wired = false,
+    this.selectedFolder,
   });
 
   final Settings settings;
@@ -38,6 +39,7 @@ class HomeScreen extends StatelessWidget {
   final String assetsRoot;
   final bool online;
   final bool wired;
+  final CatalogFolder? selectedFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +72,8 @@ class HomeScreen extends StatelessWidget {
                         wired: wired,
                       ),
                       if (section != null) _sectionLabel(section!, metrics),
+                      if (selectedFolder != null)
+                        _selectedFolderHeading(selectedFolder!, metrics),
                       Expanded(
                         child: tileRowBuilder(metrics),
                       ),
@@ -97,6 +101,45 @@ class HomeScreen extends StatelessWidget {
           letterSpacing: 2,
           fontWeight: FontWeight.w600,
         ),
+      ),
+    );
+  }
+
+  Widget _selectedFolderHeading(CatalogFolder folder, ResponsiveMetrics m) {
+    return Padding(
+      padding: EdgeInsets.only(top: m.safeInset * .35),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.accent.withValues(alpha: .13),
+              borderRadius: BorderRadius.circular(m.tileRadius * .45),
+              border: Border.all(color: theme.accent.withValues(alpha: .45)),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(m.statusFontSize * .42),
+              child: Icon(Icons.folder,
+                  color: theme.accent, size: m.titleFontSize * 1.35),
+            ),
+          ),
+          SizedBox(width: m.statusFontSize * .7),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(folder.title,
+                  style: TextStyle(
+                    color: theme.onSurface,
+                    fontSize: m.titleFontSize * 1.2,
+                    fontWeight: FontWeight.w800,
+                  )),
+              Text(
+                  '${folder.children.length} application${folder.children.length > 1 ? 's' : ''}',
+                  style: TextStyle(
+                      color: theme.muted, fontSize: m.subtitleFontSize)),
+            ],
+          ),
+        ],
       ),
     );
   }

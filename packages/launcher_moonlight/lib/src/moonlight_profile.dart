@@ -1,5 +1,13 @@
 enum MoonlightCodec { auto, h264, h265, av1 }
 
+enum MoonlightRemote { auto, yes, no }
+
+enum MoonlightSurround { off, fiveOne, sevenOne }
+
+enum MoonlightPlatform { auto, pi, imx, aml, rk, x11, x11Vdpau, sdl, fake }
+
+enum MoonlightLogLevel { normal, verbose, debug }
+
 class MoonlightProfile {
   const MoonlightProfile({
     required this.id,
@@ -10,6 +18,18 @@ class MoonlightProfile {
     required this.bitrateKbps,
     this.codec = MoonlightCodec.auto,
     this.hdr = false,
+    this.rotation = 0,
+    this.remote = MoonlightRemote.auto,
+    this.localAudio = false,
+    this.surround = MoonlightSurround.off,
+    this.allowGameSettings = true,
+    this.allowUnsupported = true,
+    this.quitAppAfter = true,
+    this.viewOnly = false,
+    this.mouseEmulation = true,
+    this.windowed = false,
+    this.platform = MoonlightPlatform.auto,
+    this.logLevel = MoonlightLogLevel.normal,
   });
 
   final String id;
@@ -20,6 +40,57 @@ class MoonlightProfile {
   final int bitrateKbps;
   final MoonlightCodec codec;
   final bool hdr;
+  final int rotation;
+  final MoonlightRemote remote;
+  final bool localAudio;
+  final MoonlightSurround surround;
+  final bool allowGameSettings;
+  final bool allowUnsupported;
+  final bool quitAppAfter;
+  final bool viewOnly;
+  final bool mouseEmulation;
+  final bool windowed;
+  final MoonlightPlatform platform;
+  final MoonlightLogLevel logLevel;
+
+  MoonlightProfile copyWith({
+    MoonlightCodec? codec,
+    bool? hdr,
+    int? rotation,
+    MoonlightRemote? remote,
+    bool? localAudio,
+    MoonlightSurround? surround,
+    bool? allowGameSettings,
+    bool? allowUnsupported,
+    bool? quitAppAfter,
+    bool? viewOnly,
+    bool? mouseEmulation,
+    bool? windowed,
+    MoonlightPlatform? platform,
+    MoonlightLogLevel? logLevel,
+  }) =>
+      MoonlightProfile(
+        id: id,
+        label: label,
+        width: width,
+        height: height,
+        fps: fps,
+        bitrateKbps: bitrateKbps,
+        codec: codec ?? this.codec,
+        hdr: hdr ?? this.hdr,
+        rotation: rotation ?? this.rotation,
+        remote: remote ?? this.remote,
+        localAudio: localAudio ?? this.localAudio,
+        surround: surround ?? this.surround,
+        allowGameSettings: allowGameSettings ?? this.allowGameSettings,
+        allowUnsupported: allowUnsupported ?? this.allowUnsupported,
+        quitAppAfter: quitAppAfter ?? this.quitAppAfter,
+        viewOnly: viewOnly ?? this.viewOnly,
+        mouseEmulation: mouseEmulation ?? this.mouseEmulation,
+        windowed: windowed ?? this.windowed,
+        platform: platform ?? this.platform,
+        logLevel: logLevel ?? this.logLevel,
+      );
 
   static const presets = [
     MoonlightProfile(
