@@ -448,11 +448,7 @@ class _LearningOverlay extends StatelessWidget {
                     color: theme.muted,
                     fontSize: theme.settings.learningBodySize * unit)),
             SizedBox(height: theme.settings.learningHintGap * unit),
-            Text('B   Cancel',
-                style: TextStyle(
-                    color: theme.onSurface,
-                    fontSize: theme.settings.learningHintSize * unit,
-                    fontWeight: FontWeight.w600)),
+            _Hint(button: 'B', label: 'Cancel', theme: theme, unit: unit),
           ]),
         ),
       ),
@@ -495,6 +491,35 @@ class _SettingsHintBar extends StatelessWidget {
   }
 }
 
+class _ControllerButtonGlyph extends StatelessWidget {
+  const _ControllerButtonGlyph(
+      {required this.label, required this.theme, required this.unit});
+  final String label;
+  final LauncherTheme theme;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: theme.settings.hintButtonSize * unit,
+        height: theme.settings.hintButtonSize * unit,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: theme.onSurface,
+            width: theme.settings.hintButtonBorderWidth * unit,
+          ),
+        ),
+        child: Text(label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: theme.onSurface,
+                fontSize: theme.settings.hintButtonTextSize * unit,
+                fontWeight: FontWeight.w700,
+                height: 1)),
+      );
+}
+
 class _Hint extends StatelessWidget {
   const _Hint(
       {required this.button,
@@ -509,17 +534,7 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(children: [
-      Container(
-          width: theme.settings.hintButtonSize * unit,
-          height: theme.settings.hintButtonSize * unit,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-              color: theme.settings.hintButton, shape: BoxShape.circle),
-          child: Text(button,
-              style: TextStyle(
-                  color: theme.settings.hintButtonForeground,
-                  fontSize: theme.settings.hintButtonTextSize * unit,
-                  fontWeight: FontWeight.w800))),
+      _ControllerButtonGlyph(label: button, theme: theme, unit: unit),
       SizedBox(width: theme.settings.hintGap * unit),
       Text(label,
           style: TextStyle(

@@ -71,8 +71,6 @@ class SettingsThemeTokens {
   final Color tileBorder = const Color(0xFF393C42);
   final Color accentForeground = const Color(0xFF111318);
   final Color learningScrim = const Color(0xD9000000);
-  final Color hintButton = const Color(0xFFE7E7E8);
-  final Color hintButtonForeground = const Color(0xFF17191D);
 
   // Responsive frame.
   final double referenceHeight = 1080;
@@ -121,6 +119,7 @@ class SettingsThemeTokens {
   final double footerHorizontalPadding = 42;
   final double footerHintGap = 30;
   final double hintButtonSize = 27;
+  final double hintButtonBorderWidth = 1.5;
   final double hintGap = 9;
   final double cornerRadius = 3;
   final double learningCornerRadius = 4;
