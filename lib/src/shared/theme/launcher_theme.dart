@@ -34,6 +34,9 @@ class LauncherTheme {
   final Color selectionRing = const Color(0xFFFFFFFF);
   final Color overlayScrim = const Color(0xD9101216);
 
+  final OverlayThemeTokens overlay = const OverlayThemeTokens();
+  final DockThemeTokens dock = const DockThemeTokens();
+
   /// Design tokens used by the settings screen.
   final SettingsThemeTokens settings = const SettingsThemeTokens();
 
@@ -49,6 +52,42 @@ class LauncherTheme {
 
   @override
   int get hashCode => accent.hashCode;
+}
+
+@immutable
+class OverlayThemeTokens {
+  const OverlayThemeTokens();
+
+  final double referenceHeight = 1080;
+  final double titleSize = 34;
+  final double subtitleSize = 20;
+  final double itemTextSize = 22;
+  final double itemIconSize = 26;
+  final double itemWidth = 320;
+  final double itemRadius = 16;
+  final double itemHorizontalPadding = 20;
+  final double itemVerticalPadding = 16;
+  final double itemSpacing = 8;
+  final double titleGap = 8;
+  final double menuGap = 36;
+  final Color idleFill = const Color(0x0AFFFFFF);
+  final Color accentForeground = const Color(0xFF14161A);
+  final Duration animation = const Duration(milliseconds: 140);
+
+  double scaleFor(double height) => (height / referenceHeight).clamp(.7, 1.6);
+}
+
+@immutable
+class DockThemeTokens {
+  const DockThemeTokens();
+
+  final Color accentForeground = const Color(0xFF14161A);
+  final double horizontalSpacingFraction = .2;
+  final double iconFraction = .5;
+  final double idleOpacity = .12;
+  final double idleBorderOpacity = .55;
+  final double selectedScale = 1.18;
+  final Duration animation = const Duration(milliseconds: 160);
 }
 
 /// Visual vocabulary of the settings screen, expressed at the 1080p reference

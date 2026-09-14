@@ -128,7 +128,10 @@ class FocusState {
           tileIndex == other.tileIndex &&
           dockIndex == other.dockIndex &&
           identical(sections, other.sections) &&
-          identical(dock, other.dock);
+          identical(dock, other.dock) &&
+          _listEquals(folderPath, other.folderPath) &&
+          _mapEquals(
+              rememberedSelectionByPath, other.rememberedSelectionByPath);
 
   @override
   int get hashCode => Object.hash(
@@ -138,5 +141,28 @@ class FocusState {
         dockIndex,
         identityHashCode(sections),
         identityHashCode(dock),
+        Object.hashAll(folderPath),
+        _mapHash(rememberedSelectionByPath),
       );
+}
+
+bool _listEquals<T>(List<T> a, List<T> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+int _mapHash<K, V>(Map<K, V> map) => map.entries
+    .fold(0, (hash, entry) => hash ^ Object.hash(entry.key, entry.value));
+
+bool _mapEquals<K, V>(Map<K, V> a, Map<K, V> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (final entry in a.entries) {
+    if (!b.containsKey(entry.key) || b[entry.key] != entry.value) return false;
+  }
+  return true;
 }

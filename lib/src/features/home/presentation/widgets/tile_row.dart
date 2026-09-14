@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
@@ -25,6 +26,7 @@ class TileRow extends StatelessWidget {
     required this.theme,
     required this.focused,
     required this.assetsRoot,
+    required this.strings,
   });
 
   final List<CatalogNode> entries;
@@ -33,6 +35,7 @@ class TileRow extends StatelessWidget {
   final LauncherTheme theme;
   final bool focused;
   final String assetsRoot;
+  final AppStrings strings;
 
   static const double _selectedScale = 1.0;
   static const double _adjacentScale = 0.9;
@@ -60,7 +63,7 @@ class TileRow extends StatelessWidget {
         height: m.centerHeight,
         child: Center(
           child: Text(
-            'No apps configured',
+            strings.text('No apps configured'),
             style: TextStyle(color: theme.muted, fontSize: m.titleFontSize),
           ),
         ),

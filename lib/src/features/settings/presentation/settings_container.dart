@@ -20,6 +20,7 @@ class SettingsContainer extends ConsumerWidget {
         view: ref.watch(settingsViewProvider),
         settings: ref.watch(settingsProvider),
         theme: theme,
+        strings: ref.watch(stringsProvider),
       ),
     );
   }

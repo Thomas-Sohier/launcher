@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
@@ -25,6 +26,7 @@ class HomeScreen extends StatelessWidget {
     required this.dockBuilder,
     required this.indicatorBuilder,
     required this.assetsRoot,
+    required this.strings,
     this.online = true,
     this.wired = false,
     this.selectedFolder,
@@ -37,6 +39,7 @@ class HomeScreen extends StatelessWidget {
   final Widget Function(ResponsiveMetrics) dockBuilder;
   final Widget Function(ResponsiveMetrics) indicatorBuilder;
   final String assetsRoot;
+  final AppStrings strings;
   final bool online;
   final bool wired;
   final CatalogFolder? selectedFolder;
@@ -133,8 +136,7 @@ class HomeScreen extends StatelessWidget {
                     fontSize: m.titleFontSize * 1.2,
                     fontWeight: FontWeight.w800,
                   )),
-              Text(
-                  '${folder.children.length} application${folder.children.length > 1 ? 's' : ''}',
+              Text(strings.applicationCount(folder.children.length),
                   style: TextStyle(
                       color: theme.muted, fontSize: m.subtitleFontSize)),
             ],

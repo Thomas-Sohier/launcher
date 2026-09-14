@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
 import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 /// Configuration par défaut injectée à la première exécution si aucun fichier n'existe.
@@ -157,6 +158,12 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   ];
   final nodes = CatalogOrganizer(folderSources).organize(applications);
   return [CatalogNodeSection(name: 'Accueil', entries: nodes)];
+});
+
+/// Localisation réactive, sans état global mutable.
+final stringsProvider = Provider<AppStrings>((ref) {
+  final language = ref.watch(settingsProvider.select((s) => s.language));
+  return AppStrings(language);
 });
 
 /// 🎯 Thème visuel : Ne recrée le LauncherTheme que si la couleur d'accent change.

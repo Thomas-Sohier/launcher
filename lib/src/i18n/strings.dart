@@ -1,21 +1,29 @@
 import 'dart:io';
 
-/// Lightweight system-locale translation used by the kiosk UI.
-/// French and English are supported; every other locale falls back to English.
-String _configuredLanguage = 'auto';
+/// Immutable, side-effect-free translations for the kiosk UI.
+///
+/// Keeping the selected language in this value makes localisation reactive when
+/// it is exposed through Riverpod, instead of relying on mutable global state.
+class AppStrings {
+  const AppStrings(this.language);
 
-void configureLanguage(String language) {
-  _configuredLanguage =
-      const {'auto', 'fr', 'en'}.contains(language) ? language : 'auto';
+  final String language;
+
+  bool get isFrench =>
+      language == 'fr' ||
+      (language == 'auto' &&
+          Platform.localeName.toLowerCase().startsWith('fr'));
+
+  String text(String english) => isFrench ? (_fr[english] ?? english) : english;
+
+  String applicationCount(int count) => isFrench
+      ? '$count application${count > 1 ? 's' : ''}'
+      : '$count application${count == 1 ? '' : 's'}';
+
+  String connectedControllers(int count) => isFrench
+      ? '$count manette${count == 1 ? '' : 's'} connectée${count == 1 ? '' : 's'}'
+      : '$count controller${count == 1 ? '' : 's'} connected';
 }
-
-String get configuredLanguage => _configuredLanguage;
-bool get isFrench =>
-    _configuredLanguage == 'fr' ||
-    (_configuredLanguage == 'auto' &&
-        Platform.localeName.toLowerCase().startsWith('fr'));
-
-String tr(String english) => isFrench ? (_fr[english] ?? english) : english;
 
 const _fr = <String, String>{
   'System Settings': 'Paramètres système',
@@ -30,6 +38,7 @@ const _fr = <String, String>{
   'Accent colour': 'Couleur d’accentuation',
   'Tile shape': 'Forme des tuiles',
   'Home screen': 'Écran d’accueil',
+  'Home': 'Accueil',
   'Folder organisation': 'Organisation en dossiers',
   'Discover Sunshine host': 'Rechercher un hôte Sunshine',
   'Scan network': 'Analyser le réseau',
@@ -70,6 +79,15 @@ const _fr = <String, String>{
   'Red': 'Rouge',
   'Codec': 'Codec',
   'HDR': 'HDR',
+  'Paused': 'En pause',
+  'Resume': 'Reprendre',
+  'Quit': 'Quitter',
+  'Settings': 'Paramètres',
+  'No apps configured': 'Aucune application configurée',
+  'Change': 'Modifier',
+  'Select': 'Sélectionner',
+  'Back': 'Retour',
+  'Close': 'Fermer',
   'Press a button or combo': 'Appuyez sur un bouton ou une combinaison',
   'The next gesture will become your Guide button.':
       'Le prochain geste deviendra votre bouton Guide.',

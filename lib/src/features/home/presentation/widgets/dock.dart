@@ -55,7 +55,7 @@ class Dock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Écoute les métriques (ne rebuild QUE si la résolution de l'écran change)
     final buttonSize = metrics.dockButtonSize;
-    final horizontalPadding = buttonSize * 0.2;
+    final horizontalPadding = buttonSize * theme.dock.horizontalSpacingFraction;
 
     return SizedBox(
       height: metrics.dockHeight,
@@ -71,6 +71,7 @@ class Dock extends ConsumerWidget {
                   icon: _dockIcons[actions[i]] ?? Icons.circle_outlined,
                   color: _dockColors[actions[i]] ?? theme.accent,
                   size: buttonSize,
+                  theme: theme,
                 ),
               ),
           ],
@@ -88,14 +89,16 @@ class _DockButton extends ConsumerWidget {
     required this.icon,
     required this.color,
     required this.size,
+    required this.theme,
   });
 
   final int index;
   final IconData icon;
   final Color color;
   final double size;
+  final LauncherTheme theme;
 
-  static const _duration = Duration(milliseconds: 160);
+  Duration get _duration => theme.dock.animation;
   static const _curve = Curves.easeOutCubic;
 
   @override
@@ -109,7 +112,7 @@ class _DockButton extends ConsumerWidget {
 
     return RepaintBoundary(
       child: AnimatedScale(
-        scale: isHighlighted ? 1.18 : 1.0,
+        scale: isHighlighted ? theme.dock.selectedScale : 1.0,
         duration: _duration,
         curve: _curve,
         child: AnimatedContainer(
@@ -119,9 +122,13 @@ class _DockButton extends ConsumerWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isHighlighted ? color : color.withValues(alpha: 0.12),
+            color: isHighlighted
+                ? color
+                : color.withValues(alpha: theme.dock.idleOpacity),
             border: Border.all(
-              color: isHighlighted ? color : color.withValues(alpha: 0.55),
+              color: isHighlighted
+                  ? color
+                  : color.withValues(alpha: theme.dock.idleBorderOpacity),
               width: 1.5,
             ),
             boxShadow: isHighlighted
@@ -136,8 +143,8 @@ class _DockButton extends ConsumerWidget {
           ),
           child: Icon(
             icon,
-            size: size * 0.5,
-            color: isHighlighted ? const Color(0xFF14161A) : color,
+            size: size * theme.dock.iconFraction,
+            color: isHighlighted ? theme.dock.accentForeground : color,
           ),
         ),
       ),

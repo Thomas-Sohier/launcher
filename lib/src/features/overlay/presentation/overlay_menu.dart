@@ -1,23 +1,19 @@
-// Layer 5 — in-game pause overlay (§5.5, §6.8).
-//
-// Shown over a dimmed background when a `pausable` app is paused via Guide.
-// Options: Resume / Quit / Settings. Controller-navigable.
+// Layer 5 — responsive, localised in-game pause overlay.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 class OverlayMenu extends ConsumerWidget {
-  const OverlayMenu({
-    super.key,
-    required this.appTitle,
-  });
+  const OverlayMenu({super.key, required this.appTitle});
 
   final String appTitle;
 
-  static const List<OverlayChoice> order = [
+  static const order = <OverlayChoice>[
     OverlayChoice.resume,
     OverlayChoice.quit,
     OverlayChoice.settings,
@@ -25,34 +21,30 @@ class OverlayMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Ne lit que les couleurs nécessaires à la structure globale
-    final scrimColor =
-        ref.watch(launcherThemeProvider.select((t) => t.overlayScrim));
-    final onSurface =
-        ref.watch(launcherThemeProvider.select((t) => t.onSurface));
-    final muted = ref.watch(launcherThemeProvider.select((t) => t.muted));
+    final theme = ref.watch(launcherThemeProvider);
+    final strings = ref.watch(stringsProvider);
+    final tokens = theme.overlay;
+    final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
 
-    return Container(
-      color: scrimColor,
+    return ColoredBox(
+      color: theme.overlayScrim,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              appTitle,
-              style: TextStyle(
-                color: onSurface,
-                fontSize: 34,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Paused',
-              style: TextStyle(color: muted, fontSize: 20),
-            ),
-            const SizedBox(height: 36),
-            for (final choice in order) _OverlayItem(choice: choice),
+            Text(appTitle,
+                style: TextStyle(
+                    color: theme.onSurface,
+                    fontSize: tokens.titleSize * scale,
+                    fontWeight: FontWeight.w700)),
+            SizedBox(height: tokens.titleGap * scale),
+            Text(strings.text('Paused'),
+                style: TextStyle(
+                    color: theme.muted, fontSize: tokens.subtitleSize * scale)),
+            SizedBox(height: tokens.menuGap * scale),
+            for (final choice in order)
+              _OverlayItem(
+                  choice: choice, theme: theme, strings: strings, scale: scale),
           ],
         ),
       ),
@@ -60,23 +52,25 @@ class OverlayMenu extends ConsumerWidget {
   }
 }
 
-/// Bouton d'action individuel du menu pause.
-/// Se reconstruit UNIQUEMENT s'il gagne ou perd la sélection gamepad.
 class _OverlayItem extends ConsumerWidget {
-  const _OverlayItem({required this.choice});
+  const _OverlayItem({
+    required this.choice,
+    required this.theme,
+    required this.strings,
+    required this.scale,
+  });
 
   final OverlayChoice choice;
+  final LauncherTheme theme;
+  final AppStrings strings;
+  final double scale;
 
-  static const _duration = Duration(milliseconds: 140);
-  static const _curve = Curves.easeOutCubic;
-
-  static const Map<OverlayChoice, String> _labels = {
+  static const _labels = <OverlayChoice, String>{
     OverlayChoice.resume: 'Resume',
     OverlayChoice.quit: 'Quit',
     OverlayChoice.settings: 'Settings',
   };
-
-  static const Map<OverlayChoice, IconData> _icons = {
+  static const _icons = <OverlayChoice, IconData>{
     OverlayChoice.resume: Icons.play_arrow,
     OverlayChoice.quit: Icons.stop,
     OverlayChoice.settings: Icons.settings,
@@ -84,54 +78,44 @@ class _OverlayItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 🎯 Sélecteur granulaire : ne compare qu'un booléen.
-    final highlight = ref.watch(
-      overlayProvider.select((currentChoice) => currentChoice == choice),
-    );
-
-    final accent = ref.watch(launcherThemeProvider.select((t) => t.accent));
-    final onSurface =
-        ref.watch(launcherThemeProvider.select((t) => t.onSurface));
+    final highlighted =
+        ref.watch(overlayProvider.select((current) => current == choice));
+    final tokens = theme.overlay;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.symmetric(vertical: tokens.itemSpacing * scale),
       child: RepaintBoundary(
         child: AnimatedContainer(
-          duration: _duration,
-          curve: _curve,
-          width: 320,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          duration: tokens.animation,
+          curve: Curves.easeOutCubic,
+          width: tokens.itemWidth * scale,
+          padding: EdgeInsets.symmetric(
+              horizontal: tokens.itemHorizontalPadding * scale,
+              vertical: tokens.itemVerticalPadding * scale),
           decoration: BoxDecoration(
-            color: highlight ? accent : Colors.white.withValues(alpha: 0.04),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: highlight
+            color: highlighted ? theme.accent : tokens.idleFill,
+            borderRadius: BorderRadius.circular(tokens.itemRadius * scale),
+            boxShadow: highlighted
                 ? [
                     BoxShadow(
-                      color: accent.withValues(alpha: 0.4),
-                      blurRadius: 20,
-                      spreadRadius: 1,
-                    )
+                        color: theme.accent.withValues(alpha: .4),
+                        blurRadius: 20 * scale,
+                        spreadRadius: scale)
                   ]
                 : const [],
           ),
-          child: Row(
-            children: [
-              Icon(
-                _icons[choice],
-                color: highlight ? const Color(0xFF14161A) : onSurface,
-                size: 26,
-              ),
-              const SizedBox(width: 16),
-              Text(
-                _labels[choice]!,
+          child: Row(children: [
+            Icon(_icons[choice],
+                color: highlighted ? tokens.accentForeground : theme.onSurface,
+                size: tokens.itemIconSize * scale),
+            SizedBox(width: tokens.itemHorizontalPadding * scale * .8),
+            Text(strings.text(_labels[choice]!),
                 style: TextStyle(
-                  color: highlight ? const Color(0xFF14161A) : onSurface,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
+                    color:
+                        highlighted ? tokens.accentForeground : theme.onSurface,
+                    fontSize: tokens.itemTextSize * scale,
+                    fontWeight: FontWeight.w600)),
+          ]),
         ),
       ),
     );

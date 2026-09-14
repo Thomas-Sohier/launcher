@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
@@ -32,18 +31,10 @@ class _HomeContent extends ConsumerWidget {
     return HomeScreen(
       settings: ref.watch(settingsProvider),
       theme: theme,
-      selectedFolder: ref.watch(focusProvider.select((s) =>
-          s.selectedNode is CatalogFolder
-              ? s.selectedNode as CatalogFolder
-              : s.currentFolder)),
-      section: ref.watch(focusProvider.select((s) {
-        final section = s.currentSection;
-        final folder = s.currentFolder;
-        if (folder == null) return section;
-        return CatalogNodeSection(
-            name: 'Accueil  ›  ${folder.title}', entries: s.currentEntries);
-      })),
+      selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
+      section: ref.watch(focusProvider.select((s) => s.currentSection)),
       assetsRoot: ref.watch(assetsRootProvider),
+      strings: ref.watch(stringsProvider),
       tileRowBuilder: (metrics) => _FocusedTileRow(metrics: metrics),
       indicatorBuilder: (metrics) =>
           PageIndicator(indicatorHeight: metrics.indicatorHeight),
@@ -64,5 +55,6 @@ class _FocusedTileRow extends ConsumerWidget {
         metrics: metrics,
         theme: ref.watch(themeProvider),
         assetsRoot: ref.watch(assetsRootProvider),
+        strings: ref.watch(stringsProvider),
       );
 }

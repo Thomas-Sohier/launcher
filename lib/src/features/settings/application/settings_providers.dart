@@ -12,7 +12,6 @@ import 'package:launcher_input/launcher_input.dart';
 
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 
@@ -106,9 +105,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 /// Valeurs dynamiques pour l'écran de réglages.
 /// Filtré par .select() : ignore les modifications des autres réglages.
 final settingsViewProvider = Provider<SettingsView>((ref) {
-  final settingsLanguage =
-      ref.watch(settingsProvider.select((s) => s.language));
-  configureLanguage(settingsLanguage);
+  final strings = ref.watch(stringsProvider);
   final rawGuide = ref.watch(settingsProvider.select((s) => s.guideBinding));
   final gamepadCount = ref.watch(gamepadCountProvider);
 
@@ -126,9 +123,12 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
   return SettingsView(
     guideBinding: guideBinding,
     gamepadCount: gamepadCount,
-    moonlightHost: moonlight?.selectedHost?.name ?? tr('Not configured'),
-    moonlightProfile: moonlight?.selectedProfile.label ?? tr('Loading…'),
-    moonlightApplication: moonlight?.selectedApplication ?? tr('Loading…'),
+    moonlightHost:
+        moonlight?.selectedHost?.name ?? strings.text('Not configured'),
+    moonlightProfile:
+        moonlight?.selectedProfile.label ?? strings.text('Loading…'),
+    moonlightApplication:
+        moonlight?.selectedApplication ?? strings.text('Loading…'),
     streamProfile: moonlight?.selectedProfile,
   );
 });
