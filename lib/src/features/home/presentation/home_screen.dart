@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
@@ -30,7 +31,7 @@ class HomeScreen extends StatelessWidget {
 
   final Settings settings;
   final LauncherTheme theme;
-  final MenuSection? section;
+  final CatalogSection? section;
   final Widget Function(ResponsiveMetrics) tileRowBuilder;
   final Widget Function(ResponsiveMetrics) dockBuilder;
   final Widget Function(ResponsiveMetrics) indicatorBuilder;
@@ -85,7 +86,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _sectionLabel(MenuSection section, ResponsiveMetrics m) {
+  Widget _sectionLabel(CatalogSection section, ResponsiveMetrics m) {
     return Padding(
       padding: EdgeInsets.only(top: m.safeInset * 0.2),
       child: Text(

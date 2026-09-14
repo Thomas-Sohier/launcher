@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -116,15 +117,44 @@ final settingsProvider = Provider<Settings>((ref) {
 
 /// 🎯 Slice Jeux/Apps : Ne notifie QUE si la liste des sections change.
 /// Remapper une touche ou modifier la couleur d'accent n'invalidera JAMAIS la grille de jeux.
-final sectionsProvider = Provider<List<MenuSection>>((ref) {
-  final local = ref.watch(configProvider.select(
+final sectionsProvider = Provider<List<CatalogSection>>((ref) {
+  final configured = ref.watch(configProvider.select(
     (config) => config.value?.sections ?? const <MenuSection>[],
   ));
+  final local = configured
+      .map((section) => CatalogApplicationSection(
+            name: section.name,
+            entries: section.entries
+                .map(_LocalCatalogApplication.new)
+                .toList(growable: false),
+          ))
+      .toList(growable: false);
   final remote =
-      ref.watch(moonlightCatalogProvider).value ?? const <MenuEntry>[];
+      ref.watch(moonlightCatalogProvider).value ?? const <CatalogApplication>[];
   if (remote.isEmpty) return local;
-  return [...local, MenuSection(name: 'Moonlight', entries: remote)];
+  return [
+    ...local,
+    CatalogApplicationSection(name: 'Moonlight', entries: remote),
+  ];
 });
+
+class _LocalCatalogApplication implements CatalogApplication {
+  const _LocalCatalogApplication(this.entry);
+  final MenuEntry entry;
+
+  @override
+  String get id => 'local:${entry.id}';
+  @override
+  String get title => entry.title;
+  @override
+  String? get subtitle => entry.subtitle;
+  @override
+  String? get badge => entry.badge;
+  @override
+  Uri? get artwork => entry.artwork;
+  @override
+  ApplicationLaunchSpec get launchSpec => entry.launchSpec;
+}
 
 /// 🎯 Thème visuel : Ne recrée le LauncherTheme que si la couleur d'accent change.
 final launcherThemeProvider = Provider<LauncherTheme>((ref) {

@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -58,7 +59,7 @@ class AppController {
 
   // --- Launch (§6.5) -------------------------------------------------------
 
-  Future<void> launch(MenuEntry entry) async {
+  Future<void> launch(CatalogApplication entry) async {
     if (_active != null) {
       _errorCtrl.add('An application is already active; ignoring launch.');
       return;
@@ -107,7 +108,7 @@ class AppController {
     // Batch IPC atomique : Déplacement + Plein écran + Bascule Workspace + Focus
     final commands = <String>[
       '[con_id=$con] move to workspace number ${inst.workspace}',
-      if (entry.fullscreen) '[con_id=$con] fullscreen enable',
+      if (entry.launchSpec.fullscreen) '[con_id=$con] fullscreen enable',
       'workspace number ${inst.workspace}',
       '[con_id=$con] focus',
     ];
@@ -179,7 +180,7 @@ class AppController {
     final inst = _active;
     if (inst == null || inst.state.isTransitioning) return;
 
-    switch (inst.entry.guideAction) {
+    switch (inst.entry.launchSpec.guideAction) {
       case GuideAction.pauseMenu:
         if (inst.isPausable && inst.state == LifecycleState.running) {
           await pause();
@@ -254,12 +255,14 @@ class AppController {
   void _watchExit(AppInstance inst) {
     inst.process.exitCode.then((_) async {
       final deadline = DateTime.now().add(const Duration(seconds: 5));
-      while (_launcher.groupAlive(inst.pgid) && DateTime.now().isBefore(deadline)) {
+      while (_launcher.groupAlive(inst.pgid) &&
+          DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
 
       if (_active != inst) return;
-      if (inst.state != LifecycleState.running && inst.state != LifecycleState.paused) {
+      if (inst.state != LifecycleState.running &&
+          inst.state != LifecycleState.paused) {
         return;
       }
 

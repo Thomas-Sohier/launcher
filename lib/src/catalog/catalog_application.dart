@@ -26,6 +26,20 @@ class ApplicationLaunchSpec {
   final GuideAction guideAction;
 }
 
+abstract interface class CatalogSection {
+  String get name;
+  List<CatalogApplication> get entries;
+}
+
+@immutable
+class CatalogApplicationSection implements CatalogSection {
+  const CatalogApplicationSection({required this.name, required this.entries});
+  @override
+  final String name;
+  @override
+  final List<CatalogApplication> entries;
+}
+
 abstract interface class CatalogApplication {
   String get id;
   String get title;

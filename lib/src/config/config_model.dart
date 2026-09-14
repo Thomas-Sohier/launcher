@@ -216,10 +216,12 @@ class MenuEntry implements CatalogApplication {
 
 /// A named row/section of entries (§5.1 tile row; dock sections group them).
 @immutable
-class MenuSection {
+class MenuSection implements CatalogSection {
   const MenuSection({required this.name, required this.entries});
 
+  @override
   final String name;
+  @override
   final List<MenuEntry> entries;
 
   factory MenuSection.fromMap(Map<String, dynamic> m) {

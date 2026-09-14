@@ -6,7 +6,7 @@
 // input intents to new snapshots. Kept free of Flutter/Riverpod so it stays a
 // plain, trivially testable value type.
 
-import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 
 import 'dock_action.dart';
 import 'focus_region.dart';
@@ -25,7 +25,7 @@ class FocusState {
     this.dockIndex = 0,
   });
 
-  final List<MenuSection> sections;
+  final List<CatalogSection> sections;
   final List<DockAction> dock;
   final FocusRegion region;
   final int sectionIndex;
@@ -47,11 +47,11 @@ class FocusState {
 
   // --- Getters sécurisés ---------------------------------------------------
 
-  MenuSection? get currentSection => sections.isEmpty
+  CatalogSection? get currentSection => sections.isEmpty
       ? null
       : sections[sectionIndex.clamp(0, sections.length - 1)];
 
-  MenuEntry? get selectedEntry {
+  CatalogApplication? get selectedEntry {
     final s = currentSection;
     if (s == null || s.entries.isEmpty) return null;
     return s.entries[tileIndex.clamp(0, s.entries.length - 1)];
@@ -62,7 +62,7 @@ class FocusState {
   // --- CopyWith -------------------------------------------------------------
 
   FocusState copyWith({
-    List<MenuSection>? sections,
+    List<CatalogSection>? sections,
     List<DockAction>? dock,
     FocusRegion? region,
     int? sectionIndex,

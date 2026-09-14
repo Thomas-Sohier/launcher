@@ -2,13 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
-import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 
 final moonlightHelperProvider =
     Provider<MoonlightHelperClient>((_) => MoonlightHelperClient());
 
-final moonlightCatalogProvider = FutureProvider<List<MenuEntry>>((ref) async {
+final moonlightCatalogProvider =
+    FutureProvider<List<CatalogApplication>>((ref) async {
   final config = await ref.watch(moonlightSettingsProvider.future);
   final host = config.selectedHost;
   if (host == null) return const [];
@@ -23,20 +24,45 @@ final moonlightCatalogProvider = FutureProvider<List<MenuEntry>>((ref) async {
         profile: config.selectedProfile);
     final artwork = app.artwork?.toFilePath() ??
         await _cachedArtwork(ref, host.id, host.address, app.id);
-    return MenuEntry(
+    return _MoonlightCatalogApplication(
       id: 'moonlight:${host.id}:${app.id}',
       title: app.title,
       subtitle: host.name,
-      badge: 'STREAM',
-      icon: artwork,
-      exec: executable,
-      args: command.processArguments,
-      profile: AppProfile.realtime,
-      guideAction: GuideAction.close,
+      artworkPath: artwork,
+      launchSpec: ApplicationLaunchSpec(
+        executable: executable,
+        arguments: command.processArguments,
+        profile: AppProfile.realtime,
+        guideAction: GuideAction.close,
+      ),
     );
   }));
   return entries;
 });
+
+class _MoonlightCatalogApplication implements CatalogApplication {
+  const _MoonlightCatalogApplication({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.artworkPath,
+    required this.launchSpec,
+  });
+
+  @override
+  final String id;
+  @override
+  final String title;
+  @override
+  final String? subtitle;
+  final String? artworkPath;
+  @override
+  String get badge => 'STREAM';
+  @override
+  Uri? get artwork => artworkPath == null ? null : Uri.file(artworkPath!);
+  @override
+  final ApplicationLaunchSpec launchSpec;
+}
 
 Future<String?> _cachedArtwork(
     Ref ref, String hostId, String address, int appId) async {

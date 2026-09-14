@@ -6,7 +6,7 @@
 // watch the derived providers. No I/O, no Sway, no FFI here.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -27,7 +27,7 @@ class FocusNotifier extends Notifier<FocusState> {
     return FocusState(sections: ref.read(sectionsProvider));
   }
 
-  void _updateSections(List<MenuSection> newSections) {
+  void _updateSections(List<CatalogSection> newSections) {
     if (newSections.isEmpty) {
       state = state.copyWith(sections: const [], sectionIndex: 0, tileIndex: 0);
       return;

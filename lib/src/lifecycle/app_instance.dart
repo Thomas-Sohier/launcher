@@ -7,7 +7,7 @@
 
 import 'dart:io';
 
-import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
 /// Représentation en mémoire du processus et de la surface Wayland d'un jeu actif.
@@ -27,7 +27,7 @@ class AppInstance {
   String get id => entry.id;
 
   /// Définition de configuration du jeu lancé.
-  final MenuEntry entry;
+  final CatalogApplication entry;
 
   /// Handle du processus système Dart (surveillance de terminaison/crash).
   final Process process;
@@ -86,7 +86,7 @@ class AppInstance {
 
   // --- Helpers de comportement et de diagnostic ---
 
-  bool get isPausable => entry.profile == AppProfile.pausable;
+  bool get isPausable => entry.launchSpec.profile == AppProfile.pausable;
   bool get isRunning => _state == LifecycleState.running;
   bool get isPaused => _state == LifecycleState.paused;
   bool get isTransitioning => _state.isTransitioning;
@@ -106,6 +106,7 @@ class AppInstance {
       };
 
   @override
-  String toString() => 'AppInstance(id:$id pid:$pid pgid:$pgid con:$_conId ws:$workspace '
+  String toString() =>
+      'AppInstance(id:$id pid:$pid pgid:$pgid con:$_conId ws:$workspace '
       'state:${_state.name} duration:${sessionDuration.inMinutes}m)';
 }

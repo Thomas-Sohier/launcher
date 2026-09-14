@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:launcher_linux_ffi/posix_signals.dart';
 
-import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 
 class LaunchResult {
   const LaunchResult({
@@ -32,13 +32,14 @@ class ProcessLauncher {
   final PosixSignals _signals;
 
   /// Lance [entry] dans sa propre session et son propre groupe de processus via `setsid`.
-  Future<LaunchResult> launch(MenuEntry entry) async {
-    final args = <String>['--', entry.exec, ...entry.args];
+  Future<LaunchResult> launch(CatalogApplication application) async {
+    final spec = application.launchSpec;
+    final args = <String>['--', spec.executable, ...spec.arguments];
 
     final process = await Process.start(
       'setsid',
       args,
-      workingDirectory: entry.cwd,
+      workingDirectory: spec.cwd,
       mode: ProcessStartMode.inheritStdio,
     );
 
