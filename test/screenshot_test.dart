@@ -12,7 +12,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -45,6 +47,12 @@ const List<_App> _media = [
   _App('kodi', 'Kodi', 'TV', Color(0xFF0B2E6B), Color(0xFF17B6E8)),
   _App('firefox', 'Firefox', null, Color(0xFFFF7A18), Color(0xFFE5202E)),
 ];
+const List<_App> _catalogApps = [
+  _App('local-app', 'Local App', 'LOCAL', Color(0xFF7040C8), Color(0xFFC33D83)),
+  _App('remote-app', 'Remote App', 'STREAM', Color(0xFF1565C0),
+      Color(0xFF00A896)),
+];
+
 const List<_App> _games = [
   _App('dolphin', 'Dolphin', 'GC', Color(0xFF0E7C7B), Color(0xFF3CC08A)),
   _App('ppsspp', 'PPSSPP', 'PSP', Color(0xFF3B2FBF), Color(0xFF2F7BE0)),
@@ -123,8 +131,52 @@ Future<void> _makeArt(_App app) async {
   await file.writeAsBytes(data!.buffer.asUint8List());
 }
 
+CatalogSection _agnosticSection() {
+  const profile = MoonlightProfile(
+    id: '1080p60',
+    label: '1080p · 60 FPS',
+    width: 1920,
+    height: 1080,
+    fps: 60,
+    bitrateKbps: 20000,
+  );
+  final remoteCommand = MoonlightCommand.stream(
+    host: '192.168.1.20',
+    application: 'Remote App',
+    profile: profile,
+  );
+  return CatalogApplicationSection(name: 'Mixed catalog', entries: [
+    CatalogApplicationAdapter(
+      namespace: 'local',
+      sourceId: 'local-app',
+      title: 'Local App',
+      subtitle: 'Installed locally',
+      badge: 'LOCAL',
+      artwork: Uri.file('$_artDir/local-app.png'),
+      launchSpec: const ApplicationLaunchSpec(
+        executable: '/usr/bin/local-app',
+        arguments: ['--fullscreen'],
+      ),
+    ),
+    CatalogApplicationAdapter(
+      namespace: 'moonlight',
+      sourceId: 'gaming-pc:42',
+      title: 'Remote App',
+      subtitle: 'Gaming PC',
+      badge: 'STREAM',
+      artwork: Uri.file('$_artDir/remote-app.png'),
+      launchSpec: ApplicationLaunchSpec(
+        executable: 'moonlight',
+        arguments: remoteCommand.processArguments,
+        profile: AppProfile.realtime,
+        guideAction: GuideAction.close,
+      ),
+    ),
+  ]);
+}
+
 Future<void> _generateArt() async {
-  for (final a in [..._media, ..._games]) {
+  for (final a in [..._media, ..._games, ..._catalogApps]) {
     await _makeArt(a);
   }
 }
@@ -173,7 +225,10 @@ void main() {
   setUpAll(() async {
     await _loadFonts();
     // Keep checked-in artwork stable; only generate missing fixtures.
-    if (!await File('$_artDir/moonlight.png').exists()) await _generateArt();
+    if (!await File('$_artDir/moonlight.png').exists() ||
+        !await File('$_artDir/remote-app.png').exists()) {
+      await _generateArt();
+    }
   });
 
   final config = _sampleConfig();
@@ -202,9 +257,14 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SizedBox.expand()));
     await tester.runAsync(() async {
       final ctx = tester.element(find.byType(SizedBox).first);
-      for (final e in config.allEntries) {
-        final path = e.icon;
-        if (path == null) continue;
+      final artworks = <String>[
+        ...config.allEntries.map((entry) => entry.icon).whereType<String>(),
+        ..._agnosticSection()
+            .entries
+            .map((entry) => entry.artwork?.toFilePath())
+            .whereType<String>(),
+      ];
+      for (final path in artworks) {
         final file = File(path);
         if (file.existsSync()) {
           final metrics = ResponsiveMetrics.of(
@@ -244,6 +304,16 @@ void main() {
       theme: theme,
       focus: FocusState(sections: config.sections, tileIndex: 1),
       assetsRoot: '/nonexistent', // force placeholder art
+    );
+  }
+
+  Widget agnosticHome() {
+    final section = _agnosticSection();
+    return _homePreview(
+      settings: config.settings,
+      theme: theme,
+      focus: FocusState(sections: [section], tileIndex: 1),
+      assetsRoot: '/nonexistent',
     );
   }
 
@@ -307,6 +377,30 @@ void main() {
       (t) => capture(t, 'home_1920x1080', 1920, 1080, home()));
   testWidgets('home ultrawide 3440x1440',
       (t) => capture(t, 'home_3440x1440', 3440, 1440, home()));
+  testWidgets('home agnostic local and Moonlight catalog 1920x1080', (t) async {
+    final section = _agnosticSection();
+    final local = section.entries[0];
+    final remote = section.entries[1];
+    expect(local.id, 'local:local-app');
+    expect(local.launchSpec.executable, '/usr/bin/local-app');
+    expect(remote.id, 'moonlight:gaming-pc:42');
+    expect(remote.subtitle, 'Gaming PC');
+    expect(remote.launchSpec.profile, AppProfile.realtime);
+    expect(
+        remote.launchSpec.arguments,
+        containsAllInOrder([
+          'stream',
+          '-width',
+          '1920',
+          '-height',
+          '1080',
+          '-app',
+          'Remote App',
+          '192.168.1.20',
+        ]));
+    await capture(
+        t, 'home_agnostic_catalog_1920x1080', 1920, 1080, agnosticHome());
+  });
   testWidgets('home dock focused 1920x1080',
       (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()));
   testWidgets('overlay paused 1920x1080',

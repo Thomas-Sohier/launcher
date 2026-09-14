@@ -48,3 +48,32 @@ abstract interface class CatalogApplication {
   Uri? get artwork;
   ApplicationLaunchSpec get launchSpec;
 }
+
+/// Adapts a source-specific application while enforcing a stable namespace.
+@immutable
+class CatalogApplicationAdapter implements CatalogApplication {
+  const CatalogApplicationAdapter({
+    required this.namespace,
+    required this.sourceId,
+    required this.title,
+    required this.launchSpec,
+    this.subtitle,
+    this.badge,
+    this.artwork,
+  });
+
+  final String namespace;
+  final String sourceId;
+  @override
+  String get id => '$namespace:$sourceId';
+  @override
+  final String title;
+  @override
+  final String? subtitle;
+  @override
+  final String? badge;
+  @override
+  final Uri? artwork;
+  @override
+  final ApplicationLaunchSpec launchSpec;
+}

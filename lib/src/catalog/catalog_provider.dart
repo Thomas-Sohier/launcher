@@ -24,11 +24,13 @@ final moonlightCatalogProvider =
         profile: config.selectedProfile);
     final artwork = app.artwork?.toFilePath() ??
         await _cachedArtwork(ref, host.id, host.address, app.id);
-    return _MoonlightCatalogApplication(
-      id: 'moonlight:${host.id}:${app.id}',
+    return CatalogApplicationAdapter(
+      namespace: 'moonlight',
+      sourceId: '${host.id}:${app.id}',
       title: app.title,
       subtitle: host.name,
-      artworkPath: artwork,
+      badge: 'STREAM',
+      artwork: artwork == null ? null : Uri.file(artwork),
       launchSpec: ApplicationLaunchSpec(
         executable: executable,
         arguments: command.processArguments,
@@ -39,30 +41,6 @@ final moonlightCatalogProvider =
   }));
   return entries;
 });
-
-class _MoonlightCatalogApplication implements CatalogApplication {
-  const _MoonlightCatalogApplication({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.artworkPath,
-    required this.launchSpec,
-  });
-
-  @override
-  final String id;
-  @override
-  final String title;
-  @override
-  final String? subtitle;
-  final String? artworkPath;
-  @override
-  String get badge => 'STREAM';
-  @override
-  Uri? get artwork => artworkPath == null ? null : Uri.file(artworkPath!);
-  @override
-  final ApplicationLaunchSpec launchSpec;
-}
 
 Future<String?> _cachedArtwork(
     Ref ref, String hostId, String address, int appId) async {

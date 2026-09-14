@@ -125,7 +125,15 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
       .map((section) => CatalogApplicationSection(
             name: section.name,
             entries: section.entries
-                .map(_LocalCatalogApplication.new)
+                .map((entry) => CatalogApplicationAdapter(
+                      namespace: 'local',
+                      sourceId: entry.id,
+                      title: entry.title,
+                      subtitle: entry.subtitle,
+                      badge: entry.badge,
+                      artwork: entry.artwork,
+                      launchSpec: entry.launchSpec,
+                    ))
                 .toList(growable: false),
           ))
       .toList(growable: false);
@@ -137,24 +145,6 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     CatalogApplicationSection(name: 'Moonlight', entries: remote),
   ];
 });
-
-class _LocalCatalogApplication implements CatalogApplication {
-  const _LocalCatalogApplication(this.entry);
-  final MenuEntry entry;
-
-  @override
-  String get id => 'local:${entry.id}';
-  @override
-  String get title => entry.title;
-  @override
-  String? get subtitle => entry.subtitle;
-  @override
-  String? get badge => entry.badge;
-  @override
-  Uri? get artwork => entry.artwork;
-  @override
-  ApplicationLaunchSpec get launchSpec => entry.launchSpec;
-}
 
 /// 🎯 Thème visuel : Ne recrée le LauncherTheme que si la couleur d'accent change.
 final launcherThemeProvider = Provider<LauncherTheme>((ref) {
