@@ -34,6 +34,9 @@ class LauncherTheme {
   final Color selectionRing = const Color(0xFFFFFFFF);
   final Color overlayScrim = const Color(0xD9101216);
 
+  /// Design tokens used by the settings screen.
+  final SettingsThemeTokens settings = const SettingsThemeTokens();
+
   /// Instance unique et immuable de ThemeData
   final ThemeData material;
 
@@ -46,4 +49,113 @@ class LauncherTheme {
 
   @override
   int get hashCode => accent.hashCode;
+}
+
+/// Visual vocabulary of the settings screen, expressed at the 1080p reference
+/// size. Widgets scale these dimensions with [scaleForHeight].
+@immutable
+class SettingsThemeTokens {
+  const SettingsThemeTokens();
+
+  // Palette.
+  final Color page = const Color(0xFF15171B);
+  final Color header = const Color(0xFF202228);
+  final Color sidebar = const Color(0xFF1D1F24);
+  final Color footer = const Color(0xFF101115);
+  final Color divider = const Color(0xFF45484E);
+  final Color headerDivider = const Color(0xFF44474D);
+  final Color transparent = Colors.transparent;
+  final Color softDivider = const Color(0xFF34373C);
+  final Color tile = const Color(0xFF202228);
+  final Color currentTile = const Color(0xFF292C31);
+  final Color tileBorder = const Color(0xFF393C42);
+  final Color accentForeground = const Color(0xFF111318);
+  final Color learningScrim = const Color(0xD9000000);
+  final Color hintButton = const Color(0xFFE7E7E8);
+  final Color hintButtonForeground = const Color(0xFF17191D);
+
+  // Responsive frame.
+  final double referenceHeight = 1080;
+  final double minimumScale = .72;
+  final double maximumScale = 1.35;
+  final double sidebarFraction = .305;
+  final double sidebarMinimumWidth = 290;
+  final double sidebarMaximumWidth = 520;
+
+  // Dimensions and spacing.
+  final double hairline = 1;
+  final double headerHeight = 92;
+  final double headerHorizontalPadding = 48;
+  final double headerIconBox = 46;
+  final double headerIconSize = 27;
+  final double headerGap = 18;
+  final double sidebarTopPadding = 28;
+  final double sidebarBottomPadding = 20;
+  final double sidebarDividerInset = 30;
+  final double sidebarItemHeight = 78;
+  final double sidebarItemHorizontalMargin = 14;
+  final double sidebarItemVerticalMargin = 5;
+  final double sidebarItemHorizontalPadding = 20;
+  final double sidebarIconSize = 29;
+  final double sidebarGap = 20;
+  final double chevronSize = 27;
+  final double contentHorizontalPadding = 52;
+  final double contentTopPadding = 38;
+  final double contentBottomPadding = 30;
+  final double headingBottomPadding = 28;
+  final double headingIconSize = 38;
+  final double headingGap = 18;
+  final double rowHeight = 78;
+  final double rowScrollExtent = 82;
+  final double rowBottomMargin = 8;
+  final double rowHorizontalPadding = 24;
+  final double rowVerticalPadding = 16;
+  final double rowActionGap = 12;
+  final double learningWidth = 600;
+  final double learningPadding = 38;
+  final double learningIconSize = 54;
+  final double learningTitleGap = 20;
+  final double learningBodyGap = 12;
+  final double learningHintGap = 28;
+  final double footerHeight = 58;
+  final double footerHorizontalPadding = 42;
+  final double footerHintGap = 30;
+  final double hintButtonSize = 27;
+  final double hintGap = 9;
+  final double cornerRadius = 3;
+  final double learningCornerRadius = 4;
+  final double focusBorderWidth = 3;
+
+  // Typography.
+  final double headerTitleSize = 30;
+  final double brandSize = 15;
+  final double sidebarLabelSize = 21;
+  final double headingSize = 32;
+  final double rowLabelSize = 21;
+  final double rowValueSize = 19;
+  final double learningTitleSize = 27;
+  final double learningBodySize = 17;
+  final double learningHintSize = 16;
+  final double hintButtonTextSize = 14;
+  final double hintTextSize = 16;
+  final double brandLetterSpacing = .7;
+
+  // Effects and motion.
+  final double focusedFillOpacity = .14;
+  final double headerGlowOpacity = .25;
+  final double sidebarGlowOpacity = .22;
+  final double rowGlowOpacity = .20;
+  final double learningGlowOpacity = .18;
+  final double focusGlowRadius = 10;
+  final double headerGlowRadius = 14;
+  final double learningGlowRadius = 22;
+  final Duration sidebarAnimation = const Duration(milliseconds: 140);
+  final Duration rowAnimation = const Duration(milliseconds: 120);
+  final Duration scrollAnimation = const Duration(milliseconds: 140);
+
+  double scaleForHeight(double height) =>
+      (height / referenceHeight).clamp(minimumScale, maximumScale);
+
+  double sidebarWidthFor(double width) =>
+      (width * sidebarFraction).clamp(sidebarMinimumWidth, sidebarMaximumWidth);
 }

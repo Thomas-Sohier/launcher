@@ -1,14 +1,10 @@
-// Layer 5 — Settings page (§5.5, §7), Nintendo-Switch "System Settings" style.
+// Layer 5 — Settings page (§5.5, §7), Nintendo Switch-inspired layout.
 
 import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
-
-// -----------------------------------------------------------------------------
-// MAIN PAGE
-// -----------------------------------------------------------------------------
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -26,82 +22,98 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [theme.backgroundTop, theme.backgroundBottom],
-        ),
-      ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            _SettingsHeader(color: theme.onSurface),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // RepaintBoundary isole le panneau gauche des interactions de droite
-                  RepaintBoundary(
-                    child: SizedBox(
-                      width: 340,
+    return LayoutBuilder(builder: (context, constraints) {
+      final unit = theme.settings.scaleForHeight(constraints.maxHeight);
+      final sidebarWidth = theme.settings.sidebarWidthFor(constraints.maxWidth);
+      return ColoredBox(
+        color: theme.settings.page,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _SettingsHeader(theme: theme, unit: unit),
+              Expanded(
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: sidebarWidth,
                       child: _SettingsSidebar(
                         selectedCategory: nav.categoryIndex,
                         onContent: nav.onContent,
                         theme: theme,
+                        unit: unit,
                       ),
                     ),
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(
-                    child: RepaintBoundary(
+                    Container(
+                        width: theme.settings.hairline,
+                        color: theme.settings.divider),
+                    Expanded(
                       child: _SettingsContentPane(
                         nav: nav,
                         view: view,
                         settings: settings,
                         theme: theme,
+                        unit: unit,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            _SettingsHintBar(
-              onContent: nav.onContent,
-              theme: theme,
-            ),
-          ],
+              _SettingsHintBar(
+                  onContent: nav.onContent, theme: theme, unit: unit),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 
-// -----------------------------------------------------------------------------
-// SUB-WIDGETS ISOLÉS (Minimum de Rebuilds & Isolation GPU)
-// -----------------------------------------------------------------------------
-
 class _SettingsHeader extends StatelessWidget {
-  const _SettingsHeader({required this.color});
-  final Color color;
+  const _SettingsHeader({required this.theme, required this.unit});
+  final LauncherTheme theme;
+  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(40, 28, 40, 20),
+    return Container(
+      height: theme.settings.headerHeight * unit,
+      padding: EdgeInsets.symmetric(
+          horizontal: theme.settings.headerHorizontalPadding * unit),
+      decoration: BoxDecoration(
+        color: theme.settings.header,
+        border: Border(bottom: BorderSide(color: theme.settings.headerDivider)),
+      ),
       child: Row(
         children: [
-          Icon(Icons.settings, color: color, size: 30),
-          const SizedBox(width: 14),
-          Text(
-            'System Settings',
-            style: TextStyle(
-              color: color,
-              fontSize: 30,
-              fontWeight: FontWeight.w700,
+          Container(
+            width: theme.settings.headerIconBox * unit,
+            height: theme.settings.headerIconBox * unit,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: theme.accent,
+              boxShadow: [
+                BoxShadow(
+                    color: theme.accent
+                        .withValues(alpha: theme.settings.headerGlowOpacity),
+                    blurRadius: theme.settings.headerGlowRadius * unit)
+              ],
             ),
+            child: Icon(Icons.settings,
+                color: theme.settings.accentForeground,
+                size: theme.settings.headerIconSize * unit),
           ),
+          SizedBox(width: theme.settings.headerGap * unit),
+          Text('System Settings',
+              style: TextStyle(
+                  color: theme.onSurface,
+                  fontSize: theme.settings.headerTitleSize * unit,
+                  fontWeight: FontWeight.w400)),
+          const Spacer(),
+          Text('switch launcher',
+              style: TextStyle(
+                  color: theme.muted,
+                  fontSize: theme.settings.brandSize * unit,
+                  letterSpacing: theme.settings.brandLetterSpacing)),
         ],
       ),
     );
@@ -109,80 +121,108 @@ class _SettingsHeader extends StatelessWidget {
 }
 
 class _SettingsSidebar extends StatelessWidget {
-  const _SettingsSidebar({
-    required this.selectedCategory,
-    required this.onContent,
-    required this.theme,
-  });
-
+  const _SettingsSidebar(
+      {required this.selectedCategory,
+      required this.onContent,
+      required this.theme,
+      required this.unit});
   final int selectedCategory;
   final bool onContent;
   final LauncherTheme theme;
+  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: kSettingsSchema.length,
-      itemBuilder: (context, i) {
-        final cat = kSettingsSchema[i];
-        final isCurrent = i == selectedCategory;
-        return _SidebarItem(
-          key: ValueKey(cat.title),
-          title: cat.title,
-          icon: cat.icon,
-          isCurrent: isCurrent,
-          dimmed: isCurrent && onContent,
-          theme: theme,
-        );
-      },
+    return ColoredBox(
+      color: theme.settings.sidebar,
+      child: ListView.separated(
+        padding: EdgeInsets.only(
+            top: theme.settings.sidebarTopPadding * unit,
+            bottom: theme.settings.sidebarBottomPadding * unit),
+        itemCount: kSettingsSchema.length,
+        separatorBuilder: (_, __) => Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: theme.settings.sidebarDividerInset * unit),
+          child: Divider(
+              height: theme.settings.hairline,
+              color: theme.settings.softDivider),
+        ),
+        itemBuilder: (context, i) {
+          final cat = kSettingsSchema[i];
+          return _SidebarItem(
+            title: cat.title,
+            icon: cat.icon,
+            isCurrent: i == selectedCategory,
+            dimmed: i == selectedCategory && onContent,
+            theme: theme,
+            unit: unit,
+          );
+        },
+      ),
     );
   }
 }
 
 class _SidebarItem extends StatelessWidget {
-  const _SidebarItem({
-    super.key,
-    required this.title,
-    required this.icon,
-    required this.isCurrent,
-    required this.dimmed,
-    required this.theme,
-  });
-
+  const _SidebarItem(
+      {required this.title,
+      required this.icon,
+      required this.isCurrent,
+      required this.dimmed,
+      required this.theme,
+      required this.unit});
   final String title;
   final IconData icon;
   final bool isCurrent;
   final bool dimmed;
   final LauncherTheme theme;
+  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    final strong = isCurrent && !dimmed;
-    final color = strong
-        ? theme.accent
-        : (dimmed ? theme.accent.withValues(alpha: 0.16) : Colors.transparent);
-    final foreground = strong ? Colors.black : theme.onSurface;
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    final focused = isCurrent && !dimmed;
+    return AnimatedContainer(
+      duration: theme.settings.sidebarAnimation,
+      height: theme.settings.sidebarItemHeight * unit,
+      margin: EdgeInsets.symmetric(
+          horizontal: theme.settings.sidebarItemHorizontalMargin * unit,
+          vertical: theme.settings.sidebarItemVerticalMargin * unit),
+      padding: EdgeInsets.symmetric(
+          horizontal: theme.settings.sidebarItemHorizontalPadding * unit),
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
+        color: focused
+            ? theme.accent.withValues(alpha: theme.settings.focusedFillOpacity)
+            : (isCurrent
+                ? theme.settings.currentTile
+                : theme.settings.transparent),
+        borderRadius: BorderRadius.circular(theme.settings.cornerRadius * unit),
+        border: Border.all(
+            color: focused ? theme.accent : theme.settings.transparent,
+            width: theme.settings.focusBorderWidth * unit),
+        boxShadow: focused
+            ? [
+                BoxShadow(
+                    color: theme.accent
+                        .withValues(alpha: theme.settings.sidebarGlowOpacity),
+                    blurRadius: theme.settings.focusGlowRadius * unit)
+              ]
+            : null,
       ),
       child: Row(
         children: [
-          Icon(icon, size: 24, color: foreground),
-          const SizedBox(width: 16),
-          Text(
-            title,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Icon(icon,
+              size: theme.settings.sidebarIconSize * unit,
+              color: focused || isCurrent ? theme.accent : theme.muted),
+          SizedBox(width: theme.settings.sidebarGap * unit),
+          Text(title,
+              style: TextStyle(
+                  color: theme.onSurface,
+                  fontSize: theme.settings.sidebarLabelSize * unit,
+                  fontWeight: focused ? FontWeight.w600 : FontWeight.w500)),
+          const Spacer(),
+          if (focused)
+            Icon(Icons.chevron_right,
+                color: theme.accent, size: theme.settings.chevronSize * unit),
         ],
       ),
     );
@@ -190,17 +230,17 @@ class _SidebarItem extends StatelessWidget {
 }
 
 class _SettingsContentPane extends StatefulWidget {
-  const _SettingsContentPane({
-    required this.nav,
-    required this.view,
-    required this.settings,
-    required this.theme,
-  });
-
+  const _SettingsContentPane(
+      {required this.nav,
+      required this.view,
+      required this.settings,
+      required this.theme,
+      required this.unit});
   final SettingsNavState nav;
   final SettingsView view;
   final Settings settings;
   final LauncherTheme theme;
+  final double unit;
 
   @override
   State<_SettingsContentPane> createState() => _SettingsContentPaneState();
@@ -212,26 +252,17 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
   @override
   void didUpdateWidget(covariant _SettingsContentPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Auto-scroll pour garantir la visibilité au gamepad
     if (widget.nav.onContent &&
         widget.nav.rowIndex != oldWidget.nav.rowIndex &&
         _scrollController.hasClients) {
-      _scrollToIndex(widget.nav.rowIndex);
+      final target = (widget.nav.rowIndex *
+              widget.theme.settings.rowScrollExtent *
+              widget.unit)
+          .clamp(0.0, _scrollController.position.maxScrollExtent);
+      _scrollController.animateTo(target,
+          duration: widget.theme.settings.scrollAnimation,
+          curve: Curves.easeOutCubic);
     }
-  }
-
-  void _scrollToIndex(int index) {
-    // Hauteur moyenne d'un row (~64px + 8px margin)
-    const rowHeight = 72.0;
-    final targetOffset = (index * rowHeight).clamp(
-      0.0,
-      _scrollController.position.maxScrollExtent,
-    );
-    _scrollController.animateTo(
-      targetOffset,
-      duration: const Duration(milliseconds: 120),
-      curve: Curves.easeOutCubic,
-    );
   }
 
   @override
@@ -243,27 +274,20 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
   @override
   Widget build(BuildContext context) {
     final cat = widget.nav.category;
-
     return Stack(
       children: [
         ListView.builder(
           controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(32, 12, 40, 32),
+          padding: EdgeInsets.fromLTRB(
+              widget.theme.settings.contentHorizontalPadding * widget.unit,
+              widget.theme.settings.contentTopPadding * widget.unit,
+              widget.theme.settings.contentHorizontalPadding * widget.unit,
+              widget.theme.settings.contentBottomPadding * widget.unit),
           itemCount: cat.rows.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12, left: 8),
-                child: Text(
-                  cat.title,
-                  style: TextStyle(
-                    color: widget.theme.muted,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              );
+              return _CategoryHeading(
+                  cat: cat, theme: widget.theme, unit: widget.unit);
             }
             final rowIndex = index - 1;
             final def = cat.rows[rowIndex];
@@ -273,71 +297,105 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
                   widget.nav.onContent && rowIndex == widget.nav.rowIndex,
               value: def.value?.call(widget.view, widget.settings) ?? '',
               theme: widget.theme,
+              unit: widget.unit,
             );
           },
         ),
         if (widget.nav.learning)
-          RepaintBoundary(
-            child: _LearningOverlay(theme: widget.theme),
-          ),
+          _LearningOverlay(theme: widget.theme, unit: widget.unit),
       ],
     );
   }
 }
 
-class _SettingRowTile extends StatelessWidget {
-  const _SettingRowTile({
-    required this.def,
-    required this.isSelected,
-    required this.value,
-    required this.theme,
-  });
+class _CategoryHeading extends StatelessWidget {
+  const _CategoryHeading(
+      {required this.cat, required this.theme, required this.unit});
+  final CatDef cat;
+  final LauncherTheme theme;
+  final double unit;
 
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: theme.settings.headingBottomPadding * unit),
+      child: Row(
+        children: [
+          Icon(cat.icon,
+              color: theme.accent, size: theme.settings.headingIconSize * unit),
+          SizedBox(width: theme.settings.headingGap * unit),
+          Text(cat.title,
+              style: TextStyle(
+                  color: theme.onSurface,
+                  fontSize: theme.settings.headingSize * unit,
+                  fontWeight: FontWeight.w400)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingRowTile extends StatelessWidget {
+  const _SettingRowTile(
+      {required this.def,
+      required this.isSelected,
+      required this.value,
+      required this.theme,
+      required this.unit});
   final RowDef def;
   final bool isSelected;
   final String value;
   final LauncherTheme theme;
+  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+    return AnimatedContainer(
+      duration: theme.settings.rowAnimation,
+      constraints: BoxConstraints(minHeight: theme.settings.rowHeight * unit),
+      margin: EdgeInsets.only(bottom: theme.settings.rowBottomMargin * unit),
+      padding: EdgeInsets.symmetric(
+          horizontal: theme.settings.rowHorizontalPadding * unit,
+          vertical: theme.settings.rowVerticalPadding * unit),
       decoration: BoxDecoration(
         color: isSelected
-            ? Colors.white.withValues(alpha: 0.10)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        border: Border(
-          left: BorderSide(
-            color: isSelected ? theme.accent : Colors.transparent,
-            width: 4,
-          ),
-        ),
+            ? theme.accent.withValues(alpha: theme.settings.focusedFillOpacity)
+            : theme.settings.tile,
+        border: Border.all(
+            color: isSelected ? theme.accent : theme.settings.tileBorder,
+            width: isSelected
+                ? theme.settings.focusBorderWidth * unit
+                : theme.settings.hairline),
+        borderRadius: BorderRadius.circular(theme.settings.cornerRadius * unit),
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                    color: theme.accent
+                        .withValues(alpha: theme.settings.rowGlowOpacity),
+                    blurRadius: theme.settings.focusGlowRadius * unit)
+              ]
+            : null,
       ),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              def.label,
+              child: Text(def.label,
+                  style: TextStyle(
+                      color: theme.onSurface,
+                      fontSize: theme.settings.rowLabelSize * unit,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w400))),
+          Text(value,
               style: TextStyle(
-                color: theme.onSurface,
-                fontSize: 20,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              color: def.action != null ? theme.accent : theme.muted,
-              fontSize: 19,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+                  color: def.action != null ? theme.accent : theme.muted,
+                  fontSize: theme.settings.rowValueSize * unit,
+                  fontWeight: FontWeight.w500)),
           if (def.action != null) ...[
-            const SizedBox(width: 10),
-            Icon(Icons.chevron_right, color: theme.muted, size: 24),
+            SizedBox(width: theme.settings.rowActionGap * unit),
+            Icon(Icons.chevron_right,
+                color: isSelected ? theme.accent : theme.muted,
+                size: theme.settings.chevronSize * unit),
           ],
         ],
       ),
@@ -346,44 +404,57 @@ class _SettingRowTile extends StatelessWidget {
 }
 
 class _LearningOverlay extends StatelessWidget {
-  const _LearningOverlay({required this.theme});
+  const _LearningOverlay({required this.theme, required this.unit});
   final LauncherTheme theme;
+  final double unit;
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: theme.overlayScrim,
+      color: theme.settings.learningScrim,
       child: Center(
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+          width: theme.settings.learningWidth * unit,
+          padding: EdgeInsets.all(theme.settings.learningPadding * unit),
           decoration: BoxDecoration(
-            color: theme.backgroundBottom,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: theme.accent, width: 2),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.radio_button_checked, color: theme.accent, size: 34),
-              const SizedBox(height: 14),
-              Text(
-                'Press the button or combo to assign…',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: theme.onSurface,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'The next gesture becomes your Guide binding.  (B to cancel)',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: theme.muted, fontSize: 15),
+            color: theme.settings.tile,
+            borderRadius: BorderRadius.circular(
+                theme.settings.learningCornerRadius * unit),
+            border: Border.all(
+                color: theme.accent,
+                width: theme.settings.focusBorderWidth * unit),
+            boxShadow: [
+              BoxShadow(
+                color: theme.accent
+                    .withValues(alpha: theme.settings.learningGlowOpacity),
+                blurRadius: theme.settings.learningGlowRadius * unit,
               ),
             ],
           ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.gamepad_outlined,
+                color: theme.accent,
+                size: theme.settings.learningIconSize * unit),
+            SizedBox(height: theme.settings.learningTitleGap * unit),
+            Text('Press a button or combo',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: theme.onSurface,
+                    fontSize: theme.settings.learningTitleSize * unit,
+                    fontWeight: FontWeight.w500)),
+            SizedBox(height: theme.settings.learningBodyGap * unit),
+            Text('The next gesture will become your Guide button.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: theme.muted,
+                    fontSize: theme.settings.learningBodySize * unit)),
+            SizedBox(height: theme.settings.learningHintGap * unit),
+            Text('B   Cancel',
+                style: TextStyle(
+                    color: theme.onSurface,
+                    fontSize: theme.settings.learningHintSize * unit,
+                    fontWeight: FontWeight.w600)),
+          ]),
         ),
       ),
     );
@@ -391,73 +462,68 @@ class _LearningOverlay extends StatelessWidget {
 }
 
 class _SettingsHintBar extends StatelessWidget {
-  const _SettingsHintBar({
-    required this.onContent,
-    required this.theme,
-  });
-
+  const _SettingsHintBar(
+      {required this.onContent, required this.theme, required this.unit});
   final bool onContent;
   final LauncherTheme theme;
+  final double unit;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
+      height: theme.settings.footerHeight * unit,
+      padding: EdgeInsets.symmetric(
+          horizontal: theme.settings.footerHorizontalPadding * unit),
       decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          _HintChip(
-              button: 'A', label: onContent ? 'Select' : 'Enter', theme: theme),
-          const SizedBox(width: 28),
-          _HintChip(
-              button: 'B', label: onContent ? 'Back' : 'Home', theme: theme),
-        ],
-      ),
+          color: theme.settings.footer,
+          border: Border(top: BorderSide(color: theme.settings.divider))),
+      child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        _Hint(
+            button: 'A',
+            label: onContent ? 'Select' : 'OK',
+            theme: theme,
+            unit: unit),
+        SizedBox(width: theme.settings.footerHintGap * unit),
+        _Hint(
+            button: 'B',
+            label: onContent ? 'Back' : 'Close',
+            theme: theme,
+            unit: unit),
+      ]),
     );
   }
 }
 
-class _HintChip extends StatelessWidget {
-  const _HintChip({
-    required this.button,
-    required this.label,
-    required this.theme,
-  });
-
+class _Hint extends StatelessWidget {
+  const _Hint(
+      {required this.button,
+      required this.label,
+      required this.theme,
+      required this.unit});
   final String button;
   final String label;
   final LauncherTheme theme;
+  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 28,
-          height: 28,
+    return Row(children: [
+      Container(
+          width: theme.settings.hintButtonSize * unit,
+          height: theme.settings.hintButtonSize * unit,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.12),
-            shape: BoxShape.circle,
-          ),
-          child: Text(
-            button,
-            style: TextStyle(
+              color: theme.settings.hintButton, shape: BoxShape.circle),
+          child: Text(button,
+              style: TextStyle(
+                  color: theme.settings.hintButtonForeground,
+                  fontSize: theme.settings.hintButtonTextSize * unit,
+                  fontWeight: FontWeight.w800))),
+      SizedBox(width: theme.settings.hintGap * unit),
+      Text(label,
+          style: TextStyle(
               color: theme.onSurface,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(label, style: TextStyle(color: theme.muted, fontSize: 16)),
-      ],
-    );
+              fontSize: theme.settings.hintTextSize * unit)),
+    ]);
   }
 }
