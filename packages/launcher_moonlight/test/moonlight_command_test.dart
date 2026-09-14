@@ -51,6 +51,23 @@ void main() {
     expect(await client.discoverHost(), 'gaming-pc.local');
   });
 
+  test('pairs using an explicit four-digit PIN', () async {
+    late List<String> arguments;
+    final client = MoonlightClient(processRunner: (_, args) async {
+      arguments = args;
+      return ProcessResult(1, 0, 'Succesfully paired\n', '');
+    });
+
+    await client.pair('gaming-pc.local', '0427');
+    expect(arguments, ['pair', '-pin', '0427', 'gaming-pc.local']);
+  });
+
+  test('rejects an invalid pairing PIN', () async {
+    final client = MoonlightClient();
+    expect(() => client.pair('gaming-pc.local', '42'),
+        throwsA(isA<MoonlightException>()));
+  });
+
   test('reports failed commands', () async {
     final client = MoonlightClient(processRunner: (_, __) async {
       return ProcessResult(1, 2, '', 'Host not found');

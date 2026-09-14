@@ -8,6 +8,7 @@
 
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -144,6 +145,8 @@ class ShellController extends Notifier<ShellMode> {
     final nav = ref.read(settingsNavProvider);
     final notifier = ref.read(settingsNavProvider.notifier);
 
+    if (nav.pairing) return;
+
     if (nav.learning) {
       // En apprentissage, l'Isolate capture les touches; B annule
       if (key == NavKey.b) {
@@ -182,6 +185,8 @@ class ShellController extends Notifier<ShellMode> {
               _cycleTileRatio();
             case SettingsRowAction.discoverMoonlightHost:
               _discoverMoonlightHost();
+            case SettingsRowAction.pairMoonlightHost:
+              _pairMoonlightHost();
             case SettingsRowAction.cycleMoonlightHost:
               _cycleMoonlightHost();
             case SettingsRowAction.cycleMoonlightProfile:
@@ -235,6 +240,25 @@ class ShellController extends Notifier<ShellMode> {
           : 'Sunshine host found: ${host.name}');
     } catch (e) {
       _toast('Moonlight discovery failed: $e');
+    }
+  }
+
+  Future<void> _pairMoonlightHost() async {
+    final config = ref.read(moonlightSettingsProvider).value;
+    if (config?.selectedHost == null) {
+      _toast('Discover or select a Sunshine host first');
+      return;
+    }
+    final pin = Random.secure().nextInt(10000).toString().padLeft(4, '0');
+    final navigation = ref.read(settingsNavProvider.notifier);
+    navigation.setPairingPin(pin);
+    try {
+      await ref.read(moonlightSettingsProvider.notifier).pairSelectedHost(pin);
+      _toast('Moonlight paired successfully');
+    } catch (e) {
+      _toast('Moonlight pairing failed: $e');
+    } finally {
+      navigation.setPairingPin(null);
     }
   }
 

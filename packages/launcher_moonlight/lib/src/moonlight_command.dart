@@ -8,8 +8,13 @@ class MoonlightCommand {
 
   List<String> get processArguments => [action, ...arguments];
 
-  factory MoonlightCommand.pair(String host) =>
-      MoonlightCommand('pair', [host]);
+  factory MoonlightCommand.pair(String host, {String? pin}) => MoonlightCommand(
+        'pair',
+        [
+          if (pin != null) ...['-pin', pin],
+          host
+        ],
+      );
 
   factory MoonlightCommand.unpair(String host) =>
       MoonlightCommand('unpair', [host]);

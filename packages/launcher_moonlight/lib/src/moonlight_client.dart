@@ -60,6 +60,20 @@ class MoonlightClient {
     return match?.group(1);
   }
 
+  Future<void> pair(String host, String pin) async {
+    if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
+      throw const MoonlightException('Pairing PIN must contain four digits');
+    }
+    final result = await run(MoonlightCommand.pair(host, pin: pin));
+    final output = '${result.stdout}\n${result.stderr}';
+    if (!output.contains('Succesfully paired')) {
+      final failure = RegExp(r'Failed to pair[^\n]*').firstMatch(output);
+      throw MoonlightException(
+        failure?.group(0) ?? 'Moonlight pairing was not confirmed',
+      );
+    }
+  }
+
   Future<MoonlightResult> run(MoonlightCommand command) async {
     final result = await _processRunner(executable, command.processArguments);
     final output = MoonlightResult(

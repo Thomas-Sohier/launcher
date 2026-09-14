@@ -302,6 +302,8 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
         ),
         if (widget.nav.learning)
           _LearningOverlay(theme: widget.theme, unit: widget.unit),
+        if (widget.nav.pairingPin case final pin?)
+          _PairingOverlay(pin: pin, theme: widget.theme, unit: widget.unit),
       ],
     );
   }
@@ -454,6 +456,55 @@ class _LearningOverlay extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PairingOverlay extends StatelessWidget {
+  const _PairingOverlay(
+      {required this.pin, required this.theme, required this.unit});
+  final String pin;
+  final LauncherTheme theme;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: theme.settings.learningScrim,
+        child: Center(
+          child: Container(
+            width: theme.settings.learningWidth * unit,
+            padding: EdgeInsets.all(theme.settings.learningPadding * unit),
+            decoration: BoxDecoration(
+              color: theme.settings.tile,
+              borderRadius: BorderRadius.circular(
+                  theme.settings.learningCornerRadius * unit),
+              border: Border.all(
+                  color: theme.accent,
+                  width: theme.settings.focusBorderWidth * unit),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.link,
+                  color: theme.accent,
+                  size: theme.settings.learningIconSize * unit),
+              SizedBox(height: theme.settings.learningTitleGap * unit),
+              Text('Enter this PIN in Sunshine',
+                  style: TextStyle(
+                      color: theme.onSurface,
+                      fontSize: theme.settings.learningTitleSize * unit)),
+              SizedBox(height: theme.settings.learningBodyGap * unit),
+              Text(pin,
+                  style: TextStyle(
+                      color: theme.accent,
+                      fontSize: theme.settings.headingSize * unit,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 12)),
+              SizedBox(height: theme.settings.learningBodyGap * unit),
+              Text('Waiting for the host…',
+                  style: TextStyle(
+                      color: theme.muted,
+                      fontSize: theme.settings.learningBodySize * unit)),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _SettingsHintBar extends StatelessWidget {

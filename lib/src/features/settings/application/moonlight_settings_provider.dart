@@ -44,6 +44,14 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
     return host;
   }
 
+  Future<void> pairSelectedHost(String pin) async {
+    final host = state.value?.selectedHost;
+    if (host == null) {
+      throw const MoonlightException('Discover or select a host first');
+    }
+    await ref.read(moonlightClientProvider).pair(host.address, pin);
+  }
+
   Future<String?> nextHost() async {
     final config = state.value;
     if (config == null || config.hosts.isEmpty) return null;

@@ -36,9 +36,7 @@ void main() {
     expect(navigation.intoContent(), isFalse);
   });
 
-  test(
-      'moonlight focuses discovery, host and quality but skips application info',
-      () {
+  test('moonlight focuses actions but skips application info', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
@@ -50,7 +48,9 @@ void main() {
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 1);
     expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 3);
+    expect(container.read(settingsNavProvider).rowIndex, 2);
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 4);
   });
 
   test('appearance exposes only its two controller-friendly choices', () {

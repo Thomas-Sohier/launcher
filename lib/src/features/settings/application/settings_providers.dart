@@ -28,7 +28,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   void enter() => state = const SettingsNavState();
 
   bool up() {
-    if (state.learning) return false;
+    if (state.learning || state.pairing) return false;
     if (state.onContent) {
       final selectable = state.category.selectableRowIndexes;
       final position = selectable.indexOf(state.rowIndex);
@@ -45,7 +45,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   bool down() {
-    if (state.learning) return false;
+    if (state.learning || state.pairing) return false;
     if (state.onContent) {
       final selectable = state.category.selectableRowIndexes;
       final position = selectable.indexOf(state.rowIndex);
@@ -62,7 +62,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   bool intoContent() {
-    if (state.learning || state.onContent) return false;
+    if (state.learning || state.pairing || state.onContent) return false;
     final selectable = state.category.selectableRowIndexes;
     if (selectable.isEmpty) return false;
     state = state.copyWith(onContent: true, rowIndex: selectable.first);
@@ -70,18 +70,18 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   bool backToSidebar() {
-    if (state.learning || !state.onContent) return false;
+    if (state.learning || state.pairing || !state.onContent) return false;
     state = state.copyWith(onContent: false);
     return true;
   }
 
   void nextCategory() {
-    if (state.learning) return;
+    if (state.learning || state.pairing) return;
     _selectCategory((state.categoryIndex + 1) % kSettingsSchema.length);
   }
 
   void previousCategory() {
-    if (state.learning) return;
+    if (state.learning || state.pairing) return;
     final len = kSettingsSchema.length;
     _selectCategory((state.categoryIndex - 1 + len) % len);
   }
@@ -96,6 +96,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   void setLearning(bool v) => state = state.copyWith(learning: v);
+
+  void setPairingPin(String? pin) => state = pin == null
+      ? state.copyWith(clearPairingPin: true)
+      : state.copyWith(pairingPin: pin);
 }
 
 /// Valeurs dynamiques pour l'écran de réglages.

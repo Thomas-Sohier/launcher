@@ -3,6 +3,7 @@ enum SettingsRowAction {
   cycleAccent,
   cycleTileRatio,
   discoverMoonlightHost,
+  pairMoonlightHost,
   cycleMoonlightHost,
   cycleMoonlightProfile,
 }
