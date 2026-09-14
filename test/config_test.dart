@@ -10,6 +10,7 @@ user_name = "Thomas"
 accent = "#FF8800"
 app_workspace = 3
 launch_timeout_ms = 12000
+language = "fr"
 
 [[menu]]
 name = "Media"
@@ -38,6 +39,7 @@ void main() {
       expect(cfg.settings.accent.toARGB32(), 0xFFFF8800);
       expect(cfg.settings.appWorkspace, 3);
       expect(cfg.settings.launchTimeout, const Duration(milliseconds: 12000));
+      expect(cfg.settings.language, 'fr');
       expect(cfg.settings.closeTimeout, const Duration(seconds: 5)); // default
     });
 

@@ -276,6 +276,7 @@ class Settings {
     this.overscanSafeAreaFraction = 0.05,
     this.uiScale = 1.0,
     this.folderSources = const {},
+    this.language = 'auto',
   });
 
   final int iconSize;
@@ -297,6 +298,7 @@ class Settings {
   final double overscanSafeAreaFraction;
   final double uiScale;
   final Set<String> folderSources;
+  final String language;
 
   factory Settings.fromMap(Map<String, dynamic> m) {
     Duration ms(String key, Duration fallback) {
@@ -333,6 +335,9 @@ class Settings {
       folderSources: Set<String>.unmodifiable(
         (m['folder_sources'] as List? ?? const []).map((value) => '$value'),
       ),
+      language: const {'auto', 'fr', 'en'}.contains(m['language'])
+          ? m['language'] as String
+          : 'auto',
     );
   }
 
@@ -356,6 +361,7 @@ class Settings {
     double? overscanSafeAreaFraction,
     double? uiScale,
     Set<String>? folderSources,
+    String? language,
   }) {
     return Settings(
       iconSize: iconSize ?? this.iconSize,
@@ -378,6 +384,7 @@ class Settings {
           overscanSafeAreaFraction ?? this.overscanSafeAreaFraction,
       uiScale: uiScale ?? this.uiScale,
       folderSources: folderSources ?? this.folderSources,
+      language: language ?? this.language,
     );
   }
 
@@ -402,6 +409,7 @@ class Settings {
       'overscan_safe_area_fraction': overscanSafeAreaFraction,
       'ui_scale': uiScale,
       'folder_sources': folderSources.toList(growable: false),
+      'language': language,
     };
   }
 
@@ -433,7 +441,8 @@ class Settings {
           showNetwork == other.showNetwork &&
           overscanSafeAreaFraction == other.overscanSafeAreaFraction &&
           uiScale == other.uiScale &&
-          setEquals(folderSources, other.folderSources);
+          setEquals(folderSources, other.folderSources) &&
+          language == other.language;
 
   @override
   int get hashCode => Object.hashAll([
@@ -456,6 +465,7 @@ class Settings {
         overscanSafeAreaFraction,
         uiScale,
         Object.hashAllUnordered(folderSources),
+        language,
       ]);
 }
 

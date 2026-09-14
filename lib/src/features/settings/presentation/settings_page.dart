@@ -214,7 +214,7 @@ class _SidebarItem extends StatelessWidget {
               size: theme.settings.sidebarIconSize * unit,
               color: focused || isCurrent ? theme.accent : theme.muted),
           SizedBox(width: theme.settings.sidebarGap * unit),
-          Text(title,
+          Text(tr(title),
               style: TextStyle(
                   color: theme.onSurface,
                   fontSize: theme.settings.sidebarLabelSize * unit,

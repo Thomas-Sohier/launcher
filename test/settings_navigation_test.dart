@@ -57,7 +57,7 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, 5);
   });
 
-  test('appearance includes home organisation and skips its section heading',
+  test('appearance includes language and home organisation, skipping heading',
       () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -69,7 +69,9 @@ void main() {
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 1);
     expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 3);
+    expect(container.read(settingsNavProvider).rowIndex, 2);
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 4);
     expect(navigation.down(), isFalse);
   });
 }

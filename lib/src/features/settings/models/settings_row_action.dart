@@ -1,5 +1,6 @@
 enum SettingsRowAction {
   reassignGuide,
+  cycleLanguage,
   cycleAccent,
   cycleTileRatio,
   cycleFolderSources,

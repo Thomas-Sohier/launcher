@@ -106,6 +106,9 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 /// Valeurs dynamiques pour l'écran de réglages.
 /// Filtré par .select() : ignore les modifications des autres réglages.
 final settingsViewProvider = Provider<SettingsView>((ref) {
+  final settingsLanguage =
+      ref.watch(settingsProvider.select((s) => s.language));
+  configureLanguage(settingsLanguage);
   final rawGuide = ref.watch(settingsProvider.select((s) => s.guideBinding));
   final gamepadCount = ref.watch(gamepadCountProvider);
 

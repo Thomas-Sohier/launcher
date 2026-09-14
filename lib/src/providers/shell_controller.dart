@@ -26,6 +26,7 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -183,6 +184,8 @@ class ShellController extends Notifier<ShellMode> {
             case SettingsRowAction.reassignGuide:
               _input.learnNext();
               notifier.setLearning(true);
+            case SettingsRowAction.cycleLanguage:
+              _cycleLanguage();
             case SettingsRowAction.cycleAccent:
               _cycleAccent();
             case SettingsRowAction.cycleTileRatio:
@@ -243,6 +246,16 @@ class ShellController extends Notifier<ShellMode> {
       default:
         break;
     }
+  }
+
+  void _cycleLanguage() {
+    final settings = ref.read(settingsProvider);
+    const choices = ['auto', 'fr', 'en'];
+    final current = choices.indexOf(settings.language);
+    final language = choices[(current + 1) % choices.length];
+    configureLanguage(language);
+    _saveSettings(settings.copyWith(language: language),
+        confirmation: 'Language: $language');
   }
 
   void _cycleAccent() {

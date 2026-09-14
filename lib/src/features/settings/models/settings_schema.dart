@@ -92,44 +92,51 @@ String _surround(MoonlightSurround? value) => switch (value) {
     };
 
 final List<CatDef> kSettingsSchema = [
-  CatDef(tr('Controllers'), Icons.sports_esports, [
-    RowDef(tr('Guide button'),
+  CatDef('Controllers', Icons.sports_esports, [
+    RowDef('Guide button',
         value: (v, s) => v.guideBinding.describe(),
         action: SettingsRowAction.reassignGuide),
-    RowDef(tr('Connected controllers'),
+    RowDef('Connected controllers',
         value: (v, s) => isFrench
             ? '${v.gamepadCount} manette${v.gamepadCount == 1 ? '' : 's'} connectée${v.gamepadCount == 1 ? '' : 's'}'
             : '${v.gamepadCount} controller${v.gamepadCount == 1 ? '' : 's'} connected'),
   ]),
-  CatDef(tr('Appearance'), Icons.palette_outlined, [
-    RowDef(tr('Accent colour'),
+  CatDef('Appearance', Icons.palette_outlined, [
+    RowDef('Language',
+        value: (v, s) => switch (s.language) {
+              'fr' => tr('French'),
+              'en' => tr('English'),
+              _ => tr('Automatic'),
+            },
+        action: SettingsRowAction.cycleLanguage),
+    RowDef('Accent colour',
         value: (v, s) => accentChoiceLabel(s.accent),
         action: SettingsRowAction.cycleAccent),
-    RowDef(tr('Tile shape'),
+    RowDef('Tile shape',
         value: (v, s) => tileRatioChoiceLabel(s.tileAspectRatio),
         action: SettingsRowAction.cycleTileRatio),
-    RowDef(tr('Home screen'), isSectionHeading: true),
-    RowDef(tr('Folder organisation'),
+    const RowDef('Home screen', isSectionHeading: true),
+    RowDef('Folder organisation',
         value: (v, s) => folderSourcesLabel(s.folderSources),
         action: SettingsRowAction.cycleFolderSources),
   ]),
   CatDef('Moonlight', Icons.cast_connected, [
-    RowDef(tr('Discover Sunshine host'),
+    RowDef('Discover Sunshine host',
         value: (v, s) => tr('Scan network'),
         action: SettingsRowAction.discoverMoonlightHost),
-    RowDef(tr('Host'),
+    RowDef('Host',
         value: (v, s) => v.moonlightHost,
         action: SettingsRowAction.cycleMoonlightHost),
-    RowDef(tr('Pair with host'),
+    RowDef('Pair with host',
         value: (v, s) => tr('Show PIN'),
         action: SettingsRowAction.pairMoonlightHost),
-    RowDef(tr('Application'),
+    RowDef('Application',
         value: (v, s) => v.moonlightApplication,
         action: SettingsRowAction.cycleMoonlightApplication),
-    RowDef(tr('Refresh applications'),
+    RowDef('Refresh applications',
         value: (v, s) => tr('Refresh now'),
         action: SettingsRowAction.refreshMoonlightCatalog),
-    RowDef(tr('Stream quality'),
+    RowDef('Stream quality',
         value: (v, s) => v.moonlightProfile,
         action: SettingsRowAction.cycleMoonlightProfile),
     RowDef('Codec',
@@ -175,7 +182,7 @@ final List<CatDef> kSettingsSchema = [
         value: (v, s) => v.streamProfile?.logLevel.name ?? 'normal',
         action: SettingsRowAction.cycleMoonlightLogLevel),
   ]),
-  CatDef(tr('About'), Icons.info_outline, [
-    RowDef(tr('Version'), value: (v, s) => '0.1.0'),
+  CatDef('About', Icons.info_outline, [
+    RowDef('Version', value: (v, s) => '0.1.0'),
   ]),
 ];

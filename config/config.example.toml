@@ -8,6 +8,7 @@
 user_name   = "Kiosk"
 show_clock  = true
 show_network = true
+language     = "auto" # auto, fr or en
 
 # Visual identity (§5.4, §5.6)
 accent                 = "#00E5FF"   # focus/selection colour (cyan default)

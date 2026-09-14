@@ -2,12 +2,27 @@ import 'dart:io';
 
 /// Lightweight system-locale translation used by the kiosk UI.
 /// French and English are supported; every other locale falls back to English.
-bool get isFrench => Platform.localeName.toLowerCase().startsWith('fr');
+String _configuredLanguage = 'auto';
+
+void configureLanguage(String language) {
+  _configuredLanguage =
+      const {'auto', 'fr', 'en'}.contains(language) ? language : 'auto';
+}
+
+String get configuredLanguage => _configuredLanguage;
+bool get isFrench =>
+    _configuredLanguage == 'fr' ||
+    (_configuredLanguage == 'auto' &&
+        Platform.localeName.toLowerCase().startsWith('fr'));
 
 String tr(String english) => isFrench ? (_fr[english] ?? english) : english;
 
 const _fr = <String, String>{
   'System Settings': 'Paramètres système',
+  'Language': 'Langue',
+  'Automatic': 'Automatique',
+  'French': 'Français',
+  'English': 'Anglais',
   'Controllers': 'Manettes',
   'Guide button': 'Bouton Guide',
   'Connected controllers': 'Manettes connectées',
