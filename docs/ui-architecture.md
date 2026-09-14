@@ -48,7 +48,7 @@ Validation depuis la racine : `dart run tool/check.dart`. Les captures existante
 
 ## Navigation clavier
 
-`app/keyboard_navigation.dart` adapte les touches reçues par Flutter vers `ShellController.navigate`, également utilisé par le gamepad. Il est monté autour des routes et fonctionne lorsque la fenêtre du launcher a le focus.
+Le `NavigationInputRegion` du package `launcher_input` adapte les touches reçues par Flutter vers `ShellController.navigate`, également utilisé par le gamepad. Il est monté autour des routes et fonctionne lorsque la fenêtre du launcher a le focus.
 
 | Touches | Action |
 |---|---|

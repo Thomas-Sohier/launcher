@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/providers/shell_controller.dart';
 
-/// Foreground keyboard adapter. Hardware input services remain platform-free.
-class KeyboardNavigation extends ConsumerWidget {
-  const KeyboardNavigation({super.key, required this.child});
+import 'navigation.dart';
+
+/// A focus region that translates keyboard events into normalized navigation
+/// keys shared by all input devices.
+class NavigationInputRegion extends StatelessWidget {
+  const NavigationInputRegion({
+    super.key,
+    required this.onNavigate,
+    required this.child,
+  });
+
+  final ValueChanged<NavKey> onNavigate;
   final Widget child;
 
   static final _bindings = <LogicalKeyboardKey, NavKey>{
@@ -24,16 +30,17 @@ class KeyboardNavigation extends ConsumerWidget {
   };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Focus(
+  Widget build(BuildContext context) => Focus(
         autofocus: true,
-        onKeyEvent: (node, event) {
+        onKeyEvent: (_, event) {
           final keyboard = HardwareKeyboard.instance;
           if (keyboard.isControlPressed ||
               keyboard.isAltPressed ||
               keyboard.isMetaPressed) {
             return KeyEventResult.ignored;
           }
-          // Let future text inputs own their editing keys.
+
+          // Let text fields handle their own editing keys.
           final focusedContext = FocusManager.instance.primaryFocus?.context;
           if (focusedContext != null &&
               (focusedContext.widget is EditableText ||
@@ -42,13 +49,14 @@ class KeyboardNavigation extends ConsumerWidget {
                       null)) {
             return KeyEventResult.ignored;
           }
+
           final key = _bindings[event.logicalKey];
           if (key == null) return KeyEventResult.ignored;
           if (event is KeyDownEvent ||
               (event is KeyRepeatEvent &&
                   const {NavKey.up, NavKey.down, NavKey.left, NavKey.right}
                       .contains(key))) {
-            ref.read(shellControllerProvider.notifier).navigate(key);
+            onNavigate(key);
           }
           return KeyEventResult.handled;
         },

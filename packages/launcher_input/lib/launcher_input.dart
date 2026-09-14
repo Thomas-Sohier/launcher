@@ -7,3 +7,4 @@ export 'src/input_event.dart';
 export 'src/input_service.dart';
 export 'src/manual_input_service.dart';
 export 'src/navigation.dart';
+export 'src/navigation_input_region.dart';

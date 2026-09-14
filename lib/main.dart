@@ -9,7 +9,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/app/keyboard_navigation.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -70,22 +70,23 @@ class _ShellHost extends ConsumerWidget {
     // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
     ref.watch(shellControllerProvider.notifier);
 
-    return KeyboardNavigation(
+    return NavigationInputRegion(
+        onNavigate: ref.read(shellControllerProvider.notifier).navigate,
         child: Stack(
-      children: [
-        if (child != null) child!,
-        // RepaintBoundary isole le toast pour qu'une apparition/disparition
-        // ne force pas le re-render de l'écran de jeu situé dessous.
-        const Positioned(
-          left: 0,
-          right: 0,
-          bottom: 28,
-          child: RepaintBoundary(
-            child: _GlobalToastLayer(),
-          ),
-        ),
-      ],
-    ));
+          children: [
+            if (child != null) child!,
+            // RepaintBoundary isole le toast pour qu'une apparition/disparition
+            // ne force pas le re-render de l'écran de jeu situé dessous.
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 28,
+              child: RepaintBoundary(
+                child: _GlobalToastLayer(),
+              ),
+            ),
+          ],
+        ));
   }
 }
 
