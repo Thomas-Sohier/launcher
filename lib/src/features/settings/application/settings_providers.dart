@@ -29,8 +29,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   bool up() {
     if (state.learning) return false;
     if (state.onContent) {
-      if (state.rowIndex > 0) {
-        state = state.copyWith(rowIndex: state.rowIndex - 1);
+      final selectable = state.category.selectableRowIndexes;
+      final position = selectable.indexOf(state.rowIndex);
+      if (position > 0) {
+        state = state.copyWith(rowIndex: selectable[position - 1]);
         return true;
       }
     } else if (state.categoryIndex > 0) {
@@ -44,8 +46,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   bool down() {
     if (state.learning) return false;
     if (state.onContent) {
-      if (state.rowIndex < state.category.rows.length - 1) {
-        state = state.copyWith(rowIndex: state.rowIndex + 1);
+      final selectable = state.category.selectableRowIndexes;
+      final position = selectable.indexOf(state.rowIndex);
+      if (position >= 0 && position < selectable.length - 1) {
+        state = state.copyWith(rowIndex: selectable[position + 1]);
         return true;
       }
     } else if (state.categoryIndex < kSettingsSchema.length - 1) {
@@ -58,7 +62,9 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   bool intoContent() {
     if (state.learning || state.onContent) return false;
-    state = state.copyWith(onContent: true, rowIndex: 0);
+    final selectable = state.category.selectableRowIndexes;
+    if (selectable.isEmpty) return false;
+    state = state.copyWith(onContent: true, rowIndex: selectable.first);
     return true;
   }
 
@@ -70,18 +76,21 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   void nextCategory() {
     if (state.learning) return;
-    state = state.copyWith(
-      categoryIndex: (state.categoryIndex + 1) % kSettingsSchema.length,
-      rowIndex: 0,
-    );
+    _selectCategory((state.categoryIndex + 1) % kSettingsSchema.length);
   }
 
   void previousCategory() {
     if (state.learning) return;
     final len = kSettingsSchema.length;
+    _selectCategory((state.categoryIndex - 1 + len) % len);
+  }
+
+  void _selectCategory(int categoryIndex) {
+    final selectable = kSettingsSchema[categoryIndex].selectableRowIndexes;
     state = state.copyWith(
-      categoryIndex: (state.categoryIndex - 1 + len) % len,
-      rowIndex: 0,
+      categoryIndex: categoryIndex,
+      rowIndex: selectable.isEmpty ? 0 : selectable.first,
+      onContent: state.onContent && selectable.isNotEmpty,
     );
   }
 

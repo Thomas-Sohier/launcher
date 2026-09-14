@@ -11,6 +11,9 @@ class RowDef {
   final String label;
   final RowValue? value;
   final SettingsRowAction? action;
+
+  /// Informational rows stay visible but are skipped by controller focus.
+  bool get isSelectable => action != null;
 }
 
 class CatDef {
@@ -18,6 +21,11 @@ class CatDef {
   final String title;
   final IconData icon;
   final List<RowDef> rows;
+
+  List<int> get selectableRowIndexes => [
+        for (var i = 0; i < rows.length; i++)
+          if (rows[i].isSelectable) i,
+      ];
 }
 
 String _hex(Color c) {
@@ -27,10 +35,13 @@ String _hex(Color c) {
 
 final List<CatDef> kSettingsSchema = [
   CatDef('Controllers', Icons.sports_esports, [
-    RowDef('Change Guide button',
+    RowDef('Guide button',
         value: (v, s) => v.guideBinding.describe(),
         action: SettingsRowAction.reassignGuide),
-    RowDef('Detected controllers', value: (v, s) => '${v.gamepadCount}'),
+    RowDef('Connected controllers',
+        value: (v, s) => v.gamepadCount == 1
+            ? '1 controller connected'
+            : '${v.gamepadCount} controllers connected'),
   ]),
   CatDef('Appearance', Icons.palette_outlined, [
     RowDef('User name', value: (v, s) => s.userName),
