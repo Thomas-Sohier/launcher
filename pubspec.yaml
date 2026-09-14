@@ -10,6 +10,7 @@ workspace:
   - packages/launcher_input
   - packages/launcher_linux_ffi
   - packages/launcher_input_linux
+  - packages/launcher_moonlight
 
 environment:
   # Color.withValues() requires Flutter 3.27 / Dart 3.6.
