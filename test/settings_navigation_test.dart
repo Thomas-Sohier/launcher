@@ -24,6 +24,17 @@ void main() {
     expect(nextTileRatioChoice(1.234).label, '16:9');
   });
 
+  test('about is informational and cannot receive content focus', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    navigation.down();
+    navigation.down();
+    expect(container.read(settingsNavProvider).category.title, 'About');
+    expect(navigation.intoContent(), isFalse);
+  });
+
   test('appearance exposes only its two controller-friendly choices', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);

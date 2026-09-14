@@ -58,8 +58,7 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
               ),
-              _SettingsHintBar(
-                  onContent: nav.onContent, theme: theme, unit: unit),
+              _SettingsHintBar(nav: nav, theme: theme, unit: unit),
             ],
           ),
         ),
@@ -463,8 +462,8 @@ class _LearningOverlay extends StatelessWidget {
 
 class _SettingsHintBar extends StatelessWidget {
   const _SettingsHintBar(
-      {required this.onContent, required this.theme, required this.unit});
-  final bool onContent;
+      {required this.nav, required this.theme, required this.unit});
+  final SettingsNavState nav;
   final LauncherTheme theme;
   final double unit;
 
@@ -478,15 +477,17 @@ class _SettingsHintBar extends StatelessWidget {
           color: theme.settings.footer,
           border: Border(top: BorderSide(color: theme.settings.divider))),
       child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-        _Hint(
-            button: 'A',
-            label: onContent ? 'Select' : 'OK',
-            theme: theme,
-            unit: unit),
-        SizedBox(width: theme.settings.footerHintGap * unit),
+        if (nav.onContent || nav.category.selectableRowIndexes.isNotEmpty) ...[
+          _Hint(
+              button: 'A',
+              label: nav.onContent ? 'Change' : 'Select',
+              theme: theme,
+              unit: unit),
+          SizedBox(width: theme.settings.footerHintGap * unit),
+        ],
         _Hint(
             button: 'B',
-            label: onContent ? 'Back' : 'Close',
+            label: nav.onContent ? 'Back' : 'Close',
             theme: theme,
             unit: unit),
       ]),

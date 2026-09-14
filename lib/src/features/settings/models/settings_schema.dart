@@ -90,7 +90,6 @@ final List<CatDef> kSettingsSchema = [
         action: SettingsRowAction.cycleTileRatio),
   ]),
   CatDef('About', Icons.info_outline, [
-    RowDef('Guide binding', value: (v, s) => v.guideBinding.describe()),
     RowDef('Version', value: (v, s) => '0.1.0'),
   ]),
 ];
