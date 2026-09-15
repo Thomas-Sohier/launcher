@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'settings_schema.dart';
 
+@immutable
 class SettingsNavState {
   const SettingsNavState({
     this.categoryIndex = 0,
@@ -19,6 +21,19 @@ class SettingsNavState {
 
   CatDef get category => kSettingsSchema[categoryIndex];
   RowDef get row => category.rows[rowIndex];
+
+  @override
+  bool operator ==(Object other) =>
+      other is SettingsNavState &&
+      categoryIndex == other.categoryIndex &&
+      rowIndex == other.rowIndex &&
+      onContent == other.onContent &&
+      learning == other.learning &&
+      pairingPin == other.pairingPin;
+
+  @override
+  int get hashCode =>
+      Object.hash(categoryIndex, rowIndex, onContent, learning, pairingPin);
 
   SettingsNavState copyWith({
     int? categoryIndex,

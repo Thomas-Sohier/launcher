@@ -1,6 +1,9 @@
+import 'package:meta/meta.dart';
+
 import 'moonlight_host.dart';
 import 'moonlight_profile.dart';
 
+@immutable
 class MoonlightConfig {
   MoonlightConfig({
     required List<MoonlightHost> hosts,
@@ -19,6 +22,23 @@ class MoonlightConfig {
   final String? selectedHostId;
   final String selectedProfileId;
   final String selectedApplication;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MoonlightConfig &&
+      _listEquals(hosts, other.hosts) &&
+      _listEquals(profiles, other.profiles) &&
+      selectedHostId == other.selectedHostId &&
+      selectedProfileId == other.selectedProfileId &&
+      selectedApplication == other.selectedApplication;
+
+  @override
+  int get hashCode => Object.hash(
+      Object.hashAll(hosts),
+      Object.hashAll(profiles),
+      selectedHostId,
+      selectedProfileId,
+      selectedApplication);
 
   MoonlightHost? get selectedHost {
     for (final host in hosts) {
@@ -164,4 +184,12 @@ class MoonlightConfig {
       }
     }
   }
+}
+
+bool _listEquals<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

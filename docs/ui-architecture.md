@@ -22,29 +22,30 @@ lib/src/
       presentation/               PauseOverlay et OverlayMenu
     settings/
       models/                     état de navigation, valeurs, actions et schéma
-      application/                settings_providers.dart
+      application/                settings_providers.dart, settings_actions.dart
       presentation/               SettingsContainer et SettingsPage
+  catalog/                      contrats, sources et agrégation du catalogue
   shared/
     assets/                       résolution des chemins d'images
     layout/                       ResponsiveMetrics
     theme/                        LauncherTheme
     notifications/                toast_provider.dart
-  providers/                      injection des services, bootstrap, orchestration du shell
+  providers/                      injection des services, bootstrap et orchestration du shell
 ```
 
 ## Où ajouter du code
 
 - **Une enum ou une valeur d'état** : `models/` de sa fonctionnalité. Un fichier dédié pour chaque enum. Les modèles n'importent pas les widgets. Le schéma des réglages contient les libellés et icônes d'affichage ; il dépend donc de Flutter mais ne contient aucun widget.
-- **Une intention de navigation ou un provider d'état UI** : `application/` de la fonctionnalité. Les abonnements aux services passent par les providers d'injection existants.
+- **Une intention de navigation ou une action métier** : `application/` de la fonctionnalité. Les abonnements aux services passent par les providers d'injection existants ; le shell ne contient que le routage des intentions.
 - **Un écran ou un composant** : `presentation/`. Les composants de l'accueil sont dans `widgets/` ; un petit helper privé utilisé par un seul composant peut rester dans le même fichier pour éviter une dispersion inutile.
 - **Une adaptation Riverpod de route** : le fichier `*_container.dart`. Les abonnements fréquents restent proches des zones qui changent, pour préserver les optimisations de rebuild.
 - **Une ressource réellement partagée** : `shared/`, avec un dossier nommé d'après sa responsabilité. Ne pas y déplacer un composant utilisé par un seul écran.
 
 Le fichier `settings_model.dart` est un point d'entrée des modèles des réglages : il exporte `settings_nav_state.dart`, `settings_view.dart`, `settings_row_action.dart` et `settings_schema.dart`. Les définitions sont dans ces fichiers dédiés. `focus_state.dart` exporte les deux enums nécessaires à ses consommateurs. Les exports sont réservés aux APIs de modèles et au point d'entrée du routeur, pas aux vues.
 
-Les services Linux et les packages d'entrée conservent leur structure décrite dans [monorepo.md](monorepo.md). Cette réorganisation n'ajoute pas de dépendance des packages vers l'UI.
+Les services Linux et les packages d'entrée conservent leur structure décrite dans [monorepo.md](monorepo.md). Cette réorganisation n'ajoute pas de dépendance des packages vers l'UI. L'agrégation `sectionsProvider` appartient à `catalog/` ; `config/` ne fournit que la configuration locale.
 
-Validation depuis la racine : `dart run tool/check.dart`. Les captures existantes restent opt-in avec `--goldens`.
+Validation depuis la racine : `dart run tool/check.dart`. Les captures existantes restent opt-in avec `--goldens`. Les compteurs `BuildCounter`/`ServiceCallCounter` caractérisent les invalidations dans les tests, sans promettre un coût de rendu.
 
 ## Navigation clavier
 

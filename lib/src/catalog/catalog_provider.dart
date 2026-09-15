@@ -3,7 +3,14 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
+
+final catalogServiceCallCounterProvider =
+    Provider<ServiceCallCounter>((_) => ServiceCallCounter());
 
 final moonlightHelperProvider = Provider<MoonlightHelperClient>(
   (ref) => ref.read(moonlightHelperClientProvider),
@@ -23,6 +30,7 @@ final moonlightApplicationsProvider =
   final host = ref.watch(
       moonlightSettingsProvider.select((value) => value.value?.selectedHost));
   if (host == null) return const [];
+  ref.read(catalogServiceCallCounterProvider).markCall();
   final apps =
       await ref.read(moonlightHelperProvider).applications(host.address);
   return Future.wait(apps.map((app) async {
@@ -32,6 +40,57 @@ final moonlightApplicationsProvider =
     return app;
   }));
 });
+
+/// Agrégation du catalogue : la configuration ne connaît plus les sources
+/// distantes. Ajouter une source se fait ici, sans modifier le shell ou Settings.
+final sectionsProvider = Provider<List<CatalogSection>>((ref) {
+  final configured = ref.watch(configProvider.select(
+    (config) => config.value?.sections ?? const <MenuSection>[],
+  ));
+  final local = configured
+      .map((section) => CatalogApplicationSection(
+            name: section.name,
+            entries: section.entries
+                .map((entry) => CatalogApplicationAdapter(
+                      namespace: 'local',
+                      sourceId: entry.id,
+                      source:
+                          const CatalogSource(kind: CatalogSourceKind.local),
+                      title: entry.title,
+                      subtitle: entry.subtitle,
+                      badge: entry.badge,
+                      artwork: entry.artwork,
+                      launchSpec: entry.launchSpec,
+                    ))
+                .toList(growable: false),
+          ))
+      .toList(growable: false);
+  final remote =
+      ref.watch(moonlightCatalogProvider).value ?? const <CatalogApplication>[];
+  ref.watch(folderSourcesKeyProvider);
+  final folderSources = ref.read(settingsProvider).folderSources;
+  if (!folderSources.contains('local') &&
+      !folderSources.contains('moonlight')) {
+    return List.unmodifiable([
+      ...local,
+      if (remote.isNotEmpty)
+        CatalogApplicationSection(name: 'Moonlight', entries: remote),
+    ]);
+  }
+  final applications = <CatalogApplication>[
+    for (final section in local) ...section.entries,
+    ...remote,
+  ];
+  return [
+    CatalogNodeSection(
+      name: 'Accueil',
+      entries: CatalogOrganizer(folderSources).organize(applications),
+    ),
+  ];
+});
+
+/// Alias explicite pour les consommateurs qui parlent en termes de catalogue.
+final catalogSectionsProvider = sectionsProvider;
 
 final moonlightCatalogProvider =
     FutureProvider<List<CatalogApplication>>((ref) async {
@@ -77,6 +136,7 @@ Future<String?> _cachedArtwork(
   if (await _isValidImage(file)) return path;
   if (await file.exists()) await file.delete();
   try {
+    ref.read(catalogServiceCallCounterProvider).markCall();
     final uri =
         await ref.read(moonlightHelperProvider).artwork(address, appId, path);
     return uri != null && await _isValidImage(File(uri.toFilePath()))

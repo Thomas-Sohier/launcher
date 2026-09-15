@@ -78,4 +78,18 @@ class CatalogFolderNode implements CatalogFolder {
   final Uri? artwork;
   @override
   final List<CatalogNode> children;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogFolderNode &&
+      id == other.id &&
+      title == other.title &&
+      subtitle == other.subtitle &&
+      badge == other.badge &&
+      artwork == other.artwork &&
+      listEquals(children, other.children);
+
+  @override
+  int get hashCode => Object.hash(
+      id, title, subtitle, badge, artwork, Object.hashAll(children));
 }

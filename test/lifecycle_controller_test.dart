@@ -29,6 +29,8 @@ class _FakeProcessHandle implements ProcessHandle {
 class _FakeProcess implements ProcessPort {
   int launches = 0;
   bool alive = true;
+  int? descendantChecksBeforeExit;
+  int _aliveChecks = 0;
   bool stopSucceeds = true;
   bool continueSucceeds = true;
   late final _FakeProcessHandle handle;
@@ -54,7 +56,14 @@ class _FakeProcess implements ProcessPort {
   }
 
   @override
-  bool groupAlive(int pgid) => alive;
+  bool groupAlive(int pgid) {
+    if (descendantChecksBeforeExit case final limit?) {
+      return _aliveChecks++ < limit;
+    }
+    return alive;
+  }
+
+  void exitLeader() => handle._exit.complete(0);
 
   @override
   bool pidInGroup(int pid, int pgid) => pid == 101;
@@ -174,6 +183,20 @@ void main() {
     expect(controller.active, isNull);
     expect(controller.state, LifecycleState.stopped);
     expect(process.events, ['terminate']);
+  });
+
+  test('leader exit keeps tracking live descendants', () async {
+    final process = _FakeProcess()..descendantChecksBeforeExit = 3;
+    final controller = _controller(process, _FakeSway(), _FakeStore());
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+
+    process.exitLeader();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(controller.active, isNotNull);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(controller.state, LifecycleState.stopped);
+    expect(controller.active, isNull);
   });
 
   test('stale recovery identity never receives SIGCONT', () async {

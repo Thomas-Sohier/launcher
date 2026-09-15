@@ -163,13 +163,19 @@ class SwayCommandClient {
     final parser = _FrameParser();
     _subscription = _socket.listen(
       (chunk) {
-        for (final frame in parser.add(chunk)) {
-          _handleReply(frame);
+        try {
+          for (final frame in parser.add(chunk)) {
+            _handleReply(frame);
+          }
+        } catch (error, stackTrace) {
+          _failConnection(error, stackTrace);
         }
       },
-      onError: (Object err) => _abortQueue(err),
-      onDone: () =>
-          _abortQueue(const SocketException('Sway command socket closed')),
+      onError: (Object err, StackTrace stackTrace) =>
+          _failConnection(err, stackTrace),
+      onDone: () => _failConnection(
+          const SocketException('Sway command socket closed'),
+          StackTrace.current),
     );
   }
 
@@ -204,6 +210,16 @@ class SwayCommandClient {
     }
   }
 
+  void _failConnection(Object error, StackTrace stackTrace) {
+    if (_closed) return;
+    _closed = true;
+    _abortQueue(error);
+    // Do not leave a dead Unix socket or listener behind after a late
+    // parser/read error.
+    unawaited(_subscription.cancel());
+    unawaited(_socket.close());
+  }
+
   void _abortQueue(Object error) {
     while (_pendingRequests.isNotEmpty) {
       final completer = _pendingRequests.removeFirst();
@@ -224,24 +240,44 @@ class SwayCommandClient {
       // A timed-out reply cannot safely be removed from a FIFO: its late
       // response could satisfy the next request. Abort the whole connection.
       await close();
-      throw TimeoutException('Sway IPC request timed out after 5s');
+      throw TimeoutException(
+          'Sway IPC request timed out after ${_requestTimeout.inSeconds}s');
+    } catch (_) {
+      // A late socket/parser error invalidates the FIFO as well. Closing the
+      // connection is safer than allowing a later response to be mispaired.
+      if (!_closed) await close();
+      rethrow;
     }
   }
 
   /// Exécute une ou plusieurs commandes Sway groupées (ex: `workspace 2; [con_id=42] focus`).
   Future<bool> runCommand(String command) async {
     final reply = await _request(SwayMsgType.runCommand, command);
-    final results = jsonDecode(reply);
-    if (results is List) {
-      return results.every((r) => r is Map && r['success'] == true);
+    try {
+      final results = jsonDecode(reply);
+      if (results is List && results.isNotEmpty) {
+        return results.every((r) => r is Map && r['success'] == true);
+      }
+      throw const FormatException('Sway command reply is not a non-empty list');
+    } catch (_) {
+      await close();
+      rethrow;
     }
-    return false;
   }
 
   /// Récupère l'arbre complet des fenêtres sous forme de Map JSON.
   Future<Map<String, dynamic>> getTree() async {
     final reply = await _request(SwayMsgType.getTree);
-    return jsonDecode(reply) as Map<String, dynamic>;
+    try {
+      final tree = jsonDecode(reply);
+      if (tree is! Map<String, dynamic>) {
+        throw const FormatException('Sway tree reply is not an object');
+      }
+      return tree;
+    } catch (_) {
+      await close();
+      rethrow;
+    }
   }
 
   Future<void> close() async {
@@ -294,6 +330,7 @@ class SwayEventClient {
   bool _closed = false;
   final _windows = StreamController<SwayWindowEvent>.broadcast();
   final _shutdown = StreamController<void>.broadcast();
+  late final StreamSubscription<List<int>> _subscription;
 
   Stream<SwayWindowEvent> get onWindow => _windows.stream;
   Stream<void> get onShutdown => _shutdown.stream;
@@ -314,14 +351,24 @@ class SwayEventClient {
     final client = SwayEventClient._(socket);
     final parser = _FrameParser();
 
-    socket.listen(
+    client._subscription = socket.listen(
       (chunk) {
-        for (final frame in parser.add(chunk)) {
-          client._dispatch(frame);
+        try {
+          for (final frame in parser.add(chunk)) {
+            client._dispatch(frame);
+          }
+        } catch (error, stackTrace) {
+          client._notifySocketError(error, stackTrace);
         }
       },
-      onDone: () => client._shutdown.add(null),
-      onError: (Object e) => client._shutdown.addError(e),
+      onDone: () {
+        client._notifySocketError(
+            const SocketException('Sway event socket closed'),
+            StackTrace.current);
+        if (!client._shutdown.isClosed) client._shutdown.add(null);
+      },
+      onError: (Object error, StackTrace stackTrace) =>
+          client._notifySocketError(error, stackTrace),
     );
 
     socket.add(_encode(SwayMsgType.subscribe, jsonEncode(events)));
@@ -337,12 +384,20 @@ class SwayEventClient {
     return client;
   }
 
+  void _notifySocketError(Object error, StackTrace stackTrace) {
+    if (!_subscriptionAck.isCompleted) {
+      _subscriptionAck.completeError(error, stackTrace);
+    }
+    if (!_shutdown.isClosed) _shutdown.addError(error, stackTrace);
+  }
+
   void _dispatch(_Frame f) {
     if (!f.isEvent) {
       if (!_subscriptionAck.isCompleted) {
         try {
           final value = jsonDecode(f.payload);
           final ok = value is List &&
+              value.isNotEmpty &&
               value.every((item) => item is Map && item['success'] == true);
           _subscriptionAck.complete(ok);
         } catch (e) {
@@ -352,14 +407,21 @@ class SwayEventClient {
       return;
     }
     if (f.eventType == _windowEventType) {
-      final obj = jsonDecode(f.payload) as Map<String, dynamic>;
-      final change = obj['change'] as String? ?? '';
-      final container = obj['container'];
-      if (container is Map<String, dynamic>) {
-        _windows.add(SwayWindowEvent(change, container));
-      } else if (container is Map) {
-        _windows
-            .add(SwayWindowEvent(change, container.cast<String, dynamic>()));
+      try {
+        final decoded = jsonDecode(f.payload);
+        if (decoded is! Map) {
+          throw const FormatException('window event is not an object');
+        }
+        final change = decoded['change'] as String? ?? '';
+        final container = decoded['container'];
+        if (container is Map<String, dynamic>) {
+          _windows.add(SwayWindowEvent(change, container));
+        } else if (container is Map) {
+          _windows
+              .add(SwayWindowEvent(change, container.cast<String, dynamic>()));
+        }
+      } catch (error, stackTrace) {
+        _notifySocketError(error, stackTrace);
       }
     }
   }
@@ -371,6 +433,7 @@ class SwayEventClient {
       _subscriptionAck
           .completeError(const SocketException('Sway event socket closed'));
     }
+    await _subscription.cancel();
     await _socket.close();
     await _windows.close();
     await _shutdown.close();

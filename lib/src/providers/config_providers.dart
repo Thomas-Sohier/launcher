@@ -12,13 +12,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
-import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
-import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+
+// Public compatibility export; catalog aggregation is implemented in the
+// catalog layer, not in this configuration service.
+export 'package:switch_launcher/src/catalog/catalog_provider.dart'
+    show sectionsProvider, catalogSectionsProvider, moonlightCatalogProvider;
 
 /// Configuration par défaut injectée à la première exécution si aucun fichier n'existe.
 const String kDefaultConfig = '''
@@ -187,6 +189,20 @@ final settingsProvider = Provider<Settings>((ref) {
 
 /// Slice utilisée uniquement par l'accueil. Les réglages runtime/input ne
 /// reconstruisent pas le shell visuel lorsqu'ils changent.
+/// Stable scalar key for input bindings. It avoids restarting/reconfiguring
+/// evdev when an unrelated visual setting changes.
+final inputBindingsKeyProvider = Provider<String>((ref) {
+  final settings = ref.watch(settingsProvider);
+  return [settings.guideBinding, ...settings.fallbackBindings].join('\u0000');
+});
+
+/// Stable scalar key for set-valued settings. Riverpod select compares the
+/// key by value instead of observing a freshly wrapped Set on every snapshot.
+final folderSourcesKeyProvider = Provider<String>((ref) {
+  final sources = ref.watch(settingsProvider).folderSources.toList()..sort();
+  return sources.join('\u0000');
+});
+
 final homeSettingsProvider = Provider<Settings>((ref) {
   ref.watch(settingsProvider.select((settings) => (
         settings.background,
@@ -199,51 +215,6 @@ final homeSettingsProvider = Provider<Settings>((ref) {
         settings.showNetwork,
       )));
   return ref.read(settingsProvider);
-});
-
-/// 🎯 Slice Jeux/Apps : observe la liste des sections et les sources du catalogue.
-/// Les réglages input et thème ne sont pas lus par cette projection.
-final sectionsProvider = Provider<List<CatalogSection>>((ref) {
-  final configured = ref.watch(configProvider.select(
-    (config) => config.value?.sections ?? const <MenuSection>[],
-  ));
-  final local = configured
-      .map((section) => CatalogApplicationSection(
-            name: section.name,
-            entries: section.entries
-                .map((entry) => CatalogApplicationAdapter(
-                      namespace: 'local',
-                      sourceId: entry.id,
-                      source:
-                          const CatalogSource(kind: CatalogSourceKind.local),
-                      title: entry.title,
-                      subtitle: entry.subtitle,
-                      badge: entry.badge,
-                      artwork: entry.artwork,
-                      launchSpec: entry.launchSpec,
-                    ))
-                .toList(growable: false),
-          ))
-      .toList(growable: false);
-  final remote =
-      ref.watch(moonlightCatalogProvider).value ?? const <CatalogApplication>[];
-  final folderSources =
-      ref.watch(settingsProvider.select((s) => s.folderSources));
-  if (!folderSources.contains('local') &&
-      !folderSources.contains('moonlight')) {
-    return [
-      ...local,
-      if (remote.isNotEmpty)
-        CatalogApplicationSection(name: 'Moonlight', entries: remote),
-    ];
-  }
-  final applications = <CatalogApplication>[
-    for (final section in local)
-      ...section.entries.whereType<CatalogApplication>(),
-    ...remote,
-  ];
-  final nodes = CatalogOrganizer(folderSources).organize(applications);
-  return [CatalogNodeSection(name: 'Accueil', entries: nodes)];
 });
 
 /// Localisation réactive, sans état global mutable.

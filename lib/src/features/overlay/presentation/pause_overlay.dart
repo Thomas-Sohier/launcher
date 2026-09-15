@@ -14,7 +14,10 @@ class PauseOverlay extends ConsumerWidget {
     final visible =
         ref.watch(overlayProvider.select((choice) => choice != null));
     if (!visible) return const SizedBox.shrink();
-    return OverlayMenu(
-        appTitle: ref.watch(appControllerProvider)?.active?.entry.title ?? '');
+    final snapshot = ref.watch(lifecycleSnapshotProvider).value;
+    final title = snapshot?.title ??
+        ref.read(appControllerProvider)?.active?.entry.title ??
+        '';
+    return OverlayMenu(appTitle: title);
   }
 }

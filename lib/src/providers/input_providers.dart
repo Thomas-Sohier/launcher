@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_linux/launcher_input_linux.dart';
 
+import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
 /// Facade evdev globale (singleton au niveau du ProviderScope).
@@ -66,10 +67,16 @@ List<Binding> _bindingsFor(Ref ref) {
 final inputReadyProvider = FutureProvider<void>((ref) async {
   final service = ref.watch(inputServiceProvider);
   final bindings = _bindingsFor(ref);
+  // Disposing this provider or cancelling bootstrap aborts a start which is
+  // still waiting for the worker readiness handshake.
+  ref.onDispose(() {
+    unawaited(service.dispose());
+  });
+  ref.read(bootstrapCancellationProvider).register(service.dispose);
   await service.start(bindings);
 
   // A reload or a Guide learning updates the backend without restarting evdev.
-  ref.listen(settingsProvider, (_, __) {
+  ref.listen(inputBindingsKeyProvider, (_, __) {
     service.setBindings(_bindingsFor(ref));
   });
 });

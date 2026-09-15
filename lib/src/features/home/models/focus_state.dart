@@ -6,6 +6,7 @@
 // input intents to new snapshots. Kept free of Flutter/Riverpod so it stays a
 // plain, trivially testable value type.
 
+import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 
 import 'dock_action.dart';
@@ -15,16 +16,33 @@ export 'dock_action.dart';
 export 'focus_region.dart';
 
 /// Immutable focus/navigation snapshot for the home grid.
+@immutable
 class FocusState {
-  const FocusState({
-    required this.sections,
-    this.dock = kDefaultDock,
+  FocusState({
+    required List<CatalogSection> sections,
+    List<DockAction> dock = kDefaultDock,
     this.region = FocusRegion.tiles,
     this.sectionIndex = 0,
     this.tileIndex = 0,
     this.dockIndex = 0,
-    this.folderPath = const [],
-    this.rememberedSelectionByPath = const {},
+    List<String> folderPath = const [],
+    Map<String, String> rememberedSelectionByPath = const {},
+  })  : sections = List.unmodifiable(sections),
+        dock = List.unmodifiable(dock),
+        folderPath = List.unmodifiable(folderPath),
+        rememberedSelectionByPath = Map.unmodifiable(rememberedSelectionByPath);
+
+  // Keeps unchanged collections identical, which is important for Riverpod
+  // selectors (moving a tile must not rebuild the dock or status bar).
+  const FocusState._from({
+    required this.sections,
+    required this.dock,
+    required this.region,
+    required this.sectionIndex,
+    required this.tileIndex,
+    required this.dockIndex,
+    required this.folderPath,
+    required this.rememberedSelectionByPath,
   });
 
   final List<CatalogSection> sections;
@@ -103,16 +121,18 @@ class FocusState {
     List<String>? folderPath,
     Map<String, String>? rememberedSelectionByPath,
   }) {
-    return FocusState(
-      sections: sections ?? this.sections,
-      dock: dock ?? this.dock,
+    return FocusState._from(
+      sections: sections == null ? this.sections : List.unmodifiable(sections),
+      dock: dock == null ? this.dock : List.unmodifiable(dock),
       region: region ?? this.region,
       sectionIndex: sectionIndex ?? this.sectionIndex,
       tileIndex: tileIndex ?? this.tileIndex,
       dockIndex: dockIndex ?? this.dockIndex,
-      folderPath: folderPath ?? this.folderPath,
-      rememberedSelectionByPath:
-          rememberedSelectionByPath ?? this.rememberedSelectionByPath,
+      folderPath:
+          folderPath == null ? this.folderPath : List.unmodifiable(folderPath),
+      rememberedSelectionByPath: rememberedSelectionByPath == null
+          ? this.rememberedSelectionByPath
+          : Map.unmodifiable(rememberedSelectionByPath),
     );
   }
 

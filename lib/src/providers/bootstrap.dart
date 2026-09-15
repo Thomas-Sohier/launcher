@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
@@ -15,22 +16,41 @@ import 'package:switch_launcher/src/providers/sway_providers.dart';
 /// Timeout de garde maximal pour le démarrage complet de la session kiosk.
 const Duration _kBootstrapTimeout = Duration(seconds: 5);
 
+/// Injected to make cancellation deterministic in tests and configurable by
+/// the composition root without coupling the boot sequence to a clock.
+final bootstrapTimeoutProvider = Provider<Duration>((_) => _kBootstrapTimeout);
+
 /// Complété une fois que tout le backend est prêt.
 /// Gère le parallélisme post-config et protège la session contre les blocages.
 final bootstrapProvider = FutureProvider<void>((ref) async {
+  // Future.timeout alone only stops awaiting: it does not stop sockets or the
+  // evdev isolate. Abort both providers before publishing the timeout.
+  final timeout = ref.read(bootstrapTimeoutProvider);
+  final cancellation = ref.read(bootstrapCancellationProvider);
+  late final Timer timeoutTimer;
+  var timedOut = false;
+  timeoutTimer = Timer(timeout, () {
+    timedOut = true;
+    cancellation.cancel();
+  });
   try {
     await _bootSequence(ref).timeout(
-      _kBootstrapTimeout,
+      timeout,
       onTimeout: () {
+        // The timer normally performs this one tick earlier. Keep the
+        // cancellation in the timeout branch too when both callbacks race.
+        if (!timedOut) {
+          timedOut = true;
+          cancellation.cancel();
+        }
         throw TimeoutException(
-          'Bootstrap timed out after ${_kBootstrapTimeout.inSeconds}s.\n'
+          'Bootstrap timed out after ${timeout.inSeconds}s.\n'
           'Check systemd logs, Sway IPC socket, and /dev/input permissions.',
         );
       },
     );
-  } catch (e) {
-    // Fait remonter l'erreur proprement vers _DiagnosticApp dans LauncherApp
-    rethrow;
+  } finally {
+    timeoutTimer.cancel();
   }
 });
 

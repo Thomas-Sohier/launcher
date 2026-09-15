@@ -64,4 +64,4 @@ container.dispose();
 await input.dispose();
 ```
 
-Les abonnements de périphériques reçoivent le snapshot actuel avant les changements suivants : une UI montée après le démarrage ne perd plus la liste initiale broadcast. Les snapshots exposés par les backends ne sont pas modifiables par les consommateurs. Un service est à démarrage unique ; créer une nouvelle instance après sa destruction.
+Les abonnements de périphériques reçoivent le snapshot actuel avant les changements suivants : une UI montée après le démarrage ne perd plus la liste initiale broadcast. Les snapshots exposés par les backends ne sont pas modifiables par les consommateurs. Les modèles partagés suivent la même convention : champs `final`, listes/ensembles/maps encapsulés à la construction, égalité par valeur lorsque le snapshot traverse une frontière Riverpod. Les états runtime explicitement mutables (`AppInstance`) restent l'exception documentée. Un service est à démarrage unique ; créer une nouvelle instance après sa destruction.

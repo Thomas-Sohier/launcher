@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart';
+
 enum MoonlightCodec { auto, h264, h265, av1 }
 
 enum MoonlightRemote { auto, yes, no }
@@ -8,6 +10,7 @@ enum MoonlightPlatform { auto, pi, imx, aml, rk, x11, x11Vdpau, sdl, fake }
 
 enum MoonlightLogLevel { normal, verbose, debug }
 
+@immutable
 class MoonlightProfile {
   const MoonlightProfile({
     required this.id,
@@ -52,6 +55,54 @@ class MoonlightProfile {
   final bool windowed;
   final MoonlightPlatform platform;
   final MoonlightLogLevel logLevel;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MoonlightProfile &&
+      id == other.id &&
+      label == other.label &&
+      width == other.width &&
+      height == other.height &&
+      fps == other.fps &&
+      bitrateKbps == other.bitrateKbps &&
+      codec == other.codec &&
+      hdr == other.hdr &&
+      rotation == other.rotation &&
+      remote == other.remote &&
+      localAudio == other.localAudio &&
+      surround == other.surround &&
+      allowGameSettings == other.allowGameSettings &&
+      allowUnsupported == other.allowUnsupported &&
+      quitAppAfter == other.quitAppAfter &&
+      viewOnly == other.viewOnly &&
+      mouseEmulation == other.mouseEmulation &&
+      windowed == other.windowed &&
+      platform == other.platform &&
+      logLevel == other.logLevel;
+
+  @override
+  int get hashCode => Object.hashAll([
+        id,
+        label,
+        width,
+        height,
+        fps,
+        bitrateKbps,
+        codec,
+        hdr,
+        rotation,
+        remote,
+        localAudio,
+        surround,
+        allowGameSettings,
+        allowUnsupported,
+        quitAppAfter,
+        viewOnly,
+        mouseEmulation,
+        windowed,
+        platform,
+        logLevel,
+      ]);
 
   MoonlightProfile copyWith({
     MoonlightCodec? codec,

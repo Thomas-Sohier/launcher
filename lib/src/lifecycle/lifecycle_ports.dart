@@ -1,11 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
 /// Événement de fenêtre transmis par un adaptateur de compositeur.
+@immutable
 class SwayWindowEvent {
-  const SwayWindowEvent(this.change, this.container);
+  const SwayWindowEvent(this.change, Map<String, dynamic> container)
+      : _container = container;
 
   final String change;
-  final Map<String, dynamic> container;
+  final Map<String, dynamic> _container;
+  Map<String, dynamic> get container => Map.unmodifiable(_container);
 
   int? get conId => container['id'] as int?;
   int? get pid => container['pid'] as int?;
@@ -18,6 +23,42 @@ class SwayWindowEvent {
 
 /// Paramètres strictement nécessaires à l'orchestrateur de cycle de vie.
 /// Les réglages visuels ne franchissent pas cette frontière.
+@immutable
+
+/// Read-only lifecycle view consumed by UI observers.
+@immutable
+class LifecycleSnapshot {
+  const LifecycleSnapshot({
+    required this.state,
+    required this.applicationId,
+    required this.title,
+    this.pid,
+    this.pgid,
+    this.conId,
+  });
+
+  final LifecycleState state;
+  final String applicationId;
+  final String title;
+  final int? pid;
+  final int? pgid;
+  final int? conId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LifecycleSnapshot &&
+      state == other.state &&
+      applicationId == other.applicationId &&
+      title == other.title &&
+      pid == other.pid &&
+      pgid == other.pgid &&
+      conId == other.conId;
+
+  @override
+  int get hashCode =>
+      Object.hash(state, applicationId, title, pid, pgid, conId);
+}
+
 class LifecycleOptions {
   const LifecycleOptions({
     required this.launcherWorkspace,
@@ -83,6 +124,7 @@ abstract interface class SwayPort {
   Future<void> close();
 }
 
+@immutable
 class PausedSessionRecord {
   const PausedSessionRecord({
     required this.pid,

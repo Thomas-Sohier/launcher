@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -16,6 +18,29 @@ class _MemoryConfig extends ConfigNotifier {
 }
 
 void main() {
+  test('bootstrap timeout aborts the gate instead of leaving it pending',
+      () async {
+    final input = Completer<void>();
+    final sway = Completer<SwayBoot>();
+    final container = ProviderContainer(
+      retry: (_, __) => null,
+      overrides: [
+        bootstrapTimeoutProvider
+            .overrideWithValue(const Duration(milliseconds: 20)),
+        configProvider.overrideWith(_MemoryConfig.new),
+        inputReadyProvider.overrideWith((ref) => input.future),
+        swayBootProvider.overrideWith((ref) => sway.future),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await expectLater(
+      container.read(bootstrapProvider.future),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(container.read(bootstrapProvider).hasError, isTrue);
+  });
+
   test('saving configuration does not restart the bootstrap gate', () async {
     final container = ProviderContainer(overrides: [
       configProvider.overrideWith(_MemoryConfig.new),

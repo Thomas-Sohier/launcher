@@ -7,28 +7,20 @@
 // Everything else lives in the focused notifiers it drives.
 
 import 'dart:async';
-import 'dart:developer' as developer;
-import 'dart:math';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell_mode.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
-import 'package:switch_launcher/src/catalog/catalog_provider.dart';
-import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
-import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
-import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
@@ -187,59 +179,9 @@ class ShellController extends Notifier<ShellMode> {
           notifier.intoContent();
         } else {
           switch (nav.row.action) {
-            case SettingsRowAction.reassignGuide:
-              _input.learnNext();
-              notifier.setLearning(true);
-            case SettingsRowAction.cycleLanguage:
-              _cycleLanguage();
-            case SettingsRowAction.cycleAccent:
-              _cycleAccent();
-            case SettingsRowAction.cycleTileRatio:
-              _cycleTileRatio();
-            case SettingsRowAction.cycleFolderSources:
-              _cycleFolderSources();
-            case SettingsRowAction.discoverMoonlightHost:
-              _discoverMoonlightHost();
-            case SettingsRowAction.pairMoonlightHost:
-              _pairMoonlightHost();
-            case SettingsRowAction.cycleMoonlightHost:
-              _cycleMoonlightHost();
-            case SettingsRowAction.cycleMoonlightProfile:
-              _cycleMoonlightProfile();
-            case SettingsRowAction.cycleMoonlightApplication:
-              _cycleMoonlightApplication();
-            case SettingsRowAction.refreshMoonlightCatalog:
-              ref.invalidate(moonlightApplicationsProvider);
-              ref.invalidate(moonlightCatalogProvider);
-              _toast('Refreshing Moonlight applications…');
-            case SettingsRowAction.cycleMoonlightCodec:
-              _cycleMoonlightOption(MoonlightStreamOption.codec);
-            case SettingsRowAction.toggleMoonlightHdr:
-              _cycleMoonlightOption(MoonlightStreamOption.hdr);
-            case SettingsRowAction.cycleMoonlightRotation:
-              _cycleMoonlightOption(MoonlightStreamOption.rotation);
-            case SettingsRowAction.cycleMoonlightRemote:
-              _cycleMoonlightOption(MoonlightStreamOption.remote);
-            case SettingsRowAction.toggleMoonlightLocalAudio:
-              _cycleMoonlightOption(MoonlightStreamOption.localAudio);
-            case SettingsRowAction.cycleMoonlightSurround:
-              _cycleMoonlightOption(MoonlightStreamOption.surround);
-            case SettingsRowAction.toggleMoonlightGameSettings:
-              _cycleMoonlightOption(MoonlightStreamOption.gameSettings);
-            case SettingsRowAction.toggleMoonlightUnsupported:
-              _cycleMoonlightOption(MoonlightStreamOption.unsupported);
-            case SettingsRowAction.toggleMoonlightQuitAfter:
-              _cycleMoonlightOption(MoonlightStreamOption.quitAfter);
-            case SettingsRowAction.toggleMoonlightViewOnly:
-              _cycleMoonlightOption(MoonlightStreamOption.viewOnly);
-            case SettingsRowAction.toggleMoonlightMouseEmulation:
-              _cycleMoonlightOption(MoonlightStreamOption.mouseEmulation);
-            case SettingsRowAction.toggleMoonlightWindowed:
-              _cycleMoonlightOption(MoonlightStreamOption.windowed);
-            case SettingsRowAction.cycleMoonlightPlatform:
-              _cycleMoonlightOption(MoonlightStreamOption.platform);
-            case SettingsRowAction.cycleMoonlightLogLevel:
-              _cycleMoonlightOption(MoonlightStreamOption.logLevel);
+            case final action?:
+              // SettingsActions owns persistence, Moonlight and learning side effects.
+              unawaited(ref.read(settingsActionsProvider).execute(action));
             case null:
               break;
           }
@@ -252,146 +194,6 @@ class ShellController extends Notifier<ShellMode> {
         }
       default:
         break;
-    }
-  }
-
-  void _cycleLanguage() {
-    final settings = ref.read(settingsProvider);
-    const choices = ['auto', 'fr', 'en'];
-    final current = choices.indexOf(settings.language);
-    final language = choices[(current + 1) % choices.length];
-    _saveSettings(settings.copyWith(language: language),
-        confirmation: 'Language: $language');
-  }
-
-  void _cycleAccent() {
-    final settings = ref.read(settingsProvider);
-    final next = nextAccentChoice(settings.accent);
-    _saveSettings(settings.copyWith(accent: next.color),
-        confirmation: 'Accent colour: ${next.label}');
-  }
-
-  void _cycleFolderSources() {
-    final settings = ref.read(settingsProvider);
-    const choices = <Set<String>>[
-      {},
-      {'local'},
-      {'moonlight'},
-      {'local', 'moonlight'}
-    ];
-    final known = settings.folderSources
-        .where((v) => v == 'local' || v == 'moonlight')
-        .toSet();
-    final current = choices.indexWhere((choice) => setEquals(choice, known));
-    final next = choices[(current + 1) % choices.length];
-    final unknown =
-        settings.folderSources.where((v) => v != 'local' && v != 'moonlight');
-    final updated = {...unknown, ...next};
-    const labels = ['Aucun', 'PC local', 'Moonlight', 'Les deux'];
-    _saveSettings(settings.copyWith(folderSources: updated),
-        confirmation:
-            'Organisation en dossiers : ${labels[(current + 1) % labels.length]}');
-  }
-
-  void _cycleTileRatio() {
-    final settings = ref.read(settingsProvider);
-    final next = nextTileRatioChoice(settings.tileAspectRatio);
-    _saveSettings(settings.copyWith(tileAspectRatio: next.ratio),
-        confirmation: 'Tile shape: ${next.label}');
-  }
-
-  Future<void> _saveSettings(Settings settings,
-      {required String confirmation}) async {
-    try {
-      await ref.read(configProvider.notifier).saveSettings(settings);
-      _toast(confirmation);
-    } catch (e) {
-      _toast('Could not save setting: $e');
-    }
-  }
-
-  Future<void> _discoverMoonlightHost() async {
-    _toast('Searching for Sunshine…');
-    try {
-      final host =
-          await ref.read(moonlightSettingsProvider.notifier).discoverHost();
-      _toast(host == null
-          ? 'No Sunshine host found'
-          : 'Sunshine host found: ${host.name}');
-    } catch (e) {
-      _toast('Moonlight discovery failed: $e');
-    }
-  }
-
-  Future<void> _pairMoonlightHost() async {
-    final config = ref.read(moonlightSettingsProvider).value;
-    if (config?.selectedHost == null) {
-      _toast('Discover or select a Sunshine host first');
-      return;
-    }
-    final pin = Random.secure().nextInt(10000).toString().padLeft(4, '0');
-    final navigation = ref.read(settingsNavProvider.notifier);
-    navigation.setPairingPin(pin);
-    try {
-      await ref.read(moonlightSettingsProvider.notifier).pairSelectedHost(pin);
-      _toast('Moonlight paired successfully');
-    } catch (e) {
-      _toast('Moonlight pairing failed: $e');
-    } finally {
-      navigation.setPairingPin(null);
-    }
-  }
-
-  Future<void> _cycleMoonlightHost() async {
-    try {
-      final name =
-          await ref.read(moonlightSettingsProvider.notifier).nextHost();
-      _toast(name == null
-          ? 'Add a host to moonlight.toml first'
-          : 'Moonlight host: $name');
-    } catch (e) {
-      _toast('Could not save Moonlight host: $e');
-    }
-  }
-
-  Future<void> _cycleMoonlightApplication() async {
-    try {
-      final config = ref.read(moonlightSettingsProvider).value;
-      final host = config?.selectedHost;
-      if (host == null) {
-        _toast('Select a Sunshine host first');
-        return;
-      }
-      final apps = await ref
-          .read(moonlightHelperClientProvider)
-          .applications(host.address);
-      final title = await ref
-          .read(moonlightSettingsProvider.notifier)
-          .selectApplication(apps);
-      if (title != null) _toast('Moonlight application: $title');
-    } catch (e) {
-      _toast('Could not load applications: $e');
-    }
-  }
-
-  Future<void> _cycleMoonlightProfile() async {
-    try {
-      final label =
-          await ref.read(moonlightSettingsProvider.notifier).nextProfile();
-      if (label != null) _toast('Stream quality: $label');
-    } catch (e) {
-      _toast('Could not save Moonlight profile: $e');
-    }
-  }
-
-  Future<void> _cycleMoonlightOption(MoonlightStreamOption option) async {
-    try {
-      await ref
-          .read(moonlightSettingsProvider.notifier)
-          .cycleStreamOption(option);
-      _toast('Moonlight option updated');
-    } catch (e) {
-      _toast('Could not save Moonlight option: $e');
     }
   }
 
@@ -483,33 +285,6 @@ class ShellController extends Notifier<ShellMode> {
     }
   }
 
-  Future<void> _onLearned(Binding learned) async {
-    final nav = ref.read(settingsNavProvider);
-    if (!nav.learning) return;
-
-    // Décodage défensif des touches de secours
-    final settings = ref.read(settingsProvider);
-    final fallbackList = <Binding>[];
-    for (final raw in settings.fallbackBindings) {
-      try {
-        fallbackList.add(Binding.decode(raw));
-      } catch (e) {
-        developer.log('Skipping malformed fallback: "$raw"',
-            name: 'ShellController');
-      }
-    }
-
-    _input.setBindings([learned, ...fallbackList]);
-
-    // Persistance asynchrone sécurisée
-    try {
-      await ref.read(configProvider.notifier).saveGuideBinding(learned);
-      _toast('Guide set to: ${learned.describe()}');
-    } catch (e) {
-      _toast('Guide learned but could not be saved: $e');
-    } finally {
-      // Garantit la réactivation de l'interface même si l'I/O disque a échoué
-      ref.read(settingsNavProvider.notifier).setLearning(false);
-    }
-  }
+  Future<void> _onLearned(Binding learned) =>
+      ref.read(settingsActionsProvider).learned(learned);
 }

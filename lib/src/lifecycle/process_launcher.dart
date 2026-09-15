@@ -158,9 +158,15 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     if (!groupAlive(pgid)) return;
 
     // 1. Demande de terminaison propre
-    term(pgid);
+    final termSent = term(pgid);
+    if (!termSent && groupAlive(pgid)) {
+      throw StateError('Could not send SIGTERM to process group $pgid');
+    }
     // Réveille obligatoirement les processus suspendus (SIGSTOP)
-    continueGroup(pgid);
+    final continued = continueGroup(pgid);
+    if (!continued && groupAlive(pgid)) {
+      throw StateError('Could not send SIGCONT to process group $pgid');
+    }
 
     // 2. Attente adaptative basée sur une horloge monotone
     final stopwatch = Stopwatch()..start();
@@ -175,7 +181,9 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
 
     // 3. Secours forcé : SIGKILL immédiat si le groupe résiste
     if (groupAlive(pgid)) {
-      kill(pgid);
+      if (!kill(pgid) && groupAlive(pgid)) {
+        throw StateError('Could not send SIGKILL to process group $pgid');
+      }
 
       for (var i = 0; i < 15 && groupAlive(pgid); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 30));

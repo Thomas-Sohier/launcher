@@ -6,6 +6,7 @@
 // just disabled) — the launcher runs under a supervisor that would otherwise
 // restart-loop on a hard crash.
 
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
@@ -51,6 +53,23 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
   IpcSwayPort? port;
   AppController? controller;
 
+  // The provider owns both sockets for the whole attempt, including failures
+  // before AppController exists. Both disposal and bootstrap cancellation are
+  // abort hooks.
+  Future<void> closeResources() async {
+    try {
+      if (controller != null) {
+        await controller.dispose();
+      } else {
+        await evt?.close();
+        await cmd?.close();
+      }
+    } catch (_) {}
+  }
+
+  ref.onDispose(() => unawaited(closeResources()));
+  ref.read(bootstrapCancellationProvider).register(closeResources);
+
   try {
     // 1. Établissement des deux canaux de communication Unix Socket
     cmd = await SwayCommandClient.connect();
@@ -68,8 +87,8 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
       controller?.updateOptions(_lifecycleOptions(nextSettings));
     });
 
-    // 4. Enregistrement du nettoyage final à la destruction du ProviderScope
-    ref.onDispose(() => controller?.dispose());
+    // 4. Le hook de propriété ci-dessus ferme aussi les sockets en cas
+    // d'échec de souscription ou d'annulation pendant le démarrage.
 
     // 5. Récupération des conteneurs/jeux orphelins (§6.13)
     await controller.recoverOrphans();
@@ -112,6 +131,21 @@ final appControllerProvider = Provider<AppController?>((ref) {
   return ref.watch(
     swayBootProvider.select((async) => async.value?.controller),
   );
+});
+
+/// Snapshot réactif : l'instance mutable reste confinée au contrôleur.
+final lifecycleSnapshotProvider = StreamProvider<LifecycleSnapshot?>((ref) {
+  final controller = ref.watch(appControllerProvider);
+  if (controller == null) return Stream.value(null);
+  return Stream.multi((events) {
+    events.add(controller.snapshot);
+    final subscription = controller.onState.listen(
+      (_) => events.add(controller.snapshot),
+      onError: events.addError,
+      onDone: events.close,
+    );
+    events.onCancel = subscription.cancel;
+  });
 });
 
 /// Avertissement unique généré lors d'un échec de connexion à Sway.

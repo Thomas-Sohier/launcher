@@ -41,6 +41,21 @@ class AppController {
   bool get hasActive => _active != null;
   LifecycleState get state => _active?.state ?? LifecycleState.stopped;
 
+  LifecycleSnapshot get snapshot {
+    final instance = _active;
+    return instance == null
+        ? const LifecycleSnapshot(
+            state: LifecycleState.stopped, applicationId: '', title: '')
+        : LifecycleSnapshot(
+            state: instance.state,
+            applicationId: instance.id,
+            title: instance.entry.title,
+            pid: instance.pid,
+            pgid: instance.pgid,
+            conId: instance.conId,
+          );
+  }
+
   final _stateCtrl = StreamController<LifecycleState>.broadcast();
   final _signalCtrl = StreamController<ControllerSignal>.broadcast();
   final _errorCtrl = StreamController<String>.broadcast();
@@ -94,6 +109,8 @@ class AppController {
 
     try {
       final node = await _awaitWindow(inst, _options.launchTimeout);
+      // closeActive() may have completed while Sway was being polled.
+      if (!identical(_active, inst)) return;
       if (node == null) {
         await _failStartup(inst, 'no window appeared within timeout');
         return;
@@ -149,8 +166,14 @@ class AppController {
     } catch (_) {}
 
     while (DateTime.now().isBefore(deadline)) {
-      if (inst.state == LifecycleState.failed) break;
-      if (!_process.groupAlive(inst.pgid)) break;
+      if (_disposed ||
+          !identical(_active, inst) ||
+          inst.state == LifecycleState.failed) {
+        break;
+      }
+      if (!_process.groupAlive(inst.pgid)) {
+        break;
+      }
 
       // Résolu immédiatement dès l'émission de l'événement Sway
       if (_windowCompleter != null && _windowCompleter!.isCompleted) {
@@ -179,6 +202,9 @@ class AppController {
   }
 
   Future<void> _failStartup(AppInstance inst, String reason) async {
+    // A close or a newer session already owns the registry. Late startup
+    // results must never transition that session or publish stale errors.
+    if (!identical(_active, inst)) return;
     _emit(inst, LifecycleState.failed);
     _errorCtrl.add('Launch of "${inst.entry.title}" failed: $reason');
     try {
@@ -230,9 +256,28 @@ class AppController {
 
     _emit(inst, LifecycleState.pausing);
     if (!await _persistPaused(inst)) return;
-    if (!_process.stopGroup(inst.pgid)) {
+    bool stopped;
+    try {
+      stopped = _process.stopGroup(inst.pgid);
+    } catch (error) {
+      await _failActive(inst, 'could not stop process group: $error');
+      return;
+    }
+    if (!stopped) {
       await _pausedStore.clear();
       await _failActive(inst, 'could not stop process group');
+      return;
+    }
+    bool aliveAfterStop;
+    try {
+      aliveAfterStop = _process.groupAlive(inst.pgid);
+    } catch (error) {
+      await _failActive(
+          inst, 'could not inspect application while pausing: $error');
+      return;
+    }
+    if (!aliveAfterStop) {
+      await _failActive(inst, 'application exited while pausing');
       return;
     }
     try {
@@ -249,8 +294,27 @@ class AppController {
     if (inst == null || inst.state != LifecycleState.paused) return;
 
     _emit(inst, LifecycleState.resuming);
-    if (!_process.continueGroup(inst.pgid)) {
+    bool continued;
+    try {
+      continued = _process.continueGroup(inst.pgid);
+    } catch (error) {
+      await _failActive(inst, 'could not resume process group: $error');
+      return;
+    }
+    if (!continued) {
       await _failActive(inst, 'could not resume process group');
+      return;
+    }
+    bool aliveAfterResume;
+    try {
+      aliveAfterResume = _process.groupAlive(inst.pgid);
+    } catch (error) {
+      await _failActive(
+          inst, 'could not inspect application while resuming: $error');
+      return;
+    }
+    if (!aliveAfterResume) {
+      await _failActive(inst, 'application exited while resuming');
       return;
     }
 
@@ -282,7 +346,15 @@ class AppController {
     }
 
     if (inst.state == LifecycleState.paused) {
-      if (!_process.continueGroup(inst.pgid)) {
+      bool continued;
+      try {
+        continued = _process.continueGroup(inst.pgid);
+      } catch (error) {
+        await _failActive(
+            inst, 'could not resume process group for close: $error');
+        return;
+      }
+      if (!continued) {
         await _failActive(inst, 'could not resume process group for close');
         return;
       }
@@ -306,7 +378,15 @@ class AppController {
   // --- Natural termination / crash watching (§6.9) -------------------------
 
   void _watchExit(AppInstance inst) {
-    inst.process.exitCode.then((_) async {
+    inst.process.exitCode.then<void>(
+      (_) => _handleNaturalExit(inst),
+      onError: (Object error, StackTrace stackTrace) =>
+          _handleProcessExitError(inst, error, stackTrace),
+    );
+  }
+
+  Future<void> _handleNaturalExit(AppInstance inst) async {
+    try {
       if (_disposed) return;
       // Le leader peut disparaître avant ses descendants : on conserve le
       // suivi jusqu'à disparition réelle du groupe, sans timeout arbitraire.
@@ -333,7 +413,24 @@ class AppController {
       }
       _finalize(inst);
       _signalCtrl.add(ControllerSignal.home);
-    });
+    } catch (error, stackTrace) {
+      _handleProcessExitError(inst, error, stackTrace);
+    }
+  }
+
+  void _handleProcessExitError(
+      AppInstance inst, Object error, StackTrace stackTrace) {
+    if (_disposed || !identical(_active, inst)) return;
+    _errorCtrl.add('Could not observe process ${inst.pid}: $error');
+    // A failed exit future is not proof that descendants stopped. Keep the
+    // same group-based policy and let the normal watcher resolve it.
+    if (!_process.groupAlive(inst.pgid) && inst.state.isActive) {
+      if (inst.state.canTransitionTo(LifecycleState.stopped)) {
+        _emit(inst, LifecycleState.stopped);
+      }
+      _finalize(inst);
+      _signalCtrl.add(ControllerSignal.error);
+    }
   }
 
   void _onWindowEvent(SwayWindowEvent e) {
@@ -384,7 +481,14 @@ class AppController {
     }
     if (record == null) return;
 
-    if (!_process.groupAlive(record.pgid)) {
+    bool alive;
+    try {
+      alive = _process.groupAlive(record.pgid);
+    } catch (error) {
+      _errorCtrl.add('Could not inspect paused session group: $error');
+      return;
+    }
+    if (!alive) {
       try {
         await _clearPersisted();
       } catch (e) {
@@ -402,7 +506,15 @@ class AppController {
       return;
     }
 
-    if (_process.continueGroup(record.pgid)) {
+    bool continued;
+    try {
+      continued = _process.continueGroup(record.pgid);
+    } catch (error) {
+      _errorCtrl.add(
+          'Could not resume recovered process group (${record.pgid}): $error');
+      continued = false;
+    }
+    if (continued) {
       try {
         await _clearPersisted();
       } catch (e) {
@@ -467,7 +579,10 @@ class AppController {
   }
 
   void _finalize(AppInstance inst) {
-    if (identical(_active, inst)) _active = null;
+    if (identical(_active, inst)) {
+      _active = null;
+      _windowCompleter = null;
+    }
   }
 
   static String? _classOf(Map<String, dynamic> node) {

@@ -1,8 +1,10 @@
 // Layer 5 — Settings page (§5.5, §7), Nintendo Switch-inspired layout.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
@@ -10,14 +12,15 @@ import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
-    required this.nav,
+    this.nav,
     required this.view,
     required this.settings,
     required this.theme,
     this.strings = const AppStrings('en'),
   });
 
-  final SettingsNavState nav;
+  /// Null means that changing navigation is subscribed to by each region.
+  final SettingsNavState? nav;
   final SettingsView view;
   final Settings settings;
   final LauncherTheme theme;
@@ -39,9 +42,8 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: sidebarWidth,
-                      child: _SettingsSidebar(
-                        selectedCategory: nav.categoryIndex,
-                        onContent: nav.onContent,
+                      child: _SettingsSidebarHost(
+                        nav: nav,
                         theme: theme,
                         strings: strings,
                         unit: unit,
@@ -51,7 +53,7 @@ class SettingsPage extends StatelessWidget {
                         width: theme.settings.hairline,
                         color: theme.settings.divider),
                     Expanded(
-                      child: _SettingsContentPane(
+                      child: _SettingsContentHost(
                         nav: nav,
                         view: view,
                         settings: settings,
@@ -63,7 +65,7 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
               ),
-              _SettingsHintBar(
+              _SettingsHintHost(
                   nav: nav, theme: theme, strings: strings, unit: unit),
             ],
           ),
@@ -125,6 +127,77 @@ class _SettingsHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SettingsSidebarHost extends ConsumerWidget {
+  const _SettingsSidebarHost(
+      {required this.nav,
+      required this.theme,
+      required this.strings,
+      required this.unit});
+  final SettingsNavState? nav;
+  final LauncherTheme theme;
+  final AppStrings strings;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fixed = nav;
+    final current = (fixed ?? ref.watch(settingsNavProvider))!;
+    return _SettingsSidebar(
+      selectedCategory: current.categoryIndex,
+      onContent: current.onContent,
+      theme: theme,
+      strings: strings,
+      unit: unit,
+    );
+  }
+}
+
+class _SettingsContentHost extends ConsumerWidget {
+  const _SettingsContentHost(
+      {required this.nav,
+      required this.view,
+      required this.settings,
+      required this.theme,
+      required this.strings,
+      required this.unit});
+  final SettingsNavState? nav;
+  final SettingsView view;
+  final Settings settings;
+  final LauncherTheme theme;
+  final AppStrings strings;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _SettingsContentPane(
+        nav: nav ?? ref.watch(settingsNavProvider),
+        view: view,
+        settings: settings,
+        theme: theme,
+        strings: strings,
+        unit: unit,
+      );
+}
+
+class _SettingsHintHost extends ConsumerWidget {
+  const _SettingsHintHost(
+      {required this.nav,
+      required this.theme,
+      required this.strings,
+      required this.unit});
+  final SettingsNavState? nav;
+  final LauncherTheme theme;
+  final AppStrings strings;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _SettingsHintBar(
+        nav: nav ?? ref.watch(settingsNavProvider),
+        theme: theme,
+        strings: strings,
+        unit: unit,
+      );
 }
 
 class _SettingsSidebar extends StatelessWidget {

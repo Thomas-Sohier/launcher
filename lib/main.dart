@@ -19,7 +19,9 @@ import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: LauncherApp()));
+  // Startup errors are rendered by LauncherApp; automatic retries would hide
+  // a timeout and keep the old asynchronous work alive indefinitely.
+  runApp(ProviderScope(retry: (_, __) => null, child: const LauncherApp()));
 }
 
 /// Écran d'aiguillage principal selon le bootstrap asynchrone (Sway, config, input).

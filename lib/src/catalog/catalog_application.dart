@@ -14,6 +14,13 @@ class CatalogSource {
 
   final CatalogSourceKind kind;
   final String? groupId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogSource && kind == other.kind && groupId == other.groupId;
+
+  @override
+  int get hashCode => Object.hash(kind, groupId);
 }
 
 /// Launch details independent from the source that published an application.
@@ -21,19 +28,36 @@ class CatalogSource {
 class ApplicationLaunchSpec {
   const ApplicationLaunchSpec(
       {required this.executable,
-      this.arguments = const [],
+      List<String> arguments = const [],
       this.cwd,
       this.fullscreen = true,
       this.type = EntryType.native,
       this.profile = AppProfile.pausable,
-      this.guideAction = GuideAction.pauseMenu});
+      this.guideAction = GuideAction.pauseMenu})
+      : _arguments = arguments;
   final String executable;
-  final List<String> arguments;
+  final List<String> _arguments;
+  List<String> get arguments => List.unmodifiable(_arguments);
   final String? cwd;
   final bool fullscreen;
   final EntryType type;
   final AppProfile profile;
   final GuideAction guideAction;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ApplicationLaunchSpec &&
+      executable == other.executable &&
+      listEquals(arguments, other.arguments) &&
+      cwd == other.cwd &&
+      fullscreen == other.fullscreen &&
+      type == other.type &&
+      profile == other.profile &&
+      guideAction == other.guideAction;
+
+  @override
+  int get hashCode => Object.hash(executable, Object.hashAll(arguments), cwd,
+      fullscreen, type, profile, guideAction);
 }
 
 abstract interface class CatalogNode {
@@ -55,20 +79,41 @@ abstract interface class CatalogSection {
 
 @immutable
 class CatalogApplicationSection implements CatalogSection {
-  const CatalogApplicationSection({required this.name, required this.entries});
+  CatalogApplicationSection(
+      {required this.name, required List<CatalogApplication> entries})
+      : entries = List.unmodifiable(entries);
   @override
   final String name;
   @override
   final List<CatalogApplication> entries;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogApplicationSection &&
+      name == other.name &&
+      listEquals(entries, other.entries);
+
+  @override
+  int get hashCode => Object.hash(name, Object.hashAll(entries));
 }
 
 @immutable
 class CatalogNodeSection implements CatalogSection {
-  const CatalogNodeSection({required this.name, required this.entries});
+  CatalogNodeSection({required this.name, required List<CatalogNode> entries})
+      : entries = List.unmodifiable(entries);
   @override
   final String name;
   @override
   final List<CatalogNode> entries;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogNodeSection &&
+      name == other.name &&
+      listEquals(entries, other.entries);
+
+  @override
+  int get hashCode => Object.hash(name, Object.hashAll(entries));
 }
 
 abstract interface class CatalogApplication implements CatalogNode {
@@ -127,4 +172,20 @@ class CatalogApplicationAdapter implements CatalogApplication {
   final Uri? artwork;
   @override
   final ApplicationLaunchSpec launchSpec;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogApplicationAdapter &&
+      namespace == other.namespace &&
+      sourceId == other.sourceId &&
+      title == other.title &&
+      subtitle == other.subtitle &&
+      badge == other.badge &&
+      artwork == other.artwork &&
+      source == other.source &&
+      launchSpec == other.launchSpec;
+
+  @override
+  int get hashCode => Object.hash(
+      namespace, sourceId, title, subtitle, badge, artwork, source, launchSpec);
 }

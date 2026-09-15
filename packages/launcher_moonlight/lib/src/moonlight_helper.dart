@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
+
 const int moonlightHelperSchema = 1;
 const int _maxHelperOutput = 1024 * 1024;
 
@@ -13,14 +15,26 @@ class MoonlightHelperException implements Exception {
   String toString() => 'MoonlightHelperException: $message';
 }
 
+@immutable
 class MoonlightApplication {
   const MoonlightApplication(
       {required this.id, required this.title, this.artwork});
   final int id;
   final String title;
   final Uri? artwork;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MoonlightApplication &&
+      id == other.id &&
+      title == other.title &&
+      artwork == other.artwork;
+
+  @override
+  int get hashCode => Object.hash(id, title, artwork);
 }
 
+@immutable
 class DiscoveredMoonlightHost {
   const DiscoveredMoonlightHost({required this.address, required this.name});
   final String address;

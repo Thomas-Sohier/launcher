@@ -73,7 +73,7 @@ class MenuEntry implements CatalogApplication {
     required this.exec,
     this.icon,
     this.selectedIcon,
-    this.args = const [],
+    List<String> args = const [],
     this.cwd,
     this.fullscreen = true,
     this.type = EntryType.native,
@@ -81,7 +81,7 @@ class MenuEntry implements CatalogApplication {
     this.guideAction = GuideAction.pauseMenu,
     this.badge,
     this.subtitle,
-  });
+  }) : _args = args;
 
   @override
   final String id;
@@ -90,7 +90,8 @@ class MenuEntry implements CatalogApplication {
   final String exec;
   final String? icon;
   final String? selectedIcon;
-  final List<String> args;
+  final List<String> _args;
+  List<String> get args => List.unmodifiable(_args);
   final String? cwd;
   final bool fullscreen;
   final EntryType type;
@@ -265,7 +266,7 @@ class Settings {
     this.columns = 5,
     this.background,
     this.guideBinding = 'GAMEPAD_BTN_MODE',
-    this.fallbackBindings = const [],
+    List<String> fallbackBindings = const [],
     this.accent = const Color(0xFF00E5FF),
     this.cornerRadiusFraction = 0.14,
     this.tileAspectRatio = 1.6,
@@ -279,15 +280,17 @@ class Settings {
     this.showNetwork = true,
     this.overscanSafeAreaFraction = 0.05,
     this.uiScale = 1.0,
-    this.folderSources = const {},
+    Set<String> folderSources = const {},
     this.language = 'auto',
-  });
+  })  : _fallbackBindings = fallbackBindings,
+        _folderSources = folderSources;
 
   final int iconSize;
   final int columns;
   final String? background;
   final String guideBinding;
-  final List<String> fallbackBindings;
+  final List<String> _fallbackBindings;
+  List<String> get fallbackBindings => List.unmodifiable(_fallbackBindings);
   final Color accent;
   final double cornerRadiusFraction;
   final double tileAspectRatio;
@@ -301,7 +304,8 @@ class Settings {
   final bool showNetwork;
   final double overscanSafeAreaFraction;
   final double uiScale;
-  final Set<String> folderSources;
+  final Set<String> _folderSources;
+  Set<String> get folderSources => Set.unmodifiable(_folderSources);
   final String language;
 
   factory Settings.fromMap(Map<String, dynamic> m) {

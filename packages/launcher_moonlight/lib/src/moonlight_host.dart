@@ -1,3 +1,6 @@
+import 'package:meta/meta.dart';
+
+@immutable
 class MoonlightHost {
   const MoonlightHost({
     required this.id,

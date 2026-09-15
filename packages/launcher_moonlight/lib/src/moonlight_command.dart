@@ -1,10 +1,15 @@
+import 'package:meta/meta.dart';
+
 import 'moonlight_profile.dart';
 
+@immutable
 class MoonlightCommand {
-  const MoonlightCommand(this.action, this.arguments);
+  const MoonlightCommand(this.action, List<String> arguments)
+      : _arguments = arguments;
 
   final String action;
-  final List<String> arguments;
+  final List<String> _arguments;
+  List<String> get arguments => List.unmodifiable(_arguments);
 
   List<String> get processArguments => [action, ...arguments];
 
