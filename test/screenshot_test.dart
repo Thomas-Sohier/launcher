@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -364,7 +365,7 @@ void main() {
       focus: FocusState(
         sections: config.sections,
         region: FocusRegion.dock,
-        dockIndex: 5,
+        dockIndex: 1,
       ),
       assetsRoot: '/nonexistent',
     );
@@ -383,6 +384,12 @@ void main() {
       ),
     ]);
   }
+
+  Widget controllers(List<InputDeviceInfo> devices) => ControllersPage(
+        devices: devices,
+        theme: theme,
+        onRefresh: () {},
+      );
 
   Widget settings({
     bool onContent = false,
@@ -453,6 +460,43 @@ void main() {
       (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()));
   testWidgets('overlay paused 1920x1080',
       (t) => capture(t, 'overlay_1920x1080', 1920, 1080, overlay()));
+  testWidgets(
+      'controllers empty 1920x1080',
+      (t) => capture(
+          t, 'controllers_empty_1920x1080', 1920, 1080, controllers(const [])));
+  testWidgets(
+      'controllers one 1920x1080',
+      (t) => capture(
+          t,
+          'controllers_one_1920x1080',
+          1920,
+          1080,
+          controllers(const [
+            InputDeviceInfo(
+              eventPath: '/dev/input/event12',
+              name: 'Xbox Wireless Controller',
+              isGamepad: true,
+            ),
+          ])));
+  testWidgets(
+      'controllers multiple 1920x1080',
+      (t) => capture(
+          t,
+          'controllers_multiple_1920x1080',
+          1920,
+          1080,
+          controllers(const [
+            InputDeviceInfo(
+              eventPath: '/dev/input/event12',
+              name: 'Xbox Wireless Controller',
+              isGamepad: true,
+            ),
+            InputDeviceInfo(
+              eventPath: '/dev/input/event18',
+              name: '8BitDo Pro 2',
+              isGamepad: true,
+            ),
+          ])));
   testWidgets('settings 1920x1080',
       (t) => capture(t, 'settings_1920x1080', 1920, 1080, settings()));
   testWidgets(
