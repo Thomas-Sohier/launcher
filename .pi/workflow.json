@@ -1,0 +1,4 @@
+{
+  "plan": {"provider": "openai-codex", "model": "gpt-6-astra", "thinking": "high"},
+  "dev": {"provider": "openai-codex", "model": "gpt-5.6-luna", "thinking": "high"}
+}
