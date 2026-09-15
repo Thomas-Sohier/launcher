@@ -49,7 +49,7 @@ flowchart TD
     CTRL["<b>Couche 4 — Cycle de vie</b><br/>AppController (FSM, orchestration)<br/>ProcessLauncher · AppInstance · lifecycle_state"]
     SWAY["<b>Couche 2 — Sway IPC</b><br/>SwayCommandClient · SwayEventClient · SwayTree"]
     CFG["<b>Couche 3 — Config</b><br/>LauncherConfig · Settings · MenuEntry · ConfigLoader (TOML)"]
-    INPUT["<b>Couche 1 — Input evdev</b><br/>launcher_input · launcher_input_linux · launcher_linux_ffi"]
+    INPUT["<b>Couche 1 — Input</b><br/>launcher_input · launcher_input_linux · launcher_input_windows · launcher_linux_ffi"]
     FFI["<b>Couche 0 — POSIX/FFI</b><br/>PosixSignals (kill/killpg de groupe)"]
 
     UI --> CTRL
@@ -74,7 +74,7 @@ flowchart TD
 | Couche | Rôle | Fichiers clés |
 |---|---|---|
 | **0 — POSIX/FFI** | Signaux de **groupe de processus** (`kill(-pgid, …)`) via `dart:ffi`, indispensables au pause/resume/close. | `packages/launcher_linux_ffi/lib/posix_signals.dart` |
-| **1 — Input evdev** | Lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`), sur une **isolate dédiée** ; détection du binding Guide (bouton/combo/appui long), mode apprentissage, découpe des events en navigation normalisée. | `packages/launcher_input/`, `packages/launcher_input_linux/`, `packages/launcher_linux_ffi/` |
+| **1 — Input** | Linux : lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`) sur une **isolate dédiée**. Windows : backend XInput chargé à la demande. Les deux détectent le binding Guide (bouton/combo/appui long), le mode apprentissage et émettent une navigation normalisée. | `packages/launcher_input/`, `packages/launcher_input_linux/`, `packages/launcher_input_windows/`, `packages/launcher_linux_ffi/` |
 | **2 — Sway IPC** | Client du protocole i3/sway (socket Unix) : `run_command`, `get_tree`, abonnement aux événements `window` ; recherche de la fenêtre par PID. | `lib/src/sway/sway_ipc.dart` |
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
@@ -274,7 +274,8 @@ switch_launcher/
 ├── packages/
 │   ├── launcher_input/           # contrats et logique Dart pure
 │   ├── launcher_linux_ffi/       # appels natifs Linux
-│   └── launcher_input_linux/     # backend evdev et isolate
+│   ├── launcher_input_linux/     # backend evdev et isolate
+│   └── launcher_input_windows/   # backend XInput Windows
 ├── tool/check.dart               # validation du workspace
 ├── pubspec.yaml                  # application et workspace Pub
 ├── pubspec.lock                  # résolution partagée

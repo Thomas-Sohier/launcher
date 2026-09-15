@@ -14,14 +14,21 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_linux/launcher_input_linux.dart';
+import 'package:launcher_input_windows/launcher_input_windows.dart';
 
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
-/// Facade evdev globale (singleton au niveau du ProviderScope).
+/// Facade d'entrée globale (singleton au niveau du ProviderScope).
 final inputServiceProvider = Provider<InputService>((ref) {
-  final InputService service =
-      Platform.isLinux ? LinuxInputService() : ManualInputService();
+  final InputService service;
+  if (Platform.isLinux) {
+    service = LinuxInputService();
+  } else if (Platform.isWindows) {
+    service = WindowsInputService();
+  } else {
+    service = ManualInputService();
+  }
   // Garantit la fermeture propre de l'Isolate evdev et des descripteurs de fichiers (/dev/input)
   ref.onDispose(service.dispose);
   return service;

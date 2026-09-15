@@ -10,6 +10,7 @@ workspace:
   - packages/launcher_input
   - packages/launcher_linux_ffi
   - packages/launcher_input_linux
+  - packages/launcher_input_windows
   - packages/launcher_moonlight
 
 environment:
@@ -23,6 +24,7 @@ dependencies:
   launcher_input: ^0.1.0
   launcher_linux_ffi: ^0.1.0
   launcher_input_linux: ^0.1.0
+  launcher_input_windows: ^0.1.0
   launcher_moonlight: ^0.1.0
   # TOML config parsing (§10).
   toml: ^0.16.0

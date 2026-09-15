@@ -1,0 +1,12 @@
+name: launcher_input_windows
+description: XInput-based Windows implementation of the launcher input contract.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+dependencies:
+  ffi: ^2.1.0
+  launcher_input: ^0.1.0
+dev_dependencies:
+  test: ^1.25.0
