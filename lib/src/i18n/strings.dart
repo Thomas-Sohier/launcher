@@ -23,6 +23,10 @@ class AppStrings {
   String connectedControllers(int count) => isFrench
       ? '$count manette${count == 1 ? '' : 's'} connectée${count == 1 ? '' : 's'}'
       : '$count controller${count == 1 ? '' : 's'} connected';
+
+  String get controllerHelp => isFrench
+      ? 'Les périphériques d’entrée compatibles sont détectés automatiquement.'
+      : 'Compatible input devices are detected automatically.';
 }
 
 const _fr = <String, String>{
@@ -34,6 +38,10 @@ const _fr = <String, String>{
   'Controllers': 'Manettes',
   'Guide button': 'Bouton Guide',
   'Connected controllers': 'Manettes connectées',
+  'Connected': 'Connectée',
+  'No controllers detected': 'Aucune manette détectée',
+  'Connect a controller and refresh the list.':
+      'Connectez une manette puis actualisez la liste.',
   'Appearance': 'Apparence',
   'Accent colour': 'Couleur d’accentuation',
   'Tile shape': 'Forme des tuiles',

@@ -9,6 +9,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, __) => const HomeContainer()),
       GoRoute(path: '/settings', builder: (_, __) => const SettingsContainer()),
+      GoRoute(
+          path: '/controllers',
+          builder: (_, __) => const ControllersContainer()),
     ],
   );
   ref.onDispose(router.dispose);
