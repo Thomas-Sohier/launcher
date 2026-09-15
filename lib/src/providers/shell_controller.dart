@@ -13,6 +13,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell_mode.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -94,6 +95,8 @@ class ShellController extends Notifier<ShellMode> {
     // Hiérarchie modale stricte
     if (state == ShellMode.settings) {
       _onSettingsNav(key);
+    } else if (state == ShellMode.controllers) {
+      _onControllersNav(key);
     } else if (ref.read(overlayProvider) != null) {
       _onOverlayNav(key);
     } else {
@@ -139,6 +142,28 @@ class ShellController extends Notifier<ShellMode> {
         _confirmOverlay(ref.read(overlayProvider) ?? OverlayChoice.resume);
       case NavKey.b:
         _controller?.resume(); // Touche B = reprise rapide
+      default:
+        break;
+    }
+  }
+
+  void _onControllersNav(NavKey key) {
+    final nav = ref.read(controllersNavigationProvider.notifier);
+    switch (key) {
+      case NavKey.up:
+        nav.up();
+      case NavKey.down:
+        nav.down();
+      case NavKey.a:
+        final devices = ref.read(controllersDevicesProvider);
+        if (devices.isEmpty) {
+          _toast('No controllers detected.');
+        } else {
+          _toast(
+              'Selected: ${devices[ref.read(controllersNavigationProvider).selectedIndex].name}');
+        }
+      case NavKey.b:
+        leaveControllers();
       default:
         break;
     }
@@ -240,6 +265,10 @@ class ShellController extends Notifier<ShellMode> {
   }
 
   void _onDockAction(DockAction action) {
+    if (action == DockAction.controllers) {
+      openControllers();
+      return;
+    }
     if (action == DockAction.settings) {
       openSettings();
       return;
@@ -247,7 +276,20 @@ class ShellController extends Notifier<ShellMode> {
     _toast('Dock action: ${action.name} (not implemented in V1)');
   }
 
-  // --- Gestion de la route Settings & Apprentissage (§5.5, §7) --------------
+  // --- Gestion des routes Settings / Controllers ----------------------------
+
+  void openControllers() {
+    ref.read(overlayProvider.notifier).hide();
+    state = ShellMode.controllers;
+    _input.rescan();
+    _router.go('/controllers');
+  }
+
+  void leaveControllers() {
+    _lastConfirmTime = 0;
+    state = ShellMode.home;
+    _router.go('/');
+  }
 
   void openSettings() {
     ref.read(settingsNavProvider.notifier).enter();
@@ -275,6 +317,8 @@ class ShellController extends Notifier<ShellMode> {
       case ControllerSignal.pausedOverlay:
         if (state == ShellMode.settings) {
           leaveSettings(showOverlay: false);
+        } else if (state == ShellMode.controllers) {
+          leaveControllers();
         }
         ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
       case ControllerSignal.home:

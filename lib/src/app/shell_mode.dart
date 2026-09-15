@@ -1,1 +1,1 @@
-enum ShellMode { home, settings }
+enum ShellMode { home, settings, controllers }

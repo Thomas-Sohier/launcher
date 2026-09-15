@@ -10,20 +10,12 @@ import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 // --- Constantes statiques (aucun rebuild, 0 allocation mémoire) ---------------
 
 const Map<DockAction, IconData> _dockIcons = {
-  DockAction.allApps: Icons.apps,
-  DockAction.categories: Icons.category_outlined,
-  DockAction.media: Icons.play_circle_outline,
-  DockAction.gallery: Icons.photo_library_outlined,
   DockAction.controllers: Icons.sports_esports_outlined,
   DockAction.settings: Icons.settings_outlined,
   DockAction.power: Icons.power_settings_new,
 };
 
 const Map<DockAction, Color> _dockColors = {
-  DockAction.allApps: Color(0xFF4F9DFF), // blue
-  DockAction.categories: Color(0xFFB07CFF), // purple
-  DockAction.media: Color(0xFF3ED598), // green
-  DockAction.gallery: Color(0xFFFF8A5C), // orange
   DockAction.controllers: Color(0xFF35D0E0), // cyan
   DockAction.settings: Color(0xFF9FB0C4), // slate
   DockAction.power: Color(0xFFFF5C6C), // red
@@ -34,15 +26,7 @@ const Map<DockAction, Color> _dockColors = {
 class Dock extends ConsumerWidget {
   const Dock({
     super.key,
-    this.actions = const [
-      DockAction.allApps,
-      DockAction.categories,
-      DockAction.media,
-      DockAction.gallery,
-      DockAction.controllers,
-      DockAction.settings,
-      DockAction.power,
-    ],
+    this.actions = kDefaultDock,
     required this.theme,
     required this.metrics,
   });

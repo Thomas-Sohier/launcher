@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/main.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -71,9 +72,13 @@ void main() {
 
     await press(LogicalKeyboardKey.arrowDown);
     expect(container.read(focusProvider).region, FocusRegion.dock);
-    for (var i = 0; i < 5; i++) {
-      await press(LogicalKeyboardKey.arrowRight);
-    }
+    await press(LogicalKeyboardKey.enter);
+    expect(find.byType(ControllersPage), findsOneWidget);
+    await press(LogicalKeyboardKey.backspace);
+    expect(find.byType(ControllersPage), findsNothing);
+    expect(container.read(focusProvider).selectedDock.name, 'controllers');
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.arrowRight);
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(SettingsPage), findsOneWidget);
     await press(LogicalKeyboardKey.numpadEnter);

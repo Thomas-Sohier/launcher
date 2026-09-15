@@ -13,6 +13,8 @@ class ControllersPage extends StatelessWidget {
     this.strings = const AppStrings('en'),
     this.onRefresh,
     this.onBack,
+    this.onSelect,
+    this.selectedIndex = 0,
     this.errorMessage,
   });
 
@@ -21,6 +23,8 @@ class ControllersPage extends StatelessWidget {
   final AppStrings strings;
   final VoidCallback? onRefresh;
   final VoidCallback? onBack;
+  final ValueChanged<int>? onSelect;
+  final int selectedIndex;
   final String? errorMessage;
 
   @override
@@ -67,7 +71,10 @@ class ControllersPage extends StatelessWidget {
                                   theme: theme,
                                   strings: strings,
                                   scale: scale,
-                                  onTap: onRefresh,
+                                  selected: entry.$1 == selectedIndex,
+                                  onTap: onSelect == null
+                                      ? null
+                                      : () => onSelect!(entry.$1),
                                 ),
                               )),
                       ],
@@ -183,12 +190,14 @@ class _DeviceCard extends StatelessWidget {
     required this.strings,
     required this.scale,
     this.onTap,
+    this.selected = false,
   });
   final InputDeviceInfo device;
   final LauncherTheme theme;
   final AppStrings strings;
   final double scale;
   final VoidCallback? onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +209,10 @@ class _DeviceCard extends StatelessWidget {
           padding: EdgeInsets.symmetric(
               horizontal: 24 * scale, vertical: 16 * scale),
           decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF393C42)),
+            border: Border.all(
+              color: selected ? theme.accent : const Color(0xFF393C42),
+              width: selected ? 2 : 1,
+            ),
             borderRadius: BorderRadius.circular(4),
           ),
           child: Row(children: [
