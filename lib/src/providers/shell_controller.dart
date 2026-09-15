@@ -285,6 +285,7 @@ class ShellController extends Notifier<ShellMode> {
   // --- Gestion des routes Settings / Controllers ----------------------------
 
   void openControllers() {
+    _lastConfirmTime = 0;
     ref.read(overlayProvider.notifier).hide();
     state = ShellMode.controllers;
     _input.rescan();

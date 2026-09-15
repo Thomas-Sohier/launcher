@@ -25,6 +25,10 @@ void main() {
     addTearDown(tester.view.reset);
     final input = ManualInputService();
     await input.start([]);
+    input.setDevices(const [
+      InputDeviceInfo(
+          eventPath: 'manual:pad', name: 'Test Controller', isGamepad: true),
+    ]);
     final container = ProviderContainer(overrides: [
       bootstrapProvider.overrideWith((ref) async {}),
       inputServiceProvider.overrideWithValue(input),
@@ -73,6 +77,10 @@ void main() {
     await press(LogicalKeyboardKey.arrowDown);
     expect(container.read(focusProvider).region, FocusRegion.dock);
     await press(LogicalKeyboardKey.enter);
+    expect(find.byType(ControllersPage), findsOneWidget);
+    await press(LogicalKeyboardKey.enter);
+    expect(find.text('Input test'), findsOneWidget);
+    await press(LogicalKeyboardKey.backspace);
     expect(find.byType(ControllersPage), findsOneWidget);
     await press(LogicalKeyboardKey.backspace);
     expect(find.byType(ControllersPage), findsNothing);
