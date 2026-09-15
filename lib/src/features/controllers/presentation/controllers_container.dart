@@ -24,6 +24,14 @@ class ControllersContainer extends ConsumerWidget {
         .toList(growable: false);
     final navigation = ref.watch(controllersNavigationProvider);
     final error = ref.watch(controllersErrorProvider);
+    void refresh() {
+      try {
+        ref.read(inputServiceProvider).rescan();
+      } catch (exception) {
+        ref.read(controllersErrorProvider.notifier).report(exception);
+      }
+    }
+
     return Scaffold(
       backgroundColor: theme.background,
       body: ControllersPage(
@@ -45,7 +53,7 @@ class ControllersContainer extends ConsumerWidget {
           ref.read(inputServiceProvider).cancelLearn();
           ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
         },
-        onRefresh: () => ref.read(inputServiceProvider).rescan(),
+        onRefresh: refresh,
         errorMessage: error,
       ),
     );

@@ -80,6 +80,8 @@ class ControllersErrorNotifier extends Notifier<String?> {
     return null;
   }
 
+  void report(Object error) => state = _friendlyError('$error');
+
   String _friendlyError(String error) {
     final lower = error.toLowerCase();
     if (lower.contains('permission') || lower.contains('eacces')) {
