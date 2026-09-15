@@ -98,9 +98,16 @@ class SettingsActions {
   }
 
   Future<void> learned(Binding learned) async {
-    final nav = ref.read(settingsNavProvider);
-    if (!nav.learning) return;
+    if (!ref.read(settingsNavProvider).learning) return;
+    await _persistLearned(learned, clearSettingsLearning: true);
+  }
 
+  /// Persiste un nouveau bouton Guide appris depuis une autre page que Settings.
+  Future<void> learnGuide(Binding learned) =>
+      _persistLearned(learned, clearSettingsLearning: false);
+
+  Future<void> _persistLearned(Binding learned,
+      {required bool clearSettingsLearning}) async {
     final settings = ref.read(settingsProvider);
     final fallback = <Binding>[];
     for (final raw in settings.fallbackBindings) {
@@ -118,7 +125,9 @@ class SettingsActions {
     } catch (error) {
       _toast('Guide learned but could not be saved: $error');
     } finally {
-      ref.read(settingsNavProvider.notifier).setLearning(false);
+      if (clearSettingsLearning) {
+        ref.read(settingsNavProvider.notifier).setLearning(false);
+      }
     }
   }
 

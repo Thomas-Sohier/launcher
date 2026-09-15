@@ -340,6 +340,7 @@ class ShellController extends Notifier<ShellMode> {
     if (state == ShellMode.controllers) {
       ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
       _toast('Guide button reassigned.');
+      return ref.read(settingsActionsProvider).learnGuide(learned);
     }
     return ref.read(settingsActionsProvider).learned(learned);
   }

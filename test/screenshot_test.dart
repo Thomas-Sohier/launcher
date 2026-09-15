@@ -71,7 +71,10 @@ MenuEntry _entry(_App a) => MenuEntry(
     );
 
 LauncherConfig _sampleConfig() {
-  const settings = Settings(userName: 'Thomas', accent: Color(0xFF00E5FF));
+  // Keep captures deterministic: the live clock belongs to the target UI, not
+  // to visual regression fixtures.
+  const settings =
+      Settings(userName: 'Thomas', showClock: false, accent: Color(0xFF00E5FF));
   return LauncherConfig(
     settings: settings,
     sections: [
