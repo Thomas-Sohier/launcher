@@ -5,9 +5,8 @@
 // This is the "runtime truth" of a launched app. It is intentionally separate
 // from config (MenuEntry) and is never persisted to config.toml.
 
-import 'dart:io';
-
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
 /// Représentation en mémoire du processus et de la surface Wayland d'un jeu actif.
@@ -30,7 +29,7 @@ class AppInstance {
   final CatalogApplication entry;
 
   /// Handle du processus système Dart (surveillance de terminaison/crash).
-  final Process process;
+  final ProcessHandle process;
 
   /// PID du processus leader.
   final int pid;

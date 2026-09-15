@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:launcher_input/launcher_input.dart';
 
-import 'navigation.dart';
-
-/// A focus region that translates keyboard events into normalized navigation
-/// keys shared by all input devices.
+/// Adapte les événements clavier Flutter vers le contrat de navigation partagé.
+///
+/// Le package [launcher_input] reste volontairement indépendant de Flutter :
+/// cette adaptation appartient à l'application, au même niveau que le
+/// routage du shell.
 class NavigationInputRegion extends StatelessWidget {
   const NavigationInputRegion({
     super.key,
@@ -40,7 +42,7 @@ class NavigationInputRegion extends StatelessWidget {
             return KeyEventResult.ignored;
           }
 
-          // Let text fields handle their own editing keys.
+          // Laisser les champs texte gérer leurs propres touches d'édition.
           final focusedContext = FocusManager.instance.primaryFocus?.context;
           if (focusedContext != null &&
               (focusedContext.widget is EditableText ||

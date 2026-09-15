@@ -23,7 +23,8 @@ Future<void> main(List<String> arguments) async {
   for (final package in [
     'launcher_input',
     'launcher_linux_ffi',
-    'launcher_input_linux'
+    'launcher_input_linux',
+    'launcher_moonlight',
   ]) {
     await run('dart', ['test'], directory: 'packages/$package');
   }

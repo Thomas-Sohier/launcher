@@ -6,8 +6,6 @@ resolution: workspace
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:
-  flutter:
-    sdk: flutter
   collection: ^1.19.0
   meta: ^1.15.0
 dev_dependencies:

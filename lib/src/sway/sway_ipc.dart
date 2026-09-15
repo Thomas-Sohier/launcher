@@ -16,6 +16,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+
+export 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart'
+    show SwayWindowEvent;
+
 /// Types de messages et requêtes IPC Sway/i3.
 class SwayMsgType {
   static const int runCommand = 0;
@@ -152,22 +157,6 @@ Uint8List _encode(int type, String payload) {
   return out.toBytes();
 }
 
-/// Événement de fenêtre pertinent émis par Sway.
-class SwayWindowEvent {
-  const SwayWindowEvent(this.change, this.container);
-
-  final String change;
-  final Map<String, dynamic> container;
-
-  int? get conId => container['id'] as int?;
-  int? get pid => container['pid'] as int?;
-  String? get appId => container['app_id'] as String?;
-  String? get windowClass {
-    final wp = container['window_properties'];
-    return wp is Map ? wp['class'] as String? : null;
-  }
-}
-
 /// Client de commandes Sway : canal requête/réponse avec FIFO pour éliminer les race conditions.
 class SwayCommandClient {
   SwayCommandClient._(this._socket) {
@@ -247,6 +236,37 @@ class SwayCommandClient {
     _abortQueue(const SocketException('SwayCommandClient closed'));
     await _subscription.cancel();
     await _socket.close();
+  }
+}
+
+/// Façade possédant les deux sockets nécessaires à une session Sway.
+/// L'orchestrateur ne dépend que de ce contrat, pas du protocole IPC.
+class IpcSwayPort implements SwayPort {
+  IpcSwayPort({required SwayCommandClient commands, required SwayEventClient events})
+      : _commands = commands,
+        _events = events;
+
+  final SwayCommandClient _commands;
+  final SwayEventClient _events;
+
+  @override
+  Stream<SwayWindowEvent> get onWindow => _events.onWindow;
+
+  @override
+  Future<Map<String, dynamic>> getTree() => _commands.getTree();
+
+  @override
+  Map<String, dynamic>? findWindowByPids(
+          Map<String, dynamic> tree, Set<int> pids) =>
+      SwayTree.findByPids(tree, pids);
+
+  @override
+  Future<bool> runCommand(String command) => _commands.runCommand(command);
+
+  @override
+  Future<void> close() async {
+    await _events.close();
+    await _commands.close();
   }
 }
 

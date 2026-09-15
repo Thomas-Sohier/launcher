@@ -10,7 +10,9 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
@@ -46,6 +48,7 @@ class SwayBootFailure extends SwayBoot {
 final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
   SwayCommandClient? cmd;
   SwayEventClient? evt;
+  IpcSwayPort? port;
   AppController? controller;
 
   try {
@@ -54,15 +57,15 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
     evt = await SwayEventClient.subscribe(const ['window']);
 
     // 2. Instanciation du contrôleur de cycle de vie
+    port = IpcSwayPort(commands: cmd, events: evt);
     controller = AppController(
-      sway: cmd,
-      events: evt,
-      settings: ref.read(settingsProvider),
+      sway: port,
+      options: _lifecycleOptions(ref.read(settingsProvider)),
     );
 
-    // 3. Répercussion dynamique des réglages à chaud sans redémarrer Sway IPC
+    // 3. Répercussion dynamique des seuls réglages du cycle de vie.
     ref.listen(settingsProvider, (_, nextSettings) {
-      controller?.updateSettings(nextSettings);
+      controller?.updateOptions(_lifecycleOptions(nextSettings));
     });
 
     // 4. Enregistrement du nettoyage final à la destruction du ProviderScope
@@ -81,11 +84,13 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
     );
 
     try {
-      controller?.dispose();
-    } catch (_) {
-      cmd?.close();
-      evt?.close();
-    }
+      if (controller != null) {
+        await controller.dispose();
+      } else {
+        await evt?.close();
+        await cmd?.close();
+      }
+    } catch (_) {}
 
     return SwayBootFailure(
       'Sway IPC unavailable: $e\n'
@@ -93,6 +98,14 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
     );
   }
 });
+
+LifecycleOptions _lifecycleOptions(Settings settings) => LifecycleOptions(
+      launcherWorkspace: settings.launcherWorkspace,
+      appWorkspace: settings.appWorkspace,
+      launcherAppId: settings.launcherAppId,
+      launchTimeout: settings.launchTimeout,
+      closeTimeout: settings.closeTimeout,
+    );
 
 /// Fournit le contrôleur actif (ou null si Sway est absent).
 final appControllerProvider = Provider<AppController?>((ref) {

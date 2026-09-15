@@ -48,7 +48,7 @@ Validation depuis la racine : `dart run tool/check.dart`. Les captures existante
 
 ## Navigation clavier
 
-Le `NavigationInputRegion` du package `launcher_input` adapte les touches reçues par Flutter vers `ShellController.navigate`, également utilisé par le gamepad. Il est monté autour des routes et fonctionne lorsque la fenêtre du launcher a le focus.
+Le `NavigationInputRegion` de l'application (`lib/src/app/input/`) adapte les touches reçues par Flutter vers `ShellController.navigate`, également utilisé par le gamepad. Le package `launcher_input` ne contient que les contrats et la logique Dart pure. Le widget est monté autour des routes et fonctionne lorsque la fenêtre du launcher a le focus.
 
 | Touches | Action |
 |---|---|

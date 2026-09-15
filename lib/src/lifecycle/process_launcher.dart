@@ -12,26 +12,31 @@ import 'dart:io';
 import 'package:launcher_linux_ffi/posix_signals.dart';
 
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 
-class LaunchResult {
-  const LaunchResult({
-    required this.process,
-    required this.pid,
-    required this.pgid,
-  });
+class _DartProcessHandle implements ProcessHandle {
+  const _DartProcessHandle(this._process);
 
-  final Process process;
-  final int pid;
-  final int pgid;
+  final Process _process;
+
+  @override
+  int get pid => _process.pid;
+
+  @override
+  Future<int> get exitCode => _process.exitCode;
 }
 
-class ProcessLauncher {
+/// Compatibilité de nom pour les consommateurs internes existants.
+typedef LaunchResult = ProcessLaunch;
+
+class ProcessLauncher implements ProcessPort {
   ProcessLauncher({PosixSignals? signals})
       : _signals = signals ?? PosixSignals.instance;
 
   final PosixSignals _signals;
 
   /// Lance [entry] dans sa propre session et son propre groupe de processus via `setsid`.
+  @override
   Future<LaunchResult> launch(CatalogApplication application) async {
     final spec = application.launchSpec;
     final args = <String>['--', spec.executable, ...spec.arguments];
@@ -46,7 +51,11 @@ class ProcessLauncher {
     final pid = process.pid;
     final pgid = await _readPgid(pid) ?? pid;
 
-    return LaunchResult(process: process, pid: pid, pgid: pgid);
+    return ProcessLaunch(
+      process: _DartProcessHandle(process),
+      pid: pid,
+      pgid: pgid,
+    );
   }
 
   /// Extrait le champ 5 (pgrp) depuis /proc/<pid>/stat de manière asynchrone.
@@ -71,23 +80,56 @@ class ProcessLauncher {
 
   // --- Primitives de signaux déléguées à PosixSignals ---
 
-  bool stop(int pgid) => _signals.stopGroup(pgid);
-  bool cont(int pgid) => _signals.contGroup(pgid);
+  @override
+  bool stopGroup(int pgid) => _signals.stopGroup(pgid);
+
+  @override
+  bool continueGroup(int pgid) => _signals.contGroup(pgid);
+
   bool term(int pgid) => _signals.termGroup(pgid);
   bool kill(int pgid) => _signals.killGroup(pgid);
+
+  @override
   bool groupAlive(int pgid) => _signals.groupAlive(pgid);
+
+  @override
+  bool pidInGroup(int pid, int pgid) {
+    try {
+      final stat = File('/proc/$pid/stat').readAsStringSync();
+      final closeIndex = stat.lastIndexOf(')');
+      if (closeIndex < 0) return false;
+      final fields = stat.substring(closeIndex + 2).split(' ');
+      return int.tryParse(fields[2]) == pgid;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Set<int> groupPids(int pgid) {
+    final pids = <int>{};
+    final proc = Directory('/proc');
+    if (!proc.existsSync()) return pids;
+
+    for (final ent in proc.listSync()) {
+      final pid = int.tryParse(ent.path.split('/').last);
+      if (pid != null && pidInGroup(pid, pgid)) pids.add(pid);
+    }
+    return pids;
+  }
 
   /// Arrêt gracieux avec secours forcé (§6.9) :
   /// 1. SIGTERM + SIGCONT (au cas où le groupe était en pause).
   /// 2. Attente adaptative jusqu'à [timeout].
   /// 3. SIGKILL si le groupe survit après expiration du délai.
+  @override
   Future<void> terminateGroup(int pgid, Duration timeout) async {
     if (!groupAlive(pgid)) return;
 
     // 1. Demande de terminaison propre
     term(pgid);
     // Réveille obligatoirement les processus suspendus (SIGSTOP)
-    cont(pgid);
+    continueGroup(pgid);
 
     // 2. Attente adaptative basée sur une horloge monotone
     final stopwatch = Stopwatch()..start();

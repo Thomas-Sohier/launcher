@@ -6,35 +6,32 @@
 // directly. Enforces "one active application at a time" (§6.10).
 
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
-import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
+import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/lifecycle/process_launcher.dart';
-import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
 enum ControllerSignal { home, pausedOverlay, launching, error }
 
 class AppController {
   AppController({
-    required SwayCommandClient sway,
-    required SwayEventClient events,
-    required Settings settings,
-    ProcessLauncher? launcher,
+    required SwayPort sway,
+    required LifecycleOptions options,
+    ProcessPort? process,
+    PausedSessionStore? pausedStore,
   })  : _sway = sway,
-        _events = events,
-        _settings = settings,
-        _launcher = launcher ?? ProcessLauncher() {
-    _windowSub = _events.onWindow.listen(_onWindowEvent);
+        _options = options,
+        _process = process ?? ProcessLauncher(),
+        _pausedStore = pausedStore ?? FilePausedSessionStore() {
+    _windowSub = _sway.onWindow.listen(_onWindowEvent);
   }
 
-  final SwayCommandClient _sway;
-  final SwayEventClient _events;
-  Settings _settings;
-  final ProcessLauncher _launcher;
+  final SwayPort _sway;
+  LifecycleOptions _options;
+  final ProcessPort _process;
+  final PausedSessionStore _pausedStore;
 
   StreamSubscription<SwayWindowEvent>? _windowSub;
   Completer<Map<String, dynamic>>? _windowCompleter;
@@ -47,37 +44,44 @@ class AppController {
   final _stateCtrl = StreamController<LifecycleState>.broadcast();
   final _signalCtrl = StreamController<ControllerSignal>.broadcast();
   final _errorCtrl = StreamController<String>.broadcast();
+  bool _disposed = false;
 
   Stream<LifecycleState> get onState => _stateCtrl.stream;
   Stream<ControllerSignal> get onSignal => _signalCtrl.stream;
   Stream<String> get onError => _errorCtrl.stream;
 
-  /// Met à jour la configuration en direct sans redémarrer le contrôleur IPC.
-  void updateSettings(Settings next) {
-    _settings = next;
+  /// Met à jour uniquement les paramètres nécessaires au cycle de vie.
+  void updateOptions(LifecycleOptions next) {
+    _options = next;
   }
 
   // --- Launch (§6.5) -------------------------------------------------------
 
+  bool _launchReserved = false;
+
   Future<void> launch(CatalogApplication entry) async {
-    if (_active != null) {
+    if (_active != null || _launchReserved) {
       _errorCtrl.add('An application is already active; ignoring launch.');
       return;
     }
+    // Réserver avant le premier await : deux pressions A ne peuvent pas
+    // créer deux sessions concurrentes.
+    _launchReserved = true;
     _signalCtrl.add(ControllerSignal.launching);
 
     late AppInstance inst;
     try {
-      final res = await _launcher.launch(entry);
+      final res = await _process.launch(entry);
       inst = AppInstance(
         entry: entry,
         process: res.process,
         pid: res.pid,
         pgid: res.pgid,
-        workspace: _settings.appWorkspace,
+        workspace: _options.appWorkspace,
         state: LifecycleState.starting,
       );
     } catch (e) {
+      _launchReserved = false;
       _errorCtrl.add('Failed to spawn "${entry.title}": $e');
       _signalCtrl.add(ControllerSignal.home);
       return;
@@ -87,34 +91,42 @@ class AppController {
     _emit(inst, LifecycleState.starting);
     _watchExit(inst);
 
-    final node = await _awaitWindow(inst, _settings.launchTimeout);
-    if (node == null) {
-      await _failStartup(inst, 'no window appeared within timeout');
-      return;
+    try {
+      final node = await _awaitWindow(inst, _options.launchTimeout);
+      if (node == null) {
+        await _failStartup(inst, 'no window appeared within timeout');
+        return;
+      }
+
+      final con = node['id'] as int?;
+      if (con == null) {
+        await _failStartup(inst, 'window has no con_id');
+        return;
+      }
+
+      inst.attachWindow(
+        conId: con,
+        appId: node['app_id'] as String?,
+        windowClass: _classOf(node),
+      );
+
+      // Batch IPC atomique : Déplacement + Plein écran + Workspace + Focus
+      final commands = <String>[
+        '[con_id=$con] move to workspace number ${inst.workspace}',
+        if (entry.launchSpec.fullscreen) '[con_id=$con] fullscreen enable',
+        'workspace number ${inst.workspace}',
+        '[con_id=$con] focus',
+      ];
+      await _requireSwayCommand(commands.join('; '));
+
+      _emit(inst, LifecycleState.running);
+    } catch (e) {
+      if (identical(_active, inst)) {
+        await _failStartup(inst, 'lifecycle setup failed: $e');
+      }
+    } finally {
+      _launchReserved = false;
     }
-
-    final con = node['id'] as int?;
-    if (con == null) {
-      await _failStartup(inst, 'window has no con_id');
-      return;
-    }
-
-    inst.attachWindow(
-      conId: con,
-      appId: node['app_id'] as String?,
-      windowClass: _classOf(node),
-    );
-
-    // Batch IPC atomique : Déplacement + Plein écran + Bascule Workspace + Focus
-    final commands = <String>[
-      '[con_id=$con] move to workspace number ${inst.workspace}',
-      if (entry.launchSpec.fullscreen) '[con_id=$con] fullscreen enable',
-      'workspace number ${inst.workspace}',
-      '[con_id=$con] focus',
-    ];
-    await _sway.runCommand(commands.join('; '));
-
-    _emit(inst, LifecycleState.running);
   }
 
   /// Détecte l'apparition de la fenêtre de façon événementielle avec repli sur polling.
@@ -128,7 +140,7 @@ class AppController {
     // Vérification initiale immédiate dans l'arbre Sway
     try {
       final tree = await _sway.getTree();
-      final node = SwayTree.findByPids(tree, {inst.pid});
+      final node = _sway.findWindowByPids(tree, {inst.pid});
       if (node != null) {
         _windowCompleter = null;
         return node;
@@ -137,7 +149,7 @@ class AppController {
 
     while (DateTime.now().isBefore(deadline)) {
       if (inst.state == LifecycleState.failed) break;
-      if (!_launcher.groupAlive(inst.pgid)) break;
+      if (!_process.groupAlive(inst.pgid)) break;
 
       // Résolu immédiatement dès l'émission de l'événement Sway
       if (_windowCompleter != null && _windowCompleter!.isCompleted) {
@@ -148,10 +160,10 @@ class AppController {
 
       await Future<void>.delayed(const Duration(milliseconds: 150));
 
-      final pids = _groupPids(inst.pgid)..add(inst.pid);
+      final pids = _process.groupPids(inst.pgid)..add(inst.pid);
       try {
         final tree = await _sway.getTree();
-        final node = SwayTree.findByPids(tree, pids);
+        final node = _sway.findWindowByPids(tree, pids);
         if (node != null) {
           _windowCompleter = null;
           return node;
@@ -168,7 +180,7 @@ class AppController {
   Future<void> _failStartup(AppInstance inst, String reason) async {
     _emit(inst, LifecycleState.failed);
     _errorCtrl.add('Launch of "${inst.entry.title}" failed: $reason');
-    await _launcher.terminateGroup(inst.pgid, _settings.closeTimeout);
+    await _process.terminateGroup(inst.pgid, _options.closeTimeout);
     await _returnToLauncher();
     _finalize(inst);
     _signalCtrl.add(ControllerSignal.error);
@@ -208,11 +220,19 @@ class AppController {
     if (!inst.isPausable) return;
 
     _emit(inst, LifecycleState.pausing);
-    _launcher.stop(inst.pgid);
-    await _persistPaused(inst);
-    await _returnToLauncher();
-    _emit(inst, LifecycleState.paused);
-    _signalCtrl.add(ControllerSignal.pausedOverlay);
+    if (!await _persistPaused(inst)) return;
+    if (!_process.stopGroup(inst.pgid)) {
+      await _pausedStore.clear();
+      await _failActive(inst, 'could not stop process group');
+      return;
+    }
+    try {
+      await _returnToLauncher();
+      _emit(inst, LifecycleState.paused);
+      _signalCtrl.add(ControllerSignal.pausedOverlay);
+    } catch (e) {
+      await _failActive(inst, 'could not return to launcher after pause: $e');
+    }
   }
 
   Future<void> resume() async {
@@ -220,32 +240,55 @@ class AppController {
     if (inst == null || inst.state != LifecycleState.paused) return;
 
     _emit(inst, LifecycleState.resuming);
-    _launcher.cont(inst.pgid);
+    if (!_process.continueGroup(inst.pgid)) {
+      await _failActive(inst, 'could not resume process group');
+      return;
+    }
 
-    final con = inst.conId;
-    final commands = [
-      'workspace number ${inst.workspace}',
-      if (con != null) '[con_id=$con] focus',
-    ];
-    await _sway.runCommand(commands.join('; '));
+    try {
+      final con = inst.conId;
+      final commands = [
+        'workspace number ${inst.workspace}',
+        if (con != null) '[con_id=$con] focus',
+      ];
+      await _requireSwayCommand(commands.join('; '));
 
-    await _clearPersisted();
-    _emit(inst, LifecycleState.running);
+      await _clearPersisted();
+      _emit(inst, LifecycleState.running);
+    } catch (e) {
+      await _failActive(inst, 'could not focus resumed application: $e');
+    }
   }
 
   // --- Close (§6.9) --------------------------------------------------------
 
   Future<void> closeActive() async {
     final inst = _active;
-    if (inst == null) return;
+    if (inst == null || inst.state.isTransitioning) return;
+    if (inst.state != LifecycleState.starting &&
+        inst.state != LifecycleState.running &&
+        inst.state != LifecycleState.paused) {
+      return;
+    }
 
     if (inst.state == LifecycleState.paused) {
-      _launcher.cont(inst.pgid);
+      if (!_process.continueGroup(inst.pgid)) {
+        await _failActive(inst, 'could not resume process group for close');
+        return;
+      }
     }
     _emit(inst, LifecycleState.stopping);
-    await _launcher.terminateGroup(inst.pgid, _settings.closeTimeout);
-    await _clearPersisted();
-    await _returnToLauncher();
+    try {
+      await _process.terminateGroup(inst.pgid, _options.closeTimeout);
+      await _clearPersisted();
+      await _returnToLauncher();
+    } catch (e) {
+      await _failActive(inst, 'could not close application: $e');
+      return;
+    }
+    if (inst.state.canTransitionTo(LifecycleState.stopped)) {
+      _emit(inst, LifecycleState.stopped);
+    }
     _finalize(inst);
     _signalCtrl.add(ControllerSignal.home);
   }
@@ -254,9 +297,10 @@ class AppController {
 
   void _watchExit(AppInstance inst) {
     inst.process.exitCode.then((_) async {
-      final deadline = DateTime.now().add(const Duration(seconds: 5));
-      while (_launcher.groupAlive(inst.pgid) &&
-          DateTime.now().isBefore(deadline)) {
+      if (_disposed) return;
+      // Le leader peut disparaître avant ses descendants : on conserve le
+      // suivi jusqu'à disparition réelle du groupe, sans timeout arbitraire.
+      while (_process.groupAlive(inst.pgid)) {
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
 
@@ -284,7 +328,7 @@ class AppController {
         (e.change == 'new' || e.change == 'focus')) {
       final container = e.container;
       final winPid = container['pid'] as int?;
-      if (winPid == inst.pid || _isPidInGroup(winPid, inst.pgid)) {
+      if (winPid == inst.pid || _process.pidInGroup(winPid!, inst.pgid)) {
         _windowCompleter!.complete(container);
       }
     }
@@ -312,30 +356,50 @@ class AppController {
   // --- Crash recovery (§6.13) ---------------------------------------------
 
   Future<void> recoverOrphans() async {
-    final file = _stateFile;
-    if (!file.existsSync()) return;
-    try {
-      final content = await file.readAsString();
-      final data = jsonDecode(content) as Map<String, dynamic>;
-      final pgid = data['pgid'] as int?;
-      if (pgid != null && _launcher.groupAlive(pgid)) {
-        _launcher.cont(pgid);
-        _errorCtrl.add('Recovered and resumed frozen process group ($pgid).');
-      }
-    } catch (_) {
-    } finally {
-      await _clearPersisted();
-      await _returnToLauncher();
+    final record = await _pausedStore.read();
+    if (record == null) return;
+
+    var resolved = false;
+    if (!_process.groupAlive(record.pgid)) {
+      resolved = true;
+    } else if (_process.continueGroup(record.pgid)) {
+      resolved = true;
+      _errorCtrl
+          .add('Recovered and resumed frozen process group (${record.pgid}).');
+    } else {
+      _errorCtrl
+          .add('Could not resume recovered process group (${record.pgid}).');
     }
+
+    if (resolved) await _clearPersisted();
+    await _returnToLauncher();
   }
 
   // --- Helpers -------------------------------------------------------------
 
-  Future<void> _returnToLauncher() async {
-    await _sway.runCommand(
-      'workspace number ${_settings.launcherWorkspace}; '
-      '[app_id=${_settings.launcherAppId}] focus',
-    );
+  Future<void> _requireSwayCommand(String command) async {
+    if (!await _sway.runCommand(command)) {
+      throw StateError('Sway command failed: $command');
+    }
+  }
+
+  Future<void> _returnToLauncher() => _requireSwayCommand(
+        'workspace number ${_options.launcherWorkspace}; '
+        '[app_id=${_options.launcherAppId}] focus',
+      );
+
+  Future<void> _failActive(AppInstance inst, String reason) async {
+    _errorCtrl.add(reason);
+    if (inst.state.canTransitionTo(LifecycleState.failed)) {
+      _emit(inst, LifecycleState.failed);
+    }
+    await _process.terminateGroup(inst.pgid, _options.closeTimeout);
+    await _clearPersisted();
+    await _returnToLauncher();
+    if (inst.state.canTransitionTo(LifecycleState.stopped)) {
+      _emit(inst, LifecycleState.stopped);
+    }
+    _finalize(inst);
   }
 
   void _emit(AppInstance inst, LifecycleState to) {
@@ -352,57 +416,23 @@ class AppController {
     return wp is Map ? wp['class'] as String? : null;
   }
 
-  static bool _isPidInGroup(int? pid, int targetPgid) {
-    if (pid == null) return false;
+  Future<bool> _persistPaused(AppInstance inst) async {
     try {
-      final stat = File('/proc/$pid/stat').readAsStringSync();
-      final close = stat.lastIndexOf(')');
-      if (close < 0) return false;
-      final fields = stat.substring(close + 2).split(' ');
-      return int.tryParse(fields[2]) == targetPgid;
-    } catch (_) {
+      await _pausedStore.write(
+          PausedSessionRecord(pid: inst.pid, pgid: inst.pgid));
+      return true;
+    } catch (e) {
+      await _failActive(inst, 'paused session could not be persisted: $e');
       return false;
     }
   }
 
-  static Set<int> _groupPids(int pgid) {
-    final pids = <int>{};
-    final proc = Directory('/proc');
-    if (!proc.existsSync()) return pids;
-
-    for (final ent in proc.listSync()) {
-      final base = ent.path.split('/').last;
-      final pid = int.tryParse(base);
-      if (pid == null) continue;
-      if (_isPidInGroup(pid, pgid)) {
-        pids.add(pid);
-      }
-    }
-    return pids;
-  }
-
-  File get _stateFile {
-    final env = Platform.environment;
-    final run = env['XDG_RUNTIME_DIR'] ?? '/tmp';
-    return File('$run/switch-launcher/active.json');
-  }
-
-  Future<void> _persistPaused(AppInstance inst) async {
-    final f = _stateFile;
-    await f.parent.create(recursive: true);
-    await f.writeAsString(
-      jsonEncode(inst.toJson()),
-      flush: true,
-    );
-  }
-
-  Future<void> _clearPersisted() async {
-    final f = _stateFile;
-    if (await f.exists()) await f.delete();
-  }
+  Future<void> _clearPersisted() => _pausedStore.clear();
 
   Future<void> dispose() async {
+    _disposed = true;
     await _windowSub?.cancel();
+    await _sway.close();
     await _stateCtrl.close();
     await _signalCtrl.close();
     await _errorCtrl.close();
