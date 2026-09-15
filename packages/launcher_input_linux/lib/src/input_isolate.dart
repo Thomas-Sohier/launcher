@@ -127,7 +127,9 @@ class _InputLoop {
   }
 
   void _openDevices() {
-    final targets = InputDiscovery.listenTargets();
+    final infos = InputDiscovery.scan();
+    final targets = infos.map((device) => device.eventPath).toList();
+    final discoveryError = InputDiscovery.lastError;
     final unavailable = <String, String>{};
 
     for (final path in _devices.keys.toList()) {
@@ -147,7 +149,9 @@ class _InputLoop {
       }
     }
 
-    final infos = InputDiscovery.scan();
+    if (discoveryError != null) {
+      _out.send({'tag': InputMsg.error, 'message': discoveryError});
+    }
     _out.send({
       'tag': InputMsg.devices,
       'list': [

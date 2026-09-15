@@ -288,6 +288,13 @@ class _DeviceCard extends StatelessWidget {
                           '${strings.text('Last activity')}: ${device.lastActivity!.toLocal().toIso8601String().substring(11, 19)}',
                           style: TextStyle(
                               color: theme.muted, fontSize: 13 * scale)),
+                    if (device.error != null)
+                      Text(device.error!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: const Color(0xFFFF8A96),
+                              fontSize: 13 * scale)),
                   ]),
             ),
             Column(

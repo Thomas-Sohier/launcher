@@ -74,6 +74,11 @@ class ManualInputService implements InputService {
     _activity.add(null);
   }
 
+  void sendError(String message) {
+    _checkActive();
+    _errors.add(message);
+  }
+
   /// Supply a captured gesture; learning consumes it instead of opening Guide.
   void sendBinding(Binding binding) {
     _checkActive();

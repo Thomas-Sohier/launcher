@@ -8,6 +8,9 @@ class InputDiscovery {
   static const String _sysInput = '/sys/class/input';
 
   // Mots-clés représentatifs d'une manette de jeu sous Linux
+  /// Dernier diagnostic de découverte, conservé pour l'UI de gestion.
+  static String? lastError;
+
   static const List<String> _gamepadKeywords = [
     'joystick',
     'gamepad',
@@ -26,6 +29,7 @@ class InputDiscovery {
 
   /// Scanne le système pour lister tous les périphériques d'entrée disponibles.
   static List<InputDeviceInfo> scan() {
+    lastError = null;
     final results = <String, InputDeviceInfo>{};
 
     // 1. Première passe : Nœuds stables USB via `/dev/input/by-id/`
@@ -58,8 +62,8 @@ class InputDiscovery {
             isGamepad: isPad,
           );
         }
-      } catch (_) {
-        // En cas d'erreur de lecture du répertoire
+      } catch (error) {
+        lastError = 'Cannot inspect $_byId: $error';
       }
     }
 
@@ -84,7 +88,9 @@ class InputDiscovery {
             );
           });
         }
-      } catch (_) {}
+      } catch (error) {
+        lastError ??= 'Cannot inspect $_devInput: $error';
+      }
     }
 
     // Tri stable : Manettes en tête, puis ordre naturel des nœuds
