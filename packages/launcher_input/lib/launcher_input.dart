@@ -1,6 +1,7 @@
 library;
 
 export 'src/binding.dart';
+export 'src/device_input_event.dart';
 export 'src/gamepad_code.dart';
 export 'src/input_device_info.dart';
 export 'src/input_event.dart';

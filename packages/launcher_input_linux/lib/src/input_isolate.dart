@@ -18,6 +18,7 @@ class InputMsg {
   static const String guide = 'guide';
   static const String learned = 'learned';
   static const String devices = 'devices';
+  static const String input = 'input';
   static const String key = 'key';
   static const String activity = 'activity';
   static const String error = 'error';
@@ -127,6 +128,7 @@ class _InputLoop {
 
   void _openDevices() {
     final targets = InputDiscovery.listenTargets();
+    final unavailable = <String, String>{};
 
     for (final path in _devices.keys.toList()) {
       if (!targets.contains(path)) {
@@ -139,7 +141,9 @@ class _InputLoop {
       try {
         _devices[path] = EvdevDevice.open(path);
       } catch (e) {
-        _out.send({'tag': InputMsg.error, 'message': 'open $path: $e'});
+        final message = 'Cannot read input device $path: $e';
+        unavailable[path] = message;
+        _out.send({'tag': InputMsg.error, 'message': message});
       }
     }
 
@@ -148,7 +152,15 @@ class _InputLoop {
       'tag': InputMsg.devices,
       'list': [
         for (final d in infos)
-          {'path': d.eventPath, 'name': d.name, 'pad': d.isGamepad}
+          {
+            'path': d.eventPath,
+            'name': d.name,
+            'pad': d.isGamepad,
+            'status': unavailable.containsKey(d.eventPath)
+                ? InputDeviceStatus.unavailable.name
+                : InputDeviceStatus.connected.name,
+            'error': unavailable[d.eventPath],
+          }
       ],
     });
   }
@@ -165,7 +177,7 @@ class _InputLoop {
       _notifyActivity();
       for (final device in ready) {
         for (final event in device.drainAvailable()) {
-          _handleEvent(event);
+          _handleEvent(device.path, event);
         }
       }
     }
@@ -197,7 +209,16 @@ class _InputLoop {
     }
   }
 
-  void _handleEvent(InputEvent e) {
+  void _handleEvent(String path, InputEvent e) {
+    _out.send({
+      'tag': InputMsg.input,
+      'path': path,
+      'type': e.type,
+      'code': e.code,
+      'value': e.value,
+      'timestamp': DateTime.now().millisecondsSinceEpoch,
+    });
+
     final learner = _learner;
     if (learner != null) {
       final learned = learner.feed(e);

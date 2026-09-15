@@ -149,21 +149,27 @@ class ShellController extends Notifier<ShellMode> {
 
   void _onControllersNav(NavKey key) {
     final nav = ref.read(controllersNavigationProvider.notifier);
+    final navigation = ref.read(controllersNavigationProvider);
     switch (key) {
       case NavKey.up:
         nav.up();
       case NavKey.down:
         nav.down();
       case NavKey.a:
-        final devices = ref.read(controllersDevicesProvider);
-        if (devices.isEmpty) {
+        if (ref.read(controllersDevicesProvider).isEmpty) {
           _toast('No controllers detected.');
         } else {
-          _toast(
-              'Selected: ${devices[ref.read(controllersNavigationProvider).selectedIndex].name}');
+          nav.startTest();
         }
       case NavKey.b:
-        leaveControllers();
+        if (navigation.learningGuide) {
+          _input.cancelLearn();
+          nav.stopGuideLearning();
+        } else if (navigation.testingDevicePath != null) {
+          nav.stopTest();
+        } else {
+          leaveControllers();
+        }
       default:
         break;
     }
@@ -329,6 +335,11 @@ class ShellController extends Notifier<ShellMode> {
     }
   }
 
-  Future<void> _onLearned(Binding learned) =>
-      ref.read(settingsActionsProvider).learned(learned);
+  Future<void> _onLearned(Binding learned) {
+    if (state == ShellMode.controllers) {
+      ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
+      _toast('Guide button reassigned.');
+    }
+    return ref.read(settingsActionsProvider).learned(learned);
+  }
 }

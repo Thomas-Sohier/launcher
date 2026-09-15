@@ -74,6 +74,7 @@ class WindowsInputService implements InputService {
   final _guideEvents = StreamController<Binding>.broadcast();
   final _learnedEvents = StreamController<Binding>.broadcast();
   final _deviceEvents = StreamController<List<InputDeviceInfo>>.broadcast();
+  final _inputEvents = StreamController<DeviceInputEvent>.broadcast();
   final _keyEvents = StreamController<NavEvent>.broadcast();
   final _activityEvents = StreamController<void>.broadcast();
   final _errorEvents = StreamController<String>.broadcast();
@@ -106,6 +107,9 @@ class WindowsInputService implements InputService {
 
   @override
   Stream<List<InputDeviceInfo>> get onDevices => _deviceEvents.stream;
+
+  @override
+  Stream<DeviceInputEvent> get onInput => _inputEvents.stream;
 
   @override
   Stream<NavEvent> get onKey => _keyEvents.stream;
@@ -220,6 +224,7 @@ class WindowsInputService implements InputService {
       final isPressed = next.buttons & entry.key != 0;
       if (wasPressed != isPressed) {
         _handleInputEvent(
+          slot,
           InputEvent(evKey, entry.value, isPressed ? 1 : 0),
         );
       }
@@ -227,6 +232,12 @@ class WindowsInputService implements InputService {
 
     final nextX = _normalizeStick(next.leftX);
     final nextY = _normalizeStick(next.leftY);
+    _emitRawAxis(slot, 0, next.leftX);
+    _emitRawAxis(slot, 1, next.leftY);
+    _emitRawAxis(slot, 3, next.rightX);
+    _emitRawAxis(slot, 4, next.rightY);
+    _emitRawAxis(slot, 2, next.leftTrigger * 257);
+    _emitRawAxis(slot, 5, next.rightTrigger * 257);
     _emitAxis(slot, _axisX[slot], nextX, NavKey.left, NavKey.right);
     _emitAxis(slot, _axisY[slot], nextY, NavKey.up, NavKey.down);
     _axisX[slot] = nextX;
@@ -236,14 +247,19 @@ class WindowsInputService implements InputService {
   void _releaseState(int slot, _XInputState state) {
     for (final entry in _buttonCodes.entries) {
       if (state.buttons & entry.key != 0) {
-        _handleInputEvent(InputEvent(evKey, entry.value, 0));
+        _handleInputEvent(slot, InputEvent(evKey, entry.value, 0));
       }
     }
     _emitAxis(slot, _axisX[slot], 0, NavKey.left, NavKey.right);
     _emitAxis(slot, _axisY[slot], 0, NavKey.up, NavKey.down);
   }
 
-  void _handleInputEvent(InputEvent event) {
+  void _handleInputEvent(int slot, InputEvent event) {
+    _inputEvents.add(DeviceInputEvent(
+      eventPath: 'xinput://$slot',
+      event: event,
+    ));
+
     final learner = _learner;
     if (learner != null) {
       final learned = learner.feed(event);
@@ -264,7 +280,15 @@ class WindowsInputService implements InputService {
     }
   }
 
-  void _emitAxis(int slot, int previous, int next, NavKey negative, NavKey positive) {
+  void _emitRawAxis(int slot, int code, int value) {
+    _inputEvents.add(DeviceInputEvent(
+      eventPath: 'xinput://$slot',
+      event: InputEvent(evAbs, code, value),
+    ));
+  }
+
+  void _emitAxis(
+      int slot, int previous, int next, NavKey negative, NavKey positive) {
     if (previous < 0 && next >= 0) _keyEvents.add(NavEvent(negative, false));
     if (previous > 0 && next <= 0) _keyEvents.add(NavEvent(positive, false));
     if (next < 0 && previous >= 0) _keyEvents.add(NavEvent(negative, true));
@@ -294,7 +318,8 @@ class WindowsInputService implements InputService {
 
   void _notifyActivity() {
     final now = DateTime.now();
-    if (_lastActivity == null || now.difference(_lastActivity!) >= _activityThrottle) {
+    if (_lastActivity == null ||
+        now.difference(_lastActivity!) >= _activityThrottle) {
       _lastActivity = now;
       _activityEvents.add(null);
     }
@@ -317,6 +342,7 @@ class WindowsInputService implements InputService {
       _guideEvents.close(),
       _learnedEvents.close(),
       _deviceEvents.close(),
+      _inputEvents.close(),
       _keyEvents.close(),
       _activityEvents.close(),
       _errorEvents.close(),
@@ -391,7 +417,8 @@ class _XInputApi {
       throw UnsupportedError('No XInput runtime found: $lastError');
     }
 
-    final getState = library.lookupFunction<_XInputGetStateNative, _XInputGetState>(
+    final getState =
+        library.lookupFunction<_XInputGetStateNative, _XInputGetState>(
       'XInputGetState',
     );
     return _XInputApi(getState, calloc<Uint8>(16));

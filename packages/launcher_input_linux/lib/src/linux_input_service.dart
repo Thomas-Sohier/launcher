@@ -31,6 +31,7 @@ class LinuxInputService implements InputService {
   final _guide = StreamController<Binding>.broadcast();
   final _learned = StreamController<Binding>.broadcast();
   final _devices = StreamController<List<InputDeviceInfo>>.broadcast();
+  final _inputs = StreamController<DeviceInputEvent>.broadcast();
   final _nav = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
   final _errors = StreamController<String>.broadcast();
@@ -53,6 +54,9 @@ class LinuxInputService implements InputService {
   /// Émis à chaque variation de la liste des périphériques (Hotplug / Déconnexion).
   @override
   Stream<List<InputDeviceInfo>> get onDevices => _devices.stream;
+
+  @override
+  Stream<DeviceInputEvent> get onInput => _inputs.stream;
 
   /// Touches de direction et boutons de navigation normalisés.
   @override
@@ -164,10 +168,17 @@ class LinuxInputService implements InputService {
           rawList.length,
           (i) {
             final m = rawList[i] as Map;
+            final statusName = m['status'] as String?;
+            final status = InputDeviceStatus.values.firstWhere(
+              (value) => value.name == statusName,
+              orElse: () => InputDeviceStatus.connected,
+            );
             return InputDeviceInfo(
               eventPath: m['path'] as String,
               name: m['name'] as String,
               isGamepad: m['pad'] as bool,
+              status: status,
+              error: m['error'] as String?,
             );
           },
           growable: false,
@@ -187,6 +198,21 @@ class LinuxInputService implements InputService {
           nav = NavKey.values.byName(keyData as String);
         }
         _nav.add(NavEvent(nav, raw['pressed'] as bool));
+        break;
+
+      case InputMsg.input:
+        final timestamp = raw['timestamp'] as int?;
+        _inputs.add(DeviceInputEvent(
+          eventPath: raw['path'] as String,
+          event: InputEvent(
+            raw['type'] as int,
+            raw['code'] as int,
+            raw['value'] as int,
+          ),
+          timestamp: timestamp == null
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(timestamp),
+        ));
         break;
 
       case InputMsg.activity:
@@ -253,6 +279,7 @@ class LinuxInputService implements InputService {
       _guide.close(),
       _learned.close(),
       _devices.close(),
+      _inputs.close(),
       _nav.close(),
       _activity.close(),
       _errors.close(),

@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -391,6 +392,29 @@ void main() {
         onRefresh: () {},
       );
 
+  Widget controllerTesting() {
+    const device = InputDeviceInfo(
+      eventPath: '/dev/input/event12',
+      name: 'Xbox Wireless Controller',
+      isGamepad: true,
+    );
+    return ControllersPage(
+      devices: const [device],
+      theme: theme,
+      onRefresh: () {},
+      selectedIndex: 0,
+      testingDevicePath: device.eventPath,
+      inputStates: const {
+        '/dev/input/event12': ControllerInputSnapshot(
+          buttons: {GamepadCode.btnSouth, GamepadCode.btnTl},
+          axes: {0: 18000, 1: -8000, 3: -12000, 4: 6000},
+          guideDetected: true,
+        ),
+      },
+      onCloseTest: () {},
+    );
+  }
+
   Widget settings({
     bool onContent = false,
     bool learning = false,
@@ -497,6 +521,10 @@ void main() {
               isGamepad: true,
             ),
           ])));
+  testWidgets(
+      'controllers interactive test 1920x1080',
+      (t) => capture(
+          t, 'controllers_testing_1920x1080', 1920, 1080, controllerTesting()));
   testWidgets('settings 1920x1080',
       (t) => capture(t, 'settings_1920x1080', 1920, 1080, settings()));
   testWidgets(

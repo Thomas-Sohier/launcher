@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'binding.dart';
+import 'device_input_event.dart';
 import 'input_device_info.dart';
 import 'input_service.dart';
 import 'navigation.dart';
@@ -11,6 +12,7 @@ class ManualInputService implements InputService {
   final _guide = StreamController<Binding>.broadcast();
   final _learned = StreamController<Binding>.broadcast();
   final _devices = StreamController<List<InputDeviceInfo>>.broadcast();
+  final _inputs = StreamController<DeviceInputEvent>.broadcast();
   final _keys = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
   final _errors = StreamController<String>.broadcast();
@@ -31,6 +33,8 @@ class ManualInputService implements InputService {
   Stream<Binding> get onLearned => _learned.stream;
   @override
   Stream<List<InputDeviceInfo>> get onDevices => _devices.stream;
+  @override
+  Stream<DeviceInputEvent> get onInput => _inputs.stream;
   @override
   Stream<NavEvent> get onKey => _keys.stream;
   @override
@@ -60,6 +64,13 @@ class ManualInputService implements InputService {
   void sendKey(NavKey key, {bool pressed = true}) {
     _checkActive();
     _keys.add(NavEvent(key, pressed));
+    _activity.add(null);
+  }
+
+  /// Injecte un événement brut pour les tests et l'écran de diagnostic.
+  void sendInput(DeviceInputEvent input) {
+    _checkActive();
+    _inputs.add(input);
     _activity.add(null);
   }
 
@@ -109,6 +120,7 @@ class ManualInputService implements InputService {
       _guide.close(),
       _learned.close(),
       _devices.close(),
+      _inputs.close(),
       _keys.close(),
       _activity.close(),
       _errors.close(),

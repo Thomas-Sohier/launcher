@@ -1,4 +1,5 @@
 import 'binding.dart';
+import 'device_input_event.dart';
 import 'input_device_info.dart';
 import 'navigation.dart';
 
@@ -9,6 +10,7 @@ abstract interface class InputService {
   Stream<Binding> get onGuide;
   Stream<Binding> get onLearned;
   Stream<List<InputDeviceInfo>> get onDevices;
+  Stream<DeviceInputEvent> get onInput;
   Stream<NavEvent> get onKey;
   Stream<void> get onActivity;
   Stream<String> get onError;

@@ -5,13 +5,28 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 
 @immutable
 class ControllersNavigationState {
-  const ControllersNavigationState({this.selectedIndex = 0});
+  const ControllersNavigationState({
+    this.selectedIndex = 0,
+    this.testingDevicePath,
+    this.learningGuide = false,
+  });
 
   final int selectedIndex;
+  final String? testingDevicePath;
+  final bool learningGuide;
 
-  ControllersNavigationState copyWith({int? selectedIndex}) =>
+  ControllersNavigationState copyWith({
+    int? selectedIndex,
+    String? testingDevicePath,
+    bool clearTesting = false,
+    bool? learningGuide,
+  }) =>
       ControllersNavigationState(
-          selectedIndex: selectedIndex ?? this.selectedIndex);
+        selectedIndex: selectedIndex ?? this.selectedIndex,
+        testingDevicePath:
+            clearTesting ? null : testingDevicePath ?? this.testingDevicePath,
+        learningGuide: learningGuide ?? this.learningGuide,
+      );
 }
 
 final controllersNavigationProvider =
@@ -32,7 +47,7 @@ class ControllersNavigationNotifier
 
   void _clamp(List<InputDeviceInfo> devices) {
     if (devices.isEmpty || state.selectedIndex >= devices.length) {
-      state = state.copyWith(selectedIndex: 0);
+      state = state.copyWith(selectedIndex: 0, clearTesting: true);
     }
   }
 
@@ -53,6 +68,21 @@ class ControllersNavigationNotifier
       state = state.copyWith(selectedIndex: index);
     }
   }
+
+  void startTest() {
+    final devices = _devices;
+    if (devices.isNotEmpty) {
+      state = state.copyWith(
+          testingDevicePath: devices[state.selectedIndex].eventPath);
+    }
+  }
+
+  void stopTest() =>
+      state = state.copyWith(clearTesting: true, learningGuide: false);
+
+  void startGuideLearning() => state = state.copyWith(learningGuide: true);
+
+  void stopGuideLearning() => state = state.copyWith(learningGuide: false);
 }
 
 final controllersDevicesProvider = Provider<List<InputDeviceInfo>>(

@@ -17,6 +17,20 @@ void main() {
     expect(await activity, hasLength(2));
   });
 
+  test('raw input events are exposed for diagnostics', () async {
+    final service = ManualInputService();
+    final inputs = service.onInput.toList();
+    await service.start([]);
+    service.sendInput(DeviceInputEvent(
+      eventPath: 'manual:pad',
+      event: const InputEvent(evKey, GamepadCode.btnSouth, 1),
+    ));
+    await service.dispose();
+    final received = await inputs;
+    expect(received.single.eventPath, 'manual:pad');
+    expect(received.single.event.code, GamepadCode.btnSouth);
+  });
+
   test('learning consumes the gesture and cancellation restores Guide',
       () async {
     final service = ManualInputService();
