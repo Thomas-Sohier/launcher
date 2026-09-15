@@ -8,6 +8,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -113,16 +114,14 @@ class _SettingsHeader extends StatelessWidget {
           ),
           SizedBox(width: theme.settings.headerGap * unit),
           Text(strings.text('System Settings'),
-              style: TextStyle(
-                  color: theme.onSurface,
-                  fontSize: theme.settings.headerTitleSize * unit,
-                  fontWeight: FontWeight.w400)),
+              style: theme.scaledTextStyle(
+                  theme.material.textTheme.displaySmall, unit, theme.onSurface,
+                  weight: FontWeight.w400)),
           const Spacer(),
           Text('switch launcher',
-              style: TextStyle(
-                  color: theme.muted,
-                  fontSize: theme.settings.brandSize * unit,
-                  letterSpacing: theme.settings.brandLetterSpacing)),
+              style: theme.scaledTextStyle(
+                  theme.material.textTheme.bodyMedium, unit, theme.muted,
+                  letterSpacing: .7)),
         ],
       ),
     );
@@ -300,10 +299,9 @@ class _SidebarItem extends StatelessWidget {
               color: focused || isCurrent ? theme.accent : theme.muted),
           SizedBox(width: theme.settings.sidebarGap * unit),
           Text(strings.text(title),
-              style: TextStyle(
-                  color: theme.onSurface,
-                  fontSize: theme.settings.sidebarLabelSize * unit,
-                  fontWeight: focused ? FontWeight.w600 : FontWeight.w500)),
+              style: theme.scaledTextStyle(
+                  theme.material.textTheme.titleLarge, unit, theme.onSurface,
+                  weight: focused ? FontWeight.w600 : FontWeight.w500)),
           const Spacer(),
           if (focused)
             Icon(Icons.chevron_right,
@@ -437,10 +435,9 @@ class _CategoryHeading extends StatelessWidget {
               color: theme.accent, size: theme.settings.headingIconSize * unit),
           SizedBox(width: theme.settings.headingGap * unit),
           Text(strings.text(cat.title),
-              style: TextStyle(
-                  color: theme.onSurface,
-                  fontSize: theme.settings.headingSize * unit,
-                  fontWeight: FontWeight.w400)),
+              style: theme.scaledTextStyle(
+                  theme.material.textTheme.headlineSmall, unit, theme.onSurface,
+                  weight: FontWeight.w400)),
         ],
       ),
     );
@@ -468,12 +465,11 @@ class _SectionHeading extends StatelessWidget {
         ),
         child: Text(
           label.toUpperCase(),
-          style: TextStyle(
-            color: theme.muted,
-            fontSize: theme.settings.rowValueSize * unit,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.2 * unit,
-          ),
+          style: theme
+              .scaledTextStyle(
+                  theme.material.textTheme.bodyLarge, unit, theme.muted,
+                  weight: FontWeight.w600)
+              .copyWith(letterSpacing: 1.2 * unit),
         ),
       );
 }
@@ -525,16 +521,15 @@ class _SettingRowTile extends StatelessWidget {
         children: [
           Expanded(
               child: Text(strings.text(def.label),
-                  style: TextStyle(
-                      color: theme.onSurface,
-                      fontSize: theme.settings.rowLabelSize * unit,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w400))),
+                  style: theme.scaledTextStyle(
+                      theme.material.textTheme.titleLarge,
+                      unit,
+                      theme.onSurface,
+                      weight: isSelected ? FontWeight.w600 : FontWeight.w400))),
           Text(value,
-              style: TextStyle(
-                  color: def.action != null ? theme.accent : theme.muted,
-                  fontSize: theme.settings.rowValueSize * unit,
-                  fontWeight: FontWeight.w500)),
+              style: theme.scaledTextStyle(theme.material.textTheme.bodyLarge,
+                  unit, def.action != null ? theme.accent : theme.muted,
+                  weight: FontWeight.w500)),
           if (def.action != null) ...[
             SizedBox(width: theme.settings.rowActionGap * unit),
             Icon(Icons.chevron_right,
@@ -584,19 +579,19 @@ class _LearningOverlay extends StatelessWidget {
             SizedBox(height: theme.settings.learningTitleGap * unit),
             Text(strings.text('Press a button or combo'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: theme.onSurface,
-                    fontSize: theme.settings.learningTitleSize * unit,
-                    fontWeight: FontWeight.w500)),
+                style: theme.scaledTextStyle(
+                    theme.material.textTheme.headlineSmall,
+                    unit,
+                    theme.onSurface,
+                    weight: FontWeight.w500)),
             SizedBox(height: theme.settings.learningBodyGap * unit),
             Text(
                 strings.text('The next gesture will become your Guide button.'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: theme.muted,
-                    fontSize: theme.settings.learningBodySize * unit)),
+                style: theme.scaledTextStyle(
+                    theme.material.textTheme.bodyLarge, unit, theme.muted)),
             SizedBox(height: theme.settings.learningHintGap * unit),
-            _Hint(
+            ControllerHint(
                 button: 'B',
                 label: strings.text('Cancel'),
                 theme: theme,
@@ -640,21 +635,21 @@ class _PairingOverlay extends StatelessWidget {
                   size: theme.settings.learningIconSize * unit),
               SizedBox(height: theme.settings.learningTitleGap * unit),
               Text(strings.text('Enter this PIN in Sunshine'),
-                  style: TextStyle(
-                      color: theme.onSurface,
-                      fontSize: theme.settings.learningTitleSize * unit)),
+                  style: theme.scaledTextStyle(
+                      theme.material.textTheme.headlineSmall,
+                      unit,
+                      theme.onSurface)),
               SizedBox(height: theme.settings.learningBodyGap * unit),
               Text(pin,
                   style: TextStyle(
                       color: theme.accent,
-                      fontSize: theme.settings.headingSize * unit,
+                      fontSize: 32 * unit,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 12)),
               SizedBox(height: theme.settings.learningBodyGap * unit),
               Text(strings.text('Waiting for the host…'),
-                  style: TextStyle(
-                      color: theme.muted,
-                      fontSize: theme.settings.learningBodySize * unit)),
+                  style: theme.scaledTextStyle(
+                      theme.material.textTheme.bodyLarge, unit, theme.muted)),
             ]),
           ),
         ),
@@ -674,81 +669,20 @@ class _SettingsHintBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: theme.settings.footerHeight * unit,
-      padding: EdgeInsets.symmetric(
-          horizontal: theme.settings.footerHorizontalPadding * unit),
-      decoration: BoxDecoration(
-          color: theme.settings.footer,
-          border: Border(top: BorderSide(color: theme.settings.divider))),
-      child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-        if (nav.onContent || nav.category.selectableRowIndexes.isNotEmpty) ...[
-          _Hint(
-              button: 'A',
-              label: strings.text(nav.onContent ? 'Change' : 'Select'),
-              theme: theme,
-              unit: unit),
-          SizedBox(width: theme.settings.footerHintGap * unit),
-        ],
-        _Hint(
-            button: 'B',
-            label: strings.text(nav.onContent ? 'Back' : 'Close'),
+    return ControllerHintBar(theme: theme, unit: unit, children: [
+      if (nav.onContent || nav.category.selectableRowIndexes.isNotEmpty) ...[
+        ControllerHint(
+            button: 'A',
+            label: strings.text(nav.onContent ? 'Change' : 'Select'),
             theme: theme,
             unit: unit),
-      ]),
-    );
-  }
-}
-
-class _ControllerButtonGlyph extends StatelessWidget {
-  const _ControllerButtonGlyph(
-      {required this.label, required this.theme, required this.unit});
-  final String label;
-  final LauncherTheme theme;
-  final double unit;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: theme.settings.hintButtonSize * unit,
-        height: theme.settings.hintButtonSize * unit,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: theme.onSurface,
-            width: theme.settings.hintButtonBorderWidth * unit,
-          ),
-        ),
-        child: Text(label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                color: theme.onSurface,
-                fontSize: theme.settings.hintButtonTextSize * unit,
-                fontWeight: FontWeight.w700,
-                height: 1)),
-      );
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint(
-      {required this.button,
-      required this.label,
-      required this.theme,
-      required this.unit});
-  final String button;
-  final String label;
-  final LauncherTheme theme;
-  final double unit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(children: [
-      _ControllerButtonGlyph(label: button, theme: theme, unit: unit),
-      SizedBox(width: theme.settings.hintGap * unit),
-      Text(label,
-          style: TextStyle(
-              color: theme.onSurface,
-              fontSize: theme.settings.hintTextSize * unit)),
+        SizedBox(width: theme.settings.footerHintGap * unit),
+      ],
+      ControllerHint(
+          button: 'B',
+          label: strings.text(nav.onContent ? 'Back' : 'Close'),
+          theme: theme,
+          unit: unit),
     ]);
   }
 }

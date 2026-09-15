@@ -68,6 +68,7 @@ const _fr = <String, String>{
   'Application': 'Application',
   'Refresh applications': 'Actualiser les applications',
   'Refresh now': 'Actualiser maintenant',
+  'Refresh': 'Actualiser',
   'Stream quality': 'Qualité du stream',
   'Rotation': 'Rotation',
   'WAN optimisation': 'Optimisation WAN',

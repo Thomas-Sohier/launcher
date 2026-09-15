@@ -69,11 +69,14 @@ class ControllersNavigationNotifier
     }
   }
 
-  void startTest() {
+  void startTest([int? index]) {
     final devices = _devices;
-    if (devices.isNotEmpty) {
+    final target = index ?? state.selectedIndex;
+    if (devices.isNotEmpty && target >= 0 && target < devices.length) {
       state = state.copyWith(
-          testingDevicePath: devices[state.selectedIndex].eventPath);
+        selectedIndex: target,
+        testingDevicePath: devices[target].eventPath,
+      );
     }
   }
 

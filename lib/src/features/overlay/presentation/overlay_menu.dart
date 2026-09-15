@@ -33,14 +33,15 @@ class OverlayMenu extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(appTitle,
-                style: TextStyle(
-                    color: theme.onSurface,
-                    fontSize: tokens.titleSize * scale,
-                    fontWeight: FontWeight.w700)),
+                style: theme.scaledTextStyle(
+                    theme.material.textTheme.displaySmall,
+                    scale,
+                    theme.onSurface,
+                    weight: FontWeight.w700)),
             SizedBox(height: tokens.titleGap * scale),
             Text(strings.text('Paused'),
-                style: TextStyle(
-                    color: theme.muted, fontSize: tokens.subtitleSize * scale)),
+                style: theme.scaledTextStyle(
+                    theme.material.textTheme.bodyLarge, scale, theme.muted)),
             SizedBox(height: tokens.menuGap * scale),
             for (final choice in order)
               _OverlayItem(
@@ -110,11 +111,11 @@ class _OverlayItem extends ConsumerWidget {
                 size: tokens.itemIconSize * scale),
             SizedBox(width: tokens.itemHorizontalPadding * scale * .8),
             Text(strings.text(_labels[choice]!),
-                style: TextStyle(
-                    color:
-                        highlighted ? tokens.accentForeground : theme.onSurface,
-                    fontSize: tokens.itemTextSize * scale,
-                    fontWeight: FontWeight.w600)),
+                style: theme.scaledTextStyle(
+                    theme.material.textTheme.titleLarge,
+                    scale,
+                    highlighted ? tokens.accentForeground : theme.onSurface,
+                    weight: FontWeight.w600)),
           ]),
         ),
       ),

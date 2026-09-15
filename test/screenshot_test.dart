@@ -392,7 +392,6 @@ void main() {
   Widget controllers(List<InputDeviceInfo> devices) => ControllersPage(
         devices: devices,
         theme: theme,
-        onRefresh: () {},
       );
 
   Widget controllerTesting() {
@@ -404,7 +403,6 @@ void main() {
     return ControllersPage(
       devices: const [device],
       theme: theme,
-      onRefresh: () {},
       selectedIndex: 0,
       testingDevicePath: device.eventPath,
       inputStates: const {

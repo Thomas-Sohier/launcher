@@ -20,6 +20,15 @@ class LauncherTheme {
             surface: const Color(0xFF17191F),
           ),
           fontFamily: 'Roboto',
+          textTheme: const TextTheme(
+            // Shared reference scale at 1080p. Feature widgets may scale the
+            // resulting styles with their responsive unit.
+            displaySmall: TextStyle(fontSize: 34),
+            headlineSmall: TextStyle(fontSize: 28),
+            titleLarge: TextStyle(fontSize: 24),
+            bodyLarge: TextStyle(fontSize: 18),
+            bodyMedium: TextStyle(fontSize: 16),
+          ),
         );
 
   final Color accent;
@@ -43,6 +52,22 @@ class LauncherTheme {
   /// Instance unique et immuable de ThemeData
   final ThemeData material;
 
+  TextStyle scaledTextStyle(
+    TextStyle? base,
+    double scale,
+    Color color, {
+    FontWeight? weight,
+    double? letterSpacing,
+  }) {
+    final style = base ?? material.textTheme.bodyMedium!;
+    return style.copyWith(
+      color: color,
+      fontSize: (style.fontSize ?? 16) * scale,
+      fontWeight: weight ?? style.fontWeight,
+      letterSpacing: letterSpacing ?? style.letterSpacing,
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -59,9 +84,6 @@ class OverlayThemeTokens {
   const OverlayThemeTokens();
 
   final double referenceHeight = 1080;
-  final double titleSize = 34;
-  final double subtitleSize = 20;
-  final double itemTextSize = 22;
   final double itemIconSize = 26;
   final double itemWidth = 320;
   final double itemRadius = 16;
@@ -164,20 +186,8 @@ class SettingsThemeTokens {
   final double learningCornerRadius = 4;
   final double focusBorderWidth = 3;
 
-  // Typography.
-  final double headerTitleSize = 30;
-  final double brandSize = 15;
-  final double sidebarLabelSize = 21;
-  final double headingSize = 32;
-  final double rowLabelSize = 21;
-  final double rowValueSize = 19;
-  final double learningTitleSize = 27;
-  final double learningBodySize = 17;
-  final double learningHintSize = 16;
-  final double hintButtonTextSize = 14;
-  final double hintTextSize = 16;
-  final double brandLetterSpacing = .7;
-
+  // Typography lives in LauncherTheme.material.textTheme so every feature
+  // shares the same semantic scale.
   // Effects and motion.
   final double focusedFillOpacity = .14;
   final double headerGlowOpacity = .25;

@@ -1,9 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
   test('controller input snapshot tracks buttons, axes and Guide', () {
@@ -70,5 +73,52 @@ void main() {
     expect(container.read(controllersNavigationProvider).selectedIndex, 0);
     expect(container.read(controllersNavigationProvider).testingDevicePath,
         isNull);
+  });
+
+  testWidgets(
+      'controller card opens the clicked device and Guide reassignment works',
+      (tester) async {
+    var tests = 0;
+    var learns = 0;
+    var selected = 0;
+    const devices = [
+      InputDeviceInfo(
+        eventPath: 'manual:pad',
+        name: 'Test Controller',
+        isGamepad: true,
+      ),
+      InputDeviceInfo(
+        eventPath: 'manual:second-pad',
+        name: 'Second Controller',
+        isGamepad: true,
+      ),
+    ];
+
+    await tester.pumpWidget(MaterialApp(
+      home: ControllersPage(
+        devices: [devices[0]],
+        theme: LauncherTheme(accent: Colors.cyan),
+        onSelect: (index) => selected = index,
+        onLearnGuide: () => learns++,
+        selectedIndex: 0,
+        testingDevicePath: devices[0].eventPath,
+      ),
+    ));
+
+    await tester.tap(find.byKey(const Key('reassign-guide-button')));
+    expect(learns, 1);
+
+    await tester.pumpWidget(MaterialApp(
+      home: ControllersPage(
+        devices: devices,
+        theme: LauncherTheme(accent: Colors.cyan),
+        onSelect: (index) => selected = index,
+        onTestDevice: (_) => tests++,
+        selectedIndex: 0,
+      ),
+    ));
+    await tester.tap(find.text('Second Controller'));
+    expect(selected, 1);
+    expect(tests, 1);
   });
 }

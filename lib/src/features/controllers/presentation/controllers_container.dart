@@ -24,14 +24,6 @@ class ControllersContainer extends ConsumerWidget {
         .toList(growable: false);
     final navigation = ref.watch(controllersNavigationProvider);
     final error = ref.watch(controllersErrorProvider);
-    void refresh() {
-      try {
-        ref.read(inputServiceProvider).rescan();
-      } catch (exception) {
-        ref.read(controllersErrorProvider.notifier).report(exception);
-      }
-    }
-
     return Scaffold(
       backgroundColor: theme.background,
       body: ControllersPage(
@@ -42,7 +34,8 @@ class ControllersContainer extends ConsumerWidget {
         testingDevicePath: navigation.testingDevicePath,
         inputStates: input,
         onSelect: ref.read(controllersNavigationProvider.notifier).select,
-        onActivate: ref.read(controllersNavigationProvider.notifier).startTest,
+        onTestDevice:
+            ref.read(controllersNavigationProvider.notifier).startTest,
         onCloseTest: ref.read(controllersNavigationProvider.notifier).stopTest,
         learningGuide: navigation.learningGuide,
         onLearnGuide: () {
@@ -53,7 +46,6 @@ class ControllersContainer extends ConsumerWidget {
           ref.read(inputServiceProvider).cancelLearn();
           ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
         },
-        onRefresh: refresh,
         errorMessage: error,
       ),
     );

@@ -13,6 +13,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell_mode.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -46,7 +47,11 @@ class ShellController extends Notifier<ShellMode> {
     final input = _input;
     final subs = <StreamSubscription<dynamic>>[
       input.onKey.listen(_onNav, onError: (e) => _toast('Input error: $e')),
-      input.onGuide.listen((_) => _controller?.handleGuide()),
+      // Guide is a diagnostic input while the Controllers route is visible;
+      // it must not trigger the global lifecycle action behind that page.
+      input.onGuide.listen((_) {
+        if (state != ShellMode.controllers) _controller?.handleGuide();
+      }),
       input.onActivity.listen((_) => _controller?.wakeDisplay()),
       input.onLearned.listen(_onLearned),
       input.onError.listen(_toast),
@@ -158,6 +163,10 @@ class ShellController extends Notifier<ShellMode> {
       case NavKey.a:
         if (ref.read(controllersDevicesProvider).isEmpty) {
           _toast('No controllers detected.');
+        } else if (navigation.testingDevicePath != null) {
+          // A is the primary action in the diagnostic panel.
+          nav.startGuideLearning();
+          _input.learnNext();
         } else {
           nav.startTest();
         }
@@ -166,9 +175,24 @@ class ShellController extends Notifier<ShellMode> {
           _input.cancelLearn();
           nav.stopGuideLearning();
         } else if (navigation.testingDevicePath != null) {
-          nav.stopTest();
+          // B is intentionally left available to the raw input diagnostic.
+          // Select (minus) is the explicit close action in test mode.
+          break;
         } else {
           leaveControllers();
+        }
+      case NavKey.minus:
+        if (navigation.learningGuide) {
+          _input.cancelLearn();
+          nav.stopGuideLearning();
+        } else if (navigation.testingDevicePath != null) {
+          nav.stopTest();
+        }
+      case NavKey.x:
+        try {
+          _input.rescan();
+        } catch (exception) {
+          ref.read(controllersErrorProvider.notifier).report(exception);
         }
       default:
         break;

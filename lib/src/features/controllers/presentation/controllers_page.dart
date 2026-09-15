@@ -3,6 +3,24 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
+
+TextStyle _sharedText(
+  LauncherTheme theme,
+  TextStyle? base,
+  double scale,
+  Color color, {
+  FontWeight? weight,
+  double? letterSpacing,
+}) {
+  final style = base ?? theme.material.textTheme.bodyMedium!;
+  return style.copyWith(
+    color: color,
+    fontSize: (style.fontSize ?? 16) * scale,
+    fontWeight: weight ?? style.fontWeight,
+    letterSpacing: letterSpacing ?? style.letterSpacing,
+  );
+}
 
 /// Vue de gestion des manettes. Les données et les actions sont injectées par
 /// [ControllersContainer], ce qui garde cette page facile à prévisualiser.
@@ -12,10 +30,9 @@ class ControllersPage extends StatelessWidget {
     required this.devices,
     required this.theme,
     this.strings = const AppStrings('en'),
-    this.onRefresh,
     this.onBack,
     this.onSelect,
-    this.onActivate,
+    this.onTestDevice,
     this.onCloseTest,
     this.selectedIndex = 0,
     this.testingDevicePath,
@@ -29,10 +46,9 @@ class ControllersPage extends StatelessWidget {
   final List<InputDeviceInfo> devices;
   final LauncherTheme theme;
   final AppStrings strings;
-  final VoidCallback? onRefresh;
   final VoidCallback? onBack;
   final ValueChanged<int>? onSelect;
-  final VoidCallback? onActivate;
+  final ValueChanged<int>? onTestDevice;
   final VoidCallback? onCloseTest;
   final int selectedIndex;
   final String? testingDevicePath;
@@ -65,7 +81,6 @@ class ControllersPage extends StatelessWidget {
                           theme: theme,
                           strings: strings,
                           scale: scale,
-                          onRefresh: onRefresh,
                         ),
                         if (errorMessage != null) ...[
                           SizedBox(height: 22 * scale),
@@ -91,10 +106,13 @@ class ControllersPage extends StatelessWidget {
                                   strings: strings,
                                   scale: scale,
                                   selected: selected,
-                                  onTap: onSelect == null
-                                      ? null
-                                      : () => onSelect!(entry.$1),
-                                  onActivate: selected ? onActivate : null,
+                                  onTap:
+                                      onSelect == null && onTestDevice == null
+                                          ? null
+                                          : () {
+                                              onSelect?.call(entry.$1);
+                                              onTestDevice?.call(entry.$1);
+                                            },
                                 ),
                               ),
                             ];
@@ -119,7 +137,13 @@ class ControllersPage extends StatelessWidget {
                   ),
                 ),
               ),
-              _Footer(theme: theme, strings: strings, scale: scale),
+              _Footer(
+                theme: theme,
+                strings: strings,
+                scale: scale,
+                testing: testingDevicePath != null,
+                learning: learningGuide,
+              ),
             ],
           ),
         ),
@@ -162,14 +186,14 @@ class _Header extends StatelessWidget {
         ),
         SizedBox(width: 18 * scale),
         Text(strings.text('Controllers'),
-            style: TextStyle(
-                color: theme.onSurface,
-                fontSize: 30 * scale,
-                fontWeight: FontWeight.w400)),
+            style: _sharedText(theme, theme.material.textTheme.displaySmall,
+                scale, theme.onSurface,
+                weight: FontWeight.w400)),
         const Spacer(),
         Text('switch launcher',
-            style: TextStyle(
-                color: theme.muted, fontSize: 15 * scale, letterSpacing: .7)),
+            style: _sharedText(
+                theme, theme.material.textTheme.bodyMedium, scale, theme.muted,
+                letterSpacing: .7)),
       ]),
     );
   }
@@ -180,12 +204,10 @@ class _Intro extends StatelessWidget {
     required this.theme,
     required this.strings,
     required this.scale,
-    this.onRefresh,
   });
   final LauncherTheme theme;
   final AppStrings strings;
   final double scale;
-  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -195,27 +217,15 @@ class _Intro extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(strings.text('Connected controllers'),
-              style: TextStyle(
-                  color: theme.onSurface,
-                  fontSize: 27 * scale,
-                  fontWeight: FontWeight.w600)),
+              style: _sharedText(theme, theme.material.textTheme.headlineSmall,
+                  scale, theme.onSurface,
+                  weight: FontWeight.w600)),
           SizedBox(height: 5 * scale),
           Text(strings.controllerHelp,
-              style: TextStyle(color: theme.muted, fontSize: 16 * scale)),
+              style: _sharedText(theme, theme.material.textTheme.bodyLarge,
+                  scale, theme.muted)),
         ]),
       ),
-      if (onRefresh != null)
-        FilledButton.icon(
-          onPressed: onRefresh,
-          icon: const Icon(Icons.refresh),
-          label: Text(strings.text('Refresh now')),
-          style: FilledButton.styleFrom(
-            backgroundColor: theme.accent,
-            foregroundColor: const Color(0xFF111318),
-            padding: EdgeInsets.symmetric(
-                horizontal: 18 * scale, vertical: 14 * scale),
-          ),
-        ),
     ]);
   }
 }
@@ -227,7 +237,6 @@ class _DeviceCard extends StatelessWidget {
     required this.strings,
     required this.scale,
     this.onTap,
-    this.onActivate,
     this.selected = false,
   });
   final InputDeviceInfo device;
@@ -235,7 +244,6 @@ class _DeviceCard extends StatelessWidget {
   final AppStrings strings;
   final double scale;
   final VoidCallback? onTap;
-  final VoidCallback? onActivate;
   final bool selected;
 
   @override
@@ -272,54 +280,45 @@ class _DeviceCard extends StatelessWidget {
                   children: [
                     Text(device.name,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: theme.onSurface,
-                            fontSize: 21 * scale,
-                            fontWeight: FontWeight.w600)),
+                        style: _sharedText(
+                            theme,
+                            theme.material.textTheme.titleLarge,
+                            scale,
+                            theme.onSurface,
+                            weight: FontWeight.w600)),
                     SizedBox(height: 5 * scale),
                     Text(device.eventPath,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: theme.muted,
-                            fontSize: 16 * scale,
-                            fontFamily: 'monospace')),
+                        style: _sharedText(
+                                theme,
+                                theme.material.textTheme.bodyMedium,
+                                scale,
+                                theme.muted)
+                            .copyWith(fontFamily: 'monospace')),
                     if (device.lastActivity != null)
                       Text(
                           '${strings.text('Last activity')}: ${device.lastActivity!.toLocal().toIso8601String().substring(11, 19)}',
-                          style: TextStyle(
-                              color: theme.muted, fontSize: 13 * scale)),
+                          style: _sharedText(
+                              theme,
+                              theme.material.textTheme.bodyMedium,
+                              scale,
+                              theme.muted)),
                     if (device.error != null)
                       Text(device.error!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: const Color(0xFFFF8A96),
-                              fontSize: 13 * scale)),
+                          style: _sharedText(
+                              theme,
+                              theme.material.textTheme.bodyMedium,
+                              scale,
+                              const Color(0xFFFF8A96))),
                   ]),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                _Status(
-                    device: device,
-                    theme: theme,
-                    strings: strings,
-                    scale: scale),
-                if (selected && onActivate != null) ...[
-                  SizedBox(height: 8 * scale),
-                  OutlinedButton.icon(
-                    onPressed: onActivate,
-                    icon: const Icon(Icons.monitor_heart_outlined, size: 17),
-                    label: Text(strings.text('Test inputs')),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.accent,
-                      side:
-                          BorderSide(color: theme.accent.withValues(alpha: .7)),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            _Status(
+                device: device, theme: theme, strings: strings, scale: scale),
+            SizedBox(width: 16 * scale),
+            Icon(Icons.chevron_right,
+                color: selected ? theme.accent : theme.muted, size: 28 * scale),
           ]),
         ),
       ),
@@ -361,10 +360,9 @@ class _Status extends StatelessWidget {
           Icon(Icons.circle, color: color, size: 10),
           SizedBox(width: 8 * scale),
           Text(label,
-              style: TextStyle(
-                  color: connected ? const Color(0xFF8FF0C3) : color,
-                  fontSize: 15 * scale,
-                  fontWeight: FontWeight.w600)),
+              style: _sharedText(theme, theme.material.textTheme.bodyMedium,
+                  scale, connected ? const Color(0xFF8FF0C3) : color,
+                  weight: FontWeight.w600)),
         ]),
       ),
     );
@@ -421,10 +419,9 @@ class _TestPanel extends StatelessWidget {
           SizedBox(width: 12 * scale),
           Expanded(
             child: Text(strings.text('Input test'),
-                style: TextStyle(
-                    color: theme.onSurface,
-                    fontSize: 21 * scale,
-                    fontWeight: FontWeight.w600)),
+                style: _sharedText(theme, theme.material.textTheme.titleLarge,
+                    scale, theme.onSurface,
+                    weight: FontWeight.w600)),
           ),
           if (onClose != null)
             IconButton(
@@ -443,8 +440,11 @@ class _TestPanel extends StatelessWidget {
               SizedBox(width: 10 * scale),
               Expanded(
                 child: Text(strings.text('Press the Guide button now.'),
-                    style: TextStyle(
-                        color: theme.onSurface, fontSize: 15 * scale)),
+                    style: _sharedText(
+                        theme,
+                        theme.material.textTheme.bodyLarge,
+                        scale,
+                        theme.onSurface)),
               ),
               TextButton(
                   onPressed: onCancelLearn,
@@ -470,6 +470,7 @@ class _TestPanel extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
+              key: const Key('reassign-guide-button'),
               onPressed: onLearnGuide,
               icon: const Icon(Icons.edit_outlined, size: 17),
               label: Text(strings.text('Reassign Guide button')),
@@ -485,6 +486,7 @@ class _TestPanel extends StatelessWidget {
               label: strings.text('Left stick'),
               x: snapshot.axes[0] ?? 0,
               y: snapshot.axes[1] ?? 0,
+              invertY: device.eventPath.startsWith('xinput://'),
               theme: theme,
               scale: scale),
           SizedBox(width: 28 * scale),
@@ -492,6 +494,7 @@ class _TestPanel extends StatelessWidget {
               label: strings.text('Right stick'),
               x: snapshot.axes[3] ?? 0,
               y: snapshot.axes[4] ?? 0,
+              invertY: device.eventPath.startsWith('xinput://'),
               theme: theme,
               scale: scale),
           const Spacer(),
@@ -504,13 +507,14 @@ class _TestPanel extends StatelessWidget {
                     color: snapshot.guideDetected
                         ? const Color(0xFF8FF0C3)
                         : theme.muted,
-                    fontSize: 15 * scale)),
+                    fontSize: 18 * scale)),
             SizedBox(height: 6 * scale),
             Text(
                 snapshot.lastActivity == null
                     ? strings.text('No activity yet')
                     : '${strings.text('Last activity')}: ${snapshot.lastActivity!.toLocal().toIso8601String().substring(11, 19)}',
-                style: TextStyle(color: theme.muted, fontSize: 14 * scale)),
+                style: _sharedText(theme, theme.material.textTheme.bodyMedium,
+                    scale, theme.muted)),
           ]),
         ]),
       ]),
@@ -542,10 +546,9 @@ class _ButtonIndicator extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(label,
-            style: TextStyle(
-                color: pressed ? const Color(0xFF111318) : theme.onSurface,
-                fontSize: 15 * scale,
-                fontWeight: FontWeight.w700)),
+            style: _sharedText(theme, theme.material.textTheme.bodyMedium,
+                scale, pressed ? const Color(0xFF111318) : theme.onSurface,
+                weight: FontWeight.w700)),
       );
 }
 
@@ -554,21 +557,28 @@ class _StickIndicator extends StatelessWidget {
     required this.label,
     required this.x,
     required this.y,
+    this.invertY = false,
     required this.theme,
     required this.scale,
   });
   final String label;
   final int x;
   final int y;
+
+  /// XInput reports positive Y upwards, while Flutter Alignment places
+  /// positive Y downwards. Linux evdev values are kept unchanged.
+  final bool invertY;
   final LauncherTheme theme;
   final double scale;
 
   @override
   Widget build(BuildContext context) {
     final dx = (x / 32767).clamp(-1.0, 1.0);
-    final dy = (y / 32767).clamp(-1.0, 1.0);
+    final dy = ((invertY ? -y : y) / 32767).clamp(-1.0, 1.0);
     return Column(children: [
-      Text(label, style: TextStyle(color: theme.muted, fontSize: 14 * scale)),
+      Text(label,
+          style: _sharedText(
+              theme, theme.material.textTheme.bodyMedium, scale, theme.muted)),
       SizedBox(height: 6 * scale),
       Container(
         width: 92 * scale,
@@ -624,14 +634,14 @@ class _EmptyState extends StatelessWidget {
           Icon(Icons.gamepad_outlined, color: theme.muted, size: 64 * scale),
           SizedBox(height: 18 * scale),
           Text(strings.text('No controllers detected'),
-              style: TextStyle(
-                  color: theme.onSurface,
-                  fontSize: 23 * scale,
-                  fontWeight: FontWeight.w600)),
+              style: _sharedText(theme, theme.material.textTheme.titleLarge,
+                  scale, theme.onSurface,
+                  weight: FontWeight.w600)),
           SizedBox(height: 8 * scale),
           Text(strings.text('Connect a controller and refresh the list.'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: theme.muted, fontSize: 16 * scale)),
+              style: _sharedText(theme, theme.material.textTheme.bodyLarge,
+                  scale, theme.muted)),
         ]),
       );
 }
@@ -657,65 +667,52 @@ class _ErrorBanner extends StatelessWidget {
           SizedBox(width: 12 * scale),
           Expanded(
               child: Text(message,
-                  style:
-                      TextStyle(color: theme.onSurface, fontSize: 16 * scale))),
+                  style: _sharedText(theme, theme.material.textTheme.bodyLarge,
+                      scale, theme.onSurface))),
         ]),
       );
 }
 
 class _Footer extends StatelessWidget {
   const _Footer(
-      {required this.theme, required this.strings, required this.scale});
+      {required this.theme,
+      required this.strings,
+      required this.scale,
+      required this.testing,
+      required this.learning});
   final LauncherTheme theme;
   final AppStrings strings;
   final double scale;
+  final bool testing;
+  final bool learning;
 
   @override
-  Widget build(BuildContext context) => Container(
-        height: 58 * scale,
-        padding: EdgeInsets.symmetric(horizontal: 42 * scale),
-        color: const Color(0xFF101115),
-        child: Row(children: [
-          _Hint(
-              label: 'B',
-              text: strings.text('Back'),
-              theme: theme,
-              scale: scale),
-          SizedBox(width: 30 * scale),
-          _Hint(
-              label: 'A',
-              text: strings.text('Select'),
-              theme: theme,
-              scale: scale),
-        ]),
+  Widget build(BuildContext context) => ControllerHintBar(
+        theme: theme,
+        unit: scale,
+        children: [
+          ControllerHint(
+            button: 'X',
+            label: strings.text('Refresh'),
+            theme: theme,
+            unit: scale,
+          ),
+          SizedBox(width: theme.settings.footerHintGap * scale),
+          ControllerHint(
+            button: 'A',
+            label:
+                strings.text(testing ? 'Reassign Guide button' : 'Test inputs'),
+            theme: theme,
+            unit: scale,
+          ),
+          SizedBox(width: theme.settings.footerHintGap * scale),
+          ControllerHint(
+            button: testing ? '−' : 'B',
+            label: strings
+                .text(learning ? 'Cancel' : (testing ? 'Close' : 'Back')),
+            theme: theme,
+            unit: scale,
+          ),
+        ],
       );
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint(
-      {required this.label,
-      required this.text,
-      required this.theme,
-      required this.scale});
-  final String label;
-  final String text;
-  final LauncherTheme theme;
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: 27 * scale,
-          height: 27 * scale,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: theme.muted, width: 1.5)),
-          child: Text(label,
-              style: TextStyle(color: theme.muted, fontSize: 14 * scale)),
-        ),
-        SizedBox(width: 9 * scale),
-        Text(text, style: TextStyle(color: theme.muted, fontSize: 16 * scale)),
-      ]);
 }

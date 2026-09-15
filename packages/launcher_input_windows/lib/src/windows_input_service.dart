@@ -60,6 +60,25 @@ const Map<int, NavKey> _codeToNav = {
   GamepadCode.btnDpadRight: NavKey.right,
 };
 
+/// Translates a normalized XInput axis transition into navigation events.
+///
+/// XInput reports positive stick Y upwards. Keeping this small pure function
+/// public makes the platform-specific convention testable without loading a
+/// native XInput DLL on the test host.
+List<NavEvent> windowsAxisNavigationEvents({
+  required int previous,
+  required int next,
+  required NavKey negative,
+  required NavKey positive,
+}) {
+  final events = <NavEvent>[];
+  if (previous < 0 && next >= 0) events.add(NavEvent(negative, false));
+  if (previous > 0 && next <= 0) events.add(NavEvent(positive, false));
+  if (next < 0 && previous >= 0) events.add(NavEvent(negative, true));
+  if (next > 0 && previous <= 0) events.add(NavEvent(positive, true));
+  return events;
+}
+
 typedef _XInputGetStateNative = Int32 Function(Uint32, Pointer<Uint8>);
 typedef _XInputGetState = int Function(int, Pointer<Uint8>);
 
@@ -239,7 +258,10 @@ class WindowsInputService implements InputService {
     _emitRawAxis(slot, 2, next.leftTrigger * 257);
     _emitRawAxis(slot, 5, next.rightTrigger * 257);
     _emitAxis(slot, _axisX[slot], nextX, NavKey.left, NavKey.right);
-    _emitAxis(slot, _axisY[slot], nextY, NavKey.up, NavKey.down);
+    // XInput's positive Y points up.  The portable navigation contract uses
+    // the negative direction for Up, so swap the semantic labels here while
+    // keeping the raw axis event untouched for diagnostics.
+    _emitAxis(slot, _axisY[slot], nextY, NavKey.down, NavKey.up);
     _axisX[slot] = nextX;
     _axisY[slot] = nextY;
   }
@@ -251,7 +273,7 @@ class WindowsInputService implements InputService {
       }
     }
     _emitAxis(slot, _axisX[slot], 0, NavKey.left, NavKey.right);
-    _emitAxis(slot, _axisY[slot], 0, NavKey.up, NavKey.down);
+    _emitAxis(slot, _axisY[slot], 0, NavKey.down, NavKey.up);
   }
 
   void _handleInputEvent(int slot, InputEvent event) {
@@ -289,10 +311,13 @@ class WindowsInputService implements InputService {
 
   void _emitAxis(
       int slot, int previous, int next, NavKey negative, NavKey positive) {
-    if (previous < 0 && next >= 0) _keyEvents.add(NavEvent(negative, false));
-    if (previous > 0 && next <= 0) _keyEvents.add(NavEvent(positive, false));
-    if (next < 0 && previous >= 0) _keyEvents.add(NavEvent(negative, true));
-    if (next > 0 && previous <= 0) _keyEvents.add(NavEvent(positive, true));
+    for (final event in windowsAxisNavigationEvents(
+        previous: previous,
+        next: next,
+        negative: negative,
+        positive: positive)) {
+      _keyEvents.add(event);
+    }
   }
 
   int _normalizeStick(int value) {
@@ -305,6 +330,11 @@ class WindowsInputService implements InputService {
     final devices = <InputDeviceInfo>[];
     for (var slot = 0; slot < _states.length; slot++) {
       if (_states[slot] != null) {
+        // XInput exposes a stable slot and live state here, but no friendly
+        // name, VID/PID, connection transport, firmware or battery details.
+        // PnP/HID enumeration cannot be joined to an XInput slot reliably
+        // (virtual drivers may also occupy the device list), so keep this
+        // deterministic fallback until a verified identity mapping exists.
         devices.add(InputDeviceInfo(
           eventPath: 'xinput://$slot',
           name: 'XInput Controller ${slot + 1}',

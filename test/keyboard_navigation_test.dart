@@ -78,9 +78,19 @@ void main() {
     expect(container.read(focusProvider).region, FocusRegion.dock);
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(ControllersPage), findsOneWidget);
+    var rescans = 0;
+    final devicesSubscription = input.onDevices.listen((_) => rescans++);
+    addTearDown(devicesSubscription.cancel);
+    input.sendKey(NavKey.x);
+    await tester.pumpAndSettle();
+    expect(rescans, 1);
     await press(LogicalKeyboardKey.enter);
     expect(find.text('Input test'), findsOneWidget);
     await press(LogicalKeyboardKey.backspace);
+    expect(find.text('Input test'), findsOneWidget);
+    // B is a raw diagnostic input while testing; Select (minus) closes the
+    // panel explicitly so B can be observed in the input indicators.
+    await press(LogicalKeyboardKey.minus);
     expect(find.byType(ControllersPage), findsOneWidget);
     await press(LogicalKeyboardKey.backspace);
     expect(find.byType(ControllersPage), findsNothing);
