@@ -13,16 +13,14 @@ class CatalogOrganizer {
     final other = <CatalogApplication>[];
 
     for (final app in applications) {
-      if (app.id.startsWith('local:')) {
-        local.add(app);
-      } else if (app.id.startsWith('moonlight:')) {
-        final remainder = app.id.substring('moonlight:'.length);
-        final separator = remainder.indexOf(':');
-        final host =
-            separator < 0 ? remainder : remainder.substring(0, separator);
-        moonlightByHost.putIfAbsent(host, () => []).add(app);
-      } else {
-        other.add(app);
+      switch (app.source.kind) {
+        case CatalogSourceKind.local:
+          local.add(app);
+        case CatalogSourceKind.moonlight:
+          final host = app.source.groupId ?? 'default';
+          moonlightByHost.putIfAbsent(host, () => []).add(app);
+        case CatalogSourceKind.other:
+          other.add(app);
       }
     }
 

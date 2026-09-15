@@ -50,12 +50,15 @@ MoonlightConfig _config({bool selected = true, String hostId = 'mock-host'}) =>
       selectedHostId: selected ? hostId : null,
     );
 
-ProviderContainer _container(MoonlightConfig config, _Helper helper) =>
+ProviderContainer _container(MoonlightConfig config, _Helper helper,
+        {String? cacheRoot}) =>
     ProviderContainer(
       retry: (retryCount, error) => null,
       overrides: [
         moonlightSettingsProvider.overrideWith(() => _Settings(config)),
         moonlightHelperProvider.overrideWithValue(helper),
+        if (cacheRoot != null)
+          moonlightArtworkCacheRootProvider.overrideWithValue(cacheRoot),
       ],
     );
 
@@ -106,14 +109,14 @@ void main() {
   test('step 3: missing metadata artwork is downloaded and validated',
       () async {
     const hostId = 'mock-host';
-    final cache = _cacheDirectory(hostId);
-    await cache.delete(recursive: true).catchError((_) => cache);
-    addTearDown(() => cache.delete(recursive: true).catchError((_) => cache));
+    final cache = await Directory.systemTemp.createTemp('moonlight-cache-');
+    addTearDown(() => cache.delete(recursive: true));
     final helper = _Helper(
       apps: const [MoonlightApplication(id: 7, title: 'Remote Game')],
       artworkBytes: _png,
     );
-    final container = _container(_config(hostId: hostId), helper);
+    final container =
+        _container(_config(hostId: hostId), helper, cacheRoot: cache.path);
     addTearDown(container.dispose);
 
     final entry =
@@ -126,13 +129,13 @@ void main() {
   test('step 4: unavailable artwork does not discard the application',
       () async {
     const hostId = 'mock-host-unavailable';
-    final cache = _cacheDirectory(hostId);
-    await cache.delete(recursive: true).catchError((_) => cache);
-    addTearDown(() => cache.delete(recursive: true).catchError((_) => cache));
+    final cache = await Directory.systemTemp.createTemp('moonlight-cache-');
+    addTearDown(() => cache.delete(recursive: true));
     final helper = _Helper(
       apps: const [MoonlightApplication(id: 8, title: 'No Cover')],
     );
-    final container = _container(_config(hostId: hostId), helper);
+    final container =
+        _container(_config(hostId: hostId), helper, cacheRoot: cache.path);
     addTearDown(container.dispose);
 
     final entry =
@@ -153,14 +156,6 @@ void main() {
       throwsA(isA<MoonlightHelperException>()),
     );
   });
-}
-
-Directory _cacheDirectory(String hostId) {
-  final environment = Platform.environment;
-  final root = environment['XDG_CACHE_HOME']?.isNotEmpty == true
-      ? environment['XDG_CACHE_HOME']!
-      : '${environment['HOME']}/.cache';
-  return Directory('$root/switch-launcher/moonlight/artwork/$hostId');
 }
 
 const _png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

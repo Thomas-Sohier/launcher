@@ -69,6 +69,12 @@ class _FakeProcess implements ProcessPort {
   }
 }
 
+class _StaleIdentityProcess extends _FakeProcess
+    implements ProcessIdentityPort {
+  @override
+  bool identityMatches(PausedSessionRecord record) => false;
+}
+
 class _FakeSway implements SwayPort {
   final _windows = StreamController<SwayWindowEvent>.broadcast();
   final commands = <String>[];
@@ -133,7 +139,8 @@ AppController _controller(
   _FakeProcess process,
   _FakeSway sway,
   _FakeStore store,
-) => AppController(
+) =>
+    AppController(
       sway: sway,
       options: _options,
       process: process,
@@ -167,6 +174,24 @@ void main() {
     expect(controller.active, isNull);
     expect(controller.state, LifecycleState.stopped);
     expect(process.events, ['terminate']);
+  });
+
+  test('stale recovery identity never receives SIGCONT', () async {
+    final process = _StaleIdentityProcess();
+    final sway = _FakeSway();
+    final store = _FakeStore()
+      ..record = const PausedSessionRecord(
+        pid: 101,
+        pgid: 202,
+        startTimeTicks: 12,
+      );
+    final controller = _controller(process, sway, store);
+    addTearDown(controller.dispose);
+
+    await controller.recoverOrphans();
+
+    expect(process.events, isEmpty);
+    expect(store.record, isNotNull);
   });
 
   test('persistence failure prevents SIGSTOP', () async {

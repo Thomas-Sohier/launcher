@@ -216,8 +216,8 @@ class _Tile extends StatelessWidget {
     final gap = height * 0.03;
     final ringWidth = (height * 0.011).clamp(2.0, 3.0).toDouble();
 
-    // RepaintBoundary sur chaque tuile : le raster de la jaquette et du dégradé
-    // est mis en cache mémoire GPU et n'est pas recalculé lors des zooms/slides.
+    // RepaintBoundary sépare la peinture des tuiles ; le coût réel du raster
+    // dépend du moteur et doit être vérifié par profilage.
     return RepaintBoundary(
       child: AnimatedScale(
         scale: scale,

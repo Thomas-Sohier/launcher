@@ -6,6 +6,16 @@ enum GuideAction { pauseMenu, background, disconnect, close }
 
 enum EntryType { native, x11 }
 
+enum CatalogSourceKind { local, moonlight, other }
+
+@immutable
+class CatalogSource {
+  const CatalogSource({required this.kind, this.groupId});
+
+  final CatalogSourceKind kind;
+  final String? groupId;
+}
+
 /// Launch details independent from the source that published an application.
 @immutable
 class ApplicationLaunchSpec {
@@ -73,12 +83,18 @@ abstract interface class CatalogApplication implements CatalogNode {
   @override
   Uri? get artwork;
   ApplicationLaunchSpec get launchSpec;
+  CatalogSource get source;
 }
 
-/// Compatibility convenience for consumers iterating a heterogeneous section.
+/// Compatibilité pour les vues qui manipulent une section hétérogène. Le
+/// contrôle de type rend l'opération explicitement invalide pour un dossier.
 extension CatalogNodeLaunch on CatalogNode {
-  ApplicationLaunchSpec get launchSpec =>
-      (this as CatalogApplication).launchSpec;
+  ApplicationLaunchSpec get launchSpec {
+    if (this case final CatalogApplication application) {
+      return application.launchSpec;
+    }
+    throw StateError('Catalog folders do not have a launch spec');
+  }
 }
 
 /// Adapts a source-specific application while enforcing a stable namespace.
@@ -89,6 +105,7 @@ class CatalogApplicationAdapter implements CatalogApplication {
     required this.sourceId,
     required this.title,
     required this.launchSpec,
+    this.source = const CatalogSource(kind: CatalogSourceKind.other),
     this.subtitle,
     this.badge,
     this.artwork,
@@ -102,6 +119,8 @@ class CatalogApplicationAdapter implements CatalogApplication {
   final String title;
   @override
   final String? subtitle;
+  @override
+  final CatalogSource source;
   @override
   final String? badge;
   @override

@@ -77,6 +77,7 @@ class AppController {
         process: res.process,
         pid: res.pid,
         pgid: res.pgid,
+        startTimeTicks: res.startTimeTicks,
         workspace: _options.appWorkspace,
         state: LifecycleState.starting,
       );
@@ -180,8 +181,16 @@ class AppController {
   Future<void> _failStartup(AppInstance inst, String reason) async {
     _emit(inst, LifecycleState.failed);
     _errorCtrl.add('Launch of "${inst.entry.title}" failed: $reason');
-    await _process.terminateGroup(inst.pgid, _options.closeTimeout);
-    await _returnToLauncher();
+    try {
+      await _process.terminateGroup(inst.pgid, _options.closeTimeout);
+    } catch (e) {
+      _errorCtrl.add('Could not terminate failed launch: $e');
+    }
+    try {
+      await _returnToLauncher();
+    } catch (e) {
+      _errorCtrl.add('Could not return to launcher: $e');
+    }
     _finalize(inst);
     _signalCtrl.add(ControllerSignal.error);
   }
@@ -255,6 +264,7 @@ class AppController {
 
       await _clearPersisted();
       _emit(inst, LifecycleState.running);
+      _signalCtrl.add(ControllerSignal.home);
     } catch (e) {
       await _failActive(inst, 'could not focus resumed application: $e');
     }
@@ -300,19 +310,27 @@ class AppController {
       if (_disposed) return;
       // Le leader peut disparaître avant ses descendants : on conserve le
       // suivi jusqu'à disparition réelle du groupe, sans timeout arbitraire.
-      while (_process.groupAlive(inst.pgid)) {
+      while (!_disposed && _process.groupAlive(inst.pgid)) {
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
 
-      if (_active != inst) return;
+      if (_disposed || _active != inst) return;
       if (inst.state != LifecycleState.running &&
           inst.state != LifecycleState.paused) {
         return;
       }
 
       _emit(inst, LifecycleState.stopped);
-      await _clearPersisted();
-      await _returnToLauncher();
+      try {
+        await _clearPersisted();
+      } catch (e) {
+        _errorCtrl.add('Could not clear paused session after exit: $e');
+      }
+      try {
+        await _returnToLauncher();
+      } catch (e) {
+        _errorCtrl.add('Could not return to launcher after exit: $e');
+      }
       _finalize(inst);
       _signalCtrl.add(ControllerSignal.home);
     });
@@ -328,7 +346,8 @@ class AppController {
         (e.change == 'new' || e.change == 'focus')) {
       final container = e.container;
       final winPid = container['pid'] as int?;
-      if (winPid == inst.pid || _process.pidInGroup(winPid!, inst.pgid)) {
+      if (winPid != null &&
+          (winPid == inst.pid || _process.pidInGroup(winPid, inst.pgid))) {
         _windowCompleter!.complete(container);
       }
     }
@@ -356,23 +375,50 @@ class AppController {
   // --- Crash recovery (§6.13) ---------------------------------------------
 
   Future<void> recoverOrphans() async {
-    final record = await _pausedStore.read();
+    PausedSessionRecord? record;
+    try {
+      record = await _pausedStore.read();
+    } catch (e) {
+      _errorCtrl.add('Invalid paused session record: $e');
+      return;
+    }
     if (record == null) return;
 
-    var resolved = false;
     if (!_process.groupAlive(record.pgid)) {
-      resolved = true;
-    } else if (_process.continueGroup(record.pgid)) {
-      resolved = true;
+      try {
+        await _clearPersisted();
+      } catch (e) {
+        _errorCtrl.add('Could not clear stale paused session: $e');
+      }
+      return;
+    }
+
+    final identity = _process is ProcessIdentityPort
+        ? (_process as ProcessIdentityPort).identityMatches(record)
+        : _process.pidInGroup(record.pid, record.pgid);
+    if (!identity) {
+      _errorCtrl.add(
+          'Paused session identity no longer matches; no signal was sent.');
+      return;
+    }
+
+    if (_process.continueGroup(record.pgid)) {
+      try {
+        await _clearPersisted();
+      } catch (e) {
+        _errorCtrl.add('Recovered process but could not clear its record: $e');
+      }
       _errorCtrl
           .add('Recovered and resumed frozen process group (${record.pgid}).');
     } else {
       _errorCtrl
           .add('Could not resume recovered process group (${record.pgid}).');
     }
-
-    if (resolved) await _clearPersisted();
-    await _returnToLauncher();
+    try {
+      await _returnToLauncher();
+    } catch (e) {
+      _errorCtrl.add('Could not return to launcher after recovery: $e');
+    }
   }
 
   // --- Helpers -------------------------------------------------------------
@@ -393,13 +439,26 @@ class AppController {
     if (inst.state.canTransitionTo(LifecycleState.failed)) {
       _emit(inst, LifecycleState.failed);
     }
-    await _process.terminateGroup(inst.pgid, _options.closeTimeout);
-    await _clearPersisted();
-    await _returnToLauncher();
+    try {
+      await _process.terminateGroup(inst.pgid, _options.closeTimeout);
+    } catch (e) {
+      _errorCtrl.add('Could not terminate application: $e');
+    }
+    try {
+      await _clearPersisted();
+    } catch (e) {
+      _errorCtrl.add('Could not clear paused session: $e');
+    }
+    try {
+      await _returnToLauncher();
+    } catch (e) {
+      _errorCtrl.add('Could not return to launcher: $e');
+    }
     if (inst.state.canTransitionTo(LifecycleState.stopped)) {
       _emit(inst, LifecycleState.stopped);
     }
     _finalize(inst);
+    _signalCtrl.add(ControllerSignal.error);
   }
 
   void _emit(AppInstance inst, LifecycleState to) {
@@ -418,8 +477,11 @@ class AppController {
 
   Future<bool> _persistPaused(AppInstance inst) async {
     try {
-      await _pausedStore.write(
-          PausedSessionRecord(pid: inst.pid, pgid: inst.pgid));
+      await _pausedStore.write(PausedSessionRecord(
+        pid: inst.pid,
+        pgid: inst.pgid,
+        startTimeTicks: inst.startTimeTicks,
+      ));
       return true;
     } catch (e) {
       await _failActive(inst, 'paused session could not be persisted: $e');

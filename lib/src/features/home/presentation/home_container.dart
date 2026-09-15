@@ -29,7 +29,7 @@ class _HomeContent extends ConsumerWidget {
     final theme = ref.watch(themeProvider);
     final dock = ref.watch(focusProvider.select((s) => s.dock));
     return HomeScreen(
-      settings: ref.watch(settingsProvider),
+      settings: ref.watch(homeSettingsProvider),
       theme: theme,
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
       section: ref.watch(focusProvider.select((s) => s.currentSection)),

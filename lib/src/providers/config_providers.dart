@@ -8,6 +8,7 @@
 import 'dart:developer' as developer;
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
@@ -25,7 +26,7 @@ const String kDefaultConfig = '''
 user_name = "Kiosk"
 accent = "#00E5FF"
 guide_binding = "GAMEPAD_BTN_MODE"
-launcher_app_id = "switch-launcher"
+launcher_app_id = "fl_launcher"
 
 [[menu]]
 name = "Apps"
@@ -46,6 +47,13 @@ final configProvider =
 
 class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   ConfigLoader get _loader => ref.read(configLoaderProvider);
+  Future<void> _mutationTail = Future<void>.value();
+
+  Future<void> _enqueue(Future<void> Function() action) {
+    final next = _mutationTail.then<void>((_) => action());
+    _mutationTail = next.then<void>((_) {}, onError: (_, __) {});
+    return next;
+  }
 
   @override
   Future<LauncherConfig> build() async {
@@ -57,57 +65,117 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   }
 
   /// Recharge manuellement la configuration depuis le disque (ex: après modif externe).
-  Future<void> reload() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() => _loader.load());
-  }
+  Future<void> reload() => _enqueue(() async {
+        final loaded = await _loader.load();
+        state = AsyncData(loaded);
+      });
 
   /// Persiste le nouveau mapping Guide de façon ciblée (préserve les commentaires TOML).
-  Future<void> saveGuideBinding(Binding learned) async {
+  Future<void> saveGuideBinding(Binding learned) {
     final encoded = learned.encode();
-
-    // Écriture atomique dans ~/.config/{appName}/config.toml
-    await _loader.saveGuideBinding(encoded);
-
-    final current = state.value;
-    if (current == null) return;
-
-    // Mise à jour synchrone de l'état en mémoire sans relire tout le fichier
-    state = AsyncData(current.withGuideBinding(encoded));
+    return _enqueue(() async {
+      await _loader.saveGuideBinding(encoded);
+      final current = state.value;
+      if (current != null) state = AsyncData(current.withGuideBinding(encoded));
+    });
   }
 
   /// Sauvegarde complète de la configuration (settings + menus) avec écriture atomique.
-  Future<void> saveConfig(LauncherConfig newConfig) async {
-    try {
-      await _loader.save(newConfig);
-      state = AsyncData(newConfig);
-    } catch (e, st) {
-      developer.log(
-        'Failed to save config to ${_loader.configPath}',
-        name: 'ConfigNotifier',
-        error: e,
-        stackTrace: st,
-      );
-      rethrow;
-    }
+  Future<void> saveConfig(LauncherConfig newConfig) {
+    return _enqueue(() async {
+      try {
+        await _loader.save(newConfig);
+        state = AsyncData(newConfig);
+      } catch (e, st) {
+        developer.log(
+          'Failed to save config to ${_loader.configPath}',
+          name: 'ConfigNotifier',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
+    });
   }
 
   /// Met à jour uniquement les paramètres globaux (Settings) et persiste sur le disque.
-  Future<void> saveSettings(Settings newSettings) async {
-    final current = state.value;
-    if (current == null) return;
-
-    final updatedConfig = LauncherConfig(
-      settings: newSettings,
-      sections: current.sections,
-    );
-    await saveConfig(updatedConfig);
+  Future<void> saveSettings(Settings newSettings) {
+    final base = state.value?.settings;
+    if (base == null) return Future<void>.value();
+    return _enqueue(() async {
+      final current = state.value;
+      if (current == null) return;
+      final settings = _mergeSettings(base, current.settings, newSettings);
+      await _loader.save(LauncherConfig(
+        settings: settings,
+        sections: current.sections,
+      ));
+      state = AsyncData(LauncherConfig(
+        settings: settings,
+        sections: current.sections,
+      ));
+    });
   }
 }
 
-// --- Slices synchrones haute performance (Zero-Rebuild Guarantees) -----------
+Settings _mergeSettings(Settings base, Settings current, Settings next) {
+  bool listChanged(List<String> a, List<String> b) => !listEquals(a, b);
+  bool setChanged(Set<String> a, Set<String> b) => !setEquals(a, b);
+  return current.copyWith(
+    iconSize: next.iconSize != base.iconSize ? next.iconSize : current.iconSize,
+    columns: next.columns != base.columns ? next.columns : current.columns,
+    background: next.background != base.background
+        ? next.background
+        : current.background,
+    guideBinding: next.guideBinding != base.guideBinding
+        ? next.guideBinding
+        : current.guideBinding,
+    fallbackBindings: listChanged(next.fallbackBindings, base.fallbackBindings)
+        ? next.fallbackBindings
+        : current.fallbackBindings,
+    accent: next.accent != base.accent ? next.accent : current.accent,
+    cornerRadiusFraction: next.cornerRadiusFraction != base.cornerRadiusFraction
+        ? next.cornerRadiusFraction
+        : current.cornerRadiusFraction,
+    tileAspectRatio: next.tileAspectRatio != base.tileAspectRatio
+        ? next.tileAspectRatio
+        : current.tileAspectRatio,
+    launchTimeout: next.launchTimeout != base.launchTimeout
+        ? next.launchTimeout
+        : current.launchTimeout,
+    closeTimeout: next.closeTimeout != base.closeTimeout
+        ? next.closeTimeout
+        : current.closeTimeout,
+    launcherWorkspace: next.launcherWorkspace != base.launcherWorkspace
+        ? next.launcherWorkspace
+        : current.launcherWorkspace,
+    appWorkspace: next.appWorkspace != base.appWorkspace
+        ? next.appWorkspace
+        : current.appWorkspace,
+    launcherAppId: next.launcherAppId != base.launcherAppId
+        ? next.launcherAppId
+        : current.launcherAppId,
+    userName: next.userName != base.userName ? next.userName : current.userName,
+    showClock:
+        next.showClock != base.showClock ? next.showClock : current.showClock,
+    showNetwork: next.showNetwork != base.showNetwork
+        ? next.showNetwork
+        : current.showNetwork,
+    overscanSafeAreaFraction:
+        next.overscanSafeAreaFraction != base.overscanSafeAreaFraction
+            ? next.overscanSafeAreaFraction
+            : current.overscanSafeAreaFraction,
+    uiScale: next.uiScale != base.uiScale ? next.uiScale : current.uiScale,
+    folderSources: setChanged(next.folderSources, base.folderSources)
+        ? next.folderSources
+        : current.folderSources,
+    language: next.language != base.language ? next.language : current.language,
+  );
+}
 
-/// 🎯 Slice Réglages : Ne notifie QUE si un champ de Settings change.
+// --- Slices synchrones : invalidations limitées aux propriétés observées -----
+
+/// 🎯 Slice Réglages : limite les invalidations aux changements de Settings.
 /// Remplace requireValue par un fallback sûr pour éviter tout crash pendant le boot.
 final settingsProvider = Provider<Settings>((ref) {
   return ref.watch(
@@ -117,8 +185,24 @@ final settingsProvider = Provider<Settings>((ref) {
   );
 });
 
-/// 🎯 Slice Jeux/Apps : Ne notifie QUE si la liste des sections change.
-/// Remapper une touche ou modifier la couleur d'accent n'invalidera JAMAIS la grille de jeux.
+/// Slice utilisée uniquement par l'accueil. Les réglages runtime/input ne
+/// reconstruisent pas le shell visuel lorsqu'ils changent.
+final homeSettingsProvider = Provider<Settings>((ref) {
+  ref.watch(settingsProvider.select((settings) => (
+        settings.background,
+        settings.cornerRadiusFraction,
+        settings.overscanSafeAreaFraction,
+        settings.tileAspectRatio,
+        settings.uiScale,
+        settings.userName,
+        settings.showClock,
+        settings.showNetwork,
+      )));
+  return ref.read(settingsProvider);
+});
+
+/// 🎯 Slice Jeux/Apps : observe la liste des sections et les sources du catalogue.
+/// Les réglages input et thème ne sont pas lus par cette projection.
 final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   final configured = ref.watch(configProvider.select(
     (config) => config.value?.sections ?? const <MenuSection>[],
@@ -130,6 +214,8 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
                 .map((entry) => CatalogApplicationAdapter(
                       namespace: 'local',
                       sourceId: entry.id,
+                      source:
+                          const CatalogSource(kind: CatalogSourceKind.local),
                       title: entry.title,
                       subtitle: entry.subtitle,
                       badge: entry.badge,
@@ -166,7 +252,7 @@ final stringsProvider = Provider<AppStrings>((ref) {
   return AppStrings(language);
 });
 
-/// 🎯 Thème visuel : Ne recrée le LauncherTheme que si la couleur d'accent change.
+/// 🎯 Thème visuel : recrée le LauncherTheme lorsque l'accent change.
 final launcherThemeProvider = Provider<LauncherTheme>((ref) {
   final accent = ref.watch(settingsProvider.select((s) => s.accent));
   return LauncherTheme(accent: accent);

@@ -10,11 +10,30 @@ final moonlightRepositoryProvider = Provider<MoonlightRepository>(
 final moonlightHelperClientProvider =
     Provider<MoonlightHelperClient>((_) => MoonlightHelperClient());
 
-final moonlightClientProvider = Provider<MoonlightClient>((_) {
+enum MoonlightStreamOption {
+  codec,
+  hdr,
+  rotation,
+  remote,
+  localAudio,
+  surround,
+  gameSettings,
+  unsupported,
+  quitAfter,
+  viewOnly,
+  mouseEmulation,
+  windowed,
+  platform,
+  logLevel,
+}
+
+final moonlightExecutableProvider = Provider<String>((_) {
   final local = '${Platform.environment['HOME']}/.local/bin/moonlight';
-  return MoonlightClient(
-    executable: File(local).existsSync() ? local : 'moonlight',
-  );
+  return File(local).existsSync() ? local : 'moonlight';
+});
+
+final moonlightClientProvider = Provider<MoonlightClient>((ref) {
+  return MoonlightClient(executable: ref.read(moonlightExecutableProvider));
 });
 
 final moonlightSettingsProvider =
@@ -24,6 +43,23 @@ final moonlightSettingsProvider =
 
 class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
   MoonlightRepository get _repository => ref.read(moonlightRepositoryProvider);
+  Future<void> _mutationTail = Future<void>.value();
+
+  Future<MoonlightConfig> _update(
+      MoonlightConfig Function(MoonlightConfig) update) {
+    final next = _mutationTail.then<MoonlightConfig>((_) async {
+      final current = state.value;
+      if (current == null) {
+        throw StateError('Moonlight configuration is loading');
+      }
+      final updated = update(current);
+      await _repository.save(updated);
+      state = AsyncData(updated);
+      return updated;
+    });
+    _mutationTail = next.then<void>((_) {}, onError: (_, __) {});
+    return next;
+  }
 
   @override
   Future<MoonlightConfig> build() => _repository.load();
@@ -31,19 +67,20 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
   Future<MoonlightHost?> discoverHost() async {
     final address = await ref.read(moonlightClientProvider).discoverHost();
     if (address == null) return null;
-    final config = state.value ?? MoonlightConfig(hosts: const []);
-    for (final host in config.hosts) {
-      if (host.address == address) {
-        await _save(config.copyWith(selectedHostId: host.id));
-        return host;
-      }
-    }
-    final id = address.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-    final host = MoonlightHost(id: id, name: address, address: address);
-    await _save(config.copyWith(
-      hosts: [...config.hosts, host],
-      selectedHostId: host.id,
-    ));
+    final existing = state.value?.hosts.where((h) => h.address == address);
+    final host = existing?.isNotEmpty == true
+        ? existing!.first
+        : MoonlightHost(
+            id: address.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
+            name: address,
+            address: address,
+          );
+    await _update((config) {
+      final hosts = config.hosts.any((h) => h.id == host.id)
+          ? config.hosts
+          : [...config.hosts, host];
+      return config.copyWith(hosts: hosts, selectedHostId: host.id);
+    });
     return host;
   }
 
@@ -56,107 +93,89 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
   }
 
   Future<String?> nextHost() async {
-    final config = state.value;
-    if (config == null || config.hosts.isEmpty) return null;
-    final current = config.hosts.indexWhere(
-      (host) => host.id == config.selectedHostId,
-    );
-    final next = config.hosts[(current + 1) % config.hosts.length];
-    await _save(MoonlightConfig(
-      hosts: config.hosts,
-      profiles: config.profiles,
-      selectedHostId: next.id,
-      selectedProfileId: config.selectedProfileId,
-      selectedApplication: config.selectedApplication,
-    ));
-    return next.name;
+    if (state.value?.hosts.isEmpty ?? true) return null;
+    final updated = await _update((config) {
+      final current = config.hosts.indexWhere(
+        (host) => host.id == config.selectedHostId,
+      );
+      final next = config.hosts[(current + 1) % config.hosts.length];
+      return config.copyWith(selectedHostId: next.id);
+    });
+    return updated.selectedHost?.name;
   }
 
   Future<String?> selectApplication(
       List<MoonlightApplication> applications) async {
-    final config = state.value;
-    if (config == null || applications.isEmpty) return null;
-    final current = applications
-        .indexWhere((app) => app.title == config.selectedApplication);
-    final next = applications[(current + 1) % applications.length];
-    await _save(config.copyWith(selectedApplication: next.title));
+    if (applications.isEmpty || state.value == null) return null;
+    final current = state.value!;
+    final index = applications
+        .indexWhere((app) => app.title == current.selectedApplication);
+    final next = applications[(index + 1) % applications.length];
+    await _update((config) => config.copyWith(selectedApplication: next.title));
     return next.title;
   }
 
   Future<String?> nextProfile() async {
-    final config = state.value;
-    if (config == null || config.profiles.isEmpty) return null;
-    final current = config.profiles.indexWhere(
-      (profile) => profile.id == config.selectedProfileId,
-    );
-    final next = config.profiles[(current + 1) % config.profiles.length];
-    await _save(MoonlightConfig(
-      hosts: config.hosts,
-      profiles: config.profiles,
-      selectedHostId: config.selectedHostId,
-      selectedProfileId: next.id,
-      selectedApplication: config.selectedApplication,
-    ));
-    return next.label;
+    if (state.value?.profiles.isEmpty ?? true) return null;
+    final updated = await _update((config) {
+      final current = config.profiles.indexWhere(
+        (profile) => profile.id == config.selectedProfileId,
+      );
+      final next = config.profiles[(current + 1) % config.profiles.length];
+      return config.copyWith(selectedProfileId: next.id);
+    });
+    return updated.selectedProfile.label;
   }
 
-  Future<String?> cycleStreamOption(String option) async {
-    final config = state.value;
-    if (config == null) return null;
-    final profile = config.selectedProfile;
-    final updated = switch (option) {
-      'codec' =>
-        profile.copyWith(codec: _next(profile.codec, MoonlightCodec.values)),
-      'hdr' => profile.copyWith(hdr: !profile.hdr),
-      'rotation' => profile.copyWith(
-            rotation: switch (profile.rotation) {
-          0 => 90,
-          90 => 180,
-          180 => 270,
-          _ => 0
-        }),
-      'remote' =>
-        profile.copyWith(remote: _next(profile.remote, MoonlightRemote.values)),
-      'localAudio' => profile.copyWith(localAudio: !profile.localAudio),
-      'surround' => profile.copyWith(
-          surround: _next(profile.surround, MoonlightSurround.values)),
-      'gameSettings' =>
-        profile.copyWith(allowGameSettings: !profile.allowGameSettings),
-      'unsupported' =>
-        profile.copyWith(allowUnsupported: !profile.allowUnsupported),
-      'quitAfter' => profile.copyWith(quitAppAfter: !profile.quitAppAfter),
-      'viewOnly' => profile.copyWith(viewOnly: !profile.viewOnly),
-      'mouseEmulation' =>
-        profile.copyWith(mouseEmulation: !profile.mouseEmulation),
-      'windowed' => profile.copyWith(windowed: !profile.windowed),
-      'platform' => profile.copyWith(
-          platform: _next(profile.platform, MoonlightPlatform.values)),
-      'logLevel' => profile.copyWith(
-          logLevel: _next(profile.logLevel, MoonlightLogLevel.values)),
-      _ => profile,
-    };
-    final profiles = [
-      for (final item in config.profiles)
-        if (item.id == profile.id) updated else item
-    ];
-    await _save(MoonlightConfig(
-      hosts: config.hosts,
-      profiles: profiles,
-      selectedHostId: config.selectedHostId,
-      selectedProfileId: config.selectedProfileId,
-      selectedApplication: config.selectedApplication,
-    ));
+  Future<MoonlightStreamOption?> cycleStreamOption(
+      MoonlightStreamOption option) async {
+    if (state.value == null) return null;
+    await _update((config) {
+      final profile = config.selectedProfile;
+      final updated = switch (option) {
+        MoonlightStreamOption.codec =>
+          profile.copyWith(codec: _next(profile.codec, MoonlightCodec.values)),
+        MoonlightStreamOption.hdr => profile.copyWith(hdr: !profile.hdr),
+        MoonlightStreamOption.rotation => profile.copyWith(
+              rotation: switch (profile.rotation) {
+            0 => 90,
+            90 => 180,
+            180 => 270,
+            _ => 0,
+          }),
+        MoonlightStreamOption.remote => profile.copyWith(
+            remote: _next(profile.remote, MoonlightRemote.values)),
+        MoonlightStreamOption.localAudio =>
+          profile.copyWith(localAudio: !profile.localAudio),
+        MoonlightStreamOption.surround => profile.copyWith(
+            surround: _next(profile.surround, MoonlightSurround.values)),
+        MoonlightStreamOption.gameSettings =>
+          profile.copyWith(allowGameSettings: !profile.allowGameSettings),
+        MoonlightStreamOption.unsupported =>
+          profile.copyWith(allowUnsupported: !profile.allowUnsupported),
+        MoonlightStreamOption.quitAfter =>
+          profile.copyWith(quitAppAfter: !profile.quitAppAfter),
+        MoonlightStreamOption.viewOnly =>
+          profile.copyWith(viewOnly: !profile.viewOnly),
+        MoonlightStreamOption.mouseEmulation =>
+          profile.copyWith(mouseEmulation: !profile.mouseEmulation),
+        MoonlightStreamOption.windowed =>
+          profile.copyWith(windowed: !profile.windowed),
+        MoonlightStreamOption.platform => profile.copyWith(
+            platform: _next(profile.platform, MoonlightPlatform.values)),
+        MoonlightStreamOption.logLevel => profile.copyWith(
+            logLevel: _next(profile.logLevel, MoonlightLogLevel.values)),
+      };
+      return config.copyWith(
+        profiles: [
+          for (final item in config.profiles)
+            if (item.id == profile.id) updated else item,
+        ],
+      );
+    });
     return option;
   }
 
   T _next<T>(T current, List<T> values) =>
       values[(values.indexOf(current) + 1) % values.length];
-
-  Future<void> _save(MoonlightConfig config) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      await _repository.save(config);
-      return config;
-    });
-  }
 }

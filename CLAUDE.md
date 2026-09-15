@@ -37,8 +37,8 @@ flutter build linux --release
 
 Le projet n'a **pas besoin de Sway ni de manette** pour prévisualiser l'UI. Le
 test `test/screenshot_test.dart` rend le vrai arbre de widgets en headless et
-écrit des PNG dans `test/goldens/`. Ce n'est pas un golden strict : il
-**régénère toujours**.
+compare les PNG de `test/goldens/`. Utiliser `--update-goldens` uniquement
+après une revue visuelle volontaire.
 
 ```bash
 export PATH="$HOME/flutter/bin:$PATH"

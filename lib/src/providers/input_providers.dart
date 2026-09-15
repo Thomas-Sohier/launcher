@@ -67,6 +67,11 @@ final inputReadyProvider = FutureProvider<void>((ref) async {
   final service = ref.watch(inputServiceProvider);
   final bindings = _bindingsFor(ref);
   await service.start(bindings);
+
+  // A reload or a Guide learning updates the backend without restarting evdev.
+  ref.listen(settingsProvider, (_, __) {
+    service.setBindings(_bindingsFor(ref));
+  });
 });
 
 /// Flux brut des périphériques connectés (Hotplug / Rescan).

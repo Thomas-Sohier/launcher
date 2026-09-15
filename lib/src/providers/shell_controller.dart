@@ -92,6 +92,13 @@ class ShellController extends Notifier<ShellMode> {
 
   /// Shared entry point for gamepad events and foreground keyboard shortcuts.
   void navigate(NavKey key) {
+    // Une application au premier plan possède la navigation de la manette;
+    // le menu caché ne doit pas recevoir ses directions.
+    if (state == ShellMode.home &&
+        ref.read(overlayProvider) == null &&
+        _controller?.state.isActive == true) {
+      return;
+    }
     // Hiérarchie modale stricte
     if (state == ShellMode.settings) {
       _onSettingsNav(key);
@@ -202,36 +209,37 @@ class ShellController extends Notifier<ShellMode> {
             case SettingsRowAction.cycleMoonlightApplication:
               _cycleMoonlightApplication();
             case SettingsRowAction.refreshMoonlightCatalog:
+              ref.invalidate(moonlightApplicationsProvider);
               ref.invalidate(moonlightCatalogProvider);
               _toast('Refreshing Moonlight applications…');
             case SettingsRowAction.cycleMoonlightCodec:
-              _cycleMoonlightOption('codec');
+              _cycleMoonlightOption(MoonlightStreamOption.codec);
             case SettingsRowAction.toggleMoonlightHdr:
-              _cycleMoonlightOption('hdr');
+              _cycleMoonlightOption(MoonlightStreamOption.hdr);
             case SettingsRowAction.cycleMoonlightRotation:
-              _cycleMoonlightOption('rotation');
+              _cycleMoonlightOption(MoonlightStreamOption.rotation);
             case SettingsRowAction.cycleMoonlightRemote:
-              _cycleMoonlightOption('remote');
+              _cycleMoonlightOption(MoonlightStreamOption.remote);
             case SettingsRowAction.toggleMoonlightLocalAudio:
-              _cycleMoonlightOption('localAudio');
+              _cycleMoonlightOption(MoonlightStreamOption.localAudio);
             case SettingsRowAction.cycleMoonlightSurround:
-              _cycleMoonlightOption('surround');
+              _cycleMoonlightOption(MoonlightStreamOption.surround);
             case SettingsRowAction.toggleMoonlightGameSettings:
-              _cycleMoonlightOption('gameSettings');
+              _cycleMoonlightOption(MoonlightStreamOption.gameSettings);
             case SettingsRowAction.toggleMoonlightUnsupported:
-              _cycleMoonlightOption('unsupported');
+              _cycleMoonlightOption(MoonlightStreamOption.unsupported);
             case SettingsRowAction.toggleMoonlightQuitAfter:
-              _cycleMoonlightOption('quitAfter');
+              _cycleMoonlightOption(MoonlightStreamOption.quitAfter);
             case SettingsRowAction.toggleMoonlightViewOnly:
-              _cycleMoonlightOption('viewOnly');
+              _cycleMoonlightOption(MoonlightStreamOption.viewOnly);
             case SettingsRowAction.toggleMoonlightMouseEmulation:
-              _cycleMoonlightOption('mouseEmulation');
+              _cycleMoonlightOption(MoonlightStreamOption.mouseEmulation);
             case SettingsRowAction.toggleMoonlightWindowed:
-              _cycleMoonlightOption('windowed');
+              _cycleMoonlightOption(MoonlightStreamOption.windowed);
             case SettingsRowAction.cycleMoonlightPlatform:
-              _cycleMoonlightOption('platform');
+              _cycleMoonlightOption(MoonlightStreamOption.platform);
             case SettingsRowAction.cycleMoonlightLogLevel:
-              _cycleMoonlightOption('logLevel');
+              _cycleMoonlightOption(MoonlightStreamOption.logLevel);
             case null:
               break;
           }
@@ -361,7 +369,6 @@ class ShellController extends Notifier<ShellMode> {
           .read(moonlightSettingsProvider.notifier)
           .selectApplication(apps);
       if (title != null) _toast('Moonlight application: $title');
-      ref.invalidate(moonlightCatalogProvider);
     } catch (e) {
       _toast('Could not load applications: $e');
     }
@@ -377,12 +384,11 @@ class ShellController extends Notifier<ShellMode> {
     }
   }
 
-  Future<void> _cycleMoonlightOption(String option) async {
+  Future<void> _cycleMoonlightOption(MoonlightStreamOption option) async {
     try {
       await ref
           .read(moonlightSettingsProvider.notifier)
           .cycleStreamOption(option);
-      ref.invalidate(moonlightCatalogProvider);
       _toast('Moonlight option updated');
     } catch (e) {
       _toast('Could not save Moonlight option: $e');

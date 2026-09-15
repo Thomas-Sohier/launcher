@@ -17,6 +17,7 @@ class AppInstance {
     required this.pid,
     required this.pgid,
     required this.workspace,
+    this.startTimeTicks,
     LifecycleState state = LifecycleState.starting,
     DateTime? startedAt,
   })  : _state = state,
@@ -36,6 +37,9 @@ class AppInstance {
 
   /// PGID (Process Group ID) ciblé par les signaux POSIX kill(-pgid).
   final int pgid;
+
+  /// Start time used to reject a stale PID during crash recovery.
+  final int? startTimeTicks;
 
   /// Workspace Sway hébergeant la fenêtre (généralement 2).
   final int workspace;

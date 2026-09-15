@@ -1,6 +1,6 @@
 # Workspace Flutter et packages d'entrée
 
-Le dépôt utilise les [Pub workspaces](https://dart.dev/tools/pub/workspaces), disponibles depuis Dart 3.6. Une seule résolution de dépendances et un seul `pubspec.lock` à la racine couvrent l'application et les trois packages locaux. Les versions déclarées dans les dépendances sont résolues vers les membres du workspace, sans `dependency_overrides` ni outil de bootstrap supplémentaire.
+Le dépôt utilise les [Pub workspaces](https://dart.dev/tools/pub/workspaces), disponibles depuis Dart 3.6. Une seule résolution de dépendances et un seul `pubspec.lock` à la racine couvrent l'application et les quatre packages locaux. Les versions déclarées dans les dépendances sont résolues vers les membres du workspace, sans `dependency_overrides` ni outil de bootstrap supplémentaire.
 
 L'application reste à la racine : `flutter run`, les runners natifs, les assets et les scripts de déploiement gardent leurs chemins. Les packages extraits sont en Dart pur et ne dépendent ni de Flutter ni de Riverpod.
 
@@ -10,6 +10,7 @@ packages/
   launcher_input/               contrats, valeurs, bindings et backend manuel
   launcher_linux_ffi/           evdev, poll et signaux POSIX
   launcher_input_linux/         découverte Linux, isolate, LinuxInputService
+  launcher_moonlight/           contrats, helper et configuration Moonlight
 tool/check.dart                 analyse et tests du workspace
 ```
 
@@ -23,6 +24,7 @@ flowchart TD
   Linux --> Core
   Linux --> Native
   Native --> Core
+  App --> Moonlight[launcher_moonlight]
 ```
 
 - **`launcher_input`** : `InputService`, `NavKey`, `NavEvent`, `InputDeviceInfo`, `InputEvent`, codes, bindings, détecteur et apprentissage. Aucune bibliothèque native, aucun accès disque et aucune dépendance au launcher. Les codes numériques conservent la convention evdev existante pour préserver les configurations TOML ; un autre backend doit traduire ses codes vers cette convention. `ManualInputService` permet d'injecter des événements, sans simuler une détection de matériel.

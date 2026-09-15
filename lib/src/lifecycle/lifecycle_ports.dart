@@ -45,11 +45,15 @@ class ProcessLaunch {
     required this.process,
     required this.pid,
     required this.pgid,
+    this.startTimeTicks,
   });
 
   final ProcessHandle process;
   final int pid;
   final int pgid;
+
+  /// Linux `/proc/<pid>/stat` start time. It prevents PID reuse during recovery.
+  final int? startTimeTicks;
 }
 
 /// Port de contrôle des groupes de processus.
@@ -63,6 +67,12 @@ abstract interface class ProcessPort {
   Future<void> terminateGroup(int pgid, Duration timeout);
 }
 
+/// Implémenté par les adaptateurs capables de vérifier l'identité d'un PID
+/// persistant. Les doubles de test peuvent omettre cette capacité.
+abstract interface class ProcessIdentityPort {
+  bool identityMatches(PausedSessionRecord record);
+}
+
 /// Port de pilotage et d'observation de Sway.
 abstract interface class SwayPort {
   Stream<SwayWindowEvent> get onWindow;
@@ -74,10 +84,15 @@ abstract interface class SwayPort {
 }
 
 class PausedSessionRecord {
-  const PausedSessionRecord({required this.pid, required this.pgid});
+  const PausedSessionRecord({
+    required this.pid,
+    required this.pgid,
+    this.startTimeTicks,
+  });
 
   final int pid;
   final int pgid;
+  final int? startTimeTicks;
 }
 
 /// Persistance minimale nécessaire à la récupération après crash.

@@ -21,10 +21,19 @@ class FilePausedSessionStore implements PausedSessionStore {
     if (raw is! Map) throw const FormatException('Invalid paused session');
     final pid = raw['pid'];
     final pgid = raw['pgid'];
-    if (pid is! int || pgid is! int || pid <= 1 || pgid <= 1) {
+    final startTimeTicks = raw['start_time_ticks'];
+    if (pid is! int ||
+        pgid is! int ||
+        pid <= 1 ||
+        pgid <= 1 ||
+        (startTimeTicks != null && startTimeTicks is! int)) {
       throw const FormatException('Invalid paused session process identity');
     }
-    return PausedSessionRecord(pid: pid, pgid: pgid);
+    return PausedSessionRecord(
+      pid: pid,
+      pgid: pgid,
+      startTimeTicks: startTimeTicks as int?,
+    );
   }
 
   @override
@@ -34,7 +43,12 @@ class FilePausedSessionStore implements PausedSessionStore {
       '${_file.path}.tmp.${pid}_${DateTime.now().microsecondsSinceEpoch}',
     );
     await temporary.writeAsString(
-      jsonEncode({'pid': record.pid, 'pgid': record.pgid}),
+      jsonEncode({
+        'pid': record.pid,
+        'pgid': record.pgid,
+        if (record.startTimeTicks != null)
+          'start_time_ticks': record.startTimeTicks,
+      }),
       flush: true,
     );
     await temporary.rename(_file.path);

@@ -168,12 +168,15 @@ class SwayCommandClient {
         }
       },
       onError: (Object err) => _abortQueue(err),
-      onDone: () => _abortQueue(const SocketException('Sway command socket closed')),
+      onDone: () =>
+          _abortQueue(const SocketException('Sway command socket closed')),
     );
   }
 
   final Socket _socket;
   late final StreamSubscription<List<int>> _subscription;
+  static const _requestTimeout = Duration(seconds: 5);
+  bool _closed = false;
 
   // File d'attente séquentielle pour garantir l'ordre des réponses
   final Queue<Completer<String>> _pendingRequests = Queue<Completer<String>>();
@@ -181,12 +184,13 @@ class SwayCommandClient {
   static Future<SwayCommandClient> connect([String? socketPath]) async {
     final path = socketPath ?? resolveSwaySocketPath();
     if (path == null) {
-      throw StateError('SWAYSOCK not set and no sway-ipc socket found on system');
+      throw StateError(
+          'SWAYSOCK not set and no sway-ipc socket found on system');
     }
     final socket = await Socket.connect(
       InternetAddress(path, type: InternetAddressType.unix),
       0,
-    );
+    ).timeout(const Duration(seconds: 5));
     return SwayCommandClient._(socket);
   }
 
@@ -209,11 +213,19 @@ class SwayCommandClient {
     }
   }
 
-  Future<String> _request(int type, [String payload = '']) {
+  Future<String> _request(int type, [String payload = '']) async {
+    if (_closed) throw const SocketException('Sway command socket closed');
     final completer = Completer<String>();
     _pendingRequests.addLast(completer);
-    _socket.add(_encode(type, payload));
-    return completer.future;
+    try {
+      _socket.add(_encode(type, payload));
+      return await completer.future.timeout(_requestTimeout);
+    } on TimeoutException {
+      // A timed-out reply cannot safely be removed from a FIFO: its late
+      // response could satisfy the next request. Abort the whole connection.
+      await close();
+      throw TimeoutException('Sway IPC request timed out after 5s');
+    }
   }
 
   /// Exécute une ou plusieurs commandes Sway groupées (ex: `workspace 2; [con_id=42] focus`).
@@ -233,6 +245,8 @@ class SwayCommandClient {
   }
 
   Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
     _abortQueue(const SocketException('SwayCommandClient closed'));
     await _subscription.cancel();
     await _socket.close();
@@ -242,7 +256,8 @@ class SwayCommandClient {
 /// Façade possédant les deux sockets nécessaires à une session Sway.
 /// L'orchestrateur ne dépend que de ce contrat, pas du protocole IPC.
 class IpcSwayPort implements SwayPort {
-  IpcSwayPort({required SwayCommandClient commands, required SwayEventClient events})
+  IpcSwayPort(
+      {required SwayCommandClient commands, required SwayEventClient events})
       : _commands = commands,
         _events = events;
 
@@ -272,9 +287,11 @@ class IpcSwayPort implements SwayPort {
 
 /// Client d'écoute des événements Sway (sur sa propre socket dédiée).
 class SwayEventClient {
-  SwayEventClient._(this._socket);
+  SwayEventClient._(this._socket) : _subscriptionAck = Completer<bool>();
 
   final Socket _socket;
+  final Completer<bool> _subscriptionAck;
+  bool _closed = false;
   final _windows = StreamController<SwayWindowEvent>.broadcast();
   final _shutdown = StreamController<void>.broadcast();
 
@@ -287,12 +304,13 @@ class SwayEventClient {
   ]) async {
     final path = socketPath ?? resolveSwaySocketPath();
     if (path == null) {
-      throw StateError('SWAYSOCK not set and no sway-ipc socket found on system');
+      throw StateError(
+          'SWAYSOCK not set and no sway-ipc socket found on system');
     }
     final socket = await Socket.connect(
       InternetAddress(path, type: InternetAddressType.unix),
       0,
-    );
+    ).timeout(const Duration(seconds: 5));
     final client = SwayEventClient._(socket);
     final parser = _FrameParser();
 
@@ -307,11 +325,32 @@ class SwayEventClient {
     );
 
     socket.add(_encode(SwayMsgType.subscribe, jsonEncode(events)));
+    try {
+      final ok = await client._subscriptionAck.future.timeout(
+        const Duration(seconds: 5),
+      );
+      if (!ok) throw StateError('Sway event subscription was rejected');
+    } catch (_) {
+      await client.close();
+      rethrow;
+    }
     return client;
   }
 
   void _dispatch(_Frame f) {
-    if (!f.isEvent) return; // Réponse d'acquittement du SUBSCRIBE
+    if (!f.isEvent) {
+      if (!_subscriptionAck.isCompleted) {
+        try {
+          final value = jsonDecode(f.payload);
+          final ok = value is List &&
+              value.every((item) => item is Map && item['success'] == true);
+          _subscriptionAck.complete(ok);
+        } catch (e) {
+          _subscriptionAck.completeError(e);
+        }
+      }
+      return;
+    }
     if (f.eventType == _windowEventType) {
       final obj = jsonDecode(f.payload) as Map<String, dynamic>;
       final change = obj['change'] as String? ?? '';
@@ -319,12 +358,19 @@ class SwayEventClient {
       if (container is Map<String, dynamic>) {
         _windows.add(SwayWindowEvent(change, container));
       } else if (container is Map) {
-        _windows.add(SwayWindowEvent(change, container.cast<String, dynamic>()));
+        _windows
+            .add(SwayWindowEvent(change, container.cast<String, dynamic>()));
       }
     }
   }
 
   Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    if (!_subscriptionAck.isCompleted) {
+      _subscriptionAck
+          .completeError(const SocketException('Sway event socket closed'));
+    }
     await _socket.close();
     await _windows.close();
     await _shutdown.close();
@@ -346,7 +392,9 @@ class SwayTree {
       final node = stack.removeLast();
       final pid = node['pid'];
       if (pid is int && pids.contains(pid)) {
-        return node is Map<String, dynamic> ? node : node.cast<String, dynamic>();
+        return node is Map<String, dynamic>
+            ? node
+            : node.cast<String, dynamic>();
       }
 
       for (final key in const ['nodes', 'floating_nodes']) {

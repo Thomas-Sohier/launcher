@@ -29,7 +29,7 @@ class _DartProcessHandle implements ProcessHandle {
 /// Compatibilité de nom pour les consommateurs internes existants.
 typedef LaunchResult = ProcessLaunch;
 
-class ProcessLauncher implements ProcessPort {
+class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
   ProcessLauncher({PosixSignals? signals})
       : _signals = signals ?? PosixSignals.instance;
 
@@ -50,15 +50,30 @@ class ProcessLauncher implements ProcessPort {
 
     final pid = process.pid;
     final pgid = await _readPgid(pid) ?? pid;
+    final startTimeTicks = await _readStartTime(pid);
 
     return ProcessLaunch(
       process: _DartProcessHandle(process),
       pid: pid,
       pgid: pgid,
+      startTimeTicks: startTimeTicks,
     );
   }
 
   /// Extrait le champ 5 (pgrp) depuis /proc/<pid>/stat de manière asynchrone.
+  static Future<int?> _readStartTime(int pid) async {
+    try {
+      final stat = await File('/proc/$pid/stat').readAsString();
+      final closeIndex = stat.lastIndexOf(')');
+      if (closeIndex < 0) return null;
+      final fields = stat.substring(closeIndex + 2).split(' ');
+      // The suffix starts at field 3 (state), so field 22 is index 19.
+      return fields.length > 19 ? int.tryParse(fields[19]) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<int?> _readPgid(int pid) async {
     try {
       final file = File('/proc/$pid/stat');
@@ -91,6 +106,22 @@ class ProcessLauncher implements ProcessPort {
 
   @override
   bool groupAlive(int pgid) => _signals.groupAlive(pgid);
+
+  @override
+  bool identityMatches(PausedSessionRecord record) {
+    if (!pidInGroup(record.pid, record.pgid)) return false;
+    final expected = record.startTimeTicks;
+    if (expected == null) return true;
+    try {
+      final stat = File('/proc/${record.pid}/stat').readAsStringSync();
+      final closeIndex = stat.lastIndexOf(')');
+      if (closeIndex < 0) return false;
+      final fields = stat.substring(closeIndex + 2).split(' ');
+      return fields.length > 19 && int.tryParse(fields[19]) == expected;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   bool pidInGroup(int pid, int pgid) {
@@ -149,6 +180,9 @@ class ProcessLauncher implements ProcessPort {
       for (var i = 0; i < 15 && groupAlive(pgid); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 30));
       }
+    }
+    if (groupAlive(pgid)) {
+      throw StateError('Process group $pgid survived termination timeout');
     }
   }
 }

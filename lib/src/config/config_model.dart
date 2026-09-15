@@ -105,6 +105,10 @@ class MenuEntry implements CatalogApplication {
   Uri? get artwork => icon == null || icon!.isEmpty ? null : Uri.parse(icon!);
 
   @override
+  CatalogSource get source =>
+      const CatalogSource(kind: CatalogSourceKind.local);
+
+  @override
   ApplicationLaunchSpec get launchSpec => ApplicationLaunchSpec(
         executable: exec,
         arguments: args,

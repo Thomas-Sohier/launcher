@@ -5,18 +5,41 @@ import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 
-final moonlightHelperProvider =
-    Provider<MoonlightHelperClient>((_) => MoonlightHelperClient());
+final moonlightHelperProvider = Provider<MoonlightHelperClient>(
+  (ref) => ref.read(moonlightHelperClientProvider),
+);
+
+final moonlightArtworkCacheRootProvider = Provider<String>((_) {
+  final environment = Platform.environment;
+  final home = environment['HOME'] ?? Directory.current.path;
+  final cacheHome = environment['XDG_CACHE_HOME'];
+  return cacheHome != null && cacheHome.isNotEmpty
+      ? '$cacheHome/switch-launcher/moonlight/artwork'
+      : '$home/.cache/switch-launcher/moonlight/artwork';
+});
+
+final moonlightApplicationsProvider =
+    FutureProvider<List<MoonlightApplication>>((ref) async {
+  final host = ref.watch(
+      moonlightSettingsProvider.select((value) => value.value?.selectedHost));
+  if (host == null) return const [];
+  final apps =
+      await ref.read(moonlightHelperProvider).applications(host.address);
+  return Future.wait(apps.map((app) async {
+    if (app.artwork == null) {
+      await _cachedArtwork(ref, host.id, host.address, app.id);
+    }
+    return app;
+  }));
+});
 
 final moonlightCatalogProvider =
     FutureProvider<List<CatalogApplication>>((ref) async {
   final config = await ref.watch(moonlightSettingsProvider.future);
   final host = config.selectedHost;
+  final apps = await ref.watch(moonlightApplicationsProvider.future);
   if (host == null) return const [];
-  final apps =
-      await ref.read(moonlightHelperProvider).applications(host.address);
-  final local = '${Platform.environment['HOME']}/.local/bin/moonlight';
-  final executable = File(local).existsSync() ? local : 'moonlight';
+  final executable = ref.read(moonlightExecutableProvider);
   final entries = await Future.wait(apps.map((app) async {
     final command = MoonlightCommand.stream(
         host: host.address,
@@ -27,6 +50,10 @@ final moonlightCatalogProvider =
     return CatalogApplicationAdapter(
       namespace: 'moonlight',
       sourceId: '${host.id}:${app.id}',
+      source: CatalogSource(
+        kind: CatalogSourceKind.moonlight,
+        groupId: host.id,
+      ),
       title: app.title,
       subtitle: host.name,
       badge: 'STREAM',
@@ -44,12 +71,8 @@ final moonlightCatalogProvider =
 
 Future<String?> _cachedArtwork(
     Ref ref, String hostId, String address, int appId) async {
-  final environment = Platform.environment;
-  final home = environment['HOME'] ?? Directory.current.path;
-  final cacheHome = environment['XDG_CACHE_HOME'];
-  final root =
-      cacheHome != null && cacheHome.isNotEmpty ? cacheHome : '$home/.cache';
-  final path = '$root/switch-launcher/moonlight/artwork/$hostId/$appId.img';
+  final root = ref.read(moonlightArtworkCacheRootProvider);
+  final path = '$root/$hostId/$appId.img';
   final file = File(path);
   if (await _isValidImage(file)) return path;
   if (await file.exists()) await file.delete();

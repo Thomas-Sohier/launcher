@@ -75,8 +75,8 @@ class _ShellHost extends ConsumerWidget {
         child: Stack(
           children: [
             if (child != null) child!,
-            // RepaintBoundary isole le toast pour qu'une apparition/disparition
-            // ne force pas le re-render de l'écran de jeu situé dessous.
+            // RepaintBoundary limite les invalidations de peinture du toast ; il ne
+            // constitue pas une garantie de build ou de cache raster.
             const Positioned(
               left: 0,
               right: 0,

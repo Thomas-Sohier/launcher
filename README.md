@@ -11,12 +11,14 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
 
 📄 La spécification complète vit dans [`docs/SPEC.md`](docs/SPEC.md).
 
+🤖 Développement avec Pi/Codex : [workflow Astra (plan) → Luna (dev)](docs/ai-workflow.md), agents et modèles configurables.
+
 ---
 
 ## ✨ Fonctionnalités
 
 - **UI réplica Switch** : fond noir OLED, rangée horizontale de grandes tuiles
-  carrées, sélection centrale mise en avant, dock d'icônes rondes, barre de
+  responsives, sélection centrale mise en avant, dock d'icônes rondes, barre de
   statut (avatar, réseau, horloge — pas de batterie).
 - **100 % responsive** : aucune dimension en dur. Le même layout tient du petit
   moniteur à la TV 4K (16:9 / 16:10 / ultrawide), avec marge d'overscan TV.
