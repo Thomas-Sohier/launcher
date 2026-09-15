@@ -18,10 +18,10 @@ class PageIndicator extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // 🎯 Décomposition explicite pour garantir un 'int' non-nullable
-    final sectionCount = ref.watch(
-      focusProvider.select((s) => s.currentSection?.entries.length ?? 0),
+    final entryCount = ref.watch(
+      focusProvider.select((s) => s.currentEntries.length),
     );
-    final int totalCount = count ?? sectionCount;
+    final int totalCount = count ?? entryCount;
 
     if (totalCount <= 1) {
       return SizedBox(height: indicatorHeight);

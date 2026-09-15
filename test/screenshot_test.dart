@@ -150,6 +150,7 @@ CatalogApplicationSection _agnosticSection() {
     CatalogApplicationAdapter(
       namespace: 'local',
       sourceId: 'local-app',
+      source: const CatalogSource(kind: CatalogSourceKind.local),
       title: 'Local App',
       subtitle: 'Installed locally',
       badge: 'LOCAL',
@@ -162,6 +163,10 @@ CatalogApplicationSection _agnosticSection() {
     CatalogApplicationAdapter(
       namespace: 'moonlight',
       sourceId: 'gaming-pc:42',
+      source: const CatalogSource(
+        kind: CatalogSourceKind.moonlight,
+        groupId: 'gaming-pc',
+      ),
       title: 'Remote App',
       subtitle: 'Gaming PC',
       badge: 'STREAM',
@@ -322,14 +327,16 @@ void main() {
     final localApps = _media.map((app) => CatalogApplicationAdapter(
           namespace: 'local',
           sourceId: app.id,
+          source: const CatalogSource(kind: CatalogSourceKind.local),
           title: app.title,
           badge: app.badge,
           artwork: Uri.file('$_artDir/${app.id}.png'),
           launchSpec: ApplicationLaunchSpec(executable: app.id),
         ));
+    final remote = _agnosticSection().entries.last;
     final applications = <CatalogApplication>[
       ...localApps,
-      _agnosticSection().entries.last,
+      remote,
     ];
     final nodes =
         const CatalogOrganizer({'local', 'moonlight'}).organize(applications);

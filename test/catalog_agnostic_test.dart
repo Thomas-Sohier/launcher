@@ -28,6 +28,10 @@ void main() {
     const remote = CatalogApplicationAdapter(
       namespace: 'moonlight',
       sourceId: 'gaming-pc:42',
+      source: CatalogSource(
+        kind: CatalogSourceKind.moonlight,
+        groupId: 'gaming-pc',
+      ),
       title: 'Remote App',
       subtitle: 'Gaming PC',
       badge: 'STREAM',
