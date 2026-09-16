@@ -317,6 +317,28 @@ void main() {
     expect(controller.state, LifecycleState.stopped);
   });
 
+  test('Guide does nothing when no application is active', () async {
+    final isolation = _FakeIsolation();
+    final window = _FakeWindow();
+    final controller = AppController(
+      sway: _FakeSway(),
+      options: _options,
+      process: _FakeProcess(),
+      pausedStore: _FakeStore(),
+      inputIsolation: isolation,
+      guideWindow: window,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.handleGuide();
+    await controller.openGuideMenu();
+
+    expect(controller.hasActive, isFalse);
+    expect(controller.guideState, GuideSessionState.closed);
+    expect(isolation.events, isEmpty);
+    expect(window.events, isEmpty);
+  });
+
   test(
     'Guide acquires isolation before pausing and showing the menu',
     () async {
