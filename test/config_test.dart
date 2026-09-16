@@ -25,14 +25,15 @@ id = "moonlight"
 title = "Moonlight"
 exec = "moonlight"
 profile = "realtime"
-guide_action = "background"
+guide_action = "open_menu"
 ''';
 
 void main() {
   group('Config parsing', () {
     late LauncherConfig cfg;
     setUp(
-        () => cfg = LauncherConfig.fromMap(TomlDocument.parse(_toml).toMap()));
+      () => cfg = LauncherConfig.fromMap(TomlDocument.parse(_toml).toMap()),
+    );
 
     test('settings parse with overrides and defaults', () {
       expect(cfg.settings.userName, 'Thomas');
@@ -47,11 +48,22 @@ void main() {
       expect(cfg.allEntries.length, 2);
       final ml = cfg.entryById('moonlight')!;
       expect(ml.profile, AppProfile.realtime);
-      expect(ml.guideAction, GuideAction.background);
+      expect(ml.guideAction, GuideAction.openMenu);
       final ra = cfg.entryById('retroarch')!;
       expect(ra.profile, AppProfile.pausable);
       expect(ra.guideAction, GuideAction.pauseMenu);
       expect(ra.fullscreen, isTrue); // default
+    });
+
+    test('historical close remains a close action', () {
+      final entry = MenuEntry.fromMap(const {
+        'id': 'legacy',
+        'exec': 'moonlight',
+        'profile': 'realtime',
+        'guide_action': 'close',
+      });
+      expect(entry.guideAction, GuideAction.close);
+      expect(entry.toMap()['guide_action'], 'close');
     });
 
     test('duplicate ids are rejected', () {
@@ -78,12 +90,18 @@ exec = "b"
 
   group('parseColor', () {
     test('handles #RRGGBB and #AARRGGBB', () {
-      expect(parseColor('#00E5FF', const Color(0x00000000)).toARGB32(),
-          0xFF00E5FF);
-      expect(parseColor('#8000E5FF', const Color(0x00000000)).toARGB32(),
-          0x8000E5FF);
       expect(
-          parseColor('nope', const Color(0xDEADBEEF)).toARGB32(), 0xDEADBEEF);
+        parseColor('#00E5FF', const Color(0x00000000)).toARGB32(),
+        0xFF00E5FF,
+      );
+      expect(
+        parseColor('#8000E5FF', const Color(0x00000000)).toARGB32(),
+        0x8000E5FF,
+      );
+      expect(
+        parseColor('nope', const Color(0xDEADBEEF)).toARGB32(),
+        0xDEADBEEF,
+      );
     });
   });
 }

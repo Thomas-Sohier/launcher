@@ -4,32 +4,33 @@
 // (cyan default) for focus/selection, generous spacing, minimal chrome.
 
 import 'package:flutter/material.dart';
+
 // --- Domain Model -----------------------------------------------------------
 
 @immutable
 class LauncherTheme {
   LauncherTheme({required this.accent})
-      // 🎯 Mise en cache immédiate : ColorScheme.fromSeed n'est exécuté qu'UNE seule fois
-      : material = ThemeData(
-          useMaterial3: true,
+    // 🎯 Mise en cache immédiate : ColorScheme.fromSeed n'est exécuté qu'UNE seule fois
+    : material = ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF17191F),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: accent,
           brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF17191F),
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: accent,
-            brightness: Brightness.dark,
-            surface: const Color(0xFF17191F),
-          ),
-          fontFamily: 'Roboto',
-          textTheme: const TextTheme(
-            // Shared reference scale at 1080p. Feature widgets may scale the
-            // resulting styles with their responsive unit.
-            displaySmall: TextStyle(fontSize: 34),
-            headlineSmall: TextStyle(fontSize: 28),
-            titleLarge: TextStyle(fontSize: 24),
-            bodyLarge: TextStyle(fontSize: 18),
-            bodyMedium: TextStyle(fontSize: 16),
-          ),
-        );
+          surface: const Color(0xFF17191F),
+        ),
+        fontFamily: 'Roboto',
+        textTheme: const TextTheme(
+          // Shared reference scale at 1080p. Feature widgets may scale the
+          // resulting styles with their responsive unit.
+          displaySmall: TextStyle(fontSize: 34),
+          headlineSmall: TextStyle(fontSize: 28),
+          titleLarge: TextStyle(fontSize: 24),
+          bodyLarge: TextStyle(fontSize: 18),
+          bodyMedium: TextStyle(fontSize: 16),
+        ),
+      );
 
   final Color accent;
 

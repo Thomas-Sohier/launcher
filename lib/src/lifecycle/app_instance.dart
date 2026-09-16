@@ -20,8 +20,8 @@ class AppInstance {
     this.startTimeTicks,
     LifecycleState state = LifecycleState.starting,
     DateTime? startedAt,
-  })  : _state = state,
-        startedAt = startedAt ?? DateTime.now();
+  }) : _state = state,
+       startedAt = startedAt ?? DateTime.now();
 
   /// Identifiant stable issu de config.toml (§6.3 `id`).
   String get id => entry.id;
@@ -72,11 +72,7 @@ class AppInstance {
   }
 
   /// Associe atomiquement la fenêtre Sway dès que la corrélation PID est établie.
-  void attachWindow({
-    required int conId,
-    String? appId,
-    String? windowClass,
-  }) {
+  void attachWindow({required int conId, String? appId, String? windowClass}) {
     _conId = conId;
     _appId = appId;
     _windowClass = windowClass;
@@ -99,14 +95,14 @@ class AppInstance {
 
   /// Sérialisation pour le fichier d'état de crash recovery (`active.json`, §6.13).
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'pgid': pgid,
-        'pid': pid,
-        'con_id': _conId,
-        'workspace': workspace,
-        'state': _state.name,
-        'started_at': startedAt.toIso8601String(),
-      };
+    'id': id,
+    'pgid': pgid,
+    'pid': pid,
+    'con_id': _conId,
+    'workspace': workspace,
+    'state': _state.name,
+    'started_at': startedAt.toIso8601String(),
+  };
 
   @override
   String toString() =>

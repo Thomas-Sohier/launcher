@@ -20,19 +20,19 @@ class ControllersNavigationState {
     String? testingDevicePath,
     bool clearTesting = false,
     bool? learningGuide,
-  }) =>
-      ControllersNavigationState(
-        selectedIndex: selectedIndex ?? this.selectedIndex,
-        testingDevicePath:
-            clearTesting ? null : testingDevicePath ?? this.testingDevicePath,
-        learningGuide: learningGuide ?? this.learningGuide,
-      );
+  }) => ControllersNavigationState(
+    selectedIndex: selectedIndex ?? this.selectedIndex,
+    testingDevicePath: clearTesting
+        ? null
+        : testingDevicePath ?? this.testingDevicePath,
+    learningGuide: learningGuide ?? this.learningGuide,
+  );
 }
 
 final controllersNavigationProvider =
     NotifierProvider<ControllersNavigationNotifier, ControllersNavigationState>(
-  ControllersNavigationNotifier.new,
-);
+      ControllersNavigationNotifier.new,
+    );
 
 /// Navigation locale à la page : le curseur reste indépendant du focus Home.
 class ControllersNavigationNotifier

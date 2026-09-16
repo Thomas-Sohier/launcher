@@ -18,9 +18,12 @@ class ControllersContainer extends ConsumerWidget {
     final detectedDevices = ref.watch(controllersDevicesProvider);
     final input = ref.watch(controllersInputProvider);
     final devices = detectedDevices
-        .map((device) => device.copyWith(
+        .map(
+          (device) => device.copyWith(
             lastActivity:
-                input[device.eventPath]?.lastActivity ?? device.lastActivity))
+                input[device.eventPath]?.lastActivity ?? device.lastActivity,
+          ),
+        )
         .toList(growable: false);
     final navigation = ref.watch(controllersNavigationProvider);
     final error = ref.watch(controllersErrorProvider);
@@ -34,8 +37,9 @@ class ControllersContainer extends ConsumerWidget {
         testingDevicePath: navigation.testingDevicePath,
         inputStates: input,
         onSelect: ref.read(controllersNavigationProvider.notifier).select,
-        onTestDevice:
-            ref.read(controllersNavigationProvider.notifier).startTest,
+        onTestDevice: ref
+            .read(controllersNavigationProvider.notifier)
+            .startTest,
         onCloseTest: ref.read(controllersNavigationProvider.notifier).stopTest,
         learningGuide: navigation.learningGuide,
         onLearnGuide: () {

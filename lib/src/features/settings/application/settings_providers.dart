@@ -19,7 +19,8 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 
 final settingsNavProvider =
     NotifierProvider<SettingsNavNotifier, SettingsNavState>(
-        SettingsNavNotifier.new);
+      SettingsNavNotifier.new,
+    );
 
 class SettingsNavNotifier extends Notifier<SettingsNavState> {
   @override
@@ -37,8 +38,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         return true;
       }
     } else if (state.categoryIndex > 0) {
-      state =
-          state.copyWith(categoryIndex: state.categoryIndex - 1, rowIndex: 0);
+      state = state.copyWith(
+        categoryIndex: state.categoryIndex - 1,
+        rowIndex: 0,
+      );
       return true;
     }
     return false;
@@ -54,8 +57,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         return true;
       }
     } else if (state.categoryIndex < kSettingsSchema.length - 1) {
-      state =
-          state.copyWith(categoryIndex: state.categoryIndex + 1, rowIndex: 0);
+      state = state.copyWith(
+        categoryIndex: state.categoryIndex + 1,
+        rowIndex: 0,
+      );
       return true;
     }
     return false;
@@ -113,8 +118,10 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
   try {
     guideBinding = Binding.decode(rawGuide);
   } catch (e) {
-    developer.log('Invalid guide binding in settingsViewProvider: "$rawGuide"',
-        name: 'SettingsView');
+    developer.log(
+      'Invalid guide binding in settingsViewProvider: "$rawGuide"',
+      name: 'SettingsView',
+    );
     guideBinding = Binding.defaultGuide;
   }
 

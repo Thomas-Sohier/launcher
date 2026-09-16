@@ -2,7 +2,11 @@ import 'package:flutter/foundation.dart';
 
 enum AppProfile { pausable, realtime, background }
 
-enum GuideAction { pauseMenu, background, disconnect, close }
+/// Action performed when Guide is pressed.
+///
+/// [pauseMenu] is the historical local-app value. [openMenu] is explicit and
+/// is used by clients such as Moonlight which must never be SIGSTOP'ed.
+enum GuideAction { pauseMenu, openMenu, background, disconnect, close }
 
 enum EntryType { native, x11 }
 
@@ -26,15 +30,15 @@ class CatalogSource {
 /// Launch details independent from the source that published an application.
 @immutable
 class ApplicationLaunchSpec {
-  const ApplicationLaunchSpec(
-      {required this.executable,
-      List<String> arguments = const [],
-      this.cwd,
-      this.fullscreen = true,
-      this.type = EntryType.native,
-      this.profile = AppProfile.pausable,
-      this.guideAction = GuideAction.pauseMenu})
-      : _arguments = arguments;
+  const ApplicationLaunchSpec({
+    required this.executable,
+    List<String> arguments = const [],
+    this.cwd,
+    this.fullscreen = true,
+    this.type = EntryType.native,
+    this.profile = AppProfile.pausable,
+    this.guideAction = GuideAction.pauseMenu,
+  }) : _arguments = arguments;
   final String executable;
   final List<String> _arguments;
   List<String> get arguments => List.unmodifiable(_arguments);
@@ -56,8 +60,15 @@ class ApplicationLaunchSpec {
       guideAction == other.guideAction;
 
   @override
-  int get hashCode => Object.hash(executable, Object.hashAll(arguments), cwd,
-      fullscreen, type, profile, guideAction);
+  int get hashCode => Object.hash(
+    executable,
+    Object.hashAll(arguments),
+    cwd,
+    fullscreen,
+    type,
+    profile,
+    guideAction,
+  );
 }
 
 abstract interface class CatalogNode {
@@ -79,9 +90,10 @@ abstract interface class CatalogSection {
 
 @immutable
 class CatalogApplicationSection implements CatalogSection {
-  CatalogApplicationSection(
-      {required this.name, required List<CatalogApplication> entries})
-      : entries = List.unmodifiable(entries);
+  CatalogApplicationSection({
+    required this.name,
+    required List<CatalogApplication> entries,
+  }) : entries = List.unmodifiable(entries);
   @override
   final String name;
   @override
@@ -100,7 +112,7 @@ class CatalogApplicationSection implements CatalogSection {
 @immutable
 class CatalogNodeSection implements CatalogSection {
   CatalogNodeSection({required this.name, required List<CatalogNode> entries})
-      : entries = List.unmodifiable(entries);
+    : entries = List.unmodifiable(entries);
   @override
   final String name;
   @override
@@ -187,5 +199,13 @@ class CatalogApplicationAdapter implements CatalogApplication {
 
   @override
   int get hashCode => Object.hash(
-      namespace, sourceId, title, subtitle, badge, artwork, source, launchSpec);
+    namespace,
+    sourceId,
+    title,
+    subtitle,
+    badge,
+    artwork,
+    source,
+    launchSpec,
+  );
 }

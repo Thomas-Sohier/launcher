@@ -11,8 +11,9 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 
 // --- Pause overlay ----------------------------------------------------------
 
-final overlayProvider =
-    NotifierProvider<OverlayNotifier, OverlayChoice?>(OverlayNotifier.new);
+final overlayProvider = NotifierProvider<OverlayNotifier, OverlayChoice?>(
+  OverlayNotifier.new,
+);
 
 class OverlayNotifier extends Notifier<OverlayChoice?> {
   @override
@@ -22,7 +23,12 @@ class OverlayNotifier extends Notifier<OverlayChoice?> {
   void hide() => state = null;
 
   void move(int delta) {
-    const order = OverlayChoice.values;
+    const order = <OverlayChoice>[
+      OverlayChoice.resume,
+      OverlayChoice.home,
+      OverlayChoice.quit,
+      OverlayChoice.settings,
+    ];
     final current = state ?? OverlayChoice.resume;
     final idx = (order.indexOf(current) + delta + order.length) % order.length;
     state = order[idx];

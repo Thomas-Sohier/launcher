@@ -27,10 +27,10 @@ class FocusState {
     this.dockIndex = 0,
     List<String> folderPath = const [],
     Map<String, String> rememberedSelectionByPath = const {},
-  })  : sections = List.unmodifiable(sections),
-        dock = List.unmodifiable(dock),
-        folderPath = List.unmodifiable(folderPath),
-        rememberedSelectionByPath = Map.unmodifiable(rememberedSelectionByPath);
+  }) : sections = List.unmodifiable(sections),
+       dock = List.unmodifiable(dock),
+       folderPath = List.unmodifiable(folderPath),
+       rememberedSelectionByPath = Map.unmodifiable(rememberedSelectionByPath);
 
   // Keeps unchanged collections identical, which is important for Riverpod
   // selectors (moving a tile must not rebuild the dock or status bar).
@@ -128,8 +128,9 @@ class FocusState {
       sectionIndex: sectionIndex ?? this.sectionIndex,
       tileIndex: tileIndex ?? this.tileIndex,
       dockIndex: dockIndex ?? this.dockIndex,
-      folderPath:
-          folderPath == null ? this.folderPath : List.unmodifiable(folderPath),
+      folderPath: folderPath == null
+          ? this.folderPath
+          : List.unmodifiable(folderPath),
       rememberedSelectionByPath: rememberedSelectionByPath == null
           ? this.rememberedSelectionByPath
           : Map.unmodifiable(rememberedSelectionByPath),
@@ -151,19 +152,21 @@ class FocusState {
           identical(dock, other.dock) &&
           _listEquals(folderPath, other.folderPath) &&
           _mapEquals(
-              rememberedSelectionByPath, other.rememberedSelectionByPath);
+            rememberedSelectionByPath,
+            other.rememberedSelectionByPath,
+          );
 
   @override
   int get hashCode => Object.hash(
-        region,
-        sectionIndex,
-        tileIndex,
-        dockIndex,
-        identityHashCode(sections),
-        identityHashCode(dock),
-        Object.hashAll(folderPath),
-        _mapHash(rememberedSelectionByPath),
-      );
+    region,
+    sectionIndex,
+    tileIndex,
+    dockIndex,
+    identityHashCode(sections),
+    identityHashCode(dock),
+    Object.hashAll(folderPath),
+    _mapHash(rememberedSelectionByPath),
+  );
 }
 
 bool _listEquals<T>(List<T> a, List<T> b) {
@@ -175,8 +178,10 @@ bool _listEquals<T>(List<T> a, List<T> b) {
   return true;
 }
 
-int _mapHash<K, V>(Map<K, V> map) => map.entries
-    .fold(0, (hash, entry) => hash ^ Object.hash(entry.key, entry.value));
+int _mapHash<K, V>(Map<K, V> map) => map.entries.fold(
+  0,
+  (hash, entry) => hash ^ Object.hash(entry.key, entry.value),
+);
 
 bool _mapEquals<K, V>(Map<K, V> a, Map<K, V> b) {
   if (identical(a, b)) return true;

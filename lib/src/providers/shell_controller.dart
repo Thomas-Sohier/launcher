@@ -22,7 +22,7 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
@@ -30,8 +30,9 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 /// Modes principaux d'affichage du shell.
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
-final shellControllerProvider =
-    NotifierProvider<ShellController, ShellMode>(ShellController.new);
+final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(
+  ShellController.new,
+);
 
 class ShellController extends Notifier<ShellMode> {
   AppController? get _controller => ref.read(appControllerProvider);
@@ -40,6 +41,9 @@ class ShellController extends Notifier<ShellMode> {
 
   // Horodatage pour éviter les doubles déclenchements involontaires (debounce bouton A)
   int _lastConfirmTime = 0;
+  // Settings opened from the Guide must return to the Guide, while Settings
+  // opened from the dock/home returns to the plain home surface.
+  bool _settingsFromGuide = false;
   static const int _confirmCooldownMs = 300;
 
   @override
@@ -81,6 +85,10 @@ class ShellController extends Notifier<ShellMode> {
 
   void _toast(String msg) => ref.read(toastProvider.notifier).show(msg);
 
+  void _run(Future<void>? operation) {
+    if (operation != null) unawaited(operation);
+  }
+
   // --- Routage des entrées Gamepad (§5.2) ------------------------------------
 
   void _onNav(NavEvent e) {
@@ -90,12 +98,21 @@ class ShellController extends Notifier<ShellMode> {
 
   /// Shared entry point for gamepad events and foreground keyboard shortcuts.
   void navigate(NavKey key) {
-    // Une application au premier plan possède la navigation de la manette;
-    // le menu caché ne doit pas recevoir ses directions.
-    if (state == ShellMode.home &&
-        ref.read(overlayProvider) == null &&
-        _controller?.state.isActive == true) {
+    final lifecycle = _controller;
+    if (lifecycle?.guideState == GuideSessionState.acquiring ||
+        lifecycle?.guideState == GuideSessionState.returning) {
       return;
+    }
+    // A retained session owns the input while the launcher home is visible.
+    // A is the single, explicit resume affordance; no home tile or dock action
+    // may accidentally start a second application.
+    if (state == ShellMode.home && ref.read(overlayProvider) == null) {
+      final controller = _controller;
+      if (controller?.guideState == GuideSessionState.retained) {
+        _onRetainedSessionNav(key);
+        return;
+      }
+      if (controller?.state.isActive == true) return;
     }
     // Hiérarchie modale stricte
     if (state == ShellMode.settings) {
@@ -107,6 +124,10 @@ class ShellController extends Notifier<ShellMode> {
     } else {
       _onHomeNav(key);
     }
+  }
+
+  void _onRetainedSessionNav(NavKey key) {
+    if (key == NavKey.a) _run(_controller?.returnToSession());
   }
 
   void _onHomeNav(NavKey key) {
@@ -146,7 +167,7 @@ class ShellController extends Notifier<ShellMode> {
       case NavKey.a:
         _confirmOverlay(ref.read(overlayProvider) ?? OverlayChoice.resume);
       case NavKey.b:
-        _controller?.resume(); // Touche B = reprise rapide
+        _run(_controller?.returnToSession()); // reprise rapide
       default:
         break;
     }
@@ -286,11 +307,13 @@ class ShellController extends Notifier<ShellMode> {
   void _confirmOverlay(OverlayChoice choice) {
     switch (choice) {
       case OverlayChoice.resume:
-        _controller?.resume();
+        _run(_controller?.returnToSession());
+      case OverlayChoice.home:
+        _run(_controller?.retainSessionAtLauncher());
       case OverlayChoice.quit:
-        _controller?.closeActive();
+        _run(_controller?.closeActive());
       case OverlayChoice.settings:
-        openSettings();
+        openSettings(fromGuide: true);
     }
   }
 
@@ -322,7 +345,8 @@ class ShellController extends Notifier<ShellMode> {
     _router.go('/');
   }
 
-  void openSettings() {
+  void openSettings({bool fromGuide = false}) {
+    _settingsFromGuide = fromGuide;
     ref.read(settingsNavProvider.notifier).enter();
     ref.read(overlayProvider.notifier).hide();
     state = ShellMode.settings;
@@ -332,13 +356,15 @@ class ShellController extends Notifier<ShellMode> {
 
   void leaveSettings({bool showOverlay = true}) {
     final nav = ref.read(settingsNavProvider);
+    final fromGuide = _settingsFromGuide;
+    _settingsFromGuide = false;
     if (nav.learning) _input.cancelLearn();
     ref.read(settingsNavProvider.notifier).setLearning(false);
     state = ShellMode.home;
     _router.go('/');
 
     // Si une application est en pause à l'arrière-plan, restaurer l'overlay
-    if (showOverlay && _controller?.state == LifecycleState.paused) {
+    if (showOverlay && fromGuide && _controller?.guideSessionActive == true) {
       ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
     }
   }
@@ -346,6 +372,7 @@ class ShellController extends Notifier<ShellMode> {
   void _onControllerSignal(ControllerSignal s) {
     switch (s) {
       case ControllerSignal.pausedOverlay:
+      case ControllerSignal.guideMenu:
         if (state == ShellMode.settings) {
           leaveSettings(showOverlay: false);
         } else if (state == ShellMode.controllers) {
@@ -354,6 +381,11 @@ class ShellController extends Notifier<ShellMode> {
         ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
       case ControllerSignal.home:
       case ControllerSignal.error:
+        if (state == ShellMode.settings) {
+          leaveSettings(showOverlay: false);
+        } else if (state == ShellMode.controllers) {
+          leaveControllers();
+        }
         ref.read(overlayProvider.notifier).hide();
       case ControllerSignal.launching:
         break;

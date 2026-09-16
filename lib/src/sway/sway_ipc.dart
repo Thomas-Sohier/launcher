@@ -174,8 +174,9 @@ class SwayCommandClient {
       onError: (Object err, StackTrace stackTrace) =>
           _failConnection(err, stackTrace),
       onDone: () => _failConnection(
-          const SocketException('Sway command socket closed'),
-          StackTrace.current),
+        const SocketException('Sway command socket closed'),
+        StackTrace.current,
+      ),
     );
   }
 
@@ -191,7 +192,8 @@ class SwayCommandClient {
     final path = socketPath ?? resolveSwaySocketPath();
     if (path == null) {
       throw StateError(
-          'SWAYSOCK not set and no sway-ipc socket found on system');
+        'SWAYSOCK not set and no sway-ipc socket found on system',
+      );
     }
     final socket = await Socket.connect(
       InternetAddress(path, type: InternetAddressType.unix),
@@ -241,7 +243,8 @@ class SwayCommandClient {
       // response could satisfy the next request. Abort the whole connection.
       await close();
       throw TimeoutException(
-          'Sway IPC request timed out after ${_requestTimeout.inSeconds}s');
+        'Sway IPC request timed out after ${_requestTimeout.inSeconds}s',
+      );
     } catch (_) {
       // A late socket/parser error invalidates the FIFO as well. Closing the
       // connection is safer than allowing a later response to be mispaired.
@@ -292,10 +295,11 @@ class SwayCommandClient {
 /// Façade possédant les deux sockets nécessaires à une session Sway.
 /// L'orchestrateur ne dépend que de ce contrat, pas du protocole IPC.
 class IpcSwayPort implements SwayPort {
-  IpcSwayPort(
-      {required SwayCommandClient commands, required SwayEventClient events})
-      : _commands = commands,
-        _events = events;
+  IpcSwayPort({
+    required SwayCommandClient commands,
+    required SwayEventClient events,
+  }) : _commands = commands,
+       _events = events;
 
   final SwayCommandClient _commands;
   final SwayEventClient _events;
@@ -308,8 +312,9 @@ class IpcSwayPort implements SwayPort {
 
   @override
   Map<String, dynamic>? findWindowByPids(
-          Map<String, dynamic> tree, Set<int> pids) =>
-      SwayTree.findByPids(tree, pids);
+    Map<String, dynamic> tree,
+    Set<int> pids,
+  ) => SwayTree.findByPids(tree, pids);
 
   @override
   Future<bool> runCommand(String command) => _commands.runCommand(command);
@@ -342,7 +347,8 @@ class SwayEventClient {
     final path = socketPath ?? resolveSwaySocketPath();
     if (path == null) {
       throw StateError(
-          'SWAYSOCK not set and no sway-ipc socket found on system');
+        'SWAYSOCK not set and no sway-ipc socket found on system',
+      );
     }
     final socket = await Socket.connect(
       InternetAddress(path, type: InternetAddressType.unix),
@@ -363,8 +369,9 @@ class SwayEventClient {
       },
       onDone: () {
         client._notifySocketError(
-            const SocketException('Sway event socket closed'),
-            StackTrace.current);
+          const SocketException('Sway event socket closed'),
+          StackTrace.current,
+        );
         if (!client._shutdown.isClosed) client._shutdown.add(null);
       },
       onError: (Object error, StackTrace stackTrace) =>
@@ -396,7 +403,8 @@ class SwayEventClient {
       if (!_subscriptionAck.isCompleted) {
         try {
           final value = jsonDecode(f.payload);
-          final ok = value is List &&
+          final ok =
+              value is List &&
               value.isNotEmpty &&
               value.every((item) => item is Map && item['success'] == true);
           _subscriptionAck.complete(ok);
@@ -417,8 +425,9 @@ class SwayEventClient {
         if (container is Map<String, dynamic>) {
           _windows.add(SwayWindowEvent(change, container));
         } else if (container is Map) {
-          _windows
-              .add(SwayWindowEvent(change, container.cast<String, dynamic>()));
+          _windows.add(
+            SwayWindowEvent(change, container.cast<String, dynamic>()),
+          );
         }
       } catch (error, stackTrace) {
         _notifySocketError(error, stackTrace);
@@ -430,8 +439,9 @@ class SwayEventClient {
     if (_closed) return;
     _closed = true;
     if (!_subscriptionAck.isCompleted) {
-      _subscriptionAck
-          .completeError(const SocketException('Sway event socket closed'));
+      _subscriptionAck.completeError(
+        const SocketException('Sway event socket closed'),
+      );
     }
     await _subscription.cancel();
     await _socket.close();

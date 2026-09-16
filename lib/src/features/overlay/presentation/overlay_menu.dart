@@ -9,12 +9,18 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 class OverlayMenu extends ConsumerWidget {
-  const OverlayMenu({super.key, required this.appTitle});
+  const OverlayMenu({
+    super.key,
+    required this.appTitle,
+    this.sessionKind = OverlaySessionKind.localPaused,
+  });
 
   final String appTitle;
+  final OverlaySessionKind sessionKind;
 
   static const order = <OverlayChoice>[
     OverlayChoice.resume,
+    OverlayChoice.home,
     OverlayChoice.quit,
     OverlayChoice.settings,
   ];
@@ -32,20 +38,37 @@ class OverlayMenu extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(appTitle,
-                style: theme.scaledTextStyle(
-                    theme.material.textTheme.displaySmall,
-                    scale,
-                    theme.onSurface,
-                    weight: FontWeight.w700)),
+            Text(
+              appTitle,
+              style: theme.scaledTextStyle(
+                theme.material.textTheme.displaySmall,
+                scale,
+                theme.onSurface,
+                weight: FontWeight.w700,
+              ),
+            ),
             SizedBox(height: tokens.titleGap * scale),
-            Text(strings.text('Paused'),
-                style: theme.scaledTextStyle(
-                    theme.material.textTheme.bodyLarge, scale, theme.muted)),
+            Text(
+              strings.text(
+                sessionKind == OverlaySessionKind.moonlightActive
+                    ? 'Active stream'
+                    : 'Paused',
+              ),
+              style: theme.scaledTextStyle(
+                theme.material.textTheme.bodyLarge,
+                scale,
+                theme.muted,
+              ),
+            ),
             SizedBox(height: tokens.menuGap * scale),
             for (final choice in order)
               _OverlayItem(
-                  choice: choice, theme: theme, strings: strings, scale: scale),
+                choice: choice,
+                theme: theme,
+                strings: strings,
+                scale: scale,
+                sessionKind: sessionKind,
+              ),
           ],
         ),
       ),
@@ -59,28 +82,39 @@ class _OverlayItem extends ConsumerWidget {
     required this.theme,
     required this.strings,
     required this.scale,
+    required this.sessionKind,
   });
 
   final OverlayChoice choice;
   final LauncherTheme theme;
   final AppStrings strings;
   final double scale;
+  final OverlaySessionKind sessionKind;
 
-  static const _labels = <OverlayChoice, String>{
-    OverlayChoice.resume: 'Resume',
-    OverlayChoice.quit: 'Quit',
-    OverlayChoice.settings: 'Settings',
+  String _label() => switch (choice) {
+    OverlayChoice.resume =>
+      sessionKind == OverlaySessionKind.moonlightActive
+          ? strings.text('Return to stream')
+          : strings.text('Resume'),
+    OverlayChoice.home => strings.text('Return to home'),
+    OverlayChoice.quit =>
+      sessionKind == OverlaySessionKind.moonlightActive
+          ? strings.text('Disconnect')
+          : strings.text('Quit'),
+    OverlayChoice.settings => strings.text('Settings'),
   };
   static const _icons = <OverlayChoice, IconData>{
     OverlayChoice.resume: Icons.play_arrow,
+    OverlayChoice.home: Icons.home,
     OverlayChoice.quit: Icons.stop,
     OverlayChoice.settings: Icons.settings,
   };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final highlighted =
-        ref.watch(overlayProvider.select((current) => current == choice));
+    final highlighted = ref.watch(
+      overlayProvider.select((current) => current == choice),
+    );
     final tokens = theme.overlay;
 
     return Padding(
@@ -91,32 +125,44 @@ class _OverlayItem extends ConsumerWidget {
           curve: Curves.easeOutCubic,
           width: tokens.itemWidth * scale,
           padding: EdgeInsets.symmetric(
-              horizontal: tokens.itemHorizontalPadding * scale,
-              vertical: tokens.itemVerticalPadding * scale),
+            horizontal: tokens.itemHorizontalPadding * scale,
+            vertical: tokens.itemVerticalPadding * scale,
+          ),
           decoration: BoxDecoration(
             color: highlighted ? theme.accent : tokens.idleFill,
             borderRadius: BorderRadius.circular(tokens.itemRadius * scale),
             boxShadow: highlighted
                 ? [
                     BoxShadow(
-                        color: theme.accent.withValues(alpha: .4),
-                        blurRadius: 20 * scale,
-                        spreadRadius: scale)
+                      color: theme.accent.withValues(alpha: .4),
+                      blurRadius: 20 * scale,
+                      spreadRadius: scale,
+                    ),
                   ]
                 : const [],
           ),
-          child: Row(children: [
-            Icon(_icons[choice],
+          child: Row(
+            children: [
+              Icon(
+                _icons[choice],
                 color: highlighted ? tokens.accentForeground : theme.onSurface,
-                size: tokens.itemIconSize * scale),
-            SizedBox(width: tokens.itemHorizontalPadding * scale * .8),
-            Text(strings.text(_labels[choice]!),
-                style: theme.scaledTextStyle(
+                size: tokens.itemIconSize * scale,
+              ),
+              SizedBox(width: tokens.itemHorizontalPadding * scale * .8),
+              Expanded(
+                child: Text(
+                  _label(),
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.scaledTextStyle(
                     theme.material.textTheme.titleLarge,
                     scale,
                     highlighted ? tokens.accentForeground : theme.onSurface,
-                    weight: FontWeight.w600)),
-          ]),
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

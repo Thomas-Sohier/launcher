@@ -44,8 +44,9 @@ final configLoaderProvider = Provider<ConfigLoader>((ref) {
 });
 
 /// Source de vérité asynchrone pour la configuration complète.
-final configProvider =
-    AsyncNotifierProvider<ConfigNotifier, LauncherConfig>(ConfigNotifier.new);
+final configProvider = AsyncNotifierProvider<ConfigNotifier, LauncherConfig>(
+  ConfigNotifier.new,
+);
 
 class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   ConfigLoader get _loader => ref.read(configLoaderProvider);
@@ -68,9 +69,9 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
 
   /// Recharge manuellement la configuration depuis le disque (ex: après modif externe).
   Future<void> reload() => _enqueue(() async {
-        final loaded = await _loader.load();
-        state = AsyncData(loaded);
-      });
+    final loaded = await _loader.load();
+    state = AsyncData(loaded);
+  });
 
   /// Persiste le nouveau mapping Guide de façon ciblée (préserve les commentaires TOML).
   Future<void> saveGuideBinding(Binding learned) {
@@ -108,14 +109,12 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
       final current = state.value;
       if (current == null) return;
       final settings = _mergeSettings(base, current.settings, newSettings);
-      await _loader.save(LauncherConfig(
-        settings: settings,
-        sections: current.sections,
-      ));
-      state = AsyncData(LauncherConfig(
-        settings: settings,
-        sections: current.sections,
-      ));
+      await _loader.save(
+        LauncherConfig(settings: settings, sections: current.sections),
+      );
+      state = AsyncData(
+        LauncherConfig(settings: settings, sections: current.sections),
+      );
     });
   }
 }
@@ -158,15 +157,16 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
         ? next.launcherAppId
         : current.launcherAppId,
     userName: next.userName != base.userName ? next.userName : current.userName,
-    showClock:
-        next.showClock != base.showClock ? next.showClock : current.showClock,
+    showClock: next.showClock != base.showClock
+        ? next.showClock
+        : current.showClock,
     showNetwork: next.showNetwork != base.showNetwork
         ? next.showNetwork
         : current.showNetwork,
     overscanSafeAreaFraction:
         next.overscanSafeAreaFraction != base.overscanSafeAreaFraction
-            ? next.overscanSafeAreaFraction
-            : current.overscanSafeAreaFraction,
+        ? next.overscanSafeAreaFraction
+        : current.overscanSafeAreaFraction,
     uiScale: next.uiScale != base.uiScale ? next.uiScale : current.uiScale,
     folderSources: setChanged(next.folderSources, base.folderSources)
         ? next.folderSources
@@ -204,7 +204,9 @@ final folderSourcesKeyProvider = Provider<String>((ref) {
 });
 
 final homeSettingsProvider = Provider<Settings>((ref) {
-  ref.watch(settingsProvider.select((settings) => (
+  ref.watch(
+    settingsProvider.select(
+      (settings) => (
         settings.background,
         settings.cornerRadiusFraction,
         settings.overscanSafeAreaFraction,
@@ -213,7 +215,9 @@ final homeSettingsProvider = Provider<Settings>((ref) {
         settings.userName,
         settings.showClock,
         settings.showNetwork,
-      )));
+      ),
+    ),
+  );
   return ref.read(settingsProvider);
 });
 

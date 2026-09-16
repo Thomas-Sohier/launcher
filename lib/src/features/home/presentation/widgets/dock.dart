@@ -121,7 +121,7 @@ class _DockButton extends ConsumerWidget {
                       color: color.withValues(alpha: 0.45),
                       blurRadius: 20,
                       spreadRadius: 2,
-                    )
+                    ),
                   ]
                 : const [],
           ),

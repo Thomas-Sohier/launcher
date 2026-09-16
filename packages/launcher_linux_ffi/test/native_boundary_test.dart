@@ -15,6 +15,21 @@ void main() {
     expect(() => poller.wait([], timeout: Duration.zero), throwsStateError);
   });
 
+  test('device state makes held buttons and axes non-neutral', () {
+    expect(
+      const EvdevDeviceState(pressedKeys: {}, nonNeutralAxes: {}).isNeutral,
+      isTrue,
+    );
+    expect(
+      const EvdevDeviceState(pressedKeys: {304}, nonNeutralAxes: {}).isNeutral,
+      isFalse,
+    );
+    expect(
+      const EvdevDeviceState(pressedKeys: {}, nonNeutralAxes: {0}).isNeutral,
+      isFalse,
+    );
+  });
+
   test('native operations reject unsupported platforms at call time', () {
     expect(() => EvdevDevice.open('/unused'), throwsUnsupportedError);
     expect(PosixSignals.new, throwsUnsupportedError);

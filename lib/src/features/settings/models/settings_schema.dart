@@ -6,12 +6,16 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'settings_row_action.dart';
 import 'settings_view.dart';
 
-typedef RowValue = String Function(
-    SettingsView v, Settings s, AppStrings strings);
+typedef RowValue =
+    String Function(SettingsView v, Settings s, AppStrings strings);
 
 class RowDef {
-  const RowDef(this.label,
-      {this.value, this.action, this.isSectionHeading = false});
+  const RowDef(
+    this.label, {
+    this.value,
+    this.action,
+    this.isSectionHeading = false,
+  });
   final String label;
   final RowValue? value;
   final SettingsRowAction? action;
@@ -28,9 +32,9 @@ class CatDef {
   final List<RowDef> rows;
 
   List<int> get selectableRowIndexes => [
-        for (var i = 0; i < rows.length; i++)
-          if (rows[i].isSelectable) i,
-      ];
+    for (var i = 0; i < rows.length; i++)
+      if (rows[i].isSelectable) i,
+  ];
 }
 
 const settingsAccentChoices = <({String label, Color color})>[
@@ -64,16 +68,18 @@ String tileRatioChoiceLabel(double ratio, AppStrings strings) =>
     strings.text('Custom');
 
 ({String label, Color color}) nextAccentChoice(Color currentColor) {
-  final current = settingsAccentChoices
-      .indexWhere((choice) => choice.color == currentColor);
+  final current = settingsAccentChoices.indexWhere(
+    (choice) => choice.color == currentColor,
+  );
   return settingsAccentChoices[(current + 1) % settingsAccentChoices.length];
 }
 
 ({String label, double ratio}) nextTileRatioChoice(double currentRatio) {
-  final current = settingsTileRatioChoices
-      .indexWhere((choice) => (choice.ratio - currentRatio).abs() < .01);
-  return settingsTileRatioChoices[
-      (current + 1) % settingsTileRatioChoices.length];
+  final current = settingsTileRatioChoices.indexWhere(
+    (choice) => (choice.ratio - currentRatio).abs() < .01,
+  );
+  return settingsTileRatioChoices[(current + 1) %
+      settingsTileRatioChoices.length];
 }
 
 String folderSourcesLabel(Set<String> sources, AppStrings strings) {
@@ -88,105 +94,156 @@ String folderSourcesLabel(Set<String> sources, AppStrings strings) {
 String _onOff(bool? value, AppStrings strings) =>
     strings.text(value == true ? 'On' : 'Off');
 String _surround(MoonlightSurround? value) => switch (value) {
-      MoonlightSurround.fiveOne => '5.1',
-      MoonlightSurround.sevenOne => '7.1',
-      _ => 'Off',
-    };
+  MoonlightSurround.fiveOne => '5.1',
+  MoonlightSurround.sevenOne => '7.1',
+  _ => 'Off',
+};
 
 final List<CatDef> kSettingsSchema = [
   CatDef('Controllers', Icons.sports_esports, [
-    RowDef('Guide button',
-        value: (v, s, strings) => v.guideBinding.describe(),
-        action: SettingsRowAction.reassignGuide),
-    RowDef('Connected controllers',
-        value: (v, s, strings) => strings.connectedControllers(v.gamepadCount)),
+    RowDef(
+      'Guide button',
+      value: (v, s, strings) => v.guideBinding.describe(),
+      action: SettingsRowAction.reassignGuide,
+    ),
+    RowDef(
+      'Connected controllers',
+      value: (v, s, strings) => strings.connectedControllers(v.gamepadCount),
+    ),
   ]),
   CatDef('Appearance', Icons.palette_outlined, [
-    RowDef('Language',
-        value: (v, s, strings) => switch (s.language) {
-              'fr' => strings.text('French'),
-              'en' => strings.text('English'),
-              _ => strings.text('Automatic'),
-            },
-        action: SettingsRowAction.cycleLanguage),
-    RowDef('Accent colour',
-        value: (v, s, strings) => accentChoiceLabel(s.accent, strings),
-        action: SettingsRowAction.cycleAccent),
-    RowDef('Tile shape',
-        value: (v, s, strings) =>
-            tileRatioChoiceLabel(s.tileAspectRatio, strings),
-        action: SettingsRowAction.cycleTileRatio),
+    RowDef(
+      'Language',
+      value: (v, s, strings) => switch (s.language) {
+        'fr' => strings.text('French'),
+        'en' => strings.text('English'),
+        _ => strings.text('Automatic'),
+      },
+      action: SettingsRowAction.cycleLanguage,
+    ),
+    RowDef(
+      'Accent colour',
+      value: (v, s, strings) => accentChoiceLabel(s.accent, strings),
+      action: SettingsRowAction.cycleAccent,
+    ),
+    RowDef(
+      'Tile shape',
+      value: (v, s, strings) =>
+          tileRatioChoiceLabel(s.tileAspectRatio, strings),
+      action: SettingsRowAction.cycleTileRatio,
+    ),
     const RowDef('Home screen', isSectionHeading: true),
-    RowDef('Folder organisation',
-        value: (v, s, strings) => folderSourcesLabel(s.folderSources, strings),
-        action: SettingsRowAction.cycleFolderSources),
+    RowDef(
+      'Folder organisation',
+      value: (v, s, strings) => folderSourcesLabel(s.folderSources, strings),
+      action: SettingsRowAction.cycleFolderSources,
+    ),
   ]),
   CatDef('Moonlight', Icons.cast_connected, [
-    RowDef('Discover Sunshine host',
-        value: (v, s, strings) => strings.text('Scan network'),
-        action: SettingsRowAction.discoverMoonlightHost),
-    RowDef('Host',
-        value: (v, s, strings) => v.moonlightHost,
-        action: SettingsRowAction.cycleMoonlightHost),
-    RowDef('Pair with host',
-        value: (v, s, strings) => strings.text('Show PIN'),
-        action: SettingsRowAction.pairMoonlightHost),
-    RowDef('Application',
-        value: (v, s, strings) => v.moonlightApplication,
-        action: SettingsRowAction.cycleMoonlightApplication),
-    RowDef('Refresh applications',
-        value: (v, s, strings) => strings.text('Refresh now'),
-        action: SettingsRowAction.refreshMoonlightCatalog),
-    RowDef('Stream quality',
-        value: (v, s, strings) => v.moonlightProfile,
-        action: SettingsRowAction.cycleMoonlightProfile),
-    RowDef('Codec',
-        value: (v, s, strings) =>
-            v.streamProfile?.codec.name.toUpperCase() ?? 'Auto',
-        action: SettingsRowAction.cycleMoonlightCodec),
-    RowDef('HDR',
-        value: (v, s, strings) => _onOff(v.streamProfile?.hdr, strings),
-        action: SettingsRowAction.toggleMoonlightHdr),
-    RowDef('Rotation',
-        value: (v, s, strings) => '${v.streamProfile?.rotation ?? 0}°',
-        action: SettingsRowAction.cycleMoonlightRotation),
-    RowDef('WAN optimisation',
-        value: (v, s, strings) => v.streamProfile?.remote.name ?? 'auto',
-        action: SettingsRowAction.cycleMoonlightRemote),
-    RowDef('Host local audio',
-        value: (v, s, strings) => _onOff(v.streamProfile?.localAudio, strings),
-        action: SettingsRowAction.toggleMoonlightLocalAudio),
-    RowDef('Surround',
-        value: (v, s, strings) => _surround(v.streamProfile?.surround),
-        action: SettingsRowAction.cycleMoonlightSurround),
-    RowDef('Allow game settings',
-        value: (v, s, strings) =>
-            _onOff(v.streamProfile?.allowGameSettings, strings),
-        action: SettingsRowAction.toggleMoonlightGameSettings),
-    RowDef('Allow unsupported modes',
-        value: (v, s, strings) =>
-            _onOff(v.streamProfile?.allowUnsupported, strings),
-        action: SettingsRowAction.toggleMoonlightUnsupported),
-    RowDef('Quit remote app after stream',
-        value: (v, s, strings) =>
-            _onOff(v.streamProfile?.quitAppAfter, strings),
-        action: SettingsRowAction.toggleMoonlightQuitAfter),
-    RowDef('View only',
-        value: (v, s, strings) => _onOff(v.streamProfile?.viewOnly, strings),
-        action: SettingsRowAction.toggleMoonlightViewOnly),
-    RowDef('Gamepad mouse emulation',
-        value: (v, s, strings) =>
-            _onOff(v.streamProfile?.mouseEmulation, strings),
-        action: SettingsRowAction.toggleMoonlightMouseEmulation),
-    RowDef('Windowed',
-        value: (v, s, strings) => _onOff(v.streamProfile?.windowed, strings),
-        action: SettingsRowAction.toggleMoonlightWindowed),
-    RowDef('Platform',
-        value: (v, s, strings) => v.streamProfile?.platform.name ?? 'auto',
-        action: SettingsRowAction.cycleMoonlightPlatform),
-    RowDef('Logs',
-        value: (v, s, strings) => v.streamProfile?.logLevel.name ?? 'normal',
-        action: SettingsRowAction.cycleMoonlightLogLevel),
+    RowDef(
+      'Discover Sunshine host',
+      value: (v, s, strings) => strings.text('Scan network'),
+      action: SettingsRowAction.discoverMoonlightHost,
+    ),
+    RowDef(
+      'Host',
+      value: (v, s, strings) => v.moonlightHost,
+      action: SettingsRowAction.cycleMoonlightHost,
+    ),
+    RowDef(
+      'Pair with host',
+      value: (v, s, strings) => strings.text('Show PIN'),
+      action: SettingsRowAction.pairMoonlightHost,
+    ),
+    RowDef(
+      'Application',
+      value: (v, s, strings) => v.moonlightApplication,
+      action: SettingsRowAction.cycleMoonlightApplication,
+    ),
+    RowDef(
+      'Refresh applications',
+      value: (v, s, strings) => strings.text('Refresh now'),
+      action: SettingsRowAction.refreshMoonlightCatalog,
+    ),
+    RowDef(
+      'Stream quality',
+      value: (v, s, strings) => v.moonlightProfile,
+      action: SettingsRowAction.cycleMoonlightProfile,
+    ),
+    RowDef(
+      'Codec',
+      value: (v, s, strings) =>
+          v.streamProfile?.codec.name.toUpperCase() ?? 'Auto',
+      action: SettingsRowAction.cycleMoonlightCodec,
+    ),
+    RowDef(
+      'HDR',
+      value: (v, s, strings) => _onOff(v.streamProfile?.hdr, strings),
+      action: SettingsRowAction.toggleMoonlightHdr,
+    ),
+    RowDef(
+      'Rotation',
+      value: (v, s, strings) => '${v.streamProfile?.rotation ?? 0}°',
+      action: SettingsRowAction.cycleMoonlightRotation,
+    ),
+    RowDef(
+      'WAN optimisation',
+      value: (v, s, strings) => v.streamProfile?.remote.name ?? 'auto',
+      action: SettingsRowAction.cycleMoonlightRemote,
+    ),
+    RowDef(
+      'Host local audio',
+      value: (v, s, strings) => _onOff(v.streamProfile?.localAudio, strings),
+      action: SettingsRowAction.toggleMoonlightLocalAudio,
+    ),
+    RowDef(
+      'Surround',
+      value: (v, s, strings) => _surround(v.streamProfile?.surround),
+      action: SettingsRowAction.cycleMoonlightSurround,
+    ),
+    RowDef(
+      'Allow game settings',
+      value: (v, s, strings) =>
+          _onOff(v.streamProfile?.allowGameSettings, strings),
+      action: SettingsRowAction.toggleMoonlightGameSettings,
+    ),
+    RowDef(
+      'Allow unsupported modes',
+      value: (v, s, strings) =>
+          _onOff(v.streamProfile?.allowUnsupported, strings),
+      action: SettingsRowAction.toggleMoonlightUnsupported,
+    ),
+    RowDef(
+      'Quit remote app after stream',
+      value: (v, s, strings) => _onOff(v.streamProfile?.quitAppAfter, strings),
+      action: SettingsRowAction.toggleMoonlightQuitAfter,
+    ),
+    RowDef(
+      'View only',
+      value: (v, s, strings) => _onOff(v.streamProfile?.viewOnly, strings),
+      action: SettingsRowAction.toggleMoonlightViewOnly,
+    ),
+    RowDef(
+      'Gamepad mouse emulation',
+      value: (v, s, strings) =>
+          _onOff(v.streamProfile?.mouseEmulation, strings),
+      action: SettingsRowAction.toggleMoonlightMouseEmulation,
+    ),
+    RowDef(
+      'Windowed',
+      value: (v, s, strings) => _onOff(v.streamProfile?.windowed, strings),
+      action: SettingsRowAction.toggleMoonlightWindowed,
+    ),
+    RowDef(
+      'Platform',
+      value: (v, s, strings) => v.streamProfile?.platform.name ?? 'auto',
+      action: SettingsRowAction.cycleMoonlightPlatform,
+    ),
+    RowDef(
+      'Logs',
+      value: (v, s, strings) => v.streamProfile?.logLevel.name ?? 'normal',
+      action: SettingsRowAction.cycleMoonlightLogLevel,
+    ),
   ]),
   CatDef('About', Icons.info_outline, [
     RowDef('Version', value: (v, s, strings) => '0.1.0'),

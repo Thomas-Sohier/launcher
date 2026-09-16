@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
@@ -6,7 +7,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 @immutable
 class SwayWindowEvent {
   const SwayWindowEvent(this.change, Map<String, dynamic> container)
-      : _container = container;
+    : _container = container;
 
   final String change;
   final Map<String, dynamic> _container;
@@ -23,7 +24,14 @@ class SwayWindowEvent {
 
 /// Paramètres strictement nécessaires à l'orchestrateur de cycle de vie.
 /// Les réglages visuels ne franchissent pas cette frontière.
-@immutable
+/// State of the launcher interface around an active application.
+enum GuideSessionState { closed, acquiring, open, retained, returning, error }
+
+/// Native window boundary. It deliberately has no Flutter or GTK dependency.
+abstract interface class GuideWindowPort {
+  Future<void> show();
+  Future<void> hide();
+}
 
 /// Read-only lifecycle view consumed by UI observers.
 @immutable
@@ -35,6 +43,9 @@ class LifecycleSnapshot {
     this.pid,
     this.pgid,
     this.conId,
+    this.guideState = GuideSessionState.closed,
+    this.inputIsolationState = InputIsolationState.released,
+    this.inputIsolationGeneration = 0,
   });
 
   final LifecycleState state;
@@ -43,6 +54,9 @@ class LifecycleSnapshot {
   final int? pid;
   final int? pgid;
   final int? conId;
+  final GuideSessionState guideState;
+  final InputIsolationState inputIsolationState;
+  final int inputIsolationGeneration;
 
   @override
   bool operator ==(Object other) =>
@@ -52,11 +66,23 @@ class LifecycleSnapshot {
       title == other.title &&
       pid == other.pid &&
       pgid == other.pgid &&
-      conId == other.conId;
+      conId == other.conId &&
+      guideState == other.guideState &&
+      inputIsolationState == other.inputIsolationState &&
+      inputIsolationGeneration == other.inputIsolationGeneration;
 
   @override
-  int get hashCode =>
-      Object.hash(state, applicationId, title, pid, pgid, conId);
+  int get hashCode => Object.hash(
+    state,
+    applicationId,
+    title,
+    pid,
+    pgid,
+    conId,
+    guideState,
+    inputIsolationState,
+    inputIsolationGeneration,
+  );
 }
 
 class LifecycleOptions {
@@ -66,6 +92,7 @@ class LifecycleOptions {
     required this.launcherAppId,
     required this.launchTimeout,
     required this.closeTimeout,
+    this.isolationTimeout = const Duration(seconds: 2),
   });
 
   final int launcherWorkspace;
@@ -73,6 +100,7 @@ class LifecycleOptions {
   final String launcherAppId;
   final Duration launchTimeout;
   final Duration closeTimeout;
+  final Duration isolationTimeout;
 }
 
 /// Handle minimal d'un processus, testable sans créer de processus réel.
@@ -119,7 +147,9 @@ abstract interface class SwayPort {
   Stream<SwayWindowEvent> get onWindow;
   Future<Map<String, dynamic>> getTree();
   Map<String, dynamic>? findWindowByPids(
-      Map<String, dynamic> tree, Set<int> pids);
+    Map<String, dynamic> tree,
+    Set<int> pids,
+  );
   Future<bool> runCommand(String command);
   Future<void> close();
 }

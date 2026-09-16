@@ -31,7 +31,7 @@ typedef LaunchResult = ProcessLaunch;
 
 class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
   ProcessLauncher({PosixSignals? signals})
-      : _signals = signals ?? PosixSignals.instance;
+    : _signals = signals ?? PosixSignals.instance;
 
   final PosixSignals _signals;
 

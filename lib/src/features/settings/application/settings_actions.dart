@@ -39,17 +39,23 @@ class SettingsActions {
         final index = choices.indexOf(settings.language);
         final language = choices[(index + 1) % choices.length];
         await _save(
-            settings.copyWith(language: language), 'Language: $language');
+          settings.copyWith(language: language),
+          'Language: $language',
+        );
       case SettingsRowAction.cycleAccent:
         final settings = ref.read(settingsProvider);
         final next = nextAccentChoice(settings.accent);
-        await _save(settings.copyWith(accent: next.color),
-            'Accent colour: ${next.label}');
+        await _save(
+          settings.copyWith(accent: next.color),
+          'Accent colour: ${next.label}',
+        );
       case SettingsRowAction.cycleTileRatio:
         final settings = ref.read(settingsProvider);
         final next = nextTileRatioChoice(settings.tileAspectRatio);
-        await _save(settings.copyWith(tileAspectRatio: next.ratio),
-            'Tile shape: ${next.label}');
+        await _save(
+          settings.copyWith(tileAspectRatio: next.ratio),
+          'Tile shape: ${next.label}',
+        );
       case SettingsRowAction.cycleFolderSources:
         await _cycleFolderSources();
       case SettingsRowAction.discoverMoonlightHost:
@@ -106,16 +112,21 @@ class SettingsActions {
   Future<void> learnGuide(Binding learned) =>
       _persistLearned(learned, clearSettingsLearning: false);
 
-  Future<void> _persistLearned(Binding learned,
-      {required bool clearSettingsLearning}) async {
+  Future<void> _persistLearned(
+    Binding learned, {
+    required bool clearSettingsLearning,
+  }) async {
     final settings = ref.read(settingsProvider);
     final fallback = <Binding>[];
     for (final raw in settings.fallbackBindings) {
       try {
         fallback.add(Binding.decode(raw));
       } catch (error) {
-        developer.log('Skipping malformed fallback: "$raw"',
-            name: 'SettingsActions', error: error);
+        developer.log(
+          'Skipping malformed fallback: "$raw"',
+          name: 'SettingsActions',
+          error: error,
+        );
       }
     }
     _input.setBindings([learned, ...fallback]);
@@ -153,26 +164,26 @@ class SettingsActions {
         .toSet();
     final current = choices.indexWhere((choice) => setEquals(choice, known));
     final nextIndex = (current + 1) % choices.length;
-    final unknown = settings.folderSources
-        .where((source) => source != 'local' && source != 'moonlight');
+    final unknown = settings.folderSources.where(
+      (source) => source != 'local' && source != 'moonlight',
+    );
     await _save(
-        settings.copyWith(folderSources: {...unknown, ...choices[nextIndex]}),
-        'Organisation en dossiers : ${[
-          'Aucun',
-          'PC local',
-          'Moonlight',
-          'Les deux'
-        ][nextIndex]}');
+      settings.copyWith(folderSources: {...unknown, ...choices[nextIndex]}),
+      'Organisation en dossiers : ${['Aucun', 'PC local', 'Moonlight', 'Les deux'][nextIndex]}',
+    );
   }
 
   Future<void> _discoverHost() async {
     _toast('Searching for Sunshine…');
     try {
-      final host =
-          await ref.read(moonlightSettingsProvider.notifier).discoverHost();
-      _toast(host == null
-          ? 'No Sunshine host found'
-          : 'Sunshine host found: ${host.name}');
+      final host = await ref
+          .read(moonlightSettingsProvider.notifier)
+          .discoverHost();
+      _toast(
+        host == null
+            ? 'No Sunshine host found'
+            : 'Sunshine host found: ${host.name}',
+      );
     } catch (error) {
       _toast('Moonlight discovery failed: $error');
     }
@@ -200,11 +211,14 @@ class SettingsActions {
 
   Future<void> _cycleHost() async {
     try {
-      final name =
-          await ref.read(moonlightSettingsProvider.notifier).nextHost();
-      _toast(name == null
-          ? 'Add a host to moonlight.toml first'
-          : 'Moonlight host: $name');
+      final name = await ref
+          .read(moonlightSettingsProvider.notifier)
+          .nextHost();
+      _toast(
+        name == null
+            ? 'Add a host to moonlight.toml first'
+            : 'Moonlight host: $name',
+      );
     } catch (error) {
       _toast('Could not save Moonlight host: $error');
     }
@@ -212,8 +226,9 @@ class SettingsActions {
 
   Future<void> _cycleProfile() async {
     try {
-      final label =
-          await ref.read(moonlightSettingsProvider.notifier).nextProfile();
+      final label = await ref
+          .read(moonlightSettingsProvider.notifier)
+          .nextProfile();
       if (label != null) _toast('Stream quality: $label');
     } catch (error) {
       _toast('Could not save Moonlight profile: $error');

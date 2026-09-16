@@ -41,8 +41,11 @@ class ControllerInputSnapshot {
   }
 }
 
-final controllersInputProvider = NotifierProvider<ControllersInputNotifier,
-    Map<String, ControllerInputSnapshot>>(ControllersInputNotifier.new);
+final controllersInputProvider =
+    NotifierProvider<
+      ControllersInputNotifier,
+      Map<String, ControllerInputSnapshot>
+    >(ControllersInputNotifier.new);
 
 class ControllersInputNotifier
     extends Notifier<Map<String, ControllerInputSnapshot>> {
@@ -57,16 +60,14 @@ class ControllersInputNotifier
 
   void _onInput(DeviceInputEvent input) {
     final previous = state[input.eventPath] ?? const ControllerInputSnapshot();
-    state = {
-      ...state,
-      input.eventPath: previous.apply(input),
-    };
+    state = {...state, input.eventPath: previous.apply(input)};
   }
 }
 
 final controllersErrorProvider =
     NotifierProvider<ControllersErrorNotifier, String?>(
-        ControllersErrorNotifier.new);
+      ControllersErrorNotifier.new,
+    );
 
 class ControllersErrorNotifier extends Notifier<String?> {
   StreamSubscription<String>? _subscription;

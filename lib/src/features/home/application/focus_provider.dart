@@ -12,8 +12,9 @@ import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 
 // --- Home-grid focus --------------------------------------------------------
 
-final focusProvider =
-    NotifierProvider<FocusNotifier, FocusState>(FocusNotifier.new);
+final focusProvider = NotifierProvider<FocusNotifier, FocusState>(
+  FocusNotifier.new,
+);
 
 class FocusNotifier extends Notifier<FocusState> {
   @override
@@ -40,8 +41,9 @@ class FocusNotifier extends Notifier<FocusState> {
       var valid = true;
       nodes = newSections[newSectionIndex].entries;
       for (final id in actualPath) {
-        final folders =
-            nodes.whereType<CatalogFolder>().where((f) => f.id == id);
+        final folders = nodes.whereType<CatalogFolder>().where(
+          (f) => f.id == id,
+        );
         if (folders.isEmpty) {
           valid = false;
           break;
@@ -55,13 +57,14 @@ class FocusNotifier extends Notifier<FocusState> {
     final newTileIndex = nodes.isEmpty
         ? 0
         : byId >= 0
-            ? byId
-            : oldIndex.clamp(0, nodes.length - 1);
+        ? byId
+        : oldIndex.clamp(0, nodes.length - 1);
     state = state.copyWith(
-        sections: newSections,
-        sectionIndex: newSectionIndex,
-        tileIndex: newTileIndex,
-        folderPath: actualPath);
+      sections: newSections,
+      sectionIndex: newSectionIndex,
+      tileIndex: newTileIndex,
+      folderPath: actualPath,
+    );
   }
 
   /// Renvoie true si le curseur a effectivement bougé, false si butée atteinte (utile pour les SFX).
@@ -101,9 +104,10 @@ class FocusNotifier extends Notifier<FocusState> {
     final wanted = remembered[key];
     final index = folder.children.indexWhere((node) => node.id == wanted);
     state = state.copyWith(
-        folderPath: path,
-        tileIndex: index < 0 ? 0 : index,
-        region: FocusRegion.tiles);
+      folderPath: path,
+      tileIndex: index < 0 ? 0 : index,
+      region: FocusRegion.tiles,
+    );
     return true;
   }
 
@@ -123,10 +127,11 @@ class FocusNotifier extends Notifier<FocusState> {
     }
     final index = nodes.indexWhere((node) => node.id == folderId);
     state = state.copyWith(
-        folderPath: path,
-        tileIndex: index < 0 ? 0 : index,
-        rememberedSelectionByPath: remembered,
-        region: FocusRegion.tiles);
+      folderPath: path,
+      tileIndex: index < 0 ? 0 : index,
+      rememberedSelectionByPath: remembered,
+      region: FocusRegion.tiles,
+    );
     return true;
   }
 

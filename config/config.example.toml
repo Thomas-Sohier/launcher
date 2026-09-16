@@ -57,7 +57,7 @@ exec        = "moonlight"
 args        = []
 fullscreen  = true
 profile     = "realtime"     # network stream — never SIGSTOP
-guide_action = "background"  # background | disconnect | close
+guide_action = "open_menu"  # open_menu | background | disconnect | close
 
 [[menu]]
 name = "System"

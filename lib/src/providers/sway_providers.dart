@@ -11,11 +11,13 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
 /// Résultat scellé de la tentative de connexion Sway (Dart 3 Sealed Class).
@@ -24,14 +26,14 @@ sealed class SwayBoot {
   const SwayBoot();
 
   AppController? get controller => switch (this) {
-        SwayBootSuccess(:final controller) => controller,
-        SwayBootFailure() => null,
-      };
+    SwayBootSuccess(:final controller) => controller,
+    SwayBootFailure() => null,
+  };
 
   String? get warning => switch (this) {
-        SwayBootSuccess() => null,
-        SwayBootFailure(:final warning) => warning,
-      };
+    SwayBootSuccess() => null,
+    SwayBootFailure(:final warning) => warning,
+  };
 }
 
 class SwayBootSuccess extends SwayBoot {
@@ -80,6 +82,8 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
     controller = AppController(
       sway: port,
       options: _lifecycleOptions(ref.read(settingsProvider)),
+      inputIsolation: ref.read(inputServiceProvider),
+      guideWindow: ref.read(guideWindowPortProvider),
     );
 
     // 3. Répercussion dynamique des seuls réglages du cycle de vie.
@@ -119,18 +123,16 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
 });
 
 LifecycleOptions _lifecycleOptions(Settings settings) => LifecycleOptions(
-      launcherWorkspace: settings.launcherWorkspace,
-      appWorkspace: settings.appWorkspace,
-      launcherAppId: settings.launcherAppId,
-      launchTimeout: settings.launchTimeout,
-      closeTimeout: settings.closeTimeout,
-    );
+  launcherWorkspace: settings.launcherWorkspace,
+  appWorkspace: settings.appWorkspace,
+  launcherAppId: settings.launcherAppId,
+  launchTimeout: settings.launchTimeout,
+  closeTimeout: settings.closeTimeout,
+);
 
 /// Fournit le contrôleur actif (ou null si Sway est absent).
 final appControllerProvider = Provider<AppController?>((ref) {
-  return ref.watch(
-    swayBootProvider.select((async) => async.value?.controller),
-  );
+  return ref.watch(swayBootProvider.select((async) => async.value?.controller));
 });
 
 /// Snapshot réactif : l'instance mutable reste confinée au contrôleur.
@@ -150,7 +152,5 @@ final lifecycleSnapshotProvider = StreamProvider<LifecycleSnapshot?>((ref) {
 
 /// Avertissement unique généré lors d'un échec de connexion à Sway.
 final swayWarningProvider = Provider<String?>((ref) {
-  return ref.watch(
-    swayBootProvider.select((async) => async.value?.warning),
-  );
+  return ref.watch(swayBootProvider.select((async) => async.value?.warning));
 });

@@ -35,12 +35,14 @@ enum LifecycleState {
       this == LifecycleState.stopping;
 
   /// Vrai si l'application est dans un état final (terminée ou plantée au démarrage).
-  bool get isTerminal => this == LifecycleState.stopped || this == LifecycleState.failed;
+  bool get isTerminal =>
+      this == LifecycleState.stopped || this == LifecycleState.failed;
 
   bool get isRunning => this == LifecycleState.running;
   bool get isPaused => this == LifecycleState.paused;
 
-  Set<LifecycleState> get allowedTransitions => kAllowedTransitions[this] ?? const <LifecycleState>{};
+  Set<LifecycleState> get allowedTransitions =>
+      kAllowedTransitions[this] ?? const <LifecycleState>{};
 
   /// Vérifie si une transition vers [to] est valide sans lever d'exception.
   bool canTransitionTo(LifecycleState to) {
@@ -60,9 +62,7 @@ enum LifecycleState {
 
 /// Matrice des transitions légales de la FSM (§6.2).
 const Map<LifecycleState, Set<LifecycleState>> kAllowedTransitions = {
-  LifecycleState.stopped: {
-    LifecycleState.starting,
-  },
+  LifecycleState.stopped: {LifecycleState.starting},
   LifecycleState.starting: {
     LifecycleState.running,
     LifecycleState.stopping,
@@ -74,36 +74,25 @@ const Map<LifecycleState, Set<LifecycleState>> kAllowedTransitions = {
     LifecycleState.stopped,
     LifecycleState.failed,
   },
-  LifecycleState.pausing: {
-    LifecycleState.paused,
-    LifecycleState.failed,
-  },
+  LifecycleState.pausing: {LifecycleState.paused, LifecycleState.failed},
   LifecycleState.paused: {
     LifecycleState.resuming,
     LifecycleState.stopping,
     LifecycleState.stopped,
     LifecycleState.failed,
   },
-  LifecycleState.resuming: {
-    LifecycleState.running,
-    LifecycleState.failed,
-  },
-  LifecycleState.stopping: {
-    LifecycleState.stopped,
-    LifecycleState.failed,
-  },
-  LifecycleState.failed: {
-    LifecycleState.stopped,
-  },
+  LifecycleState.resuming: {LifecycleState.running, LifecycleState.failed},
+  LifecycleState.stopping: {LifecycleState.stopped, LifecycleState.failed},
+  LifecycleState.failed: {LifecycleState.stopped},
 };
 
 /// Exception spécialisée signalant une violation des règles de la FSM.
 class FsmError extends StateError {
   FsmError(this.from, this.to)
-      : super(
-          'Illegal lifecycle transition: ${from.name} → ${to.name} '
-          '(allowed from ${from.name}: [${from.allowedTransitions.map((s) => s.name).join(', ')}])',
-        );
+    : super(
+        'Illegal lifecycle transition: ${from.name} → ${to.name} '
+        '(allowed from ${from.name}: [${from.allowedTransitions.map((s) => s.name).join(', ')}])',
+      );
 
   final LifecycleState from;
   final LifecycleState to;

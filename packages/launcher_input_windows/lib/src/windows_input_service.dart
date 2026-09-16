@@ -97,6 +97,7 @@ class WindowsInputService implements InputService {
   final _keyEvents = StreamController<NavEvent>.broadcast();
   final _activityEvents = StreamController<void>.broadcast();
   final _errorEvents = StreamController<String>.broadcast();
+  final _isolationEvents = StreamController<InputIsolationStatus>.broadcast();
 
   final List<_XInputState?> _states = List<_XInputState?>.filled(4, null);
   final List<int> _axisX = List<int>.filled(4, 0);
@@ -112,6 +113,7 @@ class WindowsInputService implements InputService {
   DateTime? _lastActivity;
   String? _lastError;
   Future<void>? _disposal;
+  InputIsolationState _isolationState = InputIsolationState.released;
   bool _started = false;
   bool _disposed = false;
 
@@ -138,6 +140,68 @@ class WindowsInputService implements InputService {
 
   @override
   Stream<String> get onError => _errorEvents.stream;
+
+  @override
+  InputIsolationCapabilities get isolationCapabilities =>
+      const InputIsolationCapabilities.none(
+          limitation: 'XInput has no exclusive hand-off backend.');
+
+  @override
+  InputIsolationState get isolationState => _isolationState;
+
+  @override
+  Stream<InputIsolationStatus> get onIsolation => _isolationEvents.stream;
+
+  @override
+  Future<InputIsolationResult> acquireIsolation({
+    InputIsolationRequirements requirements =
+        const InputIsolationRequirements(),
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    if (!_started || _disposed) {
+      return const InputIsolationResult(
+        code: InputIsolationResultCode.notStarted,
+        state: InputIsolationState.failed,
+        generation: 0,
+        message: 'Windows input service is not active.',
+      );
+    }
+    const message = 'XInput cannot isolate a remote client input path.';
+    _isolationState = InputIsolationState.failed;
+    _isolationEvents.add(const InputIsolationStatus(
+      state: InputIsolationState.failed,
+      generation: 0,
+      message: message,
+    ));
+    return const InputIsolationResult(
+      code: InputIsolationResultCode.unsupported,
+      state: InputIsolationState.failed,
+      generation: 0,
+      message: message,
+    );
+  }
+
+  @override
+  Future<InputIsolationResult> releaseIsolation({
+    Duration timeout = const Duration(seconds: 2),
+    int? generation,
+  }) async {
+    if (!_started || _disposed) {
+      return const InputIsolationResult(
+        code: InputIsolationResultCode.notStarted,
+        state: InputIsolationState.failed,
+        generation: 0,
+        message: 'Windows input service is not active.',
+      );
+    }
+    _isolationState = InputIsolationState.released;
+    return const InputIsolationResult(
+      code: InputIsolationResultCode.released,
+      state: InputIsolationState.released,
+      generation: 0,
+      message: 'No exclusive isolation was active.',
+    );
+  }
 
   @override
   Future<void> start(List<Binding> bindings) async {
@@ -376,6 +440,7 @@ class WindowsInputService implements InputService {
       _keyEvents.close(),
       _activityEvents.close(),
       _errorEvents.close(),
+      _isolationEvents.close(),
     ]);
   }
 }

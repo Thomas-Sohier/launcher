@@ -1,11 +1,12 @@
 import 'binding.dart';
 import 'device_input_event.dart';
 import 'input_device_info.dart';
+import 'input_isolation.dart';
 import 'navigation.dart';
 
 /// Input boundary consumed by the application. No Flutter, Riverpod or FFI.
 /// Services are single-use: start once and dispose when their owner is released.
-abstract interface class InputService {
+abstract interface class InputService extends InputIsolationService {
   List<InputDeviceInfo> get currentDevices;
   Stream<Binding> get onGuide;
   Stream<Binding> get onLearned;

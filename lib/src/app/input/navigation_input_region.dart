@@ -34,35 +34,38 @@ class NavigationInputRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Focus(
-        autofocus: true,
-        onKeyEvent: (_, event) {
-          final keyboard = HardwareKeyboard.instance;
-          if (keyboard.isControlPressed ||
-              keyboard.isAltPressed ||
-              keyboard.isMetaPressed) {
-            return KeyEventResult.ignored;
-          }
+    autofocus: true,
+    onKeyEvent: (_, event) {
+      final keyboard = HardwareKeyboard.instance;
+      if (keyboard.isControlPressed ||
+          keyboard.isAltPressed ||
+          keyboard.isMetaPressed) {
+        return KeyEventResult.ignored;
+      }
 
-          // Laisser les champs texte gérer leurs propres touches d'édition.
-          final focusedContext = FocusManager.instance.primaryFocus?.context;
-          if (focusedContext != null &&
-              (focusedContext.widget is EditableText ||
-                  focusedContext
-                          .findAncestorWidgetOfExactType<EditableText>() !=
-                      null)) {
-            return KeyEventResult.ignored;
-          }
+      // Laisser les champs texte gérer leurs propres touches d'édition.
+      final focusedContext = FocusManager.instance.primaryFocus?.context;
+      if (focusedContext != null &&
+          (focusedContext.widget is EditableText ||
+              focusedContext.findAncestorWidgetOfExactType<EditableText>() !=
+                  null)) {
+        return KeyEventResult.ignored;
+      }
 
-          final key = _bindings[event.logicalKey];
-          if (key == null) return KeyEventResult.ignored;
-          if (event is KeyDownEvent ||
-              (event is KeyRepeatEvent &&
-                  const {NavKey.up, NavKey.down, NavKey.left, NavKey.right}
-                      .contains(key))) {
-            onNavigate(key);
-          }
-          return KeyEventResult.handled;
-        },
-        child: child,
-      );
+      final key = _bindings[event.logicalKey];
+      if (key == null) return KeyEventResult.ignored;
+      if (event is KeyDownEvent ||
+          (event is KeyRepeatEvent &&
+              const {
+                NavKey.up,
+                NavKey.down,
+                NavKey.left,
+                NavKey.right,
+              }.contains(key))) {
+        onNavigate(key);
+      }
+      return KeyEventResult.handled;
+    },
+    child: child,
+  );
 }

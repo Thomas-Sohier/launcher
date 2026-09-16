@@ -77,9 +77,7 @@ class HomeScreen extends StatelessWidget {
                       if (section != null) _sectionLabel(section!, metrics),
                       if (selectedFolder != null)
                         _selectedFolderHeading(selectedFolder!, metrics),
-                      Expanded(
-                        child: tileRowBuilder(metrics),
-                      ),
+                      Expanded(child: tileRowBuilder(metrics)),
                       indicatorBuilder(metrics),
                       dockBuilder(metrics),
                     ],
@@ -122,23 +120,32 @@ class HomeScreen extends StatelessWidget {
             ),
             child: Padding(
               padding: EdgeInsets.all(m.statusFontSize * .42),
-              child: Icon(Icons.folder,
-                  color: theme.accent, size: m.titleFontSize * 1.35),
+              child: Icon(
+                Icons.folder,
+                color: theme.accent,
+                size: m.titleFontSize * 1.35,
+              ),
             ),
           ),
           SizedBox(width: m.statusFontSize * .7),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(folder.title,
-                  style: TextStyle(
-                    color: theme.onSurface,
-                    fontSize: m.titleFontSize * 1.2,
-                    fontWeight: FontWeight.w800,
-                  )),
-              Text(strings.applicationCount(folder.children.length),
-                  style: TextStyle(
-                      color: theme.muted, fontSize: m.subtitleFontSize)),
+              Text(
+                folder.title,
+                style: TextStyle(
+                  color: theme.onSurface,
+                  fontSize: m.titleFontSize * 1.2,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                strings.applicationCount(folder.children.length),
+                style: TextStyle(
+                  color: theme.muted,
+                  fontSize: m.subtitleFontSize,
+                ),
+              ),
             ],
           ),
         ],
@@ -151,8 +158,11 @@ class HomeScreen extends StatelessWidget {
     if (bg != null && bg.isNotEmpty) {
       final path = resolveAssetPath(assetsRoot, bg);
       final f = File(path);
-      return Image.file(f,
-          fit: BoxFit.cover, errorBuilder: (_, __, ___) => _gradient());
+      return Image.file(
+        f,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _gradient(),
+      );
     }
     return _gradient();
   }

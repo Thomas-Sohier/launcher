@@ -11,8 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // --- Transient toast --------------------------------------------------------
 
-final toastProvider =
-    NotifierProvider<ToastNotifier, String?>(ToastNotifier.new);
+final toastProvider = NotifierProvider<ToastNotifier, String?>(
+  ToastNotifier.new,
+);
 
 class ToastNotifier extends Notifier<String?> {
   Timer? _timer;

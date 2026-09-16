@@ -17,29 +17,29 @@ class ControllerButtonGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: theme.settings.hintButtonSize * unit,
-        height: theme.settings.hintButtonSize * unit,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: theme.onSurface,
-            width: theme.settings.hintButtonBorderWidth * unit,
-          ),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: theme
-              .scaledTextStyle(
-                theme.material.textTheme.bodyMedium,
-                unit,
-                theme.onSurface,
-                weight: FontWeight.w700,
-              )
-              .copyWith(height: 1),
-        ),
-      );
+    width: theme.settings.hintButtonSize * unit,
+    height: theme.settings.hintButtonSize * unit,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(
+        color: theme.onSurface,
+        width: theme.settings.hintButtonBorderWidth * unit,
+      ),
+    ),
+    child: Text(
+      label,
+      textAlign: TextAlign.center,
+      style: theme
+          .scaledTextStyle(
+            theme.material.textTheme.bodyMedium,
+            unit,
+            theme.onSurface,
+            weight: FontWeight.w700,
+          )
+          .copyWith(height: 1),
+    ),
+  );
 }
 
 /// A label pairing a controller glyph with its translated action.
@@ -59,20 +59,20 @@ class ControllerHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ControllerButtonGlyph(label: button, theme: theme, unit: unit),
-          SizedBox(width: theme.settings.hintGap * unit),
-          Text(
-            label,
-            style: theme.scaledTextStyle(
-              theme.material.textTheme.bodyMedium,
-              unit,
-              theme.onSurface,
-            ),
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ControllerButtonGlyph(label: button, theme: theme, unit: unit),
+      SizedBox(width: theme.settings.hintGap * unit),
+      Text(
+        label,
+        style: theme.scaledTextStyle(
+          theme.material.textTheme.bodyMedium,
+          unit,
+          theme.onSurface,
+        ),
+      ),
+    ],
+  );
 }
 
 /// Shared footer shell. Settings and Controllers use the same dimensions,
@@ -91,17 +91,14 @@ class ControllerHintBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: theme.settings.footerHeight * unit,
-        padding: EdgeInsets.symmetric(
-          horizontal: theme.settings.footerHorizontalPadding * unit,
-        ),
-        decoration: BoxDecoration(
-          color: theme.settings.footer,
-          border: Border(top: BorderSide(color: theme.settings.divider)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: children,
-        ),
-      );
+    height: theme.settings.footerHeight * unit,
+    padding: EdgeInsets.symmetric(
+      horizontal: theme.settings.footerHorizontalPadding * unit,
+    ),
+    decoration: BoxDecoration(
+      color: theme.settings.footer,
+      border: Border(top: BorderSide(color: theme.settings.divider)),
+    ),
+    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: children),
+  );
 }

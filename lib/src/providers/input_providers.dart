@@ -117,8 +117,9 @@ final connectedGamepadsProvider = Provider<List<InputDeviceInfo>>((ref) {
 /// Nombre de manettes connectées (conduit l'écran Settings et la barre d'état).
 /// Ne notifie l'UI QUE si l'entier change réellement (zéro rebuild inutile).
 final gamepadCountProvider = Provider<int>((ref) {
-  return ref
-      .watch(connectedGamepadsProvider.select((gamepads) => gamepads.length));
+  return ref.watch(
+    connectedGamepadsProvider.select((gamepads) => gamepads.length),
+  );
 });
 
 /// Indicateur booléen haute performance pour l'UI (ex: warning "Aucune manette").

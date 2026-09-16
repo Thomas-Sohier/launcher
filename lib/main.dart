@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
+import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -21,7 +22,12 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Startup errors are rendered by LauncherApp; automatic retries would hide
   // a timeout and keep the old asynchronous work alive indefinitely.
-  runApp(ProviderScope(retry: (_, __) => null, child: const LauncherApp()));
+  runWidget(
+    ProviderScope(
+      retry: (_, __) => null,
+      child: const LauncherViewsRoot(child: LauncherApp()),
+    ),
+  );
 }
 
 /// Écran d'aiguillage principal selon le bootstrap asynchrone (Sway, config, input).
@@ -30,7 +36,9 @@ class LauncherApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(bootstrapProvider).when(
+    return ref
+        .watch(bootstrapProvider)
+        .when(
           loading: () =>
               const _DiagnosticApp(message: 'Starting…', spinner: true),
           error: (err, _) => _DiagnosticApp(message: 'Startup failed:\n$err'),
@@ -73,22 +81,21 @@ class _ShellHost extends ConsumerWidget {
     ref.watch(shellControllerProvider.notifier);
 
     return NavigationInputRegion(
-        onNavigate: ref.read(shellControllerProvider.notifier).navigate,
-        child: Stack(
-          children: [
-            if (child != null) child!,
-            // RepaintBoundary limite les invalidations de peinture du toast ; il ne
-            // constitue pas une garantie de build ou de cache raster.
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 28,
-              child: RepaintBoundary(
-                child: _GlobalToastLayer(),
-              ),
-            ),
-          ],
-        ));
+      onNavigate: ref.read(shellControllerProvider.notifier).navigate,
+      child: Stack(
+        children: [
+          if (child != null) child!,
+          // RepaintBoundary limite les invalidations de peinture du toast ; il ne
+          // constitue pas une garantie de build ou de cache raster.
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 28,
+            child: RepaintBoundary(child: _GlobalToastLayer()),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -108,32 +115,29 @@ class _GlobalToastLayer extends ConsumerWidget {
         return FadeTransition(
           opacity: animation,
           child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.25),
-              end: Offset.zero,
-            ).animate(
-                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+            position:
+                Tween<Offset>(
+                  begin: const Offset(0, 0.25),
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  ),
+                ),
             child: child,
           ),
         );
       },
       child: message == null
           ? const SizedBox.shrink()
-          : _ToastPill(
-              key: ValueKey(message),
-              message: message,
-              theme: theme,
-            ),
+          : _ToastPill(key: ValueKey(message), message: message, theme: theme),
     );
   }
 }
 
 class _ToastPill extends StatelessWidget {
-  const _ToastPill({
-    super.key,
-    required this.message,
-    required this.theme,
-  });
+  const _ToastPill({super.key, required this.message, required this.theme});
 
   final String message;
   final LauncherTheme theme;

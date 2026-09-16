@@ -75,6 +75,38 @@ void main() {
     await service.dispose();
   });
 
+  test('manual backend fails isolation instead of pretending to grab devices',
+      () async {
+    final service = ManualInputService();
+    final statuses = service.onIsolation.toList();
+    await service.start([]);
+
+    expect(service.isolationCapabilities.evdevGrab, isFalse);
+    final result = await service.acquireIsolation();
+    expect(result.code, InputIsolationResultCode.unsupported);
+    expect(result.acquired, isFalse);
+    await service.dispose();
+    expect((await statuses).single.state, InputIsolationState.failed);
+  });
+
+  test('capabilities reject guarantees that the backend cannot provide', () {
+    const capabilities = InputIsolationCapabilities(
+      evdevGrab: true,
+      neutralState: true,
+      hotplugReacquisition: true,
+      continuousHotplugCoverage: false,
+    );
+    expect(
+      capabilities.satisfies(const InputIsolationRequirements()),
+      isTrue,
+    );
+    expect(
+      capabilities.satisfies(
+          const InputIsolationRequirements(requireHotplugCoverage: true)),
+      isFalse,
+    );
+  });
+
   test('service is single-use and disposal is idempotent', () async {
     final service = ManualInputService();
     expect(() => service.sendKey(NavKey.a), throwsStateError);

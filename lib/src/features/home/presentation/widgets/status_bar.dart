@@ -102,9 +102,7 @@ class _UserBadge extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: theme.tilePlaceholder,
-              border: Border.all(
-                color: theme.muted.withValues(alpha: 0.4),
-              ),
+              border: Border.all(color: theme.muted.withValues(alpha: 0.4)),
             ),
             child: Icon(
               Icons.person,
@@ -142,8 +140,9 @@ class _NetworkIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final IconData icon =
-        online ? (wired ? Icons.lan : Icons.wifi) : Icons.signal_wifi_off;
+    final IconData icon = online
+        ? (wired ? Icons.lan : Icons.wifi)
+        : Icons.signal_wifi_off;
 
     return Icon(
       icon,
@@ -156,10 +155,7 @@ class _NetworkIcon extends StatelessWidget {
 /// Horloge auto-synchronisée à la seconde exacte de changement de minute.
 /// Seul ce widget reconstruit son Text, le reste de la StatusBar reste statique.
 class _SelfUpdatingClock extends StatefulWidget {
-  const _SelfUpdatingClock({
-    required this.fontSize,
-    required this.color,
-  });
+  const _SelfUpdatingClock({required this.fontSize, required this.color});
 
   final double fontSize;
   final Color color;

@@ -1,0 +1,97 @@
+// Platform view composition for the optional in-game Guide window.
+//
+// The Linux runner owns the GTK/layer-shell toplevel. Flutter owns the
+// content and keeps it in the same engine/provider scope as the main view.
+
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/app/guide_window.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+
+// Keep the view service API available to existing consumers of this file.
+export 'guide_window.dart';
+
+/// Root of the shared engine's view tree. The initial state is deliberately a
+/// regular single view, which is also what headless tests and non-Linux builds
+/// use. The second [View] is attached only after the native side reports its id.
+class LauncherViewsRoot extends ConsumerWidget {
+  const LauncherViewsRoot({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<OverlayChoice?>(overlayProvider, (_, choice) {
+      final views = ref.read(launcherViewsProvider.notifier);
+      unawaited(choice == null ? views.hideGuide() : views.showGuide());
+    });
+
+    final mainView = ui.PlatformDispatcher.instance.implicitView;
+    if (mainView == null) return child;
+
+    final viewState = ref.watch(launcherViewsProvider);
+    final guideView = _viewById(viewState.guideViewId);
+    final main = View(view: mainView, child: child);
+    if (guideView == null) return main;
+
+    return ViewCollection(
+      views: [
+        main,
+        View(
+          key: const ValueKey('guide-flutter-view'),
+          view: guideView,
+          child: const GuideWindowContent(),
+        ),
+      ],
+    );
+  }
+
+  ui.FlutterView? _viewById(int? id) {
+    if (id == null) return null;
+    for (final view in ui.PlatformDispatcher.instance.views) {
+      if (view.viewId == id) return view;
+    }
+    return null;
+  }
+}
+
+/// Content mounted in the secondary view. It intentionally bypasses the
+/// fallback check used by the main view's copy of the menu.
+class GuideWindowContent extends ConsumerWidget {
+  const GuideWindowContent({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Theme(
+      data: ref.watch(themeProvider).material,
+      child: const Directionality(
+        textDirection: TextDirection.ltr,
+        child: SizedBox.expand(child: _NativeOverlaySurface()),
+      ),
+    );
+  }
+}
+
+class _NativeOverlaySurface extends ConsumerWidget {
+  const _NativeOverlaySurface();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(overlayProvider) == null) return const SizedBox.shrink();
+    final snapshot = ref.watch(lifecycleSnapshotProvider).value;
+    final active = ref.read(appControllerProvider)?.active;
+    final title = snapshot?.title ?? active?.entry.title ?? '';
+    final sessionKind = active?.entry.launchSpec.profile == AppProfile.realtime
+        ? OverlaySessionKind.moonlightActive
+        : OverlaySessionKind.localPaused;
+    return OverlayMenu(appTitle: title, sessionKind: sessionKind);
+  }
+}

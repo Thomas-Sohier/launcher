@@ -11,6 +11,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_linux_ffi/evdev.dart';
 
 import 'input_isolate.dart';
 
@@ -35,6 +36,12 @@ class LinuxInputService implements InputService {
   final _nav = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
   final _errors = StreamController<String>.broadcast();
+  final _isolation = StreamController<InputIsolationStatus>.broadcast();
+  InputIsolationState _isolationState = InputIsolationState.released;
+  int _isolationGeneration = 0;
+  int _nextIsolationRequest = 0;
+  int? _isolationPendingRequest;
+  Completer<InputIsolationResult>? _isolationPending;
 
   // Cache mémoire synchrone des périphériques actuels
   List<InputDeviceInfo> _currentDevices = const [];
@@ -70,6 +77,165 @@ class LinuxInputService implements InputService {
   @override
   Stream<String> get onError => _errors.stream;
 
+  @override
+  InputIsolationCapabilities get isolationCapabilities {
+    if (!Platform.isLinux || !EvdevDevice.supportsExclusiveGrab) {
+      return const InputIsolationCapabilities.none(
+          limitation:
+              'The libc ioctl backend required by EVIOCGRAB is unavailable.');
+    }
+    return const InputIsolationCapabilities(
+      evdevGrab: true,
+      neutralState: true,
+      hotplugReacquisition: true,
+      continuousHotplugCoverage: false,
+      limitation:
+          'Only discovered /dev/input/event* nodes are covered. SDL, hidraw, '
+          'network or compositor paths are not controlled; hotplug coverage '
+          'is best effort between scans.',
+    );
+  }
+
+  @override
+  InputIsolationState get isolationState => _isolationState;
+
+  @override
+  Stream<InputIsolationStatus> get onIsolation => _isolation.stream;
+
+  InputIsolationResult _notStartedResult() => const InputIsolationResult(
+        code: InputIsolationResultCode.notStarted,
+        state: InputIsolationState.failed,
+        generation: 0,
+        message: 'Linux input service is not active.',
+      );
+
+  @override
+  Future<InputIsolationResult> acquireIsolation({
+    InputIsolationRequirements requirements =
+        const InputIsolationRequirements(),
+    Duration timeout = const Duration(seconds: 2),
+  }) {
+    if (_isDisposed || !_started.isCompleted) {
+      return Future.value(_notStartedResult());
+    }
+    if (!isolationCapabilities.satisfies(requirements)) {
+      _isolationState = InputIsolationState.failed;
+      final result = InputIsolationResult.unsupported(
+          message: isolationCapabilities.limitation);
+      _isolation.add(InputIsolationStatus(
+        state: _isolationState,
+        generation: _isolationGeneration,
+        message: result.message,
+        devices: _currentDevices,
+      ));
+      return Future.value(result);
+    }
+    if (_isolationPending != null) {
+      return Future.value(const InputIsolationResult(
+        code: InputIsolationResultCode.busy,
+        state: InputIsolationState.acquiring,
+        generation: 0,
+        message: 'Another isolation operation is pending.',
+      ));
+    }
+    final completer = Completer<InputIsolationResult>();
+    final request = ++_nextIsolationRequest;
+    _isolationPending = completer;
+    _isolationPendingRequest = request;
+    _cmd?.send({
+      'tag': InputCmd.acquireIsolation,
+      'request': request,
+      'timeoutMs': timeout.inMilliseconds,
+      'requireGrab': requirements.requireEvdevGrab,
+      'requireNeutral': requirements.requireNeutralState,
+      'requireHotplug': requirements.requireHotplugCoverage,
+    });
+    return _awaitIsolationResult(
+      completer.future,
+      request,
+      timeout,
+      cancelAcquireOnTimeout: true,
+    );
+  }
+
+  Future<InputIsolationResult> _awaitIsolationResult(
+    Future<InputIsolationResult> future,
+    int request,
+    Duration timeout, {
+    required bool cancelAcquireOnTimeout,
+  }) async {
+    try {
+      return await future.timeout(timeout + const Duration(milliseconds: 100));
+    } on TimeoutException {
+      if (_isolationPendingRequest == request) {
+        if (cancelAcquireOnTimeout) {
+          // The worker may have passed its neutral-state wait while the
+          // response was queued. Cancel the request there as well, otherwise
+          // it could acquire EVIOCGRAB after this future has failed and leak
+          // the grab without an owner.
+          try {
+            _cmd?.send({
+              'tag': InputCmd.cancelIsolation,
+              'request': request,
+            });
+          } catch (_) {}
+        }
+        _isolationPending = null;
+        _isolationPendingRequest = null;
+        _markIsolationFailed(
+            'Isolation request timed out in the input service.');
+      }
+      return InputIsolationResult(
+        code: InputIsolationResultCode.timeout,
+        state: _isolationState,
+        generation: _isolationGeneration,
+        message: 'Isolation request timed out.',
+      );
+    }
+  }
+
+  @override
+  Future<InputIsolationResult> releaseIsolation({
+    Duration timeout = const Duration(seconds: 2),
+    int? generation,
+  }) {
+    if (_isDisposed || !_started.isCompleted) {
+      return Future.value(_notStartedResult());
+    }
+    if (_isolationState == InputIsolationState.released) {
+      return Future.value(InputIsolationResult(
+        code: InputIsolationResultCode.released,
+        state: _isolationState,
+        generation: _isolationGeneration,
+        message: 'Isolation was not active.',
+      ));
+    }
+    if (_isolationPending != null) {
+      return Future.value(const InputIsolationResult(
+        code: InputIsolationResultCode.busy,
+        state: InputIsolationState.releasing,
+        generation: 0,
+        message: 'Another isolation operation is pending.',
+      ));
+    }
+    final completer = Completer<InputIsolationResult>();
+    final request = ++_nextIsolationRequest;
+    _isolationPending = completer;
+    _isolationPendingRequest = request;
+    _cmd?.send({
+      'tag': InputCmd.releaseIsolation,
+      'request': request,
+      'timeoutMs': timeout.inMilliseconds,
+      'generation': generation,
+    });
+    return _awaitIsolationResult(
+      completer.future,
+      request,
+      timeout,
+      cancelAcquireOnTimeout: false,
+    );
+  }
+
   final Completer<void> _started = Completer<void>();
 
   /// Démarre l'isolate d'entrée et configure la communication bidirectionnelle.
@@ -95,6 +261,7 @@ class LinuxInputService implements InputService {
           Exception('Input Isolate failed to start: $errorData'),
         );
       } else {
+        _markIsolationFailed('Input isolate crashed: $errorData');
         _dispatchError('Input isolate crashed: $errorData');
       }
     });
@@ -106,6 +273,7 @@ class LinuxInputService implements InputService {
         _started.completeError(
             StateError('Input isolate exited before readiness.'));
       } else if (!_isDisposed) {
+        _markIsolationFailed('Input isolate exited unexpectedly.');
         _dispatchError('Input isolate exited unexpectedly.');
       }
     });
@@ -222,7 +390,68 @@ class LinuxInputService implements InputService {
       case InputMsg.error:
         _dispatchError(raw['message'] as String);
         break;
+
+      case InputMsg.isolationStatus:
+        final statusRequest = raw['request'] as int?;
+        if (statusRequest != null &&
+            statusRequest != _isolationPendingRequest) {
+          break;
+        }
+        final state = InputIsolationState.values.byName(raw['state'] as String);
+        _isolationState = state;
+        _isolationGeneration =
+            raw['generation'] as int? ?? _isolationGeneration;
+        _isolation.add(InputIsolationStatus(
+          state: state,
+          generation: _isolationGeneration,
+          message: raw['message'] as String?,
+          devices: _currentDevices,
+        ));
+        break;
+
+      case InputMsg.isolationResult:
+        final request = raw['request'] as int?;
+        if (request == null || request != _isolationPendingRequest) {
+          // A response can arrive after the caller timed out. It belongs to
+          // the old generation and must not complete a later operation.
+          break;
+        }
+        final code =
+            InputIsolationResultCode.values.byName(raw['code'] as String);
+        final state = InputIsolationState.values.byName(raw['state'] as String);
+        _isolationState = state;
+        _isolationGeneration =
+            raw['generation'] as int? ?? _isolationGeneration;
+        final pending = _isolationPending;
+        _isolationPending = null;
+        _isolationPendingRequest = null;
+        pending?.complete(InputIsolationResult(
+          code: code,
+          state: state,
+          generation: _isolationGeneration,
+          message: raw['message'] as String?,
+        ));
+        break;
     }
+  }
+
+  void _markIsolationFailed(String message) {
+    _isolationState = InputIsolationState.failed;
+    _isolation.add(InputIsolationStatus(
+      state: _isolationState,
+      generation: _isolationGeneration,
+      message: message,
+      devices: _currentDevices,
+    ));
+    final pending = _isolationPending;
+    _isolationPending = null;
+    _isolationPendingRequest = null;
+    pending?.complete(InputIsolationResult(
+      code: InputIsolationResultCode.failed,
+      state: _isolationState,
+      generation: _isolationGeneration,
+      message: message,
+    ));
   }
 
   void _dispatchError(String msg) {
@@ -259,6 +488,15 @@ class LinuxInputService implements InputService {
       _started
           .completeError(StateError('Input service disposed during start.'));
     }
+    final pending = _isolationPending;
+    _isolationPending = null;
+    _isolationPendingRequest = null;
+    pending?.complete(const InputIsolationResult(
+      code: InputIsolationResultCode.failed,
+      state: InputIsolationState.failed,
+      generation: 0,
+      message: 'Input service was disposed.',
+    ));
 
     try {
       _cmd?.send({'tag': InputCmd.shutdown});
@@ -283,6 +521,7 @@ class LinuxInputService implements InputService {
       _nav.close(),
       _activity.close(),
       _errors.close(),
+      _isolation.close(),
     ]);
   }
 }

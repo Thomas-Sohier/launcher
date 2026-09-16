@@ -18,8 +18,9 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 void main() {
-  testWidgets('keyboard navigates home, settings, learning and overlay',
-      (tester) async {
+  testWidgets('keyboard navigates home, settings, learning and overlay', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -27,30 +28,42 @@ void main() {
     await input.start([]);
     input.setDevices(const [
       InputDeviceInfo(
-          eventPath: 'manual:pad', name: 'Test Controller', isGamepad: true),
+        eventPath: 'manual:pad',
+        name: 'Test Controller',
+        isGamepad: true,
+      ),
     ]);
-    final container = ProviderContainer(overrides: [
-      bootstrapProvider.overrideWith((ref) async {}),
-      inputServiceProvider.overrideWithValue(input),
-      appControllerProvider.overrideWithValue(null),
-      swayWarningProvider.overrideWithValue(null),
-      settingsProvider.overrideWithValue(const Settings(showClock: false)),
-      assetsRootProvider.overrideWithValue('/unused'),
-      sectionsProvider.overrideWithValue(const [
-        MenuSection(name: 'First', entries: [
-          MenuEntry(id: 'one', title: 'One', exec: 'one'),
-          MenuEntry(id: 'two', title: 'Two', exec: 'two'),
-          MenuEntry(id: 'three', title: 'Three', exec: 'three'),
+    final container = ProviderContainer(
+      overrides: [
+        bootstrapProvider.overrideWith((ref) async {}),
+        inputServiceProvider.overrideWithValue(input),
+        appControllerProvider.overrideWithValue(null),
+        swayWarningProvider.overrideWithValue(null),
+        settingsProvider.overrideWithValue(const Settings(showClock: false)),
+        assetsRootProvider.overrideWithValue('/unused'),
+        sectionsProvider.overrideWithValue(const [
+          MenuSection(
+            name: 'First',
+            entries: [
+              MenuEntry(id: 'one', title: 'One', exec: 'one'),
+              MenuEntry(id: 'two', title: 'Two', exec: 'two'),
+              MenuEntry(id: 'three', title: 'Three', exec: 'three'),
+            ],
+          ),
+          MenuSection(name: 'Second', entries: []),
         ]),
-        MenuSection(name: 'Second', entries: []),
-      ]),
-    ]);
+      ],
+    );
     addTearDown(() async {
       container.dispose();
       await input.dispose();
     });
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container, child: const LauncherApp()));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const LauncherApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     Future<void> press(LogicalKeyboardKey key) async {
       await tester.sendKeyEvent(key);
@@ -114,8 +127,11 @@ void main() {
     container.read(overlayProvider.notifier).show();
     await tester.pumpAndSettle();
     await press(LogicalKeyboardKey.arrowDown);
+    expect(container.read(overlayProvider), OverlayChoice.home);
+    await press(LogicalKeyboardKey.arrowDown);
     expect(container.read(overlayProvider), OverlayChoice.quit);
     await press(LogicalKeyboardKey.arrowDown);
+    expect(container.read(overlayProvider), OverlayChoice.settings);
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(SettingsPage), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());

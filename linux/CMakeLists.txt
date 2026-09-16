@@ -53,6 +53,16 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # System-level dependencies.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+# gtk-layer-shell is optional at build time so the same source still builds a
+# testable mono-window fallback on machines without the native development
+# package. The target kiosk build should install libgtk-layer-shell-dev.
+pkg_check_modules(GTK_LAYER_SHELL QUIET IMPORTED_TARGET gtk-layer-shell-0)
+if(GTK_LAYER_SHELL_FOUND)
+  message(STATUS "gtk-layer-shell found: secondary Guide window enabled")
+else()
+  message(WARNING
+    "gtk-layer-shell-0 not found: building the mono-window Guide fallback")
+endif()
 
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")

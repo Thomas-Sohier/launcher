@@ -6,6 +6,7 @@
 // directly. Enforces "one active application at a time" (§6.10).
 
 import 'dart:async';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
@@ -13,7 +14,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/lifecycle/process_launcher.dart';
 
-enum ControllerSignal { home, pausedOverlay, launching, error }
+enum ControllerSignal { home, guideMenu, pausedOverlay, launching, error }
 
 class AppController {
   AppController({
@@ -21,10 +22,14 @@ class AppController {
     required LifecycleOptions options,
     ProcessPort? process,
     PausedSessionStore? pausedStore,
-  })  : _sway = sway,
-        _options = options,
-        _process = process ?? ProcessLauncher(),
-        _pausedStore = pausedStore ?? FilePausedSessionStore() {
+    InputIsolationService? inputIsolation,
+    GuideWindowPort? guideWindow,
+  }) : _sway = sway,
+       _options = options,
+       _process = process ?? ProcessLauncher(),
+       _pausedStore = pausedStore ?? FilePausedSessionStore(),
+       _inputIsolation = inputIsolation,
+       _guideWindow = guideWindow {
     _windowSub = _sway.onWindow.listen(_onWindowEvent);
   }
 
@@ -32,12 +37,26 @@ class AppController {
   LifecycleOptions _options;
   final ProcessPort _process;
   final PausedSessionStore _pausedStore;
+  final InputIsolationService? _inputIsolation;
+  final GuideWindowPort? _guideWindow;
 
   StreamSubscription<SwayWindowEvent>? _windowSub;
   Completer<Map<String, dynamic>>? _windowCompleter;
 
   AppInstance? _active;
   AppInstance? get active => _active;
+
+  GuideSessionState _guideState = GuideSessionState.closed;
+  int _inputIsolationGeneration = 0;
+  bool _inputIsolationHeld = false;
+  Future<void>? _guideOperation;
+
+  GuideSessionState get guideState => _guideState;
+  bool get guideIsOpen => _guideState == GuideSessionState.open;
+  bool get guideSessionActive =>
+      _guideState == GuideSessionState.open ||
+      _guideState == GuideSessionState.retained;
+  bool get inputIsolationHeld => _inputIsolationHeld;
   bool get hasActive => _active != null;
   LifecycleState get state => _active?.state ?? LifecycleState.stopped;
 
@@ -45,7 +64,10 @@ class AppController {
     final instance = _active;
     return instance == null
         ? const LifecycleSnapshot(
-            state: LifecycleState.stopped, applicationId: '', title: '')
+            state: LifecycleState.stopped,
+            applicationId: '',
+            title: '',
+          )
         : LifecycleSnapshot(
             state: instance.state,
             applicationId: instance.id,
@@ -53,6 +75,10 @@ class AppController {
             pid: instance.pid,
             pgid: instance.pgid,
             conId: instance.conId,
+            guideState: _guideState,
+            inputIsolationState:
+                _inputIsolation?.isolationState ?? InputIsolationState.released,
+            inputIsolationGeneration: _inputIsolationGeneration,
           );
   }
 
@@ -75,7 +101,7 @@ class AppController {
   bool _launchReserved = false;
 
   Future<void> launch(CatalogApplication entry) async {
-    if (_active != null || _launchReserved) {
+    if (_active != null || _launchReserved || _guideOperation != null) {
       _errorCtrl.add('An application is already active; ignoring launch.');
       return;
     }
@@ -229,21 +255,156 @@ class AppController {
 
     switch (inst.entry.launchSpec.guideAction) {
       case GuideAction.pauseMenu:
-        if (inst.isPausable && inst.state == LifecycleState.running) {
-          await pause();
-        } else {
-          await _returnToLauncher();
-          _signalCtrl.add(ControllerSignal.home);
-        }
-        break;
+      case GuideAction.openMenu:
+        await openGuideMenu();
       case GuideAction.background:
-        await _returnToLauncher();
-        _signalCtrl.add(ControllerSignal.home);
-        break;
+        // Keep the old action's meaning: return to the launcher without
+        // opening UI. A live realtime client is still isolated from it.
+        await retainSessionAtLauncher();
       case GuideAction.disconnect:
       case GuideAction.close:
+        // Both historical actions terminate the local client process. The
+        // launcher has no protocol proving that a remote game was closed.
         await closeActive();
-        break;
+    }
+  }
+
+  /// Opens the Guide surface only after exclusive input has been acknowledged.
+  /// The operation is single-flight, so a held Guide button cannot open two
+  /// sessions or let a late native response affect a new one.
+  Future<void> openGuideMenu() async {
+    final current = _guideOperation;
+    if (current != null) {
+      await current;
+      return;
+    }
+    final inst = _active;
+    if (inst == null ||
+        (inst.state != LifecycleState.running &&
+            inst.state != LifecycleState.paused)) {
+      return;
+    }
+    if (guideIsOpen) return;
+
+    late final Future<void> operation;
+    operation = _openGuideMenu(inst);
+    _guideOperation = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_guideOperation, operation)) _guideOperation = null;
+    }
+  }
+
+  Future<void> _openGuideMenu(AppInstance inst) async {
+    _guideState = GuideSessionState.acquiring;
+    _publishGuideState(inst);
+    if (!await _acquireInputIsolation()) {
+      _guideState = GuideSessionState.error;
+      _publishGuideState(inst);
+      _signalCtrl.add(ControllerSignal.error);
+      return;
+    }
+    if (!identical(_active, inst)) {
+      await _releaseInputIsolation();
+      return;
+    }
+
+    final wasRunning = inst.state == LifecycleState.running;
+    if (wasRunning && inst.isPausable) {
+      if (!await _pauseForGuide(inst)) {
+        if (identical(_active, inst)) {
+          await _restoreInputAfterGuideFailure(inst);
+        }
+        return;
+      }
+    } else if (inst.entry.launchSpec.profile != AppProfile.realtime) {
+      // A realtime client must remain on its current workspace: the
+      // layer-shell surface is what puts Guide above it without switching
+      // away from the fullscreen stream. Paused/background local sessions
+      // still return to the launcher workspace before showing the menu.
+      try {
+        await _returnToLauncher();
+      } catch (error) {
+        await _restoreInputAfterGuideFailure(
+          inst,
+          reason: 'could not return to launcher: $error',
+        );
+        return;
+      }
+    }
+
+    if (!identical(_active, inst)) {
+      await _releaseInputIsolation();
+      return;
+    }
+    // Showing is deliberately after acquisition and pause/focus. The native
+    // adapter may fall back to the main Flutter view when layer-shell is not
+    // available; it must not make the menu interactive before this point.
+    try {
+      await _guideWindow?.show();
+    } catch (error) {
+      await _restoreInputAfterGuideFailure(
+        inst,
+        reason: 'could not show Guide menu: $error',
+      );
+      return;
+    }
+    if (!identical(_active, inst)) {
+      await _releaseInputIsolation();
+      return;
+    }
+    _guideState = GuideSessionState.open;
+    _publishGuideState(inst);
+    _signalCtrl.add(ControllerSignal.guideMenu);
+  }
+
+  /// Leaves the menu visible state but deliberately keeps the session and its
+  /// input grab. Guide can open it again; no remote session is stopped here.
+  Future<void> retainSessionAtLauncher() async {
+    final inst = _active;
+    if (inst == null || inst.state.isTransitioning) return;
+    final current = _guideOperation;
+    if (current != null) {
+      await current;
+      return;
+    }
+    late final Future<void> operation;
+    operation = _retainSessionAtLauncher(inst);
+    _guideOperation = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_guideOperation, operation)) _guideOperation = null;
+    }
+  }
+
+  Future<void> _retainSessionAtLauncher(AppInstance inst) async {
+    if (!await _acquireInputIsolation()) {
+      _guideState = GuideSessionState.error;
+      _publishGuideState(inst);
+      _signalCtrl.add(ControllerSignal.error);
+      return;
+    }
+    try {
+      await _guideWindow?.hide();
+      if (!identical(_active, inst)) {
+        await _releaseInputIsolation();
+        return;
+      }
+      await _returnToLauncher();
+      if (!identical(_active, inst)) {
+        await _releaseInputIsolation();
+        return;
+      }
+      _guideState = GuideSessionState.retained;
+      _publishGuideState(inst);
+      _signalCtrl.add(ControllerSignal.home);
+    } catch (error) {
+      _guideState = GuideSessionState.error;
+      _publishGuideState(inst);
+      _errorCtrl.add('Could not retain session at launcher: $error');
+      _signalCtrl.add(ControllerSignal.error);
     }
   }
 
@@ -273,7 +434,9 @@ class AppController {
       aliveAfterStop = _process.groupAlive(inst.pgid);
     } catch (error) {
       await _failActive(
-          inst, 'could not inspect application while pausing: $error');
+        inst,
+        'could not inspect application while pausing: $error',
+      );
       return;
     }
     if (!aliveAfterStop) {
@@ -289,54 +452,125 @@ class AppController {
     }
   }
 
-  Future<void> resume() async {
+  Future<void> resume() => returnToSession();
+
+  /// Returns focus to the application and releases input only after all Guide
+  /// buttons/axes are neutral. For realtime clients this never sends SIGCONT
+  /// (and, importantly, never sends SIGSTOP in the first place).
+  Future<void> returnToSession() async {
+    final current = _guideOperation;
+    if (current != null) {
+      await current;
+      return;
+    }
     final inst = _active;
-    if (inst == null || inst.state != LifecycleState.paused) return;
+    if (inst == null ||
+        (inst.state != LifecycleState.paused &&
+            !(inst.state == LifecycleState.running && guideSessionActive))) {
+      return;
+    }
+    late final Future<void> operation;
+    operation = _returnToSession(inst);
+    _guideOperation = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_guideOperation, operation)) _guideOperation = null;
+    }
+  }
 
-    _emit(inst, LifecycleState.resuming);
-    bool continued;
+  Future<void> _returnToSession(AppInstance inst) async {
+    _guideState = GuideSessionState.returning;
+    _publishGuideState(inst);
     try {
-      continued = _process.continueGroup(inst.pgid);
-    } catch (error) {
-      await _failActive(inst, 'could not resume process group: $error');
-      return;
-    }
-    if (!continued) {
-      await _failActive(inst, 'could not resume process group');
-      return;
-    }
-    bool aliveAfterResume;
-    try {
-      aliveAfterResume = _process.groupAlive(inst.pgid);
-    } catch (error) {
-      await _failActive(
-          inst, 'could not inspect application while resuming: $error');
-      return;
-    }
-    if (!aliveAfterResume) {
-      await _failActive(inst, 'application exited while resuming');
-      return;
-    }
-
-    try {
+      await _guideWindow?.hide();
+      if (!identical(_active, inst)) {
+        await _releaseInputIsolation();
+        return;
+      }
+      if (inst.state == LifecycleState.paused) {
+        _emit(inst, LifecycleState.resuming);
+        if (!_process.continueGroup(inst.pgid)) {
+          throw StateError('could not resume process group');
+        }
+        if (!_process.groupAlive(inst.pgid)) {
+          throw StateError('application exited while resuming');
+        }
+      }
+      if (!identical(_active, inst)) {
+        await _releaseInputIsolation();
+        return;
+      }
       final con = inst.conId;
-      final commands = [
-        'workspace number ${inst.workspace}',
-        if (con != null) '[con_id=$con] focus',
-      ];
-      await _requireSwayCommand(commands.join('; '));
-
-      await _clearPersisted();
-      _emit(inst, LifecycleState.running);
+      await _requireSwayCommand(
+        [
+          'workspace number ${inst.workspace}',
+          if (con != null) '[con_id=$con] focus',
+        ].join('; '),
+      );
+      if (!_process.groupAlive(inst.pgid)) {
+        throw StateError('application exited while returning to session');
+      }
+      if (inst.state == LifecycleState.resuming) {
+        await _clearPersisted();
+        _emit(inst, LifecycleState.running);
+      }
+      if (!identical(_active, inst)) {
+        await _releaseInputIsolation();
+        return;
+      }
+      if (!await _releaseInputIsolation()) {
+        // The worker keeps its grab after a release timeout. Leave the menu
+        // actionable rather than pretending the application can receive input.
+        _guideState = GuideSessionState.open;
+        _publishGuideState(inst);
+        try {
+          await _guideWindow?.show();
+        } catch (_) {}
+        _signalCtrl.add(ControllerSignal.guideMenu);
+        return;
+      }
+      _guideState = GuideSessionState.closed;
+      _publishGuideState(inst);
       _signalCtrl.add(ControllerSignal.home);
-    } catch (e) {
-      await _failActive(inst, 'could not focus resumed application: $e');
+    } catch (error) {
+      if (!identical(_active, inst)) {
+        try {
+          await _releaseInputIsolation();
+        } catch (_) {}
+        return;
+      }
+      _errorCtrl.add('Could not return to application: $error');
+      bool processAlive;
+      try {
+        processAlive = _process.groupAlive(inst.pgid);
+      } catch (_) {
+        processAlive = false;
+      }
+      if (!processAlive ||
+          (inst.state == LifecycleState.resuming && identical(_active, inst))) {
+        await _failActive(inst, 'application could not be restored safely');
+      } else {
+        // The realtime process is healthy; keep the grab and the menu rather
+        // than killing it because focus/presentation failed.
+        _guideState = GuideSessionState.open;
+        _publishGuideState(inst);
+        try {
+          await _guideWindow?.show();
+        } catch (_) {}
+        _signalCtrl.add(ControllerSignal.guideMenu);
+      }
     }
   }
 
   // --- Close (§6.9) --------------------------------------------------------
 
   Future<void> closeActive() async {
+    final current = _guideOperation;
+    if (current != null) {
+      await current;
+      return;
+    }
     final inst = _active;
     if (inst == null || inst.state.isTransitioning) return;
     if (inst.state != LifecycleState.starting &&
@@ -345,13 +579,26 @@ class AppController {
       return;
     }
 
+    // Never tear down a healthy process because the presentation failed. A
+    // close requested from the menu must first make the menu non-visible.
+    if (guideSessionActive) {
+      try {
+        await _guideWindow?.hide();
+      } catch (error) {
+        _errorCtrl.add('Could not hide Guide menu before close: $error');
+        return;
+      }
+    }
+
     if (inst.state == LifecycleState.paused) {
       bool continued;
       try {
         continued = _process.continueGroup(inst.pgid);
       } catch (error) {
         await _failActive(
-            inst, 'could not resume process group for close: $error');
+          inst,
+          'could not resume process group for close: $error',
+        );
         return;
       }
       if (!continued) {
@@ -364,6 +611,11 @@ class AppController {
       await _process.terminateGroup(inst.pgid, _options.closeTimeout);
       await _clearPersisted();
       await _returnToLauncher();
+      if (!await _releaseInputIsolation()) {
+        _errorCtrl.add(
+          'Application closed, but input isolation could not be released.',
+        );
+      }
     } catch (e) {
       await _failActive(inst, 'could not close application: $e');
       return;
@@ -371,6 +623,8 @@ class AppController {
     if (inst.state.canTransitionTo(LifecycleState.stopped)) {
       _emit(inst, LifecycleState.stopped);
     }
+    _guideState = GuideSessionState.closed;
+    _publishGuideState(inst);
     _finalize(inst);
     _signalCtrl.add(ControllerSignal.home);
   }
@@ -407,10 +661,21 @@ class AppController {
         _errorCtrl.add('Could not clear paused session after exit: $e');
       }
       try {
+        await _guideWindow?.hide();
+      } catch (e) {
+        _errorCtrl.add('Could not hide Guide menu after exit: $e');
+      }
+      try {
         await _returnToLauncher();
       } catch (e) {
         _errorCtrl.add('Could not return to launcher after exit: $e');
       }
+      try {
+        await _releaseInputIsolation();
+      } catch (e) {
+        _errorCtrl.add('Could not release input after exit: $e');
+      }
+      _guideState = GuideSessionState.closed;
       _finalize(inst);
       _signalCtrl.add(ControllerSignal.home);
     } catch (error, stackTrace) {
@@ -419,17 +684,19 @@ class AppController {
   }
 
   void _handleProcessExitError(
-      AppInstance inst, Object error, StackTrace stackTrace) {
+    AppInstance inst,
+    Object error,
+    StackTrace stackTrace,
+  ) {
     if (_disposed || !identical(_active, inst)) return;
     _errorCtrl.add('Could not observe process ${inst.pid}: $error');
     // A failed exit future is not proof that descendants stopped. Keep the
     // same group-based policy and let the normal watcher resolve it.
     if (!_process.groupAlive(inst.pgid) && inst.state.isActive) {
-      if (inst.state.canTransitionTo(LifecycleState.stopped)) {
-        _emit(inst, LifecycleState.stopped);
-      }
-      _finalize(inst);
-      _signalCtrl.add(ControllerSignal.error);
+      // Reuse the complete natural-exit cleanup. Finalizing directly here
+      // would leave a visible Guide layer, a paused-session record or an
+      // EVIOCGRAB held after an exit-observer error.
+      unawaited(_handleNaturalExit(inst));
     }
   }
 
@@ -502,7 +769,8 @@ class AppController {
         : _process.pidInGroup(record.pid, record.pgid);
     if (!identity) {
       _errorCtrl.add(
-          'Paused session identity no longer matches; no signal was sent.');
+        'Paused session identity no longer matches; no signal was sent.',
+      );
       return;
     }
 
@@ -511,7 +779,8 @@ class AppController {
       continued = _process.continueGroup(record.pgid);
     } catch (error) {
       _errorCtrl.add(
-          'Could not resume recovered process group (${record.pgid}): $error');
+        'Could not resume recovered process group (${record.pgid}): $error',
+      );
       continued = false;
     }
     if (continued) {
@@ -520,17 +789,144 @@ class AppController {
       } catch (e) {
         _errorCtrl.add('Recovered process but could not clear its record: $e');
       }
-      _errorCtrl
-          .add('Recovered and resumed frozen process group (${record.pgid}).');
+      _errorCtrl.add(
+        'Recovered and resumed frozen process group (${record.pgid}).',
+      );
     } else {
-      _errorCtrl
-          .add('Could not resume recovered process group (${record.pgid}).');
+      _errorCtrl.add(
+        'Could not resume recovered process group (${record.pgid}).',
+      );
     }
     try {
       await _returnToLauncher();
     } catch (e) {
       _errorCtrl.add('Could not return to launcher after recovery: $e');
     }
+  }
+
+  // --- Guide hand-off helpers ----------------------------------------------
+
+  Future<bool> _acquireInputIsolation() async {
+    final service = _inputIsolation;
+    if (service == null) return true;
+    if (_inputIsolationHeld &&
+        service.isolationState == InputIsolationState.acquired) {
+      return true;
+    }
+    late final InputIsolationResult result;
+    try {
+      result = await service.acquireIsolation(
+        requirements: const InputIsolationRequirements(),
+        timeout: _options.isolationTimeout,
+      );
+    } catch (error) {
+      _errorCtrl.add(
+        'Guide menu was not opened: input isolation error: $error',
+      );
+      return false;
+    }
+    if (!result.acquired) {
+      _errorCtrl.add(
+        'Guide menu was not opened: input isolation failed (${result.code.name}).'
+        '${result.message == null ? '' : ' ${result.message}'}',
+      );
+      return false;
+    }
+    _inputIsolationHeld = true;
+    _inputIsolationGeneration = result.generation;
+    return true;
+  }
+
+  Future<bool> _releaseInputIsolation() async {
+    final service = _inputIsolation;
+    if (service == null || !_inputIsolationHeld) return true;
+    final result = await service.releaseIsolation(
+      timeout: _options.isolationTimeout,
+      generation: _inputIsolationGeneration,
+    );
+    if (!result.released) {
+      _errorCtrl.add(
+        'Input isolation remains active (${result.code.name}).'
+        '${result.message == null ? '' : ' ${result.message}'}',
+      );
+      return false;
+    }
+    _inputIsolationHeld = false;
+    _inputIsolationGeneration = result.generation;
+    return true;
+  }
+
+  Future<bool> _pauseForGuide(AppInstance inst) async {
+    _emit(inst, LifecycleState.pausing);
+    if (!await _persistPaused(inst)) return false;
+    try {
+      if (!_process.stopGroup(inst.pgid)) {
+        throw StateError('could not stop process group');
+      }
+      if (!_process.groupAlive(inst.pgid)) {
+        throw StateError('application exited while pausing');
+      }
+      await _returnToLauncher();
+      _emit(inst, LifecycleState.paused);
+      return true;
+    } catch (error) {
+      await _failActive(inst, 'could not pause application for Guide: $error');
+      return false;
+    }
+  }
+
+  Future<void> _restoreInputAfterGuideFailure(
+    AppInstance inst, {
+    String? reason,
+  }) async {
+    if (reason != null) _errorCtrl.add(reason);
+    // A presentation error is not an application error. Try to restore the
+    // previous foreground state, but keep a paused app if releasing the grab
+    // is not acknowledged: that is safer than a running app with lost input.
+    if (!identical(_active, inst)) {
+      try {
+        await _releaseInputIsolation();
+      } catch (error) {
+        _errorCtrl.add(
+          'Could not restore input after stale Guide operation: $error',
+        );
+      }
+      return;
+    }
+    if (inst.state == LifecycleState.paused) {
+      try {
+        _emit(inst, LifecycleState.resuming);
+        if (!_process.continueGroup(inst.pgid) ||
+            !_process.groupAlive(inst.pgid)) {
+          throw StateError('could not resume application after Guide error');
+        }
+        await _requireSwayCommand(
+          [
+            'workspace number ${inst.workspace}',
+            if (inst.conId != null) '[con_id=${inst.conId}] focus',
+          ].join('; '),
+        );
+        await _clearPersisted();
+        _emit(inst, LifecycleState.running);
+      } catch (error) {
+        _errorCtrl.add(
+          'Could not restore application after Guide error: $error',
+        );
+        if (identical(_active, inst)) {
+          await _failActive(inst, 'application could not be restored safely');
+          return;
+        }
+      }
+    }
+    if (inst.state == LifecycleState.running) {
+      try {
+        await _releaseInputIsolation();
+      } catch (error) {
+        _errorCtrl.add('Could not restore input after Guide error: $error');
+      }
+    }
+    _guideState = GuideSessionState.error;
+    _signalCtrl.add(ControllerSignal.error);
   }
 
   // --- Helpers -------------------------------------------------------------
@@ -542,12 +938,19 @@ class AppController {
   }
 
   Future<void> _returnToLauncher() => _requireSwayCommand(
-        'workspace number ${_options.launcherWorkspace}; '
-        '[app_id=${_options.launcherAppId}] focus',
-      );
+    'workspace number ${_options.launcherWorkspace}; '
+    '[app_id=${_options.launcherAppId}] focus',
+  );
 
   Future<void> _failActive(AppInstance inst, String reason) async {
     _errorCtrl.add(reason);
+    try {
+      await _guideWindow?.hide();
+    } catch (error) {
+      _errorCtrl.add(
+        'Could not hide Guide menu after lifecycle failure: $error',
+      );
+    }
     if (inst.state.canTransitionTo(LifecycleState.failed)) {
       _emit(inst, LifecycleState.failed);
     }
@@ -566,6 +969,11 @@ class AppController {
     } catch (e) {
       _errorCtrl.add('Could not return to launcher: $e');
     }
+    try {
+      await _releaseInputIsolation();
+    } catch (e) {
+      _errorCtrl.add('Could not release input after lifecycle failure: $e');
+    }
     if (inst.state.canTransitionTo(LifecycleState.stopped)) {
       _emit(inst, LifecycleState.stopped);
     }
@@ -578,10 +986,13 @@ class AppController {
     _stateCtrl.add(inst.state);
   }
 
+  void _publishGuideState(AppInstance inst) => _stateCtrl.add(inst.state);
+
   void _finalize(AppInstance inst) {
     if (identical(_active, inst)) {
       _active = null;
       _windowCompleter = null;
+      _guideState = GuideSessionState.closed;
     }
   }
 
@@ -592,11 +1003,13 @@ class AppController {
 
   Future<bool> _persistPaused(AppInstance inst) async {
     try {
-      await _pausedStore.write(PausedSessionRecord(
-        pid: inst.pid,
-        pgid: inst.pgid,
-        startTimeTicks: inst.startTimeTicks,
-      ));
+      await _pausedStore.write(
+        PausedSessionRecord(
+          pid: inst.pid,
+          pgid: inst.pgid,
+          startTimeTicks: inst.startTimeTicks,
+        ),
+      );
       return true;
     } catch (e) {
       await _failActive(inst, 'paused session could not be persisted: $e');
@@ -608,7 +1021,27 @@ class AppController {
 
   Future<void> dispose() async {
     _disposed = true;
+    final guideOperation = _guideOperation;
+    if (guideOperation != null) {
+      try {
+        await guideOperation;
+      } catch (error) {
+        _errorCtrl.add('Guide operation failed while disposing: $error');
+      }
+    }
     await _windowSub?.cancel();
+    try {
+      await _guideWindow?.hide();
+    } catch (error) {
+      _errorCtrl.add('Could not hide Guide menu while disposing: $error');
+    }
+    if (_inputIsolationHeld) {
+      try {
+        await _releaseInputIsolation();
+      } catch (error) {
+        _errorCtrl.add('Could not release input while disposing: $error');
+      }
+    }
     await _sway.close();
     await _stateCtrl.close();
     await _signalCtrl.close();

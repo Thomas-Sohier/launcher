@@ -21,12 +21,14 @@ import 'package:switch_launcher/src/features/controllers/application/controllers
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
@@ -52,8 +54,13 @@ const List<_App> _media = [
 ];
 const List<_App> _catalogApps = [
   _App('local-app', 'Local App', 'LOCAL', Color(0xFF7040C8), Color(0xFFC33D83)),
-  _App('remote-app', 'Remote App', 'STREAM', Color(0xFF1565C0),
-      Color(0xFF00A896)),
+  _App(
+    'remote-app',
+    'Remote App',
+    'STREAM',
+    Color(0xFF1565C0),
+    Color(0xFF00A896),
+  ),
 ];
 
 const List<_App> _games = [
@@ -63,18 +70,21 @@ const List<_App> _games = [
 ];
 
 MenuEntry _entry(_App a) => MenuEntry(
-      id: a.id,
-      title: a.title,
-      exec: a.id,
-      badge: a.badge,
-      icon: '$_artDir/${a.id}.png', // absolute → assetsRoot is ignored
-    );
+  id: a.id,
+  title: a.title,
+  exec: a.id,
+  badge: a.badge,
+  icon: '$_artDir/${a.id}.png', // absolute → assetsRoot is ignored
+);
 
 LauncherConfig _sampleConfig() {
   // Keep captures deterministic: the live clock belongs to the target UI, not
   // to visual regression fixtures.
-  const settings =
-      Settings(userName: 'Thomas', showClock: false, accent: Color(0xFF00E5FF));
+  const settings = Settings(
+    userName: 'Thomas',
+    showClock: false,
+    accent: Color(0xFF00E5FF),
+  );
   return LauncherConfig(
     settings: settings,
     sections: [
@@ -93,11 +103,10 @@ Future<void> _makeArt(_App app) async {
 
   // Diagonal gradient background.
   final bg = Paint()
-    ..shader = ui.Gradient.linear(
-      Offset.zero,
-      const Offset(size, size),
-      [app.a, app.b],
-    );
+    ..shader = ui.Gradient.linear(Offset.zero, const Offset(size, size), [
+      app.a,
+      app.b,
+    ]);
   canvas.drawRect(const Rect.fromLTWH(0, 0, size, size), bg);
 
   // Soft darkening at the bottom for legibility.
@@ -112,21 +121,28 @@ Future<void> _makeArt(_App app) async {
   );
 
   void text(String s, double fontSize, double dy, FontWeight w) {
-    final pb = ui.ParagraphBuilder(ui.ParagraphStyle(
-      textAlign: TextAlign.center,
-      fontFamily: 'Roboto',
-      fontSize: fontSize,
-      fontWeight: w,
-    ))
-      ..pushStyle(ui.TextStyle(color: const Color(0xFFFFFFFF)))
-      ..addText(s);
+    final pb =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: TextAlign.center,
+              fontFamily: 'Roboto',
+              fontSize: fontSize,
+              fontWeight: w,
+            ),
+          )
+          ..pushStyle(ui.TextStyle(color: const Color(0xFFFFFFFF)))
+          ..addText(s);
     final p = pb.build()..layout(const ui.ParagraphConstraints(width: size));
     canvas.drawParagraph(p, Offset(0, dy));
   }
 
   // Big initial as a faux logo, plus the app name near the bottom.
-  text(app.title.substring(0, 1).toUpperCase(), 240, size * 0.16,
-      FontWeight.w800);
+  text(
+    app.title.substring(0, 1).toUpperCase(),
+    240,
+    size * 0.16,
+    FontWeight.w800,
+  );
   text(app.title, 44, size * 0.80, FontWeight.w600);
 
   final picture = recorder.endRecording();
@@ -151,39 +167,42 @@ CatalogApplicationSection _agnosticSection() {
     application: 'Remote App',
     profile: profile,
   );
-  return CatalogApplicationSection(name: 'Mixed catalog', entries: [
-    CatalogApplicationAdapter(
-      namespace: 'local',
-      sourceId: 'local-app',
-      source: const CatalogSource(kind: CatalogSourceKind.local),
-      title: 'Local App',
-      subtitle: 'Installed locally',
-      badge: 'LOCAL',
-      artwork: Uri.file('$_artDir/local-app.png'),
-      launchSpec: const ApplicationLaunchSpec(
-        executable: '/usr/bin/local-app',
-        arguments: ['--fullscreen'],
+  return CatalogApplicationSection(
+    name: 'Mixed catalog',
+    entries: [
+      CatalogApplicationAdapter(
+        namespace: 'local',
+        sourceId: 'local-app',
+        source: const CatalogSource(kind: CatalogSourceKind.local),
+        title: 'Local App',
+        subtitle: 'Installed locally',
+        badge: 'LOCAL',
+        artwork: Uri.file('$_artDir/local-app.png'),
+        launchSpec: const ApplicationLaunchSpec(
+          executable: '/usr/bin/local-app',
+          arguments: ['--fullscreen'],
+        ),
       ),
-    ),
-    CatalogApplicationAdapter(
-      namespace: 'moonlight',
-      sourceId: 'gaming-pc:42',
-      source: const CatalogSource(
-        kind: CatalogSourceKind.moonlight,
-        groupId: 'gaming-pc',
+      CatalogApplicationAdapter(
+        namespace: 'moonlight',
+        sourceId: 'gaming-pc:42',
+        source: const CatalogSource(
+          kind: CatalogSourceKind.moonlight,
+          groupId: 'gaming-pc',
+        ),
+        title: 'Remote App',
+        subtitle: 'Gaming PC',
+        badge: 'STREAM',
+        artwork: Uri.file('$_artDir/remote-app.png'),
+        launchSpec: ApplicationLaunchSpec(
+          executable: 'moonlight',
+          arguments: remoteCommand.processArguments,
+          profile: AppProfile.realtime,
+          guideAction: GuideAction.close,
+        ),
       ),
-      title: 'Remote App',
-      subtitle: 'Gaming PC',
-      badge: 'STREAM',
-      artwork: Uri.file('$_artDir/remote-app.png'),
-      launchSpec: ApplicationLaunchSpec(
-        executable: 'moonlight',
-        arguments: remoteCommand.processArguments,
-        profile: AppProfile.realtime,
-        guideAction: GuideAction.close,
-      ),
-    ),
-  ]);
+    ],
+  );
 }
 
 Future<void> _generateArt() async {
@@ -210,12 +229,10 @@ Future<void> _loadFonts() async {
       jsonDecode(await File('.dart_tool/package_config.json').readAsString())
           as Map<String, dynamic>;
   final packages = packageConfig['packages'] as List<dynamic>;
-  final flutter = packages
-      .cast<Map<String, dynamic>>()
-      .firstWhere((p) => p['name'] == 'flutter');
-  final root = File('.dart_tool/package_config.json')
-      .absolute
-      .uri
+  final flutter = packages.cast<Map<String, dynamic>>().firstWhere(
+    (p) => p['name'] == 'flutter',
+  );
+  final root = File('.dart_tool/package_config.json').absolute.uri
       .resolve((flutter['rootUri'] as String).replaceFirst(RegExp(r'/?$'), '/'))
       .resolve('../../')
       .toFilePath();
@@ -270,8 +287,7 @@ void main() {
       final ctx = tester.element(find.byType(SizedBox).first);
       final artworks = <String>[
         ...config.allEntries.map((entry) => entry.icon).whereType<String>(),
-        ..._agnosticSection()
-            .entries
+        ..._agnosticSection().entries
             .map((entry) => entry.artwork?.toFilePath())
             .whereType<String>(),
       ];
@@ -286,20 +302,20 @@ void main() {
             uiScale: config.settings.uiScale,
           );
           await precacheImage(
-              ResizeImage(
-                FileImage(file),
-                width: metrics.tileSize.round(),
-              ),
-              ctx);
+            ResizeImage(FileImage(file), width: metrics.tileSize.round()),
+            ctx,
+          );
         }
       }
     });
 
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: theme.material,
-      home: Scaffold(backgroundColor: theme.background, body: child),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme.material,
+        home: Scaffold(backgroundColor: theme.background, body: child),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(
       find.byType(MaterialApp),
@@ -329,22 +345,23 @@ void main() {
   }
 
   FocusState folderFocus({required bool opened}) {
-    final localApps = _media.map((app) => CatalogApplicationAdapter(
-          namespace: 'local',
-          sourceId: app.id,
-          source: const CatalogSource(kind: CatalogSourceKind.local),
-          title: app.title,
-          badge: app.badge,
-          artwork: Uri.file('$_artDir/${app.id}.png'),
-          launchSpec: ApplicationLaunchSpec(executable: app.id),
-        ));
+    final localApps = _media.map(
+      (app) => CatalogApplicationAdapter(
+        namespace: 'local',
+        sourceId: app.id,
+        source: const CatalogSource(kind: CatalogSourceKind.local),
+        title: app.title,
+        badge: app.badge,
+        artwork: Uri.file('$_artDir/${app.id}.png'),
+        launchSpec: ApplicationLaunchSpec(executable: app.id),
+      ),
+    );
     final remote = _agnosticSection().entries.last;
-    final applications = <CatalogApplication>[
-      ...localApps,
-      remote,
-    ];
-    final nodes =
-        const CatalogOrganizer({'local', 'moonlight'}).organize(applications);
+    final applications = <CatalogApplication>[...localApps, remote];
+    final nodes = const CatalogOrganizer({
+      'local',
+      'moonlight',
+    }).organize(applications);
     final section = CatalogNodeSection(name: 'Accueil', entries: nodes);
     return FocusState(
       sections: [section],
@@ -354,13 +371,13 @@ void main() {
   }
 
   Widget foldersHome({required bool opened}) => _homePreview(
-        settings: config.settings.copyWith(
-          folderSources: const {'local', 'moonlight'},
-        ),
-        theme: theme,
-        focus: folderFocus(opened: opened),
-        assetsRoot: '/nonexistent',
-      );
+    settings: config.settings.copyWith(
+      folderSources: const {'local', 'moonlight'},
+    ),
+    theme: theme,
+    focus: folderFocus(opened: opened),
+    assetsRoot: '/nonexistent',
+  );
 
   Widget homeDockFocused() {
     return _homePreview(
@@ -375,24 +392,56 @@ void main() {
     );
   }
 
-  Widget overlay() {
-    return Stack(children: [
-      _homePreview(
-        settings: config.settings,
-        theme: theme,
-        focus: FocusState(sections: config.sections, tileIndex: 1),
-        assetsRoot: '/nonexistent',
-      ),
-      const Positioned.fill(
-        child: _OverlayHost(),
-      ),
-    ]);
+  Widget overlay({
+    required OverlaySessionKind sessionKind,
+    required String title,
+  }) {
+    return Stack(
+      children: [
+        _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(sections: config.sections, tileIndex: 1),
+          assetsRoot: '/nonexistent',
+        ),
+        Positioned.fill(
+          child: _OverlayHost(sessionKind: sessionKind, title: title),
+        ),
+      ],
+    );
   }
 
-  Widget controllers(List<InputDeviceInfo> devices) => ControllersPage(
-        devices: devices,
-        theme: theme,
-      );
+  Widget retainedHome() {
+    return Stack(
+      children: [
+        _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(sections: config.sections, tileIndex: 1),
+          assetsRoot: '/nonexistent',
+        ),
+        Positioned(
+          top: 92,
+          right: 40,
+          left: 40,
+          child: Align(
+            alignment: Alignment.topRight,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SessionResumeBanner(
+                title: 'Steam Big Picture',
+                remote: true,
+                onResume: () {},
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget controllers(List<InputDeviceInfo> devices) =>
+      ControllersPage(devices: devices, theme: theme);
 
   Widget controllerTesting() {
     const device = InputDeviceInfo(
@@ -444,11 +493,17 @@ void main() {
   }
 
   testWidgets(
-      'home 1280x720', (t) => capture(t, 'home_1280x720', 1280, 720, home()));
-  testWidgets('home 1920x1080',
-      (t) => capture(t, 'home_1920x1080', 1920, 1080, home()));
-  testWidgets('home ultrawide 3440x1440',
-      (t) => capture(t, 'home_3440x1440', 3440, 1440, home()));
+    'home 1280x720',
+    (t) => capture(t, 'home_1280x720', 1280, 720, home()),
+  );
+  testWidgets(
+    'home 1920x1080',
+    (t) => capture(t, 'home_1920x1080', 1920, 1080, home()),
+  );
+  testWidgets(
+    'home ultrawide 3440x1440',
+    (t) => capture(t, 'home_3440x1440', 3440, 1440, home()),
+  );
   testWidgets('home agnostic local and Moonlight catalog 1920x1080', (t) async {
     final section = _agnosticSection();
     final local = section.entries[0];
@@ -459,114 +514,207 @@ void main() {
     expect(remote.subtitle, 'Gaming PC');
     expect(remote.launchSpec.profile, AppProfile.realtime);
     expect(
-        remote.launchSpec.arguments,
-        containsAllInOrder([
-          'stream',
-          '-width',
-          '1920',
-          '-height',
-          '1080',
-          '-app',
-          'Remote App',
-          '192.168.1.20',
-        ]));
+      remote.launchSpec.arguments,
+      containsAllInOrder([
+        'stream',
+        '-width',
+        '1920',
+        '-height',
+        '1080',
+        '-app',
+        'Remote App',
+        '192.168.1.20',
+      ]),
+    );
     await capture(
-        t, 'home_agnostic_catalog_1920x1080', 1920, 1080, agnosticHome());
+      t,
+      'home_agnostic_catalog_1920x1080',
+      1920,
+      1080,
+      agnosticHome(),
+    );
   });
   testWidgets(
-      'folders before opening 1920x1080',
-      (t) => capture(t, 'home_folders_before_click_1920x1080', 1920, 1080,
-          foldersHome(opened: false)));
+    'folders before opening 1920x1080',
+    (t) => capture(
+      t,
+      'home_folders_before_click_1920x1080',
+      1920,
+      1080,
+      foldersHome(opened: false),
+    ),
+  );
   testWidgets(
-      'local folder after opening 1920x1080',
-      (t) => capture(t, 'home_folder_local_after_click_1920x1080', 1920, 1080,
-          foldersHome(opened: true)));
-  testWidgets('home dock focused 1920x1080',
-      (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()));
-  testWidgets('overlay paused 1920x1080',
-      (t) => capture(t, 'overlay_1920x1080', 1920, 1080, overlay()));
+    'local folder after opening 1920x1080',
+    (t) => capture(
+      t,
+      'home_folder_local_after_click_1920x1080',
+      1920,
+      1080,
+      foldersHome(opened: true),
+    ),
+  );
   testWidgets(
-      'controllers empty 1920x1080',
-      (t) => capture(
-          t, 'controllers_empty_1920x1080', 1920, 1080, controllers(const [])));
+    'home dock focused 1920x1080',
+    (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()),
+  );
   testWidgets(
-      'controllers one 1920x1080',
-      (t) => capture(
-          t,
-          'controllers_one_1920x1080',
-          1920,
-          1080,
-          controllers(const [
-            InputDeviceInfo(
-              eventPath: '/dev/input/event12',
-              name: 'Xbox Wireless Controller',
-              isGamepad: true,
-            ),
-          ])));
+    'overlay local paused 1920x1080',
+    (t) => capture(
+      t,
+      'overlay_1920x1080',
+      1920,
+      1080,
+      overlay(sessionKind: OverlaySessionKind.localPaused, title: 'RetroArch'),
+    ),
+  );
   testWidgets(
-      'controllers multiple 1920x1080',
-      (t) => capture(
-          t,
-          'controllers_multiple_1920x1080',
-          1920,
-          1080,
-          controllers(const [
-            InputDeviceInfo(
-              eventPath: '/dev/input/event12',
-              name: 'Xbox Wireless Controller',
-              isGamepad: true,
-            ),
-            InputDeviceInfo(
-              eventPath: '/dev/input/event18',
-              name: '8BitDo Pro 2',
-              isGamepad: true,
-            ),
-          ])));
+    'overlay Moonlight active 1920x1080',
+    (t) => capture(
+      t,
+      'overlay_moonlight_1920x1080',
+      1920,
+      1080,
+      overlay(
+        sessionKind: OverlaySessionKind.moonlightActive,
+        title: 'Steam Big Picture',
+      ),
+    ),
+  );
   testWidgets(
-      'controllers interactive test 1920x1080',
-      (t) => capture(
-          t, 'controllers_testing_1920x1080', 1920, 1080, controllerTesting()));
-  testWidgets('settings 1920x1080',
-      (t) => capture(t, 'settings_1920x1080', 1920, 1080, settings()));
+    'home retained Moonlight session 1920x1080',
+    (t) => capture(
+      t,
+      'home_retained_session_1920x1080',
+      1920,
+      1080,
+      retainedHome(),
+    ),
+  );
   testWidgets(
-      'settings content focused 1920x1080',
-      (t) => capture(t, 'settings_content_1920x1080', 1920, 1080,
-          settings(onContent: true)));
+    'controllers empty 1920x1080',
+    (t) => capture(
+      t,
+      'controllers_empty_1920x1080',
+      1920,
+      1080,
+      controllers(const []),
+    ),
+  );
   testWidgets(
-      'settings learning 1920x1080',
-      (t) => capture(t, 'settings_learning_1920x1080', 1920, 1080,
-          settings(onContent: true, learning: true)));
+    'controllers one 1920x1080',
+    (t) => capture(
+      t,
+      'controllers_one_1920x1080',
+      1920,
+      1080,
+      controllers(const [
+        InputDeviceInfo(
+          eventPath: '/dev/input/event12',
+          name: 'Xbox Wireless Controller',
+          isGamepad: true,
+        ),
+      ]),
+    ),
+  );
   testWidgets(
-      'Moonlight settings 1920x1080',
-      (t) => capture(t, 'settings_moonlight_1920x1080', 1920, 1080,
-          settings(categoryIndex: 2, onContent: true)));
+    'controllers multiple 1920x1080',
+    (t) => capture(
+      t,
+      'controllers_multiple_1920x1080',
+      1920,
+      1080,
+      controllers(const [
+        InputDeviceInfo(
+          eventPath: '/dev/input/event12',
+          name: 'Xbox Wireless Controller',
+          isGamepad: true,
+        ),
+        InputDeviceInfo(
+          eventPath: '/dev/input/event18',
+          name: '8BitDo Pro 2',
+          isGamepad: true,
+        ),
+      ]),
+    ),
+  );
   testWidgets(
-      'Moonlight pairing 1920x1080',
-      (t) => capture(
-          t,
-          'settings_moonlight_pairing_1920x1080',
-          1920,
-          1080,
-          settings(
-              categoryIndex: 2,
-              rowIndex: 2,
-              onContent: true,
-              pairingPin: '0427')));
+    'controllers interactive test 1920x1080',
+    (t) => capture(
+      t,
+      'controllers_testing_1920x1080',
+      1920,
+      1080,
+      controllerTesting(),
+    ),
+  );
+  testWidgets(
+    'settings 1920x1080',
+    (t) => capture(t, 'settings_1920x1080', 1920, 1080, settings()),
+  );
+  testWidgets(
+    'settings content focused 1920x1080',
+    (t) => capture(
+      t,
+      'settings_content_1920x1080',
+      1920,
+      1080,
+      settings(onContent: true),
+    ),
+  );
+  testWidgets(
+    'settings learning 1920x1080',
+    (t) => capture(
+      t,
+      'settings_learning_1920x1080',
+      1920,
+      1080,
+      settings(onContent: true, learning: true),
+    ),
+  );
+  testWidgets(
+    'Moonlight settings 1920x1080',
+    (t) => capture(
+      t,
+      'settings_moonlight_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 2, onContent: true),
+    ),
+  );
+  testWidgets(
+    'Moonlight pairing 1920x1080',
+    (t) => capture(
+      t,
+      'settings_moonlight_pairing_1920x1080',
+      1920,
+      1080,
+      settings(
+        categoryIndex: 2,
+        rowIndex: 2,
+        onContent: true,
+        pairingPin: '0427',
+      ),
+    ),
+  );
 }
 
 class _OverlayHost extends StatelessWidget {
-  const _OverlayHost();
+  const _OverlayHost({required this.sessionKind, required this.title});
+
+  final OverlaySessionKind sessionKind;
+  final String title;
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
-        overrides: [
-          themeProvider.overrideWithValue(
-              LauncherTheme(accent: const Color(0xFF00E5FF))),
-          overlayProvider.overrideWith(_PreviewOverlay.new)
-        ],
-        child: const OverlayMenu(
-          appTitle: 'Moonlight',
-        ));
+      overrides: [
+        themeProvider.overrideWithValue(
+          LauncherTheme(accent: const Color(0xFF00E5FF)),
+        ),
+        overlayProvider.overrideWith(_PreviewOverlay.new),
+      ],
+      child: OverlayMenu(appTitle: title, sessionKind: sessionKind),
+    );
   }
 }
 
@@ -575,17 +723,17 @@ Widget _homePreview({
   required LauncherTheme theme,
   required FocusState focus,
   required String assetsRoot,
-}) =>
-    ProviderScope(
-      overrides: [
-        settingsProvider.overrideWithValue(settings),
-        themeProvider.overrideWithValue(theme),
-        sectionsProvider.overrideWithValue(focus.sections),
-        focusProvider.overrideWith(() => _PreviewFocus(focus)),
-        assetsRootProvider.overrideWithValue(assetsRoot),
-      ],
-      child: const HomeContainer(),
-    );
+}) => ProviderScope(
+  overrides: [
+    settingsProvider.overrideWithValue(settings),
+    themeProvider.overrideWithValue(theme),
+    sectionsProvider.overrideWithValue(focus.sections),
+    focusProvider.overrideWith(() => _PreviewFocus(focus)),
+    assetsRootProvider.overrideWithValue(assetsRoot),
+    lifecycleSnapshotProvider.overrideWith((ref) => Stream.value(null)),
+  ],
+  child: const HomeContainer(),
+);
 
 class _PreviewFocus extends FocusNotifier {
   _PreviewFocus(this.initial);

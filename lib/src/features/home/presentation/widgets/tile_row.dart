@@ -46,14 +46,14 @@ class TileRow extends StatelessWidget {
   static double _scaleForDistance(int d) => d == 0
       ? _selectedScale
       : d == 1
-          ? _adjacentScale
-          : _peripheralScale;
+      ? _adjacentScale
+      : _peripheralScale;
 
   static double _opacityForDistance(int d) => d == 0
       ? 1.0
       : d == 1
-          ? _adjacentOpacity
-          : _peripheralOpacity;
+      ? _adjacentOpacity
+      : _peripheralOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -93,8 +93,9 @@ class TileRow extends StatelessWidget {
         for (var i = minIdx; i <= maxIdx; i++) {
           if (i != sel) visibleIndices.add(i);
         }
-        visibleIndices
-            .sort((a, b) => (b - sel).abs().compareTo((a - sel).abs()));
+        visibleIndices.sort(
+          (a, b) => (b - sel).abs().compareTo((a - sel).abs()),
+        );
 
         return ClipRect(
           clipper: const _HorizontalRowClip(),
@@ -322,53 +323,65 @@ class _Tile extends StatelessWidget {
         .take(4)
         .toList();
     if (artworks.isEmpty) {
-      return Icon(Icons.folder,
-          size: height * .45, color: theme.accent.withValues(alpha: .8));
+      return Icon(
+        Icons.folder,
+        size: height * .45,
+        color: theme.accent.withValues(alpha: .8),
+      );
     }
     Widget image(Uri artwork) {
       final path = artwork.scheme == 'file'
           ? artwork.toFilePath()
           : resolveAssetPath(assetsRoot, artwork.toString());
-      return Image.file(File(path),
-          fit: BoxFit.cover,
-          cacheWidth: width.round(),
-          errorBuilder: (_, __, ___) => ColoredBox(
-                color: theme.tilePlaceholder,
-                child: Icon(Icons.image_not_supported_outlined,
-                    color: theme.muted),
-              ));
+      return Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        cacheWidth: width.round(),
+        errorBuilder: (_, __, ___) => ColoredBox(
+          color: theme.tilePlaceholder,
+          child: Icon(Icons.image_not_supported_outlined, color: theme.muted),
+        ),
+      );
     }
 
     Widget row(List<Uri> items) => Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0) const SizedBox(width: 2),
-              Expanded(child: image(items[i])),
-            ],
-          ],
-        );
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 2),
+          Expanded(child: image(items[i])),
+        ],
+      ],
+    );
 
     return Padding(
       padding: const EdgeInsets.all(2),
       child: switch (artworks.length) {
         1 => image(artworks.first),
         2 => row(artworks),
-        3 => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        3 => Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Expanded(child: image(artworks[0])),
             const SizedBox(width: 2),
             Expanded(
-                child: Column(children: [
-              Expanded(child: image(artworks[1])),
-              const SizedBox(height: 2),
-              Expanded(child: image(artworks[2])),
-            ])),
-          ]),
-        _ => Column(children: [
+              child: Column(
+                children: [
+                  Expanded(child: image(artworks[1])),
+                  const SizedBox(height: 2),
+                  Expanded(child: image(artworks[2])),
+                ],
+              ),
+            ),
+          ],
+        ),
+        _ => Column(
+          children: [
             Expanded(child: row(artworks.take(2).toList())),
             const SizedBox(height: 2),
             Expanded(child: row(artworks.skip(2).toList())),
-          ]),
+          ],
+        ),
       },
     );
   }
@@ -385,8 +398,9 @@ class _Tile extends StatelessWidget {
     final hash = entry.title.codeUnits.fold<int>(0, (a, c) => a + c);
     final hue = (hash * 37) % 360;
     final color = HSVColor.fromAHSV(1, hue.toDouble(), 0.35, 0.28).toColor();
-    final initial =
-        entry.title.isEmpty ? '?' : entry.title.characters.first.toUpperCase();
+    final initial = entry.title.isEmpty
+        ? '?'
+        : entry.title.characters.first.toUpperCase();
 
     return ColoredBox(
       color: color,

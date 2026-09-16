@@ -2,16 +2,15 @@
 
 > Un **launcher d'applications** maison en Flutter pour Linux/Sway, réplica de
 > l'écran d'accueil de la Nintendo Switch, piloté à la manette — avec un
-> **overlay « bouton Guide »** qui met l'appli en cours **en pause**
-> (`SIGSTOP`) et ramène le menu au premier plan, façon console.
+> **menu Guide** qui isole les entrées avant d'afficher l'interface ; les
+> applications locales pausables sont gelées (`SIGSTOP`), tandis que Moonlight
+> reste actif et n'est jamais suspendu.
 
 Cible : PC x86-64, Debian 12 (Bookworm), sortie HDMI, session kiosk `kiosk`,
 manette Xbox One (Bluetooth) + clavier. Ce n'est **pas** un frontend
 d'émulation ni un media center : c'est un **hub d'applis génériques**.
 
 📄 La spécification complète vit dans [`docs/SPEC.md`](docs/SPEC.md).
-
-🤖 Développement avec Pi/Codex : [workflow Astra (plan) → Luna (dev)](docs/ai-workflow.md), agents et modèles configurables.
 
 ---
 
@@ -23,14 +22,19 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
 - **100 % responsive** : aucune dimension en dur. Le même layout tient du petit
   moniteur à la TV 4K (16:9 / 16:10 / ultrawide), avec marge d'overscan TV.
 - **Navigation manette-first** : tout est atteignable sans souris ni clavier.
-- **Overlay « en jeu »** : le bouton Guide gèle l'appli et affiche
-  *Reprendre / Quitter / Paramètres*, puis reprend **exactement** où on en
-  était.
+- **Menu Guide contextuel** : une locale pausable affiche *Reprendre / Retour
+  à l’accueil / Quitter / Paramètres* ; Moonlight affiche *Retour au stream /
+  Retour à l’accueil / Déconnecter / Paramètres* sans `SIGSTOP`.
+- **Session conservée** : Retour à l’accueil ne ferme pas l’application. Une
+  bannière de reprise est affichée sur l’accueil et **A** reprend cette session
+  au lieu de lancer une seconde application.
 - **Cycle de vie robuste** : machine à états, groupes de processus, association
   fenêtre↔PID via l'IPC Sway, timeouts de lancement/fermeture, récupération
   après crash du launcher (aucune appli ne reste gelée).
 - **Input evdev indépendant du focus** : le Guide est capté même quand une
-  appli plein écran a le focus (lecture passive, pas d'`EVIOCGRAB`).
+  appli plein écran a le focus. L'ouverture du menu attend une isolation
+  exclusive acquittée (`EVIOCGRAB`), un état neutre et une libération sûre ; le
+  backend ne couvre pas SDL/hidraw/Moonlight réseau et signale cette limite.
 - **Profils d'appli** : `pausable` (SIGSTOP/SIGCONT), `realtime` (Moonlight —
   jamais suspendu), `background`.
 - **Config TOML** simple et éditable à la main, avec **mode apprentissage** du
@@ -89,7 +93,17 @@ flowchart TD
      conservé), `swaymsg workspace 1`, affichage de l'overlay.
    - **`realtime`/`background`** → **pas** de `SIGSTOP` ; on applique l'action
      configurée (retour menu, déconnexion propre, fermeture).
-3. Sur *Reprendre* → `SIGCONT` + retour sur le workspace de l'appli + focus.
+3. Le menu affiche l’action adaptée au profil : *Reprendre* pour une locale
+   pausée, *Retour au stream* pour Moonlight, ou *Déconnecter* pour fermer le
+   client. *Retour à l’accueil* conserve la session et maintient l’isolation.
+4. Sur *Reprendre / Retour au stream* → retour sur le workspace de l'appli,
+   focus, puis libération des entrées après neutralisation.
+
+Une session conservée sur l’accueil monopolise l’action **A** : aucune tuile ne
+peut démarrer une deuxième application. Paramètres ouvert depuis le menu Guide
+revient au menu Guide ; Paramètres ouvert depuis le dock revient à l’accueil.
+Déconnecter ferme le client Moonlight local ; `-quitappafter` n’est qu’une
+demande à Sunshine, sans confirmation de fermeture distante par le launcher.
 
 ---
 
@@ -107,7 +121,7 @@ et diagnostiquer le décodage matériel :
 ```bash
 sudo apt install \
   sway swaybg swayidle xwayland dbus-user-session seatd foot git \
-  clang cmake ninja-build pkg-config libgtk-3-dev \
+  clang cmake ninja-build pkg-config libgtk-3-dev libgtk-layer-shell-dev \
   libssl-dev libcurl4-openssl-dev libexpat1-dev \
   libavahi-client-dev libavahi-common-dev \
   libavcodec59 libavutil57 libswresample4 libsdl2-2.0-0 \
@@ -151,6 +165,12 @@ que Sway place la fenêtre du launcher).
 
 ### 3. Compiler & déployer
 
+Le menu Guide flottant utilise `gtk-layer-shell` et nécessite Flutter 3.47+
+(la version minimale déclarée est 3.47.0). Sans `libgtk-layer-shell-dev`, le
+build conserve un fallback mono-vue testable ; ce fallback ne prouve pas la
+superposition. La matrice de transitions et les limites d'isolation input sont
+dans [`docs/guide-window.md`](docs/guide-window.md).
+
 ```bash
 # Tout d'un coup (build + binaire + fichiers système + fichiers user) :
 ./deploy/install.sh all
@@ -192,8 +212,8 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 |---|---|
 | **←/→** (D-pad / stick) | Déplacer la sélection dans la rangée |
 | **↓ / ↑** | Descendre au dock / remonter aux tuiles |
-| **A** | Lancer l'appli / activer le bouton du dock |
-| **B** | Retour (dans l'overlay : reprise rapide) |
+| **A** | Lancer/activer ; accueil avec session : reprendre la session |
+| **B** | Retour (dans le menu : reprise rapide) |
 | **X / Y** | Actions contextuelles (favori/infos — réservé) |
 | **L/R** ou **+/−** | Changer de section |
 | **Guide** (configurable) | Overlay pause / retour menu |
@@ -224,7 +244,7 @@ title        = "RetroArch"
 icon         = "icons/retroarch.png"   # relatif au dossier de config
 exec         = "retroarch"
 profile      = "pausable"              # pausable | realtime | background
-guide_action = "pause_menu"            # pause_menu | background | disconnect | close
+guide_action = "pause_menu"            # pause_menu | open_menu | background | disconnect | close
 ```
 
 - `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
@@ -242,8 +262,10 @@ dart run tool/check.dart
 ```
 
 Couverture : parsing/round-trip des **bindings** + détecteur + apprentissage,
-**FSM** du cycle de vie, parsing **config** TOML, recherche dans l'**arbre
-Sway**, **métriques responsive**.
+**FSM** et orchestration Guide (pause locale, Moonlight sans suspension,
+session conservée), parsing **config** TOML, recherche dans l'**arbre Sway**,
+navigation Settings/home, bootstrap et **métriques responsive**. Les captures
+headless couvrent les menus local/Moonlight et l’accueil avec session conservée.
 
 ---
 
@@ -280,7 +302,10 @@ Implémenté (structure complète, couches M0→M6) :
 À valider **sur cible** (matériel requis) :
 
 - 🔬 Corrélation PID↔fenêtre Sway avec RetroArch + Moonlight (Wayland/XWayland).
-- 🔬 Sortie propre pendant Moonlight (combo/appui long vs combo natif).
+- 🔬 Superposition `gtk-layer-shell` au-dessus d’un fullscreen sous Sway,
+  avec changement de workspace évité.
+- 🔬 Sortie propre pendant Moonlight (combo/appui long vs combo natif), et
+  absence de forwarding réel pour toutes les voies d’entrée.
 - 🔧 Découverte input par `ioctl(EVIOCGBIT)` + hotplug udev, panneau Paramètres
   in-app, actions du dock, fond vidéo (M7).
 

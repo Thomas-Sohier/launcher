@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -84,6 +85,93 @@ class _StaleIdentityProcess extends _FakeProcess
   bool identityMatches(PausedSessionRecord record) => false;
 }
 
+class _FakeIsolation implements InputIsolationService {
+  InputIsolationCapabilities capabilities = const InputIsolationCapabilities(
+    evdevGrab: true,
+    neutralState: true,
+    hotplugReacquisition: true,
+    continuousHotplugCoverage: false,
+  );
+  InputIsolationResultCode acquireCode = InputIsolationResultCode.acquired;
+  InputIsolationResultCode releaseCode = InputIsolationResultCode.released;
+  int acquireCalls = 0;
+  int releaseCalls = 0;
+  int generation = 0;
+  InputIsolationState state = InputIsolationState.released;
+  final events = <String>[];
+
+  @override
+  InputIsolationCapabilities get isolationCapabilities => capabilities;
+  @override
+  InputIsolationState get isolationState => state;
+  @override
+  Stream<InputIsolationStatus> get onIsolation => const Stream.empty();
+
+  @override
+  Future<InputIsolationResult> acquireIsolation({
+    InputIsolationRequirements requirements =
+        const InputIsolationRequirements(),
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    acquireCalls++;
+    events.add('acquire');
+    if (acquireCode != InputIsolationResultCode.acquired) {
+      state = InputIsolationState.failed;
+      return InputIsolationResult(
+        code: acquireCode,
+        state: state,
+        generation: generation,
+        message: 'fake acquire failure',
+      );
+    }
+    state = InputIsolationState.acquired;
+    generation++;
+    return InputIsolationResult(
+      code: InputIsolationResultCode.acquired,
+      state: state,
+      generation: generation,
+    );
+  }
+
+  @override
+  Future<InputIsolationResult> releaseIsolation({
+    Duration timeout = const Duration(seconds: 2),
+    int? generation,
+  }) async {
+    releaseCalls++;
+    events.add('release');
+    if (releaseCode != InputIsolationResultCode.released) {
+      state = InputIsolationState.failed;
+      return InputIsolationResult(
+        code: releaseCode,
+        state: state,
+        generation: this.generation,
+        message: 'fake release failure',
+      );
+    }
+    state = InputIsolationState.released;
+    return InputIsolationResult(
+      code: InputIsolationResultCode.released,
+      state: state,
+      generation: this.generation,
+    );
+  }
+}
+
+class _FakeWindow implements GuideWindowPort {
+  final events = <String>[];
+  bool failShow = false;
+
+  @override
+  Future<void> show() async {
+    events.add('show');
+    if (failShow) throw StateError('window unavailable');
+  }
+
+  @override
+  Future<void> hide() async => events.add('hide');
+}
+
 class _FakeSway implements SwayPort {
   final _windows = StreamController<SwayWindowEvent>.broadcast();
   final commands = <String>[];
@@ -97,13 +185,11 @@ class _FakeSway implements SwayPort {
 
   @override
   Map<String, dynamic>? findWindowByPids(
-      Map<String, dynamic> tree, Set<int> pids) {
+    Map<String, dynamic> tree,
+    Set<int> pids,
+  ) {
     if (pids.contains(101)) {
-      return const {
-        'id': 303,
-        'pid': 101,
-        'app_id': 'demo',
-      };
+      return const {'id': 303, 'pid': 101, 'app_id': 'demo'};
     }
     return null;
   }
@@ -148,13 +234,12 @@ AppController _controller(
   _FakeProcess process,
   _FakeSway sway,
   _FakeStore store,
-) =>
-    AppController(
-      sway: sway,
-      options: _options,
-      process: process,
-      pausedStore: store,
-    );
+) => AppController(
+  sway: sway,
+  options: _options,
+  process: process,
+  pausedStore: store,
+);
 
 void main() {
   test('reserves the session before awaiting spawn', () async {
@@ -231,4 +316,162 @@ void main() {
     expect(controller.active, isNull);
     expect(controller.state, LifecycleState.stopped);
   });
+
+  test(
+    'Guide acquires isolation before pausing and showing the menu',
+    () async {
+      final process = _FakeProcess();
+      final isolation = _FakeIsolation();
+      final window = _FakeWindow();
+      final controller = AppController(
+        sway: _FakeSway(),
+        options: _options,
+        process: process,
+        pausedStore: _FakeStore(),
+        inputIsolation: isolation,
+        guideWindow: window,
+      );
+      addTearDown(controller.dispose);
+      await controller.launch(_entry);
+
+      await controller.handleGuide();
+
+      expect(isolation.events, ['acquire']);
+      expect(process.events, ['stop']);
+      expect(window.events, ['show']);
+      expect(controller.state, LifecycleState.paused);
+      expect(controller.guideState, GuideSessionState.open);
+
+      await controller.returnToSession();
+      expect(window.events, ['show', 'hide']);
+      expect(isolation.events, ['acquire', 'release']);
+      expect(process.events, ['stop', 'continue']);
+      expect(controller.state, LifecycleState.running);
+      expect(controller.guideState, GuideSessionState.closed);
+    },
+  );
+
+  test('local session can return home without closing or resuming', () async {
+    final process = _FakeProcess();
+    final isolation = _FakeIsolation();
+    final controller = AppController(
+      sway: _FakeSway(),
+      options: _options,
+      process: process,
+      pausedStore: _FakeStore(),
+      inputIsolation: isolation,
+    );
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+
+    await controller.openGuideMenu();
+    await controller.retainSessionAtLauncher();
+
+    expect(controller.state, LifecycleState.paused);
+    expect(controller.guideState, GuideSessionState.retained);
+    expect(process.events, ['stop']);
+    expect(isolation.releaseCalls, 0);
+
+    await controller.returnToSession();
+    expect(controller.state, LifecycleState.running);
+    expect(process.events, ['stop', 'continue']);
+  });
+
+  test(
+    'Moonlight opens Guide without SIGSTOP and keeps isolation while retained',
+    () async {
+      const entry = CatalogApplicationAdapter(
+        namespace: 'moonlight',
+        sourceId: 'host:42',
+        title: 'Remote Game',
+        source: CatalogSource(kind: CatalogSourceKind.moonlight),
+        launchSpec: ApplicationLaunchSpec(
+          executable: 'moonlight',
+          profile: AppProfile.realtime,
+          guideAction: GuideAction.openMenu,
+        ),
+      );
+      final process = _FakeProcess();
+      final isolation = _FakeIsolation();
+      final sway = _FakeSway();
+      final controller = AppController(
+        sway: sway,
+        options: _options,
+        process: process,
+        pausedStore: _FakeStore(),
+        inputIsolation: isolation,
+      );
+      addTearDown(controller.dispose);
+      await controller.launch(entry);
+
+      await controller.handleGuide();
+      expect(process.events, isEmpty);
+      expect(isolation.events, [
+        'acquire',
+      ], reason: 'Moonlight Guide must not pause or reacquire input');
+      expect(
+        sway.commands.where(
+          (command) => command.contains('workspace number 1'),
+        ),
+        isEmpty,
+      );
+      expect(controller.state, LifecycleState.running);
+      expect(controller.guideState, GuideSessionState.open);
+      expect(isolation.acquireCalls, 1);
+
+      await controller.retainSessionAtLauncher();
+      expect(controller.guideState, GuideSessionState.retained);
+      expect(isolation.releaseCalls, 0);
+
+      await controller.openGuideMenu();
+      expect(controller.guideState, GuideSessionState.open);
+      expect(isolation.acquireCalls, 1);
+
+      await controller.returnToSession();
+      expect(process.events, isEmpty);
+      expect(isolation.releaseCalls, 1);
+      expect(controller.guideState, GuideSessionState.closed);
+    },
+  );
+
+  test(
+    'isolation or presentation failure never exposes an interactive menu',
+    () async {
+      final process = _FakeProcess();
+      final isolation = _FakeIsolation()
+        ..acquireCode = InputIsolationResultCode.unsupported;
+      final window = _FakeWindow();
+      final controller = AppController(
+        sway: _FakeSway(),
+        options: _options,
+        process: process,
+        pausedStore: _FakeStore(),
+        inputIsolation: isolation,
+        guideWindow: window,
+      );
+      addTearDown(controller.dispose);
+      await controller.launch(_entry);
+
+      await controller.openGuideMenu();
+      expect(process.events, isEmpty);
+      expect(window.events, isEmpty);
+      expect(controller.guideState, GuideSessionState.error);
+
+      final secondWindow = _FakeWindow()..failShow = true;
+      final secondController = AppController(
+        sway: _FakeSway(),
+        options: _options,
+        process: _FakeProcess(),
+        pausedStore: _FakeStore(),
+        inputIsolation: _FakeIsolation(),
+        guideWindow: secondWindow,
+      );
+      addTearDown(secondController.dispose);
+      await secondController.launch(_entry);
+      await secondController.openGuideMenu();
+      expect(secondController.guideState, GuideSessionState.error);
+      expect(secondController.active, isNotNull);
+      expect(secondController.state, LifecycleState.running);
+    },
+  );
 }

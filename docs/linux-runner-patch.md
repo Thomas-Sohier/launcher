@@ -35,9 +35,23 @@ The window title is set to "Switch Launcher" (cosmetic).
 > and, if it differs, update it here **and** `launcher_app_id` in `config.toml`
 > **and** the Sway `assign`/`for_window` rules (spec Annexe A.5).
 
-## 3. Build
+## 3. Guide layer-shell et reconstruction
+
+Le runner ajoute `linux/runner/guide_window.cc/.h` au même moteur Flutter. La
+fenêtre est une surface `gtk-layer-shell` ancrée aux quatre bords, couche
+`overlay`, zone exclusive nulle, et n’est montrée qu’après la demande Dart
+`create` puis `show`. Le `first-frame` secondaire ne l’affiche pas
+automatiquement. Le canal `switch_launcher/guide_window` ne transporte que
+`create`, `show` et `hide` ; la FSM et les actions restent dans Dart.
+
+Après `flutter create --platforms=linux .`, réappliquer le `g_set_prgname`,
+réajouter les deux fichiers Guide dans `linux/runner/CMakeLists.txt`, puis
+vérifier le bloc `gtk-layer-shell-0` optionnel de `linux/CMakeLists.txt`.
+
+## 4. Build
 
 ```bash
+flutter pub get
 flutter build linux --release
 # bundle: build/linux/x64/release/bundle/switch_launcher
 ```

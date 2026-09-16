@@ -42,6 +42,8 @@ GuideAction _guideActionFrom(String? s, String entryId) {
     case 'pause_menu':
     case null:
       return GuideAction.pauseMenu;
+    case 'open_menu':
+      return GuideAction.openMenu;
     default:
       developer.log(
         'Unknown guide_action "$s" for entry "$entryId". Defaulting to "pause_menu".',
@@ -111,21 +113,22 @@ class MenuEntry implements CatalogApplication {
 
   @override
   ApplicationLaunchSpec get launchSpec => ApplicationLaunchSpec(
-        executable: exec,
-        arguments: args,
-        cwd: cwd,
-        fullscreen: fullscreen,
-        type: type,
-        profile: profile,
-        guideAction: guideAction,
-      );
+    executable: exec,
+    arguments: args,
+    cwd: cwd,
+    fullscreen: fullscreen,
+    type: type,
+    profile: profile,
+    guideAction: guideAction,
+  );
 
   factory MenuEntry.fromMap(Map<String, dynamic> m) {
     final id = m['id'];
     final exec = m['exec'];
     if (id is! String || id.isEmpty) {
       throw const FormatException(
-          'Menu entry is missing mandatory string "id"');
+        'Menu entry is missing mandatory string "id"',
+      );
     }
     if (exec is! String || exec.isEmpty) {
       throw FormatException('Entry "$id" is missing mandatory "exec" command');
@@ -173,6 +176,7 @@ class MenuEntry implements CatalogApplication {
       },
       'guide_action': switch (guideAction) {
         GuideAction.pauseMenu => 'pause_menu',
+        GuideAction.openMenu => 'open_menu',
         GuideAction.background => 'background',
         GuideAction.disconnect => 'disconnect',
         GuideAction.close => 'close',
@@ -203,20 +207,20 @@ class MenuEntry implements CatalogApplication {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        title,
-        exec,
-        icon,
-        selectedIcon,
-        Object.hashAll(args),
-        cwd,
-        fullscreen,
-        type,
-        profile,
-        guideAction,
-        badge,
-        subtitle,
-      );
+    id,
+    title,
+    exec,
+    icon,
+    selectedIcon,
+    Object.hashAll(args),
+    cwd,
+    fullscreen,
+    type,
+    profile,
+    guideAction,
+    badge,
+    subtitle,
+  );
 }
 
 /// A named row/section of entries (§5.1 tile row; dock sections group them).
@@ -233,8 +237,9 @@ class MenuSection implements CatalogSection {
     final name = (m['name'] as String?) ?? 'Apps';
     final rawEntries = (m['entry'] as List?) ?? const [];
     final entries = List<MenuEntry>.unmodifiable(
-      rawEntries
-          .map((e) => MenuEntry.fromMap((e as Map).cast<String, dynamic>())),
+      rawEntries.map(
+        (e) => MenuEntry.fromMap((e as Map).cast<String, dynamic>()),
+      ),
     );
     return MenuSection(name: name, entries: entries);
   }
@@ -282,8 +287,8 @@ class Settings {
     this.uiScale = 1.0,
     Set<String> folderSources = const {},
     this.language = 'auto',
-  })  : _fallbackBindings = fallbackBindings,
-        _folderSources = folderSources;
+  }) : _fallbackBindings = fallbackBindings,
+       _folderSources = folderSources;
 
   final int iconSize;
   final int columns;
@@ -454,38 +459,38 @@ class Settings {
 
   @override
   int get hashCode => Object.hashAll([
-        iconSize,
-        columns,
-        background,
-        guideBinding,
-        Object.hashAll(fallbackBindings),
-        accent,
-        cornerRadiusFraction,
-        tileAspectRatio,
-        launchTimeout,
-        closeTimeout,
-        launcherWorkspace,
-        appWorkspace,
-        launcherAppId,
-        userName,
-        showClock,
-        showNetwork,
-        overscanSafeAreaFraction,
-        uiScale,
-        Object.hashAllUnordered(folderSources),
-        language,
-      ]);
+    iconSize,
+    columns,
+    background,
+    guideBinding,
+    Object.hashAll(fallbackBindings),
+    accent,
+    cornerRadiusFraction,
+    tileAspectRatio,
+    launchTimeout,
+    closeTimeout,
+    launcherWorkspace,
+    appWorkspace,
+    launcherAppId,
+    userName,
+    showClock,
+    showNetwork,
+    overscanSafeAreaFraction,
+    uiScale,
+    Object.hashAllUnordered(folderSources),
+    language,
+  ]);
 }
 
 /// The whole parsed configuration.
 @immutable
 class LauncherConfig {
   LauncherConfig({required this.settings, required List<MenuSection> sections})
-      : sections = List.unmodifiable(sections),
-        _indexById = {
-          for (final s in sections)
-            for (final e in s.entries) e.id: e,
-        };
+    : sections = List.unmodifiable(sections),
+      _indexById = {
+        for (final s in sections)
+          for (final e in s.entries) e.id: e,
+      };
 
   final Settings settings;
   final List<MenuSection> sections;
@@ -495,16 +500,17 @@ class LauncherConfig {
   List<MenuEntry> get allEntries => [for (final s in sections) ...s.entries];
 
   LauncherConfig withGuideBinding(String encoded) => LauncherConfig(
-        settings: settings.copyWith(guideBinding: encoded),
-        sections: sections,
-      );
+    settings: settings.copyWith(guideBinding: encoded),
+    sections: sections,
+  );
 
   /// Lookup instantané en O(1).
   MenuEntry? entryById(String id) => _indexById[id];
 
   factory LauncherConfig.fromMap(Map<String, dynamic> m) {
     final settings = Settings.fromMap(
-        (m['settings'] as Map?)?.cast<String, dynamic>() ?? {});
+      (m['settings'] as Map?)?.cast<String, dynamic>() ?? {},
+    );
     final rawMenus = (m['menu'] as List?) ?? const [];
     final sections = rawMenus
         .map((e) => MenuSection.fromMap((e as Map).cast<String, dynamic>()))
@@ -516,7 +522,8 @@ class LauncherConfig {
       for (final e in s.entries) {
         if (!seen.add(e.id)) {
           throw FormatException(
-              'Duplicate entry id detected in config: "${e.id}"');
+            'Duplicate entry id detected in config: "${e.id}"',
+          );
         }
       }
     }

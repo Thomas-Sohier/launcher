@@ -10,10 +10,8 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:toml/toml.dart';
 
 class ConfigLoader {
-  ConfigLoader({
-    this.appName = 'switch-launcher',
-    String? explicitPath,
-  }) : _explicitPath = explicitPath;
+  ConfigLoader({this.appName = 'switch-launcher', String? explicitPath})
+    : _explicitPath = explicitPath;
 
   /// Nom du sous-dossier sous ~/.config/ (ex: "switch-launcher" ou injecté via settings).
   final String appName;
@@ -29,7 +27,9 @@ class ConfigLoader {
     final env = Platform.environment;
     final home = env['HOME'] ?? Directory.current.path;
     final xdgConfig = env['XDG_CONFIG_HOME'];
-    final base = (xdgConfig != null && xdgConfig.isNotEmpty) ? xdgConfig : '$home/.config';
+    final base = (xdgConfig != null && xdgConfig.isNotEmpty)
+        ? xdgConfig
+        : '$home/.config';
 
     return '$base/$appName/$fileName';
   }
@@ -65,7 +65,9 @@ class ConfigLoader {
   /// pour préserver les commentaires et le formatage manuel de l'utilisateur.
   Future<void> saveGuideBinding(String encoded) async {
     final file = File(configPath);
-    final lines = await file.exists() ? await file.readAsLines() : <String>['[settings]'];
+    final lines = await file.exists()
+        ? await file.readAsLines()
+        : <String>['[settings]'];
 
     var inSettings = false;
     var replaced = false;
@@ -106,7 +108,8 @@ class ConfigLoader {
   /// 3. Remplace la cible via l'appel système renameat(2) (atomique sur Linux)
   Future<void> _atomicWrite(File target, String content) async {
     await target.parent.create(recursive: true);
-    final tmpPath = '${target.path}.tmp.${pid}_${DateTime.now().microsecondsSinceEpoch}';
+    final tmpPath =
+        '${target.path}.tmp.${pid}_${DateTime.now().microsecondsSinceEpoch}';
     final tmpFile = File(tmpPath);
 
     await tmpFile.writeAsString(content, flush: true);

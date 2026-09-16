@@ -6,11 +6,7 @@ import 'package:switch_launcher/src/features/home/application/focus_provider.dar
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
 class PageIndicator extends ConsumerWidget {
-  const PageIndicator({
-    super.key,
-    this.count,
-    required this.indicatorHeight,
-  });
+  const PageIndicator({super.key, this.count, required this.indicatorHeight});
 
   final int? count;
   final double indicatorHeight;
@@ -37,11 +33,7 @@ class PageIndicator extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < totalCount; i++)
-              _Dot(
-                index: i,
-                dotSize: dot,
-                gap: gap,
-              ),
+              _Dot(index: i, dotSize: dot, gap: gap),
           ],
         ),
       ),
@@ -52,11 +44,7 @@ class PageIndicator extends ConsumerWidget {
 /// Pastille individuelle.
 /// Se reconstruit UNIQUEMENT si elle devient active ou inactive.
 class _Dot extends ConsumerWidget {
-  const _Dot({
-    required this.index,
-    required this.dotSize,
-    required this.gap,
-  });
+  const _Dot({required this.index, required this.dotSize, required this.gap});
 
   final int index;
   final double dotSize;

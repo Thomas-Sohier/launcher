@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+
 // --- Domain Model -----------------------------------------------------------
 
 @immutable
@@ -50,7 +51,9 @@ class ResponsiveMetrics {
   final double badgeFontSize;
 
   int get visibleTiles => math.max(
-      1, ((screen.width - 2 * safeInset) / (tileSize + tileGap)).floor());
+    1,
+    ((screen.width - 2 * safeInset) / (tileSize + tileGap)).floor(),
+  );
 
   // --- Constantes de référence 1080p -----------------------------------------
   static const double _refUsableH = 1080 - 2 * 54; // 972
@@ -72,8 +75,9 @@ class ResponsiveMetrics {
     final w = size.width;
     final h = size.height;
 
-    final safeInset =
-        (math.min(w, h) * overscanFraction).clamp(8.0, 96.0).toDouble();
+    final safeInset = (math.min(w, h) * overscanFraction)
+        .clamp(8.0, 96.0)
+        .toDouble();
     final usableH = h - 2 * safeInset;
 
     final autoScale = usableH / _refUsableH;
@@ -138,13 +142,13 @@ class ResponsiveMetrics {
 
   @override
   int get hashCode => Object.hash(
-        screen,
-        scale,
-        safeInset,
-        dockHeight,
-        dockButtonSize,
-        tileSize,
-        tileHeight,
-        tileRadius,
-      );
+    screen,
+    scale,
+    safeInset,
+    dockHeight,
+    dockButtonSize,
+    tileSize,
+    tileHeight,
+    tileRadius,
+  );
 }

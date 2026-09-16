@@ -9,8 +9,9 @@ import 'package:switch_launcher/src/features/settings/application/moonlight_sett
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
 
-final catalogServiceCallCounterProvider =
-    Provider<ServiceCallCounter>((_) => ServiceCallCounter());
+final catalogServiceCallCounterProvider = Provider<ServiceCallCounter>(
+  (_) => ServiceCallCounter(),
+);
 
 final moonlightHelperProvider = Provider<MoonlightHelperClient>(
   (ref) => ref.read(moonlightHelperClientProvider),
@@ -27,43 +28,52 @@ final moonlightArtworkCacheRootProvider = Provider<String>((_) {
 
 final moonlightApplicationsProvider =
     FutureProvider<List<MoonlightApplication>>((ref) async {
-  final host = ref.watch(
-      moonlightSettingsProvider.select((value) => value.value?.selectedHost));
-  if (host == null) return const [];
-  ref.read(catalogServiceCallCounterProvider).markCall();
-  final apps =
-      await ref.read(moonlightHelperProvider).applications(host.address);
-  return Future.wait(apps.map((app) async {
-    if (app.artwork == null) {
-      await _cachedArtwork(ref, host.id, host.address, app.id);
-    }
-    return app;
-  }));
-});
+      final host = ref.watch(
+        moonlightSettingsProvider.select((value) => value.value?.selectedHost),
+      );
+      if (host == null) return const [];
+      ref.read(catalogServiceCallCounterProvider).markCall();
+      final apps = await ref
+          .read(moonlightHelperProvider)
+          .applications(host.address);
+      return Future.wait(
+        apps.map((app) async {
+          if (app.artwork == null) {
+            await _cachedArtwork(ref, host.id, host.address, app.id);
+          }
+          return app;
+        }),
+      );
+    });
 
 /// Agrégation du catalogue : la configuration ne connaît plus les sources
 /// distantes. Ajouter une source se fait ici, sans modifier le shell ou Settings.
 final sectionsProvider = Provider<List<CatalogSection>>((ref) {
-  final configured = ref.watch(configProvider.select(
-    (config) => config.value?.sections ?? const <MenuSection>[],
-  ));
+  final configured = ref.watch(
+    configProvider.select(
+      (config) => config.value?.sections ?? const <MenuSection>[],
+    ),
+  );
   final local = configured
-      .map((section) => CatalogApplicationSection(
-            name: section.name,
-            entries: section.entries
-                .map((entry) => CatalogApplicationAdapter(
-                      namespace: 'local',
-                      sourceId: entry.id,
-                      source:
-                          const CatalogSource(kind: CatalogSourceKind.local),
-                      title: entry.title,
-                      subtitle: entry.subtitle,
-                      badge: entry.badge,
-                      artwork: entry.artwork,
-                      launchSpec: entry.launchSpec,
-                    ))
-                .toList(growable: false),
-          ))
+      .map(
+        (section) => CatalogApplicationSection(
+          name: section.name,
+          entries: section.entries
+              .map(
+                (entry) => CatalogApplicationAdapter(
+                  namespace: 'local',
+                  sourceId: entry.id,
+                  source: const CatalogSource(kind: CatalogSourceKind.local),
+                  title: entry.title,
+                  subtitle: entry.subtitle,
+                  badge: entry.badge,
+                  artwork: entry.artwork,
+                  launchSpec: entry.launchSpec,
+                ),
+              )
+              .toList(growable: false),
+        ),
+      )
       .toList(growable: false);
   final remote =
       ref.watch(moonlightCatalogProvider).value ?? const <CatalogApplication>[];
@@ -73,8 +83,8 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   final visibleLocal = remote.isEmpty
       ? local
       : local
-          .where((section) => section.entries.isNotEmpty)
-          .toList(growable: false);
+            .where((section) => section.entries.isNotEmpty)
+            .toList(growable: false);
   ref.watch(folderSourcesKeyProvider);
   final folderSources = ref.read(settingsProvider).folderSources;
   if (!folderSources.contains('local') &&
@@ -100,44 +110,56 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
 /// Alias explicite pour les consommateurs qui parlent en termes de catalogue.
 final catalogSectionsProvider = sectionsProvider;
 
-final moonlightCatalogProvider =
-    FutureProvider<List<CatalogApplication>>((ref) async {
+final moonlightCatalogProvider = FutureProvider<List<CatalogApplication>>((
+  ref,
+) async {
   final config = await ref.watch(moonlightSettingsProvider.future);
   final host = config.selectedHost;
   final apps = await ref.watch(moonlightApplicationsProvider.future);
   if (host == null) return const [];
   final executable = ref.read(moonlightExecutableProvider);
-  final entries = await Future.wait(apps.map((app) async {
-    final command = MoonlightCommand.stream(
+  final entries = await Future.wait(
+    apps.map((app) async {
+      final command = MoonlightCommand.stream(
         host: host.address,
         application: app.title,
-        profile: config.selectedProfile);
-    final artwork = app.artwork?.toFilePath() ??
-        await _cachedArtwork(ref, host.id, host.address, app.id);
-    return CatalogApplicationAdapter(
-      namespace: 'moonlight',
-      sourceId: '${host.id}:${app.id}',
-      source: CatalogSource(
-        kind: CatalogSourceKind.moonlight,
-        groupId: host.id,
-      ),
-      title: app.title,
-      subtitle: host.name,
-      badge: 'STREAM',
-      artwork: artwork == null ? null : Uri.file(artwork),
-      launchSpec: ApplicationLaunchSpec(
-        executable: executable,
-        arguments: command.processArguments,
-        profile: AppProfile.realtime,
-        guideAction: GuideAction.close,
-      ),
-    );
-  }));
+        profile: config.selectedProfile,
+      );
+      final artwork =
+          app.artwork?.toFilePath() ??
+          await _cachedArtwork(ref, host.id, host.address, app.id);
+      return CatalogApplicationAdapter(
+        namespace: 'moonlight',
+        sourceId: '${host.id}:${app.id}',
+        source: CatalogSource(
+          kind: CatalogSourceKind.moonlight,
+          groupId: host.id,
+        ),
+        title: app.title,
+        subtitle: host.name,
+        badge: 'STREAM',
+        artwork: artwork == null ? null : Uri.file(artwork),
+        launchSpec: ApplicationLaunchSpec(
+          executable: executable,
+          arguments: command.processArguments,
+          profile: AppProfile.realtime,
+          // Unlike the historical `close` value, this is an explicit request to
+          // open the launcher menu. Moonlight must remain running and is never
+          // suspended with SIGSTOP.
+          guideAction: GuideAction.openMenu,
+        ),
+      );
+    }),
+  );
   return entries;
 });
 
 Future<String?> _cachedArtwork(
-    Ref ref, String hostId, String address, int appId) async {
+  Ref ref,
+  String hostId,
+  String address,
+  int appId,
+) async {
   final root = ref.read(moonlightArtworkCacheRootProvider);
   final path = '$root/$hostId/$appId.img';
   final file = File(path);
@@ -145,8 +167,9 @@ Future<String?> _cachedArtwork(
   if (await file.exists()) await file.delete();
   try {
     ref.read(catalogServiceCallCounterProvider).markCall();
-    final uri =
-        await ref.read(moonlightHelperProvider).artwork(address, appId, path);
+    final uri = await ref
+        .read(moonlightHelperProvider)
+        .artwork(address, appId, path);
     return uri != null && await _isValidImage(File(uri.toFilePath()))
         ? uri.toFilePath()
         : null;
@@ -164,9 +187,11 @@ Future<bool> _isValidImage(File file) async {
       .openRead(0, 8)
       .fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk));
   const png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  final isPng = bytes.length >= 8 &&
+  final isPng =
+      bytes.length >= 8 &&
       List.generate(8, (index) => bytes[index] == png[index]).every((v) => v);
-  final isJpeg = bytes.length >= 3 &&
+  final isJpeg =
+      bytes.length >= 3 &&
       bytes[0] == 0xff &&
       bytes[1] == 0xd8 &&
       bytes[2] == 0xff;

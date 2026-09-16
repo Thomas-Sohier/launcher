@@ -27,25 +27,29 @@ class CatalogOrganizer {
     final result = <CatalogNode>[];
     if (local.isNotEmpty) {
       if (folderSources.contains('local')) {
-        result.add(CatalogFolderNode(
-          id: 'folder:local',
-          title: 'PC local',
-          badge: '${local.length}',
-          children: local,
-        ));
+        result.add(
+          CatalogFolderNode(
+            id: 'folder:local',
+            title: 'PC local',
+            badge: '${local.length}',
+            children: local,
+          ),
+        );
       } else {
         result.addAll(local);
       }
     }
     for (final entry in moonlightByHost.entries) {
       if (folderSources.contains('moonlight')) {
-        result.add(CatalogFolderNode(
-          id: 'folder:moonlight:${entry.key}',
-          title: 'Moonlight',
-          subtitle: entry.value.first.subtitle,
-          badge: '${entry.value.length}',
-          children: entry.value,
-        ));
+        result.add(
+          CatalogFolderNode(
+            id: 'folder:moonlight:${entry.key}',
+            title: 'Moonlight',
+            subtitle: entry.value.first.subtitle,
+            badge: '${entry.value.length}',
+            children: entry.value,
+          ),
+        );
       } else {
         result.addAll(entry.value);
       }
@@ -91,5 +95,11 @@ class CatalogFolderNode implements CatalogFolder {
 
   @override
   int get hashCode => Object.hash(
-      id, title, subtitle, badge, artwork, Object.hashAll(children));
+    id,
+    title,
+    subtitle,
+    badge,
+    artwork,
+    Object.hashAll(children),
+  );
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'binding.dart';
 import 'device_input_event.dart';
 import 'input_device_info.dart';
+import 'input_isolation.dart';
 import 'input_service.dart';
 import 'navigation.dart';
 
@@ -16,15 +17,24 @@ class ManualInputService implements InputService {
   final _keys = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
   final _errors = StreamController<String>.broadcast();
+  final _isolation = StreamController<InputIsolationStatus>.broadcast();
   bool _started = false;
   bool _disposed = false;
   bool _learning = false;
   Future<void>? _disposal;
   List<Binding> _bindings = const [];
   List<InputDeviceInfo> _currentDevices = const [];
+  InputIsolationState _isolationState = InputIsolationState.released;
+  final int _isolationGeneration = 0;
 
   @override
   List<InputDeviceInfo> get currentDevices => _currentDevices;
+  @override
+  InputIsolationCapabilities get isolationCapabilities =>
+      const InputIsolationCapabilities.none(
+          limitation: 'Manual input has no exclusive device backend.');
+  @override
+  InputIsolationState get isolationState => _isolationState;
   List<Binding> get bindings => _bindings;
   bool get learning => _learning;
   @override
@@ -41,6 +51,64 @@ class ManualInputService implements InputService {
   Stream<void> get onActivity => _activity.stream;
   @override
   Stream<String> get onError => _errors.stream;
+  @override
+  Stream<InputIsolationStatus> get onIsolation => _isolation.stream;
+
+  @override
+  Future<InputIsolationResult> acquireIsolation({
+    InputIsolationRequirements requirements =
+        const InputIsolationRequirements(),
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    if (!_started || _disposed) {
+      return const InputIsolationResult(
+        code: InputIsolationResultCode.notStarted,
+        state: InputIsolationState.failed,
+        generation: 0,
+        message: 'Manual input service is not active.',
+      );
+    }
+    final message = isolationCapabilities.limitation ??
+        'Manual input cannot provide exclusive isolation.';
+    _isolationState = InputIsolationState.failed;
+    _isolation.add(InputIsolationStatus(
+      state: _isolationState,
+      generation: _isolationGeneration,
+      message: message,
+    ));
+    return InputIsolationResult(
+      code: InputIsolationResultCode.unsupported,
+      state: _isolationState,
+      generation: _isolationGeneration,
+      message: message,
+    );
+  }
+
+  @override
+  Future<InputIsolationResult> releaseIsolation({
+    Duration timeout = const Duration(seconds: 2),
+    int? generation,
+  }) async {
+    if (!_started || _disposed) {
+      return const InputIsolationResult(
+        code: InputIsolationResultCode.notStarted,
+        state: InputIsolationState.failed,
+        generation: 0,
+        message: 'Manual input service is not active.',
+      );
+    }
+    _isolationState = InputIsolationState.released;
+    _isolation.add(InputIsolationStatus(
+      state: _isolationState,
+      generation: _isolationGeneration,
+    ));
+    return InputIsolationResult(
+      code: InputIsolationResultCode.released,
+      state: _isolationState,
+      generation: _isolationGeneration,
+      message: 'No exclusive isolation was active.',
+    );
+  }
 
   @override
   Future<void> start(List<Binding> bindings) async {
@@ -129,6 +197,7 @@ class ManualInputService implements InputService {
       _keys.close(),
       _activity.close(),
       _errors.close(),
+      _isolation.close(),
     ]);
   }
 }

@@ -1,8 +1,8 @@
 name: switch_launcher
 description: >-
   A controller-first application launcher for Linux/Sway that replicates the
-  Nintendo Switch home screen, with a resident "Guide" overlay that pauses the
-  running app (SIGSTOP) and brings the menu back to the foreground.
+  Nintendo Switch home screen, with a resident Guide menu that isolates input,
+  pauses compatible local apps and keeps Moonlight realtime sessions running.
 publish_to: "none"
 version: 0.1.0
 
@@ -14,9 +14,10 @@ workspace:
   - packages/launcher_moonlight
 
 environment:
-  # Color.withValues() requires Flutter 3.27 / Dart 3.6.
-  sdk: ">=3.6.0 <4.0.0"
-  flutter: ">=3.27.0"
+  # The shared-engine ViewCollection used by the optional Guide window is
+  # validated with Flutter 3.47.0+ (Dart 3.9+).
+  sdk: ">=3.9.0 <4.0.0"
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:

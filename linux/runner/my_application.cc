@@ -1,6 +1,8 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+
+#include "guide_window.h"
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -10,13 +12,74 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlView* view;
+  GuideWindow* guide_window;
+  FlMethodChannel* guide_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
-// Called when first Flutter frame received.
-static void first_frame_cb(MyApplication* self, FlView* view) {
-  gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+// Called when the main Flutter frame is received. The Guide view has its own
+// callback in guide_window.cc and must never be shown by this runner callback.
+static void first_frame_cb(FlView* view, MyApplication* self) {
+  if (view == self->view) {
+    gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  }
+}
+
+static void guide_method_call_cb(FlMethodChannel* channel,
+                                 FlMethodCall* method_call,
+                                 gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+
+  if (g_strcmp0(method, "create") == 0) {
+    if (self->guide_window == nullptr) {
+      self->guide_window = guide_window_new(fl_view_get_engine(self->view),
+                                            GTK_WINDOW(gtk_widget_get_toplevel(
+                                                GTK_WIDGET(self->view))));
+    }
+    if (self->guide_window == nullptr) {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "unsupported",
+          "gtk-layer-shell is unavailable or unsupported by this display",
+          nullptr));
+    } else {
+      g_autoptr(FlValue) result =
+          fl_value_new_int(guide_window_view_id(self->guide_window));
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+    }
+  } else if (g_strcmp0(method, "show") == 0) {
+    if (self->guide_window == nullptr) {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "not-created", "The Guide window has not been created", nullptr));
+    } else {
+      guide_window_show(self->guide_window);
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
+  } else if (g_strcmp0(method, "hide") == 0) {
+    guide_window_hide(self->guide_window);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to answer Guide window call: %s", error->message);
+  }
+}
+
+static void create_channels(MyApplication* self) {
+  FlEngine* engine = fl_view_get_engine(self->view);
+  FlBinaryMessenger* messenger = fl_engine_get_binary_messenger(engine);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+
+  self->guide_channel = fl_method_channel_new(
+      messenger, "switch_launcher/guide_window", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->guide_channel, guide_method_call_cb, self, nullptr);
 }
 
 // Implements GApplication::activate.
@@ -59,6 +122,7 @@ static void my_application_activate(GApplication* application) {
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  self->view = view;
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.
@@ -69,11 +133,11 @@ static void my_application_activate(GApplication* application) {
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.
-  g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
-                           self);
+  g_signal_connect(view, "first-frame", G_CALLBACK(first_frame_cb), self);
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  create_channels(self);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -120,6 +184,9 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  guide_window_free(self->guide_window);
+  self->guide_window = nullptr;
+  g_clear_object(&self->guide_channel);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }

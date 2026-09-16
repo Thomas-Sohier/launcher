@@ -7,8 +7,9 @@ final moonlightRepositoryProvider = Provider<MoonlightRepository>(
   (_) => MoonlightRepository(),
 );
 
-final moonlightHelperClientProvider =
-    Provider<MoonlightHelperClient>((_) => MoonlightHelperClient());
+final moonlightHelperClientProvider = Provider<MoonlightHelperClient>(
+  (_) => MoonlightHelperClient(),
+);
 
 enum MoonlightStreamOption {
   codec,
@@ -38,15 +39,16 @@ final moonlightClientProvider = Provider<MoonlightClient>((ref) {
 
 final moonlightSettingsProvider =
     AsyncNotifierProvider<MoonlightSettingsNotifier, MoonlightConfig>(
-  MoonlightSettingsNotifier.new,
-);
+      MoonlightSettingsNotifier.new,
+    );
 
 class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
   MoonlightRepository get _repository => ref.read(moonlightRepositoryProvider);
   Future<void> _mutationTail = Future<void>.value();
 
   Future<MoonlightConfig> _update(
-      MoonlightConfig Function(MoonlightConfig) update) {
+    MoonlightConfig Function(MoonlightConfig) update,
+  ) {
     final next = _mutationTail.then<MoonlightConfig>((_) async {
       final current = state.value;
       if (current == null) {
@@ -105,11 +107,13 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
   }
 
   Future<String?> selectApplication(
-      List<MoonlightApplication> applications) async {
+    List<MoonlightApplication> applications,
+  ) async {
     if (applications.isEmpty || state.value == null) return null;
     final current = state.value!;
-    final index = applications
-        .indexWhere((app) => app.title == current.selectedApplication);
+    final index = applications.indexWhere(
+      (app) => app.title == current.selectedApplication,
+    );
     final next = applications[(index + 1) % applications.length];
     await _update((config) => config.copyWith(selectedApplication: next.title));
     return next.title;
@@ -128,43 +132,57 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
   }
 
   Future<MoonlightStreamOption?> cycleStreamOption(
-      MoonlightStreamOption option) async {
+    MoonlightStreamOption option,
+  ) async {
     if (state.value == null) return null;
     await _update((config) {
       final profile = config.selectedProfile;
       final updated = switch (option) {
-        MoonlightStreamOption.codec =>
-          profile.copyWith(codec: _next(profile.codec, MoonlightCodec.values)),
+        MoonlightStreamOption.codec => profile.copyWith(
+          codec: _next(profile.codec, MoonlightCodec.values),
+        ),
         MoonlightStreamOption.hdr => profile.copyWith(hdr: !profile.hdr),
         MoonlightStreamOption.rotation => profile.copyWith(
-              rotation: switch (profile.rotation) {
+          rotation: switch (profile.rotation) {
             0 => 90,
             90 => 180,
             180 => 270,
             _ => 0,
-          }),
+          },
+        ),
         MoonlightStreamOption.remote => profile.copyWith(
-            remote: _next(profile.remote, MoonlightRemote.values)),
-        MoonlightStreamOption.localAudio =>
-          profile.copyWith(localAudio: !profile.localAudio),
+          remote: _next(profile.remote, MoonlightRemote.values),
+        ),
+        MoonlightStreamOption.localAudio => profile.copyWith(
+          localAudio: !profile.localAudio,
+        ),
         MoonlightStreamOption.surround => profile.copyWith(
-            surround: _next(profile.surround, MoonlightSurround.values)),
-        MoonlightStreamOption.gameSettings =>
-          profile.copyWith(allowGameSettings: !profile.allowGameSettings),
-        MoonlightStreamOption.unsupported =>
-          profile.copyWith(allowUnsupported: !profile.allowUnsupported),
-        MoonlightStreamOption.quitAfter =>
-          profile.copyWith(quitAppAfter: !profile.quitAppAfter),
-        MoonlightStreamOption.viewOnly =>
-          profile.copyWith(viewOnly: !profile.viewOnly),
-        MoonlightStreamOption.mouseEmulation =>
-          profile.copyWith(mouseEmulation: !profile.mouseEmulation),
-        MoonlightStreamOption.windowed =>
-          profile.copyWith(windowed: !profile.windowed),
+          surround: _next(profile.surround, MoonlightSurround.values),
+        ),
+        MoonlightStreamOption.gameSettings => profile.copyWith(
+          allowGameSettings: !profile.allowGameSettings,
+        ),
+        MoonlightStreamOption.unsupported => profile.copyWith(
+          allowUnsupported: !profile.allowUnsupported,
+        ),
+        MoonlightStreamOption.quitAfter => profile.copyWith(
+          quitAppAfter: !profile.quitAppAfter,
+        ),
+        MoonlightStreamOption.viewOnly => profile.copyWith(
+          viewOnly: !profile.viewOnly,
+        ),
+        MoonlightStreamOption.mouseEmulation => profile.copyWith(
+          mouseEmulation: !profile.mouseEmulation,
+        ),
+        MoonlightStreamOption.windowed => profile.copyWith(
+          windowed: !profile.windowed,
+        ),
         MoonlightStreamOption.platform => profile.copyWith(
-            platform: _next(profile.platform, MoonlightPlatform.values)),
+          platform: _next(profile.platform, MoonlightPlatform.values),
+        ),
         MoonlightStreamOption.logLevel => profile.copyWith(
-            logLevel: _next(profile.logLevel, MoonlightLogLevel.values)),
+          logLevel: _next(profile.logLevel, MoonlightLogLevel.values),
+        ),
       };
       return config.copyWith(
         profiles: [
