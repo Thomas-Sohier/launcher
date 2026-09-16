@@ -67,18 +67,26 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
       .toList(growable: false);
   final remote =
       ref.watch(moonlightCatalogProvider).value ?? const <CatalogApplication>[];
+  // The seeded configuration contains an empty "Apps" section. Keep it when
+  // there is no catalogue at all (so the empty-state UI remains meaningful),
+  // but do not let it hide the first remote section once Moonlight is ready.
+  final visibleLocal = remote.isEmpty
+      ? local
+      : local
+          .where((section) => section.entries.isNotEmpty)
+          .toList(growable: false);
   ref.watch(folderSourcesKeyProvider);
   final folderSources = ref.read(settingsProvider).folderSources;
   if (!folderSources.contains('local') &&
       !folderSources.contains('moonlight')) {
     return List.unmodifiable([
-      ...local,
+      ...visibleLocal,
       if (remote.isNotEmpty)
         CatalogApplicationSection(name: 'Moonlight', entries: remote),
     ]);
   }
   final applications = <CatalogApplication>[
-    for (final section in local) ...section.entries,
+    for (final section in visibleLocal) ...section.entries,
     ...remote,
   ];
   return [

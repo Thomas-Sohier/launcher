@@ -25,8 +25,15 @@ build() {
 install_binary() {
   log "Installing bundle to $INSTALL_DIR (needs sudo)…"
   local bundle
-  bundle="$(find "$REPO_DIR/build/linux" -type d -name bundle | head -1)"
-  [ -n "$bundle" ] || { echo "No bundle found; run build first." >&2; exit 1; }
+  # Always deploy the release bundle. A previous debug build may still exist
+  # under build/linux and also contains a libexec directory, so selecting the
+  # first arbitrary bundle could silently omit the production helper.
+  bundle="$(find "$REPO_DIR/build/linux" -type d -path '*/release/bundle' -print -quit)"
+  [ -n "$bundle" ] || { echo "No release bundle found; run build first." >&2; exit 1; }
+  [ -x "$bundle/libexec/launcher-moonlight-helper" ] || {
+    echo "Moonlight helper missing from release bundle: $bundle" >&2
+    exit 1
+  }
   sudo mkdir -p "$INSTALL_DIR"
   sudo cp -r "$bundle"/. "$INSTALL_DIR/"
   # The Flutter runner binary is named after the pubspec `name`.

@@ -101,10 +101,40 @@ flowchart TD
 
 ### 1. Prérequis (Debian 12)
 
+Installation complète pour compiler, exécuter Sway/Flutter, utiliser Moonlight
+et diagnostiquer le décodage matériel :
+
 ```bash
-sudo apt install sway swayidle xwayland dbus foot git clang cmake ninja-build \
-                 pkg-config libgtk-3-dev
+sudo apt install \
+  sway swaybg swayidle xwayland dbus-user-session seatd foot git \
+  clang cmake ninja-build pkg-config libgtk-3-dev \
+  libssl-dev libcurl4-openssl-dev libexpat1-dev \
+  libavahi-client-dev libavahi-common-dev \
+  libavcodec59 libavutil57 libswresample4 libsdl2-2.0-0 \
+  libva2 libva-drm2 libva-wayland2 libva-x11-2 vainfo \
+  mesa-va-drivers intel-media-va-driver \
+  libdrm2 libgbm1 libegl1 libgles2 libevdev2 libudev1 \
+  libasound2 libpulse0 dkms linux-headers-$(uname -r) \
+  grim wtype
 # Flutter : https://docs.flutter.dev/get-started/install/linux
+```
+
+`grim` et `wtype` servent uniquement aux tests headless. `dkms` et les
+headers sont nécessaires à l'installation de `xpadneo`. Pour AMD, conserver
+`mesa-va-drivers` et utiliser le pilote VA-API adapté ; pour NVIDIA, installer
+le pilote NVIDIA et son support VA-API.
+
+Moonlight Embedded **2.7.1** doit également être installé séparément dans le
+préfixe `~/.local` : `moonlight` dans `~/.local/bin`, `libgamestream.so` et
+`libmoonlight-common.so` dans `~/.local/lib`. Le build Flutter embarque ensuite
+le helper `launcher-moonlight-helper` et ces deux bibliothèques dans le bundle.
+
+Pour le décodage matériel Intel, ajouter l'utilisateur de la session au groupe
+`render`, puis se reconnecter :
+
+```bash
+sudo usermod -aG render kiosk
+vainfo --display drm --device /dev/dri/renderD128
 ```
 
 ### 2. Générer le dossier plateforme Linux + patch app_id

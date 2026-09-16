@@ -25,6 +25,7 @@ xwayland enable
 # --- Workspaces: 1 = launcher, 2 = launched app ---
 # Must match launcher_app_id in config.toml.
 assign [app_id="fl_launcher"] workspace number 1
+for_window [app_id="fl_launcher"] fullscreen enable
 # Safety-net rules (fine control is done by the launcher via swaymsg):
 for_window [app_id="moonlight"] move to workspace number 2, fullscreen enable
 for_window [class="RetroArch"]  move to workspace number 2, fullscreen enable
