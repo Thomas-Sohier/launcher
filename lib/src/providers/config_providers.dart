@@ -172,6 +172,12 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
         ? next.folderSources
         : current.folderSources,
     language: next.language != base.language ? next.language : current.language,
+    soundEffects: next.soundEffects != base.soundEffects
+        ? next.soundEffects
+        : current.soundEffects,
+    soundVolume: next.soundVolume != base.soundVolume
+        ? next.soundVolume
+        : current.soundVolume,
   );
 }
 

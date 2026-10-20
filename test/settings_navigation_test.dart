@@ -71,7 +71,9 @@ void main() {
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 2);
     expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 4);
+    expect(container.read(settingsNavProvider).rowIndex, 3);
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 5);
     expect(navigation.down(), isFalse);
   });
 }

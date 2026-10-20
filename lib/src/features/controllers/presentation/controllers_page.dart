@@ -4,6 +4,7 @@ import 'package:switch_launcher/src/features/controllers/application/controllers
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
+import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 TextStyle _sharedText(
   LauncherTheme theme,
@@ -64,7 +65,7 @@ class ControllersPage extends StatelessWidget {
       builder: (context, constraints) {
         final scale = (constraints.maxHeight / 1080).clamp(.72, 1.35);
         return ColoredBox(
-          color: const Color(0xFF15171B),
+          color: const Color(0xFF2D2D2D),
           child: SafeArea(
             child: Column(
               children: [
@@ -174,34 +175,24 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 92 * scale,
-      padding: EdgeInsets.symmetric(horizontal: 48 * scale),
-      decoration: const BoxDecoration(
-        color: Color(0xFF202228),
-        border: Border(bottom: BorderSide(color: Color(0xFF44474D))),
+      height: theme.settings.headerHeight * scale,
+      margin: EdgeInsets.symmetric(
+        horizontal: theme.settings.footerHorizontalPadding * scale * .5,
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: theme.settings.headerHorizontalPadding * scale,
+      ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.settings.headerDivider)),
       ),
       child: Row(
         children: [
-          Container(
-            width: 46 * scale,
-            height: 46 * scale,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: theme.accent,
-              boxShadow: [
-                BoxShadow(
-                  color: theme.accent.withValues(alpha: .25),
-                  blurRadius: 14 * scale,
-                ),
-              ],
-            ),
-            child: Icon(
-              Icons.sports_esports,
-              color: const Color(0xFF111318),
-              size: 27 * scale,
-            ),
+          Icon(
+            Icons.sports_esports_outlined,
+            color: theme.onSurface,
+            size: theme.settings.headerIconSize * scale,
           ),
-          SizedBox(width: 18 * scale),
+          SizedBox(width: theme.settings.headerGap * scale),
           Text(
             strings.text('Controllers'),
             style: _sharedText(
@@ -210,17 +201,6 @@ class _Header extends StatelessWidget {
               scale,
               theme.onSurface,
               weight: FontWeight.w400,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            'switch launcher',
-            style: _sharedText(
-              theme,
-              theme.material.textTheme.bodyMedium,
-              scale,
-              theme.muted,
-              letterSpacing: .7,
             ),
           ),
         ],
@@ -295,102 +275,102 @@ class _DeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFF202228),
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: 24 * scale,
-            vertical: 16 * scale,
-          ),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: selected ? theme.accent : const Color(0xFF393C42),
-              width: selected ? 2 : 1,
+    return FocusFrame(
+      active: selected,
+      theme: theme,
+      unit: scale,
+      radius: 4,
+      child: Material(
+        color: theme.settings.tile,
+        borderRadius: BorderRadius.circular(4),
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 24 * scale,
+              vertical: 16 * scale,
             ),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 48 * scale,
-                height: 48 * scale,
-                decoration: BoxDecoration(
-                  color: theme.accent.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(4),
+            child: Row(
+              children: [
+                Container(
+                  width: 48 * scale,
+                  height: 48 * scale,
+                  decoration: BoxDecoration(
+                    color: theme.accent.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Icon(
+                    Icons.sports_esports_outlined,
+                    color: theme.accent,
+                    size: 29 * scale,
+                  ),
                 ),
-                child: Icon(
-                  Icons.sports_esports_outlined,
-                  color: theme.accent,
-                  size: 29 * scale,
-                ),
-              ),
-              SizedBox(width: 20 * scale),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      device.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: _sharedText(
-                        theme,
-                        theme.material.textTheme.titleLarge,
-                        scale,
-                        theme.onSurface,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 5 * scale),
-                    Text(
-                      device.eventPath,
-                      overflow: TextOverflow.ellipsis,
-                      style: _sharedText(
-                        theme,
-                        theme.material.textTheme.bodyMedium,
-                        scale,
-                        theme.muted,
-                      ).copyWith(fontFamily: 'monospace'),
-                    ),
-                    if (device.lastActivity != null)
+                SizedBox(width: 20 * scale),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        '${strings.text('Last activity')}: ${device.lastActivity!.toLocal().toIso8601String().substring(11, 19)}',
+                        device.name,
+                        overflow: TextOverflow.ellipsis,
                         style: _sharedText(
                           theme,
-                          theme.material.textTheme.bodyMedium,
+                          theme.material.textTheme.titleLarge,
                           scale,
-                          theme.muted,
+                          theme.onSurface,
+                          weight: FontWeight.w600,
                         ),
                       ),
-                    if (device.error != null)
+                      SizedBox(height: 5 * scale),
                       Text(
-                        device.error!,
-                        maxLines: 2,
+                        device.eventPath,
                         overflow: TextOverflow.ellipsis,
                         style: _sharedText(
                           theme,
                           theme.material.textTheme.bodyMedium,
                           scale,
-                          const Color(0xFFFF8A96),
-                        ),
+                          theme.muted,
+                        ).copyWith(fontFamily: 'monospace'),
                       ),
-                  ],
+                      if (device.lastActivity != null)
+                        Text(
+                          '${strings.text('Last activity')}: ${device.lastActivity!.toLocal().toIso8601String().substring(11, 19)}',
+                          style: _sharedText(
+                            theme,
+                            theme.material.textTheme.bodyMedium,
+                            scale,
+                            theme.muted,
+                          ),
+                        ),
+                      if (device.error != null)
+                        Text(
+                          device.error!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: _sharedText(
+                            theme,
+                            theme.material.textTheme.bodyMedium,
+                            scale,
+                            const Color(0xFFFF8A96),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              _Status(
-                device: device,
-                theme: theme,
-                strings: strings,
-                scale: scale,
-              ),
-              SizedBox(width: 16 * scale),
-              Icon(
-                Icons.chevron_right,
-                color: selected ? theme.accent : theme.muted,
-                size: 28 * scale,
-              ),
-            ],
+                _Status(
+                  device: device,
+                  theme: theme,
+                  strings: strings,
+                  scale: scale,
+                ),
+                SizedBox(width: 16 * scale),
+                Icon(
+                  Icons.chevron_right,
+                  color: selected ? theme.accent : theme.muted,
+                  size: 28 * scale,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -491,7 +471,7 @@ class _TestPanel extends StatelessWidget {
       margin: EdgeInsets.only(bottom: 12 * scale),
       padding: EdgeInsets.all(22 * scale),
       decoration: BoxDecoration(
-        color: const Color(0xFF292C31),
+        color: const Color(0xFF3A3A3A),
         border: Border.all(color: theme.accent.withValues(alpha: .55)),
         borderRadius: BorderRadius.circular(4),
       ),
@@ -661,7 +641,7 @@ class _ButtonIndicator extends StatelessWidget {
     height: 34 * scale,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: pressed ? theme.accent : const Color(0xFF202228),
+      color: pressed ? theme.accent : const Color(0xFF353535),
       border: Border.all(color: pressed ? theme.accent : theme.muted),
       borderRadius: BorderRadius.circular(4),
     ),
@@ -671,7 +651,7 @@ class _ButtonIndicator extends StatelessWidget {
         theme,
         theme.material.textTheme.bodyMedium,
         scale,
-        pressed ? const Color(0xFF111318) : theme.onSurface,
+        pressed ? const Color(0xFF1E1E1E) : theme.onSurface,
         weight: FontWeight.w700,
       ),
     ),
@@ -718,8 +698,8 @@ class _StickIndicator extends StatelessWidget {
           height: 92 * scale,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF202228),
-            border: Border.all(color: const Color(0xFF45484E)),
+            color: const Color(0xFF353535),
+            border: Border.all(color: const Color(0xFF545454)),
           ),
           child: Stack(
             children: [
@@ -727,14 +707,14 @@ class _StickIndicator extends StatelessWidget {
                 child: Container(
                   width: 1,
                   height: 78 * scale,
-                  color: const Color(0xFF34373C),
+                  color: const Color(0xFF444444),
                 ),
               ),
               Center(
                 child: Container(
                   width: 78 * scale,
                   height: 1,
-                  color: const Color(0xFF34373C),
+                  color: const Color(0xFF444444),
                 ),
               ),
               Align(
@@ -770,8 +750,8 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.symmetric(vertical: 64 * scale, horizontal: 24 * scale),
     decoration: BoxDecoration(
-      color: const Color(0xFF202228),
-      border: Border.all(color: const Color(0xFF393C42)),
+      color: const Color(0xFF353535),
+      border: Border.all(color: const Color(0xFF474747)),
       borderRadius: BorderRadius.circular(4),
     ),
     child: Column(

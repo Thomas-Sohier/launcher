@@ -27,11 +27,24 @@ void main() {
       expect(huge.safeInset, lessThanOrEqualTo(96));
     });
 
-    test('layout regions sum within the usable height', () {
+    test('layout regions fill the screen below the top safe area', () {
       final m = metricsFor(1920, 1080);
-      final usable = 1080 - 2 * m.safeInset;
-      expect(m.statusBarHeight + m.dockHeight + m.centerHeight,
+      // The footer reaches the bottom edge, like the console HOME menu.
+      final usable = 1080 - m.safeInset;
+      expect(
+          m.statusBarHeight + m.centerHeight + m.dockHeight + m.footerHeight,
           closeTo(usable, 0.001));
+      expect(m.titleBandHeight + m.tileHeight,
+          lessThanOrEqualTo(m.centerHeight));
+    });
+
+    test('square tiles leave the next one bleeding off a 16:9 screen', () {
+      final m = metricsFor(1920, 1080);
+      expect(m.tileSize, m.tileHeight);
+      expect(m.visibleTiles, 4);
+      final fifth = m.rowStart + 4 * (m.tileSize + m.tileGap);
+      expect(fifth, lessThan(1920));
+      expect(fifth + m.tileSize, greaterThan(1920));
     });
 
     test('ultrawide fits more tiles than a narrow 16:9', () {

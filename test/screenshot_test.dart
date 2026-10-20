@@ -236,14 +236,29 @@ Future<void> _loadFonts() async {
       .resolve((flutter['rootUri'] as String).replaceFirst(RegExp(r'/?$'), '/'))
       .resolve('../../')
       .toFilePath();
-  // Real text font (falls back to DejaVu if the SDK copy is absent).
-  await _loadFontIfPresent('Roboto', [
-    '$root/engine/src/flutter/txt/third_party/fonts/Roboto-Regular.ttf',
-    '$home/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-  ]);
-  // Real icon font from the built bundle so dock/status icons render.
+  final materialFonts = '$root/bin/cache/artifacts/material_fonts';
+  // Every Roboto weight, so medium/bold text is not synthesised.
+  final roboto = [
+    for (final weight in ['Light', 'Regular', 'Medium', 'Bold', 'Black'])
+      File('$materialFonts/Roboto-$weight.ttf'),
+  ].where((file) => file.existsSync()).toList();
+  if (roboto.isNotEmpty) {
+    final loader = FontLoader('Roboto');
+    for (final file in roboto) {
+      loader.addFont(Future.value(file.readAsBytesSync().buffer.asByteData()));
+    }
+    await loader.load();
+  } else {
+    // Real text font (falls back to DejaVu if the SDK copy is absent).
+    await _loadFontIfPresent('Roboto', [
+      '$root/engine/src/flutter/txt/third_party/fonts/Roboto-Regular.ttf',
+      '$home/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    ]);
+  }
+  // Complete icon font from the SDK (a release bundle copy is tree-shaken).
   await _loadFontIfPresent('MaterialIcons', [
+    '$materialFonts/MaterialIcons-Regular.otf',
     'build/linux/x64/release/bundle/data/flutter_assets/fonts/MaterialIcons-Regular.otf',
     'build/flutter_assets/fonts/MaterialIcons-Regular.otf',
   ]);
@@ -420,12 +435,14 @@ void main() {
           focus: FocusState(sections: config.sections, tileIndex: 1),
           assetsRoot: '/nonexistent',
         ),
+        // Mirrors _RetainedSessionHost: bottom-right, above the footer.
         Positioned(
-          top: 92,
-          right: 40,
-          left: 40,
+          bottom:
+              ResponsiveMetrics.of(const Size(1920, 1080)).footerHeight + 27,
+          right: 54,
+          left: 54,
           child: Align(
-            alignment: Alignment.topRight,
+            alignment: Alignment.bottomRight,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: SessionResumeBanner(

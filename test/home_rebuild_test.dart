@@ -16,6 +16,11 @@ void main() {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // The focus frame pulses forever; the accessibility setting freezes it
+    // so pumpAndSettle can settle.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final container = ProviderContainer(overrides: [
       settingsProvider.overrideWithValue(const Settings(showClock: false)),
       sectionsProvider.overrideWithValue([

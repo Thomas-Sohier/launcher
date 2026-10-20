@@ -24,12 +24,14 @@ lib/src/
       models/                     état de navigation, valeurs, actions et schéma
       application/                settings_providers.dart, settings_actions.dart
       presentation/               SettingsContainer et SettingsPage
+  audio/                        effets sonores : enum, synthèse, mixeur, worker ALSA
   catalog/                      contrats, sources et agrégation du catalogue
   shared/
     assets/                       résolution des chemins d'images
     layout/                       ResponsiveMetrics
     theme/                        LauncherTheme
     notifications/                toast_provider.dart
+    widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
   providers/                      injection des services, bootstrap et orchestration du shell
 ```
 
@@ -59,3 +61,9 @@ Le `NavigationInputRegion` de l'application (`lib/src/app/input/`) adapte les to
 | Page précédente / Page suivante | Section ou catégorie précédente / suivante |
 
 Les flèches acceptent la répétition du clavier. Confirmer et revenir agissent uniquement au premier appui. Les combinaisons Ctrl, Alt ou Meta et les champs de texte gardent leurs touches. Échap sur l'accueil conserve le comportement du bouton B du gamepad, sans quitter le launcher. La capture globale du Guide pour une application Linux au premier plan reste gérée par evdev.
+
+## Focus et sons
+
+Tout élément sélectionnable porte `FocusFrame` (`shared/widgets/focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation est infinie ; elle se fige quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
+
+Les sons sont déclenchés par `ShellController` selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker ALSA et surcharge le provider. Les tests restent ainsi silencieux sans configuration.

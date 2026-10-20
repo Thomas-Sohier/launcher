@@ -1,4 +1,8 @@
 // Layer 5 — responsive, localised in-game pause overlay.
+//
+// A console-style dialog: graphite panel over a dark scrim, the application
+// name and its state in a header, then a ruled list whose focused row wears
+// the shared pulsing focus frame. Button hints sit under the panel.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +11,8 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
+import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 class OverlayMenu extends ConsumerWidget {
   const OverlayMenu({
@@ -31,6 +37,11 @@ class OverlayMenu extends ConsumerWidget {
     final strings = ref.watch(stringsProvider);
     final tokens = theme.overlay;
     final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
+    final streaming = sessionKind == OverlaySessionKind.moonlightActive;
+    final divider = ColoredBox(
+      color: theme.divider,
+      child: SizedBox(height: scale.clamp(1.0, 2.0), width: double.infinity),
+    );
 
     return ColoredBox(
       color: theme.overlayScrim,
@@ -38,37 +49,107 @@ class OverlayMenu extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              appTitle,
-              style: theme.scaledTextStyle(
-                theme.material.textTheme.displaySmall,
-                scale,
-                theme.onSurface,
-                weight: FontWeight.w700,
+            Container(
+              width: tokens.panelWidth * scale,
+              decoration: BoxDecoration(
+                color: tokens.panel,
+                borderRadius: BorderRadius.circular(tokens.panelRadius * scale),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .45),
+                    blurRadius: 40 * scale,
+                    offset: Offset(0, 12 * scale),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.headerHorizontalPadding * scale,
+                      vertical: tokens.headerVerticalPadding * scale,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          streaming
+                              ? Icons.cast_connected_rounded
+                              : Icons.pause_circle_filled_rounded,
+                          color: theme.accent,
+                          size: tokens.itemIconSize * scale * 1.6,
+                        ),
+                        SizedBox(
+                          width: tokens.itemHorizontalPadding * scale * .6,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                appTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.scaledTextStyle(
+                                  theme.material.textTheme.headlineSmall,
+                                  scale,
+                                  theme.onSurface,
+                                  weight: FontWeight.w500,
+                                ),
+                              ),
+                              SizedBox(height: tokens.titleGap * scale),
+                              Text(
+                                strings.text(
+                                  streaming ? 'Active stream' : 'Paused',
+                                ),
+                                style: theme.scaledTextStyle(
+                                  theme.material.textTheme.bodyLarge,
+                                  scale,
+                                  theme.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  divider,
+                  SizedBox(height: tokens.itemInset * scale),
+                  for (final choice in order)
+                    _OverlayItem(
+                      choice: choice,
+                      theme: theme,
+                      strings: strings,
+                      scale: scale,
+                      sessionKind: sessionKind,
+                    ),
+                  SizedBox(height: tokens.itemInset * scale),
+                ],
               ),
             ),
-            SizedBox(height: tokens.titleGap * scale),
-            Text(
-              strings.text(
-                sessionKind == OverlaySessionKind.moonlightActive
-                    ? 'Active stream'
-                    : 'Paused',
-              ),
-              style: theme.scaledTextStyle(
-                theme.material.textTheme.bodyLarge,
-                scale,
-                theme.muted,
+            SizedBox(height: tokens.headerVerticalPadding * scale),
+            SizedBox(
+              width: tokens.panelWidth * scale,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ControllerHint(
+                    button: 'B',
+                    label: strings.text('Back'),
+                    theme: theme,
+                    unit: scale,
+                  ),
+                  SizedBox(width: tokens.itemHorizontalPadding * scale),
+                  ControllerHint(
+                    button: 'A',
+                    label: strings.text('OK'),
+                    theme: theme,
+                    unit: scale,
+                  ),
+                ],
               ),
             ),
-            SizedBox(height: tokens.menuGap * scale),
-            for (final choice in order)
-              _OverlayItem(
-                choice: choice,
-                theme: theme,
-                strings: strings,
-                scale: scale,
-                sessionKind: sessionKind,
-              ),
           ],
         ),
       ),
@@ -104,10 +185,10 @@ class _OverlayItem extends ConsumerWidget {
     OverlayChoice.settings => strings.text('Settings'),
   };
   static const _icons = <OverlayChoice, IconData>{
-    OverlayChoice.resume: Icons.play_arrow,
-    OverlayChoice.home: Icons.home,
-    OverlayChoice.quit: Icons.stop,
-    OverlayChoice.settings: Icons.settings,
+    OverlayChoice.resume: Icons.play_arrow_rounded,
+    OverlayChoice.home: Icons.home_rounded,
+    OverlayChoice.quit: Icons.close_rounded,
+    OverlayChoice.settings: Icons.settings_rounded,
   };
 
   @override
@@ -116,39 +197,37 @@ class _OverlayItem extends ConsumerWidget {
       overlayProvider.select((current) => current == choice),
     );
     final tokens = theme.overlay;
+    final quit = choice == OverlayChoice.quit;
 
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: tokens.itemSpacing * scale),
-      child: RepaintBoundary(
+      padding: EdgeInsets.symmetric(
+        horizontal: tokens.itemInset * scale,
+        vertical: tokens.itemInset * scale * .3,
+      ),
+      child: FocusFrame(
+        active: highlighted,
+        theme: theme,
+        unit: scale,
+        radius: 4 * scale,
         child: AnimatedContainer(
           duration: tokens.animation,
           curve: Curves.easeOutCubic,
-          width: tokens.itemWidth * scale,
+          height: tokens.itemHeight * scale,
           padding: EdgeInsets.symmetric(
             horizontal: tokens.itemHorizontalPadding * scale,
-            vertical: tokens.itemVerticalPadding * scale,
           ),
           decoration: BoxDecoration(
-            color: highlighted ? theme.accent : tokens.idleFill,
-            borderRadius: BorderRadius.circular(tokens.itemRadius * scale),
-            boxShadow: highlighted
-                ? [
-                    BoxShadow(
-                      color: theme.accent.withValues(alpha: .4),
-                      blurRadius: 20 * scale,
-                      spreadRadius: scale,
-                    ),
-                  ]
-                : const [],
+            color: highlighted ? tokens.focusedFill : Colors.transparent,
+            borderRadius: BorderRadius.circular(4 * scale),
           ),
           child: Row(
             children: [
               Icon(
                 _icons[choice],
-                color: highlighted ? tokens.accentForeground : theme.onSurface,
+                color: quit ? const Color(0xFFFF6B6B) : theme.onSurface,
                 size: tokens.itemIconSize * scale,
               ),
-              SizedBox(width: tokens.itemHorizontalPadding * scale * .8),
+              SizedBox(width: tokens.itemHorizontalPadding * scale * .7),
               Expanded(
                 child: Text(
                   _label(),
@@ -156,8 +235,8 @@ class _OverlayItem extends ConsumerWidget {
                   style: theme.scaledTextStyle(
                     theme.material.textTheme.titleLarge,
                     scale,
-                    highlighted ? tokens.accentForeground : theme.onSurface,
-                    weight: FontWeight.w600,
+                    theme.onSurface,
+                    weight: FontWeight.w500,
                   ),
                 ),
               ),

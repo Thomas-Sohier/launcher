@@ -29,11 +29,11 @@ class SessionResumeBanner extends StatelessWidget {
         child: InkWell(
           key: const ValueKey('retained-session-banner'),
           onTap: onResume,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(10),
           child: Ink(
             decoration: BoxDecoration(
-              color: const Color(0xE61A1A1A),
-              borderRadius: BorderRadius.circular(18),
+              color: const Color(0xF23A3A3A),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: accent.withValues(alpha: .65)),
               boxShadow: [
                 BoxShadow(

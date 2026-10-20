@@ -54,6 +54,10 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_3440x1440.png` | accueil, ultrawide |
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
 | `overlay_1920x1080.png` | overlay pause (bouton Guide) |
+| `settings_*.png`, `controllers_*.png` | Paramètres et Manettes |
+
+Pour écouter les effets sonores (synthétisés, joués via ALSA) :
+`dart run tool/play_sounds.dart` ; `--wav build/sounds` les exporte en WAV.
 
 **Workflow de revue visuelle pour Claude** : lancer la commande ci-dessus, puis
 `Read` les PNG de `test/goldens/` pour regarder le rendu. C'est la façon de

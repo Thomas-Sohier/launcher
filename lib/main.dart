@@ -7,11 +7,15 @@
 // the global toast layer. Designed to fail soft (§9): a hard startup error shows
 // a diagnostic screen instead of crashing the supervised kiosk session.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/router.dart';
+import 'package:switch_launcher/src/audio/sound_player.dart';
+import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/shell_controller.dart';
@@ -20,11 +24,16 @@ import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Audio is best-effort and off the boot path: the worker opens ALSA while
+  // the rest of the backend starts, and stays silent if no device is found.
+  final sounds = SoundEffects();
+  unawaited(sounds.start());
   // Startup errors are rendered by LauncherApp; automatic retries would hide
   // a timeout and keep the old asynchronous work alive indefinitely.
   runWidget(
     ProviderScope(
       retry: (_, __) => null,
+      overrides: [soundEffectsProvider.overrideWithValue(sounds)],
       child: const LauncherViewsRoot(child: LauncherApp()),
     ),
   );
@@ -147,7 +156,7 @@ class _ToastPill extends StatelessWidget {
     return Center(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0xEB1A1A1A), // Noir Switch opaque à 92%
+          color: const Color(0xF23A3A3A), // Noir Switch opaque à 92%
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: theme.accent.withValues(alpha: 0.5),

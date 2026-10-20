@@ -1,4 +1,8 @@
-// --- Riverpod Integration ---------------------------------------------------
+// Layer 5 — responsive geometry of the home screen.
+//
+// Proportions follow the console home menu, expressed at a 1080p reference
+// and scaled with the usable height: status bar · selected title · one row of
+// square tiles anchored on the left · round dock buttons · footer hints.
 
 import 'dart:math' as math;
 
@@ -11,60 +15,86 @@ class ResponsiveMetrics {
   // Constantes de design console (§5.3)
   static const double _defaultOverscan =
       0.05; // 5% de safe area TV (54px en 1080p)
-  static const double _defaultTileAspectRatio = 16 / 10; // Format carte paysage
-  static const double _defaultCornerRadius = 0.08; // Arrondi Switch style
+  static const double _defaultTileAspectRatio = 1; // Jaquettes carrées
+  static const double _defaultCornerRadius = 0.012; // Coins presque vifs
 
   const ResponsiveMetrics._({
     required this.screen,
     required this.scale,
     required this.safeInset,
     required this.statusBarHeight,
+    required this.avatarSize,
+    required this.titleBandHeight,
     required this.dockHeight,
+    required this.footerHeight,
     required this.tileSize,
     required this.tileHeight,
     required this.tileGap,
     required this.tileRadius,
+    required this.rowStart,
     required this.dockButtonSize,
+    required this.dockGap,
     required this.titleFontSize,
     required this.subtitleFontSize,
     required this.statusFontSize,
     required this.badgeFontSize,
+    required this.dockLabelFontSize,
     required this.centerHeight,
-    required this.indicatorHeight,
   });
 
   final Size screen;
+
+  /// Responsive unit: 1.0 at the 1080p reference.
   final double scale;
   final double safeInset;
   final double statusBarHeight;
+  final double avatarSize;
+
+  /// Band above the tiles holding the selected application's name.
+  final double titleBandHeight;
   final double dockHeight;
+
+  /// Divider + controller hints, reaching the bottom edge of the screen.
+  final double footerHeight;
   final double centerHeight;
-  final double indicatorHeight;
+
+  /// Tile width (equal to [tileHeight] for the default square artwork).
   final double tileSize;
   final double tileHeight;
   final double tileGap;
   final double tileRadius;
+
+  /// Distance from the left edge to the first tile, kept on the right too.
+  final double rowStart;
   final double dockButtonSize;
+  final double dockGap;
   final double titleFontSize;
   final double subtitleFontSize;
   final double statusFontSize;
   final double badgeFontSize;
+  final double dockLabelFontSize;
 
+  /// Number of tiles fully visible before the row scrolls.
   int get visibleTiles => math.max(
     1,
-    ((screen.width - 2 * safeInset) / (tileSize + tileGap)).floor(),
+    ((screen.width - 2 * rowStart + tileGap) / (tileSize + tileGap) + 1e-6)
+        .floor(),
   );
 
   // --- Constantes de référence 1080p -----------------------------------------
   static const double _refUsableH = 1080 - 2 * 54; // 972
-  static const double _refStatusBar = 84;
-  static const double _refDock = 150;
-  static const double _refIndicator = 44;
-  static const double _tileWidthFraction = 0.27;
-  static const double _tileBandFill = 0.90;
+  static const double _refStatusBar = 96;
+  static const double _refAvatar = 64;
+  static const double _refTitleBand = 58;
+  static const double _refTile = 384;
+  static const double _refRowStart = 154;
+  static const double _refDock = 176;
+  static const double _refDockButton = 112;
+  static const double _refDockGap = 28;
+  static const double _refFooter = 104;
+  static const double _tileGapFraction = 0.0625;
+  static const double _maxTileWidthFraction = 0.62;
 
-  /// Calcule les métriques. Les fractions géométriques ont maintenant des
-  /// valeurs par défaut conformes au design guide console.
   factory ResponsiveMetrics.of(
     Size size, {
     double overscanFraction = _defaultOverscan,
@@ -79,50 +109,50 @@ class ResponsiveMetrics {
         .clamp(8.0, 96.0)
         .toDouble();
     final usableH = h - 2 * safeInset;
-
-    final autoScale = usableH / _refUsableH;
-    final scale = (autoScale * uiScale).clamp(0.5, 3.0).toDouble();
+    final scale = (usableH / _refUsableH * uiScale).clamp(0.5, 3.0).toDouble();
 
     final statusBarHeight = _refStatusBar * scale;
+    final titleBandHeight = _refTitleBand * scale;
     final dockHeight = _refDock * scale;
-    final indicatorHeight = _refIndicator * scale;
-    final centerHeight = math.max(0.0, usableH - statusBarHeight - dockHeight);
+    final footerHeight = _refFooter * scale;
+    final centerHeight = math.max(
+      0.0,
+      h - safeInset - statusBarHeight - dockHeight - footerHeight,
+    );
 
-    final tileBand = math.max(0.0, centerHeight - indicatorHeight);
-    final maxTileHeight = tileBand * _tileBandFill;
-    var tileWidth = w * _tileWidthFraction;
-    var tileHeight = tileWidth / tileAspectRatio;
-    if (tileHeight > maxTileHeight) {
-      tileHeight = maxTileHeight;
-      tileWidth = tileHeight * tileAspectRatio;
+    // The tile is sized from the height so every resolution keeps the same
+    // rhythm; very narrow screens shrink it to leave room for a neighbour.
+    var tileHeight = math.min(_refTile * scale, centerHeight - titleBandHeight);
+    tileHeight = math.max(tileHeight, 0.0);
+    var tileWidth = tileHeight * tileAspectRatio;
+    final maxTileWidth = (w - 2 * safeInset) * _maxTileWidthFraction;
+    if (tileWidth > maxTileWidth) {
+      tileWidth = maxTileWidth;
+      tileHeight = tileWidth / tileAspectRatio;
     }
-
-    final tileGap = tileWidth * 0.06;
-    final tileRadius = tileHeight * cornerRadiusFraction;
-    final dockButtonSize = dockHeight * 0.52;
-
-    final titleFontSize = tileHeight * 0.12;
-    final subtitleFontSize = tileHeight * 0.072;
-    final statusFontSize = statusBarHeight * 0.34;
-    final badgeFontSize = tileHeight * 0.075;
 
     return ResponsiveMetrics._(
       screen: size,
       scale: scale,
       safeInset: safeInset,
       statusBarHeight: statusBarHeight,
+      avatarSize: _refAvatar * scale,
+      titleBandHeight: titleBandHeight,
       dockHeight: dockHeight,
+      footerHeight: footerHeight,
       centerHeight: centerHeight,
-      indicatorHeight: indicatorHeight,
       tileSize: tileWidth,
       tileHeight: tileHeight,
-      tileGap: tileGap,
-      tileRadius: tileRadius,
-      dockButtonSize: dockButtonSize,
-      titleFontSize: titleFontSize,
-      subtitleFontSize: subtitleFontSize,
-      statusFontSize: statusFontSize,
-      badgeFontSize: badgeFontSize,
+      tileGap: tileHeight * _tileGapFraction,
+      tileRadius: tileHeight * cornerRadiusFraction,
+      rowStart: math.max(safeInset, _refRowStart * scale),
+      dockButtonSize: _refDockButton * scale,
+      dockGap: _refDockGap * scale,
+      titleFontSize: math.max(16, 30 * scale),
+      subtitleFontSize: math.max(13, 22 * scale),
+      statusFontSize: math.max(14, 30 * scale),
+      badgeFontSize: math.max(10, 17 * scale),
+      dockLabelFontSize: math.max(13, 24 * scale),
     );
   }
 

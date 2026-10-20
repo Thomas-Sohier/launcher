@@ -127,6 +127,11 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.cycleAccent,
     ),
     RowDef(
+      'Sound effects',
+      value: (v, s, strings) => _onOff(s.soundEffects, strings),
+      action: SettingsRowAction.toggleSoundEffects,
+    ),
+    RowDef(
       'Tile shape',
       value: (v, s, strings) =>
           tileRatioChoiceLabel(s.tileAspectRatio, strings),

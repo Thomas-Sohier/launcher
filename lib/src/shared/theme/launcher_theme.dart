@@ -1,7 +1,8 @@
 // Layer 5 — visual identity (§5.4).
 //
-// Pure black background (OLED-friendly, Switch-dark feel), configurable accent
-// (cyan default) for focus/selection, generous spacing, minimal chrome.
+// Neutral graphite palette modelled on the console "Basic Black" theme,
+// configurable accent (cyan default) for focus/selection, flat surfaces and a
+// single pulsing focus frame shared by every screen.
 
 import 'package:flutter/material.dart';
 
@@ -14,11 +15,11 @@ class LauncherTheme {
     : material = ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF17191F),
+        scaffoldBackgroundColor: const Color(0xFF2D2D2D),
         colorScheme: ColorScheme.fromSeed(
           seedColor: accent,
           brightness: Brightness.dark,
-          surface: const Color(0xFF17191F),
+          surface: const Color(0xFF2D2D2D),
         ),
         fontFamily: 'Roboto',
         textTheme: const TextTheme(
@@ -35,15 +36,19 @@ class LauncherTheme {
   final Color accent;
 
   // Couleurs statiques constantes (0 coût mémoire)
-  final Color background = const Color(0xFF17191F);
-  final Color backgroundTop = const Color(0xFF20242C);
-  final Color backgroundBottom = const Color(0xFF101216);
-  final Color onSurface = const Color(0xFFF2F2F2);
-  final Color muted = const Color(0xFF9AA0A6);
-  final Color tilePlaceholder = const Color(0xFF262B33);
-  final Color selectionRing = const Color(0xFFFFFFFF);
-  final Color overlayScrim = const Color(0xD9101216);
+  final Color background = const Color(0xFF2D2D2D);
+  final Color surface = const Color(0xFF3A3A3A);
+  final Color onSurface = const Color(0xFFFFFFFF);
+  final Color muted = const Color(0xFFA5A5A5);
+  final Color divider = const Color(0xFF545454);
+  final Color tilePlaceholder = const Color(0xFF424242);
+  final Color overlayScrim = const Color(0xB8000000);
 
+  /// Second colour of the focus pulse, a brighter turquoise of the accent.
+  Color get accentGlow =>
+      Color.lerp(accent, const Color(0xFFB4FFF6), .55) ?? accent;
+
+  final FocusFrameTokens focus = const FocusFrameTokens();
   final OverlayThemeTokens overlay = const OverlayThemeTokens();
   final DockThemeTokens dock = const DockThemeTokens();
 
@@ -80,21 +85,37 @@ class LauncherTheme {
   int get hashCode => accent.hashCode;
 }
 
+/// The pulsing selection frame, expressed relative to the 1080p reference.
+@immutable
+class FocusFrameTokens {
+  const FocusFrameTokens();
+
+  final double gap = 4;
+  final double thickness = 5;
+  final double popOutset = 7;
+  final double glowRadius = 14;
+  final double glowOpacity = .45;
+  final double innerLineOpacity = .55;
+  final Duration pulse = const Duration(milliseconds: 900);
+  final Duration pop = const Duration(milliseconds: 220);
+}
+
 @immutable
 class OverlayThemeTokens {
   const OverlayThemeTokens();
 
   final double referenceHeight = 1080;
-  final double itemIconSize = 26;
-  final double itemWidth = 320;
-  final double itemRadius = 16;
-  final double itemHorizontalPadding = 20;
-  final double itemVerticalPadding = 16;
-  final double itemSpacing = 8;
-  final double titleGap = 8;
-  final double menuGap = 36;
-  final Color idleFill = const Color(0x0AFFFFFF);
-  final Color accentForeground = const Color(0xFF14161A);
+  final double panelWidth = 620;
+  final double panelRadius = 10;
+  final double headerHorizontalPadding = 40;
+  final double headerVerticalPadding = 30;
+  final double itemIconSize = 30;
+  final double itemHeight = 84;
+  final double itemHorizontalPadding = 34;
+  final double itemInset = 14;
+  final double titleGap = 6;
+  final Color panel = const Color(0xFF3A3A3A);
+  final Color focusedFill = const Color(0x14FFFFFF);
   final Duration animation = const Duration(milliseconds: 140);
 
   double scaleFor(double height) => (height / referenceHeight).clamp(.7, 1.6);
@@ -104,12 +125,11 @@ class OverlayThemeTokens {
 class DockThemeTokens {
   const DockThemeTokens();
 
-  final Color accentForeground = const Color(0xFF14161A);
-  final double horizontalSpacingFraction = .2;
-  final double iconFraction = .5;
-  final double idleOpacity = .12;
-  final double idleBorderOpacity = .55;
-  final double selectedScale = 1.18;
+  final Color fill = const Color(0xFF4A4A4A);
+  final Color icon = const Color(0xFFEDEDED);
+  final Color power = const Color(0xFFEDEDED);
+  final double iconFraction = .46;
+  final double labelGap = 16;
   final Duration animation = const Duration(milliseconds: 160);
 }
 
@@ -120,19 +140,19 @@ class SettingsThemeTokens {
   const SettingsThemeTokens();
 
   // Palette.
-  final Color page = const Color(0xFF15171B);
-  final Color header = const Color(0xFF202228);
-  final Color sidebar = const Color(0xFF1D1F24);
-  final Color footer = const Color(0xFF101115);
-  final Color divider = const Color(0xFF45484E);
-  final Color headerDivider = const Color(0xFF44474D);
+  final Color page = const Color(0xFF2D2D2D);
+  final Color header = const Color(0xFF2D2D2D);
+  final Color sidebar = const Color(0xFF2D2D2D);
+  final Color footer = const Color(0xFF2D2D2D);
+  final Color divider = const Color(0xFF545454);
+  final Color headerDivider = const Color(0xFF545454);
   final Color transparent = Colors.transparent;
-  final Color softDivider = const Color(0xFF34373C);
-  final Color tile = const Color(0xFF202228);
-  final Color currentTile = const Color(0xFF292C31);
-  final Color tileBorder = const Color(0xFF393C42);
-  final Color accentForeground = const Color(0xFF111318);
-  final Color learningScrim = const Color(0xD9000000);
+  final Color softDivider = const Color(0xFF444444);
+  final Color tile = const Color(0xFF353535);
+  final Color currentTile = const Color(0xFF3A3A3A);
+  final Color tileBorder = const Color(0xFF474747);
+  final Color accentForeground = const Color(0xFF1E1E1E);
+  final Color learningScrim = const Color(0xC8000000);
 
   // Responsive frame.
   final double referenceHeight = 1080;
@@ -144,18 +164,18 @@ class SettingsThemeTokens {
 
   // Dimensions and spacing.
   final double hairline = 1;
-  final double headerHeight = 92;
+  final double headerHeight = 104;
   final double headerHorizontalPadding = 48;
   final double headerIconBox = 46;
-  final double headerIconSize = 27;
+  final double headerIconSize = 40;
   final double headerGap = 18;
   final double sidebarTopPadding = 28;
   final double sidebarBottomPadding = 20;
   final double sidebarDividerInset = 30;
-  final double sidebarItemHeight = 78;
+  final double sidebarItemHeight = 74;
   final double sidebarItemHorizontalMargin = 14;
   final double sidebarItemVerticalMargin = 5;
-  final double sidebarItemHorizontalPadding = 20;
+  final double sidebarItemHorizontalPadding = 12;
   final double sidebarIconSize = 29;
   final double sidebarGap = 20;
   final double chevronSize = 27;
@@ -165,9 +185,10 @@ class SettingsThemeTokens {
   final double headingBottomPadding = 28;
   final double headingIconSize = 38;
   final double headingGap = 18;
-  final double rowHeight = 78;
-  final double rowScrollExtent = 82;
+  final double rowHeight = 74;
+  final double rowScrollExtent = 90;
   final double rowBottomMargin = 8;
+  final double currentMarkerWidth = 5;
   final double rowHorizontalPadding = 24;
   final double rowVerticalPadding = 16;
   final double rowActionGap = 12;
@@ -177,10 +198,10 @@ class SettingsThemeTokens {
   final double learningTitleGap = 20;
   final double learningBodyGap = 12;
   final double learningHintGap = 28;
-  final double footerHeight = 58;
+  final double footerHeight = 84;
   final double footerHorizontalPadding = 42;
   final double footerHintGap = 30;
-  final double hintButtonSize = 27;
+  final double hintButtonSize = 30;
   final double hintButtonBorderWidth = 1.5;
   final double hintGap = 9;
   final double cornerRadius = 3;
@@ -191,6 +212,7 @@ class SettingsThemeTokens {
   // shares the same semantic scale.
   // Effects and motion.
   final double focusedFillOpacity = .14;
+  final Color focusedFill = const Color(0x14FFFFFF);
   final double headerGlowOpacity = .25;
   final double sidebarGlowOpacity = .22;
   final double rowGlowOpacity = .20;

@@ -1,9 +1,9 @@
 // Layer 5 — home screen composition (§5.1).
 //
-// Assembles the Switch-replica layout inside an overscan-safe area:
-// status bar (top) · tile row (centre) · dock (bottom), over an optional
-// background. Rebuilds on focus/selection changes. Pure presentation — all
-// input handling and lifecycle live in the shell (main.dart) and AppController.
+// Assembles the Switch-replica layout: status bar (top) · selected title and
+// tile row · dock · footer hints, over a flat graphite or custom background.
+// Pure presentation — all input handling and lifecycle live in the shell
+// (main.dart) and AppController.
 
 import 'dart:io';
 
@@ -21,10 +21,9 @@ class HomeScreen extends StatelessWidget {
     super.key,
     required this.settings,
     required this.theme,
-    required this.section,
     required this.tileRowBuilder,
     required this.dockBuilder,
-    required this.indicatorBuilder,
+    required this.footerBuilder,
     required this.assetsRoot,
     required this.strings,
     this.online = true,
@@ -34,10 +33,9 @@ class HomeScreen extends StatelessWidget {
 
   final Settings settings;
   final LauncherTheme theme;
-  final CatalogSection? section;
   final Widget Function(ResponsiveMetrics) tileRowBuilder;
   final Widget Function(ResponsiveMetrics) dockBuilder;
-  final Widget Function(ResponsiveMetrics) indicatorBuilder;
+  final Widget Function(ResponsiveMetrics) footerBuilder;
   final String assetsRoot;
   final AppStrings strings;
   final bool online;
@@ -55,101 +53,50 @@ class HomeScreen extends StatelessWidget {
           cornerRadiusFraction: settings.cornerRadiusFraction,
           uiScale: settings.uiScale,
         );
+        final folder = selectedFolder;
 
         return Stack(
           fit: StackFit.expand,
           children: [
             _background(),
-            Padding(
-              padding: EdgeInsets.all(metrics.safeInset),
-              child: Builder(
-                builder: (context) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      StatusBar(
-                        settings: settings,
-                        theme: theme,
-                        metrics: metrics,
-                        online: online,
-                        wired: wired,
-                      ),
-                      if (section != null) _sectionLabel(section!, metrics),
-                      if (selectedFolder != null)
-                        _selectedFolderHeading(selectedFolder!, metrics),
-                      Expanded(child: tileRowBuilder(metrics)),
-                      indicatorBuilder(metrics),
-                      dockBuilder(metrics),
-                    ],
-                  );
-                },
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: metrics.safeInset),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: metrics.safeInset),
+                  child: StatusBar(
+                    settings: settings,
+                    theme: theme,
+                    metrics: metrics,
+                    online: online,
+                    wired: wired,
+                    heading: folder == null
+                        ? null
+                        : _FolderHeading(
+                            folder: folder,
+                            theme: theme,
+                            metrics: metrics,
+                          ),
+                  ),
+                ),
+                // The row spans the full width so tiles bleed off the edge.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(
+                      height: metrics.titleBandHeight + metrics.tileHeight,
+                      child: tileRowBuilder(metrics),
+                    ),
+                  ),
+                ),
+                dockBuilder(metrics),
+                footerBuilder(metrics),
+              ],
             ),
           ],
         );
       },
-    );
-  }
-
-  Widget _sectionLabel(CatalogSection section, ResponsiveMetrics m) {
-    return Padding(
-      padding: EdgeInsets.only(top: m.safeInset * 0.2),
-      child: Text(
-        section.name.toUpperCase(),
-        style: TextStyle(
-          color: theme.muted,
-          fontSize: m.statusFontSize * 0.8,
-          letterSpacing: 2,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  Widget _selectedFolderHeading(CatalogFolder folder, ResponsiveMetrics m) {
-    return Padding(
-      padding: EdgeInsets.only(top: m.safeInset * .35),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.accent.withValues(alpha: .13),
-              borderRadius: BorderRadius.circular(m.tileRadius * .45),
-              border: Border.all(color: theme.accent.withValues(alpha: .45)),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(m.statusFontSize * .42),
-              child: Icon(
-                Icons.folder,
-                color: theme.accent,
-                size: m.titleFontSize * 1.35,
-              ),
-            ),
-          ),
-          SizedBox(width: m.statusFontSize * .7),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                folder.title,
-                style: TextStyle(
-                  color: theme.onSurface,
-                  fontSize: m.titleFontSize * 1.2,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                strings.applicationCount(folder.children.length),
-                style: TextStyle(
-                  color: theme.muted,
-                  fontSize: m.subtitleFontSize,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 
@@ -161,21 +108,48 @@ class HomeScreen extends StatelessWidget {
       return Image.file(
         f,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _gradient(),
+        errorBuilder: (_, __, ___) => ColoredBox(color: theme.background),
       );
     }
-    return _gradient();
+    return ColoredBox(color: theme.background);
   }
+}
 
-  Widget _gradient() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [theme.backgroundTop, theme.backgroundBottom],
+class _FolderHeading extends StatelessWidget {
+  const _FolderHeading({
+    required this.folder,
+    required this.theme,
+    required this.metrics,
+  });
+
+  final CatalogFolder folder;
+  final LauncherTheme theme;
+  final ResponsiveMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.folder_rounded,
+          color: theme.accent,
+          size: metrics.statusFontSize * 1.2,
         ),
-      ),
+        SizedBox(width: metrics.statusFontSize * .45),
+        Flexible(
+          child: Text(
+            folder.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: theme.onSurface,
+              fontSize: metrics.statusFontSize,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

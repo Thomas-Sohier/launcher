@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
-/// A controller glyph used by the footer and modal hints.
+/// A controller glyph used by the footer and modal hints: a filled disc with
+/// the button letter cut out, or a rounded pill for shoulder buttons.
 class ControllerButtonGlyph extends StatelessWidget {
   const ControllerButtonGlyph({
     super.key,
@@ -15,31 +16,34 @@ class ControllerButtonGlyph extends StatelessWidget {
   final LauncherTheme theme;
   final double unit;
 
+  static const _shoulders = {'L', 'R', 'ZL', 'ZR'};
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: theme.settings.hintButtonSize * unit,
-    height: theme.settings.hintButtonSize * unit,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      border: Border.all(
+  Widget build(BuildContext context) {
+    final size = theme.settings.hintButtonSize * unit;
+    final shoulder = _shoulders.contains(label);
+    return Container(
+      width: shoulder ? size * 1.45 : size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
         color: theme.onSurface,
-        width: theme.settings.hintButtonBorderWidth * unit,
+        borderRadius: BorderRadius.circular(shoulder ? size * .32 : size / 2),
       ),
-    ),
-    child: Text(
-      label,
-      textAlign: TextAlign.center,
-      style: theme
-          .scaledTextStyle(
-            theme.material.textTheme.bodyMedium,
-            unit,
-            theme.onSurface,
-            weight: FontWeight.w700,
-          )
-          .copyWith(height: 1),
-    ),
-  );
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: theme
+            .scaledTextStyle(
+              theme.material.textTheme.bodyMedium,
+              unit * (label.length > 1 ? .78 : .92),
+              theme.background,
+              weight: FontWeight.w800,
+            )
+            .copyWith(height: 1),
+      ),
+    );
+  }
 }
 
 /// A label pairing a controller glyph with its translated action.
@@ -66,7 +70,7 @@ class ControllerHint extends StatelessWidget {
       Text(
         label,
         style: theme.scaledTextStyle(
-          theme.material.textTheme.bodyMedium,
+          theme.material.textTheme.bodyLarge,
           unit,
           theme.onSurface,
         ),
@@ -92,8 +96,11 @@ class ControllerHintBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     height: theme.settings.footerHeight * unit,
+    margin: EdgeInsets.symmetric(
+      horizontal: theme.settings.footerHorizontalPadding * unit * .5,
+    ),
     padding: EdgeInsets.symmetric(
-      horizontal: theme.settings.footerHorizontalPadding * unit,
+      horizontal: theme.settings.footerHorizontalPadding * unit * .5,
     ),
     decoration: BoxDecoration(
       color: theme.settings.footer,

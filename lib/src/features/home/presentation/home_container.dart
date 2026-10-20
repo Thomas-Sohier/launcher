@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
-import 'package:switch_launcher/src/features/home/presentation/widgets/page_indicator.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/home_footer.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
@@ -47,20 +48,34 @@ class _RetainedSessionHost extends ConsumerWidget {
     if (controller == null || active == null) {
       return const SizedBox.shrink();
     }
-    return Align(
-      alignment: Alignment.topRight,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 92, right: 40, left: 40),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: SessionResumeBanner(
-            title: active.entry.title,
-            remote: active.entry.launchSpec.profile == AppProfile.realtime,
-            strings: ref.watch(stringsProvider),
-            onResume: () => unawaited(controller.returnToSession()),
+    final settings = ref.watch(homeSettingsProvider);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final metrics = ResponsiveMetrics.of(
+          constraints.biggest,
+          overscanFraction: settings.overscanSafeAreaFraction,
+          uiScale: settings.uiScale,
+        );
+        // Bottom-right, beside the dock: clear of the status bar and tiles.
+        return Align(
+          alignment: Alignment.bottomRight,
+          child: Padding(
+            padding: EdgeInsets.only(
+              right: metrics.safeInset,
+              bottom: metrics.footerHeight + metrics.safeInset * .5,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SessionResumeBanner(
+                title: active.entry.title,
+                remote: active.entry.launchSpec.profile == AppProfile.realtime,
+                strings: ref.watch(stringsProvider),
+                onResume: () => unawaited(controller.returnToSession()),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -71,18 +86,51 @@ class _HomeContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(themeProvider);
     final dock = ref.watch(focusProvider.select((s) => s.dock));
+    final strings = ref.watch(stringsProvider);
     return HomeScreen(
       settings: ref.watch(homeSettingsProvider),
       theme: theme,
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
-      section: ref.watch(focusProvider.select((s) => s.currentSection)),
       assetsRoot: ref.watch(assetsRootProvider),
-      strings: ref.watch(stringsProvider),
+      strings: strings,
       tileRowBuilder: (metrics) => _FocusedTileRow(metrics: metrics),
-      indicatorBuilder: (metrics) =>
-          PageIndicator(indicatorHeight: metrics.indicatorHeight),
       dockBuilder: (metrics) =>
-          Dock(actions: dock, theme: theme, metrics: metrics),
+          Dock(actions: dock, theme: theme, metrics: metrics, strings: strings),
+      footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
+    );
+  }
+}
+
+class _HomeFooterHost extends ConsumerWidget {
+  const _HomeFooterHost({required this.metrics});
+  final ResponsiveMetrics metrics;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+    final confirm = ref.watch(
+      focusProvider.select(
+        (s) => s.region == FocusRegion.dock
+            ? 'OK'
+            : s.selectedNode is CatalogFolder
+            ? 'Open'
+            : 'Start',
+      ),
+    );
+    return HomeFooter(
+      theme: ref.watch(themeProvider),
+      metrics: metrics,
+      strings: strings,
+      confirmLabel: strings.text(confirm),
+      sectionName: ref.watch(
+        focusProvider.select((s) => s.currentSection?.name),
+      ),
+      canSwitchSection: ref.watch(
+        focusProvider.select((s) => s.sections.length > 1),
+      ),
+      canGoBack: ref.watch(
+        focusProvider.select((s) => s.folderPath.isNotEmpty),
+      ),
     );
   }
 }

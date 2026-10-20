@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell_mode.dart';
+import 'package:switch_launcher/src/audio/sound_effect.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
@@ -23,6 +24,8 @@ import 'package:switch_launcher/src/features/settings/application/settings_actio
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/audio_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
@@ -74,6 +77,17 @@ class ShellController extends Notifier<ShellMode> {
       }
     });
 
+    // Sound preferences are pushed live; the worker keeps running.
+    ref.listen(
+      settingsProvider.select((s) => (s.soundEffects, s.soundVolume)),
+      (_, next) {
+        ref.read(soundEffectsProvider)
+          ..enabled = next.$1
+          ..volume = next.$2;
+      },
+      fireImmediately: true,
+    );
+
     // Avertissement Sway après initialisation
     final warning = ref.read(swayWarningProvider);
     if (warning != null) {
@@ -84,6 +98,12 @@ class ShellController extends Notifier<ShellMode> {
   }
 
   void _toast(String msg) => ref.read(toastProvider.notifier).show(msg);
+
+  void _sfx(SoundEffect effect) => ref.read(soundEffectsProvider).play(effect);
+
+  /// Cursor feedback: a tick when it moved, a bump against the end.
+  void _move(bool moved) =>
+      _sfx(moved ? SoundEffect.move : SoundEffect.boundary);
 
   void _run(Future<void>? operation) {
     if (operation != null) unawaited(operation);
@@ -127,30 +147,34 @@ class ShellController extends Notifier<ShellMode> {
   }
 
   void _onRetainedSessionNav(NavKey key) {
-    if (key == NavKey.a) _run(_controller?.returnToSession());
+    if (key != NavKey.a) return;
+    _sfx(SoundEffect.menuClose);
+    _run(_controller?.returnToSession());
   }
 
   void _onHomeNav(NavKey key) {
     final focus = ref.read(focusProvider.notifier);
     switch (key) {
       case NavKey.left:
-        focus.left();
+        _move(focus.left());
       case NavKey.right:
-        focus.right();
+        _move(focus.right());
       case NavKey.up:
-        focus.up();
+        _move(focus.up());
       case NavKey.down:
-        focus.down();
+        _move(focus.down());
       case NavKey.l:
       case NavKey.minus:
-        focus.previousSection();
+        _sfx(
+          focus.previousSection() ? SoundEffect.section : SoundEffect.boundary,
+        );
       case NavKey.r:
       case NavKey.plus:
-        focus.nextSection();
+        _sfx(focus.nextSection() ? SoundEffect.section : SoundEffect.boundary);
       case NavKey.a:
         _throttledConfirm();
       case NavKey.b:
-        focus.back();
+        if (focus.back()) _sfx(SoundEffect.back);
       case NavKey.x:
       case NavKey.y:
         break; // Réservé / sans effet sur l'accueil (§5.2)
@@ -162,11 +186,14 @@ class ShellController extends Notifier<ShellMode> {
     switch (key) {
       case NavKey.up:
         overlay.move(-1);
+        _sfx(SoundEffect.move);
       case NavKey.down:
         overlay.move(1);
+        _sfx(SoundEffect.move);
       case NavKey.a:
         _confirmOverlay(ref.read(overlayProvider) ?? OverlayChoice.resume);
       case NavKey.b:
+        _sfx(SoundEffect.menuClose);
         _run(_controller?.returnToSession()); // reprise rapide
       default:
         break;
@@ -178,21 +205,25 @@ class ShellController extends Notifier<ShellMode> {
     final navigation = ref.read(controllersNavigationProvider);
     switch (key) {
       case NavKey.up:
-        nav.up();
+        _move(nav.up());
       case NavKey.down:
-        nav.down();
+        _move(nav.down());
       case NavKey.a:
         if (ref.read(controllersDevicesProvider).isEmpty) {
+          _sfx(SoundEffect.boundary);
           _toast('No controllers detected.');
         } else if (navigation.testingDevicePath != null) {
           // A is the primary action in the diagnostic panel.
+          _sfx(SoundEffect.select);
           nav.startGuideLearning();
           _input.learnNext();
         } else {
+          _sfx(SoundEffect.select);
           nav.startTest();
         }
       case NavKey.b:
         if (navigation.learningGuide) {
+          _sfx(SoundEffect.back);
           _input.cancelLearn();
           nav.stopGuideLearning();
         } else if (navigation.testingDevicePath != null) {
@@ -200,16 +231,20 @@ class ShellController extends Notifier<ShellMode> {
           // Select (minus) is the explicit close action in test mode.
           break;
         } else {
+          _sfx(SoundEffect.back);
           leaveControllers();
         }
       case NavKey.minus:
         if (navigation.learningGuide) {
+          _sfx(SoundEffect.back);
           _input.cancelLearn();
           nav.stopGuideLearning();
         } else if (navigation.testingDevicePath != null) {
+          _sfx(SoundEffect.back);
           nav.stopTest();
         }
       case NavKey.x:
+        _sfx(SoundEffect.select);
         try {
           _input.rescan();
         } catch (exception) {
@@ -229,6 +264,7 @@ class ShellController extends Notifier<ShellMode> {
     if (nav.learning) {
       // En apprentissage, l'Isolate capture les touches; B annule
       if (key == NavKey.b) {
+        _sfx(SoundEffect.back);
         _input.cancelLearn();
         notifier.setLearning(false);
       }
@@ -237,32 +273,38 @@ class ShellController extends Notifier<ShellMode> {
 
     switch (key) {
       case NavKey.up:
-        notifier.up();
+        _move(notifier.up());
       case NavKey.down:
-        notifier.down();
+        _move(notifier.down());
       case NavKey.left:
-        notifier.backToSidebar();
+        _move(notifier.backToSidebar());
       case NavKey.right:
-        notifier.intoContent();
+        _move(notifier.intoContent());
       case NavKey.l:
       case NavKey.minus:
+        _sfx(SoundEffect.section);
         notifier.previousCategory();
       case NavKey.r:
       case NavKey.plus:
+        _sfx(SoundEffect.section);
         notifier.nextCategory();
       case NavKey.a:
         if (!nav.onContent) {
-          notifier.intoContent();
+          _sfx(
+            notifier.intoContent() ? SoundEffect.select : SoundEffect.boundary,
+          );
         } else {
           switch (nav.row.action) {
             case final action?:
+              _sfx(SoundEffect.select);
               // SettingsActions owns persistence, Moonlight and learning side effects.
               unawaited(ref.read(settingsActionsProvider).execute(action));
             case null:
-              break;
+              _sfx(SoundEffect.boundary);
           }
         }
       case NavKey.b:
+        _sfx(SoundEffect.back);
         if (nav.onContent) {
           notifier.backToSidebar();
         } else {
@@ -288,6 +330,7 @@ class ShellController extends Notifier<ShellMode> {
     final focus = ref.read(focusProvider);
     if (focus.region == FocusRegion.tiles) {
       if (focus.selectedNode is CatalogFolder) {
+        _sfx(SoundEffect.select);
         ref.read(focusProvider.notifier).openSelectedFolder();
         return;
       }
@@ -295,16 +338,24 @@ class ShellController extends Notifier<ShellMode> {
       if (entry == null) return;
       final ctrl = _controller;
       if (ctrl == null) {
+        _sfx(SoundEffect.boundary);
         _toast('Cannot launch: Sway IPC unavailable.');
         return;
       }
+      _sfx(SoundEffect.launch);
       ctrl.launch(entry);
     } else {
+      _sfx(SoundEffect.select);
       _onDockAction(focus.selectedDock);
     }
   }
 
   void _confirmOverlay(OverlayChoice choice) {
+    _sfx(
+      choice == OverlayChoice.resume
+          ? SoundEffect.menuClose
+          : SoundEffect.select,
+    );
     switch (choice) {
       case OverlayChoice.resume:
         _run(_controller?.returnToSession());
@@ -373,6 +424,7 @@ class ShellController extends Notifier<ShellMode> {
     switch (s) {
       case ControllerSignal.pausedOverlay:
       case ControllerSignal.guideMenu:
+        _sfx(SoundEffect.menuOpen);
         if (state == ShellMode.settings) {
           leaveSettings(showOverlay: false);
         } else if (state == ShellMode.controllers) {

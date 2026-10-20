@@ -56,6 +56,13 @@ class SettingsActions {
           settings.copyWith(tileAspectRatio: next.ratio),
           'Tile shape: ${next.label}',
         );
+      case SettingsRowAction.toggleSoundEffects:
+        final settings = ref.read(settingsProvider);
+        final enabled = !settings.soundEffects;
+        await _save(
+          settings.copyWith(soundEffects: enabled),
+          'Sound effects: ${enabled ? 'on' : 'off'}',
+        );
       case SettingsRowAction.cycleFolderSources:
         await _cycleFolderSources();
       case SettingsRowAction.discoverMoonlightHost:

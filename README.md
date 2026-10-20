@@ -16,9 +16,16 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
 
 ## ✨ Fonctionnalités
 
-- **UI réplica Switch** : fond noir OLED, rangée horizontale de grandes tuiles
-  responsives, sélection centrale mise en avant, dock d'icônes rondes, barre de
-  statut (avatar, réseau, horloge — pas de batterie).
+- **UI réplica Switch** : thème graphite « Noir basique », rangée de jaquettes
+  carrées alignée à gauche (la suivante déborde du bord droit), nom de
+  l'application sélectionnée en cyan au-dessus, cadre de focus cyan pulsé
+  partagé par tous les écrans, dock de pastilles rondes avec libellé, barre du
+  bas avec aides boutons (Ⓐ Démarrer, Ⓑ Retour, L/R), barre de statut (avatar,
+  horloge, réseau — pas de batterie).
+- **Sons de navigation** : tic de curseur, butée, validation, retour,
+  lancement, ouverture/fermeture du menu Guide et changement de section,
+  synthétisés au démarrage (aucun fichier audio) et joués par ALSA sur un
+  isolate dédié. Désactivables dans *Paramètres › Apparence*.
 - **100 % responsive** : aucune dimension en dur. Le même layout tient du petit
   moniteur à la TV 4K (16:9 / 16:10 / ultrawide), avec marge d'overscan TV.
 - **Navigation manette-first** : tout est atteignable sans souris ni clavier.
@@ -215,7 +222,7 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | **A** | Lancer/activer ; accueil avec session : reprendre la session |
 | **B** | Retour (dans le menu : reprise rapide) |
 | **X / Y** | Actions contextuelles (favori/infos — réservé) |
-| **L/R** ou **+/−** | Changer de section |
+| **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) |
 | **Guide** (configurable) | Overlay pause / retour menu |
 
 Le binding Guide est **configurable et appris** depuis l'app (mode
@@ -247,6 +254,11 @@ profile      = "pausable"              # pausable | realtime | background
 guide_action = "pause_menu"            # pause_menu | open_menu | background | disconnect | close
 ```
 
+- `sound_effects = false` coupe les sons, `sound_volume` (0.0–1.0) règle leur
+  niveau. Pour écouter les sons sans l'interface :
+  `dart run tool/play_sounds.dart [move|boundary|select|back|launch|menuOpen|menuClose|section]`
+  (`--wav <dossier>` les exporte en WAV, `--device <pcm>` choisit la sortie
+  ALSA).
 - `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
   runtime, jamais persistés.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).

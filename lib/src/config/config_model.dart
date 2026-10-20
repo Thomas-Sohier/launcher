@@ -273,8 +273,8 @@ class Settings {
     this.guideBinding = 'GAMEPAD_BTN_MODE',
     List<String> fallbackBindings = const [],
     this.accent = const Color(0xFF00E5FF),
-    this.cornerRadiusFraction = 0.14,
-    this.tileAspectRatio = 1.6,
+    this.cornerRadiusFraction = 0.012,
+    this.tileAspectRatio = 1.0,
     this.launchTimeout = const Duration(seconds: 8),
     this.closeTimeout = const Duration(seconds: 5),
     this.launcherWorkspace = 1,
@@ -287,6 +287,8 @@ class Settings {
     this.uiScale = 1.0,
     Set<String> folderSources = const {},
     this.language = 'auto',
+    this.soundEffects = true,
+    this.soundVolume = 0.7,
   }) : _fallbackBindings = fallbackBindings,
        _folderSources = folderSources;
 
@@ -313,6 +315,12 @@ class Settings {
   Set<String> get folderSources => Set.unmodifiable(_folderSources);
   final String language;
 
+  /// Navigation sounds (§5.4), synthesised and played through ALSA.
+  final bool soundEffects;
+
+  /// Linear gain of the navigation sounds, from 0 to 1.
+  final double soundVolume;
+
   factory Settings.fromMap(Map<String, dynamic> m) {
     Duration ms(String key, Duration fallback) {
       final v = m[key];
@@ -332,8 +340,8 @@ class Settings {
       fallbackBindings: fallbacks,
       accent: parseColor(m['accent'] as String?, const Color(0xFF00E5FF)),
       cornerRadiusFraction:
-          (m['corner_radius_fraction'] as num?)?.toDouble() ?? 0.14,
-      tileAspectRatio: (m['tile_aspect_ratio'] as num?)?.toDouble() ?? 1.6,
+          (m['corner_radius_fraction'] as num?)?.toDouble() ?? 0.012,
+      tileAspectRatio: (m['tile_aspect_ratio'] as num?)?.toDouble() ?? 1.0,
       launchTimeout: ms('launch_timeout_ms', const Duration(seconds: 8)),
       closeTimeout: ms('close_timeout_ms', const Duration(seconds: 5)),
       launcherWorkspace: (m['launcher_workspace'] as int?) ?? 1,
@@ -351,6 +359,11 @@ class Settings {
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
           : 'auto',
+      soundEffects: (m['sound_effects'] as bool?) ?? true,
+      soundVolume: ((m['sound_volume'] as num?)?.toDouble() ?? 0.7).clamp(
+        0.0,
+        1.0,
+      ),
     );
   }
 
@@ -375,6 +388,8 @@ class Settings {
     double? uiScale,
     Set<String>? folderSources,
     String? language,
+    bool? soundEffects,
+    double? soundVolume,
   }) {
     return Settings(
       iconSize: iconSize ?? this.iconSize,
@@ -398,6 +413,8 @@ class Settings {
       uiScale: uiScale ?? this.uiScale,
       folderSources: folderSources ?? this.folderSources,
       language: language ?? this.language,
+      soundEffects: soundEffects ?? this.soundEffects,
+      soundVolume: soundVolume ?? this.soundVolume,
     );
   }
 
@@ -423,6 +440,8 @@ class Settings {
       'ui_scale': uiScale,
       'folder_sources': folderSources.toList(growable: false),
       'language': language,
+      'sound_effects': soundEffects,
+      'sound_volume': soundVolume,
     };
   }
 
@@ -455,7 +474,9 @@ class Settings {
           overscanSafeAreaFraction == other.overscanSafeAreaFraction &&
           uiScale == other.uiScale &&
           setEquals(folderSources, other.folderSources) &&
-          language == other.language;
+          language == other.language &&
+          soundEffects == other.soundEffects &&
+          soundVolume == other.soundVolume;
 
   @override
   int get hashCode => Object.hashAll([
@@ -479,6 +500,8 @@ class Settings {
     uiScale,
     Object.hashAllUnordered(folderSources),
     language,
+    soundEffects,
+    soundVolume,
   ]);
 }
 

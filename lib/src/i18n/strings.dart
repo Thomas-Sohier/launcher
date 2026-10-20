@@ -114,6 +114,10 @@ const _fr = <String, String>{
   'Select': 'Sélectionner',
   'Back': 'Retour',
   'Close': 'Fermer',
+  'Start': 'Démarrer',
+  'Open': 'Ouvrir',
+  'Power': 'Alimentation',
+  'Sound effects': 'Effets sonores',
   'Press a button or combo': 'Appuyez sur un bouton ou une combinaison',
   'The next gesture will become your Guide button.':
       'Le prochain geste deviendra votre bouton Guide.',

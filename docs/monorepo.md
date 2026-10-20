@@ -8,7 +8,7 @@ L'application reste à la racine : `flutter run`, les runners natifs, les assets
 ./                              switch_launcher, application Flutter
 packages/
   launcher_input/               contrats, valeurs, bindings et backend manuel
-  launcher_linux_ffi/           evdev, poll et signaux POSIX
+  launcher_linux_ffi/           evdev, poll, signaux POSIX et lecture ALSA
   launcher_input_linux/         découverte Linux, isolate, LinuxInputService
   launcher_input_windows/       backend XInput Windows, WindowsInputService
   launcher_moonlight/           contrats, helper et configuration Moonlight
@@ -31,7 +31,7 @@ flowchart TD
 ```
 
 - **`launcher_input`** : `InputService`, `NavKey`, `NavEvent`, `InputDeviceInfo`, `InputEvent`, codes, bindings, détecteur et apprentissage. Aucune bibliothèque native, aucun accès disque et aucune dépendance au launcher. Les codes numériques conservent la convention evdev existante pour préserver les configurations TOML ; un autre backend doit traduire ses codes vers cette convention. `ManualInputService` permet d'injecter des événements, sans simuler une détection de matériel.
-- **`launcher_linux_ffi`** : seuls fichiers important `dart:ffi` et `package:ffi`. `EvdevDevice` possède ses descripteurs et buffers ; `EvdevPoller` possède le buffer de poll multiplexé. L'API publique ne transmet aucun pointeur. Les événements retournés sont les valeurs Dart du package de contrats. `posix_signals.dart` fournit les signaux au service de lancement, indépendamment du backend d'entrée. Les bibliothèques natives sont chargées lors des appels, pas à l'import. L'ABI evdev actuelle exige Linux 64 bits.
+- **`launcher_linux_ffi`** : seuls fichiers important `dart:ffi` et `package:ffi`. `EvdevDevice` possède ses descripteurs et buffers ; `EvdevPoller` possède le buffer de poll multiplexé. L'API publique ne transmet aucun pointeur. Les événements retournés sont les valeurs Dart du package de contrats. `posix_signals.dart` fournit les signaux au service de lancement, indépendamment du backend d'entrée. `alsa.dart` (`AlsaPlayback`) ouvre un PCM libasound en lecture S16 bloquante pour les effets sonores ; il est piloté depuis l'isolate audio de l'application. Les bibliothèques natives sont chargées lors des appels, pas à l'import. L'ABI evdev actuelle exige Linux 64 bits.
 - **`launcher_input_linux`** : implémente `InputService`, découvre `/dev/input` et `/sys`, orchestre l'isolate et traduit les événements en navigation. Le protocole entre isolates et la découverte restent privés sous `lib/src`. Le polling bloquant reste sur l'isolate de travail ; sans périphérique, un délai empêche une boucle consommant un cœur CPU. À la fermeture, le service laisse le worker libérer ses ressources avant un arrêt forcé de secours.
 - **`launcher_input_windows`** : implémente `InputService` avec XInput, charge la DLL Windows à la demande, sonde les quatre slots XInput et traduit boutons/stick vers les mêmes codes et flux. Le backend reste indépendant de Flutter et Riverpod.
 - **Application** : décide du backend et de sa durée de vie dans `inputServiceProvider`. Le shell ne connaît que `InputService`. Linux utilise `LinuxInputService`, Windows `WindowsInputService`, et les autres plateformes `ManualInputService`. Sway et le lancement d'applications restent spécifiques à Linux.

@@ -1,8 +1,8 @@
 // Layer 5 — top status bar (§5.1).
 //
-// Left: round avatar + user name. Right: network + clock. Battery is
-// intentionally absent (home server on HDMI, §5.1). Each item is toggleable
-// via settings.
+// Left: round user avatar (+ optional heading). Right: clock + network, in
+// the console order. Battery is intentionally absent (home server on HDMI,
+// §5.1). Each item is toggleable via settings.
 
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -19,6 +19,7 @@ class StatusBar extends StatelessWidget {
     required this.metrics,
     this.online = true,
     this.wired = false,
+    this.heading,
   });
 
   final Settings settings;
@@ -27,12 +28,14 @@ class StatusBar extends StatelessWidget {
   final bool online;
   final bool wired;
 
+  /// Optional title shown after the avatar, e.g. the open folder.
+  final Widget? heading;
+
   @override
   Widget build(BuildContext context) {
     final m = metrics;
     final s = settings;
     final t = theme;
-    final avatarSize = m.statusBarHeight * 0.6;
 
     // RepaintBoundary isole le raster de la barre d'état
     // des animations du carrousel/grille de jeux situées sous elle.
@@ -41,29 +44,29 @@ class StatusBar extends StatelessWidget {
         height: m.statusBarHeight,
         child: Row(
           children: [
-            // --- Section Gauche: Avatar & Nom ---
-            _UserBadge(
-              userName: s.userName,
-              avatarSize: avatarSize,
-              spacing: m.safeInset * 0.4,
-              fontSize: m.statusFontSize,
-              theme: t,
-            ),
-            const Spacer(),
-            // --- Section Droite: Réseau & Horloge ---
-            if (s.showNetwork) ...[
-              _NetworkIcon(
-                online: online,
-                wired: wired,
-                size: m.statusFontSize * 1.1,
-                theme: t,
+            // --- Section Gauche: Avatar ---
+            _UserAvatar(userName: s.userName, size: m.avatarSize, theme: t),
+            SizedBox(width: m.safeInset * .5),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: heading ?? const SizedBox.shrink(),
               ),
-              SizedBox(width: m.safeInset * 0.3),
-            ],
-            if (s.showClock)
+            ),
+            // --- Section Droite: Horloge & Réseau ---
+            if (s.showClock) ...[
               _SelfUpdatingClock(
                 fontSize: m.statusFontSize,
                 color: t.onSurface,
+              ),
+              SizedBox(width: m.safeInset * .45),
+            ],
+            if (s.showNetwork)
+              _NetworkIcon(
+                online: online,
+                wired: wired,
+                size: m.statusFontSize * 1.15,
+                theme: t,
               ),
           ],
         ),
@@ -76,51 +79,65 @@ class StatusBar extends StatelessWidget {
 // COMPOSANTS ISOLÉS
 // -----------------------------------------------------------------------------
 
-class _UserBadge extends StatelessWidget {
-  const _UserBadge({
+/// Round profile picture: the user's initial on a colour derived from the
+/// name, like a console user icon.
+class _UserAvatar extends StatelessWidget {
+  const _UserAvatar({
     required this.userName,
-    required this.avatarSize,
-    required this.spacing,
-    required this.fontSize,
+    required this.size,
     required this.theme,
   });
 
   final String userName;
-  final double avatarSize;
-  final double spacing;
-  final double fontSize;
+  final double size;
   final LauncherTheme theme;
+
+  static const _palette = [
+    Color(0xFFE6553F),
+    Color(0xFFF2A230),
+    Color(0xFF3FB56A),
+    Color(0xFF2F9BE0),
+    Color(0xFF7A5BE0),
+    Color(0xFFE05B9B),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox.square(
-          dimension: avatarSize,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: theme.tilePlaceholder,
-              border: Border.all(color: theme.muted.withValues(alpha: 0.4)),
+    final name = userName.trim();
+    final hash = name.codeUnits.fold<int>(0, (a, c) => a + c);
+    final color = _palette[hash % _palette.length];
+    return Semantics(
+      label: name,
+      child: SizedBox.square(
+        dimension: size,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color.lerp(color, Colors.white, .18)!, color],
             ),
-            child: Icon(
-              Icons.person,
-              size: avatarSize * 0.6,
-              color: theme.muted,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: .9),
+              width: size * .045,
             ),
           ),
-        ),
-        SizedBox(width: spacing),
-        Text(
-          userName,
-          style: TextStyle(
-            color: theme.onSurface,
-            fontSize: fontSize,
-            fontWeight: FontWeight.w700,
+          child: Center(
+            child: name.isEmpty
+                ? Icon(Icons.person, size: size * .62, color: Colors.white)
+                : Text(
+                    name.characters.first.toUpperCase(),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: size * .5,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                    ),
+                  ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -210,7 +227,7 @@ class _SelfUpdatingClockState extends State<_SelfUpdatingClock> {
       style: TextStyle(
         color: widget.color,
         fontSize: widget.fontSize,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );

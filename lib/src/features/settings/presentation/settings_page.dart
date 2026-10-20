@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
+import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -102,32 +103,19 @@ class _SettingsHeader extends StatelessWidget {
       padding: EdgeInsets.symmetric(
         horizontal: theme.settings.headerHorizontalPadding * unit,
       ),
+      margin: EdgeInsets.symmetric(
+        horizontal: theme.settings.footerHorizontalPadding * unit * .5,
+      ),
       decoration: BoxDecoration(
         color: theme.settings.header,
         border: Border(bottom: BorderSide(color: theme.settings.headerDivider)),
       ),
       child: Row(
         children: [
-          Container(
-            width: theme.settings.headerIconBox * unit,
-            height: theme.settings.headerIconBox * unit,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: theme.accent,
-              boxShadow: [
-                BoxShadow(
-                  color: theme.accent.withValues(
-                    alpha: theme.settings.headerGlowOpacity,
-                  ),
-                  blurRadius: theme.settings.headerGlowRadius * unit,
-                ),
-              ],
-            ),
-            child: Icon(
-              Icons.settings,
-              color: theme.settings.accentForeground,
-              size: theme.settings.headerIconSize * unit,
-            ),
+          Icon(
+            Icons.settings_outlined,
+            color: theme.onSurface,
+            size: theme.settings.headerIconSize * unit,
           ),
           SizedBox(width: theme.settings.headerGap * unit),
           Text(
@@ -137,16 +125,6 @@ class _SettingsHeader extends StatelessWidget {
               unit,
               theme.onSurface,
               weight: FontWeight.w400,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            'switch launcher',
-            style: theme.scaledTextStyle(
-              theme.material.textTheme.bodyMedium,
-              unit,
-              theme.muted,
-              letterSpacing: .7,
             ),
           ),
         ],
@@ -247,21 +225,12 @@ class _SettingsSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: theme.settings.sidebar,
-      child: ListView.separated(
+      child: ListView.builder(
         padding: EdgeInsets.only(
           top: theme.settings.sidebarTopPadding * unit,
           bottom: theme.settings.sidebarBottomPadding * unit,
         ),
         itemCount: kSettingsSchema.length,
-        separatorBuilder: (_, __) => Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: theme.settings.sidebarDividerInset * unit,
-          ),
-          child: Divider(
-            height: theme.settings.hairline,
-            color: theme.settings.softDivider,
-          ),
-        ),
         itemBuilder: (context, i) {
           final cat = kSettingsSchema[i];
           return _SidebarItem(
@@ -300,63 +269,66 @@ class _SidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final focused = isCurrent && !dimmed;
-    return AnimatedContainer(
-      duration: theme.settings.sidebarAnimation,
-      height: theme.settings.sidebarItemHeight * unit,
-      margin: EdgeInsets.symmetric(
+    final highlight = isCurrent ? theme.accent : theme.onSurface;
+    return Padding(
+      padding: EdgeInsets.symmetric(
         horizontal: theme.settings.sidebarItemHorizontalMargin * unit,
         vertical: theme.settings.sidebarItemVerticalMargin * unit,
       ),
-      padding: EdgeInsets.symmetric(
-        horizontal: theme.settings.sidebarItemHorizontalPadding * unit,
-      ),
-      decoration: BoxDecoration(
-        color: focused
-            ? theme.accent.withValues(alpha: theme.settings.focusedFillOpacity)
-            : (isCurrent
-                  ? theme.settings.currentTile
-                  : theme.settings.transparent),
-        borderRadius: BorderRadius.circular(theme.settings.cornerRadius * unit),
-        border: Border.all(
-          color: focused ? theme.accent : theme.settings.transparent,
-          width: theme.settings.focusBorderWidth * unit,
-        ),
-        boxShadow: focused
-            ? [
-                BoxShadow(
-                  color: theme.accent.withValues(
-                    alpha: theme.settings.sidebarGlowOpacity,
-                  ),
-                  blurRadius: theme.settings.focusGlowRadius * unit,
+      child: FocusFrame(
+        active: focused,
+        theme: theme,
+        unit: unit,
+        radius: theme.settings.cornerRadius * unit,
+        child: AnimatedContainer(
+          duration: theme.settings.sidebarAnimation,
+          height: theme.settings.sidebarItemHeight * unit,
+          padding: EdgeInsets.symmetric(
+            horizontal: theme.settings.sidebarItemHorizontalPadding * unit,
+          ),
+          decoration: BoxDecoration(
+            color: focused
+                ? theme.settings.focusedFill
+                : theme.settings.transparent,
+            borderRadius: BorderRadius.circular(
+              theme.settings.cornerRadius * unit,
+            ),
+          ),
+          child: Row(
+            children: [
+              // Console marker for the open category.
+              AnimatedContainer(
+                duration: theme.settings.sidebarAnimation,
+                width: theme.settings.currentMarkerWidth * unit,
+                height: theme.settings.sidebarItemHeight * unit * .5,
+                decoration: BoxDecoration(
+                  color: isCurrent ? theme.accent : theme.settings.transparent,
+                  borderRadius: BorderRadius.circular(unit * 2),
                 ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: theme.settings.sidebarIconSize * unit,
-            color: focused || isCurrent ? theme.accent : theme.muted,
+              ),
+              SizedBox(width: theme.settings.sidebarGap * unit * .7),
+              Icon(
+                icon,
+                size: theme.settings.sidebarIconSize * unit,
+                color: isCurrent ? theme.accent : theme.muted,
+              ),
+              SizedBox(width: theme.settings.sidebarGap * unit),
+              Expanded(
+                child: Text(
+                  strings.text(title),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.scaledTextStyle(
+                    theme.material.textTheme.titleLarge,
+                    unit,
+                    highlight,
+                    weight: FontWeight.w400,
+                  ),
+                ),
+              ),
+            ],
           ),
-          SizedBox(width: theme.settings.sidebarGap * unit),
-          Text(
-            strings.text(title),
-            style: theme.scaledTextStyle(
-              theme.material.textTheme.titleLarge,
-              unit,
-              theme.onSurface,
-              weight: focused ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-          const Spacer(),
-          if (focused)
-            Icon(
-              Icons.chevron_right,
-              color: theme.accent,
-              size: theme.settings.chevronSize * unit,
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -571,67 +543,65 @@ class _SettingRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: theme.settings.rowAnimation,
-      constraints: BoxConstraints(minHeight: theme.settings.rowHeight * unit),
-      margin: EdgeInsets.only(bottom: theme.settings.rowBottomMargin * unit),
-      padding: EdgeInsets.symmetric(
-        horizontal: theme.settings.rowHorizontalPadding * unit,
-        vertical: theme.settings.rowVerticalPadding * unit,
-      ),
+    return Container(
       decoration: BoxDecoration(
-        color: isSelected
-            ? theme.accent.withValues(alpha: theme.settings.focusedFillOpacity)
-            : theme.settings.tile,
-        border: Border.all(
-          color: isSelected ? theme.accent : theme.settings.tileBorder,
-          width: isSelected
-              ? theme.settings.focusBorderWidth * unit
-              : theme.settings.hairline,
+        border: Border(
+          bottom: BorderSide(
+            color: theme.settings.softDivider,
+            width: theme.settings.hairline,
+          ),
         ),
-        borderRadius: BorderRadius.circular(theme.settings.cornerRadius * unit),
-        boxShadow: isSelected
-            ? [
-                BoxShadow(
-                  color: theme.accent.withValues(
-                    alpha: theme.settings.rowGlowOpacity,
-                  ),
-                  blurRadius: theme.settings.focusGlowRadius * unit,
-                ),
-              ]
-            : null,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              strings.text(def.label),
-              style: theme.scaledTextStyle(
-                theme.material.textTheme.titleLarge,
-                unit,
-                theme.onSurface,
-                weight: isSelected ? FontWeight.w600 : FontWeight.w400,
+      padding: EdgeInsets.symmetric(
+        vertical: theme.settings.rowBottomMargin * unit,
+      ),
+      child: FocusFrame(
+        active: isSelected,
+        theme: theme,
+        unit: unit,
+        radius: theme.settings.cornerRadius * unit,
+        child: AnimatedContainer(
+          duration: theme.settings.rowAnimation,
+          constraints: BoxConstraints(
+            minHeight: theme.settings.rowHeight * unit,
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: theme.settings.rowHorizontalPadding * unit,
+            vertical: theme.settings.rowVerticalPadding * unit,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? theme.settings.focusedFill
+                : theme.settings.transparent,
+            borderRadius: BorderRadius.circular(
+              theme.settings.cornerRadius * unit,
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  strings.text(def.label),
+                  style: theme.scaledTextStyle(
+                    theme.material.textTheme.titleLarge,
+                    unit,
+                    theme.onSurface,
+                    weight: FontWeight.w400,
+                  ),
+                ),
               ),
-            ),
+              Text(
+                value,
+                style: theme.scaledTextStyle(
+                  theme.material.textTheme.bodyLarge,
+                  unit,
+                  def.action != null ? theme.accent : theme.muted,
+                  weight: FontWeight.w400,
+                ),
+              ),
+            ],
           ),
-          Text(
-            value,
-            style: theme.scaledTextStyle(
-              theme.material.textTheme.bodyLarge,
-              unit,
-              def.action != null ? theme.accent : theme.muted,
-              weight: FontWeight.w500,
-            ),
-          ),
-          if (def.action != null) ...[
-            SizedBox(width: theme.settings.rowActionGap * unit),
-            Icon(
-              Icons.chevron_right,
-              color: isSelected ? theme.accent : theme.muted,
-              size: theme.settings.chevronSize * unit,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

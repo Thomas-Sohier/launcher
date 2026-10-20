@@ -1,13 +1,14 @@
 // Layer 5 — the central tile row (§5.1), the heart of the screen.
 //
-// Switch behaviour: selection stays at a fixed focal position; the row slides
-// so the selected card is centred. Cards are landscape; the app name (and an
-// optional subtitle) live *inside* the card over a bottom scrim. Neighbours
-// recede in scale + opacity so exactly one card ever reads as selected. The
-// focused card wears a thin white ring + subtle glow. Missing art → a coloured
-// placeholder with the app's initial.
+// Console behaviour: square artwork in a single row anchored on the left. The
+// cursor travels freely across the visible tiles; the row only scrolls when
+// the selection would leave the screen, and the last visible tile bleeds off
+// the right edge. The selected application's name is written in the accent
+// colour above its tile, and the focused tile wears the pulsing focus frame.
+// Missing art → a coloured placeholder with the app's initial and name.
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -16,8 +17,9 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
-class TileRow extends StatelessWidget {
+class TileRow extends StatefulWidget {
   const TileRow({
     super.key,
     required this.entries,
@@ -37,105 +39,95 @@ class TileRow extends StatelessWidget {
   final String assetsRoot;
   final AppStrings strings;
 
-  static const double _selectedScale = 1.0;
-  static const double _adjacentScale = 0.9;
-  static const double _peripheralScale = 0.82;
-  static const double _adjacentOpacity = 0.88;
-  static const double _peripheralOpacity = 0.55;
+  @override
+  State<TileRow> createState() => _TileRowState();
+}
 
-  static double _scaleForDistance(int d) => d == 0
-      ? _selectedScale
-      : d == 1
-      ? _adjacentScale
-      : _peripheralScale;
+class _TileRowState extends State<TileRow> {
+  static const _scroll = Duration(milliseconds: 200);
 
-  static double _opacityForDistance(int d) => d == 0
-      ? 1.0
-      : d == 1
-      ? _adjacentOpacity
-      : _peripheralOpacity;
+  /// Index of the first fully visible tile; only moves when the selection
+  /// would otherwise leave the screen.
+  var _first = 0;
+
+  @override
+  void didUpdateWidget(covariant TileRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.entries, widget.entries)) _first = 0;
+  }
+
+  int _firstVisible(int selected, int visible) {
+    var first = _first;
+    if (selected < first) first = selected;
+    if (selected > first + visible - 1) first = selected - visible + 1;
+    return first.clamp(0, math.max(0, widget.entries.length - visible));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final m = metrics;
+    final m = widget.metrics;
+    final theme = widget.theme;
+    final entries = widget.entries;
     if (entries.isEmpty) {
-      return SizedBox(
-        height: m.centerHeight,
-        child: Center(
-          child: Text(
-            strings.text('No apps configured'),
-            style: TextStyle(color: theme.muted, fontSize: m.titleFontSize),
-          ),
+      return Center(
+        child: Text(
+          widget.strings.text('No apps configured'),
+          style: TextStyle(color: theme.muted, fontSize: m.titleFontSize),
         ),
       );
     }
 
     final step = m.tileSize + m.tileGap;
-    final sel = selectedIndex.clamp(0, entries.length - 1);
+    final selected = widget.selectedIndex.clamp(0, entries.length - 1);
+    _first = _firstVisible(selected, m.visibleTiles);
+    final first = _first;
+    final from = math.max(0, first - 1);
+    final to = math.min(entries.length - 1, first + m.visibleTiles + 1);
 
     return LayoutBuilder(
-      builder: (context, outer) {
-        final rowHeight = outer.maxHeight;
-        final centre = outer.maxWidth / 2;
-        // Décalage pour centrer exactement la tuile sélectionnée
-        final targetOffset = centre - (sel * step + m.tileSize / 2);
-        final top = (rowHeight - m.tileHeight) / 2;
-
-        // CULLING OPTIMIZATION :
-        // Calcule combien de tuiles peuvent tenir sur l'écran pour éviter de
-        // rendre les dizaines d'autres tuiles invisibles.
-        final visibleRadius = (outer.maxWidth / (2 * step)).ceil() + 1;
-        final minIdx = (sel - visibleRadius).clamp(0, entries.length - 1);
-        final maxIdx = (sel + visibleRadius).clamp(0, entries.length - 1);
-
-        // Ordonnancement Z : de l'extérieur vers l'intérieur pour le chevauchement
-        final visibleIndices = <int>[];
-        for (var i = minIdx; i <= maxIdx; i++) {
-          if (i != sel) visibleIndices.add(i);
-        }
-        visibleIndices.sort(
-          (a, b) => (b - sel).abs().compareTo((a - sel).abs()),
-        );
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final titleWidth = math.min(width - 2 * m.safeInset, m.tileSize * 2.6);
+        final titleLeft =
+            (m.rowStart +
+                    (selected - first) * step +
+                    (m.tileSize - titleWidth) / 2)
+                .clamp(m.safeInset, width - m.safeInset - titleWidth)
+                .toDouble();
+        final target = m.rowStart - first * step;
 
         return ClipRect(
           clipper: const _HorizontalRowClip(),
-          // L'animation anime uniquement la translation X globale.
-          // Transform.translate opère au niveau Layer GPU, évitant le relayout de chaque carte.
           child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: targetOffset, end: targetOffset),
-            duration: const Duration(milliseconds: 220),
+            tween: Tween<double>(begin: target, end: target),
+            duration: _scroll,
             curve: Curves.easeOutCubic,
-            builder: (context, offset, child) {
-              return Transform.translate(
-                offset: Offset(offset, 0),
-                child: child,
-              );
-            },
-            // On passe les tuiles en "child" pré-construit du TweenAnimationBuilder :
-            // Elles ne sont PAS reconstruites à chaque tick d'animation !
-            child: SizedBox(
-              height: rowHeight,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  for (final i in visibleIndices)
-                    _buildTilePositioned(
-                      index: i,
-                      sel: sel,
-                      step: step,
-                      top: top,
-                      m: m,
+            builder: (context, offset, child) =>
+                Transform.translate(offset: Offset(offset, 0), child: child),
+            // Prebuilt child: the tiles are not rebuilt on animation ticks.
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var i = from; i <= to; i++)
+                  if (i != selected) _positioned(i, step, selected: false),
+                _positioned(selected, step, selected: true),
+                Positioned(
+                  left: titleLeft - m.rowStart + first * step,
+                  top: 0,
+                  width: titleWidth,
+                  height: m.titleBandHeight,
+                  child: AnimatedOpacity(
+                    opacity: widget.focused ? 1 : 0,
+                    duration: theme.dock.animation,
+                    child: _SelectedTitle(
+                      node: entries[selected],
+                      theme: theme,
+                      strings: widget.strings,
+                      metrics: m,
                     ),
-                  // La tuile sélectionnée est placée en dernier (sommet de pile Z)
-                  _buildTilePositioned(
-                    index: sel,
-                    sel: sel,
-                    step: step,
-                    top: top,
-                    m: m,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
@@ -143,32 +135,79 @@ class TileRow extends StatelessWidget {
     );
   }
 
-  Widget _buildTilePositioned({
-    required int index,
-    required int sel,
-    required double step,
-    required double top,
-    required ResponsiveMetrics m,
-  }) {
-    final d = (index - sel).abs();
+  Widget _positioned(int index, double step, {required bool selected}) {
+    final m = widget.metrics;
+    final entry = widget.entries[index];
     return Positioned(
-      key: ValueKey(entries[index].id),
+      key: ValueKey(entry.id),
       left: index * step,
-      top: top,
-      child: _Tile(
-        entry: entries[index],
-        width: m.tileSize,
-        height: m.tileHeight,
+      top: m.titleBandHeight,
+      width: m.tileSize,
+      height: m.tileHeight,
+      child: FocusFrame(
+        active: selected && widget.focused,
+        theme: widget.theme,
+        unit: m.scale,
         radius: m.tileRadius,
-        theme: theme,
-        selected: index == sel,
-        focused: focused,
-        scale: _scaleForDistance(d),
-        opacity: _opacityForDistance(d),
-        titleFontSize: m.titleFontSize,
-        subtitleFontSize: m.subtitleFontSize,
-        badgeFontSize: m.badgeFontSize,
-        assetsRoot: assetsRoot,
+        child: _Tile(
+          entry: entry,
+          width: m.tileSize,
+          height: m.tileHeight,
+          radius: m.tileRadius,
+          theme: widget.theme,
+          badgeFontSize: m.badgeFontSize,
+          assetsRoot: widget.assetsRoot,
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectedTitle extends StatelessWidget {
+  const _SelectedTitle({
+    required this.node,
+    required this.theme,
+    required this.strings,
+    required this.metrics,
+  });
+
+  final CatalogNode node;
+  final LauncherTheme theme;
+  final AppStrings strings;
+  final ResponsiveMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final node = this.node;
+    final detail = node is CatalogFolder
+        ? strings.applicationCount(node.children.length)
+        : node.subtitle;
+    return Align(
+      alignment: const Alignment(0, .1),
+      child: Text.rich(
+        TextSpan(
+          text: node.title,
+          children: [
+            if (detail != null && detail.isNotEmpty)
+              TextSpan(
+                text: '  $detail',
+                style: TextStyle(
+                  color: theme.muted,
+                  fontSize: metrics.subtitleFontSize,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: theme.accent,
+          fontSize: metrics.titleFontSize,
+          fontWeight: FontWeight.w500,
+          height: 1.1,
+        ),
       ),
     );
   }
@@ -181,12 +220,6 @@ class _Tile extends StatelessWidget {
     required this.height,
     required this.radius,
     required this.theme,
-    required this.selected,
-    required this.focused,
-    required this.scale,
-    required this.opacity,
-    required this.titleFontSize,
-    required this.subtitleFontSize,
     required this.badgeFontSize,
     required this.assetsRoot,
   });
@@ -196,193 +229,106 @@ class _Tile extends StatelessWidget {
   final double height;
   final double radius;
   final LauncherTheme theme;
-  final bool selected;
-  final bool focused;
-  final double scale;
-  final double opacity;
-  final double titleFontSize;
-  final double subtitleFontSize;
   final double badgeFontSize;
   final String assetsRoot;
 
-  static const Duration _anim = Duration(milliseconds: 240);
-  static const Curve _curve = Curves.easeOutCubic;
-
   @override
   Widget build(BuildContext context) {
-    final highlight = selected && focused;
     final iconPath = _resolvePath();
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final entry = this.entry;
 
-    final gap = height * 0.03;
-    final ringWidth = (height * 0.011).clamp(2.0, 3.0).toDouble();
-
-    // RepaintBoundary sépare la peinture des tuiles ; le coût réel du raster
-    // dépend du moteur et doit être vérifié par profilage.
-    return RepaintBoundary(
-      child: AnimatedScale(
-        scale: scale,
-        duration: _anim,
-        curve: _curve,
-        child: AnimatedOpacity(
-          opacity: opacity,
-          duration: _anim,
-          curve: _curve,
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                if (highlight)
-                  Positioned(
-                    left: -gap,
-                    top: -gap,
-                    right: -gap,
-                    bottom: -gap,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(radius + gap),
-                        border: Border.all(
-                          color: theme.selectionRing,
-                          width: ringWidth,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            blurRadius: height * 0.06,
-                            spreadRadius: height * 0.004,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: theme.tilePlaceholder,
-                      borderRadius: BorderRadius.circular(radius),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        width: 1,
-                      ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(radius),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (entry is CatalogFolder)
-                            _folderPreview(entry as CatalogFolder)
-                          else if (iconPath != null)
-                            Image.file(
-                              File(iconPath),
-                              fit: BoxFit.cover,
-                              // Optimisation VRAM : décodage à la taille réelle affichée
-                              cacheWidth: (width * dpr).round(),
-                              // Zéro appel à existsSync() : si le fichier n'existe pas,
-                              // le framework bascule de façon asynchrone sur errorBuilder.
-                              errorBuilder: (_, __, ___) => _placeholder(),
-                            )
-                          else
-                            _placeholder(),
-                          _LabelOverlay(
-                            title: entry.title,
-                            subtitle: entry.subtitle,
-                            height: height,
-                            titleFontSize: titleFontSize,
-                            subtitleFontSize: subtitleFontSize,
-                          ),
-                          if (entry.badge != null)
-                            Positioned(
-                              top: height * 0.06,
-                              right: height * 0.06,
-                              child: _Badge(
-                                text: entry.badge!,
-                                theme: theme,
-                                fontSize: badgeFontSize,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: ColoredBox(
+        color: theme.tilePlaceholder,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (entry is CatalogFolder)
+              _folderPreview(entry, dpr)
+            else if (iconPath != null)
+              Image.file(
+                File(iconPath),
+                fit: BoxFit.cover,
+                // Optimisation VRAM : décodage à la taille réelle affichée
+                cacheWidth: (width * dpr).round(),
+                // Zéro appel à existsSync() : si le fichier n'existe pas,
+                // le framework bascule de façon asynchrone sur errorBuilder.
+                errorBuilder: (_, __, ___) => _placeholder(),
+              )
+            else
+              _placeholder(),
+            if (entry.badge != null)
+              Positioned(
+                right: height * .045,
+                bottom: height * .045,
+                child: _Badge(text: entry.badge!, fontSize: badgeFontSize),
+              ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _folderPreview(CatalogFolder folder) {
+  Widget _folderPreview(CatalogFolder folder, double dpr) {
     final artworks = folder.children
         .map((child) => child.artwork)
         .whereType<Uri>()
         .take(4)
         .toList();
+    final gap = height * .035;
     if (artworks.isEmpty) {
-      return Icon(
-        Icons.folder,
-        size: height * .45,
-        color: theme.accent.withValues(alpha: .8),
-      );
+      return Icon(Icons.folder_rounded, size: height * .42, color: theme.muted);
     }
     Widget image(Uri artwork) {
       final path = artwork.scheme == 'file'
           ? artwork.toFilePath()
           : resolveAssetPath(assetsRoot, artwork.toString());
-      return Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        cacheWidth: width.round(),
-        errorBuilder: (_, __, ___) => ColoredBox(
-          color: theme.tilePlaceholder,
-          child: Icon(Icons.image_not_supported_outlined, color: theme.muted),
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(height * .02),
+        child: Image.file(
+          File(path),
+          fit: BoxFit.cover,
+          // Same decode size as the tile itself: one cache entry per artwork.
+          cacheWidth: (width * dpr).round(),
+          errorBuilder: (_, __, ___) => ColoredBox(
+            color: theme.surface,
+            child: Icon(Icons.image_not_supported_outlined, color: theme.muted),
+          ),
         ),
       );
     }
 
-    Widget row(List<Uri> items) => Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 2),
-          Expanded(child: image(items[i])),
-        ],
-      ],
-    );
+    // Folders read as a 2×2 grid of their content, like a console group.
+    Widget cell(int i) => i < artworks.length
+        ? image(artworks[i])
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.surface,
+              borderRadius: BorderRadius.circular(height * .02),
+            ),
+          );
 
     return Padding(
-      padding: const EdgeInsets.all(2),
-      child: switch (artworks.length) {
-        1 => image(artworks.first),
-        2 => row(artworks),
-        3 => Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: image(artworks[0])),
-            const SizedBox(width: 2),
+      padding: EdgeInsets.all(gap * 1.6),
+      child: Column(
+        children: [
+          for (var row = 0; row < 2; row++) ...[
+            if (row > 0) SizedBox(height: gap),
             Expanded(
-              child: Column(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: image(artworks[1])),
-                  const SizedBox(height: 2),
-                  Expanded(child: image(artworks[2])),
+                  Expanded(child: cell(row * 2)),
+                  SizedBox(width: gap),
+                  Expanded(child: cell(row * 2 + 1)),
                 ],
               ),
             ),
           ],
-        ),
-        _ => Column(
-          children: [
-            Expanded(child: row(artworks.take(2).toList())),
-            const SizedBox(height: 2),
-            Expanded(child: row(artworks.skip(2).toList())),
-          ],
-        ),
-      },
+        ],
+      ),
     );
   }
 
@@ -396,140 +342,83 @@ class _Tile extends StatelessWidget {
 
   Widget _placeholder() {
     final hash = entry.title.codeUnits.fold<int>(0, (a, c) => a + c);
-    final hue = (hash * 37) % 360;
-    final color = HSVColor.fromAHSV(1, hue.toDouble(), 0.35, 0.28).toColor();
+    final hue = ((hash * 37) % 360).toDouble();
+    final top = HSVColor.fromAHSV(1, hue, .55, .62).toColor();
+    final bottom = HSVColor.fromAHSV(1, (hue + 24) % 360, .7, .36).toColor();
     final initial = entry.title.isEmpty
         ? '?'
         : entry.title.characters.first.toUpperCase();
 
-    return ColoredBox(
-      color: color,
-      child: Center(
-        child: Text(
-          initial,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.95),
-            fontSize: height * 0.42,
-            fontWeight: FontWeight.w800,
-            height: 1.0,
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [top, bottom],
         ),
       ),
-    );
-  }
-}
-
-class _LabelOverlay extends StatelessWidget {
-  const _LabelOverlay({
-    required this.title,
-    required this.subtitle,
-    required this.height,
-    required this.titleFontSize,
-    required this.subtitleFontSize,
-  });
-
-  final String title;
-  final String? subtitle;
-  final double height;
-  final double titleFontSize;
-  final double subtitleFontSize;
-
-  static const _scrimGradient = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0x00000000), Color(0xB3000000)],
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: _scrimGradient),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            height * 0.08,
-            height * 0.22,
-            height * 0.08,
-            height * 0.07,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: titleFontSize,
-                  fontWeight: FontWeight.w700,
-                  height: 1.05,
-                ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: Text(
+              initial,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: .95),
+                fontSize: height * .44,
+                fontWeight: FontWeight.w800,
+                height: 1,
               ),
-              if (subtitle != null && subtitle!.isNotEmpty)
-                Padding(
-                  padding: EdgeInsets.only(top: height * 0.02),
-                  child: Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.7),
-                      fontSize: subtitleFontSize,
-                      fontWeight: FontWeight.w500,
-                      height: 1.1,
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
-        ),
+          Positioned(
+            left: height * .06,
+            right: height * .06,
+            bottom: height * .07,
+            child: Text(
+              entry.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: .85),
+                fontSize: height * .075,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge({
-    required this.text,
-    required this.theme,
-    required this.fontSize,
-  });
+  const _Badge({required this.text, required this.fontSize});
 
   final String text;
-  final LauncherTheme theme;
   final double fontSize;
 
   @override
   Widget build(BuildContext context) {
-    final borderWidth = (fontSize * 0.09).clamp(1.0, 3.0).toDouble();
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: theme.accent.withValues(alpha: 0.55),
-          width: borderWidth,
-        ),
+        color: Colors.black.withValues(alpha: .62),
+        borderRadius: BorderRadius.circular(fontSize * .35),
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: fontSize * 0.6,
-          vertical: fontSize * 0.28,
+          horizontal: fontSize * .5,
+          vertical: fontSize * .25,
         ),
         child: Text(
           text,
           style: TextStyle(
-            color: theme.accent,
+            color: Colors.white,
             fontSize: fontSize,
             fontWeight: FontWeight.w700,
-            letterSpacing: fontSize * 0.02,
-            height: 1.0,
+            letterSpacing: fontSize * .04,
+            height: 1,
           ),
         ),
       ),
@@ -540,6 +429,7 @@ class _Badge extends StatelessWidget {
 class _HorizontalRowClip extends CustomClipper<Rect> {
   const _HorizontalRowClip();
 
+  // Vertical slack keeps the focus frame and its glow visible.
   @override
   Rect getClip(Size size) =>
       Rect.fromLTWH(0, -size.height, size.width, size.height * 3);
