@@ -26,6 +26,7 @@ Future<void> main(List<String> arguments) async {
     'launcher_input_linux',
     'launcher_input_windows',
     'launcher_moonlight',
+    'launcher_moonlight_linux',
   ]) {
     await run('dart', ['test'], directory: 'packages/$package');
   }

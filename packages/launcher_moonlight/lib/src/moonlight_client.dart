@@ -1,15 +1,7 @@
 import 'dart:io';
 
 import 'moonlight_command.dart';
-
-class MoonlightException implements Exception {
-  const MoonlightException(this.message, {this.exitCode});
-  final String message;
-  final int? exitCode;
-
-  @override
-  String toString() => 'MoonlightException: $message';
-}
+import 'moonlight_models.dart';
 
 class MoonlightResult {
   const MoonlightResult({

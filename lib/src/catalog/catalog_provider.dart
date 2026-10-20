@@ -7,14 +7,11 @@ import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/moonlight_providers.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
 
 final catalogServiceCallCounterProvider = Provider<ServiceCallCounter>(
   (_) => ServiceCallCounter(),
-);
-
-final moonlightHelperProvider = Provider<MoonlightHelperClient>(
-  (ref) => ref.read(moonlightHelperClientProvider),
 );
 
 final moonlightArtworkCacheRootProvider = Provider<String>((_) {
@@ -33,17 +30,10 @@ final moonlightApplicationsProvider =
       );
       if (host == null) return const [];
       ref.read(catalogServiceCallCounterProvider).markCall();
-      final apps = await ref
-          .read(moonlightHelperProvider)
-          .applications(host.address);
-      return Future.wait(
-        apps.map((app) async {
-          if (app.artwork == null) {
-            await _cachedArtwork(ref, host.id, host.address, app.id);
-          }
-          return app;
-        }),
-      );
+      // Artwork is fetched lazily, per tile, by the catalogue: a tile that is
+      // never displayed costs no download, and the cache keeps a failed host
+      // from being asked twice per refresh.
+      return ref.read(moonlightPortProvider).applications(host.address);
     });
 
 /// Agrégation du catalogue : la configuration ne connaît plus les sources
@@ -117,17 +107,15 @@ final moonlightCatalogProvider = FutureProvider<List<CatalogApplication>>((
   final host = config.selectedHost;
   final apps = await ref.watch(moonlightApplicationsProvider.future);
   if (host == null) return const [];
-  final executable = ref.read(moonlightExecutableProvider);
+  final moonlight = ref.read(moonlightPortProvider);
   final entries = await Future.wait(
     apps.map((app) async {
-      final command = MoonlightCommand.stream(
+      final launch = moonlight.streamLaunch(
         host: host.address,
         application: app.title,
         profile: config.selectedProfile,
       );
-      final artwork =
-          app.artwork?.toFilePath() ??
-          await _cachedArtwork(ref, host.id, host.address, app.id);
+      final artwork = await _cachedArtwork(ref, host.id, host.address, app.id);
       return CatalogApplicationAdapter(
         namespace: 'moonlight',
         sourceId: '${host.id}:${app.id}',
@@ -140,8 +128,8 @@ final moonlightCatalogProvider = FutureProvider<List<CatalogApplication>>((
         badge: 'STREAM',
         artwork: artwork == null ? null : Uri.file(artwork),
         launchSpec: ApplicationLaunchSpec(
-          executable: executable,
-          arguments: command.processArguments,
+          executable: launch.executable,
+          arguments: launch.arguments,
           profile: AppProfile.realtime,
           // Unlike the historical `close` value, this is an explicit request to
           // open the launcher menu. Moonlight must remain running and is never
@@ -167,25 +155,23 @@ Future<String?> _cachedArtwork(
   if (await file.exists()) await file.delete();
   try {
     ref.read(catalogServiceCallCounterProvider).markCall();
-    final uri = await ref
-        .read(moonlightHelperProvider)
-        .artwork(address, appId, path);
-    return uri != null && await _isValidImage(File(uri.toFilePath()))
-        ? uri.toFilePath()
-        : null;
-  } on MoonlightHelperException {
+    // The backend hands over bytes; caching, validating and locating the file
+    // are this layer's business (XDG cache), never the contract's.
+    final artwork = await ref
+        .read(moonlightPortProvider)
+        .artwork(address, appId);
+    if (artwork == null || !_isValidImageBytes(artwork.bytes)) return null;
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(artwork.bytes, flush: true);
+    return path;
+  } on MoonlightException {
     // Missing artwork is local to one tile and must not fail the catalogue.
     return null;
   }
 }
 
-Future<bool> _isValidImage(File file) async {
-  if (!await file.exists() || await file.length() > 16 * 1024 * 1024) {
-    return false;
-  }
-  final bytes = await file
-      .openRead(0, 8)
-      .fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk));
+bool _isValidImageBytes(List<int> bytes) {
+  if (bytes.length > 16 * 1024 * 1024) return false;
   const png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   final isPng =
       bytes.length >= 8 &&
@@ -196,4 +182,14 @@ Future<bool> _isValidImage(File file) async {
       bytes[1] == 0xd8 &&
       bytes[2] == 0xff;
   return isPng || isJpeg;
+}
+
+Future<bool> _isValidImage(File file) async {
+  if (!await file.exists() || await file.length() > 16 * 1024 * 1024) {
+    return false;
+  }
+  final head = await file
+      .openRead(0, 8)
+      .fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk));
+  return _isValidImageBytes(head);
 }

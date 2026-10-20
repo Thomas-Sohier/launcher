@@ -1,14 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
+import 'package:switch_launcher/src/providers/moonlight_providers.dart';
 
 final moonlightRepositoryProvider = Provider<MoonlightRepository>(
   (_) => MoonlightRepository(),
-);
-
-final moonlightHelperClientProvider = Provider<MoonlightHelperClient>(
-  (_) => MoonlightHelperClient(),
 );
 
 enum MoonlightStreamOption {
@@ -27,15 +22,6 @@ enum MoonlightStreamOption {
   platform,
   logLevel,
 }
-
-final moonlightExecutableProvider = Provider<String>((_) {
-  final local = '${Platform.environment['HOME']}/.local/bin/moonlight';
-  return File(local).existsSync() ? local : 'moonlight';
-});
-
-final moonlightClientProvider = Provider<MoonlightClient>((ref) {
-  return MoonlightClient(executable: ref.read(moonlightExecutableProvider));
-});
 
 final moonlightSettingsProvider =
     AsyncNotifierProvider<MoonlightSettingsNotifier, MoonlightConfig>(
@@ -67,7 +53,7 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
   Future<MoonlightConfig> build() => _repository.load();
 
   Future<MoonlightHost?> discoverHost() async {
-    final address = await ref.read(moonlightClientProvider).discoverHost();
+    final address = await ref.read(moonlightPortProvider).discoverHost();
     if (address == null) return null;
     final existing = state.value?.hosts.where((h) => h.address == address);
     final host = existing?.isNotEmpty == true
@@ -91,7 +77,7 @@ class MoonlightSettingsNotifier extends AsyncNotifier<MoonlightConfig> {
     if (host == null) {
       throw const MoonlightException('Discover or select a host first');
     }
-    await ref.read(moonlightHelperClientProvider).pair(host.address, pin);
+    await ref.read(moonlightPortProvider).pair(host.address, pin: pin);
   }
 
   Future<String?> nextHost() async {

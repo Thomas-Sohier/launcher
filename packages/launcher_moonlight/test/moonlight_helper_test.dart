@@ -13,7 +13,20 @@ void main() {
     final apps = await client.applications('host');
     expect(apps.single.id, 7);
     expect(apps.single.title, 'Café 🎮');
-    expect(apps.single.artwork, isNull);
+  });
+
+  test('keeps the artwork path inside the helper boundary', () async {
+    // The contract exposes applications and bytes, never a file location: the
+    // helper still accepts a path (it downloads to a file), but the decoded
+    // model carries none.
+    final client = MoonlightHelperClient(
+        runner: (_, args) async => ProcessResult(
+            1,
+            0,
+            '{"schema":1,"applications":[{"id":7,"title":"Café","artwork":"/tmp/7.img"}]}',
+            ''));
+    expect((await client.applications('host')).single,
+        const MoonlightApplication(id: 7, title: 'Café'));
   });
 
   test('decodes an artwork path', () async {

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
+import 'package:switch_launcher/src/providers/moonlight_providers.dart';
 
 class _Settings extends MoonlightSettingsNotifier {
   _Settings(this.config);
@@ -15,13 +17,39 @@ class _Settings extends MoonlightSettingsNotifier {
   Future<MoonlightConfig> build() async => config;
 }
 
-class _Helper extends MoonlightHelperClient {
-  _Helper({this.apps = const [], this.artworkBytes, this.appsError});
+class _Backend implements MoonlightPort {
+  _Backend({this.apps = const [], this.artworkBytes, this.appsError});
 
   final List<MoonlightApplication> apps;
   final List<int>? artworkBytes;
   final Object? appsError;
   final List<String> calls = [];
+
+  @override
+  Future<String> version() async => 'test';
+
+  @override
+  Future<String?> discoverHost() async => null;
+
+  @override
+  Future<void> pair(String host, {String? pin}) async {}
+
+  @override
+  MoonlightLaunch streamLaunch({
+    required String host,
+    required String application,
+    required MoonlightProfile profile,
+  }) {
+    final command = MoonlightCommand.stream(
+      host: host,
+      application: application,
+      profile: profile,
+    );
+    return MoonlightLaunch(
+      executable: 'moonlight',
+      arguments: command.processArguments,
+    );
+  }
 
   @override
   Future<List<MoonlightApplication>> applications(String host) async {
@@ -31,15 +59,12 @@ class _Helper extends MoonlightHelperClient {
   }
 
   @override
-  Future<Uri?> artwork(String host, int appId, String output) async {
+  Future<MoonlightArtwork?> artwork(String host, int appId) async {
     calls.add('artwork:$host:$appId');
     if (artworkBytes == null) {
-      throw const MoonlightHelperException('artwork unavailable');
+      throw const MoonlightException('artwork unavailable');
     }
-    final file = File(output);
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes(artworkBytes!);
-    return file.uri;
+    return MoonlightArtwork(Uint8List.fromList(artworkBytes!));
   }
 }
 
@@ -51,13 +76,13 @@ MoonlightConfig _config({bool selected = true, String hostId = 'mock-host'}) =>
 
 ProviderContainer _container(
   MoonlightConfig config,
-  _Helper helper, {
+  _Backend backend, {
   String? cacheRoot,
 }) => ProviderContainer(
   retry: (retryCount, error) => null,
   overrides: [
     moonlightSettingsProvider.overrideWith(() => _Settings(config)),
-    moonlightHelperProvider.overrideWithValue(helper),
+    moonlightPortProvider.overrideWithValue(backend),
     if (cacheRoot != null)
       moonlightArtworkCacheRootProvider.overrideWithValue(cacheRoot),
   ],
@@ -65,27 +90,24 @@ ProviderContainer _container(
 
 void main() {
   test('step 1: no selected host produces an empty catalogue', () async {
-    final helper = _Helper();
-    final container = _container(_config(selected: false), helper);
+    final backend = _Backend();
+    final container = _container(_config(selected: false), backend);
     addTearDown(container.dispose);
 
     expect(await container.read(moonlightCatalogProvider.future), isEmpty);
-    expect(helper.calls, isEmpty);
+    expect(backend.calls, isEmpty);
   });
 
   test(
     'step 2: application metadata becomes a launchable catalogue entry',
     () async {
-      final image = await File(
-        '${Directory.systemTemp.path}/moonlight-direct.png',
-      ).writeAsBytes(_png);
-      addTearDown(() => image.delete());
-      final helper = _Helper(
-        apps: [
-          MoonlightApplication(id: 42, title: 'Desktop', artwork: image.uri),
-        ],
+      final cache = await Directory.systemTemp.createTemp('moonlight-cache-');
+      addTearDown(() => cache.delete(recursive: true));
+      // No artwork on the host: the entry keeps its metadata, without an image.
+      final backend = _Backend(
+        apps: const [MoonlightApplication(id: 42, title: 'Desktop')],
       );
-      final container = _container(_config(), helper);
+      final container = _container(_config(), backend, cacheRoot: cache.path);
       addTearDown(container.dispose);
 
       final entry = (await container.read(
@@ -96,7 +118,7 @@ void main() {
       expect(entry.source.kind, CatalogSourceKind.moonlight);
       expect(entry.launchSpec.profile, AppProfile.realtime);
       expect(entry.launchSpec.guideAction, GuideAction.openMenu);
-      expect(entry.artwork, image.uri);
+      expect(entry.artwork, isNull);
       expect(
         entry.launchSpec.arguments,
         containsAllInOrder([
@@ -112,7 +134,7 @@ void main() {
           '10.0.0.27',
         ]),
       );
-      expect(helper.calls, ['apps:10.0.0.27']);
+      expect(backend.calls, ['apps:10.0.0.27', 'artwork:10.0.0.27:42']);
     },
   );
 
@@ -122,13 +144,13 @@ void main() {
       const hostId = 'mock-host';
       final cache = await Directory.systemTemp.createTemp('moonlight-cache-');
       addTearDown(() => cache.delete(recursive: true));
-      final helper = _Helper(
+      final backend = _Backend(
         apps: const [MoonlightApplication(id: 7, title: 'Remote Game')],
         artworkBytes: _png,
       );
       final container = _container(
         _config(hostId: hostId),
-        helper,
+        backend,
         cacheRoot: cache.path,
       );
       addTearDown(container.dispose);
@@ -138,7 +160,7 @@ void main() {
       )).single;
       expect(entry.artwork, isNotNull);
       expect(await File(entry.artwork!.toFilePath()).readAsBytes(), _png);
-      expect(helper.calls, ['apps:10.0.0.27', 'artwork:10.0.0.27:7']);
+      expect(backend.calls, ['apps:10.0.0.27', 'artwork:10.0.0.27:7']);
     },
   );
 
@@ -148,12 +170,12 @@ void main() {
       const hostId = 'mock-host-unavailable';
       final cache = await Directory.systemTemp.createTemp('moonlight-cache-');
       addTearDown(() => cache.delete(recursive: true));
-      final helper = _Helper(
+      final backend = _Backend(
         apps: const [MoonlightApplication(id: 8, title: 'No Cover')],
       );
       final container = _container(
         _config(hostId: hostId),
-        helper,
+        backend,
         cacheRoot: cache.path,
       );
       addTearDown(container.dispose);
@@ -167,15 +189,15 @@ void main() {
   );
 
   test('step 5: application-list failure is exposed by the provider', () async {
-    final helper = _Helper(
-      appsError: const MoonlightHelperException('Sunshine offline'),
+    final backend = _Backend(
+      appsError: const MoonlightException('Sunshine offline'),
     );
-    final container = _container(_config(), helper);
+    final container = _container(_config(), backend);
     addTearDown(container.dispose);
 
     await expectLater(
       container.read(moonlightCatalogProvider.future),
-      throwsA(isA<MoonlightHelperException>()),
+      throwsA(isA<MoonlightException>()),
     );
   });
 }

@@ -2,43 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:meta/meta.dart';
+import 'moonlight_models.dart';
 
 const int moonlightHelperSchema = 1;
 const int _maxHelperOutput = 1024 * 1024;
 
+/// Failure of the native helper protocol (JSON boundary, timeouts, non-zero
+/// exit). Technical: implementations of `MoonlightPort` translate it into
+/// [MoonlightException] so callers only see the contract's vocabulary.
 class MoonlightHelperException implements Exception {
   const MoonlightHelperException(this.message, {this.exitCode});
   final String message;
   final int? exitCode;
   @override
   String toString() => 'MoonlightHelperException: $message';
-}
-
-@immutable
-class MoonlightApplication {
-  const MoonlightApplication(
-      {required this.id, required this.title, this.artwork});
-  final int id;
-  final String title;
-  final Uri? artwork;
-
-  @override
-  bool operator ==(Object other) =>
-      other is MoonlightApplication &&
-      id == other.id &&
-      title == other.title &&
-      artwork == other.artwork;
-
-  @override
-  int get hashCode => Object.hash(id, title, artwork);
-}
-
-@immutable
-class DiscoveredMoonlightHost {
-  const DiscoveredMoonlightHost({required this.address, required this.name});
-  final String address;
-  final String name;
 }
 
 typedef HelperRunner = Future<ProcessResult> Function(
@@ -122,12 +99,14 @@ class MoonlightHelperClient {
         throw const MoonlightHelperException('Invalid application object');
       }
       final artwork = raw['artwork'];
+      // The helper's `artwork` path stays inside this file: the contract only
+      // exposes applications, and box art comes through
+      // `MoonlightPort.artwork` as bytes.
+      if (artwork != null && artwork is! String) {
+        throw const MoonlightHelperException('Invalid artwork field');
+      }
       return MoonlightApplication(
-          id: raw['id'] as int,
-          title: raw['title'] as String,
-          artwork: artwork is String && artwork.isNotEmpty
-              ? Uri.file(artwork)
-              : null);
+          id: raw['id'] as int, title: raw['title'] as String);
     }).toList(growable: false);
   }
 
