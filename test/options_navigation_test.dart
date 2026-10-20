@@ -8,7 +8,6 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -62,6 +61,9 @@ void main() {
         moonlightCatalogProvider.overrideWith((ref) async => const []),
         inputServiceProvider.overrideWithValue(input),
         appControllerProvider.overrideWithValue(controller),
+        lifecycleSnapshotProvider.overrideWithValue(
+          AsyncData(controller?.snapshot),
+        ),
         swayWarningProvider.overrideWithValue(null),
       ],
     );
@@ -155,39 +157,7 @@ void main() {
     expect(container.read(optionsMenuProvider), isNotNull);
   });
 
-  test(
-    'a retained session keeps A for resuming but lets X open Options',
-    () async {
-      final controller = _RetainedController();
-      final (container, _, _) = await setUpShell(controller: controller);
-      final shell = container.read(shellControllerProvider.notifier);
-
-      shell.navigate(NavKey.a);
-      expect(controller.resumeCalls, 1);
-
-      shell.navigate(NavKey.x);
-      final opened = container.read(optionsMenuProvider);
-      expect(opened?.node.id, 'local:one');
-      // The tile is the running application, so it can be closed from here.
-      expect(opened?.canClose, isTrue);
-
-      // A now drives the modal: it opens the details instead of resuming.
-      shell.navigate(NavKey.a);
-      expect(container.read(optionsMenuProvider)?.detailsVisible, isTrue);
-      expect(controller.resumeCalls, 1);
-      shell.navigate(NavKey.a); // back to the rows
-
-      shell.navigate(NavKey.down); // Remove
-      shell.navigate(NavKey.down); // Close software
-      expect(container.read(optionsMenuProvider)?.selected, OptionsRow.close);
-      shell.navigate(NavKey.a);
-      await pumpEventQueue();
-      expect(controller.closeCalls, 1);
-      expect(container.read(optionsMenuProvider), isNull);
-    },
-  );
-
-  test('X targets the retained session tile, not the hidden cursor', () async {
+  test('X follows the cursor while a session is retained', () async {
     const session = CatalogApplicationAdapter(
       namespace: 'local',
       sourceId: 'two',
@@ -197,15 +167,34 @@ void main() {
     );
     final controller = _RetainedController(session: session);
     final (container, _, _) = await setUpShell(controller: controller);
-    // The focus underneath sits on the dock; the session tile holds the
-    // visible cursor, so X is about it.
-    container.read(focusProvider.notifier).down();
+    final shell = container.read(shellControllerProvider.notifier);
 
-    container.read(shellControllerProvider.notifier).navigate(NavKey.x);
-
-    final opened = container.read(optionsMenuProvider);
+    // The session leads the row under the cursor: it can be closed from here.
+    shell.navigate(NavKey.x);
+    var opened = container.read(optionsMenuProvider);
     expect(opened?.node.id, 'local:two');
     expect(opened?.canClose, isTrue);
+
+    // A now drives the modal: it opens the details instead of resuming.
+    shell.navigate(NavKey.a);
+    expect(container.read(optionsMenuProvider)?.detailsVisible, isTrue);
+    expect(controller.resumeCalls, 0);
+    shell.navigate(NavKey.a); // back to the rows
+
+    shell.navigate(NavKey.down); // Remove
+    shell.navigate(NavKey.down); // Close software
+    expect(container.read(optionsMenuProvider)?.selected, OptionsRow.close);
+    shell.navigate(NavKey.a);
+    await pumpEventQueue();
+    expect(controller.closeCalls, 1);
+    expect(container.read(optionsMenuProvider), isNull);
+
+    // Another tile: its Options cannot close the session.
+    shell.navigate(NavKey.right);
+    shell.navigate(NavKey.x);
+    opened = container.read(optionsMenuProvider);
+    expect(opened?.node.id, 'local:one');
+    expect(opened?.canClose, isFalse);
   });
 }
 

@@ -34,8 +34,59 @@ CatalogFolderNode _folder(int count) => CatalogFolderNode(
   children: [for (var i = 0; i < count; i++) _app(i)],
 );
 
+/// Stands in for the lifecycle: the test decides when a session is retained.
+class _Session extends Notifier<CatalogApplication?> {
+  @override
+  CatalogApplication? build() => null;
+
+  void set(CatalogApplication? session) => state = session;
+}
+
+final _session = NotifierProvider<_Session, CatalogApplication?>(_Session.new);
+
 void main() {
   final geometry = ResponsiveMetrics.of(_screen);
+
+  test('a retained session shifts the root row, not the folder ids', () {
+    final folder = _folder(3);
+    final kept = _app(9);
+    final container = ProviderContainer(
+      overrides: [
+        sectionsProvider.overrideWithValue([
+          CatalogNodeSection(name: 'Accueil', entries: [_app(7), folder]),
+        ]),
+        moonlightCatalogProvider.overrideWith((ref) async => const []),
+        retainedSessionProvider.overrideWith((ref) => ref.watch(_session)),
+      ],
+    );
+    addTearDown(container.dispose);
+    final focus = container.read(focusProvider.notifier);
+
+    // Inside the folder when the session arrives: the cursor goes to it.
+    focus.right();
+    focus.openSelectedFolder();
+    container.read(_session.notifier).set(kept);
+    var state = container.read(focusProvider);
+    expect(state.isFolderOpen, isFalse);
+    expect(state.selectedNode?.id, kept.id);
+
+    // Back out of the folder: the cursor lands on the folder itself, one
+    // tile further right than without the session.
+    focus.right();
+    focus.right();
+    focus.openSelectedFolder();
+    expect(container.read(focusProvider).currentEntries, folder.children);
+    focus.back();
+    state = container.read(focusProvider);
+    expect(state.selectedNode?.id, folder.id);
+    expect(state.tileIndex, 2);
+
+    // The session goes: the cursor stays on the same tile.
+    container.read(_session.notifier).set(null);
+    state = container.read(focusProvider);
+    expect(state.selectedNode?.id, folder.id);
+    expect(state.tileIndex, 1);
+  });
 
   test('the breadcrumb names the section and every folder below it', () {
     final folder = _folder(3);

@@ -1,7 +1,8 @@
 // Layer 5 — navigation model (§5.2, controller-first).
 //
 // Immutable snapshot of home-grid focus: which region is focused (tile row vs
-// dock), the current section, the selected tile and dock button. Widgets read
+// dock), the current section, the selected tile and dock button. A session
+// kept at the launcher (Guide › Home) leads the root row of every section. Widgets read
 // this and render focus; FocusNotifier (application/focus_provider.dart) maps
 // input intents to new snapshots. Kept free of Flutter/Riverpod so it stays a
 // plain, trivially testable value type.
@@ -28,10 +29,12 @@ class FocusState {
     List<String> folderPath = const [],
     Map<String, String> rememberedSelectionByPath = const {},
     this.tilesPerRow = 1,
+    this.session,
   }) : sections = List.unmodifiable(sections),
        dock = List.unmodifiable(dock),
        folderPath = List.unmodifiable(folderPath),
-       rememberedSelectionByPath = Map.unmodifiable(rememberedSelectionByPath);
+       rememberedSelectionByPath = Map.unmodifiable(rememberedSelectionByPath),
+       currentEntries = _entriesOf(sections, sectionIndex, folderPath, session);
 
   // Keeps unchanged collections identical, which is important for Riverpod
   // selectors (moving a tile must not rebuild the dock or status bar).
@@ -45,6 +48,8 @@ class FocusState {
     required this.folderPath,
     required this.rememberedSelectionByPath,
     required this.tilesPerRow,
+    required this.session,
+    required this.currentEntries,
   });
 
   final List<CatalogSection> sections;
@@ -60,6 +65,35 @@ class FocusState {
   /// folder). `up`/`down` move by whole rows with it, so the notifier never
   /// needs to know the screen.
   final int tilesPerRow;
+
+  /// Application kept alive at the launcher (Guide › Home), or null. Its tile
+  /// leads the root row of every section, moved there rather than duplicated.
+  final CatalogApplication? session;
+
+  /// Tiles of the current view: the section row, or the open folder's
+  /// children. Computed once per state and carried over while the view is the
+  /// same, so selectors on it only fire when the tiles really change.
+  final List<CatalogNode> currentEntries;
+
+  static List<CatalogNode> _entriesOf(
+    List<CatalogSection> sections,
+    int sectionIndex,
+    List<String> folderPath,
+    CatalogApplication? session,
+  ) {
+    if (sections.isEmpty) return const [];
+    var nodes = sections[sectionIndex.clamp(0, sections.length - 1)].entries;
+    for (final id in folderPath) {
+      final folders = nodes.whereType<CatalogFolder>().where((f) => f.id == id);
+      if (folders.isEmpty) return const [];
+      nodes = folders.first.children;
+    }
+    if (session == null || folderPath.isNotEmpty) return nodes;
+    return List.unmodifiable([
+      session,
+      ...nodes.where((node) => node.id != session.id),
+    ]);
+  }
 
   bool get isFolderOpen => folderPath.isNotEmpty;
 
@@ -84,16 +118,6 @@ class FocusState {
   CatalogSection? get currentSection => sections.isEmpty
       ? null
       : sections[sectionIndex.clamp(0, sections.length - 1)];
-
-  List<CatalogNode> get currentEntries {
-    var nodes = currentSection?.entries ?? const <CatalogNode>[];
-    for (final id in folderPath) {
-      final folders = nodes.whereType<CatalogFolder>().where((f) => f.id == id);
-      if (folders.isEmpty) return const [];
-      nodes = folders.first.children;
-    }
-    return nodes;
-  }
 
   CatalogNode? get selectedNode => currentEntries.isEmpty
       ? null
@@ -148,21 +172,38 @@ class FocusState {
     List<String>? folderPath,
     Map<String, String>? rememberedSelectionByPath,
     int? tilesPerRow,
+    CatalogApplication? session,
+    bool clearSession = false,
   }) {
+    final nextSections = sections == null
+        ? this.sections
+        : List<CatalogSection>.unmodifiable(sections);
+    final nextSectionIndex = sectionIndex ?? this.sectionIndex;
+    final nextPath = folderPath == null
+        ? this.folderPath
+        : List<String>.unmodifiable(folderPath);
+    final nextSession = clearSession ? null : session ?? this.session;
+    final sameView =
+        identical(nextSections, this.sections) &&
+        nextSectionIndex == this.sectionIndex &&
+        _listEquals(nextPath, this.folderPath) &&
+        identical(nextSession, this.session);
     return FocusState._from(
-      sections: sections == null ? this.sections : List.unmodifiable(sections),
+      sections: nextSections,
       dock: dock == null ? this.dock : List.unmodifiable(dock),
       region: region ?? this.region,
-      sectionIndex: sectionIndex ?? this.sectionIndex,
+      sectionIndex: nextSectionIndex,
       tileIndex: tileIndex ?? this.tileIndex,
       dockIndex: dockIndex ?? this.dockIndex,
-      folderPath: folderPath == null
-          ? this.folderPath
-          : List.unmodifiable(folderPath),
+      folderPath: nextPath,
       rememberedSelectionByPath: rememberedSelectionByPath == null
           ? this.rememberedSelectionByPath
           : Map.unmodifiable(rememberedSelectionByPath),
       tilesPerRow: tilesPerRow ?? this.tilesPerRow,
+      session: nextSession,
+      currentEntries: sameView
+          ? currentEntries
+          : _entriesOf(nextSections, nextSectionIndex, nextPath, nextSession),
     );
   }
 
@@ -180,6 +221,7 @@ class FocusState {
           tilesPerRow == other.tilesPerRow &&
           identical(sections, other.sections) &&
           identical(dock, other.dock) &&
+          identical(session, other.session) &&
           _listEquals(folderPath, other.folderPath) &&
           _mapEquals(
             rememberedSelectionByPath,
@@ -195,6 +237,7 @@ class FocusState {
     tilesPerRow,
     identityHashCode(sections),
     identityHashCode(dock),
+    identityHashCode(session),
     Object.hashAll(folderPath),
     _mapHash(rememberedSelectionByPath),
   );

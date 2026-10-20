@@ -28,6 +28,14 @@ class AppStrings {
       ? '$count manette${count == 1 ? '' : 's'} connectée${count == 1 ? '' : 's'}'
       : '$count controller${count == 1 ? '' : 's'} connected';
 
+  /// Body of the prompt shown before a retained session is closed to start
+  /// another application.
+  String closeToStart(String running, String target) => isFrench
+      ? '« $running » va être fermé pour démarrer « $target ». '
+            'La progression non sauvegardée sera perdue.'
+      : '"$running" will be closed to start "$target". '
+            'Unsaved progress will be lost.';
+
   String get controllerHelp => isFrench
       ? 'Les périphériques d’entrée compatibles sont détectés automatiquement.'
       : 'Compatible input devices are detected automatically.';
@@ -133,6 +141,10 @@ const _fr = <String, String>{
   'Remove from the list': 'Retirer de la liste',
   'Removed from the list': 'Retirée de la liste',
   'Close software': 'Fermer le logiciel',
+  'Close software?': 'Fermer le logiciel ?',
+  'Close and start': 'Fermer et démarrer',
+  'The running software could not be closed.':
+      'Le logiciel en cours n’a pas pu être fermé.',
   'Source': 'Source',
   'Local': 'Locale',
   'Other': 'Autre',

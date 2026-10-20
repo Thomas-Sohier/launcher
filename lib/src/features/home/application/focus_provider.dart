@@ -3,12 +3,16 @@
 // Pure, synchronous view state: home-grid focus, settings-screen navigation,
 // pause overlay selection and the transient toast. Each holds an immutable
 // snapshot and exposes intent methods the shell/input router invoke; widgets
-// watch the derived providers. No I/O, no Sway, no FFI here.
+// watch the derived providers. No I/O, no Sway, no FFI here: the retained
+// session arrives already resolved through `retainedSessionProvider`.
+
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/catalog/catalog_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 // --- Home-grid focus --------------------------------------------------------
 
@@ -23,8 +27,41 @@ class FocusNotifier extends Notifier<FocusState> {
     ref.listen(sectionsProvider, (_, nextSections) {
       _updateSections(nextSections);
     });
+    ref.listen(retainedSessionProvider, (_, session) => _setSession(session));
 
-    return FocusState(sections: ref.read(sectionsProvider));
+    return FocusState(
+      sections: ref.read(sectionsProvider),
+      session: ref.read(retainedSessionProvider),
+    );
+  }
+
+  /// A session kept at the launcher leads the root row and takes the cursor,
+  /// like the suspended game on the console. When it goes (resumed, closed),
+  /// the cursor stays on the same tile, found by id.
+  void _setSession(CatalogApplication? session) {
+    if (identical(session, state.session)) return;
+    if (session != null) {
+      state = state.copyWith(
+        session: session,
+        folderPath: const [],
+        tileIndex: 0,
+        region: FocusRegion.tiles,
+      );
+      return;
+    }
+    _reselect(state.copyWith(clearSession: true), state.selectedNode?.id);
+  }
+
+  /// Publishes [next] with the cursor on the node [id] when it is still in the
+  /// view, else on the same index, clamped.
+  void _reselect(FocusState next, String? id) {
+    final nodes = next.currentEntries;
+    final byId = nodes.indexWhere((node) => node.id == id);
+    state = next.copyWith(
+      tileIndex: byId >= 0
+          ? byId
+          : next.tileIndex.clamp(0, math.max(0, nodes.length - 1)),
+    );
   }
 
   void _updateSections(List<CatalogSection> newSections) {
@@ -33,7 +70,6 @@ class FocusNotifier extends Notifier<FocusState> {
       return;
     }
     final oldId = state.selectedNode?.id;
-    final oldIndex = state.tileIndex;
     // Follow the section by name, not by position: the favourites row comes
     // and goes at the top of the list (Y), which would otherwise shift every
     // section index under the cursor.
@@ -62,17 +98,13 @@ class FocusNotifier extends Notifier<FocusState> {
       if (valid || actualPath.isEmpty) break;
       actualPath.removeLast();
     }
-    final byId = nodes.indexWhere((node) => node.id == oldId);
-    final newTileIndex = nodes.isEmpty
-        ? 0
-        : byId >= 0
-        ? byId
-        : oldIndex.clamp(0, nodes.length - 1);
-    state = state.copyWith(
-      sections: newSections,
-      sectionIndex: newSectionIndex,
-      tileIndex: newTileIndex,
-      folderPath: actualPath,
+    _reselect(
+      state.copyWith(
+        sections: newSections,
+        sectionIndex: newSectionIndex,
+        folderPath: actualPath,
+      ),
+      oldId,
     );
   }
 
@@ -127,20 +159,17 @@ class FocusNotifier extends Notifier<FocusState> {
     final selected = state.selectedNode;
     if (selected != null) remembered[state.catalogPath] = selected.id;
     final path = state.folderPath.sublist(0, state.folderPath.length - 1);
-    var nodes = state.currentSection?.entries ?? const <CatalogNode>[];
-    for (final id in path) {
-      nodes = nodes
-          .whereType<CatalogFolder>()
-          .firstWhere((f) => f.id == id)
-          .children;
-    }
-    final index = nodes.indexWhere((node) => node.id == folderId);
-    state = state.copyWith(
+    final parent = state.copyWith(
       folderPath: path,
-      tileIndex: index < 0 ? 0 : index,
       rememberedSelectionByPath: remembered,
       region: FocusRegion.tiles,
     );
+    // The parent may be the root row, where a retained session shifts the
+    // tiles by one: look the folder up in the composed view.
+    final index = parent.currentEntries.indexWhere(
+      (node) => node.id == folderId,
+    );
+    state = parent.copyWith(tileIndex: index < 0 ? 0 : index);
     return true;
   }
 

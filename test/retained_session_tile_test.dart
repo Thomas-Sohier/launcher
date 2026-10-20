@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -78,6 +79,26 @@ void main() {
     // A resumes it, whatever the cursor underneath was on.
     expect(find.text('Reprendre'), findsOneWidget);
     expect(find.text('Démarrer'), findsNothing);
+  });
+
+  testWidgets('away from the session tile, A starts (after asking)', (
+    tester,
+  ) async {
+    await pumpHome(tester, guideState: GuideSessionState.retained);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeContainer)),
+    );
+
+    container.read(focusProvider.notifier).right();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Démarrer'), findsOneWidget);
+    expect(find.text('Reprendre'), findsNothing);
+    // The session keeps its tile and its indicator.
+    expect(
+      find.byKey(const ValueKey('retained-session-indicator')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a running application keeps the plain row', (tester) async {

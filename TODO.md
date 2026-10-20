@@ -19,8 +19,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   (`SettingsActions.removeFromList`) et le catalogue le filtre, dossiers et
   compteurs recalculés. `Fermer le logiciel` (`AppController.closeActive`)
   n'apparaît que si la tuile est l'application en cours, session conservée
-  comprise — `X` reste donc ouvert même quand **A** est monopolisé par la
-  reprise. Reste ouvert : les tuiles dossier n'ont pas d'options (`X` y sonne la
+  comprise. Reste ouvert : les tuiles dossier n'ont pas d'options (`X` y sonne la
   butée) ; dossiers et streams Moonlight restent retirables via leur propre
   tuile.
 - [x] **Y sur l'accueil — favoris** : **Y** épingle la tuile sélectionnée dans
@@ -45,7 +44,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 - [x] **Menu Power et session conservée** : la ligne *Alimentation* du menu
   Guide ouvre le menu Power au-dessus de l’overlay (`OverlayChoice.power`),
-  même quand une session conservée possède **A** sur l’accueil ; **B** referme
+  y compris pendant une session conservée ; **B** referme
   le menu et rend la main au menu Guide. Règle de modalité unifiée : le dernier
   ouvert gagne, ouvrir le Guide referme le menu Power.
 - [ ] **Backend Moonlight hors Linux** : `MoonlightPort` est en place, mais
@@ -56,15 +55,15 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   d'annoncer un portage.
 - [x] **Session conservée** : l'appli suspendue s'affiche comme première tuile
   (déplacée, pas dupliquée) avec une pastille *En pause* / *Stream actif* ; le
-  bandeau `SessionResumeBanner` est supprimé. Composition purement visuelle
-  (`retainedSessionProvider` → `_FocusedTiles`) : le `FocusState` n'est pas
-  modifié, le curseur retrouve sa place à la reprise. **A** reprend, **X** ouvre
-  les Options de la session, le dock ne montre pas de curseur.
-- [ ] **Session conservée — navigation libre** : comme sur la console, laisser
-  le curseur parcourir les autres tuiles pendant qu'une session est conservée ;
-  **A** sur une autre tuile demanderait de fermer la session avant de lancer
-  (boîte de confirmation à concevoir). Aujourd'hui le curseur reste fixé sur la
-  tuile de la session.
+  bandeau `SessionResumeBanner` est supprimé. `retainedSessionProvider` alimente
+  `FocusState.session` (voir l'entrée suivante).
+- [x] **Session conservée — navigation libre** : la session entre dans le
+  `FocusState` (`session`, en tête de la rangée racine de chaque section) ;
+  l'accueil reste navigable, dock et favoris compris. **A** sur la session la
+  reprend ; **A** sur une autre appli ouvre *Fermer le logiciel ?*
+  (`features/session_switch/`, *Annuler* par défaut) ; *Fermer et démarrer*
+  appelle `closeActive` puis `launch`, et ne lance rien si la session est
+  toujours là (toast).
 - [x] **Tuile sans jaquette, titre long + badge** : sur le placeholder généré,
   le titre remonte au-dessus du badge au lieu de passer dessous (test dans
   `folder_tile_test.dart`, golden `home_retained_session_1920x1080.png`).
@@ -127,6 +126,13 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   vérifier sur une machine réelle avant d'annoncer la parité avec Linux — en
   particulier `SetSuspendState` vs hibernation, et l'autorisation demandée par
   macOS.
+- [ ] *Fermer et démarrer* depuis une session conservée : enchaîner
+  `closeActive` (reprise `SIGCONT`, terminaison du groupe, libération de
+  l'isolation) puis `launch` sur Sway réel, pour une appli locale en pause et
+  pour un stream Moonlight ; vérifier qu'aucune entrée résiduelle n'arrive à la
+  nouvelle application et que les manettes restent utilisables dans la page
+  *Manettes* ouverte depuis le dock pendant une session (grab d'isolation
+  tenu).
 
 ## Documentation périmée
 

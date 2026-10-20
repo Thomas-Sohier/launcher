@@ -62,6 +62,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `home_retained_session_1920x1080.png` | stream Moonlight conservé, en première tuile « Stream actif » |
+| `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes |
 
 Pour écouter les effets sonores (synthétisés, joués via ALSA) :

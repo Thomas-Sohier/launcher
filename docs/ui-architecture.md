@@ -10,7 +10,7 @@ lib/src/
     routes/route_containers.dart   exports des conteneurs utilisés par le routeur
   features/
     home/
-      models/                     FocusState, FocusRegion, DockAction
+      models/                     FocusState (session conservée comprise), FocusRegion, DockAction
       application/                focus_provider.dart et sélecteurs
       presentation/
         home_container.dart       adaptateur Riverpod de la route
@@ -24,6 +24,10 @@ lib/src/
       models/                     OptionsRow, OptionsMenuState
       application/                options_menu_provider.dart
       presentation/               OptionsMenu (liste et panneau Informations)
+    session_switch/
+      models/                     SessionSwitchChoice, SessionSwitchState
+      application/                session_switch_provider.dart
+      presentation/               SessionSwitchDialog (« Fermer le logiciel ? »)
     power/
       models/                     PowerAction
       application/                power_menu_provider.dart, power_port.dart

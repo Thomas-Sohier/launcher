@@ -30,6 +30,8 @@ import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.d
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
+import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -492,18 +494,22 @@ void main() {
     );
   }
 
-  /// The session kept at the launcher leads the row and holds the cursor;
-  /// the focus underneath sits on the dock, which must show no cursor.
-  Widget retainedHome(CatalogApplication session) => _homePreview(
+  /// The session kept at the launcher leads the row under the cursor. With a
+  /// [prompt], the cursor sits on the prompt's target, as after A on it.
+  Widget retainedHome(
+    CatalogApplication session, {
+    SessionSwitchState? prompt,
+  }) => _homePreview(
     settings: config.settings,
     theme: theme,
     focus: FocusState(
       sections: config.sections,
-      region: FocusRegion.dock,
-      tileIndex: 1,
+      session: session,
+      tileIndex: prompt == null ? 0 : 1,
     ),
     assetsRoot: '/nonexistent',
     session: session,
+    prompt: prompt,
   );
 
   Widget controllers(List<InputDeviceInfo> devices) =>
@@ -704,6 +710,22 @@ void main() {
     ),
   );
   testWidgets(
+    'close the retained session prompt 1920x1080',
+    (t) => capture(
+      t,
+      'session_switch_1920x1080',
+      1920,
+      1080,
+      retainedHome(
+        config.sections.first.entries[2],
+        prompt: SessionSwitchState(
+          running: config.sections.first.entries[2],
+          target: config.sections.first.entries[0],
+        ),
+      ),
+    ),
+  );
+  testWidgets(
     'controllers empty 1920x1080',
     (t) => capture(
       t,
@@ -836,6 +858,7 @@ Widget _homePreview({
   required FocusState focus,
   required String assetsRoot,
   CatalogApplication? session,
+  SessionSwitchState? prompt,
 }) => ProviderScope(
   overrides: [
     settingsProvider.overrideWithValue(settings),
@@ -845,6 +868,7 @@ Widget _homePreview({
     assetsRootProvider.overrideWithValue(assetsRoot),
     lifecycleSnapshotProvider.overrideWith((ref) => Stream.value(null)),
     retainedSessionProvider.overrideWithValue(session),
+    sessionSwitchProvider.overrideWith(() => _PreviewSessionSwitch(prompt)),
   ],
   child: const HomeContainer(),
 );
@@ -917,6 +941,15 @@ class _OptionsHost extends StatelessWidget {
       child: const OptionsMenu(),
     );
   }
+}
+
+class _PreviewSessionSwitch extends SessionSwitchNotifier {
+  _PreviewSessionSwitch(this.initial);
+
+  final SessionSwitchState? initial;
+
+  @override
+  SessionSwitchState? build() => initial;
 }
 
 class _PreviewOptions extends OptionsMenuNotifier {

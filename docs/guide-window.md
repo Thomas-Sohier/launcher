@@ -35,7 +35,8 @@ réappliquer `docs/linux-runner-patch.md`, conserver `guide_window.cc/.h` dans
 | Retour à l’accueil | reste `paused`, première tuile « En pause » | reste `running`, première tuile « Stream actif » | grab conservé, session visible dans l’accueil |
 | Paramètres depuis Guide | session inchangée | session inchangée | grab conservé ; retour au menu Guide |
 | Quitter / Déconnecter | fermeture locale | fermeture du client/stream local | libération après neutralisation |
-| A sur l’accueil conservé | reprend la session existante | reprend le stream existant | ne lance pas de nouvelle application |
+| A sur la tuile de la session | reprend la session existante | reprend le stream existant | ne lance pas de nouvelle application |
+| A sur une autre tuile | *Fermer le logiciel ?* (Annuler par défaut) | idem | fermeture complète, puis lancement de la nouvelle application |
 
 Le fallback mono-vue conserve les transitions métier mais ne constitue pas une
 preuve de composition au-dessus d’un fullscreen. Les tests Dart/widget valident

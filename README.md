@@ -59,12 +59,14 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   L'état vit dans `favorite_entries` ; la tuile reste aussi dans sa section
   d'origine. Un dossier n'est pas épinglable.
 - **Session conservée** : Retour à l’accueil ne ferme pas l’application. Elle
-  prend la tête de la rangée, sous le curseur, avec une pastille *En pause*
-  (appli locale) ou *Stream actif* (Moonlight) ; si elle figure déjà dans la
-  rangée, elle y est déplacée, pas dupliquée. **A** reprend cette session au
-  lieu de lancer une seconde application, **X** ouvre ses Options (dont
-  *Fermer le logiciel*). Le dock n’affiche pas de curseur tant que la session
-  tient le focus ; à la reprise, le curseur retrouve sa place d’avant.
+  prend la tête de la rangée racine de chaque section, sous le curseur, avec
+  une pastille *En pause* (appli locale) ou *Stream actif* (Moonlight) ; si
+  elle figure déjà dans la rangée, elle y est déplacée, pas dupliquée.
+  L’accueil reste navigable (tuiles, dossiers, sections, dock, favoris). **A**
+  sur la session la reprend ; **A** sur une autre application ouvre *Fermer le
+  logiciel ?* (*Annuler* par défaut, *Fermer et démarrer*) : une seule
+  application tourne à la fois. Quand la session part (reprise, fermeture), le
+  curseur reste sur la même tuile.
 - **Cycle de vie robuste** : machine à états, groupes de processus, association
   fenêtre↔PID via l'IPC Sway, timeouts de lancement/fermeture, récupération
   après crash du launcher (aucune appli ne reste gelée).
@@ -145,10 +147,15 @@ flowchart TD
 4. Sur *Reprendre / Retour au stream* → retour sur le workspace de l'appli,
    focus, puis libération des entrées après neutralisation.
 
-Une session conservée sur l’accueil se place en première tuile et monopolise
-l’action **A** : aucune tuile ne peut démarrer une deuxième application. Elle laisse l’accès à *Paramètres* et à
-*Alimentation* par le menu Guide (Guide → *Alimentation* ouvre le menu Power
-au-dessus, **B** le referme et rend la main au menu Guide). Paramètres ouvert
+Une session conservée sur l’accueil se place en première tuile. L’accueil
+reste navigable, mais aucune tuile ne démarre une deuxième application sans
+confirmation : **A** sur une autre application demande de fermer la session
+(*Annuler* est sélectionné par défaut, si bien qu’un double appui ne perd
+rien) ; *Fermer et démarrer* ferme la session puis lance l’application
+choisie, et si la fermeture échoue, rien n’est lancé et un message le dit.
+*Paramètres* et *Alimentation* restent accessibles par le dock comme par le
+menu Guide (Guide → *Alimentation* ouvre le menu Power au-dessus, **B** le
+referme et rend la main au menu Guide). Paramètres ouvert
 depuis le menu Guide revient au menu Guide ; Paramètres ouvert depuis le dock
 revient à l’accueil. Déconnecter ferme le client Moonlight local ;
 `-quitappafter` n’est qu’une demande à Sunshine, sans confirmation de fermeture
@@ -261,7 +268,7 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 |---|---|
 | **←/→** (D-pad / stick) | Déplacer la sélection dans la rangée |
 | **↓ / ↑** | Descendre au dock / remonter aux tuiles ; dans un dossier ouvert, rangée de tuiles suivante / précédente |
-| **A** | Lancer/activer ; accueil avec session (première tuile) : reprendre la session |
+| **A** | Lancer/activer ; sur la session conservée (première tuile) : la reprendre ; sur une autre appli pendant une session : demander de la fermer |
 | **B** | Retour (dans le menu : reprise rapide) |
 | **X** | Menu *Options* de la tuile : informations, retirer de la liste, fermer le logiciel |
 | **Y** | Épingler / détacher la tuile des favoris (rangée *Favoris*) |
@@ -271,8 +278,7 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 Le dock donne aussi accès à *Manettes*, *Paramètres* et *Alimentation* :
 **A** sur la pastille Power ouvre le menu *Veille / Redémarrer / Éteindre*,
 **B** le referme sans rien exécuter. Le menu Guide expose la même entrée
-*Alimentation*, seul moyen d’atteindre le menu Power quand une session
-conservée détient **A** sur l’accueil.
+*Alimentation*.
 
 **X** sur une tuile (application ouverte ou non) ouvre le menu *Options* :
 *Informations* (source, type, profil, commande, identifiant), *Retirer de la
@@ -358,15 +364,17 @@ navigation Settings/home, **menu Power** (argv de chaque backend, repli
 `UnsupportedPower`, refus remonté), **menu Options** de tuile (sélection,
 panneau d’informations, retrait persistant filtré du catalogue), **favoris**
 (round-trip TOML, rangée dédiée, étoile sur la tuile, Y sur dossier/dock sans
-effet), **session conservée en première tuile** (déplacée sans doublon,
-pastille, libellé « Reprendre », X ciblant la session), **grille de dossier** (bascule rangée→grille, déplacement par rangées,
+effet), **session conservée** (première tuile sans doublon, pastille,
+libellé « Reprendre », curseur conservé à l’arrivée/au départ de la session,
+confirmation *Fermer le logiciel ?* : Annuler par défaut, fermer puis lancer,
+échec de fermeture sans lancement), **grille de dossier** (bascule rangée→grille, déplacement par rangées,
 défilement, fil d’Ariane), **client
 Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
 absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
 responsive**. Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, le
-dossier ouvert en grille et l’accueil avec session conservée (locale en
-pause et stream Moonlight).
+dossier ouvert en grille, l’accueil avec session conservée (locale en pause
+et stream Moonlight) et la confirmation de fermeture de session.
 
 ---
 
@@ -426,7 +434,7 @@ switch_launcher/
 │       ├── config/                     # Couche 3
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
 │       ├── app/                        # routeur et mode du shell
-│       ├── features/                   # home, settings, overlay, power, options
+│       ├── features/                   # home, settings, overlay, power, options, session_switch
 │       └── shared/                     # thème, layout, assets, notifications
 ├── packages/
 │   ├── launcher_input/           # contrats et logique Dart pure

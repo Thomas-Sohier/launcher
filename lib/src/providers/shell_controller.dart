@@ -23,6 +23,8 @@ import 'package:switch_launcher/src/features/options/models/options_menu_state.d
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
+import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -73,6 +75,10 @@ class ShellController extends Notifier<ShellMode> {
           ref.read(optionsMenuProvider.notifier).hide();
           return;
         }
+        if (ref.read(sessionSwitchProvider) != null) {
+          ref.read(sessionSwitchProvider.notifier).hide();
+          return;
+        }
         if (state != ShellMode.controllers) _controller?.handleGuide();
       }),
       input.onActivity.listen((_) => _controller?.wakeDisplay()),
@@ -88,6 +94,7 @@ class ShellController extends Notifier<ShellMode> {
       if (next != null) {
         ref.read(powerMenuProvider.notifier).hide();
         ref.read(optionsMenuProvider.notifier).hide();
+        ref.read(sessionSwitchProvider.notifier).hide();
       }
     });
 
@@ -164,22 +171,20 @@ class ShellController extends Notifier<ShellMode> {
       _onOptionsNav(key);
       return;
     }
-    // A retained session owns the input while the launcher home is visible.
-    // A is the single, explicit resume affordance; no home tile or dock action
-    // may accidentally start a second application. Power and Settings stay
-    // reachable through the Guide menu (`OverlayChoice.power` / `.settings`),
-    // and X still opens the tile Options (it never launches anything).
+    if (ref.read(sessionSwitchProvider) != null) {
+      _onSessionSwitchNav(key);
+      return;
+    }
+    // A retained session leaves the home navigable: its tile leads the row and
+    // A on it resumes, while A on another application asks before closing it
+    // (`_confirm`). Any other active application is in the foreground and the
+    // home view must not react behind it.
     if (state == ShellMode.home && ref.read(overlayProvider) == null) {
       final controller = _controller;
-      if (controller?.guideState == GuideSessionState.retained) {
-        if (key == NavKey.x) {
-          _openOptions();
-          return;
-        }
-        _onRetainedSessionNav(key);
+      if (controller?.guideState != GuideSessionState.retained &&
+          controller?.state.isActive == true) {
         return;
       }
-      if (controller?.state.isActive == true) return;
     }
     // Hiérarchie modale stricte
     if (state == ShellMode.settings) {
@@ -191,12 +196,6 @@ class ShellController extends Notifier<ShellMode> {
     } else {
       _onHomeNav(key);
     }
-  }
-
-  void _onRetainedSessionNav(NavKey key) {
-    if (key != NavKey.a) return;
-    _sfx(SoundEffect.menuClose);
-    _run(_controller?.returnToSession());
   }
 
   void _onHomeNav(NavKey key) {
@@ -390,6 +389,23 @@ class ShellController extends Notifier<ShellMode> {
         _say('Cannot launch: Sway IPC unavailable.');
         return;
       }
+      // Only one application runs at a time: the retained one resumes, any
+      // other asks before the retained one is closed.
+      if (ctrl.guideState == GuideSessionState.retained) {
+        final running = ctrl.active?.entry;
+        if (running == null) {
+          _sfx(SoundEffect.boundary);
+        } else if (running.id == entry.id) {
+          _sfx(SoundEffect.menuClose);
+          _run(ctrl.returnToSession());
+        } else {
+          _sfx(SoundEffect.menuOpen);
+          ref
+              .read(sessionSwitchProvider.notifier)
+              .show(running: running, target: entry);
+        }
+        return;
+      }
       _sfx(SoundEffect.launch);
       ctrl.launch(entry);
     } else {
@@ -439,13 +455,8 @@ class ShellController extends Notifier<ShellMode> {
   /// key only bumps against the boundary there.
   void _openOptions() {
     final focus = ref.read(focusProvider);
-    // A retained session leads the row and holds the cursor: X is about it.
-    final session = _controller?.guideState == GuideSessionState.retained
-        ? _controller?.active?.entry
-        : null;
-    final node = session ?? focus.selectedNode;
-    if (session == null && focus.region != FocusRegion.tiles ||
-        node is! CatalogApplication) {
+    final node = focus.selectedNode;
+    if (focus.region != FocusRegion.tiles || node is! CatalogApplication) {
       _sfx(SoundEffect.boundary);
       return;
     }
@@ -523,6 +534,51 @@ class ShellController extends Notifier<ShellMode> {
     }
   }
 
+  // --- Fermer la session conservée -----------------------------------------
+
+  void _onSessionSwitchNav(NavKey key) {
+    final prompt = ref.read(sessionSwitchProvider);
+    if (prompt == null) return;
+    final notifier = ref.read(sessionSwitchProvider.notifier);
+    switch (key) {
+      case NavKey.up:
+        notifier.move(-1);
+        _sfx(SoundEffect.move);
+      case NavKey.down:
+        notifier.move(1);
+        _sfx(SoundEffect.move);
+      case NavKey.a:
+        notifier.hide();
+        switch (prompt.selected) {
+          case SessionSwitchChoice.cancel:
+            _sfx(SoundEffect.menuClose);
+          case SessionSwitchChoice.close:
+            _run(_switchSession(prompt.target));
+        }
+      case NavKey.b:
+        _sfx(SoundEffect.menuClose);
+        notifier.hide();
+      default:
+        break;
+    }
+  }
+
+  /// Closes the retained session, then starts [target]. A close that did not
+  /// go through (busy lifecycle, failed teardown) leaves the session in place
+  /// and says so rather than starting nothing silently.
+  Future<void> _switchSession(CatalogApplication target) async {
+    final ctrl = _controller;
+    if (ctrl == null) return;
+    _sfx(SoundEffect.select);
+    await ctrl.closeActive();
+    if (ctrl.hasActive) {
+      _say('The running software could not be closed.');
+      return;
+    }
+    _sfx(SoundEffect.launch);
+    await ctrl.launch(target);
+  }
+
   // --- Menu Power (§5.1) ----------------------------------------------------
 
   void _onPowerNav(NavKey key) {
@@ -597,9 +653,11 @@ class ShellController extends Notifier<ShellMode> {
   }
 
   void _onControllerSignal(ControllerSignal s) {
-    // A structural signal dismisses the dock's Power menu and the tile Options.
+    // A structural signal dismisses the modals: Power, tile Options and the
+    // close-session prompt.
     ref.read(powerMenuProvider.notifier).hide();
     ref.read(optionsMenuProvider.notifier).hide();
+    ref.read(sessionSwitchProvider.notifier).hide();
     switch (s) {
       case ControllerSignal.pausedOverlay:
       case ControllerSignal.guideMenu:
