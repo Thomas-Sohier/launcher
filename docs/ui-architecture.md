@@ -20,6 +20,11 @@ lib/src/
       models/                     OverlayChoice
       application/                overlay_provider.dart
       presentation/               PauseOverlay et OverlayMenu
+    power/
+      models/                     PowerAction
+      application/                power_menu_provider.dart, power_port.dart
+      application/                linux_power.dart, windows_power.dart, macos_power.dart
+      presentation/               PowerMenu
     settings/
       models/                     état de navigation, valeurs, actions et schéma
       application/                settings_providers.dart, settings_actions.dart
@@ -32,8 +37,17 @@ lib/src/
     theme/                        LauncherTheme
     notifications/                toast_provider.dart
     widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
-  providers/                      injection des services, bootstrap et orchestration du shell
+  providers/                      injection : services, backends (input, power, moonlight), shell
 ```
+
+Les menus modaux (Guide, Power) suivent le même schéma : un notifier `models`
+→ `application` pour la sélection courante, un widget `presentation` monté en
+`Positioned.fill` au-dessus de l'accueil, et le routage des touches dans
+`ShellController` avant la hiérarchie home/settings. Les effets système
+restent derrière un port injecté — `PowerPort`, sélectionné par
+`powerPortProvider` — pour que les tests n'éteignent jamais la machine et
+qu'une nouvelle plateforme n'ajoute qu'un fichier `<os>_power.dart` plus une
+branche (voir `AGENTS.md` §Portabilité).
 
 ## Où ajouter du code
 

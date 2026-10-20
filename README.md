@@ -32,6 +32,12 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
 - **Menu Guide contextuel** : une locale pausable affiche *Reprendre / Retour
   à l’accueil / Quitter / Paramètres* ; Moonlight affiche *Retour au stream /
   Retour à l’accueil / Déconnecter / Paramètres* sans `SIGSTOP`.
+- **Menu Power** : la pastille *Alimentation* du dock ouvre un menu modal
+  *Veille / Redémarrer / Éteindre* (B annule, pas de confirmation). Les actions
+  passent par le port `PowerPort` : `systemctl` sur Linux (logind/polkit),
+  `shutdown.exe`/`powrprof` sur Windows, `pmset`/`osascript` sur macOS, repli
+  explicite ailleurs ; jamais par un shell, et un refus système est remonté en
+  toast localisé.
 - **Session conservée** : Retour à l’accueil ne ferme pas l’application. Une
   bannière de reprise est affichée sur l’accueil et **A** reprend cette session
   au lieu de lancer une seconde application.
@@ -44,6 +50,14 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   backend ne couvre pas SDL/hidraw/Moonlight réseau et signale cette limite.
 - **Profils d'appli** : `pausable` (SIGSTOP/SIGCONT), `realtime` (Moonlight —
   jamais suspendu), `background`.
+- **Client Moonlight derrière un contrat** : `MoonlightPort` (découverte,
+  appairage, applications, jaquettes, argv de stream) implémenté par
+  `EmbeddedMoonlightBackend` (CLI Moonlight Embedded + helper natif) ; le
+  catalogue et les Paramètres ne connaissent que le contrat, donc ajouter un
+  autre client (Qt/Windows, GameStream en process) n'ajoute qu'un package et
+  une ligne dans `moonlightPortProvider`. Le contrat a son propre vocabulaire :
+  les jaquettes transitent en **octets** (cache et validation côté app), et
+  toute erreur arrive en `MoonlightException`, jamais en type du helper.
 - **Config TOML** simple et éditable à la main, avec **mode apprentissage** du
   binding Guide.
 
@@ -91,6 +105,7 @@ flowchart TD
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause. | `lib/src/ui/*` |
 | **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, route les entrées, bascule menu/overlay. | `lib/main.dart` |
+| **Backend Moonlight** | Contrat `MoonlightPort` (Dart pur) + implémentation Linux `EmbeddedMoonlightBackend` (CLI `moonlight`, helper natif, argv de stream) ; sélection unique dans `moonlightPortProvider`. | `packages/launcher_moonlight/`, `packages/launcher_moonlight_linux/`, `lib/src/providers/moonlight_providers.dart` |
 
 ### La séquence « bouton Guide » (le cœur du projet)
 
@@ -185,7 +200,7 @@ dans [`docs/guide-window.md`](docs/guide-window.md).
 # …ou étape par étape :
 ./deploy/install.sh build     # flutter build linux --release
 sudo ./deploy/install.sh binary   # -> /opt/switch_launcher/
-sudo ./deploy/install.sh system   # autologin, xpadneo, règle udev
+sudo ./deploy/install.sh system   # autologin, xpadneo, règle udev, règle polkit
 ./deploy/install.sh user      # config Sway, service systemd, config.toml
 ```
 
@@ -225,6 +240,10 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) |
 | **Guide** (configurable) | Overlay pause / retour menu |
 
+Le dock donne aussi accès à *Manettes*, *Paramètres* et *Alimentation* :
+**A** sur la pastille Power ouvre le menu *Veille / Redémarrer / Éteindre*,
+**B** le referme sans rien exécuter.
+
 Le binding Guide est **configurable et appris** depuis l'app (mode
 apprentissage : « appuyez sur le bouton à assigner »). Pour Moonlight, préférer
 un **combo** (ex. View+Menu) ou un **appui long**, moins susceptible d'être
@@ -255,8 +274,9 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 ```
 
 - `sound_effects = false` coupe les sons, `sound_volume` (0.0–1.0) règle leur
-  niveau. Pour écouter les sons sans l'interface :
-  `dart run tool/play_sounds.dart [move|boundary|select|back|launch|menuOpen|menuClose|section]`
+  niveau (aussi réglable dans Paramètres › Apparence), `sound_device` choisit
+  la sortie ALSA (`default` par défaut, lu au démarrage). Pour écouter les
+  sons sans l'interface : `dart run tool/play_sounds.dart [move|boundary|select|back|launch|menuOpen|menuClose|section]`
   (`--wav <dossier>` les exporte en WAV, `--device <pcm>` choisit la sortie
   ALSA).
 - `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
@@ -276,8 +296,12 @@ dart run tool/check.dart
 Couverture : parsing/round-trip des **bindings** + détecteur + apprentissage,
 **FSM** et orchestration Guide (pause locale, Moonlight sans suspension,
 session conservée), parsing **config** TOML, recherche dans l'**arbre Sway**,
-navigation Settings/home, bootstrap et **métriques responsive**. Les captures
-headless couvrent les menus local/Moonlight et l’accueil avec session conservée.
+navigation Settings/home, **menu Power** (argv de chaque backend, repli
+`UnsupportedPower`, refus remonté), **client Moonlight** (contrat + backend
+Embedded : routage des intentions, refus de PIN absent, repli
+`UnsupportedMoonlightBackend`), bootstrap et **métriques responsive**. Les
+captures headless couvrent les menus local/Moonlight, le menu Power et
+l’accueil avec session conservée.
 
 ---
 
@@ -300,6 +324,7 @@ journalctl --user -u switch-launcher -f   # logs du launcher
 | Guide non détecté | permissions `/dev/input/event*` (groupe `input` en dev, règle udev en prod) ; binding appris ? |
 | Appli lancée sans fenêtre | timeout de démarrage → état `failed`, groupe nettoyé ; voir logs |
 | Appli gelée après crash launcher | récupérée au redémarrage (`recoverOrphans` → `SIGCONT`) |
+| Menu Power sans effet | `systemctl suspend` refusé : vérifier `/etc/polkit-1/rules.d/50-switch-launcher.rules` (installé par `install.sh system`), le relancer via `sudo systemctl restart polkit`, et tester à la main en tant que `kiosk` |
 
 ---
 
@@ -319,7 +344,7 @@ Implémenté (structure complète, couches M0→M6) :
 - 🔬 Sortie propre pendant Moonlight (combo/appui long vs combo natif), et
   absence de forwarding réel pour toutes les voies d’entrée.
 - 🔧 Découverte input par `ioctl(EVIOCGBIT)` + hotplug udev, panneau Paramètres
-  in-app, actions du dock, fond vidéo (M7).
+  in-app, fond vidéo (M7).
 
 ---
 
@@ -336,19 +361,23 @@ switch_launcher/
 │       ├── config/                     # Couche 3
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
 │       ├── app/                        # routeur et mode du shell
-│       ├── features/                   # home, settings, overlay
+│       ├── features/                   # home, settings, overlay, power
 │       └── shared/                     # thème, layout, assets, notifications
 ├── packages/
 │   ├── launcher_input/           # contrats et logique Dart pure
 │   ├── launcher_linux_ffi/       # appels natifs Linux
 │   ├── launcher_input_linux/     # backend evdev et isolate
-│   └── launcher_input_windows/   # backend XInput Windows
+│   ├── launcher_input_windows/   # backend XInput Windows
+│   ├── launcher_moonlight/       # contrats Moonlight (MoonlightPort, modèles, TOML)
+│   └── launcher_moonlight_linux/ # backend Moonlight Embedded + helper natif
 ├── tool/check.dart               # validation du workspace
 ├── pubspec.yaml                  # application et workspace Pub
 ├── pubspec.lock                  # résolution partagée
+├── AGENTS.md                     # build, tests, golden, tenue de la doc
+├── TODO.md                       # points ouverts et dette connue
 ├── test/                         # tests Flutter de l'application
 ├── config/config.example.toml    # config commentée
-├── deploy/                       # Sway, systemd, getty, udev, modprobe, install.sh
+├── deploy/                       # Sway, systemd, getty, udev, polkit, modprobe, install.sh
 └── docs/                         # SPEC.md + patch runner Linux
 ```
 
