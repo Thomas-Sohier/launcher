@@ -1,0 +1,116 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/main.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
+import 'package:switch_launcher/src/features/power/application/power_port.dart';
+import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
+import 'package:switch_launcher/src/providers/bootstrap.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/power_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+
+class _RecordingPower implements PowerPort {
+  final List<PowerAction> executed = [];
+
+  @override
+  Future<void> execute(PowerAction action) async => executed.add(action);
+}
+
+void main() {
+  testWidgets('the dock Power button opens a modal menu and runs the action', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    final input = ManualInputService();
+    await input.start([]);
+    input.setDevices(const []);
+    final power = _RecordingPower();
+    final container = ProviderContainer(
+      overrides: [
+        bootstrapProvider.overrideWith((ref) async {}),
+        inputServiceProvider.overrideWithValue(input),
+        appControllerProvider.overrideWithValue(null),
+        swayWarningProvider.overrideWithValue(null),
+        settingsProvider.overrideWithValue(const Settings(showClock: false)),
+        assetsRootProvider.overrideWithValue('/unused'),
+        sectionsProvider.overrideWithValue(const [
+          MenuSection(
+            name: 'First',
+            entries: [MenuEntry(id: 'one', title: 'One', exec: 'one')],
+          ),
+        ]),
+        powerPortProvider.overrideWithValue(power),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await input.dispose();
+    });
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const LauncherApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    // Tiles → dock, then right twice to reach the Power button.
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(container.read(focusProvider).region, FocusRegion.dock);
+    expect(container.read(focusProvider).selectedDock, DockAction.controllers);
+    await press(LogicalKeyboardKey.arrowRight);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(container.read(focusProvider).selectedDock, DockAction.power);
+
+    await press(LogicalKeyboardKey.enter);
+    expect(container.read(powerMenuProvider), PowerAction.sleep);
+    expect(find.byType(PowerMenu), findsOneWidget);
+    expect(power.executed, isEmpty);
+
+    // Highlight moves in the menu only: the dock keeps its own selection.
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(container.read(powerMenuProvider), PowerAction.restart);
+    expect(container.read(focusProvider).selectedDock, DockAction.power);
+
+    // B / Escape closes without executing anything.
+    await press(LogicalKeyboardKey.escape);
+    expect(container.read(powerMenuProvider), isNull);
+    expect(power.executed, isEmpty);
+
+    // The dock confirm is throttled against gamepad double-clicks (wall clock,
+    // not the fake test clock), so wait it out before reopening.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 350)),
+    );
+    await press(LogicalKeyboardKey.enter);
+    expect(container.read(powerMenuProvider), PowerAction.sleep);
+
+    // Power off is reachable by wrapping upwards, and A runs it through the
+    // injected port while closing the menu.
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(container.read(powerMenuProvider), PowerAction.powerOff);
+    await press(LogicalKeyboardKey.numpadEnter);
+    expect(power.executed, [PowerAction.powerOff]);
+    expect(container.read(powerMenuProvider), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

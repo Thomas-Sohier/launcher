@@ -25,6 +25,9 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/session_r
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
+import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -426,6 +429,24 @@ void main() {
     );
   }
 
+  Widget powerMenu() {
+    return Stack(
+      children: [
+        _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(
+            sections: config.sections,
+            region: FocusRegion.dock,
+            dockIndex: 2,
+          ),
+          assetsRoot: '/nonexistent',
+        ),
+        const Positioned.fill(child: _PowerHost()),
+      ],
+    );
+  }
+
   Widget retainedHome() {
     return Stack(
       children: [
@@ -599,6 +620,10 @@ void main() {
     ),
   );
   testWidgets(
+    'power menu 1920x1080',
+    (t) => capture(t, 'power_menu_1920x1080', 1920, 1080, powerMenu()),
+  );
+  testWidgets(
     'home retained Moonlight session 1920x1080',
     (t) => capture(
       t,
@@ -762,4 +787,26 @@ class _PreviewFocus extends FocusNotifier {
 class _PreviewOverlay extends OverlayNotifier {
   @override
   OverlayChoice? build() => OverlayChoice.resume;
+}
+
+class _PowerHost extends StatelessWidget {
+  const _PowerHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      overrides: [
+        themeProvider.overrideWithValue(
+          LauncherTheme(accent: const Color(0xFF00E5FF)),
+        ),
+        powerMenuProvider.overrideWith(_PreviewPower.new),
+      ],
+      child: const PowerMenu(),
+    );
+  }
+}
+
+class _PreviewPower extends PowerMenuNotifier {
+  @override
+  PowerAction? build() => PowerAction.sleep;
 }

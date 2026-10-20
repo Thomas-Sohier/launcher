@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/home_foot
 import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
@@ -29,6 +30,8 @@ class HomeContainer extends ConsumerWidget {
         _HomeContent(),
         _RetainedSessionHost(),
         Positioned.fill(child: PauseOverlay()),
+        // Modal over the home surface: opened by the dock's Power button.
+        Positioned.fill(child: PowerMenu()),
       ],
     ),
   );
@@ -108,7 +111,7 @@ class _HomeFooterHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
-    final confirm = ref.watch(
+    final focused = ref.watch(
       focusProvider.select(
         (s) => s.region == FocusRegion.dock
             ? 'OK'
@@ -117,6 +120,16 @@ class _HomeFooterHost extends ConsumerWidget {
             : 'Start',
       ),
     );
+    // A retained session takes A over: it resumes instead of launching.
+    final retained =
+        ref.watch(lifecycleSnapshotProvider).value?.guideState ==
+        GuideSessionState.retained;
+    final remote =
+        ref.read(appControllerProvider)?.active?.entry.launchSpec.profile ==
+        AppProfile.realtime;
+    final confirm = retained
+        ? (remote ? 'Return to stream' : 'Resume')
+        : focused;
     return HomeFooter(
       theme: ref.watch(themeProvider),
       metrics: metrics,

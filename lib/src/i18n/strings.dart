@@ -16,6 +16,10 @@ class AppStrings {
 
   String text(String english) => isFrench ? (_fr[english] ?? english) : english;
 
+  /// `Label: value`, with the French space before the colon.
+  String labelled(String label, Object value) =>
+      '${text(label)}${isFrench ? ' :' : ':'} $value';
+
   String applicationCount(int count) => isFrench
       ? '$count application${count > 1 ? 's' : ''}'
       : '$count application${count == 1 ? '' : 's'}';
@@ -117,6 +121,10 @@ const _fr = <String, String>{
   'Start': 'Démarrer',
   'Open': 'Ouvrir',
   'Power': 'Alimentation',
+  'Power options': 'Options d’alimentation',
+  'Sleep': 'Veille',
+  'Restart': 'Redémarrer',
+  'Power off': 'Éteindre',
   'Sound effects': 'Effets sonores',
   'Press a button or combo': 'Appuyez sur un bouton ou une combinaison',
   'The next gesture will become your Guide button.':
@@ -124,4 +132,41 @@ const _fr = <String, String>{
   'Cancel': 'Annuler',
   'Enter this PIN in Sunshine': 'Saisissez ce PIN dans Sunshine',
   'Waiting for the host…': 'En attente de l’hôte…',
+  'Volume': 'Volume',
+  'Orange': 'Orange',
+  'Cyan': 'Cyan',
+  // Toasts.
+  'Input error': 'Erreur d’entrée',
+  'No controllers detected.': 'Aucune manette détectée.',
+  'Cannot launch: Sway IPC unavailable.':
+      'Lancement impossible : IPC Sway indisponible.',
+  'Could not run the power action':
+      'Impossible d’exécuter l’action d’alimentation',
+  'Guide button reassigned.': 'Bouton Guide réassigné.',
+  'Guide set to': 'Bouton Guide',
+  'Guide learned but could not be saved':
+      'Bouton Guide appris mais non enregistré',
+  'Could not save setting': 'Impossible d’enregistrer le réglage',
+  'Refreshing Moonlight applications…':
+      'Actualisation des applications Moonlight…',
+  'Searching for Sunshine…': 'Recherche de Sunshine…',
+  'No Sunshine host found': 'Aucun hôte Sunshine trouvé',
+  'Sunshine host found': 'Hôte Sunshine trouvé',
+  'Moonlight discovery failed': 'Échec de la recherche Moonlight',
+  'Discover or select a Sunshine host first':
+      'Recherchez ou sélectionnez d’abord un hôte Sunshine',
+  'Moonlight paired successfully': 'Moonlight associé',
+  'Moonlight pairing failed': 'Échec de l’association Moonlight',
+  'Add a host to moonlight.toml first':
+      'Ajoutez d’abord un hôte dans moonlight.toml',
+  'Moonlight host': 'Hôte Moonlight',
+  'Could not save Moonlight host': 'Impossible d’enregistrer l’hôte Moonlight',
+  'Could not save Moonlight profile':
+      'Impossible d’enregistrer le profil Moonlight',
+  'Select a Sunshine host first': 'Sélectionnez d’abord un hôte Sunshine',
+  'Moonlight application': 'Application Moonlight',
+  'Could not load applications': 'Impossible de charger les applications',
+  'Moonlight option updated': 'Option Moonlight mise à jour',
+  'Could not save Moonlight option':
+      'Impossible d’enregistrer l’option Moonlight',
 };

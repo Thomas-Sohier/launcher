@@ -49,6 +49,11 @@ install_system() {
     /etc/modprobe.d/switch-launcher-gamepad.conf
   sudo install -Dm644 "$REPO_DIR/deploy/udev/99-kiosk-gamepad.rules" \
     /etc/udev/rules.d/99-kiosk-gamepad.rules
+  # Power menu (sleep/restart/power off) without a password prompt.
+  sed "s/@KIOSK_USER@/$KIOSK_USER/g" \
+    "$REPO_DIR/deploy/polkit/50-switch-launcher.rules" \
+    | sudo tee /etc/polkit-1/rules.d/50-switch-launcher.rules >/dev/null
+  sudo chmod 644 /etc/polkit-1/rules.d/50-switch-launcher.rules
   sudo systemctl daemon-reload
   sudo udevadm control --reload && sudo udevadm trigger
   log "System files installed."

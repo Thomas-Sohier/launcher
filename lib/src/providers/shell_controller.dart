@@ -20,13 +20,16 @@ import 'package:switch_launcher/src/features/home/application/focus_provider.dar
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
@@ -53,16 +56,28 @@ class ShellController extends Notifier<ShellMode> {
   ShellMode build() {
     final input = _input;
     final subs = <StreamSubscription<dynamic>>[
-      input.onKey.listen(_onNav, onError: (e) => _toast('Input error: $e')),
+      input.onKey.listen(
+        _onNav,
+        onError: (Object e) => _toast(_strings.labelled('Input error', e)),
+      ),
       // Guide is a diagnostic input while the Controllers route is visible;
       // it must not trigger the global lifecycle action behind that page.
       input.onGuide.listen((_) {
+        if (ref.read(powerMenuProvider) != null) {
+          ref.read(powerMenuProvider.notifier).hide();
+          return;
+        }
         if (state != ShellMode.controllers) _controller?.handleGuide();
       }),
       input.onActivity.listen((_) => _controller?.wakeDisplay()),
       input.onLearned.listen(_onLearned),
       input.onError.listen(_toast),
     ];
+
+    // Only one modal owns the surface at a time.
+    ref.listen(powerMenuProvider, (_, next) {
+      if (next != null) ref.read(overlayProvider.notifier).hide();
+    });
 
     final ctrl = _controller;
     if (ctrl != null) {
@@ -99,6 +114,11 @@ class ShellController extends Notifier<ShellMode> {
 
   void _toast(String msg) => ref.read(toastProvider.notifier).show(msg);
 
+  AppStrings get _strings => ref.read(stringsProvider);
+
+  /// Shows an English message, translated when the UI is in French.
+  void _say(String english) => _toast(_strings.text(english));
+
   void _sfx(SoundEffect effect) => ref.read(soundEffectsProvider).play(effect);
 
   /// Cursor feedback: a tick when it moved, a bump against the end.
@@ -121,6 +141,11 @@ class ShellController extends Notifier<ShellMode> {
     final lifecycle = _controller;
     if (lifecycle?.guideState == GuideSessionState.acquiring ||
         lifecycle?.guideState == GuideSessionState.returning) {
+      return;
+    }
+    // The Power menu is modal over everything else, retained sessions included.
+    if (ref.read(powerMenuProvider) != null) {
+      _onPowerNav(key);
       return;
     }
     // A retained session owns the input while the launcher home is visible.
@@ -211,7 +236,7 @@ class ShellController extends Notifier<ShellMode> {
       case NavKey.a:
         if (ref.read(controllersDevicesProvider).isEmpty) {
           _sfx(SoundEffect.boundary);
-          _toast('No controllers detected.');
+          _say('No controllers detected.');
         } else if (navigation.testingDevicePath != null) {
           // A is the primary action in the diagnostic panel.
           _sfx(SoundEffect.select);
@@ -339,7 +364,7 @@ class ShellController extends Notifier<ShellMode> {
       final ctrl = _controller;
       if (ctrl == null) {
         _sfx(SoundEffect.boundary);
-        _toast('Cannot launch: Sway IPC unavailable.');
+        _say('Cannot launch: Sway IPC unavailable.');
         return;
       }
       _sfx(SoundEffect.launch);
@@ -369,15 +394,48 @@ class ShellController extends Notifier<ShellMode> {
   }
 
   void _onDockAction(DockAction action) {
-    if (action == DockAction.controllers) {
-      openControllers();
-      return;
+    switch (action) {
+      case DockAction.controllers:
+        openControllers();
+      case DockAction.settings:
+        openSettings();
+      case DockAction.power:
+        _sfx(SoundEffect.menuOpen);
+        ref.read(powerMenuProvider.notifier).show();
     }
-    if (action == DockAction.settings) {
-      openSettings();
-      return;
+  }
+
+  // --- Menu Power (§5.1) ----------------------------------------------------
+
+  void _onPowerNav(NavKey key) {
+    final menu = ref.read(powerMenuProvider.notifier);
+    switch (key) {
+      case NavKey.up:
+        menu.move(-1);
+        _sfx(SoundEffect.move);
+      case NavKey.down:
+        menu.move(1);
+        _sfx(SoundEffect.move);
+      case NavKey.a:
+        _run(_runPower());
+      case NavKey.b:
+        _sfx(SoundEffect.back);
+        menu.hide();
+      default:
+        break;
     }
-    _toast('Dock action: ${action.name} (not implemented in V1)');
+  }
+
+  Future<void> _runPower() async {
+    final action = ref.read(powerMenuProvider);
+    if (action == null) return;
+    ref.read(powerMenuProvider.notifier).hide();
+    _sfx(SoundEffect.select);
+    try {
+      await ref.read(powerPortProvider).execute(action);
+    } catch (error) {
+      _toast(_strings.labelled('Could not run the power action', error));
+    }
   }
 
   // --- Gestion des routes Settings / Controllers ----------------------------
@@ -421,6 +479,8 @@ class ShellController extends Notifier<ShellMode> {
   }
 
   void _onControllerSignal(ControllerSignal s) {
+    // A structural signal dismisses the dock's Power menu.
+    ref.read(powerMenuProvider.notifier).hide();
     switch (s) {
       case ControllerSignal.pausedOverlay:
       case ControllerSignal.guideMenu:
@@ -447,7 +507,7 @@ class ShellController extends Notifier<ShellMode> {
   Future<void> _onLearned(Binding learned) {
     if (state == ShellMode.controllers) {
       ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
-      _toast('Guide button reassigned.');
+      _say('Guide button reassigned.');
       return ref.read(settingsActionsProvider).learnGuide(learned);
     }
     return ref.read(settingsActionsProvider).learned(learned);

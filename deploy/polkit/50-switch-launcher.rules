@@ -1,0 +1,23 @@
+// Allow the kiosk user to sleep, restart and power off without a prompt.
+//
+// The launcher calls `systemctl {suspend,reboot,poweroff}`; logind asks polkit,
+// which normally allows an *active local* session already. This rule removes
+// the remaining cases (no seat, multiple sessions, SSH) so the dock's Power
+// menu never needs a password prompt that the kiosk cannot answer.
+//
+// Installed by `deploy/install.sh system`, which substitutes @KIOSK_USER@.
+// Reload after editing: `sudo systemctl restart polkit` (or reboot).
+
+polkit.addRule(function (action, subject) {
+  var allowed = [
+    "org.freedesktop.login1.suspend",
+    "org.freedesktop.login1.suspend-multiple-sessions",
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.reboot-multiple-sessions",
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.power-off-multiple-sessions",
+  ];
+  if (allowed.indexOf(action.id) >= 0 && subject.user == "@KIOSK_USER@") {
+    return polkit.Result.YES;
+  }
+});
