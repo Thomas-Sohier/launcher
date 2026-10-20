@@ -146,6 +146,15 @@ class FocusNotifier extends Notifier<FocusState> {
 
   bool down() {
     if (state.region == FocusRegion.tiles) {
+      // Inside a folder the tiles form a grid: down moves one row down, and
+      // only leaves for the dock once the last row is reached.
+      if (state.isFolderOpen) {
+        final next = state.tileIndex + state.tilesPerRow;
+        if (next < state.currentEntries.length) {
+          state = state.copyWith(tileIndex: next);
+          return true;
+        }
+      }
       state = state.copyWith(region: FocusRegion.dock);
       return true;
     }
@@ -157,7 +166,21 @@ class FocusNotifier extends Notifier<FocusState> {
       state = state.copyWith(region: FocusRegion.tiles);
       return true;
     }
+    if (state.isFolderOpen) {
+      final previous = state.tileIndex - state.tilesPerRow;
+      if (previous >= 0) {
+        state = state.copyWith(tileIndex: previous);
+        return true;
+      }
+    }
     return false;
+  }
+
+  /// Columns of the open-folder grid, published by the layout that renders it.
+  /// Idempotent: the layout may call it on every frame.
+  void setTilesPerRow(int columns) {
+    if (columns < 1 || columns == state.tilesPerRow) return;
+    state = state.copyWith(tilesPerRow: columns);
   }
 
   bool nextSection() {

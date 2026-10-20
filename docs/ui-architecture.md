@@ -60,6 +60,19 @@ restent derrière un port injecté — `PowerPort`, sélectionné par
 qu'une nouvelle plateforme n'ajoute qu'un fichier `<os>_power.dart` plus une
 branche (voir `AGENTS.md` §Portabilité).
 
+## Rendu des tuiles et dossiers
+
+L'accueil a deux vues qui partagent la même tuile (`widgets/catalog_tile.dart`,
+`CatalogTile` + `SelectedTitle`) : `tile_row.dart` pour la rangée console, et
+`tile_grid.dart` pour un dossier ouvert — deux rangées de tuiles plus petites,
+ancrées à gauche, défilant par rangées. Le basculement se fait dans
+`HomeContainer._FocusedTiles` d'après `FocusState.isFolderOpen` ; la grille
+publie sa longueur de rangée (`ResponsiveMetrics.gridColumns`) au notifier via
+`FocusNotifier.setTilesPerRow` après la frame, pour que `↑`/`↓` déplacent d'une
+rangée sans que l'état de navigation connaisse l'écran. Le fil d'Ariane du pied
+de page vient de `FocusState.breadcrumb` (nom de section + titres des dossiers
+ouverts).
+
 ## Où ajouter du code
 
 - **Une enum ou une valeur d'état** : `models/` de sa fonctionnalité. Un fichier dédié pour chaque enum. Les modèles n'importent pas les widgets. Le schéma des réglages contient les libellés et icônes d'affichage ; il dépend donc de Flutter mais ne contient aucun widget.

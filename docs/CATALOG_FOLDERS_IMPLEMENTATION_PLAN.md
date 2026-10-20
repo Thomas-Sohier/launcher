@@ -14,6 +14,13 @@ Sources initiales :
 Le modèle doit rester agnostique afin d’accepter plus tard des dossiers
 personnalisés mélangeant plusieurs sources.
 
+> **État** — le plan est réalisé : configuration, modèle `CatalogNode` /
+> `CatalogFolder`, `CatalogOrganizer`, navigation par `folderPath`, tuile
+> dossier. La partie **présentation** (§Interface Home) est faite aussi : un
+> dossier ouvert est une grille de deux rangées (`tile_grid.dart`) et le pied
+> de page porte le fil d’Ariane (`Accueil › PC local`). Restent les dossiers
+> imbriqués et les goldens des quatre organisations (§Étape 6), non produits.
+
 ## Comportement attendu
 
 Le réglage « Organisation en dossiers » propose quatre choix :

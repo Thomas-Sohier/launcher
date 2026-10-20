@@ -27,6 +27,7 @@ class FocusState {
     this.dockIndex = 0,
     List<String> folderPath = const [],
     Map<String, String> rememberedSelectionByPath = const {},
+    this.tilesPerRow = 1,
   }) : sections = List.unmodifiable(sections),
        dock = List.unmodifiable(dock),
        folderPath = List.unmodifiable(folderPath),
@@ -43,6 +44,7 @@ class FocusState {
     required this.dockIndex,
     required this.folderPath,
     required this.rememberedSelectionByPath,
+    required this.tilesPerRow,
   });
 
   final List<CatalogSection> sections;
@@ -53,6 +55,13 @@ class FocusState {
   final int dockIndex;
   final List<String> folderPath;
   final Map<String, String> rememberedSelectionByPath;
+
+  /// Columns of the open-folder grid, published by the layout (1 outside a
+  /// folder). `up`/`down` move by whole rows with it, so the notifier never
+  /// needs to know the screen.
+  final int tilesPerRow;
+
+  bool get isFolderOpen => folderPath.isNotEmpty;
 
   String get catalogPath =>
       folderPath.isEmpty ? '/' : '/${folderPath.join('/')}';
@@ -109,6 +118,24 @@ class FocusState {
 
   DockAction get selectedDock => dock[dockIndex.clamp(0, dock.length - 1)];
 
+  /// Section name followed by the title of every folder down to the open one:
+  /// `['Accueil', 'PC local']` reads as `Accueil › PC local`. Empty outside a
+  /// folder, where the section name alone is enough.
+  List<String> get breadcrumb {
+    if (!isFolderOpen) return const [];
+    final names = [if (currentSection != null) currentSection!.name];
+    var nodes = currentSection?.entries ?? const <CatalogNode>[];
+    for (final id in folderPath) {
+      final folders = nodes.whereType<CatalogFolder>().where(
+        (folder) => folder.id == id,
+      );
+      if (folders.isEmpty) break;
+      names.add(folders.first.title);
+      nodes = folders.first.children;
+    }
+    return names;
+  }
+
   // --- CopyWith -------------------------------------------------------------
 
   FocusState copyWith({
@@ -120,6 +147,7 @@ class FocusState {
     int? dockIndex,
     List<String>? folderPath,
     Map<String, String>? rememberedSelectionByPath,
+    int? tilesPerRow,
   }) {
     return FocusState._from(
       sections: sections == null ? this.sections : List.unmodifiable(sections),
@@ -134,6 +162,7 @@ class FocusState {
       rememberedSelectionByPath: rememberedSelectionByPath == null
           ? this.rememberedSelectionByPath
           : Map.unmodifiable(rememberedSelectionByPath),
+      tilesPerRow: tilesPerRow ?? this.tilesPerRow,
     );
   }
 
@@ -148,6 +177,7 @@ class FocusState {
           sectionIndex == other.sectionIndex &&
           tileIndex == other.tileIndex &&
           dockIndex == other.dockIndex &&
+          tilesPerRow == other.tilesPerRow &&
           identical(sections, other.sections) &&
           identical(dock, other.dock) &&
           _listEquals(folderPath, other.folderPath) &&
@@ -162,6 +192,7 @@ class FocusState {
     sectionIndex,
     tileIndex,
     dockIndex,
+    tilesPerRow,
     identityHashCode(sections),
     identityHashCode(dock),
     Object.hashAll(folderPath),

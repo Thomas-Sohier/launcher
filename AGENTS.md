@@ -56,6 +56,8 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_3440x1440.png` | accueil, ultrawide |
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
 | `home_favorites_1920x1080.png` | accueil, rangée des favoris (Y) |
+| `home_folders_before_click_1920x1080.png` | accueil, tuiles dossier |
+| `home_folder_local_after_click_1920x1080.png` | dossier « PC local » ouvert en grille |
 | `overlay_1920x1080.png` | overlay pause (bouton Guide) |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes |

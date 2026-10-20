@@ -322,10 +322,17 @@ void main() {
             cornerRadiusFraction: config.settings.cornerRadiusFraction,
             uiScale: config.settings.uiScale,
           );
-          await precacheImage(
-            ResizeImage(FileImage(file), width: metrics.tileSize.round()),
-            ctx,
-          );
+          // Both the row and the open-folder grid decode at their own width:
+          // warm each cache entry, or the golden catches a half-loaded tile.
+          for (final width in [
+            metrics.tileSize.round(),
+            metrics.gridTileSize.round(),
+          ]) {
+            await precacheImage(
+              ResizeImage(FileImage(file), width: width),
+              ctx,
+            );
+          }
         }
       }
     });
@@ -366,7 +373,8 @@ void main() {
   }
 
   FocusState folderFocus({required bool opened}) {
-    final localApps = _media.map(
+    // Seven local apps so an open folder really is a grid: two rows of tiles.
+    final localApps = [..._media, ..._games].map(
       (app) => CatalogApplicationAdapter(
         namespace: 'local',
         sourceId: app.id,
@@ -388,6 +396,7 @@ void main() {
       sections: [section],
       folderPath: opened ? const ['folder:local'] : const [],
       tileIndex: 0,
+      tilesPerRow: ResponsiveMetrics.of(const Size(1920, 1080)).gridColumns,
     );
   }
 

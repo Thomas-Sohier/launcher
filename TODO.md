@@ -71,10 +71,16 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   sa légende). La quatrième cellule de l’aperçu 2×2 porte le nombre, l’aperçu
   affiche donc au plus trois artworks ; sans artwork, le compteur passe sous le
   pictogramme dossier.
-- [ ] **Dossiers — ouverture** : un dossier ouvert reste une rangée (une grille
-  serait plus proche des groupes Switch), et le libellé de section n’affiche
-  pas le chemin du dossier (pas de fil d’Ariane, cf.
-  `docs/CATALOG_FOLDERS_IMPLEMENTATION_PLAN.md` §En-tête).
+- [x] **Dossiers — ouverture** : un dossier ouvert affiche une **grille** de
+  deux rangées de tuiles plus petites (`features/home/presentation/widgets/
+  tile_grid.dart`, tuile partagée dans `catalog_tile.dart`), ancrée à gauche
+  comme la rangée et défilant par rangées (`_firstRow`) quand le dossier dépasse
+  deux rangées. `↑`/`↓` déplacent d'une rangée (`FocusState.tilesPerRow`,
+  publié par `_FocusedTiles` après la frame) et ne rejoignent le dock qu'à la
+  dernière rangée. Le pied de page affiche le fil d'Ariane
+  (`Accueil › PC local`) via `FocusState.breadcrumb`. Restent ouverts : les
+  dossiers imbriqués (un seul niveau aujourd'hui) et le rendu d'une grille sur
+  un écran très étroit (une colonne, non vérifié sur la cible).
 - [ ] **Menu Guide à cinq entrées** : les rappels *B/A* sous le panneau
   chevauchent les pastilles du dock quand l’overlay est composé par-dessus
   l’accueil (repli sans `gtk-layer-shell`). Voir `overlay_1920x1080.png`.

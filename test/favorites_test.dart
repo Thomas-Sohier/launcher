@@ -146,7 +146,8 @@ favorite_entries = ["local:two", "moonlight:host:3"]
       expect(_sectionIds(container).first, ['local:one']);
     });
 
-    test('the row sits above the folders, not inside them', () async {      final container = _container(
+    test('the row sits above the folders, not inside them', () async {
+      final container = _container(
         _Config(
           settings: const Settings(
             folderSources: {'local'},
@@ -170,9 +171,7 @@ favorite_entries = ["local:two", "moonlight:host:3"]
       );
       await container.read(configProvider.future);
 
-      await container
-          .read(settingsActionsProvider)
-          .removeFromList('local:two');
+      await container.read(settingsActionsProvider).removeFromList('local:two');
 
       final persisted = container.read(configProvider).value!.settings;
       expect(persisted.hiddenEntryIds, {'local:two'});

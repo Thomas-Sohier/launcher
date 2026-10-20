@@ -21,7 +21,7 @@ class HomeScreen extends StatelessWidget {
     super.key,
     required this.settings,
     required this.theme,
-    required this.tileRowBuilder,
+    required this.tilesBuilder,
     required this.dockBuilder,
     required this.footerBuilder,
     required this.assetsRoot,
@@ -33,7 +33,7 @@ class HomeScreen extends StatelessWidget {
 
   final Settings settings;
   final LauncherTheme theme;
-  final Widget Function(ResponsiveMetrics) tileRowBuilder;
+  final Widget Function(ResponsiveMetrics) tilesBuilder;
   final Widget Function(ResponsiveMetrics) dockBuilder;
   final Widget Function(ResponsiveMetrics) footerBuilder;
   final String assetsRoot;
@@ -80,16 +80,20 @@ class HomeScreen extends StatelessWidget {
                           ),
                   ),
                 ),
-                // The row spans the full width so tiles bleed off the edge.
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: SizedBox(
-                      height: metrics.titleBandHeight + metrics.tileHeight,
-                      child: tileRowBuilder(metrics),
+                // The row spans the full width so tiles bleed off the edge. An
+                // open folder is a grid instead: it fills the centre band.
+                if (folder == null)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(
+                        height: metrics.titleBandHeight + metrics.tileHeight,
+                        child: tilesBuilder(metrics),
+                      ),
                     ),
-                  ),
-                ),
+                  )
+                else
+                  Expanded(child: tilesBuilder(metrics)),
                 dockBuilder(metrics),
                 footerBuilder(metrics),
               ],

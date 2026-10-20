@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/home/presentation/home_screen.dart'
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/home_footer.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -111,7 +112,7 @@ class _HomeContent extends ConsumerWidget {
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
       assetsRoot: ref.watch(assetsRootProvider),
       strings: strings,
-      tileRowBuilder: (metrics) => _FocusedTileRow(metrics: metrics),
+      tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
       dockBuilder: (metrics) =>
           Dock(actions: dock, theme: theme, metrics: metrics, strings: strings),
       footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
@@ -150,9 +151,7 @@ class _HomeFooterHost extends ConsumerWidget {
       metrics: metrics,
       strings: strings,
       confirmLabel: strings.text(confirm),
-      sectionName: ref.watch(
-        focusProvider.select((s) => s.currentSection?.name),
-      ),
+      sectionName: ref.watch(focusProvider.select((s) => _sectionLabel(s))),
       canSwitchSection: ref.watch(
         focusProvider.select((s) => s.sections.length > 1),
       ),
@@ -163,18 +162,70 @@ class _HomeFooterHost extends ConsumerWidget {
   }
 }
 
-class _FocusedTileRow extends ConsumerWidget {
-  const _FocusedTileRow({required this.metrics});
+class _FocusedTiles extends ConsumerStatefulWidget {
+  const _FocusedTiles({required this.metrics});
   final ResponsiveMetrics metrics;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => TileRow(
-    entries: ref.watch(focusProvider.select((s) => s.currentEntries)),
-    selectedIndex: ref.watch(selectedTileIndexProvider),
-    focused: ref.watch(isTilesFocusedProvider),
-    metrics: metrics,
-    theme: ref.watch(themeProvider),
-    assetsRoot: ref.watch(assetsRootProvider),
-    strings: ref.watch(stringsProvider),
-    favorites: ref.watch(favoriteEntryIdsProvider),
-  );
+  ConsumerState<_FocusedTiles> createState() => _FocusedTilesState();
+}
+
+class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
+  @override
+  Widget build(BuildContext context) {
+    final folderOpen = ref.watch(focusProvider.select((s) => s.isFolderOpen));
+    final entries = ref.watch(focusProvider.select((s) => s.currentEntries));
+    final selection = (
+      selectedIndex: ref.watch(selectedTileIndexProvider),
+      focused: ref.watch(isTilesFocusedProvider),
+      favorites: ref.watch(favoriteEntryIdsProvider),
+      theme: ref.watch(themeProvider),
+      assetsRoot: ref.watch(assetsRootProvider),
+      strings: ref.watch(stringsProvider),
+    );
+    _publishTilesPerRow();
+    if (!folderOpen) {
+      return TileRow(
+        entries: entries,
+        selectedIndex: selection.selectedIndex,
+        focused: selection.focused,
+        metrics: widget.metrics,
+        theme: selection.theme,
+        assetsRoot: selection.assetsRoot,
+        strings: selection.strings,
+        favorites: selection.favorites,
+      );
+    }
+    return TileGrid(
+      entries: entries,
+      selectedIndex: selection.selectedIndex,
+      focused: selection.focused,
+      metrics: widget.metrics,
+      theme: selection.theme,
+      assetsRoot: selection.assetsRoot,
+      strings: selection.strings,
+      favorites: selection.favorites,
+    );
+  }
+
+  /// The cursor moves by whole rows inside a folder, so the focus notifier
+  /// needs the row length; the layout is the only place that knows it. The
+  /// write happens after the frame so the build stays side-effect free.
+  void _publishTilesPerRow() {
+    final columns = widget.metrics.gridColumns;
+    if (ref.read(focusProvider).tilesPerRow == columns) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(focusProvider.notifier).setTilesPerRow(columns);
+    });
+  }
+}
+
+/// Section label shown in the footer: the open folder adds a breadcrumb
+/// (`Accueil › PC local`) so the depth is visible without a second header.
+String? _sectionLabel(FocusState focus) {
+  final breadcrumb = focus.breadcrumb;
+  return breadcrumb.isEmpty
+      ? focus.currentSection?.name
+      : breadcrumb.join(' › ');
 }

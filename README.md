@@ -43,8 +43,10 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   "moonlight"]`, aussi réglable dans Paramètres › Accueil) regroupe les applis
   locales et/ou les streams d’un même hôte Sunshine. La tuile dossier montre un
   aperçu 2×2 : au plus trois artworks, la quatrième cellule affichant le nombre
-  d’applications. **A** ouvre le dossier, **B** revient à la racine (indication
-  *B Retour* dans le pied de page).
+  d’applications. **A** ouvre le dossier : la rangée devient une **grille** de
+  deux rangées de tuiles plus petites (le curseur monte/descend de rangée en
+  rangée, la grille défile par rangées quand le dossier est grand) et le pied de
+  page affiche le chemin (`Accueil › PC local`). **B** revient à la racine.
 - **Options de tuile (X)** : menu modal *Informations / Retirer de la liste /
   Fermer le logiciel*. Les informations (source, type, profil, commande,
   identifiant) sont en lecture seule ; retirer une tuile écrit son id dans
@@ -88,7 +90,7 @@ inférieure. C'est l'ordre dans lequel il a été implémenté.
 
 ```mermaid
 flowchart TD
-    UI["<b>Couche 5 — UI</b><br/>home_screen · tile_row · dock · status_bar · overlay_menu<br/>theme · layout (responsive) · focus_controller"]
+    UI["<b>Couche 5 — UI</b><br/>home_screen · tile_row · tile_grid · dock · status_bar · overlay_menu<br/>theme · layout (responsive) · focus_controller"]
     CTRL["<b>Couche 4 — Cycle de vie</b><br/>AppController (FSM, orchestration)<br/>ProcessLauncher · AppInstance · lifecycle_state"]
     SWAY["<b>Couche 2 — Sway IPC</b><br/>SwayCommandClient · SwayEventClient · SwayTree"]
     CFG["<b>Couche 3 — Config</b><br/>LauncherConfig · Settings · MenuEntry · ConfigLoader (TOML)"]
@@ -254,7 +256,7 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | Entrée | Action |
 |---|---|
 | **←/→** (D-pad / stick) | Déplacer la sélection dans la rangée |
-| **↓ / ↑** | Descendre au dock / remonter aux tuiles |
+| **↓ / ↑** | Descendre au dock / remonter aux tuiles ; dans un dossier ouvert, rangée de tuiles suivante / précédente |
 | **A** | Lancer/activer ; accueil avec session : reprendre la session |
 | **B** | Retour (dans le menu : reprise rapide) |
 | **X** | Menu *Options* de la tuile : informations, retirer de la liste, fermer le logiciel |
@@ -352,12 +354,13 @@ navigation Settings/home, **menu Power** (argv de chaque backend, repli
 `UnsupportedPower`, refus remonté), **menu Options** de tuile (sélection,
 panneau d’informations, retrait persistant filtré du catalogue), **favoris**
 (round-trip TOML, rangée dédiée, étoile sur la tuile, Y sur dossier/dock sans
-effet), **client
+effet), **grille de dossier** (bascule rangée→grille, déplacement par rangées,
+défilement, fil d’Ariane), **client
 Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
 absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
 responsive**. Les captures headless couvrent les menus local/Moonlight, le menu
-Power, les options de tuile (liste et informations), la rangée des favoris et
-l’accueil avec session conservée.
+Power, les options de tuile (liste et informations), la rangée des favoris, le
+dossier ouvert en grille et l’accueil avec session conservée.
 
 ---
 

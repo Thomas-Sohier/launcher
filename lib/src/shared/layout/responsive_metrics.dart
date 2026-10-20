@@ -32,6 +32,10 @@ class ResponsiveMetrics {
     required this.tileGap,
     required this.tileRadius,
     required this.rowStart,
+    required this.gridTileSize,
+    required this.gridTileHeight,
+    required this.gridGap,
+    required this.gridRowInset,
     required this.dockButtonSize,
     required this.dockGap,
     required this.titleFontSize,
@@ -66,6 +70,16 @@ class ResponsiveMetrics {
 
   /// Distance from the left edge to the first tile, kept on the right too.
   final double rowStart;
+
+  /// Open-folder grid: two rows of smaller tiles share the centre band. Same
+  /// anchoring as the row (left) and the same gap, so both read as the console.
+  final double gridTileSize;
+  final double gridTileHeight;
+  final double gridGap;
+
+  /// Breathing room around the grid so the focus frame is not clipped by the
+  /// scrolling viewport.
+  final double gridRowInset;
   final double dockButtonSize;
   final double dockGap;
   final double titleFontSize;
@@ -80,6 +94,16 @@ class ResponsiveMetrics {
     ((screen.width - 2 * rowStart + tileGap) / (tileSize + tileGap) + 1e-6)
         .floor(),
   );
+
+  /// Columns of the open-folder grid: as many as fit, never zero.
+  int get gridColumns => math.max(
+    1,
+    ((screen.width - 2 * rowStart + gridGap) / (gridTileSize + gridGap) + 1e-6)
+        .floor(),
+  );
+
+  /// Rows of a full folder grid; a smaller folder shows fewer, from the top.
+  static const int gridRows = 2;
 
   // --- Constantes de référence 1080p -----------------------------------------
   static const double _refUsableH = 1080 - 2 * 54; // 972
@@ -131,6 +155,22 @@ class ResponsiveMetrics {
       tileHeight = tileWidth / tileAspectRatio;
     }
 
+    // The grid divides the same centre band into two rows, so a group of apps
+    // reads as a group; the inset keeps the focus frame off the clip edge.
+    final gridGap = tileHeight * _tileGapFraction;
+    final gridRowInset = gridGap * .5;
+    final gridRoom =
+        centerHeight -
+        titleBandHeight -
+        2 * gridRowInset -
+        gridGap * (gridRows - 1);
+    var gridTileHeight = math.max(gridRoom / gridRows, 0.0);
+    var gridTileWidth = gridTileHeight * tileAspectRatio;
+    if (gridTileWidth > maxTileWidth) {
+      gridTileWidth = maxTileWidth;
+      gridTileHeight = gridTileWidth / tileAspectRatio;
+    }
+
     return ResponsiveMetrics._(
       screen: size,
       scale: scale,
@@ -146,6 +186,10 @@ class ResponsiveMetrics {
       tileGap: tileHeight * _tileGapFraction,
       tileRadius: tileHeight * cornerRadiusFraction,
       rowStart: math.max(safeInset, _refRowStart * scale),
+      gridTileSize: gridTileWidth,
+      gridTileHeight: gridTileHeight,
+      gridGap: gridGap,
+      gridRowInset: gridRowInset,
       dockButtonSize: _refDockButton * scale,
       dockGap: _refDockGap * scale,
       titleFontSize: math.max(16, 30 * scale),
@@ -168,7 +212,9 @@ class ResponsiveMetrics {
           dockButtonSize == other.dockButtonSize &&
           tileSize == other.tileSize &&
           tileHeight == other.tileHeight &&
-          tileRadius == other.tileRadius;
+          tileRadius == other.tileRadius &&
+          gridTileSize == other.gridTileSize &&
+          gridTileHeight == other.gridTileHeight;
 
   @override
   int get hashCode => Object.hash(
@@ -180,5 +226,7 @@ class ResponsiveMetrics {
     tileSize,
     tileHeight,
     tileRadius,
+    gridTileSize,
+    gridTileHeight,
   );
 }
