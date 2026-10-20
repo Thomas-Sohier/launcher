@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
-import 'package:switch_launcher/src/catalog/catalog_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/providers/moonlight_providers.dart';
 

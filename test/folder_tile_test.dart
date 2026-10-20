@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
-import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 const _screen = Size(1920, 1080);
@@ -35,14 +36,16 @@ CatalogFolderNode _folder({
 
 Widget _row(List<CatalogNode> entries) => MaterialApp(
   home: Scaffold(
-    body: TileRow(
-      entries: entries,
-      selectedIndex: 0,
-      metrics: ResponsiveMetrics.of(_screen),
+    body: LauncherScope(
       theme: LauncherTheme(accent: Colors.cyan),
-      focused: true,
-      assetsRoot: '/unused',
       strings: const AppStrings('en'),
+      assetsRoot: '/unused',
+      child: TileRow(
+        entries: entries,
+        selectedIndex: 0,
+        metrics: ResponsiveMetrics.of(_screen),
+        focused: true,
+      ),
     ),
   ),
 );

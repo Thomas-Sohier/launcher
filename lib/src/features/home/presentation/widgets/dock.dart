@@ -8,9 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 // --- Constantes statiques (aucun rebuild, 0 allocation mémoire) ---------------
@@ -30,21 +29,14 @@ const Map<DockAction, String> _dockLabels = {
 // --- Widget Dock -------------------------------------------------------------
 
 class Dock extends StatelessWidget {
-  const Dock({
-    super.key,
-    this.actions = kDefaultDock,
-    required this.theme,
-    required this.metrics,
-    this.strings = const AppStrings('en'),
-  });
+  const Dock({super.key, this.actions = kDefaultDock, required this.metrics});
 
   final List<DockAction> actions;
-  final LauncherTheme theme;
   final ResponsiveMetrics metrics;
-  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.launcher.strings;
     return SizedBox(
       height: metrics.dockHeight,
       child: Align(
@@ -60,7 +52,6 @@ class Dock extends StatelessWidget {
                   icon: _dockIcons[actions[i]] ?? Icons.circle_outlined,
                   label: strings.text(_dockLabels[actions[i]] ?? ''),
                   metrics: metrics,
-                  theme: theme,
                 ),
               ),
           ],
@@ -78,14 +69,12 @@ class _DockButton extends ConsumerWidget {
     required this.icon,
     required this.label,
     required this.metrics,
-    required this.theme,
   });
 
   final int index;
   final IconData icon;
   final String label;
   final ResponsiveMetrics metrics;
-  final LauncherTheme theme;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -95,6 +84,7 @@ class _DockButton extends ConsumerWidget {
         (s) => s.region == FocusRegion.dock && s.dockIndex == index,
       ),
     );
+    final theme = context.launcher.theme;
     final size = metrics.dockButtonSize;
     final tokens = theme.dock;
 
@@ -106,7 +96,6 @@ class _DockButton extends ConsumerWidget {
           Positioned.fill(
             child: FocusFrame(
               active: isHighlighted,
-              theme: theme,
               unit: metrics.scale,
               circle: true,
               child: DecoratedBox(

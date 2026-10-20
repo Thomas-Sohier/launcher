@@ -14,9 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
-import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
@@ -34,9 +34,11 @@ import 'package:switch_launcher/src/features/session_switch/application/session_
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 /// Where generated test art is written; entries point their `icon` here.
@@ -512,8 +514,17 @@ void main() {
     prompt: prompt,
   );
 
+  /// Pages previewed without their route container get the ambient values
+  /// the container would provide.
+  Widget scoped(Widget child) => LauncherScope(
+    theme: theme,
+    strings: const AppStrings('en'),
+    assetsRoot: '',
+    child: child,
+  );
+
   Widget controllers(List<InputDeviceInfo> devices) =>
-      ControllersPage(devices: devices, theme: theme);
+      scoped(ControllersPage(devices: devices));
 
   Widget controllerTesting() {
     const device = InputDeviceInfo(
@@ -521,19 +532,20 @@ void main() {
       name: 'Xbox Wireless Controller',
       isGamepad: true,
     );
-    return ControllersPage(
-      devices: const [device],
-      theme: theme,
-      selectedIndex: 0,
-      testingDevicePath: device.eventPath,
-      inputStates: const {
-        '/dev/input/event12': ControllerInputSnapshot(
-          buttons: {GamepadCode.btnSouth, GamepadCode.btnTl},
-          axes: {0: 18000, 1: -8000, 3: -12000, 4: 6000},
-          guideDetected: true,
-        ),
-      },
-      onCloseTest: () {},
+    return scoped(
+      ControllersPage(
+        devices: const [device],
+        selectedIndex: 0,
+        testingDevicePath: device.eventPath,
+        inputStates: const {
+          '/dev/input/event12': ControllerInputSnapshot(
+            buttons: {GamepadCode.btnSouth, GamepadCode.btnTl},
+            axes: {0: 18000, 1: -8000, 3: -12000, 4: 6000},
+            guideDetected: true,
+          ),
+        },
+        onCloseTest: () {},
+      ),
     );
   }
 
@@ -544,23 +556,24 @@ void main() {
     int rowIndex = 0,
     String? pairingPin,
   }) {
-    return SettingsPage(
-      nav: SettingsNavState(
-        categoryIndex: categoryIndex,
-        rowIndex: rowIndex,
-        onContent: onContent,
-        learning: learning,
-        pairingPin: pairingPin,
+    return scoped(
+      SettingsPage(
+        nav: SettingsNavState(
+          categoryIndex: categoryIndex,
+          rowIndex: rowIndex,
+          onContent: onContent,
+          learning: learning,
+          pairingPin: pairingPin,
+        ),
+        view: SettingsView(
+          guideBinding: Binding.guideButton(),
+          gamepadCount: 1,
+          moonlightHost: 'Gaming PC',
+          moonlightProfile: '1080p · 60 FPS',
+          moonlightApplication: 'Steam Big Picture',
+        ),
+        settings: config.settings,
       ),
-      view: SettingsView(
-        guideBinding: Binding.guideButton(),
-        gamepadCount: 1,
-        moonlightHost: 'Gaming PC',
-        moonlightProfile: '1080p · 60 FPS',
-        moonlightApplication: 'Steam Big Picture',
-      ),
-      settings: config.settings,
-      theme: theme,
     );
   }
 
@@ -847,7 +860,9 @@ class _OverlayHost extends StatelessWidget {
         ),
         overlayProvider.overrideWith(_PreviewOverlay.new),
       ],
-      child: OverlayMenu(appTitle: title, sessionKind: sessionKind),
+      child: LauncherScopeHost(
+        child: OverlayMenu(appTitle: title, sessionKind: sessionKind),
+      ),
     );
   }
 }
@@ -868,7 +883,7 @@ Widget _homePreview({
     assetsRootProvider.overrideWithValue(assetsRoot),
     lifecycleSnapshotProvider.overrideWith((ref) => Stream.value(null)),
     retainedSessionProvider.overrideWithValue(session),
-    sessionSwitchProvider.overrideWith(() => _PreviewSessionSwitch(prompt)),
+    sessionSwitchProvider.overrideWithValue(prompt),
   ],
   child: const HomeContainer(),
 );
@@ -895,16 +910,11 @@ class _PowerHost extends StatelessWidget {
         themeProvider.overrideWithValue(
           LauncherTheme(accent: const Color(0xFF00E5FF)),
         ),
-        powerMenuProvider.overrideWith(_PreviewPower.new),
+        powerMenuProvider.overrideWithValue(PowerAction.sleep),
       ],
-      child: const PowerMenu(),
+      child: const LauncherScopeHost(child: PowerMenu()),
     );
   }
-}
-
-class _PreviewPower extends PowerMenuNotifier {
-  @override
-  PowerAction? build() => PowerAction.sleep;
 }
 
 class _OptionsHost extends StatelessWidget {
@@ -919,44 +929,24 @@ class _OptionsHost extends StatelessWidget {
         themeProvider.overrideWithValue(
           LauncherTheme(accent: const Color(0xFF00E5FF)),
         ),
-        optionsMenuProvider.overrideWith(
-          () => _PreviewOptions(
-            OptionsMenuState(
-              node: const CatalogApplicationAdapter(
-                namespace: 'local',
-                sourceId: 'retroarch',
-                source: CatalogSource(kind: CatalogSourceKind.local),
-                title: 'RetroArch',
-                launchSpec: ApplicationLaunchSpec(
-                  executable: 'retroarch',
-                  arguments: ['-f'],
-                ),
+        optionsMenuProvider.overrideWithValue(
+          OptionsMenuState(
+            node: const CatalogApplicationAdapter(
+              namespace: 'local',
+              sourceId: 'retroarch',
+              source: CatalogSource(kind: CatalogSourceKind.local),
+              title: 'RetroArch',
+              launchSpec: ApplicationLaunchSpec(
+                executable: 'retroarch',
+                arguments: ['-f'],
               ),
-              canClose: true,
-              detailsVisible: details,
             ),
+            canClose: true,
+            detailsVisible: details,
           ),
         ),
       ],
-      child: const OptionsMenu(),
+      child: const LauncherScopeHost(child: OptionsMenu()),
     );
   }
-}
-
-class _PreviewSessionSwitch extends SessionSwitchNotifier {
-  _PreviewSessionSwitch(this.initial);
-
-  final SessionSwitchState? initial;
-
-  @override
-  SessionSwitchState? build() => initial;
-}
-
-class _PreviewOptions extends OptionsMenuNotifier {
-  _PreviewOptions(this.initial);
-
-  final OptionsMenuState initial;
-
-  @override
-  OptionsMenuState? build() => initial;
 }

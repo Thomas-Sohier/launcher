@@ -1,0 +1,267 @@
+// Shell orchestration layer — the input router + mode coordinator.
+//
+// It wires input/controller streams to intents and decides which surface owns
+// a key: the modal in the shared slot, then the Guide menu, then the current
+// route. Each surface turns its keys into intents in `input/`. Its own state is
+// a single enum — which route is shown. Everything else lives in the focused
+// notifiers the surfaces drive.
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/router.dart';
+import 'package:switch_launcher/src/app/shell/input/home_input.dart';
+import 'package:switch_launcher/src/app/shell/input/modal_input.dart';
+import 'package:switch_launcher/src/app/shell/input/overlay_input.dart';
+import 'package:switch_launcher/src/app/shell/input/page_input.dart';
+import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/app/shell/shell_mode.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/audio_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+
+/// État du Shell : pilote le mode actuel et coordonne les entrées manette.
+final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(
+  ShellController.new,
+);
+
+class ShellController extends Notifier<ShellMode> implements ShellRoutes {
+  GoRouter get _router => ref.read(goRouterProvider);
+
+  late final ShellInput _feedback;
+  late final HomeInput _home;
+  late final OverlayInput _overlay;
+  late final SettingsInput _settings;
+  late final ControllersInput _controllers;
+  late final PowerMenuInput _power;
+  late final OptionsMenuInput _options;
+  late final SessionSwitchInput _sessionSwitch;
+
+  // Settings opened from the Guide must return to the Guide, while Settings
+  // opened from the dock/home returns to the plain home surface.
+  bool _settingsFromGuide = false;
+
+  @override
+  ShellMode build() {
+    _feedback = ShellInput(ref);
+    _home = HomeInput(ref, this);
+    _overlay = OverlayInput(ref, this);
+    _settings = SettingsInput(ref, this);
+    _controllers = ControllersInput(ref, this);
+    _power = PowerMenuInput(ref);
+    _options = OptionsMenuInput(ref);
+    _sessionSwitch = SessionSwitchInput(ref);
+
+    final input = _feedback.input;
+    final subs = <StreamSubscription<dynamic>>[
+      input.onKey.listen(
+        _onNav,
+        onError: (Object e) =>
+            _feedback.toast(_feedback.strings.labelled('Input error', e)),
+      ),
+      // Guide is a diagnostic input while the Controllers route is visible;
+      // it must not trigger the global lifecycle action behind that page.
+      input.onGuide.listen((_) {
+        if (ref.read(modalProvider) != null) {
+          _modal.hide();
+          return;
+        }
+        if (state != ShellMode.controllers) _lifecycle?.handleGuide();
+      }),
+      input.onActivity.listen((_) => _lifecycle?.wakeDisplay()),
+      input.onLearned.listen(_onLearned),
+      input.onError.listen(_feedback.toast),
+    ];
+
+    // The Guide surface replaces whichever modal was up on the home. The
+    // Power menu never closes the Guide surface: its `Power` row opens the
+    // modal *above* the Guide (`OverlayChoice.power`), so a retained or paused
+    // session keeps its overlay while the menu is up.
+    ref.listen(overlayProvider, (_, next) {
+      if (next != null) _modal.hide();
+    });
+
+    final ctrl = _lifecycle;
+    if (ctrl != null) {
+      subs
+        ..add(ctrl.onSignal.listen(_onControllerSignal))
+        ..add(ctrl.onError.listen(_feedback.toast));
+    }
+
+    ref.onDispose(() {
+      for (final s in subs) {
+        s.cancel();
+      }
+    });
+
+    // Sound preferences are pushed live; the worker keeps running.
+    ref.listen(
+      settingsProvider.select((s) => (s.soundEffects, s.soundVolume)),
+      (_, next) {
+        ref.read(soundEffectsProvider)
+          ..enabled = next.$1
+          ..volume = next.$2;
+      },
+      fireImmediately: true,
+    );
+
+    // Avertissement Sway après initialisation
+    final warning = ref.read(swayWarningProvider);
+    if (warning != null) {
+      scheduleMicrotask(() => _feedback.toast(warning));
+    }
+
+    return ShellMode.home;
+  }
+
+  AppController? get _lifecycle => _feedback.lifecycle;
+  InputService get _input => _feedback.input;
+  ModalNotifier get _modal => _feedback.modal;
+
+  // --- Routage des entrées Gamepad (§5.2) ------------------------------------
+
+  void _onNav(NavEvent e) {
+    if (!e.isDown) return; // Uniquement sur le front montant (press edge)
+    navigate(e.key);
+  }
+
+  /// Shared entry point for gamepad events and foreground keyboard shortcuts.
+  void navigate(NavKey key) {
+    final lifecycle = _lifecycle;
+    if (lifecycle?.guideState == GuideSessionState.acquiring ||
+        lifecycle?.guideState == GuideSessionState.returning) {
+      return;
+    }
+    // A modal is above everything else, retained sessions included.
+    switch (ref.read(modalProvider)) {
+      case final PowerMenuState menu:
+        return _power.handle(key, menu);
+      case final OptionsMenuState menu:
+        return _options.handle(key, menu);
+      case final SessionSwitchState prompt:
+        return _sessionSwitch.handle(key, prompt);
+      case _:
+        break;
+    }
+    final overlay = ref.read(overlayProvider);
+    // A retained session leaves the home navigable: its tile leads the row and
+    // A on it resumes, while A on another application asks before closing it.
+    // Any other active application is in the foreground and the home view
+    // must not react behind it.
+    if (state == ShellMode.home &&
+        overlay == null &&
+        lifecycle?.guideState != GuideSessionState.retained &&
+        lifecycle?.state.isActive == true) {
+      return;
+    }
+    // Hiérarchie modale stricte
+    switch (state) {
+      case ShellMode.settings:
+        _settings.handle(key);
+      case ShellMode.controllers:
+        _controllers.handle(key);
+      case ShellMode.home when overlay != null:
+        _overlay.handle(key, overlay);
+      case ShellMode.home:
+        _home.handle(key);
+    }
+  }
+
+  // --- Gestion des routes Settings / Controllers ----------------------------
+
+  @override
+  void openControllers() {
+    _home.resetConfirm();
+    ref.read(overlayProvider.notifier).hide();
+    state = ShellMode.controllers;
+    _input.rescan();
+    _router.go('/controllers');
+  }
+
+  @override
+  void leaveControllers() {
+    _home.resetConfirm();
+    state = ShellMode.home;
+    _router.go('/');
+  }
+
+  @override
+  void openSettings({bool fromGuide = false}) {
+    _settingsFromGuide = fromGuide;
+    ref.read(settingsNavProvider.notifier).enter();
+    ref.read(overlayProvider.notifier).hide();
+    state = ShellMode.settings;
+    _input.rescan();
+    _router.go('/settings');
+  }
+
+  @override
+  void leaveSettings({bool showOverlay = true}) {
+    final nav = ref.read(settingsNavProvider);
+    final fromGuide = _settingsFromGuide;
+    _settingsFromGuide = false;
+    if (nav.learning) _input.cancelLearn();
+    ref.read(settingsNavProvider.notifier).setLearning(false);
+    state = ShellMode.home;
+    _router.go('/');
+
+    // Si une application est en pause à l'arrière-plan, restaurer l'overlay
+    if (showOverlay && fromGuide && _lifecycle?.guideSessionActive == true) {
+      ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
+    }
+  }
+
+  void _onControllerSignal(ControllerSignal s) {
+    // A structural signal dismisses the modal: Power, tile Options or the
+    // close-session prompt.
+    _modal.hide();
+    switch (s) {
+      case ControllerSignal.pausedOverlay:
+      case ControllerSignal.guideMenu:
+        _feedback.sfx(SoundEffect.menuOpen);
+        _leavePage();
+        ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
+      case ControllerSignal.home:
+      case ControllerSignal.error:
+        _leavePage();
+        ref.read(overlayProvider.notifier).hide();
+      case ControllerSignal.launching:
+        break;
+    }
+  }
+
+  /// Back to the home route without restoring the Guide: the signal decides.
+  void _leavePage() {
+    switch (state) {
+      case ShellMode.settings:
+        leaveSettings(showOverlay: false);
+      case ShellMode.controllers:
+        leaveControllers();
+      case ShellMode.home:
+        break;
+    }
+  }
+
+  Future<void> _onLearned(Binding learned) {
+    if (state == ShellMode.controllers) {
+      ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
+      _feedback.say('Guide button reassigned.');
+      return ref.read(settingsActionsProvider).learnGuide(learned);
+    }
+    return ref.read(settingsActionsProvider).learned(learned);
+  }
+}

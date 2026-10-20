@@ -9,8 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
-import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -34,8 +33,9 @@ class SessionSwitchDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(sessionSwitchProvider);
     if (state == null) return const SizedBox.shrink();
-    final theme = ref.watch(themeProvider);
-    final strings = ref.watch(stringsProvider);
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     final tokens = theme.overlay;
     final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
 
@@ -123,7 +123,6 @@ class SessionSwitchDialog extends ConsumerWidget {
                       choice: choice,
                       icon: _icons[choice] ?? Icons.circle_outlined,
                       label: strings.text(_labels[choice] ?? ''),
-                      theme: theme,
                       scale: scale,
                     ),
                   SizedBox(height: tokens.itemInset * scale),
@@ -139,14 +138,12 @@ class SessionSwitchDialog extends ConsumerWidget {
                   ControllerHint(
                     button: 'B',
                     label: strings.text('Cancel'),
-                    theme: theme,
                     unit: scale,
                   ),
                   SizedBox(width: tokens.itemHorizontalPadding * scale),
                   ControllerHint(
                     button: 'A',
                     label: strings.text('OK'),
-                    theme: theme,
                     unit: scale,
                   ),
                 ],
@@ -164,14 +161,12 @@ class _SessionSwitchItem extends ConsumerWidget {
     required this.choice,
     required this.icon,
     required this.label,
-    required this.theme,
     required this.scale,
   });
 
   final SessionSwitchChoice choice;
   final IconData icon;
   final String label;
-  final LauncherTheme theme;
   final double scale;
 
   @override
@@ -179,6 +174,7 @@ class _SessionSwitchItem extends ConsumerWidget {
     final highlighted = ref.watch(
       sessionSwitchProvider.select((state) => state?.selected == choice),
     );
+    final theme = context.launcher.theme;
     final tokens = theme.overlay;
     final destructive = choice == SessionSwitchChoice.close;
 
@@ -189,7 +185,6 @@ class _SessionSwitchItem extends ConsumerWidget {
       ),
       child: FocusFrame(
         active: highlighted,
-        theme: theme,
         unit: scale,
         radius: 4 * scale,
         child: AnimatedContainer(

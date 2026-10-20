@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -18,7 +19,6 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/shell_controller.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 

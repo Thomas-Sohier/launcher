@@ -42,9 +42,9 @@ Inspection en lecture seule ; aucun fichier modifié ni test exécuté.
 | Fichier / symbole | Observation |
 |---|---|
 | `lib/src/lifecycle/app_controller.dart` — `handleGuide`, `pause`, `resume`, `closeActive` | Pause et menu impliquent actuellement un retour au workspace launcher. `resume()` ne fonctionne que pour un processus `paused`. |
-| `lib/src/catalog/catalog_provider.dart` — `moonlightCatalogProvider` | Moonlight utilise `AppProfile.realtime` et **`GuideAction.close`** : Guide ferme actuellement le client. |
-| `lib/src/providers/shell_controller.dart` | Centralise navigation et actions. Bloque la navigation d’accueil lorsqu’une application reste active, même après un retour volontaire. |
-| `lib/src/app/shell_mode.dart` | Seulement `home`, `settings`, `controllers` ; pas de distinction explicite entre programme au premier plan et accueil avec session conservée. |
+| `lib/src/features/catalog/application/catalog_provider.dart` — `moonlightCatalogProvider` | Moonlight utilise `AppProfile.realtime` et **`GuideAction.close`** : Guide ferme actuellement le client. |
+| `lib/src/app/shell/shell_controller.dart` | Centralise navigation et actions. Bloque la navigation d’accueil lorsqu’une application reste active, même après un retour volontaire. |
+| `lib/src/app/shell/shell_mode.dart` | Seulement `home`, `settings`, `controllers` ; pas de distinction explicite entre programme au premier plan et accueil avec session conservée. |
 | `lib/src/features/overlay/` | Menu existant avec Reprendre/Quitter/Paramètres, sélection simple et libellé « En pause » systématique. |
 | `lib/src/features/home/presentation/home_container.dart` | Overlay intégré dans le `Stack` de l’accueil, pas dans une fenêtre distincte. |
 | `lib/main.dart` | Démarrage mono-vue avec `runApp`. |
@@ -162,7 +162,7 @@ Conserver une présentation mono-vue testable sans Linux. Réutiliser la surface
 
 - `lib/src/lifecycle/{app_controller,lifecycle_ports}.dart`
 - `lib/src/providers/{shell_controller,sway_providers}.dart`
-- `lib/src/app/shell_mode.dart`
+- `lib/src/app/shell/shell_mode.dart`
 - `lib/src/features/overlay/application/overlay_provider.dart`
 
 Introduire une coordination minimale, avec ports simulables pour présentation et isolation input.
@@ -190,7 +190,7 @@ Conserver l’isolation pendant Accueil/Paramètres si Moonlight fonctionne enco
 
 **Fichiers :**
 
-- `lib/src/catalog/{catalog_application,catalog_provider}.dart`
+- `lib/src/features/catalog/{models/catalog_application,application/catalog_provider}.dart`
 - `lib/src/config/{config_model,config_loader}.dart`
 - `config/config.example.toml`
 - `lib/src/lifecycle/{app_controller,process_launcher}.dart`
@@ -216,7 +216,7 @@ Ne pas assimiler fin du PID local à confirmation de fermeture de l’applicatio
 
 - `lib/src/features/overlay/{models,application,presentation}/`
 - `lib/src/features/home/presentation/home_container.dart`
-- `lib/src/providers/shell_controller.dart`
+- `lib/src/app/shell/shell_controller.dart`
 - `lib/src/i18n/strings.dart`
 
 Menu proposé :

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
 /// Événement de fenêtre transmis par un adaptateur de compositeur.

@@ -5,7 +5,9 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
@@ -116,13 +118,17 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: ControllersPage(
-            devices: [devices[0]],
+          home: LauncherScope(
             theme: LauncherTheme(accent: Colors.cyan),
-            onSelect: (index) => selected = index,
-            onLearnGuide: () => learns++,
-            selectedIndex: 0,
-            testingDevicePath: devices[0].eventPath,
+            strings: const AppStrings('en'),
+            assetsRoot: '',
+            child: ControllersPage(
+              devices: [devices[0]],
+              onSelect: (index) => selected = index,
+              onLearnGuide: () => learns++,
+              selectedIndex: 0,
+              testingDevicePath: devices[0].eventPath,
+            ),
           ),
         ),
       );
@@ -132,12 +138,16 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: ControllersPage(
-            devices: devices,
+          home: LauncherScope(
             theme: LauncherTheme(accent: Colors.cyan),
-            onSelect: (index) => selected = index,
-            onTestDevice: (_) => tests++,
-            selectedIndex: 0,
+            strings: const AppStrings('en'),
+            assetsRoot: '',
+            child: ControllersPage(
+              devices: devices,
+              onSelect: (index) => selected = index,
+              onTestDevice: (_) => tests++,
+              selectedIndex: 0,
+            ),
           ),
         ),
       );

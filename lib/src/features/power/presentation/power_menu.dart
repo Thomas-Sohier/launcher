@@ -8,8 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
-import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -34,8 +33,9 @@ class PowerMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(powerMenuProvider) == null) return const SizedBox.shrink();
-    final theme = ref.watch(themeProvider);
-    final strings = ref.watch(stringsProvider);
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     final tokens = theme.overlay;
     final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
 
@@ -105,7 +105,6 @@ class PowerMenu extends ConsumerWidget {
                       action: action,
                       icon: _icons[action] ?? Icons.circle_outlined,
                       label: strings.text(_labels[action] ?? ''),
-                      theme: theme,
                       scale: scale,
                     ),
                   SizedBox(height: tokens.itemInset * scale),
@@ -121,14 +120,12 @@ class PowerMenu extends ConsumerWidget {
                   ControllerHint(
                     button: 'B',
                     label: strings.text('Back'),
-                    theme: theme,
                     unit: scale,
                   ),
                   SizedBox(width: tokens.itemHorizontalPadding * scale),
                   ControllerHint(
                     button: 'A',
                     label: strings.text('OK'),
-                    theme: theme,
                     unit: scale,
                   ),
                 ],
@@ -146,14 +143,12 @@ class _PowerItem extends ConsumerWidget {
     required this.action,
     required this.icon,
     required this.label,
-    required this.theme,
     required this.scale,
   });
 
   final PowerAction action;
   final IconData icon;
   final String label;
-  final LauncherTheme theme;
   final double scale;
 
   @override
@@ -161,6 +156,7 @@ class _PowerItem extends ConsumerWidget {
     final highlighted = ref.watch(
       powerMenuProvider.select((current) => current == action),
     );
+    final theme = context.launcher.theme;
     final tokens = theme.overlay;
     final destructive = action == PowerAction.powerOff;
 
@@ -171,7 +167,6 @@ class _PowerItem extends ConsumerWidget {
       ),
       child: FocusFrame(
         active: highlighted,
-        theme: theme,
         unit: scale,
         radius: 4 * scale,
         child: AnimatedContainer(

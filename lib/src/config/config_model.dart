@@ -8,9 +8,9 @@
 import 'dart:developer' as developer;
 import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
-export 'package:switch_launcher/src/catalog/catalog_application.dart'
+export 'package:switch_launcher/src/features/catalog/models/catalog_application.dart'
     show AppProfile, EntryType, GuideAction;
 
 AppProfile _profileFrom(String? s, String entryId) {

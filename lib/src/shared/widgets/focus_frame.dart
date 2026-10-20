@@ -5,13 +5,13 @@
 
 import 'package:flutter/material.dart';
 
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 class FocusFrame extends StatefulWidget {
   const FocusFrame({
     super.key,
     required this.active,
-    required this.theme,
     required this.unit,
     required this.child,
     this.radius = 0,
@@ -19,7 +19,6 @@ class FocusFrame extends StatefulWidget {
   });
 
   final bool active;
-  final LauncherTheme theme;
 
   /// Responsive multiplier applied to the 1080p frame tokens.
   final double unit;
@@ -34,13 +33,11 @@ class FocusFrame extends StatefulWidget {
 }
 
 class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: widget.theme.focus.pulse,
-  );
+  // Durations come from the theme, which is only readable once the element
+  // is mounted: they are set in didChangeDependencies.
+  late final AnimationController _pulse = AnimationController(vsync: this);
   late final AnimationController _pop = AnimationController(
     vsync: this,
-    duration: widget.theme.focus.pop,
     value: 1,
   );
   var _animate = true;
@@ -48,6 +45,9 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final tokens = context.launcher.theme.focus;
+    _pulse.duration = tokens.pulse;
+    _pop.duration = tokens.pop;
     // Accessibility setting, also used by widget tests to settle frames.
     _animate = !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     _sync(popIn: false);
@@ -83,7 +83,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
     return CustomPaint(
       foregroundPainter: _FramePainter(
         active: widget.active,
-        theme: widget.theme,
+        theme: context.launcher.theme,
         unit: widget.unit,
         radius: widget.radius,
         circle: widget.circle,

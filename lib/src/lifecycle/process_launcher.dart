@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:launcher_linux_ffi/posix_signals.dart';
 
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 
 class _DartProcessHandle implements ProcessHandle {

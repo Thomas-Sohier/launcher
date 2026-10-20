@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/power/application/power_menu_provid
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
@@ -48,10 +49,10 @@ void main() {
               const Settings(showClock: false),
             ),
             overlayProvider.overrideWith(_OverlayPreview.new),
-            powerMenuProvider.overrideWith(_PowerPreview.new),
+            powerMenuProvider.overrideWithValue(PowerAction.sleep),
             lifecycleSnapshotProvider.overrideWith((ref) => Stream.value(null)),
           ],
-          child: const PauseOverlay(),
+          child: const LauncherScopeHost(child: PauseOverlay()),
         ),
       ),
     );
@@ -70,16 +71,13 @@ Widget _menu(OverlaySessionKind kind) => MaterialApp(
       settingsProvider.overrideWithValue(const Settings(showClock: false)),
       overlayProvider.overrideWith(() => _OverlayPreview()),
     ],
-    child: OverlayMenu(appTitle: 'Session', sessionKind: kind),
+    child: LauncherScopeHost(
+      child: OverlayMenu(appTitle: 'Session', sessionKind: kind),
+    ),
   ),
 );
 
 class _OverlayPreview extends OverlayNotifier {
   @override
   OverlayChoice? build() => OverlayChoice.resume;
-}
-
-class _PowerPreview extends PowerMenuNotifier {
-  @override
-  PowerAction? build() => PowerAction.sleep;
 }

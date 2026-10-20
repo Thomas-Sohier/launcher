@@ -139,7 +139,7 @@ aux `Platform.is…` dans tout le code.
   Aucun `Platform.is…` dans les widgets, les modèles, le shell ou les
   notifiers : ils dépendent du port, jamais de l'OS.
 - **Toujours une implémentation de repli** (`UnsupportedPower`,
-  `ManualInputService`) qui échoue *proprement* : l'écran reste utilisable et
+  `ManualInputService`, `UnsupportedSoundOutput`) qui échoue *proprement* : l'écran reste utilisable et
   l'action affiche un message traduit. Jamais d'exception silencieuse, jamais
   une fonctionnalité qui disparaît sans explication.
 - **Effets de bord injectés** : runner de process, horloge, accès disque,

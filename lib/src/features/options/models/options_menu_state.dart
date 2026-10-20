@@ -1,12 +1,14 @@
 // State of the tile Options menu (X on a home tile).
 //
-// Pure and synchronous: the notifier only holds the highlighted row and whether
-// the read-only details panel replaced the list. The shell owns input routing,
+// Pure and synchronous: the state only holds the highlighted row and whether
+// the read-only details panel replaced the list; it lives in the shared modal
+// slot. The shell owns input routing,
 // the settings layer owns persistence, the lifecycle owns closing the app.
 
 import 'package:flutter/foundation.dart';
 
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// Rows of the Options menu, in display order.
 enum OptionsRow {
@@ -21,7 +23,7 @@ enum OptionsRow {
 }
 
 @immutable
-class OptionsMenuState {
+class OptionsMenuState implements LauncherModal {
   const OptionsMenuState({
     required this.node,
     required this.canClose,
@@ -47,6 +49,14 @@ class OptionsMenuState {
     OptionsRow.remove,
     if (canClose) OptionsRow.close,
   ];
+
+  /// Moves the highlight among the visible rows, wrapping at both ends like
+  /// the other modal lists. The details panel has no selection.
+  OptionsMenuState moved(int delta) {
+    if (detailsVisible) return this;
+    final index = (rows.indexOf(selected) + delta + rows.length) % rows.length;
+    return copyWith(selected: rows[index]);
+  }
 
   OptionsMenuState copyWith({OptionsRow? selected, bool? detailsVisible}) =>
       OptionsMenuState(

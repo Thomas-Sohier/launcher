@@ -9,8 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
-import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -34,8 +33,9 @@ class OverlayMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(launcherThemeProvider);
-    final strings = ref.watch(stringsProvider);
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     final tokens = theme.overlay;
     final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
     final streaming = sessionKind == OverlaySessionKind.moonlightActive;
@@ -120,8 +120,6 @@ class OverlayMenu extends ConsumerWidget {
                   for (final choice in order)
                     _OverlayItem(
                       choice: choice,
-                      theme: theme,
-                      strings: strings,
                       scale: scale,
                       sessionKind: sessionKind,
                     ),
@@ -138,14 +136,12 @@ class OverlayMenu extends ConsumerWidget {
                   ControllerHint(
                     button: 'B',
                     label: strings.text('Back'),
-                    theme: theme,
                     unit: scale,
                   ),
                   SizedBox(width: tokens.itemHorizontalPadding * scale),
                   ControllerHint(
                     button: 'A',
                     label: strings.text('OK'),
-                    theme: theme,
                     unit: scale,
                   ),
                 ],
@@ -161,19 +157,15 @@ class OverlayMenu extends ConsumerWidget {
 class _OverlayItem extends ConsumerWidget {
   const _OverlayItem({
     required this.choice,
-    required this.theme,
-    required this.strings,
     required this.scale,
     required this.sessionKind,
   });
 
   final OverlayChoice choice;
-  final LauncherTheme theme;
-  final AppStrings strings;
   final double scale;
   final OverlaySessionKind sessionKind;
 
-  String _label() => switch (choice) {
+  String _label(AppStrings strings) => switch (choice) {
     OverlayChoice.resume =>
       sessionKind == OverlaySessionKind.moonlightActive
           ? strings.text('Return to stream')
@@ -199,6 +191,8 @@ class _OverlayItem extends ConsumerWidget {
     final highlighted = ref.watch(
       overlayProvider.select((current) => current == choice),
     );
+    final scope = context.launcher;
+    final theme = scope.theme;
     final tokens = theme.overlay;
     final quit = choice == OverlayChoice.quit;
 
@@ -209,7 +203,6 @@ class _OverlayItem extends ConsumerWidget {
       ),
       child: FocusFrame(
         active: highlighted,
-        theme: theme,
         unit: scale,
         radius: 4 * scale,
         child: AnimatedContainer(
@@ -233,7 +226,7 @@ class _OverlayItem extends ConsumerWidget {
               SizedBox(width: tokens.itemHorizontalPadding * scale * .7),
               Expanded(
                 child: Text(
-                  _label(),
+                  _label(scope.strings),
                   overflow: TextOverflow.ellipsis,
                   style: theme.scaledTextStyle(
                     theme.material.textTheme.titleLarge,

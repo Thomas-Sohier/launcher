@@ -5,7 +5,7 @@
 // This is the "runtime truth" of a launched app. It is intentionally separate
 // from config (MenuEntry) and is never persisted to config.toml.
 
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 

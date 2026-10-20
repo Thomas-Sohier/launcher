@@ -8,7 +8,7 @@
 // plain, trivially testable value type.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
 import 'dock_action.dart';
 import 'focus_region.dart';

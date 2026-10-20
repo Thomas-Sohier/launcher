@@ -7,11 +7,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
-import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -37,8 +36,9 @@ class OptionsMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(optionsMenuProvider);
     if (state == null) return const SizedBox.shrink();
-    final theme = ref.watch(themeProvider);
-    final strings = ref.watch(stringsProvider);
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     final tokens = theme.overlay;
     final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
     final details = state.detailsVisible;
@@ -192,7 +192,6 @@ class OptionsMenu extends ConsumerWidget {
                         row: row,
                         icon: _icons[row] ?? Icons.circle_outlined,
                         label: strings.text(_labels[row] ?? ''),
-                        theme: theme,
                         scale: scale,
                       ),
                   SizedBox(height: tokens.itemInset * scale),
@@ -208,7 +207,6 @@ class OptionsMenu extends ConsumerWidget {
                   ControllerHint(
                     button: 'B',
                     label: strings.text('Back'),
-                    theme: theme,
                     unit: scale,
                   ),
                   if (!details) ...[
@@ -216,7 +214,6 @@ class OptionsMenu extends ConsumerWidget {
                     ControllerHint(
                       button: 'A',
                       label: strings.text('OK'),
-                      theme: theme,
                       unit: scale,
                     ),
                   ],
@@ -235,14 +232,12 @@ class _OptionsItem extends ConsumerWidget {
     required this.row,
     required this.icon,
     required this.label,
-    required this.theme,
     required this.scale,
   });
 
   final OptionsRow row;
   final IconData icon;
   final String label;
-  final LauncherTheme theme;
   final double scale;
 
   @override
@@ -250,6 +245,7 @@ class _OptionsItem extends ConsumerWidget {
     final highlighted = ref.watch(
       optionsMenuProvider.select((state) => state?.selected == row),
     );
+    final theme = context.launcher.theme;
     final tokens = theme.overlay;
     final destructive = row == OptionsRow.close;
 
@@ -260,7 +256,6 @@ class _OptionsItem extends ConsumerWidget {
       ),
       child: FocusFrame(
         active: highlighted,
-        theme: theme,
         unit: scale,
         radius: 4 * scale,
         child: AnimatedContainer(

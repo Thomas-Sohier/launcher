@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/audio/sound_effect.dart';
-import 'package:switch_launcher/src/audio/sound_mixer.dart';
+import 'package:switch_launcher/src/features/audio/application/sound_mixer.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 
 Float32List _constant(int frames, double value) =>
     Float32List(frames)..fillRange(0, frames, value);

@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/features/controllers/application/controllers
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// Route shell for controller management. Provider subscriptions are added in
 /// the data step; this initial shell keeps the page independently previewable.
@@ -13,8 +14,6 @@ class ControllersContainer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(themeProvider);
-    final strings = ref.watch(stringsProvider);
     final detectedDevices = ref.watch(controllersDevicesProvider);
     final input = ref.watch(controllersInputProvider);
     final devices = detectedDevices
@@ -27,30 +26,36 @@ class ControllersContainer extends ConsumerWidget {
         .toList(growable: false);
     final navigation = ref.watch(controllersNavigationProvider);
     final error = ref.watch(controllersErrorProvider);
-    return Scaffold(
-      backgroundColor: theme.background,
-      body: ControllersPage(
-        theme: theme,
-        strings: strings,
-        devices: devices,
-        selectedIndex: navigation.selectedIndex,
-        testingDevicePath: navigation.testingDevicePath,
-        inputStates: input,
-        onSelect: ref.read(controllersNavigationProvider.notifier).select,
-        onTestDevice: ref
-            .read(controllersNavigationProvider.notifier)
-            .startTest,
-        onCloseTest: ref.read(controllersNavigationProvider.notifier).stopTest,
-        learningGuide: navigation.learningGuide,
-        onLearnGuide: () {
-          ref.read(controllersNavigationProvider.notifier).startGuideLearning();
-          ref.read(inputServiceProvider).learnNext();
-        },
-        onCancelLearn: () {
-          ref.read(inputServiceProvider).cancelLearn();
-          ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
-        },
-        errorMessage: error,
+    return LauncherScopeHost(
+      child: Scaffold(
+        backgroundColor: ref.watch(themeProvider).background,
+        body: ControllersPage(
+          devices: devices,
+          selectedIndex: navigation.selectedIndex,
+          testingDevicePath: navigation.testingDevicePath,
+          inputStates: input,
+          onSelect: ref.read(controllersNavigationProvider.notifier).select,
+          onTestDevice: ref
+              .read(controllersNavigationProvider.notifier)
+              .startTest,
+          onCloseTest: ref
+              .read(controllersNavigationProvider.notifier)
+              .stopTest,
+          learningGuide: navigation.learningGuide,
+          onLearnGuide: () {
+            ref
+                .read(controllersNavigationProvider.notifier)
+                .startGuideLearning();
+            ref.read(inputServiceProvider).learnNext();
+          },
+          onCancelLearn: () {
+            ref.read(inputServiceProvider).cancelLearn();
+            ref
+                .read(controllersNavigationProvider.notifier)
+                .stopGuideLearning();
+          },
+          errorMessage: error,
+        ),
       ),
     );
   }

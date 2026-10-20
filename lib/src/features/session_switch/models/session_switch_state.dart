@@ -3,18 +3,20 @@
 // A retained session leaves the home row navigable; A on another application
 // asks first, like the console: only one application runs at a time, and
 // closing the kept one loses its unsaved progress. Pure and synchronous: the
-// shell owns the input, the lifecycle owns closing and launching.
+// prompt lives in the shared modal slot, the shell owns the input, the
+// lifecycle owns closing and launching.
 
 import 'package:flutter/foundation.dart';
 
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// Rows of the prompt, in display order. Cancel comes first and is the
 /// default: a double press of A must not throw a session away.
 enum SessionSwitchChoice { cancel, close }
 
 @immutable
-class SessionSwitchState {
+class SessionSwitchState implements LauncherModal {
   const SessionSwitchState({
     required this.running,
     required this.target,
@@ -28,6 +30,14 @@ class SessionSwitchState {
   final CatalogApplication target;
 
   final SessionSwitchChoice selected;
+
+  /// Moves the highlight, wrapping at both ends like the other modal lists.
+  SessionSwitchState moved(int delta) {
+    const order = SessionSwitchChoice.values;
+    final index =
+        (order.indexOf(selected) + delta + order.length) % order.length;
+    return copyWith(selected: order[index]);
+  }
 
   SessionSwitchState copyWith({SessionSwitchChoice? selected}) =>
       SessionSwitchState(

@@ -7,7 +7,7 @@
 
 import 'dart:async';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';

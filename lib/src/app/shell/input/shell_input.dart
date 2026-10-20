@@ -1,0 +1,57 @@
+// Shared plumbing of the per-surface input handlers.
+//
+// [ShellController] decides which surface owns a key (a modal, the Guide, the
+// current route); the handler of that surface turns it into intents on the
+// feature notifiers. Handlers are plain objects built by the shell with its
+// [Ref]: they hold no state of their own beyond input debouncing.
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/providers/audio_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+/// Moves between the shell's pages. Implemented by the shell, handed to the
+/// surfaces that lead to another page.
+abstract interface class ShellRoutes {
+  void openSettings({bool fromGuide = false});
+  void leaveSettings({bool showOverlay = true});
+  void openControllers();
+  void leaveControllers();
+}
+
+/// Base of a surface handler: the feedback and services every surface uses.
+/// The shell uses a bare instance for its own toasts and sounds.
+class ShellInput {
+  ShellInput(this.ref);
+
+  final Ref ref;
+
+  AppController? get lifecycle => ref.read(appControllerProvider);
+  InputService get input => ref.read(inputServiceProvider);
+  ModalNotifier get modal => ref.read(modalProvider.notifier);
+  AppStrings get strings => ref.read(stringsProvider);
+
+  void sfx(SoundEffect effect) => ref.read(soundEffectsProvider).play(effect);
+
+  /// Cursor feedback: a tick when it moved, a bump against the end.
+  void cursor(bool moved) =>
+      sfx(moved ? SoundEffect.move : SoundEffect.boundary);
+
+  void toast(String message) => ref.read(toastProvider.notifier).show(message);
+
+  /// Shows an English message, translated when the UI is in French.
+  void say(String english) => toast(strings.text(english));
+
+  void run(Future<void>? operation) {
+    if (operation != null) unawaited(operation);
+  }
+}

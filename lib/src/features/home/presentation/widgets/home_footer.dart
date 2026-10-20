@@ -3,26 +3,21 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 
 class HomeFooter extends StatelessWidget {
   const HomeFooter({
     super.key,
-    required this.theme,
     required this.metrics,
-    required this.strings,
     required this.confirmLabel,
     this.sectionName,
     this.canSwitchSection = false,
     this.canGoBack = false,
   });
 
-  final LauncherTheme theme;
   final ResponsiveMetrics metrics;
-  final AppStrings strings;
   final String confirmLabel;
   final String? sectionName;
   final bool canSwitchSection;
@@ -30,6 +25,8 @@ class HomeFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
     final m = metrics;
     final unit = m.scale;
     final gap = m.safeInset * .5;
@@ -62,11 +59,7 @@ class HomeFooter extends StatelessWidget {
                         if (section != null) ...[
                           SizedBox(width: gap),
                           if (canSwitchSection)
-                            ControllerButtonGlyph(
-                              label: 'L',
-                              theme: theme,
-                              unit: unit,
-                            ),
+                            ControllerButtonGlyph(label: 'L', unit: unit),
                           SizedBox(width: gap * .4),
                           Flexible(
                             child: Text(
@@ -82,11 +75,7 @@ class HomeFooter extends StatelessWidget {
                           ),
                           SizedBox(width: gap * .4),
                           if (canSwitchSection)
-                            ControllerButtonGlyph(
-                              label: 'R',
-                              theme: theme,
-                              unit: unit,
-                            ),
+                            ControllerButtonGlyph(label: 'R', unit: unit),
                         ],
                       ],
                     ),
@@ -94,18 +83,12 @@ class HomeFooter extends StatelessWidget {
                   if (canGoBack) ...[
                     ControllerHint(
                       button: 'B',
-                      label: strings.text('Back'),
-                      theme: theme,
+                      label: scope.strings.text('Back'),
                       unit: unit,
                     ),
                     SizedBox(width: gap * 1.2),
                   ],
-                  ControllerHint(
-                    button: 'A',
-                    label: confirmLabel,
-                    theme: theme,
-                    unit: unit,
-                  ),
+                  ControllerHint(button: 'A', label: confirmLabel, unit: unit),
                 ],
               ),
             ),

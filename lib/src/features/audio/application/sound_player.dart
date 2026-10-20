@@ -1,14 +1,12 @@
 import 'dart:async';
 import 'dart:developer';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:launcher_linux_ffi/alsa.dart';
-
-import 'sound_effect.dart';
-import 'sound_mixer.dart';
-import 'sound_synth.dart';
+import 'package:switch_launcher/src/features/audio/application/sound_mixer.dart';
+import 'package:switch_launcher/src/features/audio/application/sound_output_port.dart';
+import 'package:switch_launcher/src/features/audio/application/sound_synth.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 
 // Worker protocol, kept to plain values:
 //   int     index into SoundEffect.values to play
@@ -32,11 +30,16 @@ const Duration _exitTimeout = Duration(milliseconds: 500);
 
 /// Fire-and-forget interface sounds.
 ///
-/// Clips are synthesised and mixed on a worker isolate that owns the ALSA
-/// stream, so [play] costs one port message on the UI isolate. Audio is
-/// best-effort: a missing device, library or platform leaves every call a
-/// silent no-op, never an exception.
+/// Clips are synthesised and mixed on a worker isolate that owns the
+/// [SoundOutputPort] stream, so [play] costs one port message on the UI
+/// isolate. Audio is best-effort: a missing device, library or platform leaves
+/// every call a silent no-op, never an exception. Without an [output], the
+/// instance stays silent.
 class SoundEffects {
+  SoundEffects({SoundOutputPort output = const UnsupportedSoundOutput()})
+    : _output = output;
+
+  final SoundOutputPort _output;
   bool enabled = true;
   double _volume = .7;
 
@@ -55,14 +58,14 @@ class SoundEffects {
   /// Whether the worker is running with an open audio device.
   bool get isAvailable => _worker != null;
 
-  /// Starts the audio worker on Linux, playing on the ALSA PCM [device]; a
-  /// no-op elsewhere. Completes once the device is ready or audio has been
-  /// given up on. Only the first call picks the device.
+  /// Starts the audio worker, playing on the output [device]. Completes once
+  /// the device is ready or audio has been given up on. Only the first call
+  /// picks the device.
   Future<void> start({String device = 'default'}) =>
       _starting ??= _start(device);
 
   Future<void> _start(String device) async {
-    if (_disposed || !Platform.isLinux) return;
+    if (_disposed) return;
 
     final handshake = ReceivePort();
     final errors = ReceivePort();
@@ -71,7 +74,7 @@ class SoundEffects {
     try {
       isolate = await Isolate.spawn(
         _soundWorkerMain,
-        (handshake.sendPort, device, _volume),
+        (handshake.sendPort, _output, device, _volume),
         debugName: 'SoundEffects',
         onError: errors.sendPort,
         onExit: exit.sendPort,
@@ -137,18 +140,23 @@ class SoundEffects {
   }
 }
 
-/// Worker entry point: renders the clips, opens the device, then serves the
+/// Worker entry point: opens the device, renders the clips, then serves the
 /// protocol. Replies with its command port, or an error description.
-Future<void> _soundWorkerMain((SendPort, String, double) config) async {
-  final (reply, device, volume) = config;
+Future<void> _soundWorkerMain(
+  (SendPort, SoundOutputPort, String, double) config,
+) async {
+  final (reply, output, device, volume) = config;
   final commands = ReceivePort();
   final _SoundWorker worker;
   try {
+    // The device goes first: an unavailable output gives up before the
+    // clips are synthesised for nothing.
+    final pcm = _openDevice(output, device);
     final mixer = SoundMixer({
       for (final effect in SoundEffect.values)
         effect: renderSoundEffect(effect),
     }, volume: volume);
-    worker = _SoundWorker(device, mixer, _openDevice(device));
+    worker = _SoundWorker(output, device, mixer, pcm);
   } catch (error) {
     commands.close();
     reply.send('$error');
@@ -171,18 +179,19 @@ Future<void> _soundWorkerMain((SendPort, String, double) config) async {
   await worker.close();
 }
 
-AlsaPlayback _openDevice(String device) => AlsaPlayback.open(
+SoundOutput _openDevice(SoundOutputPort output, String device) => output.open(
   device: device,
   sampleRate: kSoundSampleRate,
   latency: _bufferLatency,
 );
 
 class _SoundWorker {
-  _SoundWorker(this.device, this.mixer, this._pcm);
+  _SoundWorker(this.output, this.device, this.mixer, this._pcm);
 
+  final SoundOutputPort output;
   final String device;
   final SoundMixer mixer;
-  AlsaPlayback? _pcm;
+  SoundOutput? _pcm;
   final Int16List _chunk = Int16List(_chunkFrames);
   final Stopwatch _sinceLastSound = Stopwatch();
   final Stopwatch _sinceFailure = Stopwatch();
@@ -206,7 +215,7 @@ class _SoundWorker {
       return false;
     }
     try {
-      _pcm = _openDevice(device);
+      _pcm = _openDevice(output, device);
       _sinceFailure
         ..stop()
         ..reset();

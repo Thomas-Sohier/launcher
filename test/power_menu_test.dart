@@ -10,38 +10,33 @@ import 'package:switch_launcher/src/features/power/application/power_menu_provid
 import 'package:switch_launcher/src/features/power/application/power_port.dart';
 import 'package:switch_launcher/src/features/power/application/windows_power.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
-  group('PowerMenuNotifier', () {
+  group('PowerMenuState', () {
     test('opens on sleep and wraps in both directions', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final menu = container.read(powerMenuProvider.notifier);
-
-      expect(container.read(powerMenuProvider), isNull);
-      menu.show();
-      expect(container.read(powerMenuProvider), PowerAction.sleep);
-
-      menu.move(-1);
-      expect(container.read(powerMenuProvider), PowerAction.powerOff);
-      menu.move(1);
-      expect(container.read(powerMenuProvider), PowerAction.sleep);
-      menu.move(1);
-      menu.move(1);
-      expect(container.read(powerMenuProvider), PowerAction.powerOff);
-
-      menu.hide();
-      expect(container.read(powerMenuProvider), isNull);
+      const menu = PowerMenuState();
+      expect(menu.selected, PowerAction.sleep);
+      expect(menu.moved(-1).selected, PowerAction.powerOff);
+      expect(menu.moved(-1).moved(1).selected, PowerAction.sleep);
+      expect(menu.moved(1).moved(1).selected, PowerAction.powerOff);
+      expect(menu.moved(3), menu);
     });
 
-    test('moving a closed menu does nothing', () {
+    test('the menu is visible while it holds the modal slot', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
+      final modal = container.read(modalProvider.notifier);
 
-      container.read(powerMenuProvider.notifier).move(1);
+      expect(container.read(powerMenuProvider), isNull);
+      modal.show(const PowerMenuState(PowerAction.restart));
+      expect(container.read(powerMenuProvider), PowerAction.restart);
+      modal.hide();
       expect(container.read(powerMenuProvider), isNull);
     });
   });
@@ -156,17 +151,8 @@ Widget _menu({PowerAction? selected = PowerAction.sleep}) => MaterialApp(
   home: ProviderScope(
     overrides: [
       settingsProvider.overrideWithValue(const Settings(showClock: false)),
-      powerMenuProvider.overrideWith(() => _PowerPreview(selected)),
+      powerMenuProvider.overrideWithValue(selected),
     ],
-    child: const PowerMenu(),
+    child: const LauncherScopeHost(child: PowerMenu()),
   ),
 );
-
-class _PowerPreview extends PowerMenuNotifier {
-  _PowerPreview(this.initial);
-
-  final PowerAction? initial;
-
-  @override
-  PowerAction? build() => initial;
-}

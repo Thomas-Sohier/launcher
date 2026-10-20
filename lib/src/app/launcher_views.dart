@@ -9,13 +9,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 // Keep the view service API available to existing consumers of this file.
 export 'guide_window.dart';
@@ -75,7 +76,9 @@ class GuideWindowContent extends ConsumerWidget {
       data: ref.watch(themeProvider).material,
       child: const Directionality(
         textDirection: TextDirection.ltr,
-        child: SizedBox.expand(child: _NativeOverlaySurface()),
+        child: LauncherScopeHost(
+          child: SizedBox.expand(child: _NativeOverlaySurface()),
+        ),
       ),
     );
   }

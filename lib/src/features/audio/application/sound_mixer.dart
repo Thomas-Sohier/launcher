@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'sound_effect.dart';
-import 'sound_synth.dart';
+import 'package:switch_launcher/src/features/audio/application/sound_synth.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 
 /// Mixes pre-rendered mono clips into signed 16-bit blocks.
 ///

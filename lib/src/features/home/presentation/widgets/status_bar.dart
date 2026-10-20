@@ -9,13 +9,12 @@ import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class StatusBar extends StatelessWidget {
   const StatusBar({
     super.key,
     required this.settings,
-    required this.theme,
     required this.metrics,
     this.online = true,
     this.wired = false,
@@ -23,7 +22,6 @@ class StatusBar extends StatelessWidget {
   });
 
   final Settings settings;
-  final LauncherTheme theme;
   final ResponsiveMetrics metrics;
   final bool online;
   final bool wired;
@@ -35,7 +33,7 @@ class StatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = metrics;
     final s = settings;
-    final t = theme;
+    final t = context.launcher.theme;
 
     // RepaintBoundary isole le raster de la barre d'état
     // des animations du carrousel/grille de jeux situées sous elle.
@@ -45,7 +43,7 @@ class StatusBar extends StatelessWidget {
         child: Row(
           children: [
             // --- Section Gauche: Avatar ---
-            _UserAvatar(userName: s.userName, size: m.avatarSize, theme: t),
+            _UserAvatar(userName: s.userName, size: m.avatarSize),
             SizedBox(width: m.safeInset * .5),
             Expanded(
               child: Align(
@@ -66,7 +64,6 @@ class StatusBar extends StatelessWidget {
                 online: online,
                 wired: wired,
                 size: m.statusFontSize * 1.15,
-                theme: t,
               ),
           ],
         ),
@@ -82,15 +79,10 @@ class StatusBar extends StatelessWidget {
 /// Round profile picture: the user's initial on a colour derived from the
 /// name, like a console user icon.
 class _UserAvatar extends StatelessWidget {
-  const _UserAvatar({
-    required this.userName,
-    required this.size,
-    required this.theme,
-  });
+  const _UserAvatar({required this.userName, required this.size});
 
   final String userName;
   final double size;
-  final LauncherTheme theme;
 
   static const _palette = [
     Color(0xFFE6553F),
@@ -147,16 +139,15 @@ class _NetworkIcon extends StatelessWidget {
     required this.online,
     required this.wired,
     required this.size,
-    required this.theme,
   });
 
   final bool online;
   final bool wired;
   final double size;
-  final LauncherTheme theme;
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
     final IconData icon = online
         ? (wired ? Icons.lan : Icons.wifi)
         : Icons.signal_wifi_off;

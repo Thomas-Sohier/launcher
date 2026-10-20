@@ -14,21 +14,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/router.dart';
-import 'package:switch_launcher/src/audio/sound_player.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/shell_controller.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Audio is best-effort and off the boot path: the worker opens ALSA while
-  // the rest of the backend starts, and stays silent if no device is found.
-  final sounds = SoundEffects();
+  // Audio is best-effort and off the boot path: the worker opens the sound
+  // output while the rest of the backend starts, and stays silent if no
+  // device is found.
+  final sounds = SoundEffects(output: platformSoundOutput());
   unawaited(_startSounds(sounds));
   // Startup errors are rendered by LauncherApp; automatic retries would hide
   // a timeout and keep the old asynchronous work alive indefinitely.
@@ -41,7 +42,7 @@ void main() {
   );
 }
 
-/// Opens the ALSA output named by `sound_device`; a missing or invalid config
+/// Opens the sound output named by `sound_device`; a missing or invalid config
 /// falls back to `default` and is reported by the bootstrap instead.
 Future<void> _startSounds(SoundEffects sounds) async {
   var device = const Settings().soundDevice;

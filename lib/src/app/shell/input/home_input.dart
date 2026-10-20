@@ -1,0 +1,150 @@
+// Keys of the home surface (§5.2): tile row or folder grid, and the dock.
+
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+
+class HomeInput extends ShellInput {
+  HomeInput(super.ref, this._routes);
+
+  final ShellRoutes _routes;
+
+  // Horodatage pour éviter les doubles déclenchements involontaires (debounce bouton A)
+  int _lastConfirmTime = 0;
+  static const int _confirmCooldownMs = 300;
+
+  /// Lets the first A after a page change through the debounce.
+  void resetConfirm() => _lastConfirmTime = 0;
+
+  void handle(NavKey key) {
+    final focus = ref.read(focusProvider.notifier);
+    switch (key) {
+      case NavKey.left:
+        cursor(focus.left());
+      case NavKey.right:
+        cursor(focus.right());
+      case NavKey.up:
+        cursor(focus.up());
+      case NavKey.down:
+        cursor(focus.down());
+      case NavKey.l:
+      case NavKey.minus:
+        sfx(
+          focus.previousSection() ? SoundEffect.section : SoundEffect.boundary,
+        );
+      case NavKey.r:
+      case NavKey.plus:
+        sfx(focus.nextSection() ? SoundEffect.section : SoundEffect.boundary);
+      case NavKey.a:
+        _throttledConfirm();
+      case NavKey.b:
+        if (focus.back()) sfx(SoundEffect.back);
+      case NavKey.x:
+        _openOptions();
+      case NavKey.y:
+        _toggleFavourite();
+    }
+  }
+
+  void _throttledConfirm() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastConfirmTime < _confirmCooldownMs) {
+      return; // Anti-double-clic gamepad
+    }
+    _lastConfirmTime = now;
+    _confirm();
+  }
+
+  void _confirm() {
+    final focus = ref.read(focusProvider);
+    if (focus.region != FocusRegion.tiles) {
+      sfx(SoundEffect.select);
+      _onDockAction(focus.selectedDock);
+      return;
+    }
+    if (focus.selectedNode is CatalogFolder) {
+      sfx(SoundEffect.select);
+      ref.read(focusProvider.notifier).openSelectedFolder();
+      return;
+    }
+    final entry = focus.selectedEntry;
+    if (entry == null) return;
+    final ctrl = lifecycle;
+    if (ctrl == null) {
+      sfx(SoundEffect.boundary);
+      say('Cannot launch: Sway IPC unavailable.');
+      return;
+    }
+    // Only one application runs at a time: the retained one resumes, any
+    // other asks before the retained one is closed.
+    if (ctrl.guideState == GuideSessionState.retained) {
+      final running = ctrl.active?.entry;
+      if (running == null) {
+        sfx(SoundEffect.boundary);
+      } else if (running.id == entry.id) {
+        sfx(SoundEffect.menuClose);
+        run(ctrl.returnToSession());
+      } else {
+        sfx(SoundEffect.menuOpen);
+        modal.show(SessionSwitchState(running: running, target: entry));
+      }
+      return;
+    }
+    sfx(SoundEffect.launch);
+    ctrl.launch(entry);
+  }
+
+  void _onDockAction(DockAction action) {
+    switch (action) {
+      case DockAction.controllers:
+        _routes.openControllers();
+      case DockAction.settings:
+        _routes.openSettings();
+      case DockAction.power:
+        sfx(SoundEffect.menuOpen);
+        modal.show(const PowerMenuState());
+    }
+  }
+
+  /// X on a tile opens the Options menu. Folders have no options yet, so the
+  /// key only bumps against the boundary there.
+  void _openOptions() {
+    final focus = ref.read(focusProvider);
+    final node = focus.selectedNode;
+    if (focus.region != FocusRegion.tiles || node is! CatalogApplication) {
+      sfx(SoundEffect.boundary);
+      return;
+    }
+    // Closing is only meaningful for the application that is actually running,
+    // possibly kept on the home screen as a retained session.
+    final runningId = lifecycle?.snapshot.applicationId ?? '';
+    sfx(SoundEffect.menuOpen);
+    modal.show(
+      OptionsMenuState(
+        node: node,
+        canClose: runningId.isNotEmpty && runningId == node.id,
+      ),
+    );
+  }
+
+  /// Y pins the selected tile into the favourites row, or unpins it. Folders
+  /// and the dock have nothing to pin, so the key bumps there.
+  void _toggleFavourite() {
+    final focus = ref.read(focusProvider);
+    final node = focus.selectedNode;
+    if (focus.region != FocusRegion.tiles || node is! CatalogApplication) {
+      sfx(SoundEffect.boundary);
+      return;
+    }
+    sfx(SoundEffect.select);
+    run(ref.read(settingsActionsProvider).toggleFavorite(node.id));
+  }
+}

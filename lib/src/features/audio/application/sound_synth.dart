@@ -10,7 +10,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'sound_effect.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 
 /// Default output rate: HDMI sinks run natively at 48 kHz.
 const int kSoundSampleRate = 48000;

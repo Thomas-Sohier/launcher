@@ -24,8 +24,9 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   horloge, réseau — pas de batterie).
 - **Sons de navigation** : tic de curseur, butée, validation, retour,
   lancement, ouverture/fermeture du menu Guide et changement de section,
-  synthétisés au démarrage (aucun fichier audio) et joués par ALSA sur un
-  isolate dédié. Désactivables dans *Paramètres › Apparence*.
+  synthétisés au démarrage (aucun fichier audio) et joués sur un isolate dédié
+  par le port `SoundOutputPort` : ALSA sur Linux, muets (raison journalisée)
+  ailleurs. Désactivables dans *Paramètres › Apparence*.
 - **100 % responsive** : aucune dimension en dur. Le même layout tient du petit
   moniteur à la TV 4K (16:9 / 16:10 / ultrawide), avec marge d'overscan TV.
 - **Navigation manette-first** : tout est atteignable sans souris ni clavier.
@@ -129,8 +130,9 @@ flowchart TD
 | **2 — Sway IPC** | Client du protocole i3/sway (socket Unix) : `run_command`, `get_tree`, abonnement aux événements `window` ; recherche de la fenêtre par PID. | `lib/src/sway/sway_ipc.dart` |
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
-| **5 — UI** | Réplica Switch responsive, navigation, overlay pause. | `lib/src/ui/*` |
-| **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, route les entrées, bascule menu/overlay. | `lib/main.dart` |
+| **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
+| **Audio** | Contrat `SoundOutputPort` + implémentation Linux `LinuxSoundOutput` (ALSA via `launcher_linux_ffi`) et repli muet ; synthèse et mixage sur un isolate. Sélection unique dans `platformSoundOutput()`. | `lib/src/features/audio/`, `lib/src/providers/audio_providers.dart` |
+| **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, choisit la surface qui reçoit chaque touche (modale, Guide, route) ; une classe par surface traduit la touche en intentions. | `lib/main.dart`, `lib/src/app/shell/` |
 | **Backend Moonlight** | Contrat `MoonlightPort` (Dart pur) + implémentation Linux `EmbeddedMoonlightBackend` (CLI `moonlight`, helper natif, argv de stream) ; sélection unique dans `moonlightPortProvider`. | `packages/launcher_moonlight/`, `packages/launcher_moonlight_linux/`, `lib/src/providers/moonlight_providers.dart` |
 
 ### La séquence « bouton Guide » (le cœur du projet)
@@ -326,7 +328,7 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 
 - `sound_effects = false` coupe les sons, `sound_volume` (0.0–1.0) règle leur
   niveau (aussi réglable dans Paramètres › Apparence), `sound_device` choisit
-  la sortie ALSA (`default` par défaut, lu au démarrage). Pour écouter les
+  la sortie (un PCM ALSA sur Linux, `default` par défaut, lu au démarrage). Pour écouter les
   sons sans l'interface : `dart run tool/play_sounds.dart [move|boundary|select|back|launch|menuOpen|menuClose|section]`
   (`--wav <dossier>` les exporte en WAV, `--device <pcm>` choisit la sortie
   ALSA).
@@ -371,7 +373,9 @@ confirmation *Fermer le logiciel ?* : Annuler par défaut, fermer puis lancer,
 défilement, fil d’Ariane), **client
 Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
 absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
-responsive**. Les captures headless couvrent les menus local/Moonlight, le menu
+responsive**, **audio** (flux vers un port factice depuis l'isolate, erreurs
+ALSA traduites en `SoundOutputException`, repli muet) et **emplacement des
+modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, le
 dossier ouvert en grille, l’accueil avec session conservée (locale en pause
 et stream Moonlight) et la confirmation de fermeture de session.
@@ -433,16 +437,19 @@ switch_launcher/
 │       ├── sway/sway_ipc.dart          # Couche 2
 │       ├── config/                     # Couche 3
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
-│       ├── app/                        # routeur et mode du shell
-│       ├── features/                   # home, settings, overlay, power, options, session_switch
-│       └── shared/                     # thème, layout, assets, notifications
+│       ├── app/                        # routeur, shell (routage des touches par surface)
+│       ├── features/                   # home, catalog, audio, settings, controllers, overlay,
+│       │                               # power, options, session_switch
+│       ├── providers/                  # injection et sélection des backends par plateforme
+│       └── shared/                     # thème, scope, modales, layout, assets, notifications
 ├── packages/
 │   ├── launcher_input/           # contrats et logique Dart pure
 │   ├── launcher_linux_ffi/       # appels natifs Linux
 │   ├── launcher_input_linux/     # backend evdev et isolate
 │   ├── launcher_input_windows/   # backend XInput Windows
 │   ├── launcher_moonlight/       # contrats Moonlight (MoonlightPort, modèles, TOML)
-│   └── launcher_moonlight_linux/ # backend Moonlight Embedded + helper natif
+│   ├── launcher_moonlight_linux/ # backend Moonlight Embedded + helper natif
+│   └── launcher_moonlight_native/# helper C GPLv3 (libgamestream), hors workspace Pub
 ├── tool/check.dart               # validation du workspace
 ├── pubspec.yaml                  # application et workspace Pub
 ├── pubspec.lock                  # résolution partagée

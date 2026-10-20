@@ -8,36 +8,29 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.settings,
-    required this.theme,
     required this.tilesBuilder,
     required this.dockBuilder,
     required this.footerBuilder,
-    required this.assetsRoot,
-    required this.strings,
     this.online = true,
     this.wired = false,
     this.selectedFolder,
   });
 
   final Settings settings;
-  final LauncherTheme theme;
   final Widget Function(ResponsiveMetrics) tilesBuilder;
   final Widget Function(ResponsiveMetrics) dockBuilder;
   final Widget Function(ResponsiveMetrics) footerBuilder;
-  final String assetsRoot;
-  final AppStrings strings;
   final bool online;
   final bool wired;
   final CatalogFolder? selectedFolder;
@@ -58,7 +51,7 @@ class HomeScreen extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            _background(),
+            _background(context.launcher),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -67,17 +60,12 @@ class HomeScreen extends StatelessWidget {
                   padding: EdgeInsets.symmetric(horizontal: metrics.safeInset),
                   child: StatusBar(
                     settings: settings,
-                    theme: theme,
                     metrics: metrics,
                     online: online,
                     wired: wired,
                     heading: folder == null
                         ? null
-                        : _FolderHeading(
-                            folder: folder,
-                            theme: theme,
-                            metrics: metrics,
-                          ),
+                        : _FolderHeading(folder: folder, metrics: metrics),
                   ),
                 ),
                 // The row spans the full width so tiles bleed off the edge. An
@@ -104,10 +92,11 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _background() {
+  Widget _background(LauncherScope scope) {
+    final theme = scope.theme;
     final bg = settings.background;
     if (bg != null && bg.isNotEmpty) {
-      final path = resolveAssetPath(assetsRoot, bg);
+      final path = resolveAssetPath(scope.assetsRoot, bg);
       final f = File(path);
       return Image.file(
         f,
@@ -120,18 +109,14 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _FolderHeading extends StatelessWidget {
-  const _FolderHeading({
-    required this.folder,
-    required this.theme,
-    required this.metrics,
-  });
+  const _FolderHeading({required this.folder, required this.metrics});
 
   final CatalogFolder folder;
-  final LauncherTheme theme;
   final ResponsiveMetrics metrics;
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

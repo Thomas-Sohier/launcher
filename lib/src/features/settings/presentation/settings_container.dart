@@ -6,6 +6,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// Switch-style System Settings route (`/settings`).
 class SettingsContainer extends ConsumerWidget {
@@ -18,17 +19,16 @@ class SettingsContainer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     buildCounter?.markBuild();
-    final theme = ref.watch(themeProvider);
-    return Scaffold(
-      backgroundColor: theme.background,
-      body: SettingsPage(
-        // Navigation is subscribed to by the sidebar/content/footer hosts,
-        // not here: moving the cursor must not rebuild the page composition.
-        nav: null,
-        view: ref.watch(settingsViewProvider),
-        settings: ref.watch(settingsProvider),
-        theme: theme,
-        strings: ref.watch(stringsProvider),
+    return LauncherScopeHost(
+      child: Scaffold(
+        backgroundColor: ref.watch(themeProvider).background,
+        body: SettingsPage(
+          // Navigation is subscribed to by the sidebar/content/footer hosts,
+          // not here: moving the cursor must not rebuild the page composition.
+          nav: null,
+          view: ref.watch(settingsViewProvider),
+          settings: ref.watch(settingsProvider),
+        ),
       ),
     );
   }

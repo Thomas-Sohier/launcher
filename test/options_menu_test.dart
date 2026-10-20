@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 CatalogApplicationAdapter _app({String id = 'one', String title = 'One'}) =>
@@ -29,61 +31,38 @@ void main() {
   test('the menu opens on Informations and hides Close while idle', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final menu = container.read(optionsMenuProvider.notifier);
+    final modal = container.read(modalProvider.notifier);
 
     expect(container.read(optionsMenuProvider), isNull);
-    menu.show(_app());
+    modal.show(_state());
     final state = container.read(optionsMenuProvider);
     expect(state?.selected, OptionsRow.details);
     expect(state?.rows, [OptionsRow.details, OptionsRow.remove]);
 
-    menu.hide();
+    modal.hide();
     expect(container.read(optionsMenuProvider), isNull);
   });
 
   test('the highlight wraps around the visible rows', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final menu = container.read(optionsMenuProvider.notifier);
-    menu.show(_app());
-
-    menu.move(-1);
-    expect(container.read(optionsMenuProvider)?.selected, OptionsRow.remove);
-    menu.move(1);
-    expect(container.read(optionsMenuProvider)?.selected, OptionsRow.details);
+    final menu = _state();
+    expect(menu.moved(-1).selected, OptionsRow.remove);
+    expect(menu.moved(-1).moved(1).selected, OptionsRow.details);
   });
 
   test('Close software is only offered for the running application', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final menu = container.read(optionsMenuProvider.notifier);
-    menu.show(_app(), canClose: true);
-
-    expect(container.read(optionsMenuProvider)?.rows, [
+    final menu = _state(canClose: true);
+    expect(menu.rows, [
       OptionsRow.details,
       OptionsRow.remove,
       OptionsRow.close,
     ]);
-    menu.move(-1);
-    expect(container.read(optionsMenuProvider)?.selected, OptionsRow.close);
+    expect(menu.moved(-1).selected, OptionsRow.close);
   });
 
-  test('the details panel replaces the list and B brings it back', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final menu = container.read(optionsMenuProvider.notifier);
-    menu.show(_app());
-
-    expect(menu.back(), isFalse); // nothing to leave yet
-    menu.showDetails();
-    expect(container.read(optionsMenuProvider)?.detailsVisible, isTrue);
-    // The panel has no selection to move.
-    menu.move(1);
-    expect(container.read(optionsMenuProvider)?.selected, OptionsRow.details);
-
-    expect(menu.back(), isTrue);
-    expect(container.read(optionsMenuProvider)?.detailsVisible, isFalse);
-    expect(menu.back(), isFalse);
+  test('the details panel has no selection to move', () {
+    final details = _state().copyWith(detailsVisible: true);
+    expect(details.moved(1), same(details));
+    expect(details.copyWith(detailsVisible: false).detailsVisible, isFalse);
   });
 
   testWidgets('the menu lists its rows with button hints', (tester) async {
@@ -126,23 +105,12 @@ Widget _menu({
   home: ProviderScope(
     overrides: [
       settingsProvider.overrideWithValue(const Settings(showClock: false)),
-      optionsMenuProvider.overrideWith(
-        () => _OptionsPreview(
-          closed
-              ? null
-              : _state(canClose: canClose).copyWith(detailsVisible: details),
-        ),
+      optionsMenuProvider.overrideWithValue(
+        closed
+            ? null
+            : _state(canClose: canClose).copyWith(detailsVisible: details),
       ),
     ],
-    child: const OptionsMenu(),
+    child: const LauncherScopeHost(child: OptionsMenu()),
   ),
 );
-
-class _OptionsPreview extends OptionsMenuNotifier {
-  _OptionsPreview(this.initial);
-
-  final OptionsMenuState? initial;
-
-  @override
-  OptionsMenuState? build() => initial;
-}

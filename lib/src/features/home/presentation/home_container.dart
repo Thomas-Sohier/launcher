@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/power/presentation/power_menu.dart'
 import 'package:switch_launcher/src/features/session_switch/presentation/session_switch_dialog.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// Home route; navigation subscriptions stay in the changing subtree.
 class HomeContainer extends ConsumerWidget {
@@ -30,21 +31,23 @@ class HomeContainer extends ConsumerWidget {
     final overlayVisible = ref.watch(
       overlayProvider.select((choice) => choice != null),
     );
-    return Scaffold(
-      backgroundColor: ref.watch(themeProvider).background,
-      body: Stack(
-        children: [
-          const _HomeContent(),
-          const Positioned.fill(child: PauseOverlay()),
-          // Modals over the home surface: the dock's Power menu, the tile
-          // Options and the close-session prompt. The pause surface draws the
-          // Power menu itself while it is up.
-          if (!overlayVisible) ...[
-            const Positioned.fill(child: PowerMenu()),
-            const Positioned.fill(child: OptionsMenu()),
-            const Positioned.fill(child: SessionSwitchDialog()),
+    return LauncherScopeHost(
+      child: Scaffold(
+        backgroundColor: ref.watch(themeProvider).background,
+        body: Stack(
+          children: [
+            const _HomeContent(),
+            const Positioned.fill(child: PauseOverlay()),
+            // Modals over the home surface: the dock's Power menu, the tile
+            // Options and the close-session prompt. The pause surface draws
+            // the Power menu itself while it is up.
+            if (!overlayVisible) ...[
+              const Positioned.fill(child: PowerMenu()),
+              const Positioned.fill(child: OptionsMenu()),
+              const Positioned.fill(child: SessionSwitchDialog()),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -54,18 +57,12 @@ class _HomeContent extends ConsumerWidget {
   const _HomeContent();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(themeProvider);
     final dock = ref.watch(focusProvider.select((s) => s.dock));
-    final strings = ref.watch(stringsProvider);
     return HomeScreen(
       settings: ref.watch(homeSettingsProvider),
-      theme: theme,
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
-      assetsRoot: ref.watch(assetsRootProvider),
-      strings: strings,
       tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
-      dockBuilder: (metrics) =>
-          Dock(actions: dock, theme: theme, metrics: metrics, strings: strings),
+      dockBuilder: (metrics) => Dock(actions: dock, metrics: metrics),
       footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
     );
   }
@@ -77,7 +74,7 @@ class _HomeFooterHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final strings = ref.watch(stringsProvider);
+    final strings = context.launcher.strings;
     // On the retained session's tile, A resumes instead of launching.
     final confirm = ref.watch(
       focusProvider.select(
@@ -93,9 +90,7 @@ class _HomeFooterHost extends ConsumerWidget {
       ),
     );
     return HomeFooter(
-      theme: ref.watch(themeProvider),
       metrics: metrics,
-      strings: strings,
       confirmLabel: strings.text(confirm),
       sectionName: ref.watch(focusProvider.select((s) => _sectionLabel(s))),
       canSwitchSection: ref.watch(
@@ -126,9 +121,6 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       selectedIndex: ref.watch(selectedTileIndexProvider),
       focused: ref.watch(isTilesFocusedProvider),
       favorites: ref.watch(favoriteEntryIdsProvider),
-      theme: ref.watch(themeProvider),
-      assetsRoot: ref.watch(assetsRootProvider),
-      strings: ref.watch(stringsProvider),
     );
     _publishTilesPerRow();
     if (!folderOpen) {
@@ -137,9 +129,6 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
         selectedIndex: selection.selectedIndex,
         focused: selection.focused,
         metrics: widget.metrics,
-        theme: selection.theme,
-        assetsRoot: selection.assetsRoot,
-        strings: selection.strings,
         favorites: selection.favorites,
         sessionId: sessionId,
       );
@@ -149,9 +138,6 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       selectedIndex: selection.selectedIndex,
       focused: selection.focused,
       metrics: widget.metrics,
-      theme: selection.theme,
-      assetsRoot: selection.assetsRoot,
-      strings: selection.strings,
       favorites: selection.favorites,
       sessionId: sessionId,
     );

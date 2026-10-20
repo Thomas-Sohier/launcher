@@ -10,31 +10,25 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 class SelectedTitle extends StatelessWidget {
-  const SelectedTitle({
-    super.key,
-    required this.node,
-    required this.theme,
-    required this.strings,
-    required this.metrics,
-  });
+  const SelectedTitle({super.key, required this.node, required this.metrics});
 
   final CatalogNode node;
-  final LauncherTheme theme;
-  final AppStrings strings;
   final ResponsiveMetrics metrics;
 
   @override
   Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
     final node = this.node;
     final detail = node is CatalogFolder
-        ? strings.applicationCount(node.children.length)
+        ? scope.strings.applicationCount(node.children.length)
         : node.subtitle;
     return Align(
       alignment: const Alignment(0, .1),
@@ -74,11 +68,8 @@ class CatalogTile extends StatelessWidget {
     required this.width,
     required this.height,
     required this.radius,
-    required this.theme,
     required this.badgeFontSize,
-    required this.assetsRoot,
     required this.favorite,
-    required this.strings,
     this.session = false,
   });
 
@@ -86,11 +77,8 @@ class CatalogTile extends StatelessWidget {
   final double width;
   final double height;
   final double radius;
-  final LauncherTheme theme;
   final double badgeFontSize;
-  final String assetsRoot;
   final bool favorite;
-  final AppStrings strings;
 
   /// The application kept alive at the launcher (Guide › Home): its tile
   /// leads the row and says whether it is paused or still streaming.
@@ -98,7 +86,9 @@ class CatalogTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconPath = _resolvePath();
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final iconPath = _resolvePath(scope.assetsRoot);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final entry = this.entry;
 
@@ -110,7 +100,7 @@ class CatalogTile extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (entry is CatalogFolder)
-              _folderPreview(entry, dpr)
+              _folderPreview(entry, dpr, theme, scope.assetsRoot)
             else if (iconPath != null)
               Image.file(
                 File(iconPath),
@@ -139,7 +129,7 @@ class CatalogTile extends StatelessWidget {
               Positioned(
                 right: height * .045,
                 top: height * .045,
-                child: FavoriteStar(theme: theme, size: height * .11),
+                child: FavoriteStar(size: height * .11),
               ),
             if (session && entry is CatalogApplication)
               Positioned(
@@ -147,8 +137,6 @@ class CatalogTile extends StatelessWidget {
                 top: height * .045,
                 child: SessionIndicator(
                   remote: entry.launchSpec.profile == AppProfile.realtime,
-                  theme: theme,
-                  strings: strings,
                   fontSize: badgeFontSize,
                 ),
               ),
@@ -158,7 +146,12 @@ class CatalogTile extends StatelessWidget {
     );
   }
 
-  Widget _folderPreview(CatalogFolder folder, double dpr) {
+  Widget _folderPreview(
+    CatalogFolder folder,
+    double dpr,
+    LauncherTheme theme,
+    String assetsRoot,
+  ) {
     final badge = folder.badge;
     // Max three artworks: the last cell is reserved for the application count.
     final artworks = folder.children
@@ -251,7 +244,7 @@ class CatalogTile extends StatelessWidget {
     );
   }
 
-  String? _resolvePath() {
+  String? _resolvePath(String assetsRoot) {
     final artwork = entry.artwork;
     if (artwork == null) return null;
     if (artwork.scheme == 'file') return artwork.toFilePath();
@@ -356,18 +349,16 @@ class SessionIndicator extends StatelessWidget {
   const SessionIndicator({
     super.key,
     required this.remote,
-    required this.theme,
-    required this.strings,
     required this.fontSize,
   });
 
   final bool remote;
-  final LauncherTheme theme;
-  final AppStrings strings;
   final double fontSize;
 
   @override
   Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
     return DecoratedBox(
       key: const ValueKey('retained-session-indicator'),
       decoration: BoxDecoration(
@@ -390,7 +381,7 @@ class SessionIndicator extends StatelessWidget {
             ),
             SizedBox(width: fontSize * .35),
             Text(
-              strings.text(remote ? 'Active stream' : 'Paused'),
+              scope.strings.text(remote ? 'Active stream' : 'Paused'),
               style: TextStyle(
                 color: Colors.white,
                 fontSize: fontSize,
@@ -406,13 +397,13 @@ class SessionIndicator extends StatelessWidget {
 }
 
 class FavoriteStar extends StatelessWidget {
-  const FavoriteStar({super.key, required this.theme, required this.size});
+  const FavoriteStar({super.key, required this.size});
 
-  final LauncherTheme theme;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: .62),

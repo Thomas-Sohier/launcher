@@ -7,12 +7,13 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 ## Fonctionnalités manquantes
 
 - [x] **Pastille « Power » du dock** : menu modal *Veille / Redémarrer /
-  Éteindre* (`features/power/`), routé par `ShellController._onPowerNav`, B
-  annule ; les actions passent par `SystemPower` (`systemctl suspend|reboot|
+  Éteindre* (`features/power/`), routé par `PowerMenuInput`
+  (`app/shell/input/modal_input.dart`), B annule ; les actions passent par
+  `PowerPort` (`systemctl suspend|reboot|
   poweroff`, refus remonté en toast). Reste à valider sur la cible : la veille
   réveille-t-elle bien la session Sway sans perdre le catalogue ?
 - [x] **X sur l'accueil** : menu modal *Options* (`features/options/`) sur la
-  tuile sélectionnée, routé par `ShellController._onOptionsNav` et monté dans
+  tuile sélectionnée, routé par `OptionsMenuInput` et monté dans
   l'accueil. `Informations` (source, type, profil, commande, identifiant) est un
   panneau en lecture seule dans le même panneau, `B` revient à la liste.
   `Retirer de la liste` écrit l'id du nœud dans `hidden_entries`
@@ -46,7 +47,9 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   Guide ouvre le menu Power au-dessus de l’overlay (`OverlayChoice.power`),
   y compris pendant une session conservée ; **B** referme
   le menu et rend la main au menu Guide. Règle de modalité unifiée : le dernier
-  ouvert gagne, ouvrir le Guide referme le menu Power.
+  ouvert gagne, ouvrir le Guide referme le menu Power. Depuis, Power, Options
+  et « Fermer le logiciel ? » partagent un emplacement unique
+  (`shared/modal/modal_provider.dart`) : la règle tient par construction.
 - [ ] **Backend Moonlight hors Linux** : `MoonlightPort` est en place, mais
   seule l'implémentation Linux existe (`launcher_moonlight_linux`) ; les autres
   plateformes tombent sur `UnsupportedMoonlightBackend` (catalogue Moonlight
@@ -100,7 +103,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 - [ ] **Écoute sur la cible** : sons vérifiés techniquement seulement
   (fréquences, durées), jamais écoutés. Ajuster dans
-  `lib/src/audio/sound_synth.dart` ; audition via
+  `lib/src/features/audio/application/sound_synth.dart` ; audition via
   `dart run tool/play_sounds.dart`.
 - [x] **Volume dans les Paramètres** : ligne « Volume » (20 % → 100 %) dans
   Apparence.
@@ -109,7 +112,13 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **HDMI** : la coupure du premier son n'est qu'atténuée (2,5 s de
   silence entretenu après chaque son). Le premier son après un long repos peut
   être tronqué sur certaines TV ; à mesurer sur la cible.
-- Windows : aucun son, choix volontaire.
+- Windows : aucun son, choix volontaire. Le port `SoundOutputPort` est en
+  place : un backend Windows serait un `windows_sound_output.dart` plus une
+  branche dans `platformSoundOutput()`.
+- [ ] **Sortie audio après passage au port** : le chemin ALSA est inchangé,
+  mais le worker ouvre désormais la sortie *avant* de synthétiser les sons.
+  Vérifier sur la cible que les sons démarrent toujours au boot, et qu'une
+  sortie HDMI débranchée puis rebranchée est bien rouverte.
 
 ## À valider sur la cible (*roadmap*)
 
@@ -134,7 +143,27 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   *Manettes* ouverte depuis le dock pendant une session (grab d'isolation
   tenu).
 
+## Architecture
+
+- [x] **Revue d'architecture (oct. 2026)** : audio derrière `SoundOutputPort`
+  (plus de `Platform.is…` ni d'import ALSA hors du provider et de
+  l'implémentation Linux) ; `ShellController` découpé en une classe par
+  surface (`app/shell/input/`) ; modales dans un emplacement unique ;
+  `audio/` et `catalog/` rangés sous `features/` ; thème, traductions et
+  dossier d'assets lus par `LauncherScope` au lieu d'être passés de
+  constructeur en constructeur. Écartés après examen : fusionner
+  `launcher_linux_ffi` dans `launcher_input_linux` (le FFI sert aussi le
+  cycle de vie et l'audio), supprimer les `*_container.dart` (ils portent les
+  `select` fins et laissent les écrans purs testables), remplacer le routage
+  des touches par le focus Flutter (la manette passe par evdev, et le Guide
+  vit dans une seconde `FlutterView`).
+
 ## Documentation périmée
+
+- [x] `README.md` (table des couches) pointait l'UI vers `lib/src/ui/*`, qui
+  n'existe plus : remplacé par `lib/src/features/*` et `lib/src/shared/`.
+- [x] `docs/monorepo.md` ne mentionnait pas `packages/launcher_moonlight_native`
+  (helper C hors workspace).
 
 - [x] `AGENTS.md` indique « pas de remote », alors qu'`origin`
   (github.com:Thomas-Sohier/launcher) existe.

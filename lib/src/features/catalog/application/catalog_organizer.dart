@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
 /// Pure presentation service which turns source applications into a tree.
 class CatalogOrganizer {

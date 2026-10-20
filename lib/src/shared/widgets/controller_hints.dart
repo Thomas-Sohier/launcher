@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// A controller glyph used by the footer and modal hints: a filled disc with
 /// the button letter cut out, or a rounded pill for shoulder buttons.
@@ -8,18 +8,17 @@ class ControllerButtonGlyph extends StatelessWidget {
   const ControllerButtonGlyph({
     super.key,
     required this.label,
-    required this.theme,
     required this.unit,
   });
 
   final String label;
-  final LauncherTheme theme;
   final double unit;
 
   static const _shoulders = {'L', 'R', 'ZL', 'ZR'};
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
     final size = theme.settings.hintButtonSize * unit;
     final shoulder = _shoulders.contains(label);
     return Container(
@@ -52,31 +51,32 @@ class ControllerHint extends StatelessWidget {
     super.key,
     required this.button,
     required this.label,
-    required this.theme,
     required this.unit,
   });
 
   final String button;
   final String label;
-  final LauncherTheme theme;
   final double unit;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      ControllerButtonGlyph(label: button, theme: theme, unit: unit),
-      SizedBox(width: theme.settings.hintGap * unit),
-      Text(
-        label,
-        style: theme.scaledTextStyle(
-          theme.material.textTheme.bodyLarge,
-          unit,
-          theme.onSurface,
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ControllerButtonGlyph(label: button, unit: unit),
+        SizedBox(width: theme.settings.hintGap * unit),
+        Text(
+          label,
+          style: theme.scaledTextStyle(
+            theme.material.textTheme.bodyLarge,
+            unit,
+            theme.onSurface,
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// Shared footer shell. Settings and Controllers use the same dimensions,
@@ -84,28 +84,29 @@ class ControllerHint extends StatelessWidget {
 class ControllerHintBar extends StatelessWidget {
   const ControllerHintBar({
     super.key,
-    required this.theme,
     required this.unit,
     required this.children,
   });
 
-  final LauncherTheme theme;
   final double unit;
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: theme.settings.footerHeight * unit,
-    margin: EdgeInsets.symmetric(
-      horizontal: theme.settings.footerHorizontalPadding * unit * .5,
-    ),
-    padding: EdgeInsets.symmetric(
-      horizontal: theme.settings.footerHorizontalPadding * unit * .5,
-    ),
-    decoration: BoxDecoration(
-      color: theme.settings.footer,
-      border: Border(top: BorderSide(color: theme.settings.divider)),
-    ),
-    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: children),
-  );
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    return Container(
+      height: theme.settings.footerHeight * unit,
+      margin: EdgeInsets.symmetric(
+        horizontal: theme.settings.footerHorizontalPadding * unit * .5,
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: theme.settings.footerHorizontalPadding * unit * .5,
+      ),
+      decoration: BoxDecoration(
+        color: theme.settings.footer,
+        border: Border(top: BorderSide(color: theme.settings.divider)),
+      ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.end, children: children),
+    );
+  }
 }

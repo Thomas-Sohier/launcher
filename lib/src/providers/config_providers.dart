@@ -19,7 +19,7 @@ import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 // Public compatibility export; catalog aggregation is implemented in the
 // catalog layer, not in this configuration service.
-export 'package:switch_launcher/src/catalog/catalog_provider.dart'
+export 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart'
     show sectionsProvider, catalogSectionsProvider, moonlightCatalogProvider;
 
 /// Configuration par défaut injectée à la première exécution si aucun fichier n'existe.

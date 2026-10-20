@@ -5,17 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/shell_controller.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:toml/toml.dart';
 
@@ -283,15 +284,17 @@ favorite_entries = ["local:two", "moonlight:host:3"]
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: TileRow(
-            entries: entries,
-            selectedIndex: 1,
-            metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
+          body: LauncherScope(
             theme: LauncherTheme(accent: Colors.cyan),
-            focused: true,
-            assetsRoot: '/unused',
             strings: const AppStrings('en'),
-            favorites: const {'one'},
+            assetsRoot: '/unused',
+            child: TileRow(
+              entries: entries,
+              selectedIndex: 1,
+              metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
+              focused: true,
+              favorites: const {'one'},
+            ),
           ),
         ),
       ),

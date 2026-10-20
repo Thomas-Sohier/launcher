@@ -11,11 +11,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 class TileRow extends StatefulWidget {
@@ -24,10 +23,7 @@ class TileRow extends StatefulWidget {
     required this.entries,
     required this.selectedIndex,
     required this.metrics,
-    required this.theme,
     required this.focused,
-    required this.assetsRoot,
-    required this.strings,
     this.favorites = const {},
     this.sessionId,
   });
@@ -35,10 +31,7 @@ class TileRow extends StatefulWidget {
   final List<CatalogNode> entries;
   final int selectedIndex;
   final ResponsiveMetrics metrics;
-  final LauncherTheme theme;
   final bool focused;
-  final String assetsRoot;
-  final AppStrings strings;
 
   /// Ids pinned into the favourites row: those tiles wear a star.
   final Set<String> favorites;
@@ -73,12 +66,13 @@ class _TileRowState extends State<TileRow> {
   @override
   Widget build(BuildContext context) {
     final m = widget.metrics;
-    final theme = widget.theme;
+    final scope = context.launcher;
+    final theme = scope.theme;
     final entries = widget.entries;
     if (entries.isEmpty) {
       return Center(
         child: Text(
-          widget.strings.text('No apps configured'),
+          scope.strings.text('No apps configured'),
           style: TextStyle(color: theme.muted, fontSize: m.titleFontSize),
         ),
       );
@@ -126,12 +120,7 @@ class _TileRowState extends State<TileRow> {
                   child: AnimatedOpacity(
                     opacity: widget.focused ? 1 : 0,
                     duration: theme.dock.animation,
-                    child: SelectedTitle(
-                      node: entries[selected],
-                      theme: theme,
-                      strings: widget.strings,
-                      metrics: m,
-                    ),
+                    child: SelectedTitle(node: entries[selected], metrics: m),
                   ),
                 ),
               ],
@@ -153,7 +142,6 @@ class _TileRowState extends State<TileRow> {
       height: m.tileHeight,
       child: FocusFrame(
         active: selected && widget.focused,
-        theme: widget.theme,
         unit: m.scale,
         radius: m.tileRadius,
         child: CatalogTile(
@@ -161,11 +149,8 @@ class _TileRowState extends State<TileRow> {
           width: m.tileSize,
           height: m.tileHeight,
           radius: m.tileRadius,
-          theme: widget.theme,
           badgeFontSize: m.badgeFontSize,
-          assetsRoot: widget.assetsRoot,
           favorite: widget.favorites.contains(entry.id),
-          strings: widget.strings,
           session: entry.id == widget.sessionId,
         ),
       ),

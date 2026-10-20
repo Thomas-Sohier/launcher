@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
@@ -29,8 +29,6 @@ class ControllersPage extends StatelessWidget {
   const ControllersPage({
     super.key,
     required this.devices,
-    required this.theme,
-    this.strings = const AppStrings('en'),
     this.onBack,
     this.onSelect,
     this.onTestDevice,
@@ -45,8 +43,6 @@ class ControllersPage extends StatelessWidget {
   });
 
   final List<InputDeviceInfo> devices;
-  final LauncherTheme theme;
-  final AppStrings strings;
   final VoidCallback? onBack;
   final ValueChanged<int>? onSelect;
   final ValueChanged<int>? onTestDevice;
@@ -69,7 +65,7 @@ class ControllersPage extends StatelessWidget {
           child: SafeArea(
             child: Column(
               children: [
-                _Header(theme: theme, strings: strings, scale: scale),
+                _Header(scale: scale),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: EdgeInsets.fromLTRB(
@@ -83,22 +79,14 @@ class ControllersPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _Intro(theme: theme, strings: strings, scale: scale),
+                          _Intro(scale: scale),
                           if (errorMessage != null) ...[
                             SizedBox(height: 22 * scale),
-                            _ErrorBanner(
-                              message: errorMessage!,
-                              theme: theme,
-                              scale: scale,
-                            ),
+                            _ErrorBanner(message: errorMessage!, scale: scale),
                           ],
                           SizedBox(height: 28 * scale),
                           if (devices.isEmpty)
-                            _EmptyState(
-                              theme: theme,
-                              strings: strings,
-                              scale: scale,
-                            )
+                            _EmptyState(scale: scale)
                           else
                             ...devices.indexed.expand((entry) {
                               final device = entry.$2;
@@ -108,8 +96,6 @@ class ControllersPage extends StatelessWidget {
                                   padding: EdgeInsets.only(bottom: 12 * scale),
                                   child: _DeviceCard(
                                     device: device,
-                                    theme: theme,
-                                    strings: strings,
                                     scale: scale,
                                     selected: selected,
                                     onTap:
@@ -129,8 +115,6 @@ class ControllersPage extends StatelessWidget {
                                     snapshot:
                                         inputStates[device.eventPath] ??
                                         const ControllerInputSnapshot(),
-                                    theme: theme,
-                                    strings: strings,
                                     scale: scale,
                                     onClose: onCloseTest,
                                     learningGuide: learningGuide,
@@ -147,8 +131,6 @@ class ControllersPage extends StatelessWidget {
                   ),
                 ),
                 _Footer(
-                  theme: theme,
-                  strings: strings,
                   scale: scale,
                   testing: testingDevicePath != null,
                   learning: learningGuide,
@@ -163,17 +145,14 @@ class ControllersPage extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.theme,
-    required this.strings,
-    required this.scale,
-  });
-  final LauncherTheme theme;
-  final AppStrings strings;
+  const _Header({required this.scale});
   final double scale;
 
   @override
   Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     return Container(
       height: theme.settings.headerHeight * scale,
       margin: EdgeInsets.symmetric(
@@ -210,17 +189,14 @@ class _Header extends StatelessWidget {
 }
 
 class _Intro extends StatelessWidget {
-  const _Intro({
-    required this.theme,
-    required this.strings,
-    required this.scale,
-  });
-  final LauncherTheme theme;
-  final AppStrings strings;
+  const _Intro({required this.scale});
   final double scale;
 
   @override
   Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     return Row(
       children: [
         Icon(Icons.usb, color: theme.accent, size: 38 * scale),
@@ -260,24 +236,22 @@ class _Intro extends StatelessWidget {
 class _DeviceCard extends StatelessWidget {
   const _DeviceCard({
     required this.device,
-    required this.theme,
-    required this.strings,
     required this.scale,
     this.onTap,
     this.selected = false,
   });
   final InputDeviceInfo device;
-  final LauncherTheme theme;
-  final AppStrings strings;
   final double scale;
   final VoidCallback? onTap;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     return FocusFrame(
       active: selected,
-      theme: theme,
       unit: scale,
       radius: 4,
       child: Material(
@@ -357,12 +331,7 @@ class _DeviceCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                _Status(
-                  device: device,
-                  theme: theme,
-                  strings: strings,
-                  scale: scale,
-                ),
+                _Status(device: device, scale: scale),
                 SizedBox(width: 16 * scale),
                 Icon(
                   Icons.chevron_right,
@@ -379,19 +348,15 @@ class _DeviceCard extends StatelessWidget {
 }
 
 class _Status extends StatelessWidget {
-  const _Status({
-    required this.device,
-    required this.theme,
-    required this.strings,
-    required this.scale,
-  });
+  const _Status({required this.device, required this.scale});
   final InputDeviceInfo device;
-  final LauncherTheme theme;
-  final AppStrings strings;
   final double scale;
 
   @override
   Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     final connected = device.status == InputDeviceStatus.connected;
     final color = connected ? const Color(0xFF35D598) : const Color(0xFFFF8A96);
     final label = switch (device.status) {
@@ -436,8 +401,6 @@ class _TestPanel extends StatelessWidget {
   const _TestPanel({
     required this.device,
     required this.snapshot,
-    required this.theme,
-    required this.strings,
     required this.scale,
     this.onClose,
     this.learningGuide = false,
@@ -447,8 +410,6 @@ class _TestPanel extends StatelessWidget {
 
   final InputDeviceInfo device;
   final ControllerInputSnapshot snapshot;
-  final LauncherTheme theme;
-  final AppStrings strings;
   final double scale;
   final VoidCallback? onClose;
   final bool learningGuide;
@@ -457,6 +418,9 @@ class _TestPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
     final buttons = <int, String>{
       GamepadCode.btnSouth: 'A',
       GamepadCode.btnEast: 'B',
@@ -544,7 +508,6 @@ class _TestPanel extends StatelessWidget {
                   (button) => _ButtonIndicator(
                     label: button.value,
                     pressed: snapshot.buttons.contains(button.key),
-                    theme: theme,
                     scale: scale,
                   ),
                 )
@@ -573,7 +536,6 @@ class _TestPanel extends StatelessWidget {
                 x: snapshot.axes[0] ?? 0,
                 y: snapshot.axes[1] ?? 0,
                 invertY: device.eventPath.startsWith('xinput://'),
-                theme: theme,
                 scale: scale,
               ),
               SizedBox(width: 28 * scale),
@@ -582,7 +544,6 @@ class _TestPanel extends StatelessWidget {
                 x: snapshot.axes[3] ?? 0,
                 y: snapshot.axes[4] ?? 0,
                 invertY: device.eventPath.startsWith('xinput://'),
-                theme: theme,
                 scale: scale,
               ),
               const Spacer(),
@@ -626,36 +587,37 @@ class _ButtonIndicator extends StatelessWidget {
   const _ButtonIndicator({
     required this.label,
     required this.pressed,
-    required this.theme,
     required this.scale,
   });
   final String label;
   final bool pressed;
-  final LauncherTheme theme;
   final double scale;
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    duration: const Duration(milliseconds: 100),
-    width: 40 * scale,
-    height: 34 * scale,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: pressed ? theme.accent : const Color(0xFF353535),
-      border: Border.all(color: pressed ? theme.accent : theme.muted),
-      borderRadius: BorderRadius.circular(4),
-    ),
-    child: Text(
-      label,
-      style: _sharedText(
-        theme,
-        theme.material.textTheme.bodyMedium,
-        scale,
-        pressed ? const Color(0xFF1E1E1E) : theme.onSurface,
-        weight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 100),
+      width: 40 * scale,
+      height: 34 * scale,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: pressed ? theme.accent : const Color(0xFF353535),
+        border: Border.all(color: pressed ? theme.accent : theme.muted),
+        borderRadius: BorderRadius.circular(4),
       ),
-    ),
-  );
+      child: Text(
+        label,
+        style: _sharedText(
+          theme,
+          theme.material.textTheme.bodyMedium,
+          scale,
+          pressed ? const Color(0xFF1E1E1E) : theme.onSurface,
+          weight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
 }
 
 class _StickIndicator extends StatelessWidget {
@@ -664,7 +626,6 @@ class _StickIndicator extends StatelessWidget {
     required this.x,
     required this.y,
     this.invertY = false,
-    required this.theme,
     required this.scale,
   });
   final String label;
@@ -674,11 +635,11 @@ class _StickIndicator extends StatelessWidget {
   /// XInput reports positive Y upwards, while Flutter Alignment places
   /// positive Y downwards. Linux evdev values are kept unchanged.
   final bool invertY;
-  final LauncherTheme theme;
   final double scale;
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
     final dx = (x / 32767).clamp(-1.0, 1.0);
     final dy = ((invertY ? -y : y) / 32767).clamp(-1.0, 1.0);
     return Column(
@@ -737,130 +698,133 @@ class _StickIndicator extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.theme,
-    required this.strings,
-    required this.scale,
-  });
-  final LauncherTheme theme;
-  final AppStrings strings;
+  const _EmptyState({required this.scale});
   final double scale;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(vertical: 64 * scale, horizontal: 24 * scale),
-    decoration: BoxDecoration(
-      color: const Color(0xFF353535),
-      border: Border.all(color: const Color(0xFF474747)),
-      borderRadius: BorderRadius.circular(4),
-    ),
-    child: Column(
-      children: [
-        Icon(Icons.gamepad_outlined, color: theme.muted, size: 64 * scale),
-        SizedBox(height: 18 * scale),
-        Text(
-          strings.text('No controllers detected'),
-          style: _sharedText(
-            theme,
-            theme.material.textTheme.titleLarge,
-            scale,
-            theme.onSurface,
-            weight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        vertical: 64 * scale,
+        horizontal: 24 * scale,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFF353535),
+        border: Border.all(color: const Color(0xFF474747)),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.gamepad_outlined, color: theme.muted, size: 64 * scale),
+          SizedBox(height: 18 * scale),
+          Text(
+            strings.text('No controllers detected'),
+            style: _sharedText(
+              theme,
+              theme.material.textTheme.titleLarge,
+              scale,
+              theme.onSurface,
+              weight: FontWeight.w600,
+            ),
           ),
-        ),
-        SizedBox(height: 8 * scale),
-        Text(
-          strings.text('Connect a controller and refresh the list.'),
-          textAlign: TextAlign.center,
-          style: _sharedText(
-            theme,
-            theme.material.textTheme.bodyLarge,
-            scale,
-            theme.muted,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({
-    required this.message,
-    required this.theme,
-    required this.scale,
-  });
-  final String message;
-  final LauncherTheme theme;
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.all(16 * scale),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFF5C6C).withValues(alpha: .12),
-      border: Border.all(color: const Color(0xFFFF5C6C).withValues(alpha: .5)),
-      borderRadius: BorderRadius.circular(4),
-    ),
-    child: Row(
-      children: [
-        const Icon(Icons.warning_amber_rounded, color: Color(0xFFFF8A96)),
-        SizedBox(width: 12 * scale),
-        Expanded(
-          child: Text(
-            message,
+          SizedBox(height: 8 * scale),
+          Text(
+            strings.text('Connect a controller and refresh the list.'),
+            textAlign: TextAlign.center,
             style: _sharedText(
               theme,
               theme.material.textTheme.bodyLarge,
               scale,
-              theme.onSurface,
+              theme.muted,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message, required this.scale});
+  final String message;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    return Container(
+      padding: EdgeInsets.all(16 * scale),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFF5C6C).withValues(alpha: .12),
+        border: Border.all(
+          color: const Color(0xFFFF5C6C).withValues(alpha: .5),
         ),
-      ],
-    ),
-  );
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: Color(0xFFFF8A96)),
+          SizedBox(width: 12 * scale),
+          Expanded(
+            child: Text(
+              message,
+              style: _sharedText(
+                theme,
+                theme.material.textTheme.bodyLarge,
+                scale,
+                theme.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Footer extends StatelessWidget {
   const _Footer({
-    required this.theme,
-    required this.strings,
     required this.scale,
     required this.testing,
     required this.learning,
   });
-  final LauncherTheme theme;
-  final AppStrings strings;
   final double scale;
   final bool testing;
   final bool learning;
 
   @override
-  Widget build(BuildContext context) => ControllerHintBar(
-    theme: theme,
-    unit: scale,
-    children: [
-      ControllerHint(
-        button: 'X',
-        label: strings.text('Refresh'),
-        theme: theme,
-        unit: scale,
-      ),
-      SizedBox(width: theme.settings.footerHintGap * scale),
-      ControllerHint(
-        button: 'A',
-        label: strings.text(testing ? 'Reassign Guide button' : 'Test inputs'),
-        theme: theme,
-        unit: scale,
-      ),
-      SizedBox(width: theme.settings.footerHintGap * scale),
-      ControllerHint(
-        button: testing ? '−' : 'B',
-        label: strings.text(learning ? 'Cancel' : (testing ? 'Close' : 'Back')),
-        theme: theme,
-        unit: scale,
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final scope = context.launcher;
+    final theme = scope.theme;
+    final strings = scope.strings;
+    return ControllerHintBar(
+      unit: scale,
+      children: [
+        ControllerHint(
+          button: 'X',
+          label: strings.text('Refresh'),
+          unit: scale,
+        ),
+        SizedBox(width: theme.settings.footerHintGap * scale),
+        ControllerHint(
+          button: 'A',
+          label: strings.text(
+            testing ? 'Reassign Guide button' : 'Test inputs',
+          ),
+          unit: scale,
+        ),
+        SizedBox(width: theme.settings.footerHintGap * scale),
+        ControllerHint(
+          button: testing ? '−' : 'B',
+          label: strings.text(
+            learning ? 'Cancel' : (testing ? 'Close' : 'Back'),
+          ),
+          unit: scale,
+        ),
+      ],
+    );
+  }
 }
