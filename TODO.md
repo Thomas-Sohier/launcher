@@ -44,9 +44,15 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [x] **Toasts non traduits** : passés par `AppStrings` (`labelled`). Restent
   en anglais les messages dynamiques venant d'ailleurs (avertissement Sway,
   erreurs du cycle de vie).
-- [ ] **Dossiers** : la pastille de comptage chevauche la vignette en bas à
-  droite ; un dossier ouvert reste une rangée (une grille serait plus proche
-  des groupes Switch).
+- [x] **Dossiers — pastille de comptage** : le compteur n’est plus une pastille
+  posée sur la vignette en bas à droite (elle masquait le quatrième artwork et
+  sa légende). La quatrième cellule de l’aperçu 2×2 porte le nombre, l’aperçu
+  affiche donc au plus trois artworks ; sans artwork, le compteur passe sous le
+  pictogramme dossier.
+- [ ] **Dossiers — ouverture** : un dossier ouvert reste une rangée (une grille
+  serait plus proche des groupes Switch), et le libellé de section n’affiche
+  pas le chemin du dossier (pas de fil d’Ariane, cf.
+  `docs/CATALOG_FOLDERS_IMPLEMENTATION_PLAN.md` §En-tête).
 - [ ] **Menu Guide à cinq entrées** : les rappels *B/A* sous le panneau
   chevauchent les pastilles du dock quand l’overlay est composé par-dessus
   l’accueil (repli sans `gtk-layer-shell`). Voir `overlay_1920x1080.png`.

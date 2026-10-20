@@ -37,6 +37,12 @@ launcher_app_id    = "fl_launcher"
 launcher_workspace = 1
 app_workspace      = 2
 
+# --- Catalogue -----------------------------------------------------------
+# Group applications into folder tiles: any of "local" (apps from [[menu]]) and
+# "moonlight" (streams of the same Sunshine host). Empty list = flat rows.
+# Also configurable in-app: Paramètres > Accueil > Organisation en dossiers.
+folder_sources = []
+
 # --- Sections & entries --------------------------------------------------
 
 [[menu]]

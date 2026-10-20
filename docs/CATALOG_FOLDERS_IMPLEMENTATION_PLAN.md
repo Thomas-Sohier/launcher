@@ -175,12 +175,16 @@ comportement global actuel.
 ### Tuile dossier
 
 Une tuile dossier utilise le même système de focus qu’une application, mais
-avec une présentation identifiable :
+avec une présentation identifiable :
 
-- titre « PC local » ou « Moonlight » ;
-- badge optionnel avec le nombre d’applications ;
-- pictogramme dossier/source ;
-- aperçu composé au maximum de quatre artworks enfants ;
+- titre « PC local » ou « Moonlight » ;
+- badge optionnel avec le nombre d’applications, rendu dans la quatrième
+  cellule de l’aperçu (jamais en pastille par-dessus un artwork, qui masquait
+  la vignette et sa légende) ;
+- pictogramme dossier/source, avec le compteur sous l’icône quand aucun artwork
+  n’est disponible ;
+- aperçu composé au maximum de trois artworks enfants plus la cellule de
+  comptage ;
 - placeholder si aucun artwork n’est disponible.
 
 Les tuiles ne doivent pas tester le namespace `moonlight:`. Le rendu repose

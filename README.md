@@ -39,6 +39,12 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `systemctl` sur Linux (logind/polkit), `shutdown.exe`/`powrprof` sur Windows,
   `pmset`/`osascript` sur macOS, repli explicite ailleurs ; jamais par un shell,
   et un refus système est remonté en toast localisé.
+- **Dossiers** : *Organisation en dossiers* (`folder_sources = ["local",
+  "moonlight"]`, aussi réglable dans Paramètres › Accueil) regroupe les applis
+  locales et/ou les streams d’un même hôte Sunshine. La tuile dossier montre un
+  aperçu 2×2 : au plus trois artworks, la quatrième cellule affichant le nombre
+  d’applications. **A** ouvre le dossier, **B** revient à la racine (indication
+  *B Retour* dans le pied de page).
 - **Session conservée** : Retour à l’accueil ne ferme pas l’application. Une
   bannière de reprise est affichée sur l’accueil et **A** reprend cette session
   au lieu de lancer une seconde application.
@@ -287,6 +293,8 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   ALSA).
 - `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
   runtime, jamais persistés.
+- `folder_sources` (`["local", "moonlight"]`) regroupe les applis en tuiles
+  dossier ; vide par défaut. Même réglage dans Paramètres › Accueil.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
 
 ---

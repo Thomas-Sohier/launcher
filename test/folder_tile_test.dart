@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+
+const _screen = Size(1920, 1080);
+
+CatalogApplicationAdapter _app(
+  String id, {
+  String? badge,
+  bool artwork = true,
+}) => CatalogApplicationAdapter(
+  namespace: 'test',
+  sourceId: id,
+  title: 'App $id',
+  badge: badge,
+  artwork: artwork ? Uri.parse('icons/$id.png') : null,
+  launchSpec: ApplicationLaunchSpec(executable: id),
+);
+
+CatalogFolderNode _folder({
+  required List<CatalogNode> children,
+  String? badge,
+}) => CatalogFolderNode(
+  id: 'folder:test',
+  title: 'PC local',
+  badge: badge,
+  children: children,
+);
+
+Widget _row(List<CatalogNode> entries) => MaterialApp(
+  home: Scaffold(
+    body: TileRow(
+      entries: entries,
+      selectedIndex: 0,
+      metrics: ResponsiveMetrics.of(_screen),
+      theme: LauncherTheme(accent: Colors.cyan),
+      focused: true,
+      assetsRoot: '/unused',
+      strings: const AppStrings('en'),
+    ),
+  ),
+);
+
+void main() {
+  /// Pins the window and freezes the endlessly pulsing focus frame.
+  void sizeScreen(WidgetTester tester) {
+    tester.view.physicalSize = _screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  }
+
+  testWidgets('a folder counts its children inside the preview grid', (
+    tester,
+  ) async {
+    sizeScreen(tester);
+
+    await tester.pumpWidget(
+      _row([
+        _folder(
+          badge: '4',
+          children: [_app('one'), _app('two'), _app('three'), _app('four')],
+        ),
+        _app('five', badge: 'STREAM'),
+      ]),
+    );
+
+    final tile = find.byKey(const ValueKey('folder:test'));
+    // Three artworks at most: the fourth cell carries the count, so no pill
+    // sits on top of a thumbnail.
+    expect(
+      find.descendant(of: tile, matching: find.byType(Image)),
+      findsNWidgets(3),
+    );
+    expect(find.descendant(of: tile, matching: find.text('4')), findsOneWidget);
+    // Application tiles keep their corner badge.
+    expect(find.text('STREAM'), findsOneWidget);
+    expect(
+      find.descendant(of: tile, matching: find.text('STREAM')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a folder without artwork shows the glyph and its count', (
+    tester,
+  ) async {
+    sizeScreen(tester);
+
+    await tester.pumpWidget(
+      _row([
+        _folder(
+          badge: '2',
+          children: [_app('a', artwork: false), _app('b', artwork: false)],
+        ),
+      ]),
+    );
+
+    expect(find.byIcon(Icons.folder_rounded), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
+}

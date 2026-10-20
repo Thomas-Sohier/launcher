@@ -259,7 +259,10 @@ class _Tile extends StatelessWidget {
               )
             else
               _placeholder(),
-            if (entry.badge != null)
+            // Folder tiles count their children inside the preview grid: a
+            // pill laid over the artwork would hide the fourth thumbnail and
+            // its caption.
+            if (entry.badge != null && entry is! CatalogFolder)
               Positioned(
                 right: height * .045,
                 bottom: height * .045,
@@ -272,14 +275,26 @@ class _Tile extends StatelessWidget {
   }
 
   Widget _folderPreview(CatalogFolder folder, double dpr) {
+    final badge = folder.badge;
+    // Max three artworks: the last cell is reserved for the application count.
     final artworks = folder.children
         .map((child) => child.artwork)
         .whereType<Uri>()
-        .take(4)
+        .take(3)
         .toList();
     final gap = height * .035;
     if (artworks.isEmpty) {
-      return Icon(Icons.folder_rounded, size: height * .42, color: theme.muted);
+      // Nothing to preview: the folder glyph carries the count underneath.
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.folder_rounded, size: height * .36, color: theme.muted),
+          if (badge != null) ...[
+            SizedBox(height: height * .05),
+            _Badge(text: badge, fontSize: badgeFontSize),
+          ],
+        ],
+      );
     }
     Widget image(Uri artwork) {
       final path = artwork.scheme == 'file'
@@ -300,15 +315,35 @@ class _Tile extends StatelessWidget {
       );
     }
 
-    // Folders read as a 2×2 grid of their content, like a console group.
-    Widget cell(int i) => i < artworks.length
-        ? image(artworks[i])
-        : DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.surface,
-              borderRadius: BorderRadius.circular(height * .02),
+    Widget surface([Widget? child]) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.surface,
+        borderRadius: BorderRadius.circular(height * .02),
+      ),
+      child: child,
+    );
+
+    // Folders read as a 2×2 grid of their content, like a console group. The
+    // bottom-right cell holds the child count instead of a fourth artwork.
+    Widget cell(int i) {
+      if (i < artworks.length) return image(artworks[i]);
+      if (i == 3 && badge != null) {
+        return surface(
+          Center(
+            child: Text(
+              badge,
+              style: TextStyle(
+                color: theme.onSurface,
+                fontSize: height * .12,
+                fontWeight: FontWeight.w700,
+                height: 1,
+              ),
             ),
-          );
+          ),
+        );
+      }
+      return surface();
+    }
 
     return Padding(
       padding: EdgeInsets.all(gap * 1.6),
