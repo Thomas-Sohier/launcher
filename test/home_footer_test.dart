@@ -3,16 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 void main() {
-  Future<void> pumpHome(
-    WidgetTester tester,
-    LifecycleSnapshot? snapshot,
-  ) async {
+  Future<void> pumpHome(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -33,7 +28,7 @@ void main() {
           ]),
           assetsRootProvider.overrideWithValue('/unused'),
           appControllerProvider.overrideWithValue(null),
-          lifecycleSnapshotProvider.overrideWithValue(AsyncData(snapshot)),
+          lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
         ],
         child: const MaterialApp(home: HomeContainer()),
       ),
@@ -42,24 +37,11 @@ void main() {
   }
 
   testWidgets('A is labelled Start on a tile', (tester) async {
-    await pumpHome(tester, null);
+    await pumpHome(tester);
     expect(find.text('Démarrer'), findsOneWidget);
     expect(find.text('Reprendre'), findsNothing);
   });
 
-  testWidgets('A is labelled Resume while a session is retained', (
-    tester,
-  ) async {
-    await pumpHome(
-      tester,
-      const LifecycleSnapshot(
-        state: LifecycleState.running,
-        applicationId: 'one',
-        title: 'One',
-        guideState: GuideSessionState.retained,
-      ),
-    );
-    expect(find.text('Reprendre'), findsOneWidget);
-    expect(find.text('Démarrer'), findsNothing);
-  });
+  // The retained-session label is covered with the session tile, in
+  // retained_session_tile_test.dart.
 }

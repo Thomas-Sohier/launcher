@@ -439,8 +439,13 @@ class ShellController extends Notifier<ShellMode> {
   /// key only bumps against the boundary there.
   void _openOptions() {
     final focus = ref.read(focusProvider);
-    final node = focus.selectedNode;
-    if (focus.region != FocusRegion.tiles || node is! CatalogApplication) {
+    // A retained session leads the row and holds the cursor: X is about it.
+    final session = _controller?.guideState == GuideSessionState.retained
+        ? _controller?.active?.entry
+        : null;
+    final node = session ?? focus.selectedNode;
+    if (session == null && focus.region != FocusRegion.tiles ||
+        node is! CatalogApplication) {
       _sfx(SoundEffect.boundary);
       return;
     }

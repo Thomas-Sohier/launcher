@@ -1,7 +1,8 @@
 // Tile rendering shared by the home row and the open-folder grid (layer 5).
 //
-// A tile shows artwork (or a generated placeholder), the optional badge pill and
-// the favourites star; a folder tile draws a 2×2 preview of its children plus
+// A tile shows artwork (or a generated placeholder), the optional badge pill,
+// the favourites star and, for the session kept at the launcher, a pause or
+// stream indicator; a folder tile draws a 2×2 preview of its children plus
 // the child count. Nothing here knows where an application comes from: the
 // folder case is driven by the `CatalogFolder` type alone.
 
@@ -77,6 +78,8 @@ class CatalogTile extends StatelessWidget {
     required this.badgeFontSize,
     required this.assetsRoot,
     required this.favorite,
+    required this.strings,
+    this.session = false,
   });
 
   final CatalogNode entry;
@@ -87,6 +90,11 @@ class CatalogTile extends StatelessWidget {
   final double badgeFontSize;
   final String assetsRoot;
   final bool favorite;
+  final AppStrings strings;
+
+  /// The application kept alive at the launcher (Guide › Home): its tile
+  /// leads the row and says whether it is paused or still streaming.
+  final bool session;
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +140,17 @@ class CatalogTile extends StatelessWidget {
                 right: height * .045,
                 top: height * .045,
                 child: FavoriteStar(theme: theme, size: height * .11),
+              ),
+            if (session && entry is CatalogApplication)
+              Positioned(
+                left: height * .045,
+                top: height * .045,
+                child: SessionIndicator(
+                  remote: entry.launchSpec.profile == AppProfile.realtime,
+                  theme: theme,
+                  strings: strings,
+                  fontSize: badgeFontSize,
+                ),
               ),
           ],
         ),
@@ -320,6 +339,61 @@ class TileBadge extends StatelessWidget {
             letterSpacing: fontSize * .04,
             height: 1,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pill on the retained session's tile: paused for a local application,
+/// streaming for a Moonlight client that keeps running.
+class SessionIndicator extends StatelessWidget {
+  const SessionIndicator({
+    super.key,
+    required this.remote,
+    required this.theme,
+    required this.strings,
+    required this.fontSize,
+  });
+
+  final bool remote;
+  final LauncherTheme theme;
+  final AppStrings strings;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      key: const ValueKey('retained-session-indicator'),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .72),
+        borderRadius: BorderRadius.circular(fontSize),
+        border: Border.all(color: theme.accent.withValues(alpha: .8)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: fontSize * .6,
+          vertical: fontSize * .35,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              remote ? Icons.cast_connected_rounded : Icons.pause_rounded,
+              color: theme.accent,
+              size: fontSize * 1.3,
+            ),
+            SizedBox(width: fontSize * .35),
+            Text(
+              strings.text(remote ? 'Active stream' : 'Paused'),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+                height: 1,
+              ),
+            ),
+          ],
         ),
       ),
     );

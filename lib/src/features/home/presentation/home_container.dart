@@ -1,7 +1,5 @@
 // Riverpod adapters subscribe close to the UI that changes. Services stay in providers.
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
@@ -10,14 +8,12 @@ import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/home_footer.dart';
-import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -39,7 +35,6 @@ class HomeContainer extends ConsumerWidget {
       body: Stack(
         children: [
           const _HomeContent(),
-          const _RetainedSessionHost(),
           const Positioned.fill(child: PauseOverlay()),
           // Modals over the home surface: the dock's Power menu and the tile
           // Options. The pause surface draws them itself while it is up.
@@ -53,52 +48,6 @@ class HomeContainer extends ConsumerWidget {
   }
 }
 
-class _RetainedSessionHost extends ConsumerWidget {
-  const _RetainedSessionHost();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final snapshot = ref.watch(lifecycleSnapshotProvider).value;
-    if (snapshot?.guideState != GuideSessionState.retained) {
-      return const SizedBox.shrink();
-    }
-    final controller = ref.read(appControllerProvider);
-    final active = controller?.active;
-    if (controller == null || active == null) {
-      return const SizedBox.shrink();
-    }
-    final settings = ref.watch(homeSettingsProvider);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final metrics = ResponsiveMetrics.of(
-          constraints.biggest,
-          overscanFraction: settings.overscanSafeAreaFraction,
-          uiScale: settings.uiScale,
-        );
-        // Bottom-right, beside the dock: clear of the status bar and tiles.
-        return Align(
-          alignment: Alignment.bottomRight,
-          child: Padding(
-            padding: EdgeInsets.only(
-              right: metrics.safeInset,
-              bottom: metrics.footerHeight + metrics.safeInset * .5,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: SessionResumeBanner(
-                title: active.entry.title,
-                remote: active.entry.launchSpec.profile == AppProfile.realtime,
-                strings: ref.watch(stringsProvider),
-                onResume: () => unawaited(controller.returnToSession()),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class _HomeContent extends ConsumerWidget {
   const _HomeContent();
   @override
@@ -106,6 +55,7 @@ class _HomeContent extends ConsumerWidget {
     final theme = ref.watch(themeProvider);
     final dock = ref.watch(focusProvider.select((s) => s.dock));
     final strings = ref.watch(stringsProvider);
+    final retained = ref.watch(retainedSessionProvider) != null;
     return HomeScreen(
       settings: ref.watch(homeSettingsProvider),
       theme: theme,
@@ -113,8 +63,13 @@ class _HomeContent extends ConsumerWidget {
       assetsRoot: ref.watch(assetsRootProvider),
       strings: strings,
       tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
-      dockBuilder: (metrics) =>
-          Dock(actions: dock, theme: theme, metrics: metrics, strings: strings),
+      dockBuilder: (metrics) => Dock(
+        actions: dock,
+        theme: theme,
+        metrics: metrics,
+        strings: strings,
+        focusable: !retained,
+      ),
       footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
     );
   }
@@ -137,15 +92,12 @@ class _HomeFooterHost extends ConsumerWidget {
       ),
     );
     // A retained session takes A over: it resumes instead of launching.
-    final retained =
-        ref.watch(lifecycleSnapshotProvider).value?.guideState ==
-        GuideSessionState.retained;
-    final remote =
-        ref.read(appControllerProvider)?.active?.entry.launchSpec.profile ==
-        AppProfile.realtime;
-    final confirm = retained
-        ? (remote ? 'Return to stream' : 'Resume')
-        : focused;
+    final session = ref.watch(retainedSessionProvider);
+    final confirm = session == null
+        ? focused
+        : session.launchSpec.profile == AppProfile.realtime
+        ? 'Return to stream'
+        : 'Resume';
     return HomeFooter(
       theme: ref.watch(themeProvider),
       metrics: metrics,
@@ -175,6 +127,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
   Widget build(BuildContext context) {
     final folderOpen = ref.watch(focusProvider.select((s) => s.isFolderOpen));
     final entries = ref.watch(focusProvider.select((s) => s.currentEntries));
+    final session = ref.watch(retainedSessionProvider);
     final selection = (
       selectedIndex: ref.watch(selectedTileIndexProvider),
       focused: ref.watch(isTilesFocusedProvider),
@@ -184,27 +137,38 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       strings: ref.watch(stringsProvider),
     );
     _publishTilesPerRow();
+    // A retained session leads the row, like the suspended game on the
+    // console, and holds the cursor: A resumes it, X opens its Options. The
+    // focus state underneath is untouched, so the cursor is back where it was
+    // once the session resumes or closes.
+    final tiles = session == null
+        ? entries
+        : [session, ...entries.where((node) => node.id != session.id)];
+    final selectedIndex = session == null ? selection.selectedIndex : 0;
+    final focused = session != null || selection.focused;
     if (!folderOpen) {
       return TileRow(
-        entries: entries,
-        selectedIndex: selection.selectedIndex,
-        focused: selection.focused,
+        entries: tiles,
+        selectedIndex: selectedIndex,
+        focused: focused,
         metrics: widget.metrics,
         theme: selection.theme,
         assetsRoot: selection.assetsRoot,
         strings: selection.strings,
         favorites: selection.favorites,
+        sessionId: session?.id,
       );
     }
     return TileGrid(
-      entries: entries,
-      selectedIndex: selection.selectedIndex,
-      focused: selection.focused,
+      entries: tiles,
+      selectedIndex: selectedIndex,
+      focused: focused,
       metrics: widget.metrics,
       theme: selection.theme,
       assetsRoot: selection.assetsRoot,
       strings: selection.strings,
       favorites: selection.favorites,
+      sessionId: session?.id,
     );
   }
 

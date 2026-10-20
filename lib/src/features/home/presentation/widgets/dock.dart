@@ -36,12 +36,17 @@ class Dock extends StatelessWidget {
     required this.theme,
     required this.metrics,
     this.strings = const AppStrings('en'),
+    this.focusable = true,
   });
 
   final List<DockAction> actions;
   final LauncherTheme theme;
   final ResponsiveMetrics metrics;
   final AppStrings strings;
+
+  /// False while a retained session pins the cursor on its tile: the dock
+  /// keeps its place but shows no focus.
+  final bool focusable;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +66,7 @@ class Dock extends StatelessWidget {
                   label: strings.text(_dockLabels[actions[i]] ?? ''),
                   metrics: metrics,
                   theme: theme,
+                  focusable: focusable,
                 ),
               ),
           ],
@@ -79,6 +85,7 @@ class _DockButton extends ConsumerWidget {
     required this.label,
     required this.metrics,
     required this.theme,
+    required this.focusable,
   });
 
   final int index;
@@ -86,15 +93,17 @@ class _DockButton extends ConsumerWidget {
   final String label;
   final ResponsiveMetrics metrics;
   final LauncherTheme theme;
+  final bool focusable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Chaque bouton surveille s'il est LUI-MÊME ciblé au gamepad
-    final isHighlighted = ref.watch(
+    final isFocused = ref.watch(
       focusProvider.select(
         (s) => s.region == FocusRegion.dock && s.dockIndex == index,
       ),
     );
+    final isHighlighted = focusable && isFocused;
     final size = metrics.dockButtonSize;
     final tokens = theme.dock;
 

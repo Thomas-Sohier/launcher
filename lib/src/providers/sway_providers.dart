@@ -12,6 +12,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -148,6 +149,18 @@ final lifecycleSnapshotProvider = StreamProvider<LifecycleSnapshot?>((ref) {
     );
     events.onCancel = subscription.cancel;
   });
+});
+
+/// Application kept alive at the launcher by the Guide menu (Home), or null.
+/// The home row shows it as its first tile while the session is retained.
+final retainedSessionProvider = Provider<CatalogApplication?>((ref) {
+  final retained = ref.watch(
+    lifecycleSnapshotProvider.select(
+      (snapshot) => snapshot.value?.guideState == GuideSessionState.retained,
+    ),
+  );
+  if (!retained) return null;
+  return ref.read(appControllerProvider)?.active?.entry;
 });
 
 /// Avertissement unique généré lors d'un échec de connexion à Sway.

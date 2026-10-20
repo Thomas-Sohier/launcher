@@ -29,6 +29,7 @@ class TileRow extends StatefulWidget {
     required this.assetsRoot,
     required this.strings,
     this.favorites = const {},
+    this.sessionId,
   });
 
   final List<CatalogNode> entries;
@@ -41,6 +42,9 @@ class TileRow extends StatefulWidget {
 
   /// Ids pinned into the favourites row: those tiles wear a star.
   final Set<String> favorites;
+
+  /// Id of the session kept at the launcher: its tile wears the indicator.
+  final String? sessionId;
 
   @override
   State<TileRow> createState() => _TileRowState();
@@ -161,6 +165,8 @@ class _TileRowState extends State<TileRow> {
           badgeFontSize: m.badgeFontSize,
           assetsRoot: widget.assetsRoot,
           favorite: widget.favorites.contains(entry.id),
+          strings: widget.strings,
+          session: entry.id == widget.sessionId,
         ),
       ),
     );

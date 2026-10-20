@@ -21,7 +21,6 @@ import 'package:switch_launcher/src/features/controllers/application/controllers
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
-import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
@@ -493,36 +492,19 @@ void main() {
     );
   }
 
-  Widget retainedHome() {
-    return Stack(
-      children: [
-        _homePreview(
-          settings: config.settings,
-          theme: theme,
-          focus: FocusState(sections: config.sections, tileIndex: 1),
-          assetsRoot: '/nonexistent',
-        ),
-        // Mirrors _RetainedSessionHost: bottom-right, above the footer.
-        Positioned(
-          bottom:
-              ResponsiveMetrics.of(const Size(1920, 1080)).footerHeight + 27,
-          right: 54,
-          left: 54,
-          child: Align(
-            alignment: Alignment.bottomRight,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: SessionResumeBanner(
-                title: 'Steam Big Picture',
-                remote: true,
-                onResume: () {},
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  /// The session kept at the launcher leads the row and holds the cursor;
+  /// the focus underneath sits on the dock, which must show no cursor.
+  Widget retainedHome(CatalogApplication session) => _homePreview(
+    settings: config.settings,
+    theme: theme,
+    focus: FocusState(
+      sections: config.sections,
+      region: FocusRegion.dock,
+      tileIndex: 1,
+    ),
+    assetsRoot: '/nonexistent',
+    session: session,
+  );
 
   Widget controllers(List<InputDeviceInfo> devices) =>
       ControllersPage(devices: devices, theme: theme);
@@ -694,7 +676,31 @@ void main() {
       'home_retained_session_1920x1080',
       1920,
       1080,
-      retainedHome(),
+      retainedHome(
+        const CatalogApplicationAdapter(
+          namespace: 'moonlight',
+          sourceId: 'host:steam',
+          source: CatalogSource(kind: CatalogSourceKind.moonlight),
+          title: 'Steam Big Picture',
+          subtitle: 'Gaming PC',
+          badge: 'STREAM',
+          launchSpec: ApplicationLaunchSpec(
+            executable: 'moonlight',
+            profile: AppProfile.realtime,
+            guideAction: GuideAction.openMenu,
+          ),
+        ),
+      ),
+    ),
+  );
+  testWidgets(
+    'home retained local session 1920x1080',
+    (t) => capture(
+      t,
+      'home_retained_local_1920x1080',
+      1920,
+      1080,
+      retainedHome(config.sections.first.entries[2]),
     ),
   );
   testWidgets(
@@ -829,6 +835,7 @@ Widget _homePreview({
   required LauncherTheme theme,
   required FocusState focus,
   required String assetsRoot,
+  CatalogApplication? session,
 }) => ProviderScope(
   overrides: [
     settingsProvider.overrideWithValue(settings),
@@ -837,6 +844,7 @@ Widget _homePreview({
     focusProvider.overrideWith(() => _PreviewFocus(focus)),
     assetsRootProvider.overrideWithValue(assetsRoot),
     lifecycleSnapshotProvider.overrideWith((ref) => Stream.value(null)),
+    retainedSessionProvider.overrideWithValue(session),
   ],
   child: const HomeContainer(),
 );

@@ -28,6 +28,7 @@ class TileGrid extends StatefulWidget {
     required this.assetsRoot,
     required this.strings,
     this.favorites = const {},
+    this.sessionId,
   });
 
   final List<CatalogNode> entries;
@@ -40,6 +41,9 @@ class TileGrid extends StatefulWidget {
 
   /// Ids pinned into the favourites row: those tiles wear a star.
   final Set<String> favorites;
+
+  /// Id of the session kept at the launcher: its tile wears the indicator.
+  final String? sessionId;
 
   @override
   State<TileGrid> createState() => _TileGridState();
@@ -60,8 +64,9 @@ class _TileGridState extends State<TileGrid> {
   int _firstVisibleRow(int selectedRow, int rowCount, int visibleRows) {
     var first = _firstRow;
     if (selectedRow < first) first = selectedRow;
-    if (selectedRow > first + visibleRows - 1)
+    if (selectedRow > first + visibleRows - 1) {
       first = selectedRow - visibleRows + 1;
+    }
     return first.clamp(0, math.max(0, rowCount - visibleRows));
   }
 
@@ -191,6 +196,8 @@ class _TileGridState extends State<TileGrid> {
           badgeFontSize: m.badgeFontSize,
           assetsRoot: widget.assetsRoot,
           favorite: widget.favorites.contains(entry.id),
+          strings: widget.strings,
+          session: entry.id == widget.sessionId,
         ),
       ),
     );

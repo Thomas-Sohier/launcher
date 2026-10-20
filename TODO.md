@@ -54,8 +54,20 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   vide, messages explicites). Un client Qt n'expose pas de CLI équivalente et
   `MoonlightRepository` suppose `HOME`/`XDG_CONFIG_HOME` : à concevoir avant
   d'annoncer un portage.
-- [ ] **Session conservée** : afficher l'appli suspendue comme première tuile
-  avec un indicateur, plutôt (ou en plus) que le bandeau.
+- [x] **Session conservée** : l'appli suspendue s'affiche comme première tuile
+  (déplacée, pas dupliquée) avec une pastille *En pause* / *Stream actif* ; le
+  bandeau `SessionResumeBanner` est supprimé. Composition purement visuelle
+  (`retainedSessionProvider` → `_FocusedTiles`) : le `FocusState` n'est pas
+  modifié, le curseur retrouve sa place à la reprise. **A** reprend, **X** ouvre
+  les Options de la session, le dock ne montre pas de curseur.
+- [ ] **Session conservée — navigation libre** : comme sur la console, laisser
+  le curseur parcourir les autres tuiles pendant qu'une session est conservée ;
+  **A** sur une autre tuile demanderait de fermer la session avant de lancer
+  (boîte de confirmation à concevoir). Aujourd'hui le curseur reste fixé sur la
+  tuile de la session.
+- [ ] **Tuile sans jaquette, titre long + badge** : sur le placeholder généré,
+  un titre long (« Steam Big Picture ») passe sous le badge en bas à droite
+  (visible dans `home_retained_session_1920x1080.png`).
 - [x] **Session conservée** : la barre du bas affiche « Ⓐ Reprendre » (ou
   « Retour au stream ») quand A reprend la session.
 - [x] **Clés de config mortes** : `icon_size`, `columns`, `selected_icon`

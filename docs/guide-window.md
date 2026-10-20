@@ -32,7 +32,7 @@ réappliquer `docs/linux-runner-patch.md`, conserver `guide_window.cc/.h` dans
 | Surface | Locale pausable | Moonlight actif | Isolation attendue |
 |---|---|---|---|
 | Menu Guide | `SIGSTOP`, « Reprendre » | aucun signal, « Retour au stream » | grab acquitté avant navigation |
-| Retour à l’accueil | reste `paused` | reste `running` | grab conservé, session visible dans l’accueil |
+| Retour à l’accueil | reste `paused`, première tuile « En pause » | reste `running`, première tuile « Stream actif » | grab conservé, session visible dans l’accueil |
 | Paramètres depuis Guide | session inchangée | session inchangée | grab conservé ; retour au menu Guide |
 | Quitter / Déconnecter | fermeture locale | fermeture du client/stream local | libération après neutralisation |
 | A sur l’accueil conservé | reprend la session existante | reprend le stream existant | ne lance pas de nouvelle application |

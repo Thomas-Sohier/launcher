@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -181,10 +186,31 @@ void main() {
       expect(container.read(optionsMenuProvider), isNull);
     },
   );
+
+  test('X targets the retained session tile, not the hidden cursor', () async {
+    const session = CatalogApplicationAdapter(
+      namespace: 'local',
+      sourceId: 'two',
+      source: CatalogSource(kind: CatalogSourceKind.local),
+      title: 'Two',
+      launchSpec: ApplicationLaunchSpec(executable: 'two'),
+    );
+    final controller = _RetainedController(session: session);
+    final (container, _, _) = await setUpShell(controller: controller);
+    // The focus underneath sits on the dock; the session tile holds the
+    // visible cursor, so X is about it.
+    container.read(focusProvider.notifier).down();
+
+    container.read(shellControllerProvider.notifier).navigate(NavKey.x);
+
+    final opened = container.read(optionsMenuProvider);
+    expect(opened?.node.id, 'local:two');
+    expect(opened?.canClose, isTrue);
+  });
 }
 
 class _RetainedController extends AppController {
-  _RetainedController()
+  _RetainedController({this.session})
     : super(
         sway: _NoopSway(),
         options: const LifecycleOptions(
@@ -196,8 +222,26 @@ class _RetainedController extends AppController {
         ),
       );
 
+  /// The application kept at the launcher; null keeps the historical
+  /// snapshot-only fake, where the cursor's tile is the running one.
+  final CatalogApplication? session;
+
   int resumeCalls = 0;
   int closeCalls = 0;
+
+  @override
+  AppInstance? get active {
+    final session = this.session;
+    if (session == null) return null;
+    return AppInstance(
+      entry: session,
+      process: _NoProcess(),
+      pid: 4242,
+      pgid: 4242,
+      workspace: 2,
+      state: LifecycleState.paused,
+    );
+  }
 
   @override
   GuideSessionState get guideState => GuideSessionState.retained;
@@ -209,10 +253,10 @@ class _RetainedController extends AppController {
   LifecycleState get state => LifecycleState.running;
 
   @override
-  LifecycleSnapshot get snapshot => const LifecycleSnapshot(
+  LifecycleSnapshot get snapshot => LifecycleSnapshot(
     state: LifecycleState.running,
-    applicationId: 'local:one',
-    title: 'One',
+    applicationId: session?.id ?? 'local:one',
+    title: session?.title ?? 'One',
     guideState: GuideSessionState.retained,
   );
 
@@ -221,6 +265,14 @@ class _RetainedController extends AppController {
 
   @override
   Future<void> closeActive() async => closeCalls++;
+}
+
+class _NoProcess implements ProcessHandle {
+  @override
+  int get pid => 4242;
+
+  @override
+  Future<int> get exitCode => Completer<int>().future;
 }
 
 class _NoopSway implements SwayPort {

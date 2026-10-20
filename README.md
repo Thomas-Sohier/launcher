@@ -58,9 +58,13 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   l'ordre où elles ont été ajoutées, et portent une étoile sur la vignette.
   L'état vit dans `favorite_entries` ; la tuile reste aussi dans sa section
   d'origine. Un dossier n'est pas épinglable.
-- **Session conservée** : Retour à l’accueil ne ferme pas l’application. Une
-  bannière de reprise est affichée sur l’accueil et **A** reprend cette session
-  au lieu de lancer une seconde application.
+- **Session conservée** : Retour à l’accueil ne ferme pas l’application. Elle
+  prend la tête de la rangée, sous le curseur, avec une pastille *En pause*
+  (appli locale) ou *Stream actif* (Moonlight) ; si elle figure déjà dans la
+  rangée, elle y est déplacée, pas dupliquée. **A** reprend cette session au
+  lieu de lancer une seconde application, **X** ouvre ses Options (dont
+  *Fermer le logiciel*). Le dock n’affiche pas de curseur tant que la session
+  tient le focus ; à la reprise, le curseur retrouve sa place d’avant.
 - **Cycle de vie robuste** : machine à états, groupes de processus, association
   fenêtre↔PID via l'IPC Sway, timeouts de lancement/fermeture, récupération
   après crash du launcher (aucune appli ne reste gelée).
@@ -141,8 +145,8 @@ flowchart TD
 4. Sur *Reprendre / Retour au stream* → retour sur le workspace de l'appli,
    focus, puis libération des entrées après neutralisation.
 
-Une session conservée sur l’accueil monopolise l’action **A** : aucune tuile ne
-peut démarrer une deuxième application. Elle laisse l’accès à *Paramètres* et à
+Une session conservée sur l’accueil se place en première tuile et monopolise
+l’action **A** : aucune tuile ne peut démarrer une deuxième application. Elle laisse l’accès à *Paramètres* et à
 *Alimentation* par le menu Guide (Guide → *Alimentation* ouvre le menu Power
 au-dessus, **B** le referme et rend la main au menu Guide). Paramètres ouvert
 depuis le menu Guide revient au menu Guide ; Paramètres ouvert depuis le dock
@@ -257,7 +261,7 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 |---|---|
 | **←/→** (D-pad / stick) | Déplacer la sélection dans la rangée |
 | **↓ / ↑** | Descendre au dock / remonter aux tuiles ; dans un dossier ouvert, rangée de tuiles suivante / précédente |
-| **A** | Lancer/activer ; accueil avec session : reprendre la session |
+| **A** | Lancer/activer ; accueil avec session (première tuile) : reprendre la session |
 | **B** | Retour (dans le menu : reprise rapide) |
 | **X** | Menu *Options* de la tuile : informations, retirer de la liste, fermer le logiciel |
 | **Y** | Épingler / détacher la tuile des favoris (rangée *Favoris*) |
@@ -354,13 +358,15 @@ navigation Settings/home, **menu Power** (argv de chaque backend, repli
 `UnsupportedPower`, refus remonté), **menu Options** de tuile (sélection,
 panneau d’informations, retrait persistant filtré du catalogue), **favoris**
 (round-trip TOML, rangée dédiée, étoile sur la tuile, Y sur dossier/dock sans
-effet), **grille de dossier** (bascule rangée→grille, déplacement par rangées,
+effet), **session conservée en première tuile** (déplacée sans doublon,
+pastille, libellé « Reprendre », X ciblant la session), **grille de dossier** (bascule rangée→grille, déplacement par rangées,
 défilement, fil d’Ariane), **client
 Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
 absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
 responsive**. Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, le
-dossier ouvert en grille et l’accueil avec session conservée.
+dossier ouvert en grille et l’accueil avec session conservée (locale en
+pause et stream Moonlight).
 
 ---
 
