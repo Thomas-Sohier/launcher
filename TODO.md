@@ -21,10 +21,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## Partiellement faits / incohérences
 
-- [ ] **Menu Power et session conservée** : le menu est modal une fois
-  ouvert, mais il reste inatteignable tant qu’une session conservée possède
-  **A** (`_onRetainedSessionNav`). Prévoir *Alimentation* dans le menu Guide,
-  ou laisser le dock ouvrir le menu sans reprendre la session.
+- [x] **Menu Power et session conservée** : la ligne *Alimentation* du menu
+  Guide ouvre le menu Power au-dessus de l’overlay (`OverlayChoice.power`),
+  même quand une session conservée possède **A** sur l’accueil ; **B** referme
+  le menu et rend la main au menu Guide. Règle de modalité unifiée : le dernier
+  ouvert gagne, ouvrir le Guide referme le menu Power.
 - [ ] **Backend Moonlight hors Linux** : `MoonlightPort` est en place, mais
   seule l'implémentation Linux existe (`launcher_moonlight_linux`) ; les autres
   plateformes tombent sur `UnsupportedMoonlightBackend` (catalogue Moonlight
@@ -46,6 +47,9 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **Dossiers** : la pastille de comptage chevauche la vignette en bas à
   droite ; un dossier ouvert reste une rangée (une grille serait plus proche
   des groupes Switch).
+- [ ] **Menu Guide à cinq entrées** : les rappels *B/A* sous le panneau
+  chevauchent les pastilles du dock quand l’overlay est composé par-dessus
+  l’accueil (repli sans `gtk-layer-shell`). Voir `overlay_1920x1080.png`.
 
 ## Sons
 

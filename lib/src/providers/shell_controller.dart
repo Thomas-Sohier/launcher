@@ -74,9 +74,12 @@ class ShellController extends Notifier<ShellMode> {
       input.onError.listen(_toast),
     ];
 
-    // Only one modal owns the surface at a time.
-    ref.listen(powerMenuProvider, (_, next) {
-      if (next != null) ref.read(overlayProvider.notifier).hide();
+    // Only one modal owns the surface at a time, last one opened wins. The
+    // Power menu never closes the Guide surface: its `Power` row opens the
+    // modal *above* the Guide (`OverlayChoice.power`), so a retained or paused
+    // session keeps its overlay while the menu is up.
+    ref.listen(overlayProvider, (_, next) {
+      if (next != null) ref.read(powerMenuProvider.notifier).hide();
     });
 
     final ctrl = _controller;
@@ -150,7 +153,8 @@ class ShellController extends Notifier<ShellMode> {
     }
     // A retained session owns the input while the launcher home is visible.
     // A is the single, explicit resume affordance; no home tile or dock action
-    // may accidentally start a second application.
+    // may accidentally start a second application. Power and Settings stay
+    // reachable through the Guide menu (`OverlayChoice.power` / `.settings`).
     if (state == ShellMode.home && ref.read(overlayProvider) == null) {
       final controller = _controller;
       if (controller?.guideState == GuideSessionState.retained) {
@@ -376,19 +380,24 @@ class ShellController extends Notifier<ShellMode> {
   }
 
   void _confirmOverlay(OverlayChoice choice) {
-    _sfx(
-      choice == OverlayChoice.resume
-          ? SoundEffect.menuClose
-          : SoundEffect.select,
-    );
     switch (choice) {
       case OverlayChoice.resume:
+        _sfx(SoundEffect.menuClose);
         _run(_controller?.returnToSession());
+      case OverlayChoice.power:
+        // The same modal as the dock's Power button, drawn above the Guide
+        // surface. The Guide keeps `power` as its selection, so B closes the
+        // modal and comes back to the exact same row.
+        _sfx(SoundEffect.menuOpen);
+        ref.read(powerMenuProvider.notifier).show();
       case OverlayChoice.home:
+        _sfx(SoundEffect.select);
         _run(_controller?.retainSessionAtLauncher());
       case OverlayChoice.quit:
+        _sfx(SoundEffect.select);
         _run(_controller?.closeActive());
       case OverlayChoice.settings:
+        _sfx(SoundEffect.select);
         openSettings(fromGuide: true);
     }
   }

@@ -28,6 +28,7 @@ class OverlayNotifier extends Notifier<OverlayChoice?> {
       OverlayChoice.home,
       OverlayChoice.quit,
       OverlayChoice.settings,
+      OverlayChoice.power,
     ];
     final current = state ?? OverlayChoice.resume;
     final idx = (order.indexOf(current) + delta + order.length) % order.length;

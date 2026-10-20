@@ -29,6 +29,7 @@ class OverlayMenu extends ConsumerWidget {
     OverlayChoice.home,
     OverlayChoice.quit,
     OverlayChoice.settings,
+    OverlayChoice.power,
   ];
 
   @override
@@ -183,12 +184,14 @@ class _OverlayItem extends ConsumerWidget {
           ? strings.text('Disconnect')
           : strings.text('Quit'),
     OverlayChoice.settings => strings.text('Settings'),
+    OverlayChoice.power => strings.text('Power'),
   };
   static const _icons = <OverlayChoice, IconData>{
     OverlayChoice.resume: Icons.play_arrow_rounded,
     OverlayChoice.home: Icons.home_rounded,
     OverlayChoice.quit: Icons.close_rounded,
     OverlayChoice.settings: Icons.settings_rounded,
+    OverlayChoice.power: Icons.power_settings_new_rounded,
   };
 
   @override

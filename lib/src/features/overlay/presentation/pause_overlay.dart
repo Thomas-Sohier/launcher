@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 class PauseOverlay extends ConsumerWidget {
@@ -29,6 +30,14 @@ class PauseOverlay extends ConsumerWidget {
     final sessionKind = active?.entry.launchSpec.profile == AppProfile.realtime
         ? OverlaySessionKind.moonlightActive
         : OverlaySessionKind.localPaused;
-    return OverlayMenu(appTitle: title, sessionKind: sessionKind);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        OverlayMenu(appTitle: title, sessionKind: sessionKind),
+        // Same composition as the native Guide view: the Guide menu's Power
+        // row opens the dock's modal above this surface.
+        const PowerMenu(),
+      ],
+    );
   }
 }

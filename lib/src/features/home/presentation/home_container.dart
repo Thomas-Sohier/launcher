@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart
 import 'package:switch_launcher/src/features/home/presentation/widgets/home_footer.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -22,19 +23,28 @@ import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 /// Home route; navigation subscriptions stay in the changing subtree.
 class HomeContainer extends ConsumerWidget {
   const HomeContainer({super.key});
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    backgroundColor: ref.watch(themeProvider).background,
-    body: const Stack(
-      children: [
-        _HomeContent(),
-        _RetainedSessionHost(),
-        Positioned.fill(child: PauseOverlay()),
-        // Modal over the home surface: opened by the dock's Power button.
-        Positioned.fill(child: PowerMenu()),
-      ],
-    ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    // While an overlay is up, the pause surface composes the Power menu itself
+    // (it swaps whole surfaces when the native Guide window takes over), so the
+    // home view must not stack a second copy underneath.
+    final overlayVisible = ref.watch(
+      overlayProvider.select((choice) => choice != null),
+    );
+    return Scaffold(
+      backgroundColor: ref.watch(themeProvider).background,
+      body: Stack(
+        children: [
+          const _HomeContent(),
+          const _RetainedSessionHost(),
+          const Positioned.fill(child: PauseOverlay()),
+          // Modal over the home surface: opened by the dock's Power button.
+          if (!overlayVisible) const Positioned.fill(child: PowerMenu()),
+        ],
+      ),
+    );
+  }
 }
 
 class _RetainedSessionHost extends ConsumerWidget {

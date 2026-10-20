@@ -30,14 +30,15 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   moniteur à la TV 4K (16:9 / 16:10 / ultrawide), avec marge d'overscan TV.
 - **Navigation manette-first** : tout est atteignable sans souris ni clavier.
 - **Menu Guide contextuel** : une locale pausable affiche *Reprendre / Retour
-  à l’accueil / Quitter / Paramètres* ; Moonlight affiche *Retour au stream /
-  Retour à l’accueil / Déconnecter / Paramètres* sans `SIGSTOP`.
-- **Menu Power** : la pastille *Alimentation* du dock ouvre un menu modal
-  *Veille / Redémarrer / Éteindre* (B annule, pas de confirmation). Les actions
-  passent par le port `PowerPort` : `systemctl` sur Linux (logind/polkit),
-  `shutdown.exe`/`powrprof` sur Windows, `pmset`/`osascript` sur macOS, repli
-  explicite ailleurs ; jamais par un shell, et un refus système est remonté en
-  toast localisé.
+  à l’accueil / Quitter / Paramètres / Alimentation* ; Moonlight affiche *Retour
+  au stream / Retour à l’accueil / Déconnecter / Paramètres / Alimentation* sans
+  `SIGSTOP`.
+- **Menu Power** : la pastille *Alimentation* du dock ou la ligne *Alimentation*
+  du menu Guide ouvrent le même menu modal *Veille / Redémarrer / Éteindre*
+  (B annule, pas de confirmation). Les actions passent par le port `PowerPort` :
+  `systemctl` sur Linux (logind/polkit), `shutdown.exe`/`powrprof` sur Windows,
+  `pmset`/`osascript` sur macOS, repli explicite ailleurs ; jamais par un shell,
+  et un refus système est remonté en toast localisé.
 - **Session conservée** : Retour à l’accueil ne ferme pas l’application. Une
   bannière de reprise est affichée sur l’accueil et **A** reprend cette session
   au lieu de lancer une seconde application.
@@ -122,10 +123,13 @@ flowchart TD
    focus, puis libération des entrées après neutralisation.
 
 Une session conservée sur l’accueil monopolise l’action **A** : aucune tuile ne
-peut démarrer une deuxième application. Paramètres ouvert depuis le menu Guide
-revient au menu Guide ; Paramètres ouvert depuis le dock revient à l’accueil.
-Déconnecter ferme le client Moonlight local ; `-quitappafter` n’est qu’une
-demande à Sunshine, sans confirmation de fermeture distante par le launcher.
+peut démarrer une deuxième application. Elle laisse l’accès à *Paramètres* et à
+*Alimentation* par le menu Guide (Guide → *Alimentation* ouvre le menu Power
+au-dessus, **B** le referme et rend la main au menu Guide). Paramètres ouvert
+depuis le menu Guide revient au menu Guide ; Paramètres ouvert depuis le dock
+revient à l’accueil. Déconnecter ferme le client Moonlight local ;
+`-quitappafter` n’est qu’une demande à Sunshine, sans confirmation de fermeture
+distante par le launcher.
 
 ---
 
@@ -242,7 +246,9 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 
 Le dock donne aussi accès à *Manettes*, *Paramètres* et *Alimentation* :
 **A** sur la pastille Power ouvre le menu *Veille / Redémarrer / Éteindre*,
-**B** le referme sans rien exécuter.
+**B** le referme sans rien exécuter. Le menu Guide expose la même entrée
+*Alimentation*, seul moyen d’atteindre le menu Power quand une session
+conservée détient **A** sur l’accueil.
 
 Le binding Guide est **configurable et appris** depuis l'app (mode
 apprentissage : « appuyez sur le bouton à assigner »). Pour Moonlight, préférer

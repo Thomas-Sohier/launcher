@@ -43,7 +43,11 @@ lib/src/
 Les menus modaux (Guide, Power) suivent le même schéma : un notifier `models`
 → `application` pour la sélection courante, un widget `presentation` monté en
 `Positioned.fill` au-dessus de l'accueil, et le routage des touches dans
-`ShellController` avant la hiérarchie home/settings. Les effets système
+`ShellController` avant la hiérarchie home/settings. Un seul modal possède la
+surface, le dernier ouvert gagne : ouvrir le menu Guide referme le menu Power,
+alors que la ligne *Alimentation* du Guide ouvre le menu Power **au-dessus** du
+Guide (la même composition `PauseOverlay` / surface Guide porte les deux
+widgets), pour qu'une session pausée garde son overlay. Les effets système
 restent derrière un port injecté — `PowerPort`, sélectionné par
 `powerPortProvider` — pour que les tests n'éteignent jamais la machine et
 qu'une nouvelle plateforme n'ajoute qu'un fichier `<os>_power.dart` plus une

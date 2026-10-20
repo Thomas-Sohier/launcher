@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 
@@ -92,6 +93,15 @@ class _NativeOverlaySurface extends ConsumerWidget {
     final sessionKind = active?.entry.launchSpec.profile == AppProfile.realtime
         ? OverlaySessionKind.moonlightActive
         : OverlaySessionKind.localPaused;
-    return OverlayMenu(appTitle: title, sessionKind: sessionKind);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        OverlayMenu(appTitle: title, sessionKind: sessionKind),
+        // The Guide menu's Power row opens the dock's modal. It has to live in
+        // this view: it is the surface the player sees, the home view is under
+        // the paused application.
+        const PowerMenu(),
+      ],
+    );
   }
 }
