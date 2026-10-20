@@ -1,0 +1,173 @@
+# AGENTS.md — switch_launcher
+
+Launcher d'applis Flutter pour Linux/Sway, réplica de l'écran d'accueil Switch,
+piloté manette, avec overlay « Guide » qui met l'appli en cours en pause
+(`SIGSTOP`). Projet **perso, mono-développeur**. Cible : PC x86-64 Debian 12,
+session kiosk Sway.
+
+> Doc produit complète : `README.md`. Spécification : `docs/SPEC.md`.
+> Ce fichier couvre **comment lancer, builder et tester**, plus les règles de
+> tenue de la documentation.
+
+## Toolchain
+
+- **Flutter n'est PAS dans le PATH.** Il vit dans `~/flutter`. Préfixer chaque
+  session :
+  ```bash
+  export PATH="$HOME/flutter/bin:$PATH"
+  ```
+- SDK Dart ≥ 3.6 / Flutter ≥ 3.27 (requis par `Color.withValues()`).
+- Le compilateur C (clang/cmake/ninja, via apt) n'est nécessaire que pour le
+  **build Linux natif**, pas pour les tests.
+- Le dossier `linux/` (runner GTK) est généré, partiellement git-ignoré. S'il
+  manque : `flutter create --platforms=linux .` puis réappliquer le patch
+  `app_id = fl_launcher` de `docs/linux-runner-patch.md`.
+
+## Commandes courantes
+
+```bash
+export PATH="$HOME/flutter/bin:$PATH"
+
+flutter pub get              # dépendances (après clone / changement pubspec)
+flutter analyze              # lint (analysis_options.yaml, strict-casts)
+flutter test                 # tests de logique pure (pas de matériel/Sway)
+flutter build linux --release
+```
+
+## Tester visuellement (sans machine cible)
+
+Le projet n'a **pas besoin de Sway ni de manette** pour prévisualiser l'UI. Le
+test `test/screenshot_test.dart` rend le vrai arbre de widgets en headless et
+compare les PNG de `test/goldens/`. Utiliser `--update-goldens` uniquement
+après une revue visuelle volontaire.
+
+```bash
+export PATH="$HOME/flutter/bin:$PATH"
+flutter test --update-goldens test/screenshot_test.dart
+```
+
+Écrans générés dans `test/goldens/` :
+
+| Fichier | Vue |
+|---|---|
+| `home_1280x720.png` | accueil, petit écran |
+| `home_1920x1080.png` | accueil, 1080p |
+| `home_3440x1440.png` | accueil, ultrawide |
+| `home_dock_1920x1080.png` | accueil, focus sur le dock |
+| `overlay_1920x1080.png` | overlay pause (bouton Guide) |
+| `power_menu_1920x1080.png` | menu Alimentation du dock |
+| `settings_*.png`, `controllers_*.png` | Paramètres et Manettes |
+
+Pour écouter les effets sonores (synthétisés, joués via ALSA) :
+`dart run tool/play_sounds.dart` ; `--wav build/sounds` les exporte en WAV.
+
+**Workflow de revue visuelle pour l'agent** : lancer la commande ci-dessus,
+puis lire les PNG de `test/goldens/` pour regarder le rendu. C'est la façon de
+valider un changement d'UI sans la cible.
+
+> Note : `test/failures/` est produit par un golden strict qui a échoué ; on
+> peut l'ignorer / le nettoyer, ce n'est pas une source de vérité.
+
+## Lancer sur la cible (résumé)
+
+Déploiement via `./deploy/install.sh {build|binary|system|user|all}`. Détails,
+manette xpadneo, session kiosk et dépannage SSH : voir `README.md` §Build et
+§Dépannage.
+
+## Documentation — règle permanente
+
+**Toute modification fonctionnelle met à jour la doc dans le même changement.**
+Pas de « je documenterai après » : une doc périmée est un bug.
+
+- **`README.md` toujours à jour** : répercuter le changement dans les sections
+  concernées (`Fonctionnalités`, `Architecture`, `Build & installation`,
+  `Utilisation & contrôles`, `Configuration`, `Tests`, `État & roadmap`,
+  `Structure du dépôt`). Si le comportement change, la ligne du README change.
+- **`TODO.md` si la tâche y figure** : cocher la case (`- [x]`) ou mettre
+  l'entrée à jour quand la tâche est traitée. Ajouter au `TODO.md` les points
+  relevés en passant (incohérences, dette, à-valider-sur-la-cible) au lieu de
+  les laisser uniquement dans la conversation.
+- **Autres docs** : `docs/SPEC.md` (spécification), `docs/ui-architecture.md`,
+  `docs/monorepo.md`, `docs/*_PLAN.md` quand le périmètre concerné bouge.
+- **Renommages / chemins / commandes** : chercher toutes les mentions
+  (`rg 'ancien-nom'`) et les corriger partout, y compris dans ce fichier.
+- Une commande, un chemin de fichier ou un chiffre cité dans la doc doit être
+  vérifié (exécuté ou lu), pas recopié de mémoire.
+
+## Portabilité — contrats d'abord
+
+Le projet vise Linux/Sway aujourd'hui, mais **tout ce qui touche au système
+doit rester remplaçable** : un contrat (interface Dart) d'un côté, une
+implémentation par plateforme de l'autre, et **un seul** endroit qui choisit.
+Objectif : un futur portage (Windows déjà partiellement là, macOS, un autre
+compositeur) doit être **additif** — un fichier + une ligne — et non une chasse
+aux `Platform.is…` dans tout le code.
+
+### Règles
+
+- **Un contrat par capacité système**, nommé `<Domaine>Port` (`abstract
+  interface class`), dans la couche qui l'utilise (`features/<x>/application/`).
+  Le contrat ne mentionne ni OS, ni binaire, ni chemin : il parle en intentions
+  (`execute(PowerAction)`, `launch(...)`), pas en commandes.
+- **Le contrat a ses propres objets** : tout ce qui le traverse est un type de
+  la couche d'abstraction (`MoonlightApplication`, `MoonlightArtwork`,
+  `MoonlightLaunch`, `PowerAction`), jamais un type emprunté à la couche
+  technique. Aucun chemin de fichier, URI `file:`, argv, JSON, code de sortie ou
+  type d'exception interne ne franchit la frontière : **l'implémentation traduit
+  dans les deux sens** (JSON du helper → `MoonlightApplication`, fichier
+  temporaire → octets → `MoonlightArtwork`, `MoonlightHelperException` →
+  `MoonlightException`). Les types techniques (`MoonlightHelperClient`, protocole
+  du helper, `CommandPower`) restent internes à l'implémentation.
+- **Corollaire** : si un paramètre n'existe que pour satisfaire
+  l'implémentation — chemin de cache, dossier temporaire, format de sortie — il
+  est du mauvais côté de la frontière. Il appartient à l'appelant (cache et
+  validation dans l'app), pas au contrat.
+- **Une implémentation par plateforme** : `<os>_<capacité>.dart`
+  (`linux_power.dart`, `windows_power.dart`, `macos_power.dart`). Une base
+  commune (`CommandPower`, `ManualInputService`…) factorise ce qui est
+  réellement partagé — point d'injection, contrat d'erreur — jamais la logique
+  d'un OS.
+- **Sélection unique dans un provider dédié** (`providers/*_providers.dart`).
+  C'est le seul fichier autorisé à lire `Platform.isLinux/isWindows/isMacOS`.
+  Aucun `Platform.is…` dans les widgets, les modèles, le shell ou les
+  notifiers : ils dépendent du port, jamais de l'OS.
+- **Toujours une implémentation de repli** (`UnsupportedPower`,
+  `ManualInputService`) qui échoue *proprement* : l'écran reste utilisable et
+  l'action affiche un message traduit. Jamais d'exception silencieuse, jamais
+  une fonctionnalité qui disparaît sans explication.
+- **Effets de bord injectés** : runner de process, horloge, accès disque,
+  signaux. Un test doit pouvoir vérifier les argv d'une plateforme **depuis
+  n'importe quelle machine**, et le chemin d'échec (exit ≠ 0 → exception typée
+  → toast) doit être couvert.
+- **Erreurs localisées** : un backend lève une exception typée
+  (`PowerExecutionException`) ; la couche UI la présente via `AppStrings`
+  (`_strings.labelled('…', error)`), pas de `stderr` brut sans libellé.
+- **Pas de shell** : argv fixe, jamais une commande concaténée avec une valeur
+  de configuration ou une entrée utilisateur.
+- **Extraction en package** dès que le contrat grossit ou exige du
+  natif/FFI (comme `launcher_input_linux`) : `packages/launcher_<domaine>`
+  déclaré dans le `workspace:`, importé par son API publique et documenté dans
+  `docs/monorepo.md`. Sinon, rester dans l'application.
+- **Dette assumée = dette écrite** : un backend non validé sur sa cible part
+  dans `TODO.md` (§ *à valider sur la cible*), pas dans un commentaire
+  optimiste.
+
+### Checklist — ajouter une plateforme
+
+1. Une implémentation du contrat : `<os>_<capacité>.dart` (ou un package si
+   elle a besoin de natif).
+2. Une branche dans le provider de sélection, l'implémentation de repli restant
+   en dernier.
+3. Un test des argv + du chemin d'échec, avec un runner factice, et un test que
+   les erreurs techniques arrivent traduites dans le type du contrat.
+4. `README.md` (plateformes supportées, dépendances système, dépannage) et
+   `docs/monorepo.md` si un package apparaît.
+5. `TODO.md` pour ce qui reste à valider sur la cible (matériel,
+   permissions).
+
+## Git & workflow
+
+- Remote `origin` : `github.com:Thomas-Sohier/launcher` (ne pousser que sur
+  demande).
+- **Rester sur `main` en permanence**, sauf indication contraire explicite.
+- Mono-dév, usage perso : commits directs sur `main`.

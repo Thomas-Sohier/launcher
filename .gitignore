@@ -22,7 +22,7 @@ pubspec.lock
 *.iml
 .DS_Store
 
-# Strict-golden failure dumps (throwaway; see CLAUDE.md)
+# Strict-golden failure dumps (throwaway; see AGENTS.md)
 test/failures/
 
 # Spécification produit — gardée hors VCS

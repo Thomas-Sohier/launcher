@@ -58,7 +58,7 @@ Le SDK local précédemment inspecté indique Flutter **3.47.3** ; ses headers e
 
 Le helper `packages/launcher_moonlight_native/` est un processus d’intégration `libgamestream`, pas un contrôleur existant du forwarding des entrées du client de streaming.
 
-Documentation concernée : `README.md`, `docs/SPEC.md` §§3–7, 10 et annexe A, `docs/linux-runner-patch.md`, `CLAUDE.md`.
+Documentation concernée : `README.md`, `docs/SPEC.md` §§3–7, 10 et annexe A, `docs/linux-runner-patch.md`, `AGENTS.md`.
 
 ## 3. Questions restantes et hypothèses à valider explicitement
 
@@ -234,7 +234,7 @@ Ajouter à l’accueil un accès clair à la session conservée. Corriger le blo
 
 ### 8. Finaliser les tests et la documentation native
 
-**Fichiers :** tests ci-dessous, `CLAUDE.md`, `README.md`, `docs/linux-runner-patch.md`, `pubspec.yaml`.
+**Fichiers :** tests ci-dessous, `AGENTS.md`, `README.md`, `docs/linux-runner-patch.md`, `pubspec.yaml`.
 
 Documenter le minimum Flutter effectivement validé, la dépendance `gtk-layer-shell`, la reconstruction du runner et les limites du backend Moonlight supporté.
 
@@ -285,7 +285,7 @@ flutter test --update-goldens test/screenshot_test.dart
 flutter test test/screenshot_test.dart
 ```
 
-**Lire les PNG générés avec l’outil de lecture**, notamment les captures accueil et overlay listées dans `CLAUDE.md`, puis les nouvelles variantes. Un golden ne valide pas la transparence entre applications.
+**Lire les PNG générés avec l’outil de lecture**, notamment les captures accueil et overlay listées dans `AGENTS.md`, puis les nouvelles variantes. Un golden ne valide pas la transparence entre applications.
 
 ### Build natif
 
