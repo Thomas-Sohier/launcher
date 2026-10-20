@@ -11,8 +11,20 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   annule ; les actions passent par `SystemPower` (`systemctl suspend|reboot|
   poweroff`, refus remonté en toast). Reste à valider sur la cible : la veille
   réveille-t-elle bien la session Sway sans perdre le catalogue ?
-- [ ] **X / Y sur l'accueil** : réservés, sans effet. Prévoir un menu
-  « Options » façon Switch (infos, retirer de la liste, fermer le logiciel).
+- [x] **X sur l'accueil** : menu modal *Options* (`features/options/`) sur la
+  tuile sélectionnée, routé par `ShellController._onOptionsNav` et monté dans
+  l'accueil. `Informations` (source, type, profil, commande, identifiant) est un
+  panneau en lecture seule dans le même panneau, `B` revient à la liste.
+  `Retirer de la liste` écrit l'id du nœud dans `hidden_entries`
+  (`SettingsActions.removeFromList`) et le catalogue le filtre, dossiers et
+  compteurs recalculés. `Fermer le logiciel` (`AppController.closeActive`)
+  n'apparaît que si la tuile est l'application en cours, session conservée
+  comprise — `X` reste donc ouvert même quand **A** est monopolisé par la
+  reprise. Reste ouvert : les tuiles dossier n'ont pas d'options (`X` y sonne la
+  butée) ; dossiers et streams Moonlight restent retirables via leur propre
+  tuile.
+- [ ] **Y sur l'accueil** : toujours réservé. Prévoir les favoris (tuile
+  dédiée, ordre par favori puis par dernier lancement).
 - [ ] **Fond vidéo** (M7, *roadmap*).
 - [ ] **Utilisateurs** : un seul profil, avatar = initiale. Ajouter une image
   d'avatar configurable, éventuellement plusieurs profils.

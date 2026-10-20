@@ -169,6 +169,9 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     folderSources: setChanged(next.folderSources, base.folderSources)
         ? next.folderSources
         : current.folderSources,
+    hiddenEntryIds: setChanged(next.hiddenEntryIds, base.hiddenEntryIds)
+        ? next.hiddenEntryIds
+        : current.hiddenEntryIds,
     language: next.language != base.language ? next.language : current.language,
     soundEffects: next.soundEffects != base.soundEffects
         ? next.soundEffects
@@ -208,6 +211,13 @@ final inputBindingsKeyProvider = Provider<String>((ref) {
 final folderSourcesKeyProvider = Provider<String>((ref) {
   final sources = ref.watch(settingsProvider).folderSources.toList()..sort();
   return sources.join('\u0000');
+});
+
+/// Same trick for the tiles removed from the home list: the catalogue rebuilds
+/// only when the hidden set actually changes.
+final hiddenEntryIdsKeyProvider = Provider<String>((ref) {
+  final ids = ref.watch(settingsProvider).hiddenEntryIds.toList()..sort();
+  return ids.join('\u0000');
 });
 
 final homeSettingsProvider = Provider<Settings>((ref) {

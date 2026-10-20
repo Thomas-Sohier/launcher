@@ -20,6 +20,10 @@ lib/src/
       models/                     OverlayChoice
       application/                overlay_provider.dart
       presentation/               PauseOverlay et OverlayMenu
+    options/
+      models/                     OptionsRow, OptionsMenuState
+      application/                options_menu_provider.dart
+      presentation/               OptionsMenu (liste et panneau Informations)
     power/
       models/                     PowerAction
       application/                power_menu_provider.dart, power_port.dart
@@ -40,14 +44,17 @@ lib/src/
   providers/                      injection : services, backends (input, power, moonlight), shell
 ```
 
-Les menus modaux (Guide, Power) suivent le même schéma : un notifier `models`
-→ `application` pour la sélection courante, un widget `presentation` monté en
-`Positioned.fill` au-dessus de l'accueil, et le routage des touches dans
-`ShellController` avant la hiérarchie home/settings. Un seul modal possède la
-surface, le dernier ouvert gagne : ouvrir le menu Guide referme le menu Power,
-alors que la ligne *Alimentation* du Guide ouvre le menu Power **au-dessus** du
-Guide (la même composition `PauseOverlay` / surface Guide porte les deux
-widgets), pour qu'une session pausée garde son overlay. Les effets système
+Les menus modaux (Guide, Power, Options) suivent le même schéma : un notifier
+`models` → `application` pour la sélection courante, un widget `presentation`
+monté en `Positioned.fill` au-dessus de l'accueil, et le routage des touches
+dans `ShellController` avant la hiérarchie home/settings. Un seul modal possède
+la surface, le dernier ouvert gagne : ouvrir le menu Guide referme les menus
+Power et Options, alors que la ligne *Alimentation* du Guide ouvre le menu Power
+**au-dessus** du Guide (la même composition `PauseOverlay` / surface Guide porte
+les deux widgets), pour qu'une session pausée garde son overlay. Le menu Options
+n'agit jamais sur le cycle de vie par lui-même : le retrait d'une tuile passe
+par `SettingsActions` (persistance `hidden_entries`), la fermeture par
+`AppController.closeActive()`. Les effets système
 restent derrière un port injecté — `PowerPort`, sélectionné par
 `powerPortProvider` — pour que les tests n'éteignent jamais la machine et
 qu'une nouvelle plateforme n'ajoute qu'un fichier `<os>_power.dart` plus une
@@ -76,6 +83,7 @@ Le `NavigationInputRegion` de l'application (`lib/src/app/input/`) adapte les to
 | Flèches | Déplacer la sélection |
 | Entrée, Entrée pavé numérique, Espace | Confirmer |
 | Échap, Retour arrière | Retour / annuler ; reprendre dans l'overlay |
+| X, Y | Boutons X et Y du gamepad (menu Options de la tuile / réservé) |
 | Page précédente / Page suivante | Section ou catégorie précédente / suivante |
 
 Les flèches acceptent la répétition du clavier. Confirmer et revenir agissent uniquement au premier appui. Les combinaisons Ctrl, Alt ou Meta et les champs de texte gardent leurs touches. Échap sur l'accueil conserve le comportement du bouton B du gamepad, sans quitter le launcher. La capture globale du Guide pour une application Linux au premier plan reste gérée par evdev.

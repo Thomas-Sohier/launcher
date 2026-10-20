@@ -45,6 +45,12 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   aperçu 2×2 : au plus trois artworks, la quatrième cellule affichant le nombre
   d’applications. **A** ouvre le dossier, **B** revient à la racine (indication
   *B Retour* dans le pied de page).
+- **Options de tuile (X)** : menu modal *Informations / Retirer de la liste /
+  Fermer le logiciel*. Les informations (source, type, profil, commande,
+  identifiant) sont en lecture seule ; retirer une tuile écrit son id dans
+  `hidden_entries` sans toucher à l'entrée de configuration ; *Fermer le
+  logiciel* n'apparaît que pour l'application en cours, session conservée
+  comprise.
 - **Session conservée** : Retour à l’accueil ne ferme pas l’application. Une
   bannière de reprise est affichée sur l’accueil et **A** reprend cette session
   au lieu de lancer une seconde application.
@@ -246,7 +252,8 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | **↓ / ↑** | Descendre au dock / remonter aux tuiles |
 | **A** | Lancer/activer ; accueil avec session : reprendre la session |
 | **B** | Retour (dans le menu : reprise rapide) |
-| **X / Y** | Actions contextuelles (favori/infos — réservé) |
+| **X** | Menu *Options* de la tuile : informations, retirer de la liste, fermer le logiciel |
+| **Y** | Réservé (favoris, non implémenté) |
 | **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) |
 | **Guide** (configurable) | Overlay pause / retour menu |
 
@@ -255,6 +262,13 @@ Le dock donne aussi accès à *Manettes*, *Paramètres* et *Alimentation* :
 **B** le referme sans rien exécuter. Le menu Guide expose la même entrée
 *Alimentation*, seul moyen d’atteindre le menu Power quand une session
 conservée détient **A** sur l’accueil.
+
+**X** sur une tuile (application ouverte ou non) ouvre le menu *Options* :
+*Informations* (source, type, profil, commande, identifiant), *Retirer de la
+liste* (la tuile disparaît, l’entrée reste dans `config.toml` et revient en
+supprimant son id de `hidden_entries`), et *Fermer le logiciel* — cette ligne
+n’apparaît que si la tuile est l’application en cours, session conservée
+comprise. **Y** reste libre pour les favoris.
 
 Le binding Guide est **configurable et appris** depuis l'app (mode
 apprentissage : « appuyez sur le bouton à assigner »). Pour Moonlight, préférer
@@ -295,6 +309,9 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   runtime, jamais persistés.
 - `folder_sources` (`["local", "moonlight"]`) regroupe les applis en tuiles
   dossier ; vide par défaut. Même réglage dans Paramètres › Accueil.
+- `hidden_entries` liste les tuiles retirées par le menu *Options* (`local:<id>`,
+  `moonlight:<hôte>:<app>`) ; vide par défaut. Supprimer une entrée de cette
+  liste fait revenir la tuile au prochain démarrage.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
 
 ---
@@ -316,11 +333,13 @@ Couverture : parsing/round-trip des **bindings** + détecteur + apprentissage,
 **FSM** et orchestration Guide (pause locale, Moonlight sans suspension,
 session conservée), parsing **config** TOML, recherche dans l'**arbre Sway**,
 navigation Settings/home, **menu Power** (argv de chaque backend, repli
-`UnsupportedPower`, refus remonté), **client Moonlight** (contrat + backend
-Embedded : routage des intentions, refus de PIN absent, repli
-`UnsupportedMoonlightBackend`), bootstrap et **métriques responsive**. Les
-captures headless couvrent les menus local/Moonlight, le menu Power et
-l’accueil avec session conservée.
+`UnsupportedPower`, refus remonté), **menu Options** de tuile (sélection,
+panneau d’informations, retrait persistant filtré du catalogue), **client
+Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
+absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
+responsive**. Les captures headless couvrent les menus local/Moonlight, le menu
+Power, les options de tuile (liste et informations) et l’accueil avec session
+conservée.
 
 ---
 
@@ -380,7 +399,7 @@ switch_launcher/
 │       ├── config/                     # Couche 3
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
 │       ├── app/                        # routeur et mode du shell
-│       ├── features/                   # home, settings, overlay, power
+│       ├── features/                   # home, settings, overlay, power, options
 │       └── shared/                     # thème, layout, assets, notifications
 ├── packages/
 │   ├── launcher_input/           # contrats et logique Dart pure

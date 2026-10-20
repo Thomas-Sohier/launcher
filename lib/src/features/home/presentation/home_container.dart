@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart
 import 'package:switch_launcher/src/features/home/presentation/widgets/home_footer.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
+import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
@@ -39,8 +40,12 @@ class HomeContainer extends ConsumerWidget {
           const _HomeContent(),
           const _RetainedSessionHost(),
           const Positioned.fill(child: PauseOverlay()),
-          // Modal over the home surface: opened by the dock's Power button.
-          if (!overlayVisible) const Positioned.fill(child: PowerMenu()),
+          // Modals over the home surface: the dock's Power menu and the tile
+          // Options. The pause surface draws them itself while it is up.
+          if (!overlayVisible) ...[
+            const Positioned.fill(child: PowerMenu()),
+            const Positioned.fill(child: OptionsMenu()),
+          ],
         ],
       ),
     );

@@ -48,6 +48,26 @@ void main() {
         Settings.fromMap(const {'sound_device': ' '}).soundDevice,
         'default',
       );
+      expect(cfg.settings.hiddenEntryIds, isEmpty);
+      expect(
+        Settings.fromMap(const {
+          'hidden_entries': ['local:retroarch', 'moonlight:host:3'],
+        }).hiddenEntryIds,
+        {'local:retroarch', 'moonlight:host:3'},
+      );
+    });
+
+    test('removed tiles survive a TOML round-trip', () {
+      final hidden = cfg.settings.copyWith(hiddenEntryIds: {'local:retroarch'});
+      final reloaded = LauncherConfig.fromMap(
+        TomlDocument.parse(
+          TomlDocument.fromMap(
+            LauncherConfig(settings: hidden, sections: cfg.sections).toMap(),
+          ).toString(),
+        ).toMap(),
+      );
+      expect(reloaded.settings.hiddenEntryIds, {'local:retroarch'});
+      expect(reloaded.allEntries.length, 2);
     });
 
     test('entries and profiles/actions parse', () {

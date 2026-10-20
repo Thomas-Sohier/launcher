@@ -44,29 +44,37 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
       (config) => config.value?.sections ?? const <MenuSection>[],
     ),
   );
+  // Tiles removed from the list through the Options menu: the config keeps the
+  // entry, the catalogue skips it.
+  ref.watch(hiddenEntryIdsKeyProvider);
+  final hidden = ref.read(settingsProvider).hiddenEntryIds;
+  CatalogApplicationAdapter localApplication(MenuEntry entry) =>
+      CatalogApplicationAdapter(
+        namespace: 'local',
+        sourceId: entry.id,
+        source: const CatalogSource(kind: CatalogSourceKind.local),
+        title: entry.title,
+        subtitle: entry.subtitle,
+        badge: entry.badge,
+        artwork: entry.artwork,
+        launchSpec: entry.launchSpec,
+      );
   final local = configured
       .map(
         (section) => CatalogApplicationSection(
           name: section.name,
           entries: section.entries
-              .map(
-                (entry) => CatalogApplicationAdapter(
-                  namespace: 'local',
-                  sourceId: entry.id,
-                  source: const CatalogSource(kind: CatalogSourceKind.local),
-                  title: entry.title,
-                  subtitle: entry.subtitle,
-                  badge: entry.badge,
-                  artwork: entry.artwork,
-                  launchSpec: entry.launchSpec,
-                ),
-              )
+              .map(localApplication)
+              .where((application) => !hidden.contains(application.id))
               .toList(growable: false),
         ),
       )
       .toList(growable: false);
   final remote =
-      ref.watch(moonlightCatalogProvider).value ?? const <CatalogApplication>[];
+      (ref.watch(moonlightCatalogProvider).value ??
+              const <CatalogApplication>[])
+          .where((application) => !hidden.contains(application.id))
+          .toList(growable: false);
   // The seeded configuration contains an empty "Apps" section. Keep it when
   // there is no catalogue at all (so the empty-state UI remains meaningful),
   // but do not let it hide the first remote section once Moonlight is ready.

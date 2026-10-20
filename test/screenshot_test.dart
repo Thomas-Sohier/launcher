@@ -22,6 +22,9 @@ import 'package:switch_launcher/src/features/controllers/presentation/controller
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/session_resume_banner.dart';
+import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
+import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
@@ -447,6 +450,20 @@ void main() {
     );
   }
 
+  Widget tileOptions({bool details = false}) {
+    return Stack(
+      children: [
+        _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(sections: config.sections, tileIndex: 0),
+          assetsRoot: '/nonexistent',
+        ),
+        Positioned.fill(child: _OptionsHost(details: details)),
+      ],
+    );
+  }
+
   Widget retainedHome() {
     return Stack(
       children: [
@@ -622,6 +639,20 @@ void main() {
   testWidgets(
     'power menu 1920x1080',
     (t) => capture(t, 'power_menu_1920x1080', 1920, 1080, powerMenu()),
+  );
+  testWidgets(
+    'tile options menu 1920x1080',
+    (t) => capture(t, 'options_menu_1920x1080', 1920, 1080, tileOptions()),
+  );
+  testWidgets(
+    'tile options details 1920x1080',
+    (t) => capture(
+      t,
+      'options_details_1920x1080',
+      1920,
+      1080,
+      tileOptions(details: true),
+    ),
   );
   testWidgets(
     'home retained Moonlight session 1920x1080',
@@ -809,4 +840,49 @@ class _PowerHost extends StatelessWidget {
 class _PreviewPower extends PowerMenuNotifier {
   @override
   PowerAction? build() => PowerAction.sleep;
+}
+
+class _OptionsHost extends StatelessWidget {
+  const _OptionsHost({required this.details});
+
+  final bool details;
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      overrides: [
+        themeProvider.overrideWithValue(
+          LauncherTheme(accent: const Color(0xFF00E5FF)),
+        ),
+        optionsMenuProvider.overrideWith(
+          () => _PreviewOptions(
+            OptionsMenuState(
+              node: const CatalogApplicationAdapter(
+                namespace: 'local',
+                sourceId: 'retroarch',
+                source: CatalogSource(kind: CatalogSourceKind.local),
+                title: 'RetroArch',
+                launchSpec: ApplicationLaunchSpec(
+                  executable: 'retroarch',
+                  arguments: ['-f'],
+                ),
+              ),
+              canClose: true,
+              detailsVisible: details,
+            ),
+          ),
+        ),
+      ],
+      child: const OptionsMenu(),
+    );
+  }
+}
+
+class _PreviewOptions extends OptionsMenuNotifier {
+  _PreviewOptions(this.initial);
+
+  final OptionsMenuState initial;
+
+  @override
+  OptionsMenuState? build() => initial;
 }

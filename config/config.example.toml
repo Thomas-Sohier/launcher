@@ -43,6 +43,11 @@ app_workspace      = 2
 # Also configurable in-app: Paramètres > Accueil > Organisation en dossiers.
 folder_sources = []
 
+# Tiles hidden from the home list (Options > Remove from the list). Ids are
+# `local:<entry id>` or `moonlight:<host>:<app>`; deleting one brings the tile
+# back. The entry itself stays in [[menu]] / the Moonlight catalogue.
+hidden_entries = []
+
 # --- Sections & entries --------------------------------------------------
 
 [[menu]]

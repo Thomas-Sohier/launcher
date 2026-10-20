@@ -278,12 +278,14 @@ class Settings {
     this.overscanSafeAreaFraction = 0.05,
     this.uiScale = 1.0,
     Set<String> folderSources = const {},
+    Set<String> hiddenEntryIds = const {},
     this.language = 'auto',
     this.soundEffects = true,
     this.soundVolume = 0.7,
     this.soundDevice = 'default',
   }) : _fallbackBindings = fallbackBindings,
-       _folderSources = folderSources;
+       _folderSources = folderSources,
+       _hiddenEntryIds = hiddenEntryIds;
 
   final String? background;
   final String guideBinding;
@@ -304,6 +306,12 @@ class Settings {
   final double uiScale;
   final Set<String> _folderSources;
   Set<String> get folderSources => Set.unmodifiable(_folderSources);
+
+  /// Node ids (`local:<id>`, `moonlight:<host>:<app>`) removed from the home
+  /// list through the tile Options menu. The catalogue skips them; the
+  /// configuration keeps the entry, so deleting `hidden_entries` restores it.
+  final Set<String> _hiddenEntryIds;
+  Set<String> get hiddenEntryIds => Set.unmodifiable(_hiddenEntryIds);
   final String language;
 
   /// Navigation sounds (§5.4), synthesised and played through ALSA.
@@ -348,6 +356,9 @@ class Settings {
       folderSources: Set<String>.unmodifiable(
         (m['folder_sources'] as List? ?? const []).map((value) => '$value'),
       ),
+      hiddenEntryIds: Set<String>.unmodifiable(
+        (m['hidden_entries'] as List? ?? const []).map((value) => '$value'),
+      ),
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
           : 'auto',
@@ -381,6 +392,7 @@ class Settings {
     double? overscanSafeAreaFraction,
     double? uiScale,
     Set<String>? folderSources,
+    Set<String>? hiddenEntryIds,
     String? language,
     bool? soundEffects,
     double? soundVolume,
@@ -405,6 +417,7 @@ class Settings {
           overscanSafeAreaFraction ?? this.overscanSafeAreaFraction,
       uiScale: uiScale ?? this.uiScale,
       folderSources: folderSources ?? this.folderSources,
+      hiddenEntryIds: hiddenEntryIds ?? this.hiddenEntryIds,
       language: language ?? this.language,
       soundEffects: soundEffects ?? this.soundEffects,
       soundVolume: soundVolume ?? this.soundVolume,
@@ -431,6 +444,7 @@ class Settings {
       'overscan_safe_area_fraction': overscanSafeAreaFraction,
       'ui_scale': uiScale,
       'folder_sources': folderSources.toList(growable: false),
+      'hidden_entries': hiddenEntryIds.toList(growable: false),
       'language': language,
       'sound_effects': soundEffects,
       'sound_volume': soundVolume,
@@ -465,6 +479,7 @@ class Settings {
           overscanSafeAreaFraction == other.overscanSafeAreaFraction &&
           uiScale == other.uiScale &&
           setEquals(folderSources, other.folderSources) &&
+          setEquals(hiddenEntryIds, other.hiddenEntryIds) &&
           language == other.language &&
           soundEffects == other.soundEffects &&
           soundVolume == other.soundVolume &&
@@ -489,6 +504,7 @@ class Settings {
     overscanSafeAreaFraction,
     uiScale,
     Object.hashAllUnordered(folderSources),
+    Object.hashAllUnordered(hiddenEntryIds),
     language,
     soundEffects,
     soundVolume,

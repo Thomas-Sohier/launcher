@@ -174,6 +174,17 @@ class SettingsActions {
     }
   }
 
+  /// Hides a tile from the home list. The configuration keeps the entry, so
+  /// deleting its id from `hidden_entries` restores the tile.
+  Future<void> removeFromList(String nodeId) async {
+    final settings = ref.read(settingsProvider);
+    if (settings.hiddenEntryIds.contains(nodeId)) return;
+    await _save(
+      settings.copyWith(hiddenEntryIds: {...settings.hiddenEntryIds, nodeId}),
+      _strings.text('Removed from the list'),
+    );
+  }
+
   Future<void> _save(Settings settings, String confirmation) async {
     try {
       await ref.read(configProvider.notifier).saveSettings(settings);

@@ -18,6 +18,8 @@ import 'package:switch_launcher/src/features/controllers/application/controllers
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
+import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
@@ -67,6 +69,10 @@ class ShellController extends Notifier<ShellMode> {
           ref.read(powerMenuProvider.notifier).hide();
           return;
         }
+        if (ref.read(optionsMenuProvider) != null) {
+          ref.read(optionsMenuProvider.notifier).hide();
+          return;
+        }
         if (state != ShellMode.controllers) _controller?.handleGuide();
       }),
       input.onActivity.listen((_) => _controller?.wakeDisplay()),
@@ -79,7 +85,10 @@ class ShellController extends Notifier<ShellMode> {
     // modal *above* the Guide (`OverlayChoice.power`), so a retained or paused
     // session keeps its overlay while the menu is up.
     ref.listen(overlayProvider, (_, next) {
-      if (next != null) ref.read(powerMenuProvider.notifier).hide();
+      if (next != null) {
+        ref.read(powerMenuProvider.notifier).hide();
+        ref.read(optionsMenuProvider.notifier).hide();
+      }
     });
 
     final ctrl = _controller;
@@ -151,13 +160,22 @@ class ShellController extends Notifier<ShellMode> {
       _onPowerNav(key);
       return;
     }
+    if (ref.read(optionsMenuProvider) != null) {
+      _onOptionsNav(key);
+      return;
+    }
     // A retained session owns the input while the launcher home is visible.
     // A is the single, explicit resume affordance; no home tile or dock action
     // may accidentally start a second application. Power and Settings stay
-    // reachable through the Guide menu (`OverlayChoice.power` / `.settings`).
+    // reachable through the Guide menu (`OverlayChoice.power` / `.settings`),
+    // and X still opens the tile Options (it never launches anything).
     if (state == ShellMode.home && ref.read(overlayProvider) == null) {
       final controller = _controller;
       if (controller?.guideState == GuideSessionState.retained) {
+        if (key == NavKey.x) {
+          _openOptions();
+          return;
+        }
         _onRetainedSessionNav(key);
         return;
       }
@@ -205,8 +223,9 @@ class ShellController extends Notifier<ShellMode> {
       case NavKey.b:
         if (focus.back()) _sfx(SoundEffect.back);
       case NavKey.x:
+        _openOptions();
       case NavKey.y:
-        break; // Réservé / sans effet sur l'accueil (§5.2)
+        break; // Reserved: favourites are not implemented yet (§5.2)
     }
   }
 
@@ -414,6 +433,76 @@ class ShellController extends Notifier<ShellMode> {
     }
   }
 
+  // --- Menu Options (§5.2) --------------------------------------------------
+
+  /// X on a tile opens the Options menu. Folders have no options yet, so the
+  /// key only bumps against the boundary there.
+  void _openOptions() {
+    final focus = ref.read(focusProvider);
+    final node = focus.selectedNode;
+    if (focus.region != FocusRegion.tiles || node is! CatalogApplication) {
+      _sfx(SoundEffect.boundary);
+      return;
+    }
+    // Closing is only meaningful for the application that is actually running,
+    // possibly kept on the home screen as a retained session.
+    final runningId = _controller?.snapshot.applicationId ?? '';
+    _sfx(SoundEffect.menuOpen);
+    ref
+        .read(optionsMenuProvider.notifier)
+        .show(node, canClose: runningId.isNotEmpty && runningId == node.id);
+  }
+
+  void _onOptionsNav(NavKey key) {
+    final menu = ref.read(optionsMenuProvider.notifier);
+    final state = ref.read(optionsMenuProvider);
+    if (state == null) return;
+
+    if (state.detailsVisible) {
+      // Read-only panel: either face button returns to the row list.
+      if (key == NavKey.a || key == NavKey.b) {
+        _sfx(SoundEffect.back);
+        menu.back();
+      }
+      return;
+    }
+
+    switch (key) {
+      case NavKey.up:
+        menu.move(-1);
+        _sfx(SoundEffect.move);
+      case NavKey.down:
+        menu.move(1);
+        _sfx(SoundEffect.move);
+      case NavKey.a:
+        _run(_runOptionsRow(state.selected));
+      case NavKey.b:
+        _sfx(SoundEffect.menuClose);
+        menu.hide();
+      default:
+        break;
+    }
+  }
+
+  Future<void> _runOptionsRow(OptionsRow row) async {
+    final state = ref.read(optionsMenuProvider);
+    if (state == null) return;
+    final menu = ref.read(optionsMenuProvider.notifier);
+    switch (row) {
+      case OptionsRow.details:
+        _sfx(SoundEffect.select);
+        menu.showDetails();
+      case OptionsRow.remove:
+        _sfx(SoundEffect.select);
+        menu.hide();
+        await ref.read(settingsActionsProvider).removeFromList(state.node.id);
+      case OptionsRow.close:
+        _sfx(SoundEffect.menuClose);
+        menu.hide();
+        await _controller?.closeActive();
+    }
+  }
+
   // --- Menu Power (§5.1) ----------------------------------------------------
 
   void _onPowerNav(NavKey key) {
@@ -488,8 +577,9 @@ class ShellController extends Notifier<ShellMode> {
   }
 
   void _onControllerSignal(ControllerSignal s) {
-    // A structural signal dismisses the dock's Power menu.
+    // A structural signal dismisses the dock's Power menu and the tile Options.
     ref.read(powerMenuProvider.notifier).hide();
+    ref.read(optionsMenuProvider.notifier).hide();
     switch (s) {
       case ControllerSignal.pausedOverlay:
       case ControllerSignal.guideMenu:
