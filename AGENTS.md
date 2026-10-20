@@ -29,7 +29,8 @@ session kiosk Sway.
 export PATH="$HOME/flutter/bin:$PATH"
 
 flutter pub get              # dépendances (après clone / changement pubspec)
-flutter analyze              # lint (analysis_options.yaml, strict-casts)
+dart run tool/check.dart     # tout : format + analyze + tests packages + tests app
+flutter analyze              # lint seul (analysis_options.yaml, strict-casts)
 flutter test                 # tests de logique pure (pas de matériel/Sway)
 flutter build linux --release
 ```

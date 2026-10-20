@@ -21,7 +21,9 @@ Future<(ServerSocket, String)> _server(void Function(Socket) onClient) async {
   final directory = await Directory.systemTemp.createTemp('sway-ipc-');
   final path = '${directory.path}/socket';
   final server = await ServerSocket.bind(
-      InternetAddress(path, type: InternetAddressType.unix), 0);
+    InternetAddress(path, type: InternetAddressType.unix),
+    0,
+  );
   server.listen(onClient);
   return (server, path);
 }
@@ -30,8 +32,12 @@ void main() {
   test('command replies are paired and report Sway failures', () async {
     final (server, path) = await _server((socket) {
       socket.listen((_) {
-        socket.add(_frame(SwayMsgType.runCommand,
-            '[{"success":false,"error":"unknown command"}]'));
+        socket.add(
+          _frame(
+            SwayMsgType.runCommand,
+            '[{"success":false,"error":"unknown command"}]',
+          ),
+        );
       });
     });
     addTearDown(server.close);
@@ -42,21 +48,23 @@ void main() {
   });
 
   test(
-      'a malformed late command frame aborts the connection, not the next request',
-      () async {
-    final (server, path) = await _server((socket) {
-      socket.listen((_) {
-        socket.add(
-            Uint8List.fromList([1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0]));
+    'a malformed late command frame aborts the connection, not the next request',
+    () async {
+      final (server, path) = await _server((socket) {
+        socket.listen((_) {
+          socket.add(
+            Uint8List.fromList([1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0]),
+          );
+        });
       });
-    });
-    addTearDown(server.close);
+      addTearDown(server.close);
 
-    final client = await SwayCommandClient.connect(path);
-    addTearDown(client.close);
-    await expectLater(client.getTree(), throwsA(isA<FormatException>()));
-    await expectLater(client.getTree(), throwsA(isA<SocketException>()));
-  });
+      final client = await SwayCommandClient.connect(path);
+      addTearDown(client.close);
+      await expectLater(client.getTree(), throwsA(isA<FormatException>()));
+      await expectLater(client.getTree(), throwsA(isA<SocketException>()));
+    },
+  );
 
   test('event subscription acknowledgement is validated', () async {
     final (server, path) = await _server((socket) {

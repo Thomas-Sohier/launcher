@@ -244,7 +244,11 @@ class _Synth {
   }
 
   /// Optional room reverb, a click-free fade-out and peak normalisation.
-  Float64List _finish(Float64List out, {required double peak, double reverb = 0}) {
+  Float64List _finish(
+    Float64List out, {
+    required double peak,
+    double reverb = 0,
+  }) {
     if (reverb > 0) _Room(rate).apply(out, wet: reverb);
     final fade = math.min(out.length, (rate * .004).round());
     for (var i = 0; i < fade; i++) {

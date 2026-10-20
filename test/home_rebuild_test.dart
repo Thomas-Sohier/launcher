@@ -21,22 +21,29 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final container = ProviderContainer(overrides: [
-      settingsProvider.overrideWithValue(const Settings(showClock: false)),
-      sectionsProvider.overrideWithValue([
-        const MenuSection(name: 'Apps', entries: [
-          MenuEntry(id: 'one', title: 'Same title', exec: 'one'),
-          MenuEntry(id: 'two', title: 'Same title', exec: 'two'),
+    final container = ProviderContainer(
+      overrides: [
+        settingsProvider.overrideWithValue(const Settings(showClock: false)),
+        sectionsProvider.overrideWithValue([
+          const MenuSection(
+            name: 'Apps',
+            entries: [
+              MenuEntry(id: 'one', title: 'Same title', exec: 'one'),
+              MenuEntry(id: 'two', title: 'Same title', exec: 'two'),
+            ],
+          ),
         ]),
-      ]),
-      assetsRootProvider.overrideWithValue('/unused'),
-      appControllerProvider.overrideWithValue(null),
-    ]);
+        assetsRootProvider.overrideWithValue('/unused'),
+        appControllerProvider.overrideWithValue(null),
+      ],
+    );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: HomeContainer()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: HomeContainer()),
+      ),
+    );
     final status = tester.widget<StatusBar>(find.byType(StatusBar));
     final focus = container.read(focusProvider.notifier);
     focus.right();

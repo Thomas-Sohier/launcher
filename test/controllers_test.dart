@@ -13,112 +13,137 @@ void main() {
     const path = 'manual:pad';
     var snapshot = const ControllerInputSnapshot();
 
-    snapshot = snapshot.apply(DeviceInputEvent(
-      eventPath: path,
-      event: const InputEvent(evKey, GamepadCode.btnSouth, 1),
-    ));
+    snapshot = snapshot.apply(
+      DeviceInputEvent(
+        eventPath: path,
+        event: const InputEvent(evKey, GamepadCode.btnSouth, 1),
+      ),
+    );
     expect(snapshot.buttons, contains(GamepadCode.btnSouth));
     expect(snapshot.guideDetected, isFalse);
 
-    snapshot = snapshot.apply(DeviceInputEvent(
-      eventPath: path,
-      event: const InputEvent(evAbs, 0, 12000),
-    ));
+    snapshot = snapshot.apply(
+      DeviceInputEvent(
+        eventPath: path,
+        event: const InputEvent(evAbs, 0, 12000),
+      ),
+    );
     expect(snapshot.axes[0], 12000);
 
-    snapshot = snapshot.apply(DeviceInputEvent(
-      eventPath: path,
-      event: const InputEvent(evKey, GamepadCode.btnMode, 1),
-    ));
+    snapshot = snapshot.apply(
+      DeviceInputEvent(
+        eventPath: path,
+        event: const InputEvent(evKey, GamepadCode.btnMode, 1),
+      ),
+    );
     expect(snapshot.guideDetected, isTrue);
 
-    snapshot = snapshot.apply(DeviceInputEvent(
-      eventPath: path,
-      event: const InputEvent(evKey, GamepadCode.btnSouth, 0),
-    ));
+    snapshot = snapshot.apply(
+      DeviceInputEvent(
+        eventPath: path,
+        event: const InputEvent(evKey, GamepadCode.btnSouth, 0),
+      ),
+    );
     expect(snapshot.buttons, isNot(contains(GamepadCode.btnSouth)));
   });
 
-  test('controller navigation follows hotplug and closes a removed test',
-      () async {
-    final service = ManualInputService();
-    await service.start([]);
-    const first =
-        InputDeviceInfo(eventPath: 'manual:one', name: 'One', isGamepad: true);
-    const second =
-        InputDeviceInfo(eventPath: 'manual:two', name: 'Two', isGamepad: true);
-    service.setDevices(const [first, second]);
-    final container = ProviderContainer(overrides: [
-      inputServiceProvider.overrideWithValue(service),
-    ]);
-    addTearDown(() async {
-      container.dispose();
-      await service.dispose();
-    });
+  test(
+    'controller navigation follows hotplug and closes a removed test',
+    () async {
+      final service = ManualInputService();
+      await service.start([]);
+      const first = InputDeviceInfo(
+        eventPath: 'manual:one',
+        name: 'One',
+        isGamepad: true,
+      );
+      const second = InputDeviceInfo(
+        eventPath: 'manual:two',
+        name: 'Two',
+        isGamepad: true,
+      );
+      service.setDevices(const [first, second]);
+      final container = ProviderContainer(
+        overrides: [inputServiceProvider.overrideWithValue(service)],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await service.dispose();
+      });
 
-    final subscription = container.listen(inputDevicesProvider, (_, __) {});
-    addTearDown(subscription.close);
-    await container.read(inputDevicesProvider.future);
-    final navigation = container.read(controllersNavigationProvider.notifier);
-    expect(container.read(controllersDevicesProvider), hasLength(2));
-    expect(navigation.down(), isTrue);
-    navigation.startTest();
-    expect(container.read(controllersNavigationProvider).testingDevicePath,
-        second.eventPath);
+      final subscription = container.listen(inputDevicesProvider, (_, __) {});
+      addTearDown(subscription.close);
+      await container.read(inputDevicesProvider.future);
+      final navigation = container.read(controllersNavigationProvider.notifier);
+      expect(container.read(controllersDevicesProvider), hasLength(2));
+      expect(navigation.down(), isTrue);
+      navigation.startTest();
+      expect(
+        container.read(controllersNavigationProvider).testingDevicePath,
+        second.eventPath,
+      );
 
-    service.setDevices(const [first]);
-    await Future<void>.delayed(Duration.zero);
-    await container.pump();
-    expect(container.read(controllersDevicesProvider), [first]);
-    expect(container.read(controllersNavigationProvider).selectedIndex, 0);
-    expect(container.read(controllersNavigationProvider).testingDevicePath,
-        isNull);
-  });
+      service.setDevices(const [first]);
+      await Future<void>.delayed(Duration.zero);
+      await container.pump();
+      expect(container.read(controllersDevicesProvider), [first]);
+      expect(container.read(controllersNavigationProvider).selectedIndex, 0);
+      expect(
+        container.read(controllersNavigationProvider).testingDevicePath,
+        isNull,
+      );
+    },
+  );
 
   testWidgets(
-      'controller card opens the clicked device and Guide reassignment works',
-      (tester) async {
-    var tests = 0;
-    var learns = 0;
-    var selected = 0;
-    const devices = [
-      InputDeviceInfo(
-        eventPath: 'manual:pad',
-        name: 'Test Controller',
-        isGamepad: true,
-      ),
-      InputDeviceInfo(
-        eventPath: 'manual:second-pad',
-        name: 'Second Controller',
-        isGamepad: true,
-      ),
-    ];
+    'controller card opens the clicked device and Guide reassignment works',
+    (tester) async {
+      var tests = 0;
+      var learns = 0;
+      var selected = 0;
+      const devices = [
+        InputDeviceInfo(
+          eventPath: 'manual:pad',
+          name: 'Test Controller',
+          isGamepad: true,
+        ),
+        InputDeviceInfo(
+          eventPath: 'manual:second-pad',
+          name: 'Second Controller',
+          isGamepad: true,
+        ),
+      ];
 
-    await tester.pumpWidget(MaterialApp(
-      home: ControllersPage(
-        devices: [devices[0]],
-        theme: LauncherTheme(accent: Colors.cyan),
-        onSelect: (index) => selected = index,
-        onLearnGuide: () => learns++,
-        selectedIndex: 0,
-        testingDevicePath: devices[0].eventPath,
-      ),
-    ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ControllersPage(
+            devices: [devices[0]],
+            theme: LauncherTheme(accent: Colors.cyan),
+            onSelect: (index) => selected = index,
+            onLearnGuide: () => learns++,
+            selectedIndex: 0,
+            testingDevicePath: devices[0].eventPath,
+          ),
+        ),
+      );
 
-    await tester.tap(find.byKey(const Key('reassign-guide-button')));
-    expect(learns, 1);
+      await tester.tap(find.byKey(const Key('reassign-guide-button')));
+      expect(learns, 1);
 
-    await tester.pumpWidget(MaterialApp(
-      home: ControllersPage(
-        devices: devices,
-        theme: LauncherTheme(accent: Colors.cyan),
-        onSelect: (index) => selected = index,
-        onTestDevice: (_) => tests++,
-        selectedIndex: 0,
-      ),
-    ));
-    await tester.tap(find.text('Second Controller'));
-    expect(selected, 1);
-    expect(tests, 1);
-  });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ControllersPage(
+            devices: devices,
+            theme: LauncherTheme(accent: Colors.cyan),
+            onSelect: (index) => selected = index,
+            onTestDevice: (_) => tests++,
+            selectedIndex: 0,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Second Controller'));
+      expect(selected, 1);
+      expect(tests, 1);
+    },
+  );
 }

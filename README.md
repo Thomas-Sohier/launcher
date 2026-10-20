@@ -299,6 +299,11 @@ Logique pure testée sans matériel ni Sway :
 dart run tool/check.dart
 ```
 
+La commande enchaîne le contrôle de formatage (`dart format --output=none
+--set-exit-if-changed`, qui ne réécrit jamais un fichier), l'analyse, les tests
+Dart des paquets et ceux de l'application : un fichier mal formaté fait échouer
+le contrôle avant même l'analyse.
+
 Couverture : parsing/round-trip des **bindings** + détecteur + apprentissage,
 **FSM** et orchestration Guide (pause locale, Moonlight sans suspension,
 session conservée), parsing **config** TOML, recherche dans l'**arbre Sway**,

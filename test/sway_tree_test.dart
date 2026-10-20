@@ -3,27 +3,24 @@ import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
 // A trimmed Sway `get_tree` shape: root → output → workspace → app window.
 Map<String, dynamic> _tree() => {
-      'id': 1,
-      'type': 'root',
+  'id': 1,
+  'type': 'root',
+  'nodes': [
+    {
+      'id': 2,
+      'type': 'output',
       'nodes': [
         {
-          'id': 2,
-          'type': 'output',
+          'id': 3,
+          'type': 'workspace',
           'nodes': [
             {
-              'id': 3,
-              'type': 'workspace',
-              'nodes': [
-                {
-                  'id': 42,
-                  'type': 'con',
-                  'pid': 12345,
-                  'app_id': 'moonlight',
-                  'window_properties': {'class': 'moonlight'},
-                  'nodes': [],
-                  'floating_nodes': [],
-                },
-              ],
+              'id': 42,
+              'type': 'con',
+              'pid': 12345,
+              'app_id': 'moonlight',
+              'window_properties': {'class': 'moonlight'},
+              'nodes': [],
               'floating_nodes': [],
             },
           ],
@@ -31,7 +28,10 @@ Map<String, dynamic> _tree() => {
         },
       ],
       'floating_nodes': [],
-    };
+    },
+  ],
+  'floating_nodes': [],
+};
 
 void main() {
   group('SwayTree', () {

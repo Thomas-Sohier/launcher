@@ -13,7 +13,7 @@ packages/
   launcher_input_windows/       backend XInput Windows, WindowsInputService
   launcher_moonlight/           contrats (MoonlightPort), modèles, helper et config Moonlight
   launcher_moonlight_linux/     backend Moonlight Embedded (CLI + helper natif)
-tool/check.dart                 analyse et tests du workspace
+tool/check.dart                 format, analyse et tests du workspace
 ```
 
 ## Responsabilités et dépendances
@@ -55,7 +55,13 @@ dart run tool/check.dart
 dart run tool/check.dart --goldens
 ```
 
-La commande de contrôle lance l'analyse, les tests Dart de chaque package et les tests Flutter de l'application. Les comparaisons de captures sont opt-in (`--goldens`) car elles dépendent du rendu de la machine ; aucun golden n'est régénéré automatiquement. Les commandes Flutter habituelles restent disponibles. `flutter test` à la racine ne remplace pas les tests des packages, désormais rangés dans leurs propres dossiers.
+La commande de contrôle vérifie le formatage (`dart format --output=none
+--set-exit-if-changed`, sans jamais réécrire de fichier), lance l'analyse, les
+tests Dart de chaque package et les tests Flutter de l'application. Les
+comparaisons de captures sont opt-in (`--goldens`) car elles dépendent du rendu
+de la machine ; aucun golden n'est régénéré automatiquement. Les commandes
+Flutter habituelles restent disponibles. `flutter test` à la racine ne remplace
+pas les tests des packages, désormais rangés dans leurs propres dossiers.
 
 Pour tester uniquement les bindings, depuis `packages/launcher_input` : `dart test`. Cela fonctionne sous Windows sans runner Flutter ni libc Linux. Les tests FFI vérifient le rejet des appels natifs hors Linux ; les tests marqués Linux nécessitent la cible. Le hotplug, les axes, les permissions evdev et la fermeture effective des descripteurs restent à vérifier sur Linux avec matériel.
 

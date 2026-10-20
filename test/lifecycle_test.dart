@@ -3,21 +3,23 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
 void main() {
   group('Lifecycle FSM', () {
-    test('valid path stopped→starting→running→pausing→paused→resuming→running',
-        () {
-      var s = LifecycleState.stopped;
-      for (final to in [
-        LifecycleState.starting,
-        LifecycleState.running,
-        LifecycleState.pausing,
-        LifecycleState.paused,
-        LifecycleState.resuming,
-        LifecycleState.running,
-      ]) {
-        s = assertTransition(s, to);
-        expect(s, to);
-      }
-    });
+    test(
+      'valid path stopped→starting→running→pausing→paused→resuming→running',
+      () {
+        var s = LifecycleState.stopped;
+        for (final to in [
+          LifecycleState.starting,
+          LifecycleState.running,
+          LifecycleState.pausing,
+          LifecycleState.paused,
+          LifecycleState.resuming,
+          LifecycleState.running,
+        ]) {
+          s = assertTransition(s, to);
+          expect(s, to);
+        }
+      },
+    );
 
     test('illegal transition throws FsmError', () {
       expect(
@@ -41,13 +43,13 @@ void main() {
 
     test('running can be interrupted by natural exit or stopping', () {
       expect(
-          () =>
-              assertTransition(LifecycleState.running, LifecycleState.stopped),
-          returnsNormally);
+        () => assertTransition(LifecycleState.running, LifecycleState.stopped),
+        returnsNormally,
+      );
       expect(
-          () =>
-              assertTransition(LifecycleState.running, LifecycleState.stopping),
-          returnsNormally);
+        () => assertTransition(LifecycleState.running, LifecycleState.stopping),
+        returnsNormally,
+      );
     });
   });
 }

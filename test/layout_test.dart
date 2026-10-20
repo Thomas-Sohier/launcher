@@ -4,11 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 
 ResponsiveMetrics metricsFor(double w, double h) => ResponsiveMetrics.of(
-      Size(w, h),
-      overscanFraction: 0.05,
-      tileAspectRatio: 1.0,
-      cornerRadiusFraction: 0.14,
-    );
+  Size(w, h),
+  overscanFraction: 0.05,
+  tileAspectRatio: 1.0,
+  cornerRadiusFraction: 0.14,
+);
 
 void main() {
   group('ResponsiveMetrics', () {
@@ -32,10 +32,13 @@ void main() {
       // The footer reaches the bottom edge, like the console HOME menu.
       final usable = 1080 - m.safeInset;
       expect(
-          m.statusBarHeight + m.centerHeight + m.dockHeight + m.footerHeight,
-          closeTo(usable, 0.001));
-      expect(m.titleBandHeight + m.tileHeight,
-          lessThanOrEqualTo(m.centerHeight));
+        m.statusBarHeight + m.centerHeight + m.dockHeight + m.footerHeight,
+        closeTo(usable, 0.001),
+      );
+      expect(
+        m.titleBandHeight + m.tileHeight,
+        lessThanOrEqualTo(m.centerHeight),
+      );
     });
 
     test('square tiles leave the next one bleeding off a 16:9 screen', () {
