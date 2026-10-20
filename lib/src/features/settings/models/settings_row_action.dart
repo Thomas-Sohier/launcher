@@ -5,6 +5,7 @@ enum SettingsRowAction {
   cycleTileRatio,
   cycleFolderSources,
   toggleSoundEffects,
+  cycleSoundVolume,
   discoverMoonlightHost,
   pairMoonlightHost,
   cycleMoonlightHost,

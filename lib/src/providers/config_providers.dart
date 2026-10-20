@@ -123,8 +123,6 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
   bool listChanged(List<String> a, List<String> b) => !listEquals(a, b);
   bool setChanged(Set<String> a, Set<String> b) => !setEquals(a, b);
   return current.copyWith(
-    iconSize: next.iconSize != base.iconSize ? next.iconSize : current.iconSize,
-    columns: next.columns != base.columns ? next.columns : current.columns,
     background: next.background != base.background
         ? next.background
         : current.background,
@@ -178,6 +176,9 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     soundVolume: next.soundVolume != base.soundVolume
         ? next.soundVolume
         : current.soundVolume,
+    soundDevice: next.soundDevice != base.soundDevice
+        ? next.soundDevice
+        : current.soundDevice,
   );
 }
 

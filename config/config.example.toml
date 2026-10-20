@@ -20,6 +20,7 @@ overscan_safe_area_fraction = 0.05   # TV overscan margin (~5%)
 # Navigation sounds (§5.4): synthesised at startup, played through ALSA.
 sound_effects = true
 sound_volume  = 0.7                  # 0.0 – 1.0
+sound_device  = "default"            # ALSA PCM, e.g. "hdmi:CARD=PCH,DEV=0"
 
 # Input (§7). Filled/overwritten by the in-app learning mode.
 # Forms: "simple:0x13c" | "combo:0x13a+0x13b" | "long:0x13c@600"

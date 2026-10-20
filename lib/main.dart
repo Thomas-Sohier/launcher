@@ -15,6 +15,8 @@ import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/audio/sound_player.dart';
+import 'package:switch_launcher/src/config/config_loader.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -27,7 +29,7 @@ void main() {
   // Audio is best-effort and off the boot path: the worker opens ALSA while
   // the rest of the backend starts, and stays silent if no device is found.
   final sounds = SoundEffects();
-  unawaited(sounds.start());
+  unawaited(_startSounds(sounds));
   // Startup errors are rendered by LauncherApp; automatic retries would hide
   // a timeout and keep the old asynchronous work alive indefinitely.
   runWidget(
@@ -37,6 +39,16 @@ void main() {
       child: const LauncherViewsRoot(child: LauncherApp()),
     ),
   );
+}
+
+/// Opens the ALSA output named by `sound_device`; a missing or invalid config
+/// falls back to `default` and is reported by the bootstrap instead.
+Future<void> _startSounds(SoundEffects sounds) async {
+  var device = const Settings().soundDevice;
+  try {
+    device = (await ConfigLoader().load()).settings.soundDevice;
+  } catch (_) {}
+  await sounds.start(device: device);
 }
 
 /// Écran d'aiguillage principal selon le bootstrap asynchrone (Sway, config, input).

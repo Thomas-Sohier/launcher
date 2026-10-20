@@ -74,7 +74,6 @@ class MenuEntry implements CatalogApplication {
     required this.title,
     required this.exec,
     this.icon,
-    this.selectedIcon,
     List<String> args = const [],
     this.cwd,
     this.fullscreen = true,
@@ -91,7 +90,6 @@ class MenuEntry implements CatalogApplication {
   final String title;
   final String exec;
   final String? icon;
-  final String? selectedIcon;
   final List<String> _args;
   List<String> get args => List.unmodifiable(_args);
   final String? cwd;
@@ -146,7 +144,6 @@ class MenuEntry implements CatalogApplication {
           : id,
       exec: exec,
       icon: m['icon'] as String?,
-      selectedIcon: m['selected_icon'] as String?,
       args: args,
       cwd: (m['cwd'] as String?)?.isEmpty ?? true ? null : m['cwd'] as String,
       fullscreen: (m['fullscreen'] as bool?) ?? true,
@@ -164,7 +161,6 @@ class MenuEntry implements CatalogApplication {
       'title': title,
       'exec': exec,
       if (icon != null) 'icon': icon,
-      if (selectedIcon != null) 'selected_icon': selectedIcon,
       if (args.isNotEmpty) 'args': args,
       if (cwd != null) 'cwd': cwd,
       'fullscreen': fullscreen,
@@ -195,7 +191,6 @@ class MenuEntry implements CatalogApplication {
           title == other.title &&
           exec == other.exec &&
           icon == other.icon &&
-          selectedIcon == other.selectedIcon &&
           listEquals(args, other.args) &&
           cwd == other.cwd &&
           fullscreen == other.fullscreen &&
@@ -211,7 +206,6 @@ class MenuEntry implements CatalogApplication {
     title,
     exec,
     icon,
-    selectedIcon,
     Object.hashAll(args),
     cwd,
     fullscreen,
@@ -267,8 +261,6 @@ class MenuSection implements CatalogSection {
 @immutable
 class Settings {
   const Settings({
-    this.iconSize = 256,
-    this.columns = 5,
     this.background,
     this.guideBinding = 'GAMEPAD_BTN_MODE',
     List<String> fallbackBindings = const [],
@@ -289,11 +281,10 @@ class Settings {
     this.language = 'auto',
     this.soundEffects = true,
     this.soundVolume = 0.7,
+    this.soundDevice = 'default',
   }) : _fallbackBindings = fallbackBindings,
        _folderSources = folderSources;
 
-  final int iconSize;
-  final int columns;
   final String? background;
   final String guideBinding;
   final List<String> _fallbackBindings;
@@ -321,6 +312,9 @@ class Settings {
   /// Linear gain of the navigation sounds, from 0 to 1.
   final double soundVolume;
 
+  /// ALSA PCM the sounds are played on; read once at startup.
+  final String soundDevice;
+
   factory Settings.fromMap(Map<String, dynamic> m) {
     Duration ms(String key, Duration fallback) {
       final v = m[key];
@@ -333,8 +327,6 @@ class Settings {
         : const <String>[];
 
     return Settings(
-      iconSize: (m['icon_size'] as int?) ?? 256,
-      columns: (m['columns'] as int?) ?? 5,
       background: m['background'] as String?,
       guideBinding: (m['guide_binding'] as String?) ?? 'GAMEPAD_BTN_MODE',
       fallbackBindings: fallbacks,
@@ -364,12 +356,14 @@ class Settings {
         0.0,
         1.0,
       ),
+      soundDevice: switch (m['sound_device']) {
+        final String device when device.trim().isNotEmpty => device.trim(),
+        _ => 'default',
+      },
     );
   }
 
   Settings copyWith({
-    int? iconSize,
-    int? columns,
     String? background,
     String? guideBinding,
     List<String>? fallbackBindings,
@@ -390,10 +384,9 @@ class Settings {
     String? language,
     bool? soundEffects,
     double? soundVolume,
+    String? soundDevice,
   }) {
     return Settings(
-      iconSize: iconSize ?? this.iconSize,
-      columns: columns ?? this.columns,
       background: background ?? this.background,
       guideBinding: guideBinding ?? this.guideBinding,
       fallbackBindings: fallbackBindings ?? this.fallbackBindings,
@@ -415,13 +408,12 @@ class Settings {
       language: language ?? this.language,
       soundEffects: soundEffects ?? this.soundEffects,
       soundVolume: soundVolume ?? this.soundVolume,
+      soundDevice: soundDevice ?? this.soundDevice,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'icon_size': iconSize,
-      'columns': columns,
       if (background != null) 'background': background,
       'guide_binding': guideBinding,
       'fallback_bindings': fallbackBindings,
@@ -442,6 +434,7 @@ class Settings {
       'language': language,
       'sound_effects': soundEffects,
       'sound_volume': soundVolume,
+      'sound_device': soundDevice,
     };
   }
 
@@ -455,8 +448,6 @@ class Settings {
       identical(this, other) ||
       other is Settings &&
           runtimeType == other.runtimeType &&
-          iconSize == other.iconSize &&
-          columns == other.columns &&
           background == other.background &&
           guideBinding == other.guideBinding &&
           listEquals(fallbackBindings, other.fallbackBindings) &&
@@ -476,12 +467,11 @@ class Settings {
           setEquals(folderSources, other.folderSources) &&
           language == other.language &&
           soundEffects == other.soundEffects &&
-          soundVolume == other.soundVolume;
+          soundVolume == other.soundVolume &&
+          soundDevice == other.soundDevice;
 
   @override
   int get hashCode => Object.hashAll([
-    iconSize,
-    columns,
     background,
     guideBinding,
     Object.hashAll(fallbackBindings),
@@ -502,6 +492,7 @@ class Settings {
     language,
     soundEffects,
     soundVolume,
+    soundDevice,
   ]);
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
+import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 
@@ -82,6 +83,17 @@ String tileRatioChoiceLabel(double ratio, AppStrings strings) =>
       settingsTileRatioChoices.length];
 }
 
+/// Volume steps offered by Settings; `sound_volume` may hold any value.
+const settingsVolumeChoices = <double>[.2, .4, .6, .8, 1];
+
+String volumeLabel(double volume) => '${(volume * 100).round()} %';
+
+/// The next step above [current], wrapping to the quietest one.
+double nextVolumeChoice(double current) => settingsVolumeChoices.firstWhere(
+  (choice) => choice > current + .01,
+  orElse: () => settingsVolumeChoices.first,
+);
+
 String folderSourcesLabel(Set<String> sources, AppStrings strings) {
   final local = sources.contains('local');
   final moonlight = sources.contains('moonlight');
@@ -130,6 +142,11 @@ final List<CatDef> kSettingsSchema = [
       'Sound effects',
       value: (v, s, strings) => _onOff(s.soundEffects, strings),
       action: SettingsRowAction.toggleSoundEffects,
+    ),
+    RowDef(
+      'Volume',
+      value: (v, s, strings) => volumeLabel(s.soundVolume),
+      action: SettingsRowAction.cycleSoundVolume,
     ),
     RowDef(
       'Tile shape',
@@ -251,6 +268,6 @@ final List<CatDef> kSettingsSchema = [
     ),
   ]),
   CatDef('About', Icons.info_outline, [
-    RowDef('Version', value: (v, s, strings) => '0.1.0'),
+    RowDef('Version', value: (v, s, strings) => kAppVersion),
   ]),
 ];

@@ -13,8 +13,10 @@ import 'package:switch_launcher/src/features/settings/application/moonlight_sett
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/moonlight_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 final settingsActionsProvider = Provider<SettingsActions>(SettingsActions.new);
@@ -26,7 +28,11 @@ class SettingsActions {
   final Ref ref;
 
   InputService get _input => ref.read(inputServiceProvider);
+  AppStrings get _strings => ref.read(stringsProvider);
   void _toast(String text) => ref.read(toastProvider.notifier).show(text);
+
+  /// Shows an English message, translated when the UI is in French.
+  void _say(String english) => _toast(_strings.text(english));
 
   Future<void> execute(SettingsRowAction action) async {
     switch (action) {
@@ -38,30 +44,49 @@ class SettingsActions {
         const choices = ['auto', 'fr', 'en'];
         final index = choices.indexOf(settings.language);
         final language = choices[(index + 1) % choices.length];
+        // Confirm in the language just chosen.
+        final strings = AppStrings(language);
         await _save(
           settings.copyWith(language: language),
-          'Language: $language',
+          strings.labelled(
+            'Language',
+            strings.text(switch (language) {
+              'fr' => 'French',
+              'en' => 'English',
+              _ => 'Automatic',
+            }),
+          ),
         );
       case SettingsRowAction.cycleAccent:
         final settings = ref.read(settingsProvider);
         final next = nextAccentChoice(settings.accent);
         await _save(
           settings.copyWith(accent: next.color),
-          'Accent colour: ${next.label}',
+          _strings.labelled('Accent colour', _strings.text(next.label)),
         );
       case SettingsRowAction.cycleTileRatio:
         final settings = ref.read(settingsProvider);
         final next = nextTileRatioChoice(settings.tileAspectRatio);
         await _save(
           settings.copyWith(tileAspectRatio: next.ratio),
-          'Tile shape: ${next.label}',
+          _strings.labelled('Tile shape', _strings.text(next.label)),
         );
       case SettingsRowAction.toggleSoundEffects:
         final settings = ref.read(settingsProvider);
         final enabled = !settings.soundEffects;
         await _save(
           settings.copyWith(soundEffects: enabled),
-          'Sound effects: ${enabled ? 'on' : 'off'}',
+          _strings.labelled(
+            'Sound effects',
+            _strings.text(enabled ? 'On' : 'Off'),
+          ),
+        );
+      case SettingsRowAction.cycleSoundVolume:
+        final settings = ref.read(settingsProvider);
+        final volume = nextVolumeChoice(settings.soundVolume);
+        await _save(
+          settings.copyWith(soundVolume: volume),
+          _strings.labelled('Volume', volumeLabel(volume)),
         );
       case SettingsRowAction.cycleFolderSources:
         await _cycleFolderSources();
@@ -78,7 +103,7 @@ class SettingsActions {
       case SettingsRowAction.refreshMoonlightCatalog:
         ref.invalidate(moonlightApplicationsProvider);
         ref.invalidate(moonlightCatalogProvider);
-        _toast('Refreshing Moonlight applications…');
+        _say('Refreshing Moonlight applications…');
       case SettingsRowAction.cycleMoonlightCodec:
         await _cycleMoonlightOption(MoonlightStreamOption.codec);
       case SettingsRowAction.toggleMoonlightHdr:
@@ -139,9 +164,9 @@ class SettingsActions {
     _input.setBindings([learned, ...fallback]);
     try {
       await ref.read(configProvider.notifier).saveGuideBinding(learned);
-      _toast('Guide set to: ${learned.describe()}');
+      _toast(_strings.labelled('Guide set to', learned.describe()));
     } catch (error) {
-      _toast('Guide learned but could not be saved: $error');
+      _toast(_strings.labelled('Guide learned but could not be saved', error));
     } finally {
       if (clearSettingsLearning) {
         ref.read(settingsNavProvider.notifier).setLearning(false);
@@ -154,7 +179,7 @@ class SettingsActions {
       await ref.read(configProvider.notifier).saveSettings(settings);
       _toast(confirmation);
     } catch (error) {
-      _toast('Could not save setting: $error');
+      _toast(_strings.labelled('Could not save setting', error));
     }
   }
 
@@ -174,25 +199,29 @@ class SettingsActions {
     final unknown = settings.folderSources.where(
       (source) => source != 'local' && source != 'moonlight',
     );
+    final folderSources = {...unknown, ...choices[nextIndex]};
     await _save(
-      settings.copyWith(folderSources: {...unknown, ...choices[nextIndex]}),
-      'Organisation en dossiers : ${['Aucun', 'PC local', 'Moonlight', 'Les deux'][nextIndex]}',
+      settings.copyWith(folderSources: folderSources),
+      _strings.labelled(
+        'Folder organisation',
+        folderSourcesLabel(folderSources, _strings),
+      ),
     );
   }
 
   Future<void> _discoverHost() async {
-    _toast('Searching for Sunshine…');
+    _say('Searching for Sunshine…');
     try {
       final host = await ref
           .read(moonlightSettingsProvider.notifier)
           .discoverHost();
       _toast(
         host == null
-            ? 'No Sunshine host found'
-            : 'Sunshine host found: ${host.name}',
+            ? _strings.text('No Sunshine host found')
+            : _strings.labelled('Sunshine host found', host.name),
       );
     } catch (error) {
-      _toast('Moonlight discovery failed: $error');
+      _toast(_strings.labelled('Moonlight discovery failed', error));
     }
   }
 
@@ -200,7 +229,7 @@ class SettingsActions {
     final config = ref.read(moonlightSettingsProvider).value;
     final host = config?.selectedHost;
     if (host == null) {
-      _toast('Discover or select a Sunshine host first');
+      _say('Discover or select a Sunshine host first');
       return;
     }
     final pin = Random.secure().nextInt(10000).toString().padLeft(4, '0');
@@ -208,9 +237,9 @@ class SettingsActions {
     navigation.setPairingPin(pin);
     try {
       await ref.read(moonlightSettingsProvider.notifier).pairSelectedHost(pin);
-      _toast('Moonlight paired successfully');
+      _say('Moonlight paired successfully');
     } catch (error) {
-      _toast('Moonlight pairing failed: $error');
+      _toast(_strings.labelled('Moonlight pairing failed', error));
     } finally {
       navigation.setPairingPin(null);
     }
@@ -223,11 +252,11 @@ class SettingsActions {
           .nextHost();
       _toast(
         name == null
-            ? 'Add a host to moonlight.toml first'
-            : 'Moonlight host: $name',
+            ? _strings.text('Add a host to moonlight.toml first')
+            : _strings.labelled('Moonlight host', name),
       );
     } catch (error) {
-      _toast('Could not save Moonlight host: $error');
+      _toast(_strings.labelled('Could not save Moonlight host', error));
     }
   }
 
@@ -236,9 +265,9 @@ class SettingsActions {
       final label = await ref
           .read(moonlightSettingsProvider.notifier)
           .nextProfile();
-      if (label != null) _toast('Stream quality: $label');
+      if (label != null) _toast(_strings.labelled('Stream quality', label));
     } catch (error) {
-      _toast('Could not save Moonlight profile: $error');
+      _toast(_strings.labelled('Could not save Moonlight profile', error));
     }
   }
 
@@ -247,18 +276,20 @@ class SettingsActions {
       final config = ref.read(moonlightSettingsProvider).value;
       final host = config?.selectedHost;
       if (host == null) {
-        _toast('Select a Sunshine host first');
+        _say('Select a Sunshine host first');
         return;
       }
       final apps = await ref
-          .read(moonlightHelperClientProvider)
+          .read(moonlightPortProvider)
           .applications(host.address);
       final title = await ref
           .read(moonlightSettingsProvider.notifier)
           .selectApplication(apps);
-      if (title != null) _toast('Moonlight application: $title');
+      if (title != null) {
+        _toast(_strings.labelled('Moonlight application', title));
+      }
     } catch (error) {
-      _toast('Could not load applications: $error');
+      _toast(_strings.labelled('Could not load applications', error));
     }
   }
 
@@ -267,9 +298,9 @@ class SettingsActions {
       await ref
           .read(moonlightSettingsProvider.notifier)
           .cycleStreamOption(option);
-      _toast('Moonlight option updated');
+      _say('Moonlight option updated');
     } catch (error) {
-      _toast('Could not save Moonlight option: $error');
+      _toast(_strings.labelled('Could not save Moonlight option', error));
     }
   }
 }

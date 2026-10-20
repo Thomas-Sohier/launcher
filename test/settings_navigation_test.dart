@@ -22,6 +22,8 @@ void main() {
     expect(nextAccentChoice(const Color(0xFF123456)).label, 'Cyan');
     expect(nextTileRatioChoice(16 / 9).label, '3:2');
     expect(nextTileRatioChoice(1.234).label, '16:9');
+    expect(nextVolumeChoice(.7), .8);
+    expect(nextVolumeChoice(1), .2);
   });
 
   test('about is informational and cannot receive content focus', () {
@@ -57,23 +59,27 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, 5);
   });
 
-  test('appearance includes language and home organisation, skipping heading',
-      () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final navigation = container.read(settingsNavProvider.notifier);
+  test(
+    'appearance includes language and home organisation, skipping heading',
+    () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final navigation = container.read(settingsNavProvider.notifier);
 
-    navigation.down();
-    expect(navigation.intoContent(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 0);
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 1);
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 2);
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 3);
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 5);
-    expect(navigation.down(), isFalse);
-  });
+      navigation.down();
+      expect(navigation.intoContent(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 0);
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 1);
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 2);
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 3);
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 4);
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 6);
+      expect(navigation.down(), isFalse);
+    },
+  );
 }

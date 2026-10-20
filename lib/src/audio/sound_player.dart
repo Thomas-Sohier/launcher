@@ -37,11 +37,6 @@ const Duration _exitTimeout = Duration(milliseconds: 500);
 /// best-effort: a missing device, library or platform leaves every call a
 /// silent no-op, never an exception.
 class SoundEffects {
-  SoundEffects({this.device = 'default'});
-
-  /// ALSA PCM name, `default` unless a specific sink is configured.
-  final String device;
-
   bool enabled = true;
   double _volume = .7;
 
@@ -60,11 +55,13 @@ class SoundEffects {
   /// Whether the worker is running with an open audio device.
   bool get isAvailable => _worker != null;
 
-  /// Starts the audio worker on Linux; a no-op elsewhere. Completes once the
-  /// device is ready or audio has been given up on.
-  Future<void> start() => _starting ??= _start();
+  /// Starts the audio worker on Linux, playing on the ALSA PCM [device]; a
+  /// no-op elsewhere. Completes once the device is ready or audio has been
+  /// given up on. Only the first call picks the device.
+  Future<void> start({String device = 'default'}) =>
+      _starting ??= _start(device);
 
-  Future<void> _start() async {
+  Future<void> _start(String device) async {
     if (_disposed || !Platform.isLinux) return;
 
     final handshake = ReceivePort();

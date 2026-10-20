@@ -11,6 +11,7 @@ accent = "#FF8800"
 app_workspace = 3
 launch_timeout_ms = 12000
 language = "fr"
+sound_device = "hdmi:CARD=PCH,DEV=0"
 
 [[menu]]
 name = "Media"
@@ -42,6 +43,11 @@ void main() {
       expect(cfg.settings.launchTimeout, const Duration(milliseconds: 12000));
       expect(cfg.settings.language, 'fr');
       expect(cfg.settings.closeTimeout, const Duration(seconds: 5)); // default
+      expect(cfg.settings.soundDevice, 'hdmi:CARD=PCH,DEV=0');
+      expect(
+        Settings.fromMap(const {'sound_device': ' '}).soundDevice,
+        'default',
+      );
     });
 
     test('entries and profiles/actions parse', () {
