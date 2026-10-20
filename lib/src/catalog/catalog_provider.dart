@@ -85,25 +85,57 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
             .toList(growable: false);
   ref.watch(folderSourcesKeyProvider);
   final folderSources = ref.read(settingsProvider).folderSources;
+  final applications = <CatalogApplication>[
+    for (final section in visibleLocal) ...section.entries,
+    ...remote,
+  ];
+  // Favourites pinned with Y get their own row, first, in the order the user
+  // added them (the config list keeps that order). The tiles stay where they
+  // are in their own sections, as on the console.
+  ref.watch(favoriteEntriesKeyProvider);
+  final favorites = _favorites(
+    ref.read(settingsProvider).favoriteEntries,
+    applications,
+  );
+  final favoritesSection = favorites.isEmpty
+      ? null
+      : CatalogApplicationSection(
+          name: ref.watch(stringsProvider).text('Favorites'),
+          entries: favorites,
+        );
   if (!folderSources.contains('local') &&
       !folderSources.contains('moonlight')) {
     return List.unmodifiable([
+      if (favoritesSection != null) favoritesSection,
       ...visibleLocal,
       if (remote.isNotEmpty)
         CatalogApplicationSection(name: 'Moonlight', entries: remote),
     ]);
   }
-  final applications = <CatalogApplication>[
-    for (final section in visibleLocal) ...section.entries,
-    ...remote,
-  ];
   return [
+    if (favoritesSection != null) favoritesSection,
     CatalogNodeSection(
       name: 'Accueil',
       entries: CatalogOrganizer(folderSources).organize(applications),
     ),
   ];
 });
+
+/// Pinned ids resolved against the applications currently on offer, in the
+/// pinned order. Ids that no longer exist (entry deleted from the config, a
+/// Moonlight host gone) are skipped instead of leaving a hole in the row.
+List<CatalogApplication> _favorites(
+  List<String> ids,
+  List<CatalogApplication> applications,
+) {
+  final byId = {
+    for (final application in applications) application.id: application,
+  };
+  return [
+    for (final id in ids)
+      if (byId[id] case final application?) application,
+  ];
+}
 
 /// Alias explicite pour les consommateurs qui parlent en termes de catalogue.
 final catalogSectionsProvider = sectionsProvider;

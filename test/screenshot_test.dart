@@ -413,6 +413,26 @@ void main() {
     );
   }
 
+  /// The favourites row (Y) sits above the configured sections and its tiles
+  /// wear the star, including where they also appear in their own section.
+  Widget homeFavorites() {
+    final pinned = config.sections.first.entries.take(2).toList();
+    return _homePreview(
+      settings: config.settings.copyWith(
+        favoriteEntries: [for (final entry in pinned) entry.id],
+      ),
+      theme: theme,
+      focus: FocusState(
+        sections: [
+          CatalogApplicationSection(name: 'Favorites', entries: pinned),
+          ...config.sections,
+        ],
+        tileIndex: 1,
+      ),
+      assetsRoot: '/nonexistent',
+    );
+  }
+
   Widget overlay({
     required OverlaySessionKind sessionKind,
     required String title,
@@ -612,6 +632,10 @@ void main() {
   testWidgets(
     'home dock focused 1920x1080',
     (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()),
+  );
+  testWidgets(
+    'home favourites 1920x1080',
+    (t) => capture(t, 'home_favorites_1920x1080', 1920, 1080, homeFavorites()),
   );
   testWidgets(
     'overlay local paused 1920x1080',

@@ -48,6 +48,10 @@ folder_sources = []
 # back. The entry itself stays in [[menu]] / the Moonlight catalogue.
 hidden_entries = []
 
+# Tiles pinned with Y, in the order they appear in the "Favorites" row that
+# sits above the configured sections. Same id scheme as `hidden_entries`.
+favorite_entries = []
+
 # --- Sections & entries --------------------------------------------------
 
 [[menu]]

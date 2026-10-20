@@ -29,6 +29,7 @@ class TileRow extends StatefulWidget {
     required this.focused,
     required this.assetsRoot,
     required this.strings,
+    this.favorites = const {},
   });
 
   final List<CatalogNode> entries;
@@ -38,6 +39,9 @@ class TileRow extends StatefulWidget {
   final bool focused;
   final String assetsRoot;
   final AppStrings strings;
+
+  /// Ids pinned into the favourites row: those tiles wear a star.
+  final Set<String> favorites;
 
   @override
   State<TileRow> createState() => _TileRowState();
@@ -157,6 +161,7 @@ class _TileRowState extends State<TileRow> {
           theme: widget.theme,
           badgeFontSize: m.badgeFontSize,
           assetsRoot: widget.assetsRoot,
+          favorite: widget.favorites.contains(entry.id),
         ),
       ),
     );
@@ -222,6 +227,7 @@ class _Tile extends StatelessWidget {
     required this.theme,
     required this.badgeFontSize,
     required this.assetsRoot,
+    required this.favorite,
   });
 
   final CatalogNode entry;
@@ -231,6 +237,7 @@ class _Tile extends StatelessWidget {
   final LauncherTheme theme;
   final double badgeFontSize;
   final String assetsRoot;
+  final bool favorite;
 
   @override
   Widget build(BuildContext context) {
@@ -267,6 +274,15 @@ class _Tile extends StatelessWidget {
                 right: height * .045,
                 bottom: height * .045,
                 child: _Badge(text: entry.badge!, fontSize: badgeFontSize),
+              ),
+            // Y pins a tile into the favourites row; the star is the only
+            // trace on the tile itself (the row is duplicated above the
+            // sections, like the console's favourites).
+            if (favorite && entry is! CatalogFolder)
+              Positioned(
+                right: height * .045,
+                top: height * .045,
+                child: _FavoriteStar(theme: theme, size: height * .11),
               ),
           ],
         ),
@@ -456,6 +472,27 @@ class _Badge extends StatelessWidget {
             height: 1,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FavoriteStar extends StatelessWidget {
+  const _FavoriteStar({required this.theme, required this.size});
+
+  final LauncherTheme theme;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .62),
+        shape: BoxShape.circle,
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(size * .22),
+        child: Icon(Icons.star_rounded, color: theme.accent, size: size),
       ),
     );
   }

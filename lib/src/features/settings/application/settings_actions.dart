@@ -180,8 +180,29 @@ class SettingsActions {
     final settings = ref.read(settingsProvider);
     if (settings.hiddenEntryIds.contains(nodeId)) return;
     await _save(
-      settings.copyWith(hiddenEntryIds: {...settings.hiddenEntryIds, nodeId}),
+      settings.copyWith(
+        hiddenEntryIds: {...settings.hiddenEntryIds, nodeId},
+        // A tile that leaves the list cannot stay pinned in the favourites row.
+        favoriteEntries: [
+          for (final id in settings.favoriteEntries)
+            if (id != nodeId) id,
+        ],
+      ),
       _strings.text('Removed from the list'),
+    );
+  }
+
+  /// Pins a tile into the favourites row, or unpins it. The favourites row is
+  /// built by the catalogue from `favorite_entries`; the tile itself never
+  /// leaves its own section.
+  Future<void> toggleFavorite(String nodeId) async {
+    final settings = ref.read(settingsProvider);
+    final favorites = [...settings.favoriteEntries];
+    final added = !favorites.remove(nodeId);
+    if (added) favorites.add(nodeId);
+    await _save(
+      settings.copyWith(favoriteEntries: favorites),
+      _strings.text(added ? 'Added to favourites' : 'Removed from favourites'),
     );
   }
 

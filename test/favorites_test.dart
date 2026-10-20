@@ -1,0 +1,312 @@
+// Favourites (Y on a home tile): persistence, the dedicated row the catalogue
+// builds from `favorite_entries`, and the input routing.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/catalog/catalog_application.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/shell_controller.dart';
+import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:toml/toml.dart';
+
+/// Records the persisted snapshots instead of touching config.toml.
+class _Config extends ConfigNotifier {
+  _Config({this.settings = const Settings()});
+
+  final Settings settings;
+  final saved = <LauncherConfig>[];
+
+  static const _sections = [
+    MenuSection(
+      name: 'Apps',
+      entries: [
+        MenuEntry(id: 'one', title: 'One', exec: 'one'),
+        MenuEntry(id: 'two', title: 'Two', exec: 'two'),
+      ],
+    ),
+    MenuSection(
+      name: 'Games',
+      entries: [MenuEntry(id: 'three', title: 'Three', exec: 'three')],
+    ),
+  ];
+
+  @override
+  Future<LauncherConfig> build() async =>
+      LauncherConfig(settings: settings, sections: _sections);
+
+  @override
+  Future<void> saveSettings(Settings newSettings) async {
+    final next = LauncherConfig(
+      settings: newSettings,
+      sections: state.value?.sections ?? const [],
+    );
+    saved.add(next);
+    state = AsyncData(next);
+  }
+}
+
+ProviderContainer _container(_Config config) {
+  final container = ProviderContainer(
+    overrides: [
+      configProvider.overrideWith(() => config),
+      moonlightCatalogProvider.overrideWith((ref) async => const []),
+    ],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+List<List<String>> _sectionIds(ProviderContainer container) => [
+  for (final section in container.read(sectionsProvider))
+    [for (final node in section.entries) node.id],
+];
+
+void main() {
+  group('config', () {
+    test('favourites parse from TOML in the order they were pinned', () {
+      final config = LauncherConfig.fromMap(
+        TomlDocument.parse('''
+[settings]
+favorite_entries = ["local:two", "moonlight:host:3"]
+''').toMap(),
+      );
+      expect(config.settings.favoriteEntries, [
+        'local:two',
+        'moonlight:host:3',
+      ]);
+      expect(const Settings().favoriteEntries, isEmpty);
+    });
+
+    test('favourites survive a TOML round-trip, order included', () {
+      final settings = const Settings().copyWith(
+        favoriteEntries: ['local:three', 'local:one'],
+      );
+      final reloaded = LauncherConfig.fromMap(
+        TomlDocument.parse(
+          TomlDocument.fromMap(
+            LauncherConfig(settings: settings, sections: const []).toMap(),
+          ).toString(),
+        ).toMap(),
+      );
+      expect(reloaded.settings.favoriteEntries, ['local:three', 'local:one']);
+    });
+  });
+
+  group('catalogue', () {
+    test('a favourites row comes first, in pinned order', () async {
+      final container = _container(
+        _Config(
+          settings: const Settings(
+            favoriteEntries: ['local:three', 'local:one'],
+          ),
+        ),
+      );
+      await container.read(configProvider.future);
+
+      final ids = _sectionIds(container);
+      // Order of the pinned list, not of the sections.
+      expect(ids.first, ['local:three', 'local:one']);
+      expect(ids.skip(1), [
+        ['local:one', 'local:two'],
+        ['local:three'],
+      ]);
+    });
+
+    test('nothing pinned, nothing added', () async {
+      final container = _container(_Config());
+      await container.read(configProvider.future);
+
+      expect(_sectionIds(container), [
+        ['local:one', 'local:two'],
+        ['local:three'],
+      ]);
+    });
+
+    test('stale and hidden ids leave no hole in the row', () async {
+      final container = _container(
+        _Config(
+          settings: const Settings(
+            favoriteEntries: ['local:gone', 'local:two', 'local:one'],
+            hiddenEntryIds: {'local:two'},
+          ),
+        ),
+      );
+      await container.read(configProvider.future);
+
+      expect(_sectionIds(container).first, ['local:one']);
+    });
+
+    test('the row sits above the folders, not inside them', () async {      final container = _container(
+        _Config(
+          settings: const Settings(
+            folderSources: {'local'},
+            favoriteEntries: ['local:two'],
+          ),
+        ),
+      );
+      await container.read(configProvider.future);
+
+      final sections = container.read(sectionsProvider);
+      expect(sections.first.entries.map((node) => node.id), ['local:two']);
+      // The folders of the "Accueil" section are untouched by the pinning.
+      final folders = sections.last.entries;
+      expect(folders.single, isA<CatalogFolder>());
+      expect((folders.single as CatalogFolder).badge, '3');
+    });
+
+    test('removing a tile from the list unpins it for good', () async {
+      final container = _container(
+        _Config(settings: const Settings(favoriteEntries: ['local:two'])),
+      );
+      await container.read(configProvider.future);
+
+      await container
+          .read(settingsActionsProvider)
+          .removeFromList('local:two');
+
+      final persisted = container.read(configProvider).value!.settings;
+      expect(persisted.hiddenEntryIds, {'local:two'});
+      expect(persisted.favoriteEntries, isEmpty);
+      expect(_sectionIds(container), [
+        ['local:one'],
+        ['local:three'],
+      ]);
+    });
+  });
+
+  group('input', () {
+    Future<(ProviderContainer, _Config, ManualInputService)> setUpShell(
+      Settings settings,
+    ) async {
+      final input = ManualInputService();
+      await input.start([]);
+      final config = _Config(settings: settings);
+      final container = ProviderContainer(
+        overrides: [
+          configProvider.overrideWith(() => config),
+          moonlightCatalogProvider.overrideWith((ref) async => const []),
+          inputServiceProvider.overrideWithValue(input),
+          appControllerProvider.overrideWithValue(null),
+          swayWarningProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(() {
+        container.dispose();
+        input.dispose();
+      });
+      await container.read(configProvider.future);
+      return (container, config, input);
+    }
+
+    test('Y pins the selected tile and persists it', () async {
+      final (container, config, _) = await setUpShell(const Settings());
+      final shell = container.read(shellControllerProvider.notifier);
+
+      shell.navigate(NavKey.y);
+      await pumpEventQueue();
+
+      expect(config.saved, hasLength(1));
+      expect(config.saved.single.settings.favoriteEntries, ['local:one']);
+      expect(_sectionIds(container).first, ['local:one']);
+    });
+
+    test('the cursor stays in its section when the row appears', () async {
+      final (container, _, _) = await setUpShell(const Settings());
+      final shell = container.read(shellControllerProvider.notifier);
+
+      shell.navigate(NavKey.r); // Apps → Games
+      expect(container.read(focusProvider).currentSection?.name, 'Games');
+
+      shell.navigate(NavKey.y);
+      await pumpEventQueue();
+
+      // The row is inserted above "Apps": the section index may shift, the
+      // section under the cursor may not.
+      final focus = container.read(focusProvider);
+      expect(focus.currentSection?.name, 'Games');
+      expect(focus.selectedNode?.id, 'local:three');
+    });
+
+    test('Y twice unpins the tile', () async {
+      final (container, config, _) = await setUpShell(const Settings());
+      final shell = container.read(shellControllerProvider.notifier);
+
+      shell.navigate(NavKey.y);
+      await pumpEventQueue();
+      expect(_sectionIds(container).first, ['local:one']);
+
+      shell.navigate(NavKey.y);
+      await pumpEventQueue();
+
+      expect(config.saved.last.settings.favoriteEntries, isEmpty);
+      expect(_sectionIds(container).first, ['local:one', 'local:two']);
+    });
+
+    test('Y on the dock and on a folder pins nothing', () async {
+      final (container, config, _) = await setUpShell(
+        const Settings(folderSources: {'local'}),
+      );
+      final shell = container.read(shellControllerProvider.notifier);
+
+      shell.navigate(NavKey.y); // the only tile is the local folder
+      await pumpEventQueue();
+      expect(config.saved, isEmpty);
+
+      shell.navigate(NavKey.down); // tiles → dock
+      shell.navigate(NavKey.y);
+      await pumpEventQueue();
+      expect(config.saved, isEmpty);
+    });
+  });
+
+  testWidgets('a pinned tile wears a star, an unpinned one does not', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1920, 1080);
+    addTearDown(tester.view.reset);
+
+    const entries = [
+      MenuEntry(id: 'one', title: 'One', exec: 'one'),
+      MenuEntry(id: 'two', title: 'Two', exec: 'two'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TileRow(
+            entries: entries,
+            selectedIndex: 1,
+            metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
+            theme: LauncherTheme(accent: Colors.cyan),
+            focused: true,
+            assetsRoot: '/unused',
+            strings: const AppStrings('en'),
+            favorites: const {'one'},
+          ),
+        ),
+      ),
+    );
+
+    final pinned = find.byKey(const ValueKey('one'));
+    final plain = find.byKey(const ValueKey('two'));
+    expect(
+      find.descendant(of: pinned, matching: find.byIcon(Icons.star_rounded)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: plain, matching: find.byIcon(Icons.star_rounded)),
+      findsNothing,
+    );
+  });
+}

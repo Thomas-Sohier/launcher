@@ -51,6 +51,11 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `hidden_entries` sans toucher à l'entrée de configuration ; *Fermer le
   logiciel* n'apparaît que pour l'application en cours, session conservée
   comprise.
+- **Favoris (Y)** : **Y** sur une tuile l'épingle (ou la détache) des favoris.
+  Les tuiles épinglées forment une rangée *Favoris* en tête de la liste, dans
+  l'ordre où elles ont été ajoutées, et portent une étoile sur la vignette.
+  L'état vit dans `favorite_entries` ; la tuile reste aussi dans sa section
+  d'origine. Un dossier n'est pas épinglable.
 - **Session conservée** : Retour à l’accueil ne ferme pas l’application. Une
   bannière de reprise est affichée sur l’accueil et **A** reprend cette session
   au lieu de lancer une seconde application.
@@ -253,7 +258,7 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | **A** | Lancer/activer ; accueil avec session : reprendre la session |
 | **B** | Retour (dans le menu : reprise rapide) |
 | **X** | Menu *Options* de la tuile : informations, retirer de la liste, fermer le logiciel |
-| **Y** | Réservé (favoris, non implémenté) |
+| **Y** | Épingler / détacher la tuile des favoris (rangée *Favoris*) |
 | **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) |
 | **Guide** (configurable) | Overlay pause / retour menu |
 
@@ -268,7 +273,15 @@ conservée détient **A** sur l’accueil.
 liste* (la tuile disparaît, l’entrée reste dans `config.toml` et revient en
 supprimant son id de `hidden_entries`), et *Fermer le logiciel* — cette ligne
 n’apparaît que si la tuile est l’application en cours, session conservée
-comprise. **Y** reste libre pour les favoris.
+comprise.
+
+**Y** épingle la tuile sélectionnée dans les favoris. La rangée *Favoris*
+passe en tête (elle disparaît si elle est vide) et l'étoile marque les tuiles
+concernées ; sur le dock ou sur un dossier, **Y** sonne la butée. Les ids
+épinglés sont conservés dans `favorite_entries`, dans l'ordre où ils ont été
+ajoutés ; un id qui ne correspond plus à aucune application (entrée supprimée,
+hôte Moonlight absent) est ignoré plutôt que de laisser un trou. *Retirer de la
+liste* (X) détache aussi la tuile des favoris.
 
 Le binding Guide est **configurable et appris** depuis l'app (mode
 apprentissage : « appuyez sur le bouton à assigner »). Pour Moonlight, préférer
@@ -312,6 +325,9 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 - `hidden_entries` liste les tuiles retirées par le menu *Options* (`local:<id>`,
   `moonlight:<hôte>:<app>`) ; vide par défaut. Supprimer une entrée de cette
   liste fait revenir la tuile au prochain démarrage.
+- `favorite_entries` liste les tuiles épinglées avec **Y** (`local:<id>`,
+  `moonlight:<hôte>:<app>`), dans l'ordre de la rangée *Favoris* ; vide par
+  défaut. Retirer un id détache la tuile, il n'y a rien d'autre à écrire.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
 
 ---
@@ -334,12 +350,14 @@ Couverture : parsing/round-trip des **bindings** + détecteur + apprentissage,
 session conservée), parsing **config** TOML, recherche dans l'**arbre Sway**,
 navigation Settings/home, **menu Power** (argv de chaque backend, repli
 `UnsupportedPower`, refus remonté), **menu Options** de tuile (sélection,
-panneau d’informations, retrait persistant filtré du catalogue), **client
+panneau d’informations, retrait persistant filtré du catalogue), **favoris**
+(round-trip TOML, rangée dédiée, étoile sur la tuile, Y sur dossier/dock sans
+effet), **client
 Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
 absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
 responsive**. Les captures headless couvrent les menus local/Moonlight, le menu
-Power, les options de tuile (liste et informations) et l’accueil avec session
-conservée.
+Power, les options de tuile (liste et informations), la rangée des favoris et
+l’accueil avec session conservée.
 
 ---
 

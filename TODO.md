@@ -23,13 +23,23 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   reprise. Reste ouvert : les tuiles dossier n'ont pas d'options (`X` y sonne la
   butée) ; dossiers et streams Moonlight restent retirables via leur propre
   tuile.
-- [ ] **Y sur l'accueil** : toujours réservé. Prévoir les favoris (tuile
-  dédiée, ordre par favori puis par dernier lancement).
+- [x] **Y sur l'accueil — favoris** : **Y** épingle la tuile sélectionnée dans
+  une rangée *Favoris* placée en tête de liste (absente quand elle est vide),
+  dans l'ordre d'ajout, avec une étoile sur la vignette. État persisté dans
+  `favorite_entries` (`SettingsActions.toggleFavorite`), catalogue filtré par
+  `_favorites` (ids périmés ignorés) ; le curseur reste sur sa section grâce au
+  suivi par nom dans `FocusNotifier._updateSections`. Sur le dock ou un dossier,
+  **Y** sonne la butée ; *Retirer de la liste* (X) détache aussi la tuile des
+  favoris. Reste ouvert : l'ordre par **dernier lancement** (aucun
+  historique de lancement n'est conservé) — à traiter avec la tuile « Tous les
+  logiciels » ci-dessous.
 - [ ] **Fond vidéo** (M7, *roadmap*).
 - [ ] **Utilisateurs** : un seul profil, avatar = initiale. Ajouter une image
   d'avatar configurable, éventuellement plusieurs profils.
-- [ ] **Ordre des tuiles** : ordre de la config uniquement. Envisager le tri
-  par dernier lancement et une tuile « Tous les logiciels ».
+- [ ] **Ordre des tuiles** : ordre de la config uniquement (les favoris, eux,
+  ont leur propre rangée en tête depuis **Y**). Envisager le tri par dernier
+  lancement — il faudrait persister un historique — et une tuile « Tous les
+  logiciels ».
 
 ## Partiellement faits / incohérences
 

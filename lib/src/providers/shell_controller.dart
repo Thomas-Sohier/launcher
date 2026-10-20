@@ -225,7 +225,7 @@ class ShellController extends Notifier<ShellMode> {
       case NavKey.x:
         _openOptions();
       case NavKey.y:
-        break; // Reserved: favourites are not implemented yet (§5.2)
+        _toggleFavourite();
     }
   }
 
@@ -451,6 +451,21 @@ class ShellController extends Notifier<ShellMode> {
     ref
         .read(optionsMenuProvider.notifier)
         .show(node, canClose: runningId.isNotEmpty && runningId == node.id);
+  }
+
+  // --- Favoris (§5.2) -------------------------------------------------------
+
+  /// Y pins the selected tile into the favourites row, or unpins it. Folders
+  /// and the dock have nothing to pin, so the key bumps there.
+  void _toggleFavourite() {
+    final focus = ref.read(focusProvider);
+    final node = focus.selectedNode;
+    if (focus.region != FocusRegion.tiles || node is! CatalogApplication) {
+      _sfx(SoundEffect.boundary);
+      return;
+    }
+    _sfx(SoundEffect.select);
+    _run(ref.read(settingsActionsProvider).toggleFavorite(node.id));
   }
 
   void _onOptionsNav(NavKey key) {

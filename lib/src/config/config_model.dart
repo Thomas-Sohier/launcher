@@ -279,13 +279,15 @@ class Settings {
     this.uiScale = 1.0,
     Set<String> folderSources = const {},
     Set<String> hiddenEntryIds = const {},
+    List<String> favoriteEntries = const [],
     this.language = 'auto',
     this.soundEffects = true,
     this.soundVolume = 0.7,
     this.soundDevice = 'default',
   }) : _fallbackBindings = fallbackBindings,
        _folderSources = folderSources,
-       _hiddenEntryIds = hiddenEntryIds;
+       _hiddenEntryIds = hiddenEntryIds,
+       _favoriteEntries = favoriteEntries;
 
   final String? background;
   final String guideBinding;
@@ -312,6 +314,12 @@ class Settings {
   /// configuration keeps the entry, so deleting `hidden_entries` restores it.
   final Set<String> _hiddenEntryIds;
   Set<String> get hiddenEntryIds => Set.unmodifiable(_hiddenEntryIds);
+
+  /// Node ids pinned into the favourites row with `Y` on a home tile. The
+  /// order is the order they were added, so the row does not shuffle when the
+  /// catalogue is refreshed; a folder is never a favourite.
+  final List<String> _favoriteEntries;
+  List<String> get favoriteEntries => List.unmodifiable(_favoriteEntries);
   final String language;
 
   /// Navigation sounds (§5.4), synthesised and played through ALSA.
@@ -359,6 +367,9 @@ class Settings {
       hiddenEntryIds: Set<String>.unmodifiable(
         (m['hidden_entries'] as List? ?? const []).map((value) => '$value'),
       ),
+      favoriteEntries: List<String>.unmodifiable(
+        (m['favorite_entries'] as List? ?? const []).map((value) => '$value'),
+      ),
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
           : 'auto',
@@ -393,6 +404,7 @@ class Settings {
     double? uiScale,
     Set<String>? folderSources,
     Set<String>? hiddenEntryIds,
+    List<String>? favoriteEntries,
     String? language,
     bool? soundEffects,
     double? soundVolume,
@@ -418,6 +430,7 @@ class Settings {
       uiScale: uiScale ?? this.uiScale,
       folderSources: folderSources ?? this.folderSources,
       hiddenEntryIds: hiddenEntryIds ?? this.hiddenEntryIds,
+      favoriteEntries: favoriteEntries ?? this.favoriteEntries,
       language: language ?? this.language,
       soundEffects: soundEffects ?? this.soundEffects,
       soundVolume: soundVolume ?? this.soundVolume,
@@ -445,6 +458,7 @@ class Settings {
       'ui_scale': uiScale,
       'folder_sources': folderSources.toList(growable: false),
       'hidden_entries': hiddenEntryIds.toList(growable: false),
+      'favorite_entries': favoriteEntries,
       'language': language,
       'sound_effects': soundEffects,
       'sound_volume': soundVolume,
@@ -480,6 +494,7 @@ class Settings {
           uiScale == other.uiScale &&
           setEquals(folderSources, other.folderSources) &&
           setEquals(hiddenEntryIds, other.hiddenEntryIds) &&
+          listEquals(favoriteEntries, other.favoriteEntries) &&
           language == other.language &&
           soundEffects == other.soundEffects &&
           soundVolume == other.soundVolume &&
@@ -505,6 +520,7 @@ class Settings {
     uiScale,
     Object.hashAllUnordered(folderSources),
     Object.hashAllUnordered(hiddenEntryIds),
+    Object.hashAll(favoriteEntries),
     language,
     soundEffects,
     soundVolume,

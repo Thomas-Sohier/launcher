@@ -172,6 +172,9 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     hiddenEntryIds: setChanged(next.hiddenEntryIds, base.hiddenEntryIds)
         ? next.hiddenEntryIds
         : current.hiddenEntryIds,
+    favoriteEntries: listChanged(next.favoriteEntries, base.favoriteEntries)
+        ? next.favoriteEntries
+        : current.favoriteEntries,
     language: next.language != base.language ? next.language : current.language,
     soundEffects: next.soundEffects != base.soundEffects
         ? next.soundEffects
@@ -218,6 +221,19 @@ final folderSourcesKeyProvider = Provider<String>((ref) {
 final hiddenEntryIdsKeyProvider = Provider<String>((ref) {
   final ids = ref.watch(settingsProvider).hiddenEntryIds.toList()..sort();
   return ids.join('\u0000');
+});
+
+/// Same trick for the favourites row: the catalogue and the tiles rebuild only
+/// when the pinned list — or its order — actually changes.
+final favoriteEntriesKeyProvider = Provider<String>((ref) {
+  return ref.watch(settingsProvider).favoriteEntries.join('\u0000');
+});
+
+/// Ids pinned into the favourites row, as a set the tile row can query per
+/// tile. The cached set only changes when the key above does.
+final favoriteEntryIdsProvider = Provider<Set<String>>((ref) {
+  ref.watch(favoriteEntriesKeyProvider);
+  return ref.read(settingsProvider).favoriteEntries.toSet();
 });
 
 final homeSettingsProvider = Provider<Settings>((ref) {

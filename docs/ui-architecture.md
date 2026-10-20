@@ -83,7 +83,7 @@ Le `NavigationInputRegion` de l'application (`lib/src/app/input/`) adapte les to
 | Flèches | Déplacer la sélection |
 | Entrée, Entrée pavé numérique, Espace | Confirmer |
 | Échap, Retour arrière | Retour / annuler ; reprendre dans l'overlay |
-| X, Y | Boutons X et Y du gamepad (menu Options de la tuile / réservé) |
+| X, Y | Boutons X et Y du gamepad (menu Options de la tuile / favoris) |
 | Page précédente / Page suivante | Section ou catégorie précédente / suivante |
 
 Les flèches acceptent la répétition du clavier. Confirmer et revenir agissent uniquement au premier appui. Les combinaisons Ctrl, Alt ou Meta et les champs de texte gardent leurs touches. Échap sur l'accueil conserve le comportement du bouton B du gamepad, sans quitter le launcher. La capture globale du Guide pour une application Linux au premier plan reste gérée par evdev.

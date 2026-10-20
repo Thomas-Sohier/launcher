@@ -175,5 +175,6 @@ class _FocusedTileRow extends ConsumerWidget {
     theme: ref.watch(themeProvider),
     assetsRoot: ref.watch(assetsRootProvider),
     strings: ref.watch(stringsProvider),
+    favorites: ref.watch(favoriteEntryIdsProvider),
   );
 }

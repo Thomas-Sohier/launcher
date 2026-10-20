@@ -34,7 +34,16 @@ class FocusNotifier extends Notifier<FocusState> {
     }
     final oldId = state.selectedNode?.id;
     final oldIndex = state.tileIndex;
-    final newSectionIndex = state.sectionIndex.clamp(0, newSections.length - 1);
+    // Follow the section by name, not by position: the favourites row comes
+    // and goes at the top of the list (Y), which would otherwise shift every
+    // section index under the cursor.
+    final oldName = state.currentSection?.name;
+    final sameName = oldName == null
+        ? -1
+        : newSections.indexWhere((section) => section.name == oldName);
+    final newSectionIndex = sameName >= 0
+        ? sameName
+        : state.sectionIndex.clamp(0, newSections.length - 1);
     final actualPath = [...state.folderPath];
     var nodes = newSections[newSectionIndex].entries;
     while (true) {
