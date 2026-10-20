@@ -293,7 +293,12 @@ class CatalogTile extends StatelessWidget {
           Positioned(
             left: height * .06,
             right: height * .06,
-            bottom: height * .07,
+            // A badge pill sits in the bottom-right corner: the caption rises
+            // above it rather than running underneath (TileBadge is 1.5× its
+            // font size tall).
+            bottom: entry.badge == null
+                ? height * .07
+                : height * .045 + badgeFontSize * 1.5 + height * .03,
             child: Text(
               entry.title,
               maxLines: 1,

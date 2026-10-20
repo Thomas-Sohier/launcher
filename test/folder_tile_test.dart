@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/catalog/catalog_application.dart';
 import 'package:switch_launcher/src/catalog/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -104,5 +105,24 @@ void main() {
 
     expect(find.byIcon(Icons.folder_rounded), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('a placeholder caption rises above the badge', (tester) async {
+    sizeScreen(tester);
+    await tester.pumpWidget(
+      _row([
+        _app('with a long streamed title', badge: 'STREAM', artwork: false),
+      ]),
+    );
+
+    final caption = find.descendant(
+      of: find.byType(CatalogTile),
+      matching: find.text('App with a long streamed title'),
+    );
+    expect(caption, findsOneWidget);
+    expect(
+      tester.getBottomLeft(caption).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text('STREAM')).dy),
+    );
   });
 }

@@ -65,9 +65,9 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   **A** sur une autre tuile demanderait de fermer la session avant de lancer
   (boîte de confirmation à concevoir). Aujourd'hui le curseur reste fixé sur la
   tuile de la session.
-- [ ] **Tuile sans jaquette, titre long + badge** : sur le placeholder généré,
-  un titre long (« Steam Big Picture ») passe sous le badge en bas à droite
-  (visible dans `home_retained_session_1920x1080.png`).
+- [x] **Tuile sans jaquette, titre long + badge** : sur le placeholder généré,
+  le titre remonte au-dessus du badge au lieu de passer dessous (test dans
+  `folder_tile_test.dart`, golden `home_retained_session_1920x1080.png`).
 - [x] **Session conservée** : la barre du bas affiche « Ⓐ Reprendre » (ou
   « Retour au stream ») quand A reprend la session.
 - [x] **Clés de config mortes** : `icon_size`, `columns`, `selected_icon`
