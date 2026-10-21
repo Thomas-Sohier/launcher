@@ -20,6 +20,7 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
@@ -203,6 +204,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   void openSettings({bool fromGuide = false}) {
     _settingsFromGuide = fromGuide;
     ref.read(settingsNavProvider.notifier).enter();
+    ref.read(gameFoldersPanelProvider.notifier).hide();
     ref.read(overlayProvider.notifier).hide();
     state = ShellMode.settings;
     _input.rescan();
@@ -216,6 +218,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _settingsFromGuide = false;
     if (nav.learning) _input.cancelLearn();
     ref.read(settingsNavProvider.notifier).setLearning(false);
+    ref.read(gameFoldersPanelProvider.notifier).hide();
     state = ShellMode.home;
     _router.go('/');
 

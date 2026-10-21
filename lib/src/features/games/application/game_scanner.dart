@@ -1,0 +1,86 @@
+// Pure rules of the game-folder scan shared by every platform: which files
+// are never games and what a tile is called. No I/O here; the file walk lives
+// in [FileSystemGameLibrary], and what a game looks like on a given platform
+// (an `.exe`, an ELF binary, an `.app` bundle) in its implementation.
+
+import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/features/games/models/game_executable.dart';
+
+/// Programs shipped next to games that are never the game itself:
+/// installers, uninstallers, runtimes, crash reporters, anti-cheat services.
+/// Matched against the lower-case name without its extension.
+final _helper = RegExp(
+  r'^(unins\d*|uninstall.*|setup.*|.*installer.*|.*redist.*|dxsetup|'
+  r'dxwebsetup|dotnetfx.*|ndp\d+.*|oalinst|physx.*|.*crashhandler.*|'
+  r'.*crashreport.*|.*crashpad_handler|.*prereqsetup.*|easyanticheat.*|'
+  r'beservice.*|battleye.*|.*_be|unitycrashhandler.*|notification_helper|'
+  r'vc_?runtime.*|quicksfv|7z.*|chrome-sandbox)$',
+);
+
+/// Folders holding only runtimes, libraries and installers; the scan does not
+/// enter them.
+const _skippedFolders = {
+  '_commonredist',
+  'commonredist',
+  'redist',
+  'redistributables',
+  '_redist',
+  'directx',
+  'dotnet',
+  'vcredist',
+  'prerequisites',
+  '__installer',
+  'installer',
+  'easyanticheat',
+  'battleye',
+  '__macosx',
+  // Bundled Java runtimes and shared libraries ship many executables.
+  'jre',
+  'lib',
+  'lib32',
+  'lib64',
+  // GOG's Linux installers keep their own scripts there, next to start.sh.
+  'support',
+};
+
+/// Dot-files and dot-folders stay out of both the scan and the browser.
+bool isHidden(String path) => p.basename(path).startsWith('.');
+
+/// An installer, uninstaller, runtime or crash reporter, whatever the platform.
+bool isHelper(String path) =>
+    _helper.hasMatch(p.basenameWithoutExtension(path).toLowerCase());
+
+bool isSkippedFolder(String path) =>
+    _skippedFolders.contains(p.basename(path).toLowerCase());
+
+/// A Windows executable, by its name.
+bool isWindowsExecutable(String path) =>
+    p.extension(path).toLowerCase() == '.exe';
+
+/// Names the games found under [root].
+///
+/// Each direct subfolder of [root] is one game, as in `Games/Hollow Knight/`:
+/// a game with a single executable is named after its folder, a game with
+/// several keeps each executable's own name and records the folder. An
+/// executable lying directly in [root] is named after itself.
+List<GameExecutable> gamesIn(String root, List<String> executables) {
+  final byGame = <String?, List<String>>{};
+  for (final path in executables) {
+    final parts = p.split(p.relative(path, from: root));
+    byGame
+        .putIfAbsent(parts.length > 1 ? parts.first : null, () => [])
+        .add(path);
+  }
+  return [
+    for (final MapEntry(key: folder, value: paths) in byGame.entries)
+      for (final path in paths)
+        if (folder != null && paths.length == 1)
+          GameExecutable(path: path, title: folder)
+        else
+          GameExecutable(
+            path: path,
+            title: p.basenameWithoutExtension(path),
+            folder: folder,
+          ),
+  ];
+}

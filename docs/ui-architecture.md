@@ -58,7 +58,7 @@ lib/src/
     notifications/                toast_provider.dart
     widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
   providers/                      injection : services et sélection des backends
-                                  (input, power, moonlight, audio)
+                                  (input, power, moonlight, audio, game library)
 ```
 
 Les modales (Power, Options, « Fermer le logiciel ? ») partagent un seul
@@ -81,6 +81,17 @@ restent derrière un port injecté — `PowerPort`, sélectionné par
 `powerPortProvider` — pour que les tests n'éteignent jamais la machine et
 qu'une nouvelle plateforme n'ajoute qu'un fichier `<os>_power.dart` plus une
 branche (voir `AGENTS.md` §Portabilité).
+
+Le panneau *Dossiers de jeux* de *Paramètres › Jeux* n'est pas dans cet
+emplacement : comme l'apprentissage du Guide et l'appairage, il est propre à la
+page Paramètres et dessiné dans son panneau de contenu. Son état
+(`GameFoldersPanel` : liste des dossiers ou navigateur, `features/games/models/`)
+vit dans `gameFoldersPanelProvider` ; `SettingsInput` lui donne toutes les
+touches tant qu'il est ouvert (`GameFoldersInput`), et l'ajout/retrait d'un
+dossier passe par `SettingsActions` (persistance `game_folders`). Lister les
+disques et les sous-dossiers, reconnaître un jeu (binaire ELF, `.exe`, `.app`
+selon la plateforme) et savoir comment le lancer reste derrière
+`GameLibraryPort`, sélectionné par `gameLibraryPortProvider`.
 
 ## Rendu des tuiles et dossiers
 

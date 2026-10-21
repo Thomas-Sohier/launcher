@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_organiz
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
@@ -555,6 +556,7 @@ void main() {
     int categoryIndex = 0,
     int rowIndex = 0,
     String? pairingPin,
+    GameFoldersPanel? gameFolders,
   }) {
     return scoped(
       SettingsPage(
@@ -571,8 +573,12 @@ void main() {
           moonlightHost: 'Gaming PC',
           moonlightProfile: '1080p · 60 FPS',
           moonlightApplication: 'Steam Big Picture',
+          detectedGames: '12 games',
         ),
-        settings: config.settings,
+        settings: config.settings.copyWith(
+          gameFolders: const ['/home/thomas/Games', '/media/thomas/USB/Jeux'],
+        ),
+        gameFolders: gameFolders,
       ),
     );
   }
@@ -841,6 +847,53 @@ void main() {
         rowIndex: 2,
         onContent: true,
         pairingPin: '0427',
+      ),
+    ),
+  );
+  testWidgets(
+    'Games settings 1920x1080',
+    (t) => capture(
+      t,
+      'settings_games_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 3, onContent: true),
+    ),
+  );
+  testWidgets(
+    'Game folders list 1920x1080',
+    (t) => capture(
+      t,
+      'settings_game_folders_1920x1080',
+      1920,
+      1080,
+      settings(
+        categoryIndex: 3,
+        onContent: true,
+        gameFolders: const GameFoldersList(1),
+      ),
+    ),
+  );
+  testWidgets(
+    'Game folder browser 1920x1080',
+    (t) => capture(
+      t,
+      'settings_game_folder_browser_1920x1080',
+      1920,
+      1080,
+      settings(
+        categoryIndex: 3,
+        onContent: true,
+        gameFolders: GameFolderBrowser(
+          roots: const ['/home/thomas', '/'],
+          path: '/home/thomas/Games',
+          folders: const [
+            '/home/thomas/Games/Celeste',
+            '/home/thomas/Games/Hades',
+            '/home/thomas/Games/Hollow Knight',
+          ],
+          selected: 2,
+        ),
       ),
     ),
   );

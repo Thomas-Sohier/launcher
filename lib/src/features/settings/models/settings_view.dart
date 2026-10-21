@@ -9,6 +9,8 @@ class SettingsView {
     this.moonlightProfile = '1080p · 60 FPS',
     this.moonlightApplication = 'Desktop',
     this.streamProfile,
+    this.detectedGames = '',
+    this.windowsGames = 'Disabled',
   });
 
   final Binding guideBinding;
@@ -17,4 +19,11 @@ class SettingsView {
   final String moonlightProfile;
   final String moonlightApplication;
   final MoonlightProfile? streamProfile;
+
+  /// Outcome of the last game-folder scan, already worded for display.
+  final String detectedGames;
+
+  /// What runs Windows executables (`Native`, `wine`, `Disabled`),
+  /// untranslated.
+  final String windowsGames;
 }

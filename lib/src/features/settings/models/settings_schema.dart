@@ -267,6 +267,23 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.cycleMoonlightLogLevel,
     ),
   ]),
+  CatDef('Games', Icons.videogame_asset_outlined, [
+    RowDef(
+      'Game folders',
+      value: (v, s, strings) => strings.folderCount(s.gameFolders.length),
+      action: SettingsRowAction.manageGameFolders,
+    ),
+    RowDef('Detected games', value: (v, s, strings) => v.detectedGames),
+    RowDef(
+      'Scan folders again',
+      value: (v, s, strings) => strings.text('Scan now'),
+      action: SettingsRowAction.rescanGameFolders,
+    ),
+    RowDef(
+      'Windows games (.exe)',
+      value: (v, s, strings) => strings.text(v.windowsGames),
+    ),
+  ]),
   CatDef('About', Icons.info_outline, [
     RowDef('Version', value: (v, s, strings) => kAppVersion),
   ]),

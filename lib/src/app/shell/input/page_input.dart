@@ -6,19 +6,27 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 
 class SettingsInput extends ShellInput {
-  SettingsInput(super.ref, this._routes);
+  SettingsInput(super.ref, this._routes) : _gameFolders = GameFoldersInput(ref);
 
   final ShellRoutes _routes;
+  final GameFoldersInput _gameFolders;
 
   void handle(NavKey key) {
     final nav = ref.read(settingsNavProvider);
     final notifier = ref.read(settingsNavProvider.notifier);
 
     if (nav.pairing) return;
+    // The game-folders panel sits above the page and owns every key.
+    if (ref.read(gameFoldersPanelProvider) case final panel?) {
+      return _gameFolders.handle(key, panel);
+    }
 
     if (nav.learning) {
       // En apprentissage, l'Isolate capture les touches; B annule
@@ -72,6 +80,64 @@ class SettingsInput extends ShellInput {
       default:
         break;
     }
+  }
+}
+
+/// Settings → Games → Game folders: the list of folders and its browser.
+class GameFoldersInput extends ShellInput {
+  GameFoldersInput(super.ref);
+
+  void handle(NavKey key, GameFoldersPanel panel) {
+    final notifier = ref.read(gameFoldersPanelProvider.notifier);
+    switch (key) {
+      case NavKey.up:
+        cursor(notifier.move(-1));
+      case NavKey.down:
+        cursor(notifier.move(1));
+      case NavKey.a:
+        _activate(panel);
+      case NavKey.b:
+        sfx(SoundEffect.back);
+        notifier.back();
+      default:
+        break;
+    }
+  }
+
+  void _activate(GameFoldersPanel panel) {
+    final notifier = ref.read(gameFoldersPanelProvider.notifier);
+    final folders = ref.read(settingsProvider).gameFolders;
+    switch (panel) {
+      case GameFoldersList():
+        sfx(SoundEffect.select);
+        switch (panel.selectedFolder(folders)) {
+          case final folder?:
+            // The cursor stays on the row that slides up into the gap.
+            notifier.show(panel.selected.clamp(0, folders.length - 1));
+            run(ref.read(settingsActionsProvider).removeGameFolder(folder));
+          case null:
+            run(notifier.browse(null));
+        }
+      case GameFolderBrowser(loading: true):
+        sfx(SoundEffect.boundary);
+      case GameFolderBrowser(:final selectedFolder?):
+        sfx(SoundEffect.select);
+        run(notifier.browse(selectedFolder));
+      case GameFolderBrowser(:final path?):
+        sfx(SoundEffect.select);
+        run(_add(path));
+      case GameFolderBrowser():
+        sfx(SoundEffect.boundary);
+    }
+  }
+
+  /// Saves [folder], then goes back to the list with the cursor on it.
+  Future<void> _add(String folder) async {
+    await ref.read(settingsActionsProvider).addGameFolder(folder);
+    final folders = ref.read(settingsProvider).gameFolders;
+    ref
+        .read(gameFoldersPanelProvider.notifier)
+        .show(folders.indexOf(folder) + 1);
   }
 }
 

@@ -48,6 +48,34 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   deux rangées de tuiles plus petites (le curseur monte/descend de rangée en
   rangée, la grille défile par rangées quand le dossier est grand) et le pied de
   page affiche le chemin (`Accueil › PC local`). **B** revient à la racine.
+- **Dossiers de jeux** : *Paramètres › Jeux › Dossiers de jeux* ouvre un
+  panneau piloté à la manette : la liste des dossiers choisis (**A** sur l'un
+  d'eux le retire) et *Ajouter un dossier…*, un navigateur qui part du dossier
+  personnel, des disques montés (`/media/<user>`, `/run/media/<user>`, `/mnt`)
+  et de `/`, puis *Utiliser ce dossier*. Les sous-dossiers sont parcourus
+  (6 niveaux, sans suivre les liens, dossiers cachés, de runtimes et de
+  bibliothèques — `_CommonRedist`, `DirectX`, `jre`, `lib64`, `support`… —
+  ignorés) et chaque jeu devient une tuile. Ce qu'est un jeu dépend de la
+  plateforme :
+  - **Linux** : un fichier **exécutable (+x)** dont l'en-tête est **ELF**
+    (binaire natif, `Jeu.x86_64` Unity/Godot, `.AppImage`) ou un **script
+    `#!`** (`start.sh` des jeux GOG), sans extension ou en `.x86_64`, `.x86`,
+    `.AppImage`, `.sh`, `.bin` — les `.so` et fichiers de données ne sont même
+    pas ouverts, et un fichier +x sans en-tête de programme (clé exFAT/NTFS) est
+    ignoré. Lancé directement, depuis son dossier. Les `.exe` ne sont listés
+    que si `exe_runner` est défini (`wine`, `umu-run`…) : `[exe_runner, <exe>]`.
+  - **Windows** : un `.exe`, lancé directement.
+  - **macOS** : un bundle **`.app`**, compté comme un seul jeu sans entrer
+    dedans, lancé par `open -W -n`.
+
+  Partout, installeurs, désinstalleurs, redistribuables, rapporteurs de crash
+  et anti-triche sont écartés. La tuile porte le nom du sous-dossier du jeu
+  (`Jeux/Hollow Knight/…` → *Hollow Knight*), ou celui de l'exécutable quand
+  le dossier en contient plusieurs. Les jeux forment une rangée *Jeux* (ou
+  entrent dans le dossier *PC local* avec l'organisation en dossiers), et se
+  masquent ou s'épinglent comme les autres tuiles. Le tout passe par le port
+  `GameLibraryPort`, avec un repli qui explique pourquoi rien n'est trouvé
+  ailleurs.
 - **Options de tuile (X)** : menu modal *Informations / Retirer de la liste /
   Fermer le logiciel*. Les informations (source, type, profil, commande,
   identifiant) sont en lecture seule ; retirer une tuile écrit son id dans
@@ -131,6 +159,7 @@ flowchart TD
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
+| **Jeux** | Contrat `GameLibraryPort` (racines du navigateur, sous-dossiers, scan des jeux, argv de lancement) ; base `FileSystemGameLibrary` (parcours `dart:io`, la plateforme déclare ce qu'est un jeu via `isGame`/`isGameDirectory`), `LinuxGameLibrary` (ELF/scripts +x, `.exe` via `exe_runner`), `WindowsGameLibrary` (`.exe`), `MacOsGameLibrary` (`.app`) et repli `UnsupportedGameLibrary`. Règles communes (programmes écartés, dossiers ignorés, titres) dans `game_scanner.dart`. Sélection unique dans `gameLibraryPortProvider`. | `lib/src/features/games/`, `lib/src/providers/game_library_providers.dart` |
 | **Audio** | Contrat `SoundOutputPort` + implémentation Linux `LinuxSoundOutput` (ALSA via `launcher_linux_ffi`) et repli muet ; synthèse et mixage sur un isolate. Sélection unique dans `platformSoundOutput()`. | `lib/src/features/audio/`, `lib/src/providers/audio_providers.dart` |
 | **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, choisit la surface qui reçoit chaque touche (modale, Guide, route) ; une classe par surface traduit la touche en intentions. | `lib/main.dart`, `lib/src/app/shell/` |
 | **Backend Moonlight** | Contrat `MoonlightPort` (Dart pur) + implémentation Linux `EmbeddedMoonlightBackend` (CLI `moonlight`, helper natif, argv de stream) ; sélection unique dans `moonlightPortProvider`. | `packages/launcher_moonlight/`, `packages/launcher_moonlight_linux/`, `lib/src/providers/moonlight_providers.dart` |
@@ -188,6 +217,8 @@ sudo apt install \
   libdrm2 libgbm1 libegl1 libgles2 libevdev2 libudev1 \
   libasound2 libpulse0 dkms linux-headers-$(uname -r) \
   grim wtype
+# Optionnel, pour lister aussi les .exe des dossiers de jeux (exe_runner = "wine") :
+sudo apt install wine
 # Flutter : https://docs.flutter.dev/get-started/install/linux
 ```
 
@@ -297,6 +328,16 @@ ajoutés ; un id qui ne correspond plus à aucune application (entrée supprimé
 hôte Moonlight absent) est ignoré plutôt que de laisser un trou. *Retirer de la
 liste* (X) détache aussi la tuile des favoris.
 
+*Paramètres › Jeux* : **A** sur *Dossiers de jeux* ouvre le panneau des
+dossiers. Dans la liste, **A** sur *Ajouter un dossier…* ouvre le navigateur et
+**A** sur un dossier le retire (les fichiers ne sont pas touchés). Dans le
+navigateur, **A** entre dans le dossier sélectionné ou, sur *Utiliser ce
+dossier*, ajoute le dossier affiché ; **B** remonte d'un niveau, puis revient
+aux emplacements, puis à la liste, puis ferme le panneau. *Analyser à nouveau*
+relance le scan (après avoir copié un jeu, par exemple) et annonce le nombre de
+jeux trouvés ; *Jeux détectés* et *Jeux Windows (.exe)* (`Natif`, le
+lanceur configuré ou `Désactivés`) sont informatifs.
+
 Le binding Guide est **configurable et appris** depuis l'app (mode
 apprentissage : « appuyez sur le bouton à assigner »). Pour Moonlight, préférer
 un **combo** (ex. View+Menu) ou un **appui long**, moins susceptible d'être
@@ -336,11 +377,17 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   runtime, jamais persistés.
 - `folder_sources` (`["local", "moonlight"]`) regroupe les applis en tuiles
   dossier ; vide par défaut. Même réglage dans Paramètres › Accueil.
+- `game_folders` (`["/home/kiosk/Jeux"]`) liste les dossiers de jeux, dans
+  l'ordre d'ajout ; vide par défaut. Même réglage dans Paramètres › Jeux.
+- `exe_runner` (vide par défaut) : sous Linux, l'exécutable qui lance un `.exe`
+  (`wine`, `umu-run`, un script qui fixe `WINEPREFIX`…) ; vide, les `.exe` ne
+  sont pas listés. Argv `[exe_runner, <chemin du .exe>]`, jamais un shell.
+  Ignoré sous Windows et macOS.
 - `hidden_entries` liste les tuiles retirées par le menu *Options* (`local:<id>`,
-  `moonlight:<hôte>:<app>`) ; vide par défaut. Supprimer une entrée de cette
+  `moonlight:<hôte>:<app>`, `games:<chemin du jeu>`) ; vide par défaut. Supprimer une entrée de cette
   liste fait revenir la tuile au prochain démarrage.
 - `favorite_entries` liste les tuiles épinglées avec **Y** (`local:<id>`,
-  `moonlight:<hôte>:<app>`), dans l'ordre de la rangée *Favoris* ; vide par
+  `moonlight:<hôte>:<app>`, `games:<chemin du jeu>`), dans l'ordre de la rangée *Favoris* ; vide par
   défaut. Retirer un id détache la tuile, il n'y a rien d'autre à écrire.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
 
@@ -374,11 +421,16 @@ défilement, fil d’Ariane), **client
 Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
 absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
 responsive**, **audio** (flux vers un port factice depuis l'isolate, erreurs
-ALSA traduites en `SoundOutputException`, repli muet) et **emplacement des
-modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
+ALSA traduites en `SoundOutputException`, repli muet), **dossiers de jeux**
+(exécutables écartés, titres, scan sur un vrai dossier temporaire avec lien
+en boucle et profondeur bornée, argv Linux/Windows, repli
+`UnsupportedGameLibrary`, round-trip TOML, rangée *Jeux* et dossier *PC local*,
+navigateur aller-retour, ajout/retrait à la manette depuis le shell) et
+**emplacement des modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, le
 dossier ouvert en grille, l’accueil avec session conservée (locale en pause
-et stream Moonlight) et la confirmation de fermeture de session.
+et stream Moonlight), la confirmation de fermeture de session et
+*Paramètres › Jeux* (catégorie, liste des dossiers, navigateur).
 
 ---
 
@@ -401,6 +453,9 @@ journalctl --user -u switch-launcher -f   # logs du launcher
 | Guide non détecté | permissions `/dev/input/event*` (groupe `input` en dev, règle udev en prod) ; binding appris ? |
 | Appli lancée sans fenêtre | timeout de démarrage → état `failed`, groupe nettoyé ; voir logs |
 | Appli gelée après crash launcher | récupérée au redémarrage (`recoverOrphans` → `SIGCONT`) |
+| Jeu Linux qui ne démarre pas | bit exécutable posé ? partition montée `noexec` (fréquent pour les clés USB) ? dépendances du binaire (`ldd <jeu>`) ; la sortie du jeu est dans les logs du service |
+| Jeu `.exe` qui ne démarre pas | `wine` installé (`apt install wine`) ou `exe_runner` pointant vers un exécutable présent dans le `PATH` du service : `setsid` démarre puis échoue (`setsid: failed to execute wine` dans les logs) et le lancement finit en timeout |
+| Jeu absent de la rangée *Jeux* | dossier dans `game_folders` ? sous Linux : fichier +x avec en-tête ELF ou `#!`, extension acceptée, `exe_runner` défini pour un `.exe` ? exécutable à plus de 6 niveaux, dans un dossier caché ou écarté (installeur, redist, `lib`, `jre`) ? *Paramètres › Jeux › Analyser à nouveau* |
 | Menu Power sans effet | `systemctl suspend` refusé : vérifier `/etc/polkit-1/rules.d/50-switch-launcher.rules` (installé par `install.sh system`), le relancer via `sudo systemctl restart polkit`, et tester à la main en tant que `kiosk` |
 
 ---
@@ -418,6 +473,9 @@ Implémenté (structure complète, couches M0→M6) :
 - 🔬 Corrélation PID↔fenêtre Sway avec RetroArch + Moonlight (Wayland/XWayland).
 - 🔬 Superposition `gtk-layer-shell` au-dessus d’un fullscreen sous Sway,
   avec changement de workspace évité.
+- 🔬 Jeux des dossiers de jeux : association fenêtre↔PID (natifs Wayland/
+  XWayland, Wine), pause `SIGSTOP` du groupe et fermeture propre, jeux à
+  lanceur (`start.sh` GOG).
 - 🔬 Sortie propre pendant Moonlight (combo/appui long vs combo natif), et
   absence de forwarding réel pour toutes les voies d’entrée.
 - 🔧 Découverte input par `ioctl(EVIOCGBIT)` + hotplug udev, panneau Paramètres
@@ -439,7 +497,7 @@ switch_launcher/
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
 │       ├── app/                        # routeur, shell (routage des touches par surface)
 │       ├── features/                   # home, catalog, audio, settings, controllers, overlay,
-│       │                               # power, options, session_switch
+│       │                               # power, options, session_switch, games
 │       ├── providers/                  # injection et sélection des backends par plateforme
 │       └── shared/                     # thème, scope, modales, layout, assets, notifications
 ├── packages/

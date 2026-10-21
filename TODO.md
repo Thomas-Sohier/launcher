@@ -33,6 +33,18 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   favoris. Reste ouvert : l'ordre par **dernier lancement** (aucun
   historique de lancement n'est conservé) — à traiter avec la tuile « Tous les
   logiciels » ci-dessous.
+- [x] **Dossiers de jeux** : *Paramètres › Jeux* choisit des dossiers à la
+  manette (navigateur depuis le dossier personnel, les disques montés et `/`),
+  les sous-dossiers sont scannés et chaque jeu devient une tuile (rangée
+  *Jeux* ou dossier *PC local*), derrière `GameLibraryPort` : binaire ELF ou
+  script `#!` exécutable sous Linux (`.exe` via `exe_runner`, vide par
+  défaut), `.exe` sous Windows, bundle `.app` sous macOS. Reste ouvert : pas de
+  jaquette (placeholder seulement — piste : icône `.desktop`/`.png` ou image
+  `cover.*` dans le dossier du jeu, icône de l'`.exe`, `Contents/Resources` du
+  `.app`), pas de `WINEPREFIX` par jeu (passer par un script en
+  `exe_runner`), pas de rescan automatique quand un disque est branché
+  (*Analyser à nouveau*). Les jeux à plusieurs exécutables (Unreal :
+  `Jeu.sh` + `Jeu-Linux-Shipping`) donnent plusieurs tuiles, à masquer avec X.
 - [ ] **Fond vidéo** (M7, *roadmap*).
 - [ ] **Utilisateurs** : un seul profil, avatar = initiale. Ajouter une image
   d'avatar configurable, éventuellement plusieurs profils.
@@ -130,6 +142,27 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] Sortie de Moonlight par combo / appui long, et absence de transmission
   réelle des entrées à l'hôte.
 - [ ] Découverte des entrées par `ioctl(EVIOCGBIT)` et hotplug udev.
+- [ ] **Jeux natifs** sous Sway : fenêtre retrouvée par les PID du groupe
+  pour un binaire Wayland, un binaire XWayland et un `start.sh` GOG (le script
+  reste-t-il parent du jeu, ou la fenêtre appartient-elle à un PID hors du
+  groupe ?).
+- [ ] **Jeux `.exe` via Wine** (`exe_runner = "wine"`) sous Sway : la fenêtre
+  XWayland est-elle bien retrouvée par les PID du groupe (`_NET_WM_PID` posé
+  par Wine) ? `SIGSTOP` du groupe gèle-t-il
+  proprement le jeu et `wineserver`, et la fermeture (`SIGTERM` puis `SIGKILL`)
+  ne laisse-t-elle pas de `wineserver` orphelin qui bloquerait le lancement
+  suivant ? Jeux à lanceur (un `.exe` qui en démarre un autre puis quitte) :
+  le timeout de démarrage les voit-il comme un échec ?
+- [ ] **Jeux sous Windows** : `WindowsGameLibrary` produit l'argv, mais
+  `ProcessLauncher` lance via `setsid` et les signaux POSIX : le cycle de vie
+  n'a pas encore de backend Windows, donc un jeu ne s'y lance pas réellement.
+  Les racines (`USERPROFILE`, lettres de lecteur) n'ont pas été vérifiées sur
+  une vraie machine.
+- [ ] **Jeux sous macOS** : même limite (pas de `setsid` sous macOS, cycle de
+  vie Linux seulement) ; de plus `open -W` attend l'application mais n'en est
+  pas le parent : la pause `SIGSTOP` et la fermeture n'atteindraient pas le
+  jeu. Piste : lancer `Contents/MacOS/<CFBundleExecutable>` lu dans
+  `Info.plist`.
 - [ ] Backends Power **Windows** (`shutdown.exe`/`powrprof`) et **macOS**
   (`pmset`/`osascript`) : écrits depuis la doc des outils, jamais exécutés. À
   vérifier sur une machine réelle avant d'annoncer la parité avec Linux — en

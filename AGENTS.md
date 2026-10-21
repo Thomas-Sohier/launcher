@@ -64,6 +64,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_retained_session_1920x1080.png` | stream Moonlight conservé, en première tuile « Stream actif » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes |
+| `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Jeux : catégorie, liste des dossiers, navigateur |
 
 Pour écouter les effets sonores (synthétisés, joués via ALSA) :
 `dart run tool/play_sounds.dart` ; `--wav build/sounds` les exporte en WAV.

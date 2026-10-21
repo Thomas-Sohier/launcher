@@ -175,6 +175,12 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     favoriteEntries: listChanged(next.favoriteEntries, base.favoriteEntries)
         ? next.favoriteEntries
         : current.favoriteEntries,
+    gameFolders: listChanged(next.gameFolders, base.gameFolders)
+        ? next.gameFolders
+        : current.gameFolders,
+    exeRunner: next.exeRunner != base.exeRunner
+        ? next.exeRunner
+        : current.exeRunner,
     language: next.language != base.language ? next.language : current.language,
     soundEffects: next.soundEffects != base.soundEffects
         ? next.soundEffects
@@ -227,6 +233,12 @@ final hiddenEntryIdsKeyProvider = Provider<String>((ref) {
 /// when the pinned list — or its order — actually changes.
 final favoriteEntriesKeyProvider = Provider<String>((ref) {
   return ref.watch(settingsProvider).favoriteEntries.join('\u0000');
+});
+
+/// Same trick for the game folders: the scan reruns only when the list of
+/// folders actually changes.
+final gameFoldersKeyProvider = Provider<String>((ref) {
+  return ref.watch(settingsProvider).gameFolders.join('\u0000');
 });
 
 /// Ids pinned into the favourites row, as a set the tile row can query per

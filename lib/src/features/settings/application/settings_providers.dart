@@ -10,9 +10,12 @@ import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
+import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
+import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 
 // --- Settings-screen navigation ---------------------------------------------
@@ -126,6 +129,7 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
   }
 
   final moonlight = ref.watch(moonlightSettingsProvider).value;
+  final games = ref.watch(gameExecutablesProvider);
 
   return SettingsView(
     guideBinding: guideBinding,
@@ -137,5 +141,14 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
     moonlightApplication:
         moonlight?.selectedApplication ?? strings.text('Loading…'),
     streamProfile: moonlight?.selectedProfile,
+    detectedGames: switch (games) {
+      _ when games.isLoading => strings.text('Scanning…'),
+      AsyncError(error: GameLibraryException(:final message)) => strings.text(
+        message,
+      ),
+      AsyncError() => strings.text('Unavailable'),
+      _ => strings.gameCount(games.value?.length ?? 0),
+    },
+    windowsGames: ref.watch(gameLibraryPortProvider).windowsGamesLabel,
   );
 });

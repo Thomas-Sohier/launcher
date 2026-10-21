@@ -5,6 +5,7 @@ import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/moonlight_providers.dart';
@@ -75,10 +76,15 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
               const <CatalogApplication>[])
           .where((application) => !hidden.contains(application.id))
           .toList(growable: false);
+  // Executables found in the game folders picked in Settings.
+  final games = ref
+      .watch(gamesCatalogProvider)
+      .where((application) => !hidden.contains(application.id))
+      .toList(growable: false);
   // The seeded configuration contains an empty "Apps" section. Keep it when
   // there is no catalogue at all (so the empty-state UI remains meaningful),
-  // but do not let it hide the first remote section once Moonlight is ready.
-  final visibleLocal = remote.isEmpty
+  // but do not let it hide the first games or remote section once one exists.
+  final visibleLocal = remote.isEmpty && games.isEmpty
       ? local
       : local
             .where((section) => section.entries.isNotEmpty)
@@ -87,6 +93,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   final folderSources = ref.read(settingsProvider).folderSources;
   final applications = <CatalogApplication>[
     for (final section in visibleLocal) ...section.entries,
+    ...games,
     ...remote,
   ];
   // Favourites pinned with Y get their own row, first, in the order the user
@@ -108,6 +115,11 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     return List.unmodifiable([
       if (favoritesSection != null) favoritesSection,
       ...visibleLocal,
+      if (games.isNotEmpty)
+        CatalogApplicationSection(
+          name: ref.watch(stringsProvider).text('Games'),
+          entries: games,
+        ),
       if (remote.isNotEmpty)
         CatalogApplicationSection(name: 'Moonlight', entries: remote),
     ]);

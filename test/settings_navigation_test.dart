@@ -34,6 +34,7 @@ void main() {
     navigation.down();
     navigation.down();
     navigation.down();
+    navigation.down();
     expect(container.read(settingsNavProvider).category.title, 'About');
     expect(navigation.intoContent(), isFalse);
   });
@@ -82,4 +83,26 @@ void main() {
       expect(navigation.down(), isFalse);
     },
   );
+
+  test('games manage folders and rescan, skipping informational rows', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    navigation.down();
+    navigation.down();
+    navigation.down();
+    expect(container.read(settingsNavProvider).category.title, 'Games');
+    expect(navigation.intoContent(), isTrue);
+    expect(
+      container.read(settingsNavProvider).row.action,
+      SettingsRowAction.manageGameFolders,
+    );
+    expect(navigation.down(), isTrue);
+    expect(
+      container.read(settingsNavProvider).row.action,
+      SettingsRowAction.rescanGameFolders,
+    );
+    expect(navigation.down(), isFalse);
+  });
 }

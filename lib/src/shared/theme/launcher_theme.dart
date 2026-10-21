@@ -198,6 +198,9 @@ class SettingsThemeTokens {
   final double learningTitleGap = 20;
   final double learningBodyGap = 12;
   final double learningHintGap = 28;
+  final double folderPanelWidth = 860;
+  final double folderRowHeight = 58;
+  final int folderVisibleRows = 7;
   final double footerHeight = 84;
   final double footerHorizontalPadding = 42;
   final double footerHintGap = 30;

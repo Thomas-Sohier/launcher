@@ -1,0 +1,107 @@
+// Linux game library: native games are executable files — ELF binaries
+// (`Game.x86_64` from Unity or Godot, `.AppImage`, extension-less builds) or
+// launch scripts (`start.sh` in GOG installs) — started directly from their
+// own folder. Windows executables are listed only when a Wine-compatible
+// runner is set in `exe_runner`.
+
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
+import 'package:switch_launcher/src/features/games/application/game_scanner.dart';
+import 'package:switch_launcher/src/features/games/models/game_executable.dart';
+
+class LinuxGameLibrary extends FileSystemGameLibrary {
+  LinuxGameLibrary({
+    this.windowsRunner = '',
+    Map<String, String>? environment,
+    List<String>? mountBases,
+  }) : _environment = environment ?? Platform.environment,
+       _mountBases = mountBases;
+
+  /// Runs a `.exe` (`wine`, `umu-run`…); argv is `[runner, game]`, never a
+  /// shell. Empty: Windows executables are not games here.
+  final String windowsRunner;
+  final Map<String, String> _environment;
+  final List<String>? _mountBases;
+
+  /// Names a native game may carry. Anything else (`.so`, `.png`, `.pak`…) is
+  /// skipped without being opened, which matters on exFAT/NTFS drives where
+  /// every file looks executable.
+  static const _nativeExtensions = {
+    '',
+    '.x86_64',
+    '.x86',
+    '.appimage',
+    '.sh',
+    '.bin',
+  };
+
+  /// Where removable drives and extra disks get mounted.
+  List<String> get mountBases {
+    final user = _environment['USER'];
+    return _mountBases ??
+        [
+          if (user != null) ...['/media/$user', '/run/media/$user'],
+          '/mnt',
+        ];
+  }
+
+  /// The home folder, then every mounted drive, then the file system root.
+  @override
+  Future<List<String>> roots() async {
+    final home = _environment['HOME'];
+    return [
+      if (home != null && await Directory(home).exists()) home,
+      for (final base in mountBases)
+        if (await Directory(base).exists())
+          for (final drive in await subfolders(base)) drive,
+      '/',
+    ];
+  }
+
+  @override
+  Future<bool> isGame(File file) async {
+    if (isWindowsExecutable(file.path)) return windowsRunner.isNotEmpty;
+    if (!_nativeExtensions.contains(p.extension(file.path).toLowerCase())) {
+      return false;
+    }
+    try {
+      // Any execute bit: the launcher runs the file itself.
+      if ((await file.stat()).mode & 0x49 == 0) return false;
+      final head = await file
+          .openRead(0, 4)
+          .fold<List<int>>([], (bytes, chunk) => bytes..addAll(chunk));
+      return _isElf(head) || _isScript(head);
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  static bool _isElf(List<int> head) =>
+      head.length == 4 &&
+      head[0] == 0x7f &&
+      head[1] == 0x45 &&
+      head[2] == 0x4c &&
+      head[3] == 0x46;
+
+  static bool _isScript(List<int> head) =>
+      head.length >= 2 && head[0] == 0x23 && head[1] == 0x21;
+
+  @override
+  ApplicationLaunchSpec launchSpec(GameExecutable game) =>
+      isWindowsExecutable(game.path)
+      ? ApplicationLaunchSpec(
+          executable: windowsRunner,
+          arguments: [game.path],
+          cwd: p.dirname(game.path),
+          // Wine draws through XWayland under Sway.
+          type: EntryType.x11,
+        )
+      : ApplicationLaunchSpec(executable: game.path, cwd: p.dirname(game.path));
+
+  @override
+  String get windowsGamesLabel =>
+      windowsRunner.isEmpty ? 'Disabled' : windowsRunner;
+}

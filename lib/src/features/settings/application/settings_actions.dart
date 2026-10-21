@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
@@ -89,6 +91,10 @@ class SettingsActions {
         );
       case SettingsRowAction.cycleFolderSources:
         await _cycleFolderSources();
+      case SettingsRowAction.manageGameFolders:
+        ref.read(gameFoldersPanelProvider.notifier).show();
+      case SettingsRowAction.rescanGameFolders:
+        await _rescanGameFolders();
       case SettingsRowAction.discoverMoonlightHost:
         await _discoverHost();
       case SettingsRowAction.pairMoonlightHost:
@@ -203,6 +209,47 @@ class SettingsActions {
       settings.copyWith(favoriteEntries: favorites),
       _strings.text(added ? 'Added to favourites' : 'Removed from favourites'),
     );
+  }
+
+  /// Adds a folder picked in the browser; its games appear once it is scanned.
+  Future<void> addGameFolder(String folder) async {
+    final settings = ref.read(settingsProvider);
+    if (settings.gameFolders.contains(folder)) {
+      _toast(_strings.labelled('Folder already added', folder));
+      return;
+    }
+    await _save(
+      settings.copyWith(gameFolders: [...settings.gameFolders, folder]),
+      _strings.labelled('Folder added', folder),
+    );
+  }
+
+  /// Forgets a game folder; the files themselves are left alone.
+  Future<void> removeGameFolder(String folder) async {
+    final settings = ref.read(settingsProvider);
+    await _save(
+      settings.copyWith(
+        gameFolders: [
+          for (final kept in settings.gameFolders)
+            if (kept != folder) kept,
+        ],
+      ),
+      _strings.labelled('Folder removed', folder),
+    );
+  }
+
+  Future<void> _rescanGameFolders() async {
+    if (ref.read(settingsProvider).gameFolders.isEmpty) {
+      _say('Add a game folder first');
+      return;
+    }
+    _say('Scanning game folders…');
+    try {
+      final games = await ref.refresh(gameExecutablesProvider.future);
+      _toast(_strings.gameCount(games.length));
+    } catch (error) {
+      _toast(_strings.labelled('Could not scan the game folders', error));
+    }
   }
 
   Future<void> _save(Settings settings, String confirmation) async {

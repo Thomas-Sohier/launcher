@@ -24,6 +24,16 @@ class AppStrings {
       ? '$count application${count > 1 ? 's' : ''}'
       : '$count application${count == 1 ? '' : 's'}';
 
+  String gameCount(int count) => isFrench
+      ? '$count jeu${count > 1 ? 'x' : ''}'
+      : '$count game${count == 1 ? '' : 's'}';
+
+  String folderCount(int count) => switch (count) {
+    0 => isFrench ? 'Aucun dossier' : 'No folders',
+    _ when isFrench => '$count dossier${count > 1 ? 's' : ''}',
+    _ => '$count folder${count == 1 ? '' : 's'}',
+  };
+
   String connectedControllers(int count) => isFrench
       ? '$count manette${count == 1 ? '' : 's'} connectée${count == 1 ? '' : 's'}'
       : '$count controller${count == 1 ? '' : 's'} connected';
@@ -167,6 +177,24 @@ const _fr = <String, String>{
   'Volume': 'Volume',
   'Orange': 'Orange',
   'Cyan': 'Cyan',
+  'Games': 'Jeux',
+  'Game folders': 'Dossiers de jeux',
+  'Detected games': 'Jeux détectés',
+  'Scan folders again': 'Analyser à nouveau',
+  'Scan now': 'Analyser',
+  'Scanning…': 'Analyse…',
+  'Windows games (.exe)': 'Jeux Windows (.exe)',
+  'Disabled': 'Désactivés',
+  'Add a folder…': 'Ajouter un dossier…',
+  'Use this folder': 'Utiliser ce dossier',
+  'Choose a folder': 'Choisir un dossier',
+  'Locations': 'Emplacements',
+  'No subfolders': 'Aucun sous-dossier',
+  'Remove': 'Retirer',
+  'Every game found in these folders gets a tile on the home screen.':
+      'Chaque jeu trouvé dans ces dossiers a sa tuile sur l’accueil.',
+  'Game folders are not supported on this platform':
+      'Les dossiers de jeux ne sont pas pris en charge sur cette plateforme',
   // Toasts.
   'Input error': 'Erreur d’entrée',
   'No controllers detected.': 'Aucune manette détectée.',
@@ -201,4 +229,12 @@ const _fr = <String, String>{
   'Moonlight option updated': 'Option Moonlight mise à jour',
   'Could not save Moonlight option':
       'Impossible d’enregistrer l’option Moonlight',
+  'Folder added': 'Dossier ajouté',
+  'Folder removed': 'Dossier retiré',
+  'Folder already added': 'Dossier déjà ajouté',
+  'Could not open the folder': 'Impossible d’ouvrir le dossier',
+  'Add a game folder first': 'Ajoutez d’abord un dossier de jeux',
+  'Scanning game folders…': 'Analyse des dossiers de jeux…',
+  'Could not scan the game folders':
+      'Impossible d’analyser les dossiers de jeux',
 };

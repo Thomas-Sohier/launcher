@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
+import 'package:switch_launcher/src/features/games/presentation/game_folders_panel_view.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -16,10 +19,15 @@ class SettingsPage extends StatelessWidget {
     this.nav,
     required this.view,
     required this.settings,
+    this.gameFolders,
   });
 
   /// Null means that changing navigation is subscribed to by each region.
   final SettingsNavState? nav;
+
+  /// Game-folders panel shown with a fixed [nav] (previews); otherwise the
+  /// content pane subscribes to it.
+  final GameFoldersPanel? gameFolders;
   final SettingsView view;
   final Settings settings;
 
@@ -52,6 +60,7 @@ class SettingsPage extends StatelessWidget {
                       Expanded(
                         child: _SettingsContentHost(
                           nav: nav,
+                          gameFolders: gameFolders,
                           view: view,
                           settings: settings,
                           unit: unit,
@@ -134,11 +143,13 @@ class _SettingsSidebarHost extends ConsumerWidget {
 class _SettingsContentHost extends ConsumerWidget {
   const _SettingsContentHost({
     required this.nav,
+    required this.gameFolders,
     required this.view,
     required this.settings,
     required this.unit,
   });
   final SettingsNavState? nav;
+  final GameFoldersPanel? gameFolders;
   final SettingsView view;
   final Settings settings;
   final double unit;
@@ -146,6 +157,9 @@ class _SettingsContentHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => _SettingsContentPane(
     nav: nav ?? ref.watch(settingsNavProvider),
+    gameFolders: nav == null
+        ? ref.watch(gameFoldersPanelProvider)
+        : gameFolders,
     view: view,
     settings: settings,
     unit: unit,
@@ -285,11 +299,13 @@ class _SidebarItem extends StatelessWidget {
 class _SettingsContentPane extends StatefulWidget {
   const _SettingsContentPane({
     required this.nav,
+    required this.gameFolders,
     required this.view,
     required this.settings,
     required this.unit,
   });
   final SettingsNavState nav;
+  final GameFoldersPanel? gameFolders;
   final SettingsView view;
   final Settings settings;
   final double unit;
@@ -364,6 +380,12 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
         if (widget.nav.learning) _LearningOverlay(unit: widget.unit),
         if (widget.nav.pairingPin case final pin?)
           _PairingOverlay(pin: pin, unit: widget.unit),
+        if (widget.gameFolders case final panel?)
+          GameFoldersPanelView(
+            panel: panel,
+            folders: widget.settings.gameFolders,
+            unit: widget.unit,
+          ),
       ],
     );
   }

@@ -6,6 +6,8 @@ enum SettingsRowAction {
   cycleFolderSources,
   toggleSoundEffects,
   cycleSoundVolume,
+  manageGameFolders,
+  rescanGameFolders,
   discoverMoonlightHost,
   pairMoonlightHost,
   cycleMoonlightHost,

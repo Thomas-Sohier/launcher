@@ -280,6 +280,8 @@ class Settings {
     Set<String> folderSources = const {},
     Set<String> hiddenEntryIds = const {},
     List<String> favoriteEntries = const [],
+    List<String> gameFolders = const [],
+    this.exeRunner = '',
     this.language = 'auto',
     this.soundEffects = true,
     this.soundVolume = 0.7,
@@ -287,7 +289,8 @@ class Settings {
   }) : _fallbackBindings = fallbackBindings,
        _folderSources = folderSources,
        _hiddenEntryIds = hiddenEntryIds,
-       _favoriteEntries = favoriteEntries;
+       _favoriteEntries = favoriteEntries,
+       _gameFolders = gameFolders;
 
   final String? background;
   final String guideBinding;
@@ -320,6 +323,15 @@ class Settings {
   /// catalogue is refreshed; a folder is never a favourite.
   final List<String> _favoriteEntries;
   List<String> get favoriteEntries => List.unmodifiable(_favoriteEntries);
+
+  /// Folders picked in Settings → Games. Every game executable found below
+  /// them gets a tile; the order is the order they were added.
+  final List<String> _gameFolders;
+  List<String> get gameFolders => List.unmodifiable(_gameFolders);
+
+  /// What runs a Windows executable on Linux (`wine`, `umu-run`…). Empty:
+  /// `.exe` files are not games there. Ignored on other platforms.
+  final String exeRunner;
   final String language;
 
   /// Navigation sounds (§5.4), synthesised and played through ALSA.
@@ -370,6 +382,16 @@ class Settings {
       favoriteEntries: List<String>.unmodifiable(
         (m['favorite_entries'] as List? ?? const []).map((value) => '$value'),
       ),
+      gameFolders: List<String>.unmodifiable(
+        (m['game_folders'] as List? ?? const [])
+            .map((value) => '$value'.trim())
+            .where((folder) => folder.isNotEmpty)
+            .toSet(),
+      ),
+      exeRunner: switch (m['exe_runner']) {
+        final String runner => runner.trim(),
+        _ => '',
+      },
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
           : 'auto',
@@ -405,6 +427,8 @@ class Settings {
     Set<String>? folderSources,
     Set<String>? hiddenEntryIds,
     List<String>? favoriteEntries,
+    List<String>? gameFolders,
+    String? exeRunner,
     String? language,
     bool? soundEffects,
     double? soundVolume,
@@ -431,6 +455,8 @@ class Settings {
       folderSources: folderSources ?? this.folderSources,
       hiddenEntryIds: hiddenEntryIds ?? this.hiddenEntryIds,
       favoriteEntries: favoriteEntries ?? this.favoriteEntries,
+      gameFolders: gameFolders ?? this.gameFolders,
+      exeRunner: exeRunner ?? this.exeRunner,
       language: language ?? this.language,
       soundEffects: soundEffects ?? this.soundEffects,
       soundVolume: soundVolume ?? this.soundVolume,
@@ -459,6 +485,8 @@ class Settings {
       'folder_sources': folderSources.toList(growable: false),
       'hidden_entries': hiddenEntryIds.toList(growable: false),
       'favorite_entries': favoriteEntries,
+      'game_folders': gameFolders,
+      'exe_runner': exeRunner,
       'language': language,
       'sound_effects': soundEffects,
       'sound_volume': soundVolume,
@@ -495,6 +523,8 @@ class Settings {
           setEquals(folderSources, other.folderSources) &&
           setEquals(hiddenEntryIds, other.hiddenEntryIds) &&
           listEquals(favoriteEntries, other.favoriteEntries) &&
+          listEquals(gameFolders, other.gameFolders) &&
+          exeRunner == other.exeRunner &&
           language == other.language &&
           soundEffects == other.soundEffects &&
           soundVolume == other.soundVolume &&
@@ -521,6 +551,8 @@ class Settings {
     Object.hashAllUnordered(folderSources),
     Object.hashAllUnordered(hiddenEntryIds),
     Object.hashAll(favoriteEntries),
+    Object.hashAll(gameFolders),
+    exeRunner,
     language,
     soundEffects,
     soundVolume,

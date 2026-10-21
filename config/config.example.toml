@@ -52,6 +52,18 @@ hidden_entries = []
 # sits above the configured sections. Same id scheme as `hidden_entries`.
 favorite_entries = []
 
+# Game folders, picked in-app in Paramètres > Jeux > Dossiers de jeux. Every
+# game found in their subfolders (up to 6 levels; installers, runtimes and
+# crash reporters skipped) gets a tile; ids are `games:<path to the game>`.
+# A game is an executable ELF binary or #! script on Linux, an .exe on
+# Windows, an .app bundle on macOS.
+game_folders = []
+
+# Linux only: what starts a Windows .exe (e.g. "wine", "umu-run", or a wrapper
+# script setting WINEPREFIX). argv is [exe_runner, <path to the .exe>], run from
+# the game's folder. Empty: .exe files are not listed.
+exe_runner = ""
+
 # --- Sections & entries --------------------------------------------------
 
 [[menu]]
