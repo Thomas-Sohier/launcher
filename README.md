@@ -258,7 +258,12 @@ flowchart TD
      configurée (retour menu, déconnexion propre, fermeture).
 3. Le menu affiche l’action adaptée au profil : *Reprendre* pour une locale
    pausée, *Retour au stream* pour Moonlight, ou *Déconnecter* pour fermer le
-   client. *Retour à l’accueil* conserve la session et maintient l’isolation.
+   client. Son en-tête rappelle la jaquette de l’application, son nom et depuis
+   quand la session est en pause (« En pause depuis 12 min », remis à jour
+   toutes les 30 s ; *Stream actif* pour un stream) ; les rappels **B**
+   *Retour* et **A** *Valider* sont dans le panneau, sous une ligne de
+   séparation, et non plus posés dessous où ils croisaient les pastilles du
+   dock. *Retour à l’accueil* conserve la session et maintient l’isolation.
 4. Sur *Reprendre / Retour au stream* → retour sur le workspace de l'appli,
    focus, puis libération des entrées après neutralisation.
 
@@ -620,14 +625,16 @@ rattachée par nœud `event*` et, à défaut, par nom, manette filaire sans
 entrée ; sélecteur d'image : ouverture en mode image, images avant
 sous-dossiers, pas de ligne *Utiliser ce dossier*, B qui remonte puis referme,
 image choisie enregistrée) et **emplacement des modales** (une seule ouverte à
-la fois). Les captures headless couvrent les menus local/Moonlight, le menu
-Power, les options de tuile (liste et informations), la rangée des favoris, la
+la fois) et **overlay** (durée de pause par palier — sous la minute, minutes,
+heures, jours —, stream sans compteur, jaquette ou icône de repli, rappels B/A
+dans le panneau). Les captures headless couvrent les menus local/Moonlight, le
+menu Power, les options de tuile (liste et informations), la rangée des favoris, la
 tuile *Tous les logiciels* et sa grille triée par titre, l'accueil figé pendant
-un démarrage, un toast de confirmation puis un d'échec, le dossier ouvert en
-grille, la barre d'état complète (trois
-manettes, date, filaire, batterie la plus basse rappelée dans le pied de page),
-la page
-*Manettes* avec une pastille de batterie par manette, les catégories
+un démarrage, un toast de confirmation puis un d'échec, l'overlay (jaquette et
+« En pause depuis 12 min »), le dossier ouvert en grille, la barre d'état
+complète (trois manettes, date, filaire, batterie la plus basse rappelée dans
+le pied de page), la page *Manettes* avec une pastille de batterie par manette,
+les catégories
 *Paramètres › Profil* (image de profil) et son sélecteur d'image, l’accueil avec session conservée (locale en pause
 et stream Moonlight), la confirmation de fermeture de session et
 *Paramètres › Apparence* (ligne *Ordre des tuiles*, *Tuiles par rangée* et

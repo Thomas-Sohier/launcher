@@ -168,6 +168,7 @@ const _fr = <String, String>{
   'Codec': 'Codec',
   'HDR': 'HDR',
   'Paused': 'En pause',
+  'Paused for': 'En pause depuis',
   'Active stream': 'Stream actif',
   'Session active': 'Session active',
   'Resume': 'Reprendre',

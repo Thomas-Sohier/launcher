@@ -33,7 +33,11 @@ class PauseOverlay extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        OverlayMenu(appTitle: title, sessionKind: sessionKind),
+        OverlayMenu(
+          appTitle: title,
+          sessionKind: sessionKind,
+          artwork: active?.entry.artwork,
+        ),
         // Same composition as the native Guide view: the Guide menu's Power
         // row opens the dock's modal above this surface.
         const PowerMenu(),

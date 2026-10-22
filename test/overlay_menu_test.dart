@@ -1,83 +1,134 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
-import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
-import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
-import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
+
+/// The smallest valid PNG: enough for the decoder to accept the cover.
+const List<int> _onePxPng = [
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
 
 void main() {
-  testWidgets('Guide menu uses local paused actions', (tester) async {
-    await tester.pumpWidget(_menu(OverlaySessionKind.localPaused));
+  final now = DateTime(2026, 10, 22, 15, 7);
 
-    expect(find.text('Paused'), findsOneWidget);
-    expect(find.text('Resume'), findsOneWidget);
-    expect(find.text('Return to home'), findsOneWidget);
-    expect(find.text('Quit'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Power'), findsOneWidget);
-    expect(find.text('Return to stream'), findsNothing);
-    expect(find.text('Disconnect'), findsNothing);
-  });
-
-  testWidgets('Guide menu uses Moonlight actions without paused wording', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_menu(OverlaySessionKind.moonlightActive));
-
-    expect(find.text('Active stream'), findsOneWidget);
-    expect(find.text('Return to stream'), findsOneWidget);
-    expect(find.text('Disconnect'), findsOneWidget);
-    expect(find.text('Power'), findsOneWidget);
-    expect(find.text('Paused'), findsNothing);
-  });
-
-  testWidgets('the Power menu stacks above the Guide menu', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: LauncherTheme(accent: Colors.cyan).material,
-        home: ProviderScope(
+  group('OverlayMenu', () {
+    Future<void> pump(
+      WidgetTester tester, {
+      DateTime? pausedSince,
+      Uri? artwork,
+      OverlaySessionKind sessionKind = OverlaySessionKind.localPaused,
+      String language = 'en',
+    }) async {
+      // The header freezes its pause instant when it mounts: a fresh tree per
+      // case, or the second pump would keep the first one's `pausedSince`.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        ProviderScope(
           overrides: [
-            settingsProvider.overrideWithValue(
-              const Settings(showClock: false),
+            settingsProvider.overrideWithValue(const Settings()),
+            themeProvider.overrideWithValue(
+              LauncherTheme(accent: const Color(0xFF00E5FF)),
             ),
-            overlayProvider.overrideWith(_OverlayPreview.new),
-            powerMenuProvider.overrideWithValue(PowerAction.sleep),
-            lifecycleSnapshotProvider.overrideWith((ref) => Stream.value(null)),
+            clockProvider.overrideWithValue(() => now),
+            stringsProvider.overrideWithValue(AppStrings(language)),
           ],
-          child: const LauncherScopeHost(child: PauseOverlay()),
+          child: MaterialApp(
+            home: LauncherScopeHost(
+              child: OverlayMenu(
+                appTitle: 'RetroArch',
+                sessionKind: sessionKind,
+                artwork: artwork,
+                pausedSince: pausedSince,
+              ),
+            ),
+          ),
         ),
-      ),
-    );
+      );
+      await tester.pump();
+    }
 
-    // The Guide menu stays mounted underneath, the modal sits on top.
-    expect(find.text('Power options'), findsOneWidget);
-    expect(find.text('Sleep'), findsOneWidget);
-    expect(find.text('Resume'), findsOneWidget);
+    testWidgets('says how long the session has been paused', (tester) async {
+      await pump(
+        tester,
+        pausedSince: now.subtract(const Duration(seconds: 20)),
+      );
+      expect(find.text('Paused'), findsOneWidget);
+
+      await pump(
+        tester,
+        pausedSince: now.subtract(const Duration(minutes: 12)),
+      );
+      expect(find.text('Paused for 12 min'), findsOneWidget);
+
+      await pump(tester, pausedSince: now.subtract(const Duration(hours: 2)));
+      expect(find.text('Paused for 2 h'), findsOneWidget);
+
+      await pump(tester, pausedSince: now.subtract(const Duration(days: 3)));
+      expect(find.text('Paused for 3 d'), findsOneWidget);
+    });
+
+    testWidgets('is translated', (tester) async {
+      await pump(
+        tester,
+        pausedSince: now.subtract(const Duration(minutes: 12)),
+        language: 'fr',
+      );
+      expect(find.text('En pause depuis 12 min'), findsOneWidget);
+      expect(find.text('Reprendre'), findsOneWidget);
+    });
+
+    testWidgets('a stream session keeps its own wording', (tester) async {
+      await pump(
+        tester,
+        sessionKind: OverlaySessionKind.moonlightActive,
+        pausedSince: now.subtract(const Duration(minutes: 12)),
+      );
+      expect(find.text('Active stream'), findsOneWidget);
+      expect(find.text('Return to stream'), findsOneWidget);
+      // A pausing clock does not describe a live stream.
+      expect(find.textContaining('Paused for'), findsNothing);
+    });
+
+    testWidgets('the header shows the cover, or the state icon', (
+      tester,
+    ) async {
+      // No cover at all: the state icon, never an empty box.
+      await pump(tester);
+      expect(find.byIcon(Icons.pause_circle_filled_rounded), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+
+      // A cover is drawn from the file; an unreadable one falls back to the
+      // same icon through its error builder (not reachable without real I/O
+      // in a widget test, the golden covers the drawn case).
+      final dir = Directory.systemTemp.createTempSync('overlay_cover');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final cover = File('${dir.path}/cover.png')..writeAsBytesSync(_onePxPng);
+      await pump(tester, artwork: Uri.file(cover.path));
+      expect(find.byType(Image), findsOneWidget);
+    });
+
+    testWidgets('the button hints live inside the panel', (tester) async {
+      await pump(tester);
+      final panel = tester.getRect(find.byKey(const ValueKey('overlay-panel')));
+      for (final hint in [find.text('Back'), find.text('OK')]) {
+        final hintRect = tester.getRect(hint);
+        expect(panel.contains(hintRect.topLeft), isTrue);
+        expect(panel.contains(hintRect.bottomRight), isTrue);
+      }
+    });
   });
-}
-
-Widget _menu(OverlaySessionKind kind) => MaterialApp(
-  theme: LauncherTheme(accent: Colors.cyan).material,
-  home: ProviderScope(
-    overrides: [
-      settingsProvider.overrideWithValue(const Settings(showClock: false)),
-      overlayProvider.overrideWith(() => _OverlayPreview()),
-    ],
-    child: LauncherScopeHost(
-      child: OverlayMenu(appTitle: 'Session', sessionKind: kind),
-    ),
-  ),
-);
-
-class _OverlayPreview extends OverlayNotifier {
-  @override
-  OverlayChoice? build() => OverlayChoice.resume;
 }

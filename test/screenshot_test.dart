@@ -58,6 +58,10 @@ import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 /// Where generated test art is written; entries point their `icon` here.
 final String _artDir = '${Directory.current.path}/test/fixtures/art';
 
+/// The instant the captures are frozen at: the status bar clock and the
+/// "paused for" header both read it.
+final DateTime _kNow = DateTime(2026, 10, 22, 15, 7);
+
 /// Metadata for a fake app: id, title, badge, and two gradient colours used to
 /// paint a stand-in cover so tiles look like real art (not flat placeholders).
 class _App {
@@ -353,10 +357,13 @@ void main() {
           );
           // Both the row and the open-folder grid decode at their own width:
           // warm each cache entry, or the golden catches a half-loaded tile.
-          for (final width in [
+          // The Guide header shows the same cover as a small thumbnail.
+          final overlayScale = theme.overlay.scaleFor(h);
+          for (final width in {
             metrics.tileSize.round(),
             metrics.gridTileSize.round(),
-          ]) {
+            (theme.overlay.itemIconSize * 1.6 * overlayScale).round(),
+          }) {
             await precacheImage(
               ResizeImage(FileImage(file), width: width),
               ctx,
@@ -531,6 +538,8 @@ void main() {
   Widget overlay({
     required OverlaySessionKind sessionKind,
     required String title,
+    Uri? artwork,
+    DateTime? pausedSince,
   }) {
     return Stack(
       children: [
@@ -541,7 +550,12 @@ void main() {
           assetsRoot: '/nonexistent',
         ),
         Positioned.fill(
-          child: _OverlayHost(sessionKind: sessionKind, title: title),
+          child: _OverlayHost(
+            sessionKind: sessionKind,
+            title: title,
+            artwork: artwork,
+            pausedSince: pausedSince,
+          ),
         ),
       ],
     );
@@ -866,7 +880,12 @@ void main() {
       'overlay_1920x1080',
       1920,
       1080,
-      overlay(sessionKind: OverlaySessionKind.localPaused, title: 'RetroArch'),
+      overlay(
+        sessionKind: OverlaySessionKind.localPaused,
+        title: 'RetroArch',
+        artwork: Uri.file('$_artDir/retroarch.png'),
+        pausedSince: _kNow.subtract(const Duration(minutes: 12)),
+      ),
     ),
   );
   testWidgets(
@@ -1248,10 +1267,17 @@ void main() {
 }
 
 class _OverlayHost extends StatelessWidget {
-  const _OverlayHost({required this.sessionKind, required this.title});
+  const _OverlayHost({
+    required this.sessionKind,
+    required this.title,
+    this.artwork,
+    this.pausedSince,
+  });
 
   final OverlaySessionKind sessionKind;
   final String title;
+  final Uri? artwork;
+  final DateTime? pausedSince;
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
@@ -1260,9 +1286,15 @@ class _OverlayHost extends StatelessWidget {
           LauncherTheme(accent: const Color(0xFF00E5FF)),
         ),
         overlayProvider.overrideWith(_PreviewOverlay.new),
+        clockProvider.overrideWithValue(() => _kNow),
       ],
       child: LauncherScopeHost(
-        child: OverlayMenu(appTitle: title, sessionKind: sessionKind),
+        child: OverlayMenu(
+          appTitle: title,
+          sessionKind: sessionKind,
+          artwork: artwork,
+          pausedSince: pausedSince,
+        ),
       ),
     );
   }
@@ -1284,7 +1316,7 @@ Widget _homePreview({
     networkPortProvider.overrideWithValue(_FixedNetwork(network)),
     controllerBatteryPortProvider.overrideWithValue(_FixedBatteries(batteries)),
     connectedGamepadsProvider.overrideWithValue(gamepads),
-    clockProvider.overrideWithValue(() => DateTime(2026, 10, 22, 15, 7)),
+    clockProvider.overrideWithValue(() => _kNow),
     settingsProvider.overrideWithValue(settings),
     themeProvider.overrideWithValue(theme),
     sectionsProvider.overrideWithValue(focus.sections),

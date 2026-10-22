@@ -63,7 +63,8 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_folders_before_click_1920x1080.png` | accueil, tuiles dossier |
 | `home_folder_local_after_click_1920x1080.png` | dossier « PC local » ouvert en grille |
 | `home_status_bar_1920x1080.png` | barre d'état complète : trois manettes (pleine, en charge, critique), date, horloge, filaire ; batterie la plus basse rappelée dans le pied de page |
-| `overlay_1920x1080.png` | overlay pause (bouton Guide) |
+| `overlay_1920x1080.png` | overlay pause (bouton Guide) : vignette de la jaquette, « En pause depuis 12 min », rappels B/A dans le panneau |
+| `overlay_moonlight_1920x1080.png` | overlay d'un stream Moonlight conservé (*Retour au stream*, *Stream actif*) |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `home_retained_session_1920x1080.png` | stream Moonlight conservé, en première tuile « Stream actif » |

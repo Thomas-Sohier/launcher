@@ -99,7 +99,11 @@ class _NativeOverlaySurface extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        OverlayMenu(appTitle: title, sessionKind: sessionKind),
+        OverlayMenu(
+          appTitle: title,
+          sessionKind: sessionKind,
+          artwork: active?.entry.artwork,
+        ),
         // The Guide menu's Power row opens the dock's modal. It has to live in
         // this view: it is the surface the player sees, the home view is under
         // the paused application.

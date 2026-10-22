@@ -115,9 +115,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   (`Accueil › PC local`) via `FocusState.breadcrumb`. Restent ouverts : les
   dossiers imbriqués (un seul niveau aujourd'hui) et le rendu d'une grille sur
   un écran très étroit (une colonne, non vérifié sur la cible).
-- [ ] **Menu Guide à cinq entrées** : les rappels *B/A* sous le panneau
-  chevauchent les pastilles du dock quand l’overlay est composé par-dessus
-  l’accueil (repli sans `gtk-layer-shell`). Voir `overlay_1920x1080.png`.
+- [x] **Menu Guide à cinq entrées** : les rappels *B/A* sont passés dans le
+  panneau, sous une ligne de séparation, donc ils ne croisent plus les
+  pastilles du dock dans la composition de repli (sans `gtk-layer-shell`).
+  Voir `overlay_1920x1080.png`.
 
 ## Sons
 

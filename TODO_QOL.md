@@ -86,10 +86,16 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
 
 ## Overlay, menus, toasts
 
-- [ ] **Rappels B/A de l'overlay** sur le dock (déjà dans `TODO.md`, voir
-  `overlay_1920x1080.png`).
-- [ ] **En-tête de l'overlay** : titre + « En pause » seulement. Vignette de
-  l'appli, « En pause depuis 12 min ».
+- [x] **Rappels B/A de l'overlay** : sortis de sous le panneau et posés dans
+  son pied, sous une ligne de séparation, donc plus de collision avec les
+  pastilles du dock dans la composition de repli (voir `overlay_1920x1080.png`,
+  et l'entrée correspondante de `TODO.md`).
+- [x] **En-tête de l'overlay** : vignette de la jaquette (`OverlayMenu.artwork`,
+  repli sur l'icône d'état si le fichier a disparu), titre, et
+  « En pause depuis 12 min » — calculé depuis `pausedSince` (le montage du menu,
+  ou l'instant épinglé par les captures) et remis à jour toutes les 30 s ;
+  « Stream actif » reste sans compteur. `_status` passe par `AppStrings`, donc
+  traduit (`Paused for`, `En pause depuis`).
 - [x] **Toasts** : taille fixe en pixels (minuscule en 4K) ; suivent
   désormais la hauteur de l'écran et la taille de l'interface.
 - [x] **Toasts** : `Toast` porte une `ToastSeverity` ; le liseré et le glyphe
