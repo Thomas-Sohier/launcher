@@ -49,6 +49,10 @@ class LauncherTheme {
   final Color tilePlaceholder = const Color(0xFF424242);
   final Color overlayScrim = const Color(0xB8000000);
 
+  /// Denser than [overlayScrim]: the launch notice replaces the home screen
+  /// rather than opening over it, so nothing behind it should compete.
+  final Color launchScrim = const Color(0xE6000000);
+
   /// Destructive actions and alerts (power off, quit, low battery).
   final Color danger = const Color(0xFFFF6B6B);
 

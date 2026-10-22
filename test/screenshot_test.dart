@@ -41,6 +41,8 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
@@ -309,8 +311,12 @@ void main() {
     String name,
     double w,
     double h,
-    Widget child,
-  ) async {
+    Widget child, {
+
+    /// Extra time after the first frame, for a capture that waits on an
+    /// animation the first frame only starts (the launch scrim's fade in).
+    Duration settle = Duration.zero,
+  }) async {
     tester.view
       ..devicePixelRatio = 1.0
       ..physicalSize = Size(w, h);
@@ -366,6 +372,12 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
+    // A provider resolved from a stream lands in a microtask: the rebuild it
+    // asks for needs one more frame before the capture.
+    await tester.pump();
+    if (settle > Duration.zero) {
+      await tester.pump(settle);
+    }
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/$name.png'),
@@ -392,6 +404,16 @@ void main() {
       assetsRoot: '/nonexistent',
     );
   }
+
+  /// The launcher frozen on the starting application: a scrim names it until
+  /// its window is correlated.
+  Widget launchingHome() => _homePreview(
+    settings: config.settings,
+    theme: theme,
+    focus: FocusState(sections: config.sections, tileIndex: 0),
+    assetsRoot: '/nonexistent',
+    launching: 'RetroArch',
+  );
 
   FocusState folderFocus({required bool opened}) {
     // Seven local apps so an open folder really is a grid: two rows of tiles.
@@ -705,6 +727,18 @@ void main() {
   testWidgets(
     'home 1920x1080',
     (t) => capture(t, 'home_1920x1080', 1920, 1080, home()),
+  );
+  testWidgets(
+    'home launching 1920x1080',
+    (t) => capture(
+      t,
+      'home_launching_1920x1080',
+      1920,
+      1080,
+      launchingHome(),
+      // The scrim fades in over `OverlayThemeTokens.animation`.
+      settle: const Duration(milliseconds: 200),
+    ),
   );
   testWidgets(
     'home ultrawide 3440x1440',
@@ -1207,6 +1241,7 @@ Widget _homePreview({
   NetworkStatus network = const NetworkWireless(signal: 1),
   List<ControllerBattery> batteries = const [],
   List<InputDeviceInfo> gamepads = const [],
+  String? launching,
 }) => ProviderScope(
   overrides: [
     networkPortProvider.overrideWithValue(_FixedNetwork(network)),
@@ -1218,7 +1253,17 @@ Widget _homePreview({
     sectionsProvider.overrideWithValue(focus.sections),
     focusProvider.overrideWith(() => _PreviewFocus(focus)),
     assetsRootProvider.overrideWithValue(assetsRoot),
-    lifecycleSnapshotProvider.overrideWith((ref) => Stream.value(null)),
+    lifecycleSnapshotProvider.overrideWith(
+      (ref) => Stream.value(
+        launching == null
+            ? null
+            : LifecycleSnapshot(
+                state: LifecycleState.starting,
+                applicationId: 'launching',
+                title: launching,
+              ),
+      ),
+    ),
     retainedSessionProvider.overrideWithValue(session),
     sessionSwitchProvider.overrideWithValue(prompt),
   ],

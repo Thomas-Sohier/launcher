@@ -42,9 +42,13 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
 
 ## Accueil
 
-- [ ] **Retour visuel au lancement** : `ControllerSignal.launching` ne fait
-  rien (`shell_controller.dart`) ; rien ne bouge pendant le démarrage (jusqu'à
-  `launch_timeout_ms`). Indicateur sur la tuile ou voile « Lancement de X… ».
+- [x] **Retour visuel au lancement** : `LaunchNotice` monte un voile sombre
+  (`theme.launchScrim`) avec une carte « RetroArch / Démarrage… » et un
+  indicateur circulaire accentué, affiché tant que la FSM est en
+  `LifecycleState.starting` — soit pendant tout `launch_timeout_ms` au pire —
+  puis retiré en fondu. `ControllerSignal.launching` reste le signal d'entrée
+  côté shell, mais l'affichage suit l'état, donc il disparaît aussi quand le
+  démarrage échoue (`failed` → toast d'erreur, retour à l'accueil).
 - [ ] **Icônes automatiques** : sans `icon`, une lettre sur dégradé. Chercher
   l'icône dans le thème freedesktop / le `Icon=` du `.desktop` correspondant à
   `exec` (Firefox, Kodi… en ont une).

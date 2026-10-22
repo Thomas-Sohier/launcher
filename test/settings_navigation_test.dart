@@ -182,7 +182,7 @@ void main() {
     final view = SettingsView(
       guideBinding: Binding.guideButton(),
       gamepadCount: 1,
-      streamProfile: MoonlightProfile(
+      streamProfile: const MoonlightProfile(
         id: 'p',
         label: '1080p',
         width: 1920,

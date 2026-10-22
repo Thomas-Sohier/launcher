@@ -23,6 +23,11 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   bas avec aides boutons (Ⓐ Démarrer, Ⓑ Retour, L/R), barre de statut (avatar
   et date à gauche ; batterie des manettes, horloge et réseau à droite — pas de
   batterie machine).
+- **Retour au lancement** : **A** sur une tuile n'est pas silencieux. Un voile
+  sombre porte le nom de l'application qui démarre (« RetroArch » /
+  « Démarrage… ») tant que sa fenêtre n'est pas retrouvée sous Sway, c'est-à-dire
+  pendant tout `launch_timeout_ms` au pire. L'accueil est figé derrière, la
+  tuile ne peut plus être pressée deux fois.
 - **Profil** : l'avatar rond de la barre d'état montre l'initiale du joueur sur
   une couleur dérivée du nom, sur une des six couleurs prédéfinies
   (`avatar = "#RRGGBB"`) ou l'image de son choix (`avatar = "moi.png"`,
@@ -380,6 +385,10 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) ; dans *Tous les logiciels* : changer l'ordre de la grille |
 | **Guide** (configurable) | Overlay pause / retour menu |
 
+Pendant le démarrage, un voile nomme l'application et l'accueil est gelé : les
+touches sont ignorées jusqu'à ce que la fenêtre soit prise (ou que le délai
+`launch_timeout_ms` expire, la session repassant alors la main à l'accueil).
+
 Le dock donne aussi accès à *Manettes*, *Paramètres* et *Alimentation* :
 **A** sur la pastille Power ouvre le menu *Veille / Redémarrer / Éteindre*,
 **B** le referme sans rien exécuter. Le menu Guide expose la même entrée
@@ -604,9 +613,10 @@ sous-dossiers, pas de ligne *Utiliser ce dossier*, B qui remonte puis referme,
 image choisie enregistrée) et **emplacement des modales** (une seule ouverte à
 la fois). Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, la
-tuile *Tous les logiciels* et sa grille triée par titre, le
-dossier ouvert en grille, la barre d'état complète (trois manettes, date,
-filaire, batterie la plus basse rappelée dans le pied de page), la page
+tuile *Tous les logiciels* et sa grille triée par titre, l'accueil figé pendant
+un démarrage, le dossier ouvert en grille, la barre d'état complète (trois
+manettes, date, filaire, batterie la plus basse rappelée dans le pied de page),
+la page
 *Manettes* avec une pastille de batterie par manette, les catégories
 *Paramètres › Profil* (image de profil) et son sélecteur d'image, l’accueil avec session conservée (locale en pause
 et stream Moonlight), la confirmation de fermeture de session et

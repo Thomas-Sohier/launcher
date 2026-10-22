@@ -86,6 +86,12 @@ restent derrière un port injecté — `PowerPort`, sélectionné par
 qu'une nouvelle plateforme n'ajoute qu'un fichier `<os>_power.dart` plus une
 branche (voir `AGENTS.md` §Portabilité).
 
+Le retour au lancement n'est pas une modale non plus : `LaunchNotice`
+(`features/home/presentation/widgets/`) regarde `lifecycleSnapshotProvider` et
+ne s'affiche que pendant `LifecycleState.starting`, c'est-à-dire exactement
+tant que l'accueil est figé par `AppController` (`navigate` ignore les touches
+tant que `state.isActive`). Il ne porte pas d'état : l'état est la FSM.
+
 Le panneau *Dossiers de jeux* de *Paramètres › Jeux* n'est pas dans cet
 emplacement : comme l'apprentissage du Guide et l'appairage, il est propre à la
 page Paramètres et dessiné dans son panneau de contenu. Son état

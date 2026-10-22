@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/home_footer.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
@@ -43,6 +44,9 @@ class HomeContainer extends ConsumerWidget {
         body: Stack(
           children: [
             const _HomeContent(),
+            // Above the tiles and under the pause surface: the scrim saying
+            // which application is starting while the launcher is frozen.
+            const Positioned.fill(child: LaunchNotice()),
             const Positioned.fill(child: PauseOverlay()),
             // Modals over the home surface: the dock's Power menu, the tile
             // Options and the close-session prompt. The pause surface draws

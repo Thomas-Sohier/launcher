@@ -126,6 +126,8 @@ const _fr = <String, String>{
   'Host': 'Hôte',
   'Input': 'Entrées',
   'Advanced': 'Avancé',
+  'Launching': 'Lancement',
+  'Starting…': 'Démarrage…',
   'Verbose': 'Verbeux',
   'Debug': 'Débogage',
   'Pair with host': 'Associer l’hôte',
