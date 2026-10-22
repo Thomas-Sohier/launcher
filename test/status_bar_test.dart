@@ -1,0 +1,341 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
+import 'package:switch_launcher/src/features/network/application/linux_network.dart';
+import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+
+/// A fake `/` in a temp directory.
+class _Tree {
+  _Tree() : root = Directory.systemTemp.createTempSync('status_bar_').path;
+
+  final String root;
+
+  void file(String path, String content) => (File(
+    '$root$path',
+  )..createSync(recursive: true)).writeAsStringSync(content);
+
+  void dir(String path) => Directory('$root$path').createSync(recursive: true);
+
+  void delete() => Directory(root).deleteSync(recursive: true);
+
+  /// A network interface; [physical] gives it a `device`.
+  void iface(
+    String name, {
+    bool physical = true,
+    bool wireless = false,
+    String operstate = 'up',
+  }) {
+    file('/sys/class/net/$name/operstate', operstate);
+    if (physical) dir('/sys/class/net/$name/device');
+    if (wireless) dir('/sys/class/net/$name/wireless');
+  }
+
+  void defaultRoute(String name, {int metric = 100}) => file(
+    '/proc/net/route',
+    'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n'
+        '$name\t00000000\t0101A8C0\t0003\t0\t0\t$metric\t00000000\t0\t0\t0\n'
+        '$name\t0001A8C0\t00000000\t0001\t0\t0\t$metric\t00FFFFFF\t0\t0\t0\n',
+  );
+
+  void noRoute() => file(
+    '/proc/net/route',
+    'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n',
+  );
+}
+
+const _gamepadKeys = '1000000000000 0 0 0 0'; // bit 0x130, BTN_GAMEPAD
+const _keyboardKeys = 'fffffffffffffffe';
+
+void main() {
+  group('LinuxNetwork', () {
+    late _Tree tree;
+    setUp(() => tree = _Tree());
+    tearDown(() => tree.delete());
+
+    Future<NetworkStatus> status() => LinuxNetwork(root: tree.root).status();
+
+    test('a default route through a cable is wired', () async {
+      tree
+        ..iface('lo', physical: false)
+        ..iface('enp3s0')
+        ..iface('wlp2s0', wireless: true, operstate: 'down')
+        ..defaultRoute('enp3s0');
+      expect(await status(), const NetworkWired());
+    });
+
+    test('Wi-Fi reports its link quality out of 70', () async {
+      tree
+        ..iface('wlp2s0', wireless: true)
+        ..defaultRoute('wlp2s0')
+        ..file(
+          '/proc/net/wireless',
+          'Inter-| sta-|   Quality        |   Discarded packets\n'
+              ' face | tus | link level noise |  nwid  crypt   frag\n'
+              'wlp2s0: 0000   35.  -70.  -256        0      0      0\n',
+        );
+      final wireless = await status() as NetworkWireless;
+      expect(wireless.signal, closeTo(.5, .001));
+      expect(wireless.bars, 2);
+    });
+
+    test('phy80211 also marks a wireless interface', () async {
+      tree
+        ..iface('wlan0')
+        ..dir('/sys/class/net/wlan0/phy80211')
+        ..defaultRoute('wlan0');
+      expect(await status(), const NetworkWireless());
+    });
+
+    test('no default route is offline, on the medium that is up', () async {
+      tree
+        ..iface('eth0')
+        ..iface('wlan0', wireless: true, operstate: 'down')
+        ..noRoute();
+      expect(await status(), const NetworkOffline(medium: NetworkMedium.wired));
+    });
+
+    test('a Wi-Fi box without route is offline on Wi-Fi', () async {
+      tree
+        ..iface('eth0', operstate: 'down')
+        ..iface('wlan0', wireless: true, operstate: 'down')
+        ..noRoute();
+      expect(
+        await status(),
+        const NetworkOffline(medium: NetworkMedium.wireless),
+      );
+    });
+
+    test('a route left on a downed interface is offline', () async {
+      tree
+        ..iface('eth0', operstate: 'down')
+        ..defaultRoute('eth0');
+      expect(await status(), const NetworkOffline(medium: NetworkMedium.wired));
+    });
+
+    test('a VPN takes the medium of the physical link under it', () async {
+      tree
+        ..iface('tun0', physical: false, operstate: 'unknown')
+        ..iface('eth0', operstate: 'down')
+        ..iface('wlan0', wireless: true)
+        ..defaultRoute('tun0', metric: 50);
+      expect(await status(), const NetworkWireless());
+    });
+
+    test('a bridge over a cable is wired, the cable winning', () async {
+      tree
+        ..iface('br0', physical: false)
+        ..iface('eth0')
+        ..iface('wlan0', wireless: true)
+        ..defaultRoute('br0');
+      expect(await status(), const NetworkWired());
+    });
+
+    test('an IPv6-only default route counts', () async {
+      tree
+        ..iface('eth0')
+        ..noRoute()
+        ..file(
+          '/proc/net/ipv6_route',
+          '${'0' * 32} 00 ${'0' * 32} 00 ${'0' * 32} ffffffff 00000001 00000000 00200200       lo\n'
+              '${'0' * 32} 00 ${'0' * 32} 00 fe800000000000000000000000000001 00000400 00000001 00000000 00450003     eth0\n',
+        );
+      expect(await status(), const NetworkWired());
+    });
+
+    test('an unreadable tree is unknown, never an error', () async {
+      expect(await status(), const NetworkUnknown());
+    });
+  });
+
+  group('LinuxControllerBattery', () {
+    late _Tree tree;
+    setUp(() => tree = _Tree());
+    tearDown(() => tree.delete());
+
+    void supply(
+      String name, {
+      String? scope = 'Device',
+      String? capacity,
+      String? level,
+      String status = 'Discharging',
+      String? model,
+      String? keys,
+    }) {
+      final dir = '/sys/class/power_supply/$name';
+      tree.file('$dir/type', 'Battery');
+      if (scope != null) tree.file('$dir/scope', scope);
+      if (capacity != null) tree.file('$dir/capacity', capacity);
+      if (level != null) tree.file('$dir/capacity_level', level);
+      tree.file('$dir/status', status);
+      if (model != null) tree.file('$dir/model_name', model);
+      if (keys != null) {
+        tree
+          ..file('$dir/device/input/input7/capabilities/key', keys)
+          ..file('$dir/device/input/input7/name', 'HID $name');
+      }
+    }
+
+    Future<List<ControllerBattery>> batteries() =>
+        LinuxControllerBattery(root: tree.root).batteries();
+
+    test('keeps gamepads, leaves out keyboards and the laptop', () async {
+      supply('BAT0', scope: null, capacity: '64');
+      supply(
+        'xpadneo-battery',
+        capacity: '80',
+        model: 'Xbox Wireless Controller',
+        keys: _gamepadKeys,
+      );
+      supply('hid-keyboard', capacity: '40', keys: _keyboardKeys);
+      expect(await batteries(), const [
+        ControllerBattery(name: 'Xbox Wireless Controller', percent: 80),
+      ]);
+    });
+
+    test(
+      'reads the level, the charge and falls back on the input name',
+      () async {
+        supply(
+          'ps-controller-battery',
+          level: 'Low',
+          status: 'Charging',
+          keys: _gamepadKeys,
+        );
+        final [battery] = await batteries();
+        expect(battery.name, 'HID ps-controller-battery');
+        expect(battery.percent, isNull);
+        expect(battery.level, BatteryLevel.low);
+        expect(battery.charging, isTrue);
+      },
+    );
+
+    test('a device battery without input node is kept', () async {
+      supply('gip0.0', capacity: '5');
+      final [battery] = await batteries();
+      expect(battery.name, 'gip0.0');
+      expect(battery.level, BatteryLevel.critical);
+      expect(battery.isLow, isTrue);
+    });
+
+    test('no power_supply directory: no battery', () async {
+      expect(await batteries(), isEmpty);
+    });
+  });
+
+  group('Settings', () {
+    test('status bar keys round-trip and default sensibly', () {
+      expect(const Settings().clockFormat, ClockFormat.h24);
+      expect(const Settings().showDate, isFalse);
+      expect(const Settings().showControllerBattery, isTrue);
+      final settings = Settings.fromMap({
+        'clock_format': '12h',
+        'show_date': true,
+        'show_controller_battery': false,
+      });
+      expect(settings.clockFormat, ClockFormat.h12);
+      expect(Settings.fromMap(settings.toMap()), settings);
+      expect(settings.toMap()['clock_format'], '12h');
+    });
+
+    test('the clock row cycles 24-hour, 12-hour, hidden', () {
+      const strings = AppStrings('en');
+      var settings = const Settings();
+      final labels = <String>[];
+      for (var i = 0; i < 4; i++) {
+        labels.add(clockLabel(settings, strings));
+        settings = nextClockChoice(settings);
+      }
+      expect(labels, ['24-hour', '12-hour', 'Hidden', '24-hour']);
+    });
+  });
+
+  group('StatusBar', () {
+    Future<void> pump(
+      WidgetTester tester, {
+      Settings settings = const Settings(),
+      NetworkStatus network = const NetworkUnknown(),
+      List<ControllerBattery> batteries = const [],
+      String language = 'en',
+    }) => tester.pumpWidget(
+      MaterialApp(
+        home: LauncherScope(
+          theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
+          strings: AppStrings(language),
+          assetsRoot: '',
+          child: Scaffold(
+            body: StatusBar(
+              settings: settings,
+              metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
+              network: network,
+              batteries: batteries,
+              now: () => DateTime(2026, 10, 22, 15, 7),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('the network icon follows the medium', (tester) async {
+      await pump(tester, network: const NetworkWired());
+      expect(find.byIcon(Icons.settings_ethernet), findsOneWidget);
+
+      await pump(tester, network: const NetworkWireless(signal: .1));
+      expect(find.byIcon(Icons.wifi_1_bar), findsOneWidget);
+
+      await pump(tester, network: const NetworkWireless(signal: .9));
+      expect(find.byIcon(Icons.wifi), findsOneWidget);
+
+      await pump(tester, network: const NetworkOffline());
+      expect(find.byIcon(Icons.wifi_off), findsOneWidget);
+
+      await pump(
+        tester,
+        network: const NetworkOffline(medium: NetworkMedium.wired),
+      );
+      expect(find.byIcon(Icons.settings_ethernet), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+      await pump(tester);
+      expect(find.byIcon(Icons.wifi), findsNothing);
+      expect(find.byIcon(Icons.settings_ethernet), findsNothing);
+    });
+
+    testWidgets('the clock shows the date and the 12-hour format', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.text('15:07'), findsOneWidget);
+
+      await pump(
+        tester,
+        settings: const Settings(clockFormat: ClockFormat.h12, showDate: true),
+        language: 'fr',
+      );
+      expect(find.text('3:07 PM'), findsOneWidget);
+      expect(find.text('jeu. 22 oct.'), findsOneWidget);
+    });
+
+    testWidgets('controller batteries can be hidden', (tester) async {
+      const battery = ControllerBattery(name: 'Pad', percent: 50);
+      await pump(tester, batteries: const [battery, battery]);
+      expect(find.byIcon(Icons.sports_esports_rounded), findsNWidgets(2));
+
+      await pump(
+        tester,
+        settings: const Settings(showControllerBattery: false),
+        batteries: const [battery],
+      );
+      expect(find.byIcon(Icons.sports_esports_rounded), findsNothing);
+    });
+  });
+}

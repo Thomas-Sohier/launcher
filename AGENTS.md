@@ -60,6 +60,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_all_software_grid_1920x1080.png` | grille « Tous les logiciels » triée par titre, rappel « R Tri » |
 | `home_folders_before_click_1920x1080.png` | accueil, tuiles dossier |
 | `home_folder_local_after_click_1920x1080.png` | dossier « PC local » ouvert en grille |
+| `home_status_bar_1920x1080.png` | barre d'état complète : trois manettes (pleine, en charge, critique), date, horloge, filaire |
 | `overlay_1920x1080.png` | overlay pause (bouton Guide) |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
@@ -67,6 +68,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes |
 | `settings_appearance_1920x1080.png` | Paramètres › Apparence, ligne « Ordre des tuiles » sélectionnée |
+| `settings_status_bar_1920x1080.png` | Paramètres › Apparence, section « Barre d'état », ligne « Horloge » sélectionnée |
 | `settings_row_limit_1920x1080.png` | Paramètres › Apparence, « Tuiles par rangée » en cours de réglage (chevrons, rappels ←/→, L/R, A, B) |
 | `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Jeux : catégorie, liste des dossiers, navigateur |
 

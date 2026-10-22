@@ -100,6 +100,40 @@ class SettingsActions {
           settings.copyWith(homeOrder: order),
           _strings.labelled('Tile order', homeOrderLabel(order, _strings)),
         );
+      case SettingsRowAction.cycleClock:
+        final settings = nextClockChoice(ref.read(settingsProvider));
+        await _save(
+          settings,
+          _strings.labelled('Clock', clockLabel(settings, _strings)),
+        );
+      case SettingsRowAction.toggleDate:
+        final settings = ref.read(settingsProvider);
+        await _save(
+          settings.copyWith(showDate: !settings.showDate),
+          _strings.labelled(
+            'Date',
+            _strings.text(settings.showDate ? 'Off' : 'On'),
+          ),
+        );
+      case SettingsRowAction.toggleNetwork:
+        final settings = ref.read(settingsProvider);
+        await _save(
+          settings.copyWith(showNetwork: !settings.showNetwork),
+          _strings.labelled(
+            'Network',
+            _strings.text(settings.showNetwork ? 'Off' : 'On'),
+          ),
+        );
+      case SettingsRowAction.toggleControllerBattery:
+        final settings = ref.read(settingsProvider);
+        final shown = !settings.showControllerBattery;
+        await _save(
+          settings.copyWith(showControllerBattery: shown),
+          _strings.labelled(
+            'Controller battery',
+            _strings.text(shown ? 'On' : 'Off'),
+          ),
+        );
       case SettingsRowAction.manageGameFolders:
         ref.read(gameFoldersPanelProvider.notifier).show();
       case SettingsRowAction.rescanGameFolders:

@@ -10,7 +10,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
-import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -22,8 +21,7 @@ class HomeScreen extends StatelessWidget {
     required this.tilesBuilder,
     required this.dockBuilder,
     required this.footerBuilder,
-    this.online = true,
-    this.wired = false,
+    required this.statusBuilder,
     this.selectedFolder,
   });
 
@@ -31,8 +29,11 @@ class HomeScreen extends StatelessWidget {
   final Widget Function(ResponsiveMetrics) tilesBuilder;
   final Widget Function(ResponsiveMetrics) dockBuilder;
   final Widget Function(ResponsiveMetrics) footerBuilder;
-  final bool online;
-  final bool wired;
+
+  /// The status bar, built by a host that listens to the network and battery
+  /// pollers so their updates do not rebuild the home screen.
+  final Widget Function(ResponsiveMetrics metrics, Widget? heading)
+  statusBuilder;
   final CatalogFolder? selectedFolder;
 
   @override
@@ -58,12 +59,9 @@ class HomeScreen extends StatelessWidget {
                 SizedBox(height: metrics.safeInset),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: metrics.safeInset),
-                  child: StatusBar(
-                    settings: settings,
-                    metrics: metrics,
-                    online: online,
-                    wired: wired,
-                    heading: folder == null
+                  child: statusBuilder(
+                    metrics,
+                    folder == null
                         ? null
                         : _FolderHeading(folder: folder, metrics: metrics),
                   ),

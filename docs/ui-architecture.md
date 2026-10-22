@@ -21,6 +21,9 @@ lib/src/
         home_container.dart       adaptateur Riverpod de la route
         home_screen.dart          composition de présentation
         widgets/                  dock, carrousel, indicateur, barre d'état
+    network/
+      models/                     NetworkStatus (filaire, Wi-Fi, hors ligne, inconnu)
+      application/                network_port.dart, linux_network.dart
     overlay/
       models/                     OverlayChoice
       application/                overlay_provider.dart
@@ -58,7 +61,8 @@ lib/src/
     notifications/                toast_provider.dart
     widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
   providers/                      injection : services et sélection des backends
-                                  (input, power, moonlight, audio, game library)
+                                  (input, power, moonlight, audio, game library,
+                                  network, controller battery)
 ```
 
 Les modales (Power, Options, « Fermer le logiciel ? ») partagent un seul

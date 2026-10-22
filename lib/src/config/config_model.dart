@@ -53,6 +53,9 @@ GuideAction _guideActionFrom(String? s, String entryId) {
   }
 }
 
+/// Status bar clock: `clock_format = "24h" | "12h"`.
+enum ClockFormat { h24, h12 }
+
 EntryType _typeFrom(String? s) => s == 'x11' ? EntryType.x11 : EntryType.native;
 
 /// Parses "#RRGGBB" / "#AARRGGBB" into a [Color], defaulting to [fallback].
@@ -275,6 +278,9 @@ class Settings {
     this.userName = 'Kiosk',
     this.showClock = true,
     this.showNetwork = true,
+    this.clockFormat = ClockFormat.h24,
+    this.showDate = false,
+    this.showControllerBattery = true,
     this.overscanSafeAreaFraction = 0.05,
     this.uiScale = 1.0,
     Set<String> folderSources = const {},
@@ -310,6 +316,15 @@ class Settings {
   final String userName;
   final bool showClock;
   final bool showNetwork;
+
+  /// 24-hour or 12-hour clock in the status bar.
+  final ClockFormat clockFormat;
+
+  /// Short date ("jeu. 22 oct.") before the clock.
+  final bool showDate;
+
+  /// Battery of the wireless controllers, left of the clock.
+  final bool showControllerBattery;
   final double overscanSafeAreaFraction;
   final double uiScale;
   final Set<String> _folderSources;
@@ -390,6 +405,11 @@ class Settings {
       userName: (m['user_name'] as String?) ?? 'Kiosk',
       showClock: (m['show_clock'] as bool?) ?? true,
       showNetwork: (m['show_network'] as bool?) ?? true,
+      clockFormat: m['clock_format'] == '12h'
+          ? ClockFormat.h12
+          : ClockFormat.h24,
+      showDate: (m['show_date'] as bool?) ?? false,
+      showControllerBattery: (m['show_controller_battery'] as bool?) ?? true,
       overscanSafeAreaFraction:
           (m['overscan_safe_area_fraction'] as num?)?.toDouble() ?? 0.05,
       uiScale: (m['ui_scale'] as num?)?.toDouble() ?? 1.0,
@@ -451,6 +471,9 @@ class Settings {
     String? userName,
     bool? showClock,
     bool? showNetwork,
+    ClockFormat? clockFormat,
+    bool? showDate,
+    bool? showControllerBattery,
     double? overscanSafeAreaFraction,
     double? uiScale,
     Set<String>? folderSources,
@@ -481,6 +504,10 @@ class Settings {
       userName: userName ?? this.userName,
       showClock: showClock ?? this.showClock,
       showNetwork: showNetwork ?? this.showNetwork,
+      clockFormat: clockFormat ?? this.clockFormat,
+      showDate: showDate ?? this.showDate,
+      showControllerBattery:
+          showControllerBattery ?? this.showControllerBattery,
       overscanSafeAreaFraction:
           overscanSafeAreaFraction ?? this.overscanSafeAreaFraction,
       uiScale: uiScale ?? this.uiScale,
@@ -515,6 +542,12 @@ class Settings {
       'user_name': userName,
       'show_clock': showClock,
       'show_network': showNetwork,
+      'clock_format': switch (clockFormat) {
+        ClockFormat.h24 => '24h',
+        ClockFormat.h12 => '12h',
+      },
+      'show_date': showDate,
+      'show_controller_battery': showControllerBattery,
       'overscan_safe_area_fraction': overscanSafeAreaFraction,
       'ui_scale': uiScale,
       'folder_sources': folderSources.toList(growable: false),
@@ -556,6 +589,9 @@ class Settings {
           userName == other.userName &&
           showClock == other.showClock &&
           showNetwork == other.showNetwork &&
+          clockFormat == other.clockFormat &&
+          showDate == other.showDate &&
+          showControllerBattery == other.showControllerBattery &&
           overscanSafeAreaFraction == other.overscanSafeAreaFraction &&
           uiScale == other.uiScale &&
           setEquals(folderSources, other.folderSources) &&
@@ -587,6 +623,9 @@ class Settings {
     userName,
     showClock,
     showNetwork,
+    clockFormat,
+    showDate,
+    showControllerBattery,
     overscanSafeAreaFraction,
     uiScale,
     Object.hashAllUnordered(folderSources),

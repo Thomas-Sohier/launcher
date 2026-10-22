@@ -46,6 +46,30 @@ class AppStrings {
       : '"$running" will be closed to start "$target". '
             'Unsaved progress will be lost.';
 
+  /// Status bar date: "jeu. 22 oct." / "Thu 22 Oct".
+  String shortDate(DateTime date) => isFrench
+      ? '${_frDays[date.weekday - 1]} ${date.day} ${_frMonths[date.month - 1]}'
+      : '${_enDays[date.weekday - 1]} ${date.day} ${_enMonths[date.month - 1]}';
+
+  static const _frDays = [
+    'lun.',
+    'mar.',
+    'mer.',
+    'jeu.',
+    'ven.',
+    'sam.',
+    'dim.',
+  ];
+  static const _enDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _frMonths = [
+    'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', //
+    'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
+  ];
+  static const _enMonths = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
   String get controllerHelp => isFrench
       ? 'Les périphériques d’entrée compatibles sont détectés automatiquement.'
       : 'Compatible input devices are detected automatically.';
@@ -80,6 +104,17 @@ const _fr = <String, String>{
   'Accent colour': 'Couleur d’accentuation',
   'Tile shape': 'Forme des tuiles',
   'Home screen': 'Écran d’accueil',
+  'Status bar': 'Barre d’état',
+  'Clock': 'Horloge',
+  '24-hour': '24 heures',
+  '12-hour': '12 heures',
+  'Hidden': 'Masquée',
+  'Network': 'Réseau',
+  'Controller battery': 'Batterie des manettes',
+  'Wired network': 'Réseau filaire',
+  'Wi-Fi': 'Wi-Fi',
+  'Offline': 'Hors ligne',
+  'Charging': 'En charge',
   'Home': 'Accueil',
   'Folder organisation': 'Organisation en dossiers',
   'Tile order': 'Ordre des tuiles',

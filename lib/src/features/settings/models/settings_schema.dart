@@ -132,6 +132,22 @@ String homeOrderLabel(HomeOrder order, AppStrings strings) =>
       HomeOrder.config => 'Configuration',
     });
 
+/// Clock row: 24-hour, then 12-hour, then hidden.
+String clockLabel(Settings s, AppStrings strings) => strings.text(
+  !s.showClock
+      ? 'Hidden'
+      : switch (s.clockFormat) {
+          ClockFormat.h24 => '24-hour',
+          ClockFormat.h12 => '12-hour',
+        },
+);
+
+Settings nextClockChoice(Settings s) => !s.showClock
+    ? s.copyWith(showClock: true, clockFormat: ClockFormat.h24)
+    : s.clockFormat == ClockFormat.h24
+    ? s.copyWith(clockFormat: ClockFormat.h12)
+    : s.copyWith(showClock: false);
+
 String _onOff(bool? value, AppStrings strings) =>
     strings.text(value == true ? 'On' : 'Off');
 String _surround(MoonlightSurround? value) => switch (value) {
@@ -203,6 +219,27 @@ final List<CatDef> kSettingsSchema = [
         read: (s) => s.homeRowLimit,
         write: (s, limit) => s.copyWith(homeRowLimit: limit),
       ),
+    ),
+    const RowDef('Status bar', isSectionHeading: true),
+    RowDef(
+      'Clock',
+      value: (v, s, strings) => clockLabel(s, strings),
+      action: SettingsRowAction.cycleClock,
+    ),
+    RowDef(
+      'Date',
+      value: (v, s, strings) => _onOff(s.showDate, strings),
+      action: SettingsRowAction.toggleDate,
+    ),
+    RowDef(
+      'Network',
+      value: (v, s, strings) => _onOff(s.showNetwork, strings),
+      action: SettingsRowAction.toggleNetwork,
+    ),
+    RowDef(
+      'Controller battery',
+      value: (v, s, strings) => _onOff(s.showControllerBattery, strings),
+      action: SettingsRowAction.toggleControllerBattery,
     ),
   ]),
   CatDef('Moonlight', Icons.cast_connected, [

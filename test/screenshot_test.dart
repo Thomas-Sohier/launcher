@@ -18,11 +18,15 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/network/application/network_port.dart';
+import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
@@ -38,10 +42,13 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// Where generated test art is written; entries point their `icon` here.
 final String _artDir = '${Directory.current.path}/test/fixtures/art';
@@ -557,6 +564,25 @@ void main() {
     prompt: prompt,
   );
 
+  /// Status bar with every item: two controllers (one low, one charging), the
+  /// date before the clock, and a wired link.
+  Widget homeStatusBar() => _homePreview(
+    settings: config.settings.copyWith(
+      showClock: true,
+      showDate: true,
+      language: 'fr',
+    ),
+    theme: theme,
+    focus: FocusState(sections: config.sections, tileIndex: 1),
+    assetsRoot: '/nonexistent',
+    network: const NetworkWired(),
+    batteries: const [
+      ControllerBattery(name: 'Xbox Wireless Controller', percent: 80),
+      ControllerBattery(name: '8BitDo Pro 2', percent: 12, charging: true),
+      ControllerBattery(name: 'DualSense', level: BatteryLevel.critical),
+    ],
+  );
+
   /// Pages previewed without their route container get the ambient values
   /// the container would provide.
   Widget scoped(Widget child) => LauncherScope(
@@ -900,6 +926,20 @@ void main() {
     ),
   );
   testWidgets(
+    'home status bar 1920x1080',
+    (t) => capture(t, 'home_status_bar_1920x1080', 1920, 1080, homeStatusBar()),
+  );
+  testWidgets(
+    'Appearance settings, status bar clock selected 1920x1080',
+    (t) => capture(
+      t,
+      'settings_status_bar_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 1, rowIndex: 10, onContent: true),
+    ),
+  );
+  testWidgets(
     'Tiles per row being set 1920x1080',
     (t) => capture(
       t,
@@ -1011,8 +1051,13 @@ Widget _homePreview({
   required String assetsRoot,
   CatalogApplication? session,
   SessionSwitchState? prompt,
+  NetworkStatus network = const NetworkWireless(signal: 1),
+  List<ControllerBattery> batteries = const [],
 }) => ProviderScope(
   overrides: [
+    networkPortProvider.overrideWithValue(_FixedNetwork(network)),
+    controllerBatteryPortProvider.overrideWithValue(_FixedBatteries(batteries)),
+    clockProvider.overrideWithValue(() => DateTime(2026, 10, 22, 15, 7)),
     settingsProvider.overrideWithValue(settings),
     themeProvider.overrideWithValue(theme),
     sectionsProvider.overrideWithValue(focus.sections),
@@ -1024,6 +1069,20 @@ Widget _homePreview({
   ],
   child: const HomeContainer(),
 );
+
+class _FixedNetwork implements NetworkPort {
+  const _FixedNetwork(this.value);
+  final NetworkStatus value;
+  @override
+  Future<NetworkStatus> status() async => value;
+}
+
+class _FixedBatteries implements ControllerBatteryPort {
+  const _FixedBatteries(this.value);
+  final List<ControllerBattery> value;
+  @override
+  Future<List<ControllerBattery>> batteries() async => value;
+}
 
 class _PreviewFocus extends FocusNotifier {
   _PreviewFocus(this.initial);

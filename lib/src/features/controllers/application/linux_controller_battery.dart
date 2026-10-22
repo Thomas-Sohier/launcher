@@ -1,0 +1,116 @@
+// Linux controller batteries, from `/sys/class/power_supply`.
+//
+// Wireless controller drivers (xpadneo, hid-microsoft, hid-playstation,
+// hid-nintendo, hid-steam…) register a power supply with `scope` = `Device`,
+// which tells them from the laptop's own battery. The supply's `device` is the
+// HID device; its `input/input*` children say whether it is a gamepad
+// (`BTN_GAMEPAD` or `BTN_JOYSTICK` in `capabilities/key`), so a wireless
+// keyboard or mouse battery is left out.
+
+import 'dart:io';
+
+import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+
+class LinuxControllerBattery implements ControllerBatteryPort {
+  /// [root] replaces `/`, so tests read a fake tree.
+  LinuxControllerBattery({String root = ''}) : _root = root;
+
+  final String _root;
+
+  static const _btnJoystick = 0x120;
+  static const _btnGamepad = 0x130;
+
+  @override
+  Future<List<ControllerBattery>> batteries() async {
+    final directory = Directory('$_root/sys/class/power_supply');
+    final List<String> supplies;
+    try {
+      supplies = await directory.list().map((e) => e.path).toList();
+    } on FileSystemException {
+      return const [];
+    }
+    supplies.sort();
+    final batteries = <ControllerBattery>[];
+    for (final supply in supplies) {
+      try {
+        final battery = await _battery(supply);
+        if (battery != null) batteries.add(battery);
+      } on FileSystemException {
+        // Unplugged while being read: simply not shown this time.
+      }
+    }
+    return batteries;
+  }
+
+  Future<ControllerBattery?> _battery(String supply) async {
+    if (await _read('$supply/type') != 'Battery') return null;
+    if (await _read('$supply/scope') != 'Device') return null;
+    if (await _read('$supply/present') == '0') return null;
+
+    final inputs = await _inputs(supply);
+    final keys = [
+      for (final input in inputs) await _read('$input/capabilities/key'),
+    ].nonNulls;
+    // No input node to look at: keep it, a kiosk's wireless peripheral is
+    // most likely its controller.
+    if (keys.isNotEmpty &&
+        !keys.any(
+          (bits) => _hasBit(bits, _btnGamepad) || _hasBit(bits, _btnJoystick),
+        )) {
+      return null;
+    }
+
+    final model = await _read('$supply/model_name');
+    final inputName = inputs.isEmpty
+        ? null
+        : await _read('${inputs.first}/name');
+    final name = [
+      model,
+      inputName,
+      supply.split('/').last,
+    ].firstWhere((n) => n != null && n.isNotEmpty)!;
+
+    final capacity = int.tryParse(await _read('$supply/capacity') ?? '');
+    final level = switch (await _read('$supply/capacity_level')) {
+      'Critical' => BatteryLevel.critical,
+      'Low' => BatteryLevel.low,
+      'Normal' => BatteryLevel.normal,
+      'High' => BatteryLevel.high,
+      'Full' => BatteryLevel.full,
+      _ => null,
+    };
+    final status = await _read('$supply/status');
+    return ControllerBattery(
+      name: name,
+      percent: capacity?.clamp(0, 100),
+      level: capacity == null ? (level ?? BatteryLevel.unknown) : null,
+      charging: status == 'Charging',
+    );
+  }
+
+  Future<List<String>> _inputs(String supply) async {
+    final directory = Directory('$supply/device/input');
+    if (!await directory.exists()) return const [];
+    final inputs = await directory.list().map((e) => e.path).toList();
+    return inputs..sort();
+  }
+
+  Future<String?> _read(String path) async {
+    final file = File(path);
+    if (!await file.exists()) return null;
+    return (await file.readAsString()).trim();
+  }
+
+  /// Bit [bit] of a sysfs bitmap: space-separated hex words of 64 bits, most
+  /// significant word first.
+  static bool _hasBit(String bitmap, int bit) {
+    final words = bitmap.trim().split(RegExp(r'\s+'));
+    final index = words.length - 1 - bit ~/ 64;
+    if (index < 0) return false;
+    final word = words[index].padLeft(16, '0');
+    final within = bit % 64;
+    final nibble = int.tryParse(word[15 - within ~/ 4], radix: 16) ?? 0;
+    return nibble & (1 << within % 4) != 0;
+  }
+}

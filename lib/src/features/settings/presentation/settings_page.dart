@@ -318,18 +318,31 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
   final ScrollController _scrollController = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    // Opened on a low row: start there instead of off screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.nav.onContent && _scrollController.hasClients) {
+        _scrollController.jumpTo(_rowOffset());
+      }
+    });
+  }
+
+  double _rowOffset() =>
+      (widget.nav.rowIndex *
+              context.launcher.theme.settings.rowScrollExtent *
+              widget.unit)
+          .clamp(0.0, _scrollController.position.maxScrollExtent);
+
+  @override
   void didUpdateWidget(covariant _SettingsContentPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.nav.onContent &&
         widget.nav.rowIndex != oldWidget.nav.rowIndex &&
         _scrollController.hasClients) {
-      final theme = context.launcher.theme;
-      final target =
-          (widget.nav.rowIndex * theme.settings.rowScrollExtent * widget.unit)
-              .clamp(0.0, _scrollController.position.maxScrollExtent);
       _scrollController.animateTo(
-        target,
-        duration: theme.settings.scrollAnimation,
+        _rowOffset(),
+        duration: context.launcher.theme.settings.scrollAnimation,
         curve: Curves.easeOutCubic,
       );
     }

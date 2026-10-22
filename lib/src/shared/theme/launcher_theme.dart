@@ -44,6 +44,9 @@ class LauncherTheme {
   final Color tilePlaceholder = const Color(0xFF424242);
   final Color overlayScrim = const Color(0xB8000000);
 
+  /// Destructive actions and alerts (power off, quit, low battery).
+  final Color danger = const Color(0xFFFF6B6B);
+
   /// Second colour of the focus pulse, a brighter turquoise of the accent.
   Color get accentGlow =>
       Color.lerp(accent, const Color(0xFFB4FFF6), .55) ?? accent;

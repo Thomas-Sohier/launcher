@@ -61,7 +61,7 @@ void main() {
   });
 
   test(
-    'appearance includes language, home organisation and tile order, skipping heading',
+    'appearance includes language, home organisation, tile order and status bar, skipping headings',
     () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -93,6 +93,17 @@ void main() {
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, 8);
       expect(kSettingsSchema[1].rows[8].stepper, isNotNull);
+      // The "Status bar" heading (9) is skipped too.
+      for (final (row, action) in [
+        (10, SettingsRowAction.cycleClock),
+        (11, SettingsRowAction.toggleDate),
+        (12, SettingsRowAction.toggleNetwork),
+        (13, SettingsRowAction.toggleControllerBattery),
+      ]) {
+        expect(navigation.down(), isTrue);
+        expect(container.read(settingsNavProvider).rowIndex, row);
+        expect(kSettingsSchema[1].rows[row].action, action);
+      }
       expect(navigation.down(), isFalse);
     },
   );

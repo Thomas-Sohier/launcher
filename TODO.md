@@ -150,6 +150,14 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] Sortie de Moonlight par combo / appui long, et absence de transmission
   réelle des entrées à l'hôte.
 - [ ] Découverte des entrées par `ioctl(EVIOCGBIT)` et hotplug udev.
+- [ ] **Barre d'état** : icône réseau vérifiée seulement sur le poste de dev
+  (filaire derrière des ponts Docker) ; à voir sur la cible en Wi-Fi (crans
+  depuis `/proc/net/wireless`) et câble débranché. Batterie des manettes jamais
+  vue sur une vraie manette : xpadneo expose-t-il bien `scope = Device`,
+  `capacity` ou `capacity_level`, et un `model_name` lisible ?
+- [ ] **Barre d'état hors Linux** : pas de `NetworkPort` ni de
+  `ControllerBatteryPort` pour Windows/macOS, l'icône réseau et les batteries
+  y sont absentes (replis `UnsupportedNetwork`/`UnsupportedControllerBattery`).
 - [ ] **Jeux natifs** sous Sway : fenêtre retrouvée par les PID du groupe
   pour un binaire Wayland, un binaire XWayland et un `start.sh` GOG (le script
   reste-t-il parent du jeu, ou la fenêtre appartient-elle à un PID hors du

@@ -1,0 +1,61 @@
+// Battery of one wireless controller, as the status bar shows it.
+
+import 'package:flutter/foundation.dart';
+
+enum BatteryLevel { critical, low, normal, high, full, unknown }
+
+@immutable
+class ControllerBattery {
+  const ControllerBattery({
+    required this.name,
+    this.percent,
+    BatteryLevel? level,
+    this.charging = false,
+  }) : _level = level;
+
+  /// Controller name, e.g. "Xbox Wireless Controller".
+  final String name;
+
+  /// Charge from 0 to 100, null when the driver only reports a level.
+  final int? percent;
+  final BatteryLevel? _level;
+  final bool charging;
+
+  /// Coarse level: given by the driver, else derived from [percent].
+  BatteryLevel get level =>
+      _level ??
+      switch (percent) {
+        null => BatteryLevel.unknown,
+        final p when p <= 10 => BatteryLevel.critical,
+        final p when p <= 25 => BatteryLevel.low,
+        final p when p <= 60 => BatteryLevel.normal,
+        final p when p < 95 => BatteryLevel.high,
+        _ => BatteryLevel.full,
+      };
+
+  /// Fill of the battery glyph, from 0 to 1.
+  double get fill => switch (percent) {
+    final p? => p / 100,
+    null => switch (level) {
+      BatteryLevel.critical => .05,
+      BatteryLevel.low => .25,
+      BatteryLevel.normal => .55,
+      BatteryLevel.high => .8,
+      BatteryLevel.full => 1,
+      BatteryLevel.unknown => .5,
+    },
+  };
+
+  bool get isLow => level == BatteryLevel.critical || level == BatteryLevel.low;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ControllerBattery &&
+      other.name == name &&
+      other.percent == percent &&
+      other.level == level &&
+      other.charging == charging;
+
+  @override
+  int get hashCode => Object.hash(name, percent, level, charging);
+}

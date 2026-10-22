@@ -7,7 +7,10 @@
 # Identity / status bar (§5.1)
 user_name   = "Kiosk"
 show_clock  = true
-show_network = true
+clock_format = "24h"                 # 24h or 12h
+show_date    = false                 # short date before the clock
+show_network = true                  # Ethernet / Wi-Fi bars / offline
+show_controller_battery = true       # wireless controllers' battery
 language     = "auto" # auto, fr or en
 
 # Visual identity (§5.4, §5.6)

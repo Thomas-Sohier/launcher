@@ -9,16 +9,21 @@ import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/home_footer.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
+import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/features/session_switch/presentation/session_switch_dialog.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// Home route; navigation subscriptions stay in the changing subtree.
 class HomeContainer extends ConsumerWidget {
@@ -65,6 +70,32 @@ class _HomeContent extends ConsumerWidget {
       tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
       dockBuilder: (metrics) => Dock(actions: dock, metrics: metrics),
       footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
+      statusBuilder: (metrics, heading) =>
+          _StatusBarHost(metrics: metrics, heading: heading),
+    );
+  }
+}
+
+class _StatusBarHost extends ConsumerWidget {
+  const _StatusBarHost({required this.metrics, this.heading});
+  final ResponsiveMetrics metrics;
+  final Widget? heading;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(homeSettingsProvider);
+    return StatusBar(
+      settings: settings,
+      metrics: metrics,
+      // A hidden item does not keep its poller running.
+      network: settings.showNetwork
+          ? ref.watch(networkStatusProvider)
+          : const NetworkUnknown(),
+      batteries: settings.showControllerBattery
+          ? ref.watch(controllerBatteriesProvider)
+          : const [],
+      now: ref.watch(clockProvider),
+      heading: heading,
     );
   }
 }

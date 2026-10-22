@@ -161,6 +161,14 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     showNetwork: next.showNetwork != base.showNetwork
         ? next.showNetwork
         : current.showNetwork,
+    clockFormat: next.clockFormat != base.clockFormat
+        ? next.clockFormat
+        : current.clockFormat,
+    showDate: next.showDate != base.showDate ? next.showDate : current.showDate,
+    showControllerBattery:
+        next.showControllerBattery != base.showControllerBattery
+        ? next.showControllerBattery
+        : current.showControllerBattery,
     overscanSafeAreaFraction:
         next.overscanSafeAreaFraction != base.overscanSafeAreaFraction
         ? next.overscanSafeAreaFraction
@@ -269,6 +277,9 @@ final homeSettingsProvider = Provider<Settings>((ref) {
         settings.userName,
         settings.showClock,
         settings.showNetwork,
+        settings.clockFormat,
+        settings.showDate,
+        settings.showControllerBattery,
       ),
     ),
   );

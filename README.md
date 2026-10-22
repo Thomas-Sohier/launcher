@@ -21,7 +21,19 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   l'application sélectionnée en cyan au-dessus, cadre de focus cyan pulsé
   partagé par tous les écrans, dock de pastilles rondes avec libellé, barre du
   bas avec aides boutons (Ⓐ Démarrer, Ⓑ Retour, L/R), barre de statut (avatar,
-  horloge, réseau — pas de batterie).
+  batterie des manettes, date et horloge, réseau — pas de batterie machine).
+- **Barre d'état** : l'icône réseau suit l'état réel, relu toutes les 5 s :
+  câble (`<··>`) en filaire, Wi-Fi en trois crans selon la qualité du lien,
+  Wi-Fi barré ou câble marqué d'une croix hors ligne (pas de route par défaut),
+  rien quand la plateforme ne sait pas le dire. La batterie de chaque manette
+  sans fil (relue toutes les 15 s) s'affiche à gauche de l'horloge : rouge
+  sous 25 %, éclair en charge. Horloge 24 h ou 12 h, date courte en option
+  (« jeu. 22 oct. »). Tout se règle dans *Paramètres › Apparence › Barre
+  d'état*. Lecture derrière deux ports, `NetworkPort` et
+  `ControllerBatteryPort` : `/proc/net/route`, `/sys/class/net` et
+  `/proc/net/wireless` pour le réseau, `/sys/class/power_supply` (xpadneo,
+  hid-playstation, hid-nintendo…) pour les manettes sous Linux ; repli sans
+  icône ailleurs.
 - **Sons de navigation** : tic de curseur, butée, validation, retour,
   lancement, ouverture/fermeture du menu Guide et changement de section,
   synthétisés au démarrage (aucun fichier audio) et joués sur un isolate dédié
@@ -194,6 +206,7 @@ flowchart TD
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
 | **Jeux** | Contrat `GameLibraryPort` (racines du navigateur, sous-dossiers, scan des jeux, argv de lancement) ; base `FileSystemGameLibrary` (parcours `dart:io`, la plateforme déclare ce qu'est un jeu via `isGame`/`isGameDirectory`), `LinuxGameLibrary` (ELF/scripts +x, `.exe` via `exe_runner`), `WindowsGameLibrary` (`.exe`), `MacOsGameLibrary` (`.app`) et repli `UnsupportedGameLibrary`. Règles communes (programmes écartés, dossiers ignorés, titres) dans `game_scanner.dart`. Sélection unique dans `gameLibraryPortProvider`. | `lib/src/features/games/`, `lib/src/providers/game_library_providers.dart` |
+| **Barre d'état** | Contrats `NetworkPort` (`NetworkStatus` : filaire, Wi-Fi + qualité, hors ligne, inconnu) et `ControllerBatteryPort` (`ControllerBattery`) ; implémentations Linux `LinuxNetwork` (route par défaut, `/sys/class/net`, `/proc/net/wireless`) et `LinuxControllerBattery` (`/sys/class/power_supply`, portée `Device`, manettes reconnues à `BTN_GAMEPAD`/`BTN_JOYSTICK`), replis `UnsupportedNetwork`/`UnsupportedControllerBattery`. Interrogés à intervalle fixe tant que la barre est affichée ; horloge injectée par `clockProvider`. | `lib/src/features/network/`, `lib/src/features/controllers/`, `lib/src/providers/network_providers.dart`, `lib/src/providers/controller_battery_providers.dart` |
 | **Audio** | Contrat `SoundOutputPort` + implémentation Linux `LinuxSoundOutput` (ALSA via `launcher_linux_ffi`) et repli muet ; synthèse et mixage sur un isolate. Sélection unique dans `platformSoundOutput()`. | `lib/src/features/audio/`, `lib/src/providers/audio_providers.dart` |
 | **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, choisit la surface qui reçoit chaque touche (modale, Guide, route) ; une classe par surface traduit la touche en intentions. | `lib/main.dart`, `lib/src/app/shell/` |
 | **Backend Moonlight** | Contrat `MoonlightPort` (Dart pur) + implémentation Linux `EmbeddedMoonlightBackend` (CLI `moonlight`, helper natif, argv de stream) ; sélection unique dans `moonlightPortProvider`. | `packages/launcher_moonlight/`, `packages/launcher_moonlight_linux/`, `lib/src/providers/moonlight_providers.dart` |
@@ -370,6 +383,10 @@ enregistre la valeur, **B** remet la valeur enregistrée ; ↑/↓ et le changem
 de catégorie sont bloqués tant que la ligne a le focus. L'accueil n'est mis à
 jour qu'à la validation.
 
+*Paramètres › Apparence › Barre d'état* : *Horloge* passe de *24 heures* à
+*12 heures* puis *Masquée* ; *Date*, *Réseau* et *Batterie des manettes*
+s'affichent ou se masquent. Un élément masqué n'est plus interrogé.
+
 *Paramètres › Jeux* : **A** sur *Dossiers de jeux* ouvre le panneau des
 dossiers. Dans la liste, **A** sur *Ajouter un dossier…* ouvre le navigateur et
 **A** sur un dossier le retire (les fichiers ne sont pas touchés). Dans le
@@ -442,6 +459,10 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 - `all_software_sort` (`recent` par défaut, `title`, `source`) : ordre de la
   grille *Tous les logiciels*, choisi dans la grille avec **L/R**. Les rangées
   de l'accueil suivent toujours le dernier lancement.
+- Barre d'état : `show_clock` (`true`), `clock_format` (`"24h"` par défaut,
+  `"12h"`), `show_date` (`false`), `show_network` (`true`),
+  `show_controller_battery` (`true`). Mêmes réglages dans *Paramètres ›
+  Apparence › Barre d'état*.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
 
 ---
@@ -492,14 +513,21 @@ en boucle et profondeur bornée, argv Linux/Windows, jaquettes — ordre des
 noms, icônes GOG/Unity, couches PNG d'un `.icns`, cache par contenu et
 nettoyé —, repli
 `UnsupportedGameLibrary`, round-trip TOML, rangée *Jeux* et dossier *PC local*,
-navigateur aller-retour, ajout/retrait à la manette depuis le shell) et
-**emplacement des modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
+navigateur aller-retour, ajout/retrait à la manette depuis le shell), **barre
+d'état** (réseau sur un faux `/sys` + `/proc` : filaire, Wi-Fi et qualité,
+`phy80211`, hors ligne selon le support actif, route sur une interface tombée,
+VPN et pont ramenés au lien physique, route IPv6 seule, arbre illisible =
+inconnu ; batteries : manettes gardées, clavier et batterie du portable
+écartés, niveau sans pourcentage, charge, nom de repli ; icônes selon l'état,
+horloge 12 h et date, éléments masqués, round-trip TOML, cycle de la ligne
+*Horloge*) et **emplacement des modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, la
 tuile *Tous les logiciels* et sa grille triée par titre, le
-dossier ouvert en grille, l’accueil avec session conservée (locale en pause
+dossier ouvert en grille, la barre d'état complète (trois manettes, date,
+filaire), l’accueil avec session conservée (locale en pause
 et stream Moonlight), la confirmation de fermeture de session et
 *Paramètres › Apparence* (ligne *Ordre des tuiles*, *Tuiles par rangée* en
-cours de réglage) et *Paramètres › Jeux*
+cours de réglage, ligne *Horloge* de la *Barre d'état*) et *Paramètres › Jeux*
 (catégorie, liste des dossiers, navigateur).
 
 ---
@@ -527,6 +555,8 @@ journalctl --user -u switch-launcher -f   # logs du launcher
 | Jeu `.exe` qui ne démarre pas | `wine` installé (`apt install wine`) ou `exe_runner` pointant vers un exécutable présent dans le `PATH` du service : `setsid` démarre puis échoue (`setsid: failed to execute wine` dans les logs) et le lancement finit en timeout |
 | Jeu absent de la rangée *Jeux* | dossier dans `game_folders` ? sous Linux : fichier +x avec en-tête ELF ou `#!`, extension acceptée, `exe_runner` défini pour un `.exe` ? exécutable à plus de 6 niveaux, dans un dossier caché ou écarté (installeur, redist, `lib`, `jre`) ? *Paramètres › Jeux › Analyser à nouveau* |
 | Jeu sans jaquette | image nommée `cover`/`poster`/`boxart`/`folder`/`icon` ou comme le jeu, dans son dossier ou à côté de l'exécutable ? vrai PNG/JPEG/WebP (l'en-tête compte, pas l'extension), moins de 16 Mio, pas un fichier caché ? une nouvelle image n'est vue qu'au scan suivant (*Analyser à nouveau*) |
+| Icône réseau absente ou fausse | `cat /proc/net/route` : une route par défaut (`00000000`) sur l'interface attendue ? `ls /sys/class/net/<if>` : `wireless/` ou `phy80211` pour le Wi-Fi ; les crans viennent de `/proc/net/wireless` |
+| Batterie de manette absente | `grep . /sys/class/power_supply/*/{type,scope,capacity}` : le pilote doit exposer une batterie de portée `Device` (xpadneo le fait ; une manette en USB n'en a en général pas) |
 | Menu Power sans effet | `systemctl suspend` refusé : vérifier `/etc/polkit-1/rules.d/50-switch-launcher.rules` (installé par `install.sh system`), le relancer via `sudo systemctl restart polkit`, et tester à la main en tant que `kiosk` |
 
 ---
@@ -568,7 +598,7 @@ switch_launcher/
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
 │       ├── app/                        # routeur, shell (routage des touches par surface)
 │       ├── features/                   # home, catalog, audio, settings, controllers, overlay,
-│       │                               # power, options, session_switch, games
+│       │                               # power, options, session_switch, games, network
 │       ├── providers/                  # injection et sélection des backends par plateforme
 │       └── shared/                     # thème, scope, modales, layout, assets, notifications
 ├── packages/
