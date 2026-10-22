@@ -5,6 +5,7 @@
 // runner is set in `exe_runner`.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -88,6 +89,24 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
 
   static bool _isScript(List<int> head) =>
       head.length >= 2 && head[0] == 0x23 && head[1] == 0x21;
+
+  /// GOG installs keep their icon in `support/`, next to `start.sh`; Unity
+  /// players read their window icon from the data folder named after the
+  /// executable (`Game.x86_64` → `Game_Data/Resources/UnityPlayer.png`).
+  @override
+  Future<Uint8List?> bundledArtwork(GameExecutable game) async {
+    final folder = p.dirname(game.path);
+    final name = p.basenameWithoutExtension(game.path);
+    for (final path in {
+      p.join(game.directory ?? folder, 'support', 'icon.png'),
+      p.join(folder, 'support', 'icon.png'),
+      p.join(folder, '${name}_Data', 'Resources', 'UnityPlayer.png'),
+    }) {
+      final bytes = await FileSystemGameLibrary.readImage(path);
+      if (bytes != null) return bytes;
+    }
+    return null;
+  }
 
   @override
   ApplicationLaunchSpec launchSpec(GameExecutable game) =>

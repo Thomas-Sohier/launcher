@@ -4,7 +4,12 @@ import 'package:flutter/foundation.dart';
 /// binary or script, or an `.app` bundle, depending on the platform.
 @immutable
 class GameExecutable {
-  const GameExecutable({required this.path, required this.title, this.folder});
+  const GameExecutable({
+    required this.path,
+    required this.title,
+    this.folder,
+    this.directory,
+  });
 
   /// Absolute path of the game; also the stable part of the catalogue id.
   final String path;
@@ -17,13 +22,29 @@ class GameExecutable {
   /// tiles can still be told apart.
   final String? folder;
 
+  /// Absolute path of the game's own folder (`Games/Celeste/` for
+  /// `Games/Celeste/bin/Celeste.exe`), where its cover is looked for. Null
+  /// when the game lies directly in a configured folder.
+  final String? directory;
+
   @override
   bool operator ==(Object other) =>
       other is GameExecutable &&
       path == other.path &&
       title == other.title &&
-      folder == other.folder;
+      folder == other.folder &&
+      directory == other.directory;
 
   @override
-  int get hashCode => Object.hash(path, title, folder);
+  int get hashCode => Object.hash(path, title, folder, directory);
+}
+
+/// A picture of a game, as image bytes (PNG, JPEG or WebP). Where it came
+/// from — a cover next to the game, an icon inside it — stays the library's
+/// business; caching it is the caller's.
+@immutable
+class GameArtwork {
+  const GameArtwork(this.bytes);
+
+  final Uint8List bytes;
 }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -23,6 +24,38 @@ File _executable(Directory root, String relative, List<int> bytes) {
   Process.runSync('chmod', ['+x', file.path]);
   return file;
 }
+
+/// An image header the tiles accept, tagged so tests can tell images apart.
+List<int> _image(int tag) => [
+  0x89,
+  0x50,
+  0x4e,
+  0x47,
+  0x0d,
+  0x0a,
+  0x1a,
+  0x0a,
+  tag,
+];
+
+/// An Apple icon file made of [layers] (`type`, data).
+List<int> _icns(List<(String, List<int>)> layers) {
+  final body = BytesBuilder();
+  for (final (type, data) in layers) {
+    body
+      ..add(type.codeUnits)
+      ..add(_uint32(data.length + 8))
+      ..add(data);
+  }
+  return [
+    ...'icns'.codeUnits,
+    ..._uint32(body.length + 8),
+    ...body.takeBytes(),
+  ];
+}
+
+List<int> _uint32(int value) =>
+    (ByteData(4)..setUint32(0, value)).buffer.asUint8List();
 
 /// Execute bits need a POSIX file system.
 final _posix = Platform.isWindows ? 'needs POSIX permissions' : false;
@@ -62,6 +95,7 @@ void main() {
         GameExecutable(
           path: '/games/Celeste/bin/Celeste.exe',
           title: 'Celeste',
+          directory: '/games/Celeste',
         ),
       ]);
     });
@@ -78,11 +112,13 @@ void main() {
             path: '/games/Doom/doom.x86_64',
             title: 'doom',
             folder: 'Doom',
+            directory: '/games/Doom',
           ),
           GameExecutable(
             path: '/games/Doom/doom2.x86_64',
             title: 'doom2',
             folder: 'Doom',
+            directory: '/games/Doom',
           ),
           GameExecutable(path: '/games/Loose.app', title: 'Loose'),
         ],
@@ -107,6 +143,134 @@ void main() {
         WindowsGameLibrary().subfolders('${root.path}/gone'),
         throwsA(isA<GameLibraryException>()),
       );
+    });
+  });
+
+  group('artwork', () {
+    const celeste = GameExecutable(
+      path: '/games/Celeste/bin/Celeste.exe',
+      title: 'Celeste',
+      directory: '/games/Celeste',
+    );
+
+    test('covers rank before an image named like the game, then icons', () {
+      expect(artworkRank('/g/Cover.JPG', celeste), 0);
+      expect(artworkRank('/g/folder.jpg', celeste), 3);
+      expect(artworkRank('/g/celeste.webp', celeste), 4);
+      expect(artworkRank('/g/icon.png', celeste), 5);
+      expect(artworkRank('/g/screenshot.png', celeste), isNull);
+      expect(artworkRank('/g/cover.txt', celeste), isNull);
+    });
+
+    test('the best cover wins, the game folder before the executable '
+        'folder, and broken images are passed over', () async {
+      _touch(root, 'Celeste/bin/Celeste.exe', 'MZ'.codeUnits);
+      _touch(root, 'Celeste/bin/cover.png', _image(1));
+      _touch(root, 'Celeste/cover.jpg', 'not an image'.codeUnits);
+      _touch(root, 'Celeste/cover.png', _image(2));
+      _touch(root, 'Celeste/folder.png', _image(3));
+      final game = (await WindowsGameLibrary().scan([root.path])).single;
+
+      final artwork = await WindowsGameLibrary().artwork(game);
+
+      expect(artwork?.bytes, _image(2));
+    });
+
+    test('a game lying directly in a folder is pictured from there', () async {
+      _touch(root, 'Doom.exe', 'MZ'.codeUnits);
+      _touch(root, 'Doom.png', _image(1));
+      final game = (await WindowsGameLibrary().scan([root.path])).single;
+
+      expect((await WindowsGameLibrary().artwork(game))?.bytes, _image(1));
+    });
+
+    test('no image means no artwork', () async {
+      _touch(root, 'Doom/doom.exe', 'MZ'.codeUnits);
+      final game = (await WindowsGameLibrary().scan([root.path])).single;
+
+      expect(await WindowsGameLibrary().artwork(game), isNull);
+    });
+
+    test('Linux falls back on the icons GOG and Unity ship', () async {
+      _executable(root, 'GOG Game/start.sh', '#!/bin/bash\n'.codeUnits);
+      _touch(root, 'GOG Game/support/icon.png', _image(1));
+      _executable(root, 'Unity/Unity.x86_64', _elf);
+      _touch(root, 'Unity/Unity_Data/Resources/UnityPlayer.png', _image(2));
+      _executable(root, 'Covered/start.sh', '#!/bin/bash\n'.codeUnits);
+      _touch(root, 'Covered/support/icon.png', _image(3));
+      _touch(root, 'Covered/cover.png', _image(4));
+      final library = LinuxGameLibrary();
+      final games = await library.scan([root.path]);
+
+      expect(
+        [for (final game in games) (await library.artwork(game))?.bytes],
+        [_image(4), _image(1), _image(2)],
+      );
+    }, skip: _posix);
+
+    test('an Apple icon gives its biggest PNG layer', () {
+      final icns = Uint8List.fromList(
+        _icns([
+          ('TOC ', [0, 0, 0, 0]),
+          ('ic07', _image(1)),
+          ('ic09', [..._image(2), 0, 0, 0]),
+          ('it32', List.filled(64, 0)),
+        ]),
+      );
+
+      expect(pngFromIcns(icns), [..._image(2), 0, 0, 0]);
+      expect(pngFromIcns(Uint8List.fromList(_image(1))), isNull);
+      expect(
+        pngFromIcns(
+          Uint8List.fromList(
+            _icns([
+              ('it32', [0]),
+            ]),
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('macOS reads the icon named in Info.plist, else any .icns', () async {
+      _touch(
+        root,
+        'Celeste.app/Contents/Info.plist',
+        '''
+<plist><dict>
+  <key>CFBundleIconFile</key>
+  <string>PlayerIcon</string>
+</dict></plist>'''
+            .codeUnits,
+      );
+      _touch(
+        root,
+        'Celeste.app/Contents/Resources/Other.icns',
+        _icns([('ic07', _image(1))]),
+      );
+      _touch(
+        root,
+        'Celeste.app/Contents/Resources/PlayerIcon.icns',
+        _icns([('ic07', _image(2))]),
+      );
+      // Binary property list: the fallback finds the only icon.
+      _touch(root, 'Hades.app/Contents/Info.plist', 'bplist00'.codeUnits);
+      _touch(
+        root,
+        'Hades.app/Contents/Resources/Hades.icns',
+        _icns([('ic08', _image(3))]),
+      );
+      final library = MacOsGameLibrary();
+      final games = await library.scan([root.path]);
+
+      expect(
+        [for (final game in games) (await library.artwork(game))?.bytes],
+        [_image(2), _image(3)],
+      );
+    });
+
+    test('unsupported platforms have no artwork', () async {
+      expect(await const UnsupportedGameLibrary().artwork(celeste), isNull);
     });
   });
 
@@ -260,7 +424,11 @@ void main() {
 
       expect(games, [
         GameExecutable(path: '${root.path}/Celeste.app', title: 'Celeste'),
-        GameExecutable(path: '${root.path}/Hades/Hades.app', title: 'Hades'),
+        GameExecutable(
+          path: '${root.path}/Hades/Hades.app',
+          title: 'Hades',
+          directory: '${root.path}/Hades',
+        ),
       ]);
     });
 

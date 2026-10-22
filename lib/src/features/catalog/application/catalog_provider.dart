@@ -9,20 +9,17 @@ import 'package:switch_launcher/src/features/games/application/games_provider.da
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/moonlight_providers.dart';
+import 'package:switch_launcher/src/shared/assets/cache_root.dart';
+import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
 
 final catalogServiceCallCounterProvider = Provider<ServiceCallCounter>(
   (_) => ServiceCallCounter(),
 );
 
-final moonlightArtworkCacheRootProvider = Provider<String>((_) {
-  final environment = Platform.environment;
-  final home = environment['HOME'] ?? Directory.current.path;
-  final cacheHome = environment['XDG_CACHE_HOME'];
-  return cacheHome != null && cacheHome.isNotEmpty
-      ? '$cacheHome/switch-launcher/moonlight/artwork'
-      : '$home/.cache/switch-launcher/moonlight/artwork';
-});
+final moonlightArtworkCacheRootProvider = Provider<String>(
+  (_) => '${launcherCacheRoot()}/moonlight/artwork',
+);
 
 final moonlightApplicationsProvider =
     FutureProvider<List<MoonlightApplication>>((ref) async {
@@ -212,7 +209,11 @@ Future<String?> _cachedArtwork(
     final artwork = await ref
         .read(moonlightPortProvider)
         .artwork(address, appId);
-    if (artwork == null || !_isValidImageBytes(artwork.bytes)) return null;
+    if (artwork == null ||
+        artwork.bytes.length > maxArtworkBytes ||
+        !isDisplayableImage(artwork.bytes)) {
+      return null;
+    }
     await file.parent.create(recursive: true);
     await file.writeAsBytes(artwork.bytes, flush: true);
     return path;
@@ -222,26 +223,12 @@ Future<String?> _cachedArtwork(
   }
 }
 
-bool _isValidImageBytes(List<int> bytes) {
-  if (bytes.length > 16 * 1024 * 1024) return false;
-  const png = <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  final isPng =
-      bytes.length >= 8 &&
-      List.generate(8, (index) => bytes[index] == png[index]).every((v) => v);
-  final isJpeg =
-      bytes.length >= 3 &&
-      bytes[0] == 0xff &&
-      bytes[1] == 0xd8 &&
-      bytes[2] == 0xff;
-  return isPng || isJpeg;
-}
-
 Future<bool> _isValidImage(File file) async {
-  if (!await file.exists() || await file.length() > 16 * 1024 * 1024) {
+  if (!await file.exists() || await file.length() > maxArtworkBytes) {
     return false;
   }
   final head = await file
-      .openRead(0, 8)
+      .openRead(0, 12)
       .fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk));
-  return _isValidImageBytes(head);
+  return isDisplayableImage(head);
 }

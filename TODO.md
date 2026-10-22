@@ -38,10 +38,13 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   les sous-dossiers sont scannés et chaque jeu devient une tuile (rangée
   *Jeux* ou dossier *PC local*), derrière `GameLibraryPort` : binaire ELF ou
   script `#!` exécutable sous Linux (`.exe` via `exe_runner`, vide par
-  défaut), `.exe` sous Windows, bundle `.app` sous macOS. Reste ouvert : pas de
-  jaquette (placeholder seulement — piste : icône `.desktop`/`.png` ou image
-  `cover.*` dans le dossier du jeu, icône de l'`.exe`, `Contents/Resources` du
-  `.app`), pas de `WINEPREFIX` par jeu (passer par un script en
+  défaut), `.exe` sous Windows, bundle `.app` sous macOS. Jaquettes : image
+  `cover`/`poster`/`boxart`/`folder`/nom du jeu/`icon` dans le dossier du jeu,
+  sinon `support/icon.png` (GOG) ou `UnityPlayer.png` (Unity) sous Linux,
+  `.icns` du bundle sous macOS, en octets par `GameLibraryPort.artwork` et
+  mises en cache par contenu (`games_provider.dart`). Reste ouvert : pas
+  d'icône extraite d'un `.exe` (ressources PE → ICO, sous Windows et via Wine),
+  ni de l'intérieur d'une `.AppImage` ; pas de `WINEPREFIX` par jeu (passer par un script en
   `exe_runner`), pas de rescan automatique quand un disque est branché
   (*Analyser à nouveau*). Les jeux à plusieurs exécutables (Unreal :
   `Jeu.sh` + `Jeu-Linux-Shipping`) donnent plusieurs tuiles, à masquer avec X.
@@ -163,6 +166,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   pas le parent : la pause `SIGSTOP` et la fermeture n'atteindraient pas le
   jeu. Piste : lancer `Contents/MacOS/<CFBundleExecutable>` lu dans
   `Info.plist`.
+- [ ] **Jaquettes macOS** : lecture de l'`.icns` (`CFBundleIconFile`, puis
+  `AppIcon.icns`) testée sur des fichiers fabriqués seulement ; les
+  `Info.plist` binaires ne sont pas lus (repli sur le premier `.icns`), et les
+  applis récentes qui n'ont plus que `Assets.car` resteront sans jaquette.
 - [ ] Backends Power **Windows** (`shutdown.exe`/`powrprof`) et **macOS**
   (`pmset`/`osascript`) : écrits depuis la doc des outils, jamais exécutés. À
   vérifier sur une machine réelle avant d'annoncer la parité avec Linux — en

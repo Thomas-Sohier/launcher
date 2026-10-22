@@ -33,6 +33,8 @@ dependencies:
   toml: ^0.16.0
   # Path splitting for the scanned game folders, on every platform.
   path: ^1.9.0
+  # Content-addressed cache of the local games' artwork.
+  crypto: ^3.0.0
   go_router: ^18.0.1
   # State management + dependency injection (services as providers).
   flutter_riverpod: ^3.0.0

@@ -75,12 +75,41 @@ List<GameExecutable> gamesIn(String root, List<String> executables) {
     for (final MapEntry(key: folder, value: paths) in byGame.entries)
       for (final path in paths)
         if (folder != null && paths.length == 1)
-          GameExecutable(path: path, title: folder)
+          GameExecutable(
+            path: path,
+            title: folder,
+            directory: p.join(root, folder),
+          )
         else
           GameExecutable(
             path: path,
             title: p.basenameWithoutExtension(path),
             folder: folder,
+            directory: folder == null ? null : p.join(root, folder),
           ),
   ];
+}
+
+const _artworkExtensions = {'.png', '.jpg', '.jpeg', '.webp'};
+
+/// Names a cover is saved under, best first: the usual names of front-end
+/// launchers and media centres (`folder.jpg` is Windows' own).
+const _coverNames = ['cover', 'poster', 'boxart', 'folder'];
+
+/// How well the image [file] pictures [game]: lower is better, null when it
+/// is not a cover at all. After the cover names come an image named like the
+/// game or its executable (`Celeste.png`), then a plain `icon`.
+int? artworkRank(String file, GameExecutable game) {
+  if (!_artworkExtensions.contains(p.extension(file).toLowerCase())) {
+    return null;
+  }
+  final name = p.basenameWithoutExtension(file).toLowerCase();
+  final cover = _coverNames.indexOf(name);
+  if (cover >= 0) return cover;
+  if (name == game.title.toLowerCase() ||
+      name == p.basenameWithoutExtension(game.path).toLowerCase()) {
+    return _coverNames.length;
+  }
+  if (name == 'icon') return _coverNames.length + 1;
+  return null;
 }

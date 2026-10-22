@@ -71,7 +71,13 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   Partout, installeurs, désinstalleurs, redistribuables, rapporteurs de crash
   et anti-triche sont écartés. La tuile porte le nom du sous-dossier du jeu
   (`Jeux/Hollow Knight/…` → *Hollow Knight*), ou celui de l'exécutable quand
-  le dossier en contient plusieurs. Les jeux forment une rangée *Jeux* (ou
+  le dossier en contient plusieurs. **Jaquette** : une image posée dans le
+  dossier du jeu ou à côté de l'exécutable — `cover`, `poster`, `boxart`,
+  `folder`, le nom du jeu (`Hollow Knight.png`) ou `icon`, en
+  `.png`/`.jpg`/`.webp` — sinon l'icône livrée avec le jeu (`support/icon.png`
+  GOG, `UnityPlayer.png` Unity sous Linux, `.icns` du bundle sous macOS),
+  copiée dans `~/.cache/switch-launcher/games/artwork/`. Sans image, la tuile
+  garde son placeholder. Les jeux forment une rangée *Jeux* (ou
   entrent dans le dossier *PC local* avec l'organisation en dossiers), et se
   masquent ou s'épinglent comme les autres tuiles. Le tout passe par le port
   `GameLibraryPort`, avec un repli qui explique pourquoi rien n'est trouvé
@@ -423,7 +429,9 @@ absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
 responsive**, **audio** (flux vers un port factice depuis l'isolate, erreurs
 ALSA traduites en `SoundOutputException`, repli muet), **dossiers de jeux**
 (exécutables écartés, titres, scan sur un vrai dossier temporaire avec lien
-en boucle et profondeur bornée, argv Linux/Windows, repli
+en boucle et profondeur bornée, argv Linux/Windows, jaquettes — ordre des
+noms, icônes GOG/Unity, couches PNG d'un `.icns`, cache par contenu et
+nettoyé —, repli
 `UnsupportedGameLibrary`, round-trip TOML, rangée *Jeux* et dossier *PC local*,
 navigateur aller-retour, ajout/retrait à la manette depuis le shell) et
 **emplacement des modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
@@ -456,6 +464,7 @@ journalctl --user -u switch-launcher -f   # logs du launcher
 | Jeu Linux qui ne démarre pas | bit exécutable posé ? partition montée `noexec` (fréquent pour les clés USB) ? dépendances du binaire (`ldd <jeu>`) ; la sortie du jeu est dans les logs du service |
 | Jeu `.exe` qui ne démarre pas | `wine` installé (`apt install wine`) ou `exe_runner` pointant vers un exécutable présent dans le `PATH` du service : `setsid` démarre puis échoue (`setsid: failed to execute wine` dans les logs) et le lancement finit en timeout |
 | Jeu absent de la rangée *Jeux* | dossier dans `game_folders` ? sous Linux : fichier +x avec en-tête ELF ou `#!`, extension acceptée, `exe_runner` défini pour un `.exe` ? exécutable à plus de 6 niveaux, dans un dossier caché ou écarté (installeur, redist, `lib`, `jre`) ? *Paramètres › Jeux › Analyser à nouveau* |
+| Jeu sans jaquette | image nommée `cover`/`poster`/`boxart`/`folder`/`icon` ou comme le jeu, dans son dossier ou à côté de l'exécutable ? vrai PNG/JPEG/WebP (l'en-tête compte, pas l'extension), moins de 16 Mio, pas un fichier caché ? une nouvelle image n'est vue qu'au scan suivant (*Analyser à nouveau*) |
 | Menu Power sans effet | `systemctl suspend` refusé : vérifier `/etc/polkit-1/rules.d/50-switch-launcher.rules` (installé par `install.sh system`), le relancer via `sudo systemctl restart polkit`, et tester à la main en tant que `kiosk` |
 
 ---

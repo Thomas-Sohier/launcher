@@ -8,11 +8,13 @@
 // §Portabilité.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/game_scanner.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
+import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
 
 /// A folder that could not be read, or a library this platform lacks.
 class GameLibraryException implements Exception {
@@ -38,6 +40,10 @@ abstract interface class GameLibraryPort {
   /// How [game] is started on this platform.
   ApplicationLaunchSpec launchSpec(GameExecutable game);
 
+  /// A picture of [game], or null when it ships none. A missing or unreadable
+  /// image is not an error: the tile keeps its placeholder.
+  Future<GameArtwork?> artwork(GameExecutable game);
+
   /// What runs Windows executables, shown in Settings: `Native`, a runner
   /// such as `wine`, or `Disabled` when they are not listed.
   String get windowsGamesLabel;
@@ -58,6 +64,10 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
   /// Whether [directory] is a game on its own, like a macOS `.app` bundle:
   /// it is listed and never entered.
   bool isGameDirectory(Directory directory) => false;
+
+  /// The icon a game carries in its own files, tried when no cover lies in
+  /// its folder: GOG's `support/icon.png`, the icon of an `.app` bundle…
+  Future<Uint8List?> bundledArtwork(GameExecutable game) async => null;
 
   /// How deep the scan walks below a configured folder. Games keep their
   /// executable within a few levels (`Game/Binaries/Win64/Game.exe`); the
@@ -90,6 +100,54 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
     }
     return games
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  }
+
+  /// A cover saved in the game's folder or next to its executable
+  /// (`cover.jpg`, `Celeste.png`, see [artworkRank]), else the icon it
+  /// ships ([bundledArtwork]).
+  @override
+  Future<GameArtwork?> artwork(GameExecutable game) async {
+    final folders = {?game.directory, p.dirname(game.path)}.toList();
+    final candidates = <({int rank, int folder, String path})>[];
+    for (final (index, folder) in folders.indexed) {
+      try {
+        await for (final entity in Directory(folder).list(followLinks: false)) {
+          if (entity is Directory || isHidden(entity.path)) continue;
+          final rank = artworkRank(entity.path, game);
+          if (rank != null) {
+            candidates.add((rank: rank, folder: index, path: entity.path));
+          }
+        }
+      } on FileSystemException {
+        continue;
+      }
+    }
+    candidates.sort(
+      (a, b) => a.rank != b.rank
+          ? a.rank.compareTo(b.rank)
+          : a.folder != b.folder
+          ? a.folder.compareTo(b.folder)
+          : a.path.compareTo(b.path),
+    );
+    for (final candidate in candidates) {
+      final bytes = await readImage(candidate.path);
+      if (bytes != null) return GameArtwork(bytes);
+    }
+    final bundled = await bundledArtwork(game);
+    return bundled == null ? null : GameArtwork(bundled);
+  }
+
+  /// The bytes of the image at [path], or null when it is missing, too big or
+  /// not an image the tiles can show.
+  static Future<Uint8List?> readImage(String path) async {
+    final file = File(path);
+    try {
+      if (await file.length() > maxArtworkBytes) return null;
+      final bytes = await file.readAsBytes();
+      return isDisplayableImage(bytes) ? bytes : null;
+    } on FileSystemException {
+      return null;
+    }
   }
 
   /// Walks [directory] without following links, so a link back to a parent
@@ -144,6 +202,9 @@ class UnsupportedGameLibrary implements GameLibraryPort {
 
   @override
   ApplicationLaunchSpec launchSpec(GameExecutable game) => throw _unsupported;
+
+  @override
+  Future<GameArtwork?> artwork(GameExecutable game) async => null;
 
   @override
   String get windowsGamesLabel => 'Unavailable';

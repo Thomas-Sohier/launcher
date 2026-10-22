@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -22,9 +23,13 @@ import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 /// In-memory file system: each folder maps to its subfolders.
 class _FakeLibrary implements GameLibraryPort {
-  _FakeLibrary({this.games = const []});
+  _FakeLibrary({this.games = const [], Map<String, List<int>>? images})
+    : images = images ?? {};
 
   final List<GameExecutable> games;
+
+  /// Image bytes by game path; a game missing here has no artwork.
+  final Map<String, List<int>> images;
   final scanned = <List<String>>[];
 
   static const _tree = {
@@ -55,6 +60,14 @@ class _FakeLibrary implements GameLibraryPort {
       ApplicationLaunchSpec(executable: game.path);
 
   @override
+  Future<GameArtwork?> artwork(GameExecutable game) async {
+    final bytes = images[game.path];
+    if (bytes == null) return null;
+    if (bytes.isEmpty) throw const GameLibraryException('Permission denied');
+    return GameArtwork(Uint8List.fromList(bytes));
+  }
+
+  @override
   String get windowsGamesLabel => 'wine';
 }
 
@@ -80,15 +93,44 @@ const _celeste = GameExecutable(
   title: 'Celeste',
 );
 
+const _hades = GameExecutable(
+  path: '/home/kiosk/Games/Hades/Hades',
+  title: 'Hades',
+);
+
+List<int> _image(int tag) => [
+  0x89,
+  0x50,
+  0x4e,
+  0x47,
+  0x0d,
+  0x0a,
+  0x1a,
+  0x0a,
+  tag,
+];
+
+/// Artwork of the tile [id] in the flat game row.
+Uri? _artworkOf(ProviderContainer container, String id) => container
+    .read(sectionsProvider)
+    .last
+    .entries
+    .firstWhere((entry) => entry.id == id)
+    .artwork;
+
 Future<ProviderContainer> _container(
   Settings settings, {
   _FakeLibrary? library,
+  String? artworkCache,
   List<Override> overrides = const [],
 }) async {
   final dir = Directory.systemTemp.createTempSync('game_folders_test');
   addTearDown(() => dir.deleteSync(recursive: true));
   final container = ProviderContainer(
     overrides: [
+      gameArtworkCacheRootProvider.overrideWithValue(
+        artworkCache ?? '${dir.path}/artwork',
+      ),
       configLoaderProvider.overrideWithValue(
         ConfigLoader(explicitPath: '${dir.path}/config.toml'),
       ),
@@ -182,6 +224,55 @@ void main() {
 
       expect(await container.read(gameExecutablesProvider.future), isEmpty);
       expect(library.scanned, isEmpty);
+    });
+
+    test('artwork is cached by content and follows the games', () async {
+      final cache = Directory.systemTemp.createTempSync('game_artwork_test');
+      addTearDown(() => cache.deleteSync(recursive: true));
+      File('${cache.path}/stale.img').writeAsBytesSync(_image(9));
+      final library = _FakeLibrary(
+        games: [_celeste, _hades],
+        images: {_celeste.path: _image(1)},
+      );
+      final container = await _container(
+        const Settings(gameFolders: ['/home/kiosk/Games']),
+        library: library,
+        artworkCache: cache.path,
+      );
+      // The tiles do not wait for their artwork.
+      await container.read(gameExecutablesProvider.future);
+      expect(_artworkOf(container, 'games:${_celeste.path}'), isNull);
+
+      await container.read(gameArtworkProvider.future);
+      final celeste = _artworkOf(container, 'games:${_celeste.path}')!;
+      expect(File.fromUri(celeste).readAsBytesSync(), _image(1));
+      expect(_artworkOf(container, 'games:${_hades.path}'), isNull);
+      // Files of games no longer found leave the cache.
+      expect(cache.listSync().map((file) => file.path), [celeste.toFilePath()]);
+
+      // A cover replaced on disk gets a new file, the old one goes.
+      library.images[_celeste.path] = _image(2);
+      container.invalidate(gameExecutablesProvider);
+      await container.read(gameArtworkProvider.future);
+      final replaced = _artworkOf(container, 'games:${_celeste.path}')!;
+      expect(replaced, isNot(celeste));
+      expect(File.fromUri(replaced).readAsBytesSync(), _image(2));
+      expect(cache.listSync().map((file) => file.path), [
+        replaced.toFilePath(),
+      ]);
+    });
+
+    test('unreadable or invalid artwork leaves the placeholder', () async {
+      final container = await _container(
+        const Settings(gameFolders: ['/home/kiosk/Games']),
+        library: _FakeLibrary(
+          games: [_celeste, _hades],
+          images: {_celeste.path: const [], _hades.path: 'GIF89a'.codeUnits},
+        ),
+      );
+
+      expect(await container.read(gameArtworkProvider.future), isEmpty);
+      expect(_artworkOf(container, 'games:${_celeste.path}'), isNull);
     });
 
     test('Settings reports the number of games found', () async {
