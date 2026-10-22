@@ -21,8 +21,7 @@ import 'package:switch_launcher/src/features/audio/application/sound_player.dart
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -113,116 +112,9 @@ class _ShellHost extends ConsumerWidget {
             left: 0,
             right: 0,
             bottom: 0,
-            child: RepaintBoundary(child: _GlobalToastLayer()),
+            child: RepaintBoundary(child: ToastLayer()),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Couche d'affichage réactive des Toasts avec animation fluide (Switch-like)
-class _GlobalToastLayer extends ConsumerWidget {
-  const _GlobalToastLayer();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final message = ref.watch(toastProvider);
-    final theme = ref.watch(themeProvider);
-    // Same unit as the overlays: screen height, then the interface size.
-    final unit =
-        theme.overlay.scaleFor(MediaQuery.sizeOf(context).height) *
-        ref.watch(settingsProvider.select((s) => s.uiScale));
-
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
-      reverseDuration: const Duration(milliseconds: 150),
-      transitionBuilder: (child, animation) {
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position:
-                Tween<Offset>(
-                  begin: const Offset(0, 0.25),
-                  end: Offset.zero,
-                ).animate(
-                  CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                  ),
-                ),
-            child: child,
-          ),
-        );
-      },
-      child: message == null
-          ? const SizedBox.shrink()
-          : _ToastPill(
-              key: ValueKey(message),
-              message: message,
-              theme: theme,
-              unit: unit,
-            ),
-    );
-  }
-}
-
-class _ToastPill extends StatelessWidget {
-  const _ToastPill({
-    super.key,
-    required this.message,
-    required this.theme,
-    required this.unit,
-  });
-
-  final String message;
-  final LauncherTheme theme;
-  final double unit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: 28 * unit),
-      child: Center(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0xF23A3A3A), // Noir Switch opaque à 92%
-            borderRadius: BorderRadius.circular(14 * unit),
-            border: Border.all(
-              color: theme.accent.withValues(alpha: 0.5),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.4),
-                blurRadius: 16 * unit,
-                offset: Offset(0, 4 * unit),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 26 * unit,
-              vertical: 14 * unit,
-            ),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme
-                  .scaledTextStyle(
-                    theme.material.textTheme.bodyLarge,
-                    unit,
-                    theme.onSurface,
-                    weight: FontWeight.w700,
-                  )
-                  .copyWith(
-                    fontFamily: LauncherTheme.fontFamily,
-                    decoration: TextDecoration
-                        .none, // Empêche les soulignés jaunes sans Scaffold
-                  ),
-            ),
-          ),
-        ),
       ),
     );
   }

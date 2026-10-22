@@ -49,6 +49,8 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
@@ -795,6 +797,41 @@ void main() {
     ),
   );
   testWidgets(
+    'toast error 1920x1080',
+    (t) => capture(
+      t,
+      'toast_error_1920x1080',
+      1920,
+      1080,
+      _toastPreview(
+        settings: config.settings,
+        theme: theme,
+        toast: const Toast(
+          'Could not save setting',
+          severity: ToastSeverity.error,
+        ),
+        home: home(),
+      ),
+      settle: const Duration(milliseconds: 250),
+    ),
+  );
+  testWidgets(
+    'toast info 1920x1080',
+    (t) => capture(
+      t,
+      'toast_info_1920x1080',
+      1920,
+      1080,
+      _toastPreview(
+        settings: config.settings,
+        theme: theme,
+        toast: const Toast('Added to favourites'),
+        home: home(),
+      ),
+      settle: const Duration(milliseconds: 250),
+    ),
+  );
+  testWidgets(
     'home dock focused 1920x1080',
     (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()),
   );
@@ -1269,6 +1306,33 @@ Widget _homePreview({
   ],
   child: const HomeContainer(),
 );
+
+/// A toast frozen over the home, as the shell draws it.
+Widget _toastPreview({
+  required Settings settings,
+  required LauncherTheme theme,
+  required Toast toast,
+  required Widget home,
+}) => ProviderScope(
+  overrides: [
+    settingsProvider.overrideWithValue(settings),
+    themeProvider.overrideWithValue(theme),
+    toastProvider.overrideWith(() => _FixedToast(toast)),
+  ],
+  child: Stack(
+    children: [
+      home,
+      const Positioned(left: 0, right: 0, bottom: 0, child: ToastLayer()),
+    ],
+  ),
+);
+
+class _FixedToast extends ToastNotifier {
+  _FixedToast(this.toast);
+  final Toast toast;
+  @override
+  Toast? build() => toast;
+}
 
 class _FixedNetwork implements NetworkPort {
   const _FixedNetwork(this.value);

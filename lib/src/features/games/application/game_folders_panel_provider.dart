@@ -104,7 +104,7 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
       final strings = ref.read(stringsProvider);
       ref
           .read(toastProvider.notifier)
-          .show(strings.labelled('Could not open the folder', error));
+          .error(strings.labelled('Could not open the folder', error));
     }
   }
 

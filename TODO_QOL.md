@@ -92,5 +92,11 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
   l'appli, « En pause depuis 12 min ».
 - [x] **Toasts** : taille fixe en pixels (minuscule en 4K) ; suivent
   désormais la hauteur de l'écran et la taille de l'interface.
-- [ ] **Toasts** : pas d'icône, pas de distinction erreur / info.
+- [x] **Toasts** : `Toast` porte une `ToastSeverity` ; le liseré et le glyphe
+  suivent la sévérité (accent + ⓘ pour une confirmation, rouge de danger +
+  cercle barré pour un refus ou un échec). Tous les chemins d'erreur des
+  Paramètres (`_fail`), du lancement, de la fermeture et du cycle de vie
+  passent par `error`, les confirmations restent en `info`. La couche est
+  sortie de `main.dart` dans `ToastLayer` / `ToastPill`
+  (`shared/notifications/toast_layer.dart`), donc capturable en golden.
 - [ ] **Éteindre** : exécuté sans confirmation ni compte à rebours.

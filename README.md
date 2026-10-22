@@ -41,6 +41,13 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   menus, toasts) se dimensionne d'après la hauteur de la sortie, quelle que
   soit sa densité, puis selon *Paramètres › Apparence › Taille de
   l'interface* (75 à 150 %, 100 % par défaut).
+- **Notifications** : un message s'affiche en bas de l'écran, une seule fois à
+  la fois, et disparaît seul au bout de 4 s. La forme dit ce qu'il est : pastille
+  à liseré et glyphe d'information dans la couleur d'accentuation pour une
+  confirmation (« Ajouté aux favoris »), liseré et glyphe d'erreur dans le rouge
+  de danger pour un refus ou un échec (« Réglage non enregistré : … »). Aucune
+  action n'échoue en silence : un échec de lancement, de sauvegarde ou de scan
+  s'annonce là.
 - **Barre d'état** : l'icône réseau suit l'état réel, relu dès que le noyau
   signale un changement (câble, interface, route par défaut) :
   câble (`<··>`) en filaire, Wi-Fi en trois crans selon la qualité du lien,
@@ -604,7 +611,9 @@ sur sondage si les événements échouent ; netlink réel dans
 immédiat de l'isolate par eventfd, analyse des uevents ; icônes selon l'état,
 horloge 12 h et date à gauche (indépendante de l'horloge), éléments masqués,
 round-trip TOML, cycle de la ligne
-*Horloge*), **profil** (parsing de la clé `avatar` — absent, `#RRGGBB`,
+*Horloge*), **toasts** (sévérité conservée, un message en remplace un autre et
+repousse son échéance, retrait automatique au bout de 4 s, glyphe et couleur
+selon la sévérité), **profil** (parsing de la clé `avatar` — absent, `#RRGGBB`,
 chemin —, round-trip TOML, image effacée qui quitte la configuration, cycle
 automatique → couleurs prédéfinies → automatique, libellés traduits ; batterie
 rattachée par nœud `event*` et, à défaut, par nom, manette filaire sans
@@ -614,7 +623,8 @@ image choisie enregistrée) et **emplacement des modales** (une seule ouverte à
 la fois). Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, la
 tuile *Tous les logiciels* et sa grille triée par titre, l'accueil figé pendant
-un démarrage, le dossier ouvert en grille, la barre d'état complète (trois
+un démarrage, un toast de confirmation puis un d'échec, le dossier ouvert en
+grille, la barre d'état complète (trois
 manettes, date, filaire, batterie la plus basse rappelée dans le pied de page),
 la page
 *Manettes* avec une pastille de batterie par manette, les catégories

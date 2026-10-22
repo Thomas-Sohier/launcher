@@ -73,7 +73,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       input.onKey.listen(
         _onNav,
         onError: (Object e) =>
-            _feedback.toast(_feedback.strings.labelled('Input error', e)),
+            _feedback.error(_feedback.strings.labelled('Input error', e)),
       ),
       // Guide is a diagnostic input while the Controllers route is visible;
       // it must not trigger the global lifecycle action behind that page.
@@ -102,7 +102,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       final history = ref.read(launchHistoryProvider.notifier);
       subs
         ..add(ctrl.onSignal.listen(_onControllerSignal))
-        ..add(ctrl.onError.listen(_feedback.toast))
+        ..add(ctrl.onError.listen(_feedback.error))
         // Orders the home rows by last launch.
         ..add(ctrl.onState.listen((_) => history.observe(ctrl.snapshot)));
     }
@@ -127,7 +127,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     // Avertissement Sway après initialisation
     final warning = ref.read(swayWarningProvider);
     if (warning != null) {
-      scheduleMicrotask(() => _feedback.toast(warning));
+      scheduleMicrotask(() => _feedback.error(warning));
     }
 
     return ShellMode.home;

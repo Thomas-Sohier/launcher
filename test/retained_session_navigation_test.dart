@@ -157,7 +157,10 @@ void main() {
     expect(controller.launched, isEmpty);
     expect(
       container.read(toastProvider),
-      'The running software could not be closed.',
+      const Toast(
+        'The running software could not be closed.',
+        severity: ToastSeverity.error,
+      ),
     );
   });
 

@@ -55,6 +55,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_1920x1080.png` | accueil, 1080p |
 | `home_3440x1440.png` | accueil, ultrawide |
 | `home_launching_1920x1080.png` | accueil figé pendant un démarrage : voile et carte « RetroArch / Démarrage… » |
+| `toast_info_1920x1080.png`, `toast_error_1920x1080.png` | toast de confirmation (accent) et d'échec (rouge) par-dessus l'accueil |
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
 | `home_favorites_1920x1080.png` | accueil, rangée des favoris (Y) |
 | `home_all_software_1920x1080.png` | rangée coupée à la limite par défaut (12), tuile « Tous les logiciels » sélectionnée |

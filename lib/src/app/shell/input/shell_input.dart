@@ -46,10 +46,16 @@ class ShellInput {
   void cursor(bool moved) =>
       sfx(moved ? SoundEffect.move : SoundEffect.boundary);
 
-  void toast(String message) => ref.read(toastProvider.notifier).show(message);
+  /// A confirmation or progress note; [ToastSeverity.error] for a refusal or
+  /// a failed side effect, which the pill draws in the danger colour.
+  void toast(String message, {ToastSeverity severity = ToastSeverity.info}) =>
+      ref.read(toastProvider.notifier).show(message, severity: severity);
+
+  void error(String message) => toast(message, severity: ToastSeverity.error);
 
   /// Shows an English message, translated when the UI is in French.
-  void say(String english) => toast(strings.text(english));
+  void say(String english, {ToastSeverity severity = ToastSeverity.info}) =>
+      toast(strings.text(english), severity: severity);
 
   void run(Future<void>? operation) {
     if (operation != null) unawaited(operation);

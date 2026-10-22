@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/power/models/power_menu_state.dart'
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// The dock's Power menu (§5.1), also opened from the Guide.
 class PowerMenuInput extends ShellInput {
@@ -130,7 +131,10 @@ class SessionSwitchInput extends ShellInput {
     sfx(SoundEffect.select);
     await ctrl.closeActive();
     if (ctrl.hasActive) {
-      say('The running software could not be closed.');
+      say(
+        'The running software could not be closed.',
+        severity: ToastSeverity.error,
+      );
       return;
     }
     sfx(SoundEffect.launch);

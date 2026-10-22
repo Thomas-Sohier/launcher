@@ -34,6 +34,9 @@ class SettingsActions {
   AppStrings get _strings => ref.read(stringsProvider);
   void _toast(String text) => ref.read(toastProvider.notifier).show(text);
 
+  /// A failure: the pill wears the danger colour instead of the accent.
+  void _fail(String text) => ref.read(toastProvider.notifier).error(text);
+
   /// Shows an English message, translated when the UI is in French.
   void _say(String english) => _toast(_strings.text(english));
 
@@ -232,7 +235,7 @@ class SettingsActions {
       await ref.read(configProvider.notifier).saveGuideBinding(learned);
       _toast(_strings.labelled('Guide set to', learned.describe()));
     } catch (error) {
-      _toast(_strings.labelled('Guide learned but could not be saved', error));
+      _fail(_strings.labelled('Guide learned but could not be saved', error));
     } finally {
       if (clearSettingsLearning) {
         ref.read(settingsNavProvider.notifier).setLearning(false);
@@ -284,7 +287,7 @@ class SettingsActions {
           .read(configProvider.notifier)
           .saveSettings(settings.copyWith(allSoftwareSort: sort));
     } catch (error) {
-      _toast(_strings.labelled('Could not save setting', error));
+      _fail(_strings.labelled('Could not save setting', error));
     }
   }
 
@@ -304,7 +307,7 @@ class SettingsActions {
   Future<void> addGameFolder(String folder) async {
     final settings = ref.read(settingsProvider);
     if (settings.gameFolders.contains(folder)) {
-      _toast(_strings.labelled('Folder already added', folder));
+      _fail(_strings.labelled('Folder already added', folder));
       return;
     }
     await _save(
@@ -348,7 +351,7 @@ class SettingsActions {
       final games = await ref.refresh(gameExecutablesProvider.future);
       _toast(_strings.gameCount(games.length));
     } catch (error) {
-      _toast(_strings.labelled('Could not scan the game folders', error));
+      _fail(_strings.labelled('Could not scan the game folders', error));
     }
   }
 
@@ -357,7 +360,7 @@ class SettingsActions {
       await ref.read(configProvider.notifier).saveSettings(settings);
       _toast(confirmation);
     } catch (error) {
-      _toast(_strings.labelled('Could not save setting', error));
+      _fail(_strings.labelled('Could not save setting', error));
     }
   }
 
@@ -399,7 +402,7 @@ class SettingsActions {
             : _strings.labelled('Sunshine host found', host.name),
       );
     } catch (error) {
-      _toast(_strings.labelled('Moonlight discovery failed', error));
+      _fail(_strings.labelled('Moonlight discovery failed', error));
     }
   }
 
@@ -417,7 +420,7 @@ class SettingsActions {
       await ref.read(moonlightSettingsProvider.notifier).pairSelectedHost(pin);
       _say('Moonlight paired successfully');
     } catch (error) {
-      _toast(_strings.labelled('Moonlight pairing failed', error));
+      _fail(_strings.labelled('Moonlight pairing failed', error));
     } finally {
       navigation.setPairingPin(null);
     }
@@ -434,7 +437,7 @@ class SettingsActions {
             : _strings.labelled('Moonlight host', name),
       );
     } catch (error) {
-      _toast(_strings.labelled('Could not save Moonlight host', error));
+      _fail(_strings.labelled('Could not save Moonlight host', error));
     }
   }
 
@@ -445,7 +448,7 @@ class SettingsActions {
           .nextProfile();
       if (label != null) _toast(_strings.labelled('Stream quality', label));
     } catch (error) {
-      _toast(_strings.labelled('Could not save Moonlight profile', error));
+      _fail(_strings.labelled('Could not save Moonlight profile', error));
     }
   }
 
@@ -467,7 +470,7 @@ class SettingsActions {
         _toast(_strings.labelled('Moonlight application', title));
       }
     } catch (error) {
-      _toast(_strings.labelled('Could not load applications', error));
+      _fail(_strings.labelled('Could not load applications', error));
     }
   }
 
@@ -478,7 +481,7 @@ class SettingsActions {
           .cycleStreamOption(option);
       _say('Moonlight option updated');
     } catch (error) {
-      _toast(_strings.labelled('Could not save Moonlight option', error));
+      _fail(_strings.labelled('Could not save Moonlight option', error));
     }
   }
 }

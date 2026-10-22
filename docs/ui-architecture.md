@@ -58,7 +58,7 @@ lib/src/
     modal/                        modalProvider : l'emplacement unique des modales
     scope/                        LauncherScope : thème, traductions, dossier d'assets, taille de l'interface
     theme/                        LauncherTheme
-    notifications/                toast_provider.dart
+    notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart
     widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
   providers/                      injection : services et sélection des backends
                                   (input, power, moonlight, audio, game library,
@@ -109,6 +109,13 @@ les images du dossier avant ses sous-dossiers, sans ligne « Utiliser ce
 dossier », et **A** sur une image rend son chemin à `SettingsActions`
 (`avatar`). Le panneau ne fait que naviguer et rendre la ligne choisie ; c'est
 l'appelant qui persiste.
+
+Le toast est le seul état global d'affichage qui survit à un changement de
+page : `ToastLayer` (`shared/notifications/toast_layer.dart`) est monté dans la
+pile de `_ShellHost` (`main.dart`), pas dans une route, et regarde
+`toastProvider` (`Toast` = message + `ToastSeverity`). Un message en remplace un
+autre (un seul à la fois) et se retire tout seul ; la sévérité ne change que la
+couleur du liseré et le glyphe, jamais le texte.
 
 ## Rendu des tuiles et dossiers
 

@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/power/models/power_menu_state.dart'
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 class HomeInput extends ShellInput {
   HomeInput(super.ref, this._routes);
@@ -83,7 +84,10 @@ class HomeInput extends ShellInput {
     final ctrl = lifecycle;
     if (ctrl == null) {
       sfx(SoundEffect.boundary);
-      say('Cannot launch: Sway IPC unavailable.');
+      say(
+        'Cannot launch: Sway IPC unavailable.',
+        severity: ToastSeverity.error,
+      );
       return;
     }
     // Only one application runs at a time: the retained one resumes, any
