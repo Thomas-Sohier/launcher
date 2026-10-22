@@ -132,7 +132,7 @@ class _FolderHeading extends StatelessWidget {
             style: TextStyle(
               color: theme.onSurface,
               fontSize: metrics.statusFontSize,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),

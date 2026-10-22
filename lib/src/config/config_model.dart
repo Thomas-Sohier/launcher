@@ -320,13 +320,18 @@ class Settings {
   /// 24-hour or 12-hour clock in the status bar.
   final ClockFormat clockFormat;
 
-  /// Short date ("jeu. 22 oct.") before the clock.
+  /// Short date ("jeu. 22 oct.") next to the profile picture, on the left.
   final bool showDate;
 
   /// Battery of the wireless controllers, left of the clock.
   final bool showControllerBattery;
   final double overscanSafeAreaFraction;
+
+  /// Size of the whole interface on top of the screen-height scaling, from
+  /// [minUiScale] to [maxUiScale] (1 = 100 %). Set in Settings › Appearance.
   final double uiScale;
+  static const minUiScale = .75;
+  static const maxUiScale = 1.5;
   final Set<String> _folderSources;
   Set<String> get folderSources => Set.unmodifiable(_folderSources);
 
@@ -412,7 +417,9 @@ class Settings {
       showControllerBattery: (m['show_controller_battery'] as bool?) ?? true,
       overscanSafeAreaFraction:
           (m['overscan_safe_area_fraction'] as num?)?.toDouble() ?? 0.05,
-      uiScale: (m['ui_scale'] as num?)?.toDouble() ?? 1.0,
+      uiScale: ((m['ui_scale'] as num?)?.toDouble() ?? 1.0)
+          .clamp(minUiScale, maxUiScale)
+          .toDouble(),
       folderSources: Set<String>.unmodifiable(
         (m['folder_sources'] as List? ?? const []).map((value) => '$value'),
       ),

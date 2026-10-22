@@ -112,7 +112,7 @@ class _ShellHost extends ConsumerWidget {
           const Positioned(
             left: 0,
             right: 0,
-            bottom: 28,
+            bottom: 0,
             child: RepaintBoundary(child: _GlobalToastLayer()),
           ),
         ],
@@ -129,6 +129,10 @@ class _GlobalToastLayer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final message = ref.watch(toastProvider);
     final theme = ref.watch(themeProvider);
+    // Same unit as the overlays: screen height, then the interface size.
+    final unit =
+        theme.overlay.scaleFor(MediaQuery.sizeOf(context).height) *
+        ref.watch(settingsProvider.select((s) => s.uiScale));
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
@@ -153,47 +157,69 @@ class _GlobalToastLayer extends ConsumerWidget {
       },
       child: message == null
           ? const SizedBox.shrink()
-          : _ToastPill(key: ValueKey(message), message: message, theme: theme),
+          : _ToastPill(
+              key: ValueKey(message),
+              message: message,
+              theme: theme,
+              unit: unit,
+            ),
     );
   }
 }
 
 class _ToastPill extends StatelessWidget {
-  const _ToastPill({super.key, required this.message, required this.theme});
+  const _ToastPill({
+    super.key,
+    required this.message,
+    required this.theme,
+    required this.unit,
+  });
 
   final String message;
   final LauncherTheme theme;
+  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xF23A3A3A), // Noir Switch opaque à 92%
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: theme.accent.withValues(alpha: 0.5),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
+    return Padding(
+      padding: EdgeInsets.only(bottom: 28 * unit),
+      child: Center(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xF23A3A3A), // Noir Switch opaque à 92%
+            borderRadius: BorderRadius.circular(14 * unit),
+            border: Border.all(
+              color: theme.accent.withValues(alpha: 0.5),
+              width: 1.5,
             ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          child: Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: theme.onSurface,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              decoration: TextDecoration
-                  .none, // Empêche les soulignés jaunes sans Scaffold
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 16 * unit,
+                offset: Offset(0, 4 * unit),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 26 * unit,
+              vertical: 14 * unit,
+            ),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme
+                  .scaledTextStyle(
+                    theme.material.textTheme.bodyLarge,
+                    unit,
+                    theme.onSurface,
+                    weight: FontWeight.w700,
+                  )
+                  .copyWith(
+                    fontFamily: LauncherTheme.fontFamily,
+                    decoration: TextDecoration
+                        .none, // Empêche les soulignés jaunes sans Scaffold
+                  ),
             ),
           ),
         ),

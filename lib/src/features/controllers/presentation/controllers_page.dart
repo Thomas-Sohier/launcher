@@ -59,7 +59,9 @@ class ControllersPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scale = (constraints.maxHeight / 1080).clamp(.72, 1.35);
+        final scale =
+            (constraints.maxHeight / 1080).clamp(.72, 1.35) *
+            context.launcher.uiScale;
         return ColoredBox(
           color: const Color(0xFF2D2D2D),
           child: SafeArea(
@@ -179,7 +181,7 @@ class _Header extends StatelessWidget {
               theme.material.textTheme.displaySmall,
               scale,
               theme.onSurface,
-              weight: FontWeight.w400,
+              weight: FontWeight.w600,
             ),
           ),
         ],
@@ -212,7 +214,7 @@ class _Intro extends StatelessWidget {
                   theme.material.textTheme.headlineSmall,
                   scale,
                   theme.onSurface,
-                  weight: FontWeight.w600,
+                  weight: FontWeight.w700,
                 ),
               ),
               SizedBox(height: 5 * scale),
@@ -292,7 +294,7 @@ class _DeviceCard extends StatelessWidget {
                           theme.material.textTheme.titleLarge,
                           scale,
                           theme.onSurface,
-                          weight: FontWeight.w600,
+                          weight: FontWeight.w700,
                         ),
                       ),
                       SizedBox(height: 5 * scale),
@@ -387,7 +389,7 @@ class _Status extends StatelessWidget {
                 theme.material.textTheme.bodyMedium,
                 scale,
                 connected ? const Color(0xFF8FF0C3) : color,
-                weight: FontWeight.w600,
+                weight: FontWeight.w700,
               ),
             ),
           ],
@@ -458,7 +460,7 @@ class _TestPanel extends StatelessWidget {
                     theme.material.textTheme.titleLarge,
                     scale,
                     theme.onSurface,
-                    weight: FontWeight.w600,
+                    weight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -613,7 +615,7 @@ class _ButtonIndicator extends StatelessWidget {
           theme.material.textTheme.bodyMedium,
           scale,
           pressed ? const Color(0xFF1E1E1E) : theme.onSurface,
-          weight: FontWeight.w700,
+          weight: FontWeight.w800,
         ),
       ),
     );
@@ -727,7 +729,7 @@ class _EmptyState extends StatelessWidget {
               theme.material.textTheme.titleLarge,
               scale,
               theme.onSurface,
-              weight: FontWeight.w600,
+              weight: FontWeight.w700,
             ),
           ),
           SizedBox(height: 8 * scale),

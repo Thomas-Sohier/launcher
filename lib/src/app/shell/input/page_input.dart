@@ -88,8 +88,8 @@ class SettingsInput extends ShellInput {
     }
   }
 
-  /// A numeric row holds the focus: ←/→ move the value by one, L/R by ten, A
-  /// saves it and B puts the saved value back.
+  /// A numeric row holds the focus: ←/→ move the value by a step, L/R by a
+  /// large one, A saves it and B puts the saved value back.
   void _edit(NavKey key, SettingsNavState nav, int value) {
     final notifier = ref.read(settingsNavProvider.notifier);
     switch (key) {
@@ -99,10 +99,10 @@ class SettingsInput extends ShellInput {
         cursor(notifier.adjust(1));
       case NavKey.l:
       case NavKey.minus:
-        cursor(notifier.adjust(-10));
+        cursor(notifier.adjust(-1, large: true));
       case NavKey.r:
       case NavKey.plus:
-        cursor(notifier.adjust(10));
+        cursor(notifier.adjust(1, large: true));
       case NavKey.a:
         sfx(SoundEffect.select);
         notifier.stopEditing();

@@ -155,6 +155,17 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   depuis `/proc/net/wireless`) et câble débranché. Batterie des manettes jamais
   vue sur une vraie manette : xpadneo expose-t-il bien `scope = Device`,
   `capacity` ou `capacity_level`, et un `model_name` lisible ?
+- [ ] **Lisibilité sur la TV** : police Nunito, graisses et échelle
+  typographique validées seulement en captures headless. Sur la cible, à
+  distance de canapé : 100 % suffit-il, et `output * scale 1` (désormais dans
+  `deploy/sway/config`) ne gêne-t-il aucune appli lancée ?
+- [ ] **Barre d'état sur événements** : netlink vérifié seulement sur le
+  poste de dev (création/suppression d'un pont Docker vue en direct). Sur la
+  cible : câble débranché/rebranché et association Wi-Fi vus sans délai ?
+  xpadneo émet-il un uevent `change` (`udevadm monitor --kernel
+  --subsystem-match=power_supply`) à chaque variation de pourcentage, ou
+  seulement le sondage de 30 s rattrape-t-il ? Si oui à chaque variation, le
+  sondage des batteries peut être allongé ou retiré.
 - [ ] **Barre d'état hors Linux** : pas de `NetworkPort` ni de
   `ControllerBatteryPort` pour Windows/macOS, l'icône réseau et les batteries
   y sont absentes (replis `UnsupportedNetwork`/`UnsupportedControllerBattery`).

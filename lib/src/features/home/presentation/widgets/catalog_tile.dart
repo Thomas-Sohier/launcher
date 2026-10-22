@@ -43,7 +43,7 @@ class SelectedTitle extends StatelessWidget {
                 style: TextStyle(
                   color: theme.muted,
                   fontSize: metrics.subtitleFontSize,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
           ],
@@ -54,7 +54,7 @@ class SelectedTitle extends StatelessWidget {
         style: TextStyle(
           color: theme.accent,
           fontSize: metrics.titleFontSize,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w700,
           height: 1.1,
         ),
       ),
@@ -220,7 +220,7 @@ class CatalogTile extends StatelessWidget {
               style: TextStyle(
                 color: theme.onSurface,
                 fontSize: height * .12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 height: 1,
               ),
             ),
@@ -308,7 +308,7 @@ class CatalogTile extends StatelessWidget {
               style: TextStyle(
                 color: Colors.white.withValues(alpha: .85),
                 fontSize: height * .075,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -341,7 +341,7 @@ class TileBadge extends StatelessWidget {
           style: TextStyle(
             color: Colors.white,
             fontSize: fontSize,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             letterSpacing: fontSize * .04,
             height: 1,
           ),
@@ -393,7 +393,7 @@ class SessionIndicator extends StatelessWidget {
               style: TextStyle(
                 color: Colors.white,
                 fontSize: fontSize,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 height: 1,
               ),
             ),

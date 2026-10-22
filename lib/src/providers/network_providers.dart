@@ -4,7 +4,6 @@
 // bar depends on [NetworkStatus] alone. Adding a target: `<os>_network.dart`
 // implementing `NetworkPort`, one branch below, its test on a fake tree.
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,29 +22,21 @@ NetworkPort Function() createNetworkPort = platformNetwork;
 
 final networkPortProvider = Provider<NetworkPort>((_) => createNetworkPort());
 
-/// How often the status bar asks again; a cable unplugged shows within it.
-const networkPollInterval = Duration(seconds: 5);
-
 final networkStatusProvider =
     NotifierProvider<NetworkStatusNotifier, NetworkStatus>(
       NetworkStatusNotifier.new,
     );
 
-/// Polls [NetworkPort] while the status bar listens; the timer stops with it.
+/// Follows [NetworkPort] while the status bar listens; how changes are
+/// detected is the backend's business.
 class NetworkStatusNotifier extends Notifier<NetworkStatus> {
   @override
   NetworkStatus build() {
-    final port = ref.watch(networkPortProvider);
-    // The fallback always answers the same: nothing to poll.
-    if (port is UnsupportedNetwork) return const NetworkUnknown();
-    final timer = Timer.periodic(networkPollInterval, (_) => _refresh(port));
-    ref.onDispose(timer.cancel);
-    _refresh(port);
+    final subscription = ref
+        .watch(networkPortProvider)
+        .watch()
+        .listen((next) => state = next);
+    ref.onDispose(subscription.cancel);
     return const NetworkUnknown();
-  }
-
-  Future<void> _refresh(NetworkPort port) async {
-    final next = await port.status();
-    if (ref.mounted) state = next;
   }
 }

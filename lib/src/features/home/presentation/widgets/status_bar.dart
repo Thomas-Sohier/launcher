@@ -1,7 +1,7 @@
 // Layer 5 — top status bar (§5.1).
 //
-// Left: round user avatar (+ optional heading). Right: controller batteries,
-// date and clock, network — in the console order. The machine's own battery
+// Left: round user avatar, short date, optional heading. Right: controller
+// batteries, clock, network — in the console order. The machine's own battery
 // is intentionally absent (home server on HDMI, §5.1). Each item is
 // toggleable in Settings › Appearance › Status bar.
 
@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -51,9 +50,19 @@ class StatusBar extends StatelessWidget {
         height: m.statusBarHeight,
         child: Row(
           children: [
-            // --- Section Gauche: Avatar ---
+            // --- Section Gauche: Avatar & date ---
             _UserAvatar(userName: s.userName, size: m.avatarSize),
             SizedBox(width: m.safeInset * .5),
+            if (s.showDate) ...[
+              _MinuteTicker(
+                now: now,
+                builder: (time) => Text(
+                  context.launcher.strings.shortDate(time),
+                  style: _statusText(m, t.onSurface),
+                ),
+              ),
+              SizedBox(width: m.safeInset * .5),
+            ],
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -72,13 +81,12 @@ class StatusBar extends StatelessWidget {
               gap,
             ],
             if (s.showClock) ...[
-              _SelfUpdatingClock(
-                fontSize: m.statusFontSize,
-                color: t.onSurface,
-                dateColor: t.muted,
-                format: s.clockFormat,
-                showDate: s.showDate,
+              _MinuteTicker(
                 now: now,
+                builder: (time) => Text(
+                  formatClock(time, s.clockFormat),
+                  style: _statusText(m, t.onSurface),
+                ),
               ),
               gap,
             ],
@@ -89,6 +97,23 @@ class StatusBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Clock and date: tabular figures, so the text does not shift every minute.
+TextStyle _statusText(ResponsiveMetrics m, Color color) => TextStyle(
+  color: color,
+  fontSize: m.statusFontSize,
+  fontWeight: FontWeight.w700,
+  fontFeatures: const [FontFeature.tabularFigures()],
+);
+
+String formatClock(DateTime n, ClockFormat format) {
+  final mm = n.minute.toString().padLeft(2, '0');
+  return switch (format) {
+    ClockFormat.h24 => '${n.hour.toString().padLeft(2, '0')}:$mm',
+    ClockFormat.h12 =>
+      '${n.hour % 12 == 0 ? 12 : n.hour % 12}:$mm ${n.hour < 12 ? 'AM' : 'PM'}',
+  };
 }
 
 // -----------------------------------------------------------------------------
@@ -142,7 +167,7 @@ class _UserAvatar extends StatelessWidget {
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: size * .5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       height: 1,
                     ),
                   ),
@@ -317,91 +342,45 @@ class _BatteryPainter extends CustomPainter {
       old.fill != fill || old.outline != outline || old.color != color;
 }
 
-/// Horloge auto-synchronisée à la seconde exacte de changement de minute.
-/// Seul ce widget reconstruit son Text, le reste de la StatusBar reste statique.
-class _SelfUpdatingClock extends StatefulWidget {
-  const _SelfUpdatingClock({
-    required this.fontSize,
-    required this.color,
-    required this.dateColor,
-    required this.format,
-    required this.showDate,
-    required this.now,
-  });
+/// Rebuilds [builder] at each new minute, on the minute. Only this widget
+/// rebuilds; the rest of the status bar stays static.
+class _MinuteTicker extends StatefulWidget {
+  const _MinuteTicker({required this.now, required this.builder});
 
-  final double fontSize;
-  final Color color;
-  final Color dateColor;
-  final ClockFormat format;
-  final bool showDate;
   final DateTime Function() now;
+  final Widget Function(DateTime time) builder;
 
   @override
-  State<_SelfUpdatingClock> createState() => _SelfUpdatingClockState();
+  State<_MinuteTicker> createState() => _MinuteTickerState();
 }
 
-class _SelfUpdatingClockState extends State<_SelfUpdatingClock> {
-  Timer? _precisionTimer;
+class _MinuteTickerState extends State<_MinuteTicker> {
+  Timer? _timer;
   late DateTime _time;
 
   @override
   void initState() {
     super.initState();
     _time = widget.now();
-    _scheduleNextMinuteTick();
+    _scheduleNextMinute();
   }
 
-  static String formatTime(DateTime n, ClockFormat format) {
-    final mm = n.minute.toString().padLeft(2, '0');
-    return switch (format) {
-      ClockFormat.h24 => '${n.hour.toString().padLeft(2, '0')}:$mm',
-      ClockFormat.h12 =>
-        '${n.hour % 12 == 0 ? 12 : n.hour % 12}:$mm ${n.hour < 12 ? 'AM' : 'PM'}',
-    };
-  }
-
-  void _scheduleNextMinuteTick() {
+  void _scheduleNextMinute() {
     final now = widget.now();
-    // Calcule les millisecondes exactes restantes jusqu'à la prochaine minute pleine (:00)
-    final millisUntilNextMinute = ((60 - now.second) * 1000) - now.millisecond;
-
-    _precisionTimer = Timer(Duration(milliseconds: millisUntilNextMinute), () {
+    final untilNextMinute = ((60 - now.second) * 1000) - now.millisecond;
+    _timer = Timer(Duration(milliseconds: untilNextMinute), () {
       if (!mounted) return;
-      setState(() {
-        _time = widget.now();
-      });
-      // Une fois calé sur le début de minute, on enchaîne
-      _scheduleNextMinuteTick();
+      setState(() => _time = widget.now());
+      _scheduleNextMinute();
     });
   }
 
   @override
   void dispose() {
-    _precisionTimer?.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(
-      color: widget.color,
-      fontSize: widget.fontSize,
-      fontWeight: FontWeight.w400,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    final time = Text(formatTime(_time, widget.format), style: style);
-    if (!widget.showDate) return time;
-    final AppStrings strings = context.launcher.strings;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          strings.shortDate(_time),
-          style: style.copyWith(color: widget.dateColor),
-        ),
-        SizedBox(width: widget.fontSize * .5),
-        time,
-      ],
-    );
-  }
+  Widget build(BuildContext context) => widget.builder(_time);
 }

@@ -16,6 +16,12 @@ seat * hide_cursor when-typing enable
 
 # --- HDMI output ---
 output * bg #000000 solid_color
+# Native pixels, never a compositor scale. The launcher sizes itself from the
+# output height (plus Settings > Appearance > Interface size), whatever the
+# density, so a scale here only costs sharpness: a fractional one makes GTK
+# render at the next integer and Sway downsample (soft text), and any scale
+# upsamples XWayland clients such as RetroArch or Moonlight.
+output * scale 1
 # Sway handles HDMI hotplug/modeset on its own (§8). Optional forced mode:
 # output HDMI-A-1 mode 1920x1080@60Hz
 

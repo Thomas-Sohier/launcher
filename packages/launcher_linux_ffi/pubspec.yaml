@@ -1,5 +1,5 @@
 name: launcher_linux_ffi
-description: Linux evdev, POSIX signal and ALSA playback bindings with native resource ownership.
+description: Linux evdev, POSIX signal, netlink and ALSA playback bindings with native resource ownership.
 version: 0.1.0
 publish_to: none
 resolution: workspace

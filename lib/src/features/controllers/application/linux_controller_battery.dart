@@ -6,22 +6,51 @@
 // HID device; its `input/input*` children say whether it is a gamepad
 // (`BTN_GAMEPAD` or `BTN_JOYSTICK` in `capabilities/key`), so a wireless
 // keyboard or mouse battery is left out.
+//
+// The kernel's `power_supply` uevents (a controller connected or gone, a
+// driver reporting a new charge) trigger a new reading; while a battery is
+// shown, a slow poll covers drivers that do not report every change.
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:launcher_linux_ffi/netlink.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/shared/async/state_watch.dart';
+
+/// How often a shown battery is read again; nothing is polled without one.
+const controllerBatteryPollInterval = Duration(seconds: 30);
+
+/// Polling when uevents are unavailable: a controller switched on shows
+/// within it.
+const controllerBatteryFallbackPollInterval = Duration(seconds: 15);
 
 class LinuxControllerBattery implements ControllerBatteryPort {
-  /// [root] replaces `/`, so tests read a fake tree.
-  LinuxControllerBattery({String root = ''}) : _root = root;
+  /// [root] replaces `/` and [changes] the kernel notifications, so tests
+  /// read a fake tree.
+  LinuxControllerBattery({String root = '', Stream<void> Function()? changes})
+    : _root = root,
+      _changes = changes ?? (() => KernelEvents.deviceChanges('power_supply'));
 
   final String _root;
+  final Stream<void> Function() _changes;
 
   static const _btnJoystick = 0x120;
   static const _btnGamepad = 0x130;
 
   @override
+  Stream<List<ControllerBattery>> watch() => watchState(
+    read: batteries,
+    changes: _changes(),
+    pollEvery: (batteries) =>
+        batteries.isEmpty ? null : controllerBatteryPollInterval,
+    fallback: controllerBatteryFallbackPollInterval,
+    equals: listEquals,
+    name: 'LinuxControllerBattery',
+  );
+
+  /// One reading. Never throws: an unreadable device is left out.
   Future<List<ControllerBattery>> batteries() async {
     final directory = Directory('$_root/sys/class/power_supply');
     final List<String> supplies;

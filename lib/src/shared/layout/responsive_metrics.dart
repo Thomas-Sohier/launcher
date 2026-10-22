@@ -116,6 +116,9 @@ class ResponsiveMetrics {
   static const double _refDockButton = 112;
   static const double _refDockGap = 28;
   static const double _refFooter = 104;
+  // Below the row, so the focus frame never touches the dock when a large
+  // interface size leaves the tiles no slack.
+  static const double _refRowClearance = 28;
   static const double _tileGapFraction = 0.0625;
   static const double _maxTileWidthFraction = 0.62;
 
@@ -146,7 +149,10 @@ class ResponsiveMetrics {
 
     // The tile is sized from the height so every resolution keeps the same
     // rhythm; very narrow screens shrink it to leave room for a neighbour.
-    var tileHeight = math.min(_refTile * scale, centerHeight - titleBandHeight);
+    var tileHeight = math.min(
+      _refTile * scale,
+      centerHeight - titleBandHeight - _refRowClearance * scale,
+    );
     tileHeight = math.max(tileHeight, 0.0);
     var tileWidth = tileHeight * tileAspectRatio;
     final maxTileWidth = (w - 2 * safeInset) * _maxTileWidthFraction;
@@ -192,11 +198,11 @@ class ResponsiveMetrics {
       gridRowInset: gridRowInset,
       dockButtonSize: _refDockButton * scale,
       dockGap: _refDockGap * scale,
-      titleFontSize: math.max(16, 30 * scale),
-      subtitleFontSize: math.max(13, 22 * scale),
-      statusFontSize: math.max(14, 30 * scale),
-      badgeFontSize: math.max(10, 17 * scale),
-      dockLabelFontSize: math.max(13, 24 * scale),
+      titleFontSize: math.max(18, 36 * scale),
+      subtitleFontSize: math.max(15, 26 * scale),
+      statusFontSize: math.max(16, 33 * scale),
+      badgeFontSize: math.max(12, 20 * scale),
+      dockLabelFontSize: math.max(15, 28 * scale),
     );
   }
 

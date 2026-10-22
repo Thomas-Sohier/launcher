@@ -36,7 +36,9 @@ class SettingsPage extends StatelessWidget {
     final theme = context.launcher.theme;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final unit = theme.settings.scaleForHeight(constraints.maxHeight);
+        final unit =
+            theme.settings.scaleForHeight(constraints.maxHeight) *
+            context.launcher.uiScale;
         final sidebarWidth = theme.settings.sidebarWidthFor(
           constraints.maxWidth,
         );
@@ -114,7 +116,7 @@ class _SettingsHeader extends StatelessWidget {
               theme.material.textTheme.displaySmall,
               unit,
               theme.onSurface,
-              weight: FontWeight.w400,
+              weight: FontWeight.w600,
             ),
           ),
         ],
@@ -284,7 +286,7 @@ class _SidebarItem extends StatelessWidget {
                     theme.material.textTheme.titleLarge,
                     unit,
                     highlight,
-                    weight: FontWeight.w400,
+                    weight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -434,7 +436,7 @@ class _CategoryHeading extends StatelessWidget {
               theme.material.textTheme.headlineSmall,
               unit,
               theme.onSurface,
-              weight: FontWeight.w400,
+              weight: FontWeight.w600,
             ),
           ),
         ],
@@ -465,7 +467,7 @@ class _SectionHeading extends StatelessWidget {
               theme.material.textTheme.bodyLarge,
               unit,
               theme.muted,
-              weight: FontWeight.w600,
+              weight: FontWeight.w700,
             )
             .copyWith(letterSpacing: 1.2 * unit),
       ),
@@ -537,7 +539,7 @@ class _SettingRowTile extends StatelessWidget {
                     theme.material.textTheme.titleLarge,
                     unit,
                     theme.onSurface,
-                    weight: FontWeight.w400,
+                    weight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -550,7 +552,7 @@ class _SettingRowTile extends StatelessWidget {
                     theme.material.textTheme.titleLarge,
                     unit,
                     theme.accent,
-                    weight: FontWeight.w500,
+                    weight: FontWeight.w700,
                   ),
                 )
               else
@@ -560,7 +562,7 @@ class _SettingRowTile extends StatelessWidget {
                     theme.material.textTheme.bodyLarge,
                     unit,
                     def.isSelectable ? theme.accent : theme.muted,
-                    weight: FontWeight.w400,
+                    weight: FontWeight.w600,
                   ),
                 ),
             ],
@@ -598,8 +600,12 @@ class _Stepper extends StatelessWidget {
         chevron(Icons.chevron_left_rounded, value > stepper.min),
         // Wide enough for the largest value, so the chevrons do not move.
         SizedBox(
-          width: size * '${stepper.max}'.length * .5,
-          child: Text('$value', textAlign: TextAlign.center, style: style),
+          width: size * stepper.format(stepper.max).length * .5,
+          child: Text(
+            stepper.format(value),
+            textAlign: TextAlign.center,
+            style: style,
+          ),
         ),
         chevron(Icons.chevron_right_rounded, value < stepper.max),
       ],
@@ -656,7 +662,7 @@ class _LearningOverlay extends StatelessWidget {
                   theme.material.textTheme.headlineSmall,
                   unit,
                   theme.onSurface,
-                  weight: FontWeight.w500,
+                  weight: FontWeight.w700,
                 ),
               ),
               SizedBox(height: theme.settings.learningBodyGap * unit),
@@ -732,7 +738,7 @@ class _PairingOverlay extends StatelessWidget {
                 style: TextStyle(
                   color: theme.accent,
                   fontSize: 32 * unit,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: 12,
                 ),
               ),
@@ -764,7 +770,8 @@ class _SettingsHintBar extends StatelessWidget {
     final theme = scope.theme;
     final strings = scope.strings;
     final gap = SizedBox(width: theme.settings.footerHintGap * unit);
-    if (nav.editing) {
+    if (nav.row.stepper case final stepper? when nav.editing) {
+      final large = stepper.format(stepper.largeStep);
       return ControllerHintBar(
         unit: unit,
         children: [
@@ -774,9 +781,9 @@ class _SettingsHintBar extends StatelessWidget {
             unit: unit,
           ),
           gap,
-          ControllerHint(button: 'L', label: '−10', unit: unit),
+          ControllerHint(button: 'L', label: '−$large', unit: unit),
           gap,
-          ControllerHint(button: 'R', label: '+10', unit: unit),
+          ControllerHint(button: 'R', label: '+$large', unit: unit),
           gap,
           ControllerHint(button: 'A', label: 'OK', unit: unit),
           gap,

@@ -37,7 +37,8 @@ class OverlayMenu extends ConsumerWidget {
     final theme = scope.theme;
     final strings = scope.strings;
     final tokens = theme.overlay;
-    final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
+    final scale =
+        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
     final streaming = sessionKind == OverlaySessionKind.moonlightActive;
     final divider = ColoredBox(
       color: theme.divider,
@@ -95,7 +96,7 @@ class OverlayMenu extends ConsumerWidget {
                                   theme.material.textTheme.headlineSmall,
                                   scale,
                                   theme.onSurface,
-                                  weight: FontWeight.w500,
+                                  weight: FontWeight.w700,
                                 ),
                               ),
                               SizedBox(height: tokens.titleGap * scale),
@@ -232,7 +233,7 @@ class _OverlayItem extends ConsumerWidget {
                     theme.material.textTheme.titleLarge,
                     scale,
                     theme.onSurface,
-                    weight: FontWeight.w500,
+                    weight: FontWeight.w700,
                   ),
                 ),
               ),

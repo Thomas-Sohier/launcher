@@ -255,7 +255,15 @@ Future<void> _loadFonts() async {
       .resolve('../../')
       .toFilePath();
   final materialFonts = '$root/bin/cache/artifacts/material_fonts';
-  // Every Roboto weight, so medium/bold text is not synthesised.
+  // The bundled UI font, every weight, as the kiosk renders it.
+  final nunito = FontLoader(LauncherTheme.fontFamily);
+  for (final file in Directory('assets/fonts').listSync().whereType<File>()) {
+    if (!file.path.endsWith('.ttf')) continue;
+    nunito.addFont(Future.value(file.readAsBytesSync().buffer.asByteData()));
+  }
+  await nunito.load();
+  // Roboto draws the generated artwork; every weight, so medium/bold text is
+  // not synthesised.
   final roboto = [
     for (final weight in ['Light', 'Regular', 'Medium', 'Bold', 'Black'])
       File('$materialFonts/Roboto-$weight.ttf'),
@@ -585,10 +593,11 @@ void main() {
 
   /// Pages previewed without their route container get the ambient values
   /// the container would provide.
-  Widget scoped(Widget child) => LauncherScope(
+  Widget scoped(Widget child, {double uiScale = 1}) => LauncherScope(
     theme: theme,
     strings: const AppStrings('en'),
     assetsRoot: '',
+    uiScale: uiScale,
     child: child,
   );
 
@@ -626,8 +635,10 @@ void main() {
     String? pairingPin,
     int? editValue,
     GameFoldersPanel? gameFolders,
+    double uiScale = 1,
   }) {
     return scoped(
+      uiScale: uiScale,
       SettingsPage(
         nav: SettingsNavState(
           categoryIndex: categoryIndex,
@@ -647,6 +658,7 @@ void main() {
         ),
         settings: config.settings.copyWith(
           gameFolders: const ['/home/thomas/Games', '/media/thomas/USB/Jeux'],
+          uiScale: uiScale,
         ),
         gameFolders: gameFolders,
       ),
@@ -922,7 +934,7 @@ void main() {
       'settings_appearance_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, rowIndex: 7, onContent: true),
+      settings(categoryIndex: 1, rowIndex: 8, onContent: true),
     ),
   );
   testWidgets(
@@ -936,7 +948,7 @@ void main() {
       'settings_status_bar_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, rowIndex: 10, onContent: true),
+      settings(categoryIndex: 1, rowIndex: 11, onContent: true),
     ),
   );
   testWidgets(
@@ -946,7 +958,42 @@ void main() {
       'settings_row_limit_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, rowIndex: 8, onContent: true, editValue: 24),
+      settings(categoryIndex: 1, rowIndex: 9, onContent: true, editValue: 24),
+    ),
+  );
+  testWidgets(
+    'Interface size being set 1920x1080',
+    (t) => capture(
+      t,
+      'settings_ui_scale_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 1, rowIndex: 2, onContent: true, editValue: 125),
+    ),
+  );
+  testWidgets(
+    'home at 150 % on a small screen 1280x720',
+    (t) => capture(
+      t,
+      'home_ui_scale_150_1280x720',
+      1280,
+      720,
+      _homePreview(
+        settings: config.settings.copyWith(uiScale: 1.5, showDate: true),
+        theme: theme,
+        focus: FocusState(sections: config.sections, tileIndex: 1),
+        assetsRoot: '/nonexistent',
+      ),
+    ),
+  );
+  testWidgets(
+    'Appearance settings at 150 % on a small screen 1280x720',
+    (t) => capture(
+      t,
+      'settings_ui_scale_150_1280x720',
+      1280,
+      720,
+      settings(categoryIndex: 1, rowIndex: 2, onContent: true, uiScale: 1.5),
     ),
   );
   testWidgets(
@@ -1074,14 +1121,14 @@ class _FixedNetwork implements NetworkPort {
   const _FixedNetwork(this.value);
   final NetworkStatus value;
   @override
-  Future<NetworkStatus> status() async => value;
+  Stream<NetworkStatus> watch() => Stream.value(value);
 }
 
 class _FixedBatteries implements ControllerBatteryPort {
   const _FixedBatteries(this.value);
   final List<ControllerBattery> value;
   @override
-  Future<List<ControllerBattery>> batteries() async => value;
+  Stream<List<ControllerBattery>> watch() => Stream.value(value);
 }
 
 class _PreviewFocus extends FocusNotifier {

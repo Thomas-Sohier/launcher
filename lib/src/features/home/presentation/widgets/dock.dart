@@ -127,7 +127,7 @@ class _DockButton extends ConsumerWidget {
                 style: TextStyle(
                   color: theme.accent,
                   fontSize: metrics.dockLabelFontSize,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),

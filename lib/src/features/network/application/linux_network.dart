@@ -7,20 +7,46 @@
 //   their medium is taken from the physical interface that is up;
 // - `/proc/net/wireless` gives the link quality, out of 70 on mac80211.
 //
+// The kernel's netlink route notifications (link up/down, cable, default
+// route) trigger a new reading; the Wi-Fi signal has no such event and is
+// polled slowly while on Wi-Fi.
+//
 // No NetworkManager, no D-Bus, no process: works the same on a bare kiosk.
 
 import 'dart:io';
 
+import 'package:launcher_linux_ffi/netlink.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/shared/async/state_watch.dart';
+
+/// How often the Wi-Fi signal is read again; nothing is polled on a cable.
+const wifiSignalPollInterval = Duration(seconds: 30);
+
+/// Polling when netlink is unavailable: a cable unplugged shows within it.
+const networkFallbackPollInterval = Duration(seconds: 5);
 
 class LinuxNetwork implements NetworkPort {
-  /// [root] replaces `/`, so tests read a fake tree.
-  LinuxNetwork({String root = ''}) : _root = root;
+  /// [root] replaces `/` and [changes] the kernel notifications, so tests
+  /// read a fake tree.
+  LinuxNetwork({String root = '', Stream<void> Function()? changes})
+    : _root = root,
+      _changes = changes ?? KernelEvents.networkChanges;
 
   final String _root;
+  final Stream<void> Function() _changes;
 
   @override
+  Stream<NetworkStatus> watch() => watchState(
+    read: status,
+    changes: _changes(),
+    pollEvery: (status) =>
+        status is NetworkWireless ? wifiSignalPollInterval : null,
+    fallback: networkFallbackPollInterval,
+    name: 'LinuxNetwork',
+  );
+
+  /// One reading. Never throws: an unreadable state is [NetworkUnknown].
   Future<NetworkStatus> status() async {
     try {
       return await _status();

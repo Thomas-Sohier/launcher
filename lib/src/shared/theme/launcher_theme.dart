@@ -21,19 +21,24 @@ class LauncherTheme {
           brightness: Brightness.dark,
           surface: const Color(0xFF2D2D2D),
         ),
-        fontFamily: 'Roboto',
+        fontFamily: fontFamily,
         textTheme: const TextTheme(
-          // Shared reference scale at 1080p. Feature widgets may scale the
-          // resulting styles with their responsive unit.
-          displaySmall: TextStyle(fontSize: 34),
-          headlineSmall: TextStyle(fontSize: 28),
-          titleLarge: TextStyle(fontSize: 24),
-          bodyLarge: TextStyle(fontSize: 18),
-          bodyMedium: TextStyle(fontSize: 16),
+          // Shared reference scale at 1080p, read from a couch: Nunito's small
+          // x-height and thin regular weight call for large, semi-bold text.
+          // Feature widgets scale the resulting styles with their unit.
+          displaySmall: TextStyle(fontSize: 40, fontWeight: FontWeight.w700),
+          headlineSmall: TextStyle(fontSize: 33, fontWeight: FontWeight.w700),
+          titleLarge: TextStyle(fontSize: 29, fontWeight: FontWeight.w600),
+          bodyLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+          bodyMedium: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
       );
 
   final Color accent;
+
+  /// Bundled with the application (pubspec `fonts:`), never left to
+  /// fontconfig: the kiosk renders what the captures show.
+  static const fontFamily = 'Nunito';
 
   // Couleurs statiques constantes (0 coût mémoire)
   final Color background = const Color(0xFF2D2D2D);

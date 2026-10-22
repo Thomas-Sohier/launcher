@@ -40,7 +40,8 @@ class OptionsMenu extends ConsumerWidget {
     final theme = scope.theme;
     final strings = scope.strings;
     final tokens = theme.overlay;
-    final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
+    final scale =
+        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
     final details = state.detailsVisible;
 
     Widget line(String label, String value) => Padding(
@@ -133,7 +134,7 @@ class OptionsMenu extends ConsumerWidget {
                                   theme.material.textTheme.headlineSmall,
                                   scale,
                                   theme.onSurface,
-                                  weight: FontWeight.w500,
+                                  weight: FontWeight.w700,
                                 ),
                               ),
                               SizedBox(height: tokens.titleGap * scale),
@@ -285,7 +286,7 @@ class _OptionsItem extends ConsumerWidget {
                     theme.material.textTheme.titleLarge,
                     scale,
                     theme.onSurface,
-                    weight: FontWeight.w500,
+                    weight: FontWeight.w700,
                   ),
                 ),
               ),

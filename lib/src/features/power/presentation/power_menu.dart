@@ -37,7 +37,8 @@ class PowerMenu extends ConsumerWidget {
     final theme = scope.theme;
     final strings = scope.strings;
     final tokens = theme.overlay;
-    final scale = tokens.scaleFor(MediaQuery.sizeOf(context).height);
+    final scale =
+        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
 
     return ColoredBox(
       color: theme.overlayScrim,
@@ -85,7 +86,7 @@ class PowerMenu extends ConsumerWidget {
                               theme.material.textTheme.headlineSmall,
                               scale,
                               theme.onSurface,
-                              weight: FontWeight.w500,
+                              weight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -196,7 +197,7 @@ class _PowerItem extends ConsumerWidget {
                     theme.material.textTheme.titleLarge,
                     scale,
                     theme.onSurface,
-                    weight: FontWeight.w500,
+                    weight: FontWeight.w700,
                   ),
                 ),
               ),

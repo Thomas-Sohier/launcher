@@ -14,8 +14,8 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
   filaire, Wi-Fi en 3 crans, hors ligne barré, rien si inconnu (repli
   `UnsupportedNetwork` hors Linux).
 - [x] **Horloge** : `clock_format` (24 h / 12 h), `show_date` (date courte
-  « jeu. 22 oct. ») ; *Paramètres › Apparence › Barre d'état* règle horloge,
-  date, réseau et batteries.
+  « jeu. 22 oct. », à gauche près de l'avatar) ; *Paramètres › Apparence ›
+  Barre d'état* règle horloge, date, réseau et batteries.
 - [x] **Batterie des manettes dans la barre d'état** (*port*) :
   `ControllerBatteryPort` → `LinuxControllerBattery`
   (`/sys/class/power_supply`, portée `Device`, filtre `BTN_GAMEPAD`), relu
@@ -53,8 +53,10 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
 - [ ] **Moonlight** : 20 lignes à plat, valeurs d'enum non traduites
   (`auto`, `normal`, `remote.name`). Intertitres (Hôte / Flux / Entrées /
   Avancé) et traductions.
-- [ ] **Catégorie Affichage** : `ui_scale` et `overscan_safe_area_fraction`
-  seulement en config ; écran de calibrage de l'overscan (repères aux coins).
+- [x] **Taille de l'interface** : `ui_scale` (75–150 %) réglable dans
+  *Paramètres › Apparence* et appliqué à tous les écrans.
+- [ ] **Catégorie Affichage** : `overscan_safe_area_fraction` seulement en
+  config ; écran de calibrage de l'overscan (repères aux coins).
 - [ ] **Catégorie Réseau** (*port*) : interface, IP, SSID.
 - [ ] **À propos** : seulement la version. Ajouter nom de machine, IP, OS /
   noyau, uptime, espace disque, résolution.
@@ -69,6 +71,7 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
   `overlay_1920x1080.png`).
 - [ ] **En-tête de l'overlay** : titre + « En pause » seulement. Vignette de
   l'appli, « En pause depuis 12 min ».
-- [ ] **Toasts** : police fixe 16 px (minuscule en 4K / ultrawide), pas
-  d'icône, pas de distinction erreur / info.
+- [x] **Toasts** : taille fixe en pixels (minuscule en 4K) ; suivent
+  désormais la hauteur de l'écran et la taille de l'interface.
+- [ ] **Toasts** : pas d'icône, pas de distinction erreur / info.
 - [ ] **Éteindre** : exécuté sans confirmation ni compte à rebours.

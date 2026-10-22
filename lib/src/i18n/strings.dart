@@ -119,6 +119,7 @@ const _fr = <String, String>{
   'Folder organisation': 'Organisation en dossiers',
   'Tile order': 'Ordre des tuiles',
   'Tiles per row': 'Tuiles par rangée',
+  'Interface size': 'Taille de l’interface',
   'Adjust': 'Ajuster',
   'Discover Sunshine host': 'Rechercher un hôte Sunshine',
   'Scan network': 'Analyser le réseau',

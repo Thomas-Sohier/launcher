@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -155,6 +156,34 @@ void main() {
     test('an unreadable tree is unknown, never an error', () async {
       expect(await status(), const NetworkUnknown());
     });
+
+    test('a cable unplugged shows on the next kernel event', () async {
+      tree
+        ..iface('eth0')
+        ..defaultRoute('eth0');
+      final changes = StreamController<void>();
+      final seen = StreamController<NetworkStatus>();
+      final subscription = LinuxNetwork(
+        root: tree.root,
+        changes: () => changes.stream,
+      ).watch().listen(seen.add);
+      final statuses = StreamIterator(seen.stream);
+
+      expect(await statuses.moveNext(), isTrue);
+      expect(statuses.current, const NetworkWired());
+      tree
+        ..iface('eth0', operstate: 'down')
+        ..noRoute();
+      changes.add(null);
+      expect(await statuses.moveNext(), isTrue);
+      expect(
+        statuses.current,
+        const NetworkOffline(medium: NetworkMedium.wired),
+      );
+
+      await subscription.cancel();
+      expect(changes.hasListener, isFalse);
+    });
   });
 
   group('LinuxControllerBattery', () {
@@ -230,6 +259,27 @@ void main() {
     test('no power_supply directory: no battery', () async {
       expect(await batteries(), isEmpty);
     });
+
+    test('a controller connected shows on the next uevent', () async {
+      final changes = StreamController<void>();
+      final seen = StreamController<List<ControllerBattery>>();
+      final subscription = LinuxControllerBattery(
+        root: tree.root,
+        changes: () => changes.stream,
+      ).watch().listen(seen.add);
+      final readings = StreamIterator(seen.stream);
+
+      expect(await readings.moveNext(), isTrue);
+      expect(readings.current, isEmpty);
+      supply('gip0.0', capacity: '42');
+      changes.add(null);
+      expect(await readings.moveNext(), isTrue);
+      expect(readings.current, const [
+        ControllerBattery(name: 'gip0.0', percent: 42),
+      ]);
+
+      await subscription.cancel();
+    });
   });
 
   group('Settings', () {
@@ -237,7 +287,7 @@ void main() {
       expect(const Settings().clockFormat, ClockFormat.h24);
       expect(const Settings().showDate, isFalse);
       expect(const Settings().showControllerBattery, isTrue);
-      final settings = Settings.fromMap({
+      final settings = Settings.fromMap(const {
         'clock_format': '12h',
         'show_date': true,
         'show_controller_battery': false,
@@ -245,6 +295,17 @@ void main() {
       expect(settings.clockFormat, ClockFormat.h12);
       expect(Settings.fromMap(settings.toMap()), settings);
       expect(settings.toMap()['clock_format'], '12h');
+    });
+
+    test('the interface size defaults to 100 % and stays within bounds', () {
+      expect(const Settings().uiScale, 1);
+      expect(Settings.fromMap(const {'ui_scale': 1.25}).uiScale, 1.25);
+      expect(Settings.fromMap(const {'ui_scale': 4}).uiScale, 1.5);
+      expect(Settings.fromMap(const {'ui_scale': .1}).uiScale, .75);
+      expect(
+        Settings.fromMap(const Settings(uiScale: 1.1).toMap()).uiScale,
+        1.1,
+      );
     });
 
     test('the clock row cycles 24-hour, 12-hour, hidden', () {
@@ -323,6 +384,20 @@ void main() {
       );
       expect(find.text('3:07 PM'), findsOneWidget);
       expect(find.text('jeu. 22 oct.'), findsOneWidget);
+      // The date sits on the left, next to the profile picture; the clock
+      // stays on the right.
+      final half = tester.getSize(find.byType(StatusBar)).width / 2;
+      expect(tester.getCenter(find.text('jeu. 22 oct.')).dx, lessThan(half));
+      expect(tester.getCenter(find.text('3:07 PM')).dx, greaterThan(half));
+
+      // It does not depend on the clock.
+      await pump(
+        tester,
+        settings: const Settings(showClock: false, showDate: true),
+        language: 'fr',
+      );
+      expect(find.text('jeu. 22 oct.'), findsOneWidget);
+      expect(find.text('15:07'), findsNothing);
     });
 
     testWidgets('controller batteries can be hidden', (tester) async {

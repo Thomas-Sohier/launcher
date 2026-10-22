@@ -70,6 +70,8 @@ flutter test --update-goldens test/screenshot_test.dart
 | `settings_appearance_1920x1080.png` | Paramètres › Apparence, ligne « Ordre des tuiles » sélectionnée |
 | `settings_status_bar_1920x1080.png` | Paramètres › Apparence, section « Barre d'état », ligne « Horloge » sélectionnée |
 | `settings_row_limit_1920x1080.png` | Paramètres › Apparence, « Tuiles par rangée » en cours de réglage (chevrons, rappels ←/→, L/R, A, B) |
+| `settings_ui_scale_1920x1080.png` | Paramètres › Apparence, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
+| `home_ui_scale_150_1280x720.png`, `settings_ui_scale_150_1280x720.png` | accueil (date à gauche) et Paramètres à 150 % sur un petit écran |
 | `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Jeux : catégorie, liste des dossiers, navigateur |
 
 Pour écouter les effets sonores (synthétisés, joués via ALSA) :

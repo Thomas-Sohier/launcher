@@ -1,4 +1,5 @@
-// Ambient presentation values: theme, translations and the assets root.
+// Ambient presentation values: theme, translations, the assets root and the
+// interface size chosen in Settings.
 //
 // Nearly every widget needs them and they change only with the configuration,
 // so they travel through the tree instead of through constructors. Riverpod
@@ -17,6 +18,7 @@ class LauncherScope extends InheritedWidget {
     required this.theme,
     required this.strings,
     required this.assetsRoot,
+    this.uiScale = 1,
     required super.child,
   });
 
@@ -25,6 +27,9 @@ class LauncherScope extends InheritedWidget {
 
   /// Directory that relative artwork and background paths resolve against.
   final String assetsRoot;
+
+  /// Multiplies every screen's height-based unit (1 = 100 %).
+  final double uiScale;
 
   static LauncherScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<LauncherScope>();
@@ -40,7 +45,8 @@ class LauncherScope extends InheritedWidget {
   bool updateShouldNotify(LauncherScope oldWidget) =>
       theme != oldWidget.theme ||
       strings.language != oldWidget.strings.language ||
-      assetsRoot != oldWidget.assetsRoot;
+      assetsRoot != oldWidget.assetsRoot ||
+      uiScale != oldWidget.uiScale;
 }
 
 extension LauncherScopeContext on BuildContext {
@@ -58,6 +64,7 @@ class LauncherScopeHost extends ConsumerWidget {
     theme: ref.watch(themeProvider),
     strings: ref.watch(stringsProvider),
     assetsRoot: ref.watch(assetsRootProvider),
+    uiScale: ref.watch(settingsProvider.select((s) => s.uiScale)),
     child: child,
   );
 }

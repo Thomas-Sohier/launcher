@@ -32,22 +32,38 @@ class RowDef {
       (action != null || stepper != null) && !isSectionHeading;
 }
 
-/// A whole number set from the controller, between [min] and [max].
+/// A whole number set from the controller, between [min] and [max]: ←/→
+/// move it by [step], L/R by [largeStep].
 class RowStepper {
   const RowStepper({
     required this.min,
     required this.max,
     required this.read,
     required this.write,
+    this.step = 1,
+    this.largeStep = 10,
+    this.format = _plain,
   });
   final int min;
   final int max;
+  final int step;
+  final int largeStep;
   final int Function(Settings settings) read;
   final Settings Function(Settings settings, int value) write;
 
-  /// [value] moved by [delta], kept within [min]..[max].
-  int step(int value, int delta) => (value + delta).clamp(min, max);
+  /// How the value reads on the row and in the confirmation toast.
+  final String Function(int value) format;
+
+  static String _plain(int value) => '$value';
+
+  /// [value] moved by [direction] steps (large ones when [large]), kept
+  /// within [min]..[max].
+  int move(int value, int direction, {bool large = false}) =>
+      (value + direction * (large ? largeStep : step)).clamp(min, max);
 }
+
+/// Interface size row, in percent of the screen-height scaling.
+String uiScaleLabel(int percent) => '$percent %';
 
 class CatDef {
   const CatDef(this.title, this.icon, this.rows);
@@ -182,6 +198,19 @@ final List<CatDef> kSettingsSchema = [
       'Accent colour',
       value: (v, s, strings) => accentChoiceLabel(s.accent, strings),
       action: SettingsRowAction.cycleAccent,
+    ),
+    RowDef(
+      'Interface size',
+      value: (v, s, strings) => uiScaleLabel((s.uiScale * 100).round()),
+      stepper: RowStepper(
+        min: (Settings.minUiScale * 100).round(),
+        max: (Settings.maxUiScale * 100).round(),
+        step: 5,
+        largeStep: 25,
+        format: uiScaleLabel,
+        read: (s) => (s.uiScale * 100).round(),
+        write: (s, percent) => s.copyWith(uiScale: percent / 100),
+      ),
     ),
     RowDef(
       'Sound effects',

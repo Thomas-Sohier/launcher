@@ -41,6 +41,24 @@ void main() {
       );
     });
 
+    test('the interface size scales everything and keeps the row off the '
+        'dock', () {
+      for (final size in const [Size(1280, 720), Size(1920, 1080)]) {
+        final normal = ResponsiveMetrics.of(size);
+        for (final uiScale in const [.75, 1.0, 1.25, 1.5]) {
+          final m = ResponsiveMetrics.of(size, uiScale: uiScale);
+          expect(m.scale, closeTo(normal.scale * uiScale, 1e-9));
+          expect(m.statusFontSize, greaterThanOrEqualTo(16));
+          // Room for the focus frame between the row and the dock.
+          expect(
+            m.titleBandHeight + m.tileHeight + 20 * m.scale,
+            lessThanOrEqualTo(m.centerHeight),
+            reason: '$size at $uiScale',
+          );
+        }
+      }
+    });
+
     test('square tiles leave the next one bleeding off a 16:9 screen', () {
       final m = metricsFor(1920, 1080);
       expect(m.tileSize, m.tileHeight);

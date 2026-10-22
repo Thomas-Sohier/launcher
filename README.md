@@ -20,20 +20,35 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   carrées alignée à gauche (la suivante déborde du bord droit), nom de
   l'application sélectionnée en cyan au-dessus, cadre de focus cyan pulsé
   partagé par tous les écrans, dock de pastilles rondes avec libellé, barre du
-  bas avec aides boutons (Ⓐ Démarrer, Ⓑ Retour, L/R), barre de statut (avatar,
-  batterie des manettes, date et horloge, réseau — pas de batterie machine).
-- **Barre d'état** : l'icône réseau suit l'état réel, relu toutes les 5 s :
+  bas avec aides boutons (Ⓐ Démarrer, Ⓑ Retour, L/R), barre de statut (avatar
+  et date à gauche ; batterie des manettes, horloge et réseau à droite — pas de
+  batterie machine).
+- **Lisibilité à distance** : police **Nunito** embarquée (instances statiques
+  400 à 800 de la police variable, licence OFL dans `assets/fonts/`), jamais
+  laissée à fontconfig ; textes en semi-gras et échelle typographique pensée
+  pour un canapé. Tout l'écran (accueil, Paramètres, Manettes, overlay Guide,
+  menus, toasts) se dimensionne d'après la hauteur de la sortie, quelle que
+  soit sa densité, puis selon *Paramètres › Apparence › Taille de
+  l'interface* (75 à 150 %, 100 % par défaut).
+- **Barre d'état** : l'icône réseau suit l'état réel, relu dès que le noyau
+  signale un changement (câble, interface, route par défaut) :
   câble (`<··>`) en filaire, Wi-Fi en trois crans selon la qualité du lien,
   Wi-Fi barré ou câble marqué d'une croix hors ligne (pas de route par défaut),
   rien quand la plateforme ne sait pas le dire. La batterie de chaque manette
-  sans fil (relue toutes les 15 s) s'affiche à gauche de l'horloge : rouge
+  sans fil (relue à sa connexion, à sa déconnexion et à chaque charge
+  signalée par le pilote) s'affiche à gauche de l'horloge : rouge
   sous 25 %, éclair en charge. Horloge 24 h ou 12 h, date courte en option
-  (« jeu. 22 oct. »). Tout se règle dans *Paramètres › Apparence › Barre
+  (« jeu. 22 oct. ») à côté de l'avatar. Tout se règle dans *Paramètres › Apparence › Barre
   d'état*. Lecture derrière deux ports, `NetworkPort` et
   `ControllerBatteryPort` : `/proc/net/route`, `/sys/class/net` et
   `/proc/net/wireless` pour le réseau, `/sys/class/power_supply` (xpadneo,
-  hid-playstation, hid-nintendo…) pour les manettes sous Linux ; repli sans
-  icône ailleurs.
+  hid-playstation, hid-nintendo…) pour les manettes sous Linux, relus sur
+  les notifications netlink du noyau (routes et interfaces, uevents
+  `power_supply`) lues sur un isolate qui dort tant que rien ne bouge. Seuls le
+  signal Wi-Fi et un pourcentage affiché sont aussi relus toutes les 30 s, que
+  le noyau ne notifie pas (ou pas toujours) ; sans netlink, repli sur un
+  sondage toutes les 5 s (réseau) et 15 s (manettes). Repli sans icône hors
+  Linux.
 - **Sons de navigation** : tic de curseur, butée, validation, retour,
   lancement, ouverture/fermeture du menu Guide et changement de section,
   synthétisés au démarrage (aucun fichier audio) et joués sur un isolate dédié
@@ -383,6 +398,10 @@ enregistre la valeur, **B** remet la valeur enregistrée ; ↑/↓ et le changem
 de catégorie sont bloqués tant que la ligne a le focus. L'accueil n'est mis à
 jour qu'à la validation.
 
+*Paramètres › Apparence › Taille de l'interface* se règle de la même façon :
+**←/→** par pas de 5 %, **L/R** de 25 %, de 75 à 150 %. **A** l'applique à
+tous les écrans, sans redémarrage.
+
 *Paramètres › Apparence › Barre d'état* : *Horloge* passe de *24 heures* à
 *12 heures* puis *Masquée* ; *Date*, *Réseau* et *Batterie des manettes*
 s'affichent ou se masquent. Un élément masqué n'est plus interrogé.
@@ -459,6 +478,9 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 - `all_software_sort` (`recent` par défaut, `title`, `source`) : ordre de la
   grille *Tous les logiciels*, choisi dans la grille avec **L/R**. Les rangées
   de l'accueil suivent toujours le dernier lancement.
+- `ui_scale` (`1.0` par défaut, de `0.75` à `1.5`, ramené dans ces bornes) :
+  taille de toute l'interface, en plus de l'adaptation à la hauteur de l'écran.
+  Même réglage dans Paramètres › Apparence (*Taille de l'interface*).
 - Barre d'état : `show_clock` (`true`), `clock_format` (`"24h"` par défaut,
   `"12h"`), `show_date` (`false`), `show_network` (`true`),
   `show_controller_battery` (`true`). Mêmes réglages dans *Paramètres ›
@@ -506,7 +528,10 @@ confirmation *Fermer le logiciel ?* : Annuler par défaut, fermer puis lancer,
 défilement, fil d’Ariane), **client
 Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
 absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
-responsive**, **audio** (flux vers un port factice depuis l'isolate, erreurs
+responsive** (taille de l'interface de 75 à 150 % : tout suit l'échelle, la
+rangée ne touche jamais le dock ; ligne *Taille de l'interface* à la manette :
+pas de 5 %, L/R 25 %, bornes, enregistrement ; `ui_scale` ramené dans ses
+bornes), **audio** (flux vers un port factice depuis l'isolate, erreurs
 ALSA traduites en `SoundOutputException`, repli muet), **dossiers de jeux**
 (exécutables écartés, titres, scan sur un vrai dossier temporaire avec lien
 en boucle et profondeur bornée, argv Linux/Windows, jaquettes — ordre des
@@ -517,17 +542,25 @@ navigateur aller-retour, ajout/retrait à la manette depuis le shell), **barre
 d'état** (réseau sur un faux `/sys` + `/proc` : filaire, Wi-Fi et qualité,
 `phy80211`, hors ligne selon le support actif, route sur une interface tombée,
 VPN et pont ramenés au lien physique, route IPv6 seule, arbre illisible =
-inconnu ; batteries : manettes gardées, clavier et batterie du portable
-écartés, niveau sans pourcentage, charge, nom de repli ; icônes selon l'état,
-horloge 12 h et date, éléments masqués, round-trip TOML, cycle de la ligne
+inconnu, câble débranché vu au prochain événement ; batteries : manettes
+gardées, clavier et batterie du portable écartés, niveau sans pourcentage,
+charge, nom de repli, manette connectée vue au prochain uevent ; relecture
+sur événements en temps virtuel : une relecture par rafale, rien sans
+événement, sondage lent seulement quand la dernière valeur le demande, repli
+sur sondage si les événements échouent ; netlink réel dans
+`launcher_linux_ffi` : sockets route et uevent ouverts sur la machine, arrêt
+immédiat de l'isolate par eventfd, analyse des uevents ; icônes selon l'état,
+horloge 12 h et date à gauche (indépendante de l'horloge), éléments masqués,
+round-trip TOML, cycle de la ligne
 *Horloge*) et **emplacement des modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, la
 tuile *Tous les logiciels* et sa grille triée par titre, le
 dossier ouvert en grille, la barre d'état complète (trois manettes, date,
 filaire), l’accueil avec session conservée (locale en pause
 et stream Moonlight), la confirmation de fermeture de session et
-*Paramètres › Apparence* (ligne *Ordre des tuiles*, *Tuiles par rangée* en
-cours de réglage, ligne *Horloge* de la *Barre d'état*) et *Paramètres › Jeux*
+*Paramètres › Apparence* (ligne *Ordre des tuiles*, *Tuiles par rangée* et
+*Taille de l'interface* en cours de réglage, ligne *Horloge* de la *Barre
+d'état*), l'accueil et les Paramètres à 150 % sur un écran 720p, et *Paramètres › Jeux*
 (catégorie, liste des dossiers, navigateur).
 
 ---
@@ -556,6 +589,8 @@ journalctl --user -u switch-launcher -f   # logs du launcher
 | Jeu absent de la rangée *Jeux* | dossier dans `game_folders` ? sous Linux : fichier +x avec en-tête ELF ou `#!`, extension acceptée, `exe_runner` défini pour un `.exe` ? exécutable à plus de 6 niveaux, dans un dossier caché ou écarté (installeur, redist, `lib`, `jre`) ? *Paramètres › Jeux › Analyser à nouveau* |
 | Jeu sans jaquette | image nommée `cover`/`poster`/`boxart`/`folder`/`icon` ou comme le jeu, dans son dossier ou à côté de l'exécutable ? vrai PNG/JPEG/WebP (l'en-tête compte, pas l'extension), moins de 16 Mio, pas un fichier caché ? une nouvelle image n'est vue qu'au scan suivant (*Analyser à nouveau*) |
 | Icône réseau absente ou fausse | `cat /proc/net/route` : une route par défaut (`00000000`) sur l'interface attendue ? `ls /sys/class/net/<if>` : `wireless/` ou `phy80211` pour le Wi-Fi ; les crans viennent de `/proc/net/wireless` |
+| Texte flou | `swaymsg -t get_outputs` : `scale` doit valoir 1 (`output * scale 1` dans `deploy/sway/config`). La taille se règle dans *Paramètres › Apparence › Taille de l'interface*, pas avec l'échelle de Sway |
+| Icône réseau ou batterie en retard | `ip monitor link route` et `udevadm monitor --kernel --subsystem-match=power_supply` montrent ce que le noyau notifie ; « No change events » dans les logs = netlink indisponible, repli sur sondage (5 s / 15 s) |
 | Batterie de manette absente | `grep . /sys/class/power_supply/*/{type,scope,capacity}` : le pilote doit exposer une batterie de portée `Device` (xpadneo le fait ; une manette en USB n'en a en général pas) |
 | Menu Power sans effet | `systemctl suspend` refusé : vérifier `/etc/polkit-1/rules.d/50-switch-launcher.rules` (installé par `install.sh system`), le relancer via `sudo systemctl restart polkit`, et tester à la main en tant que `kiosk` |
 
@@ -601,6 +636,9 @@ switch_launcher/
 │       │                               # power, options, session_switch, games, network
 │       ├── providers/                  # injection et sélection des backends par plateforme
 │       └── shared/                     # thème, scope, modales, layout, assets, notifications
+├── assets/
+│   ├── icons/                    # visuels par défaut
+│   └── fonts/                    # Nunito (OFL), police de l'interface
 ├── packages/
 │   ├── launcher_input/           # contrats et logique Dart pure
 │   ├── launcher_linux_ffi/       # appels natifs Linux

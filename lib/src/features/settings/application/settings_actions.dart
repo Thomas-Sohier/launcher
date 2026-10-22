@@ -278,7 +278,7 @@ class SettingsActions {
     if (stepper == null || stepper.read(settings) == value) return;
     await _save(
       stepper.write(settings, value),
-      _strings.labelled(row.label, value),
+      _strings.labelled(row.label, stepper.format(value)),
     );
   }
 

@@ -56,7 +56,7 @@ lib/src/
     assets/                       résolution des chemins d'images
     layout/                       ResponsiveMetrics
     modal/                        modalProvider : l'emplacement unique des modales
-    scope/                        LauncherScope : thème, traductions, dossier d'assets
+    scope/                        LauncherScope : thème, traductions, dossier d'assets, taille de l'interface
     theme/                        LauncherTheme
     notifications/                toast_provider.dart
     widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
@@ -132,7 +132,7 @@ par Riverpod, et un lancement passerait inaperçu.
 - **Une intention de navigation ou une action métier** : `application/` de la fonctionnalité. Les abonnements aux services passent par les providers d'injection existants.
 - **Une touche sur une surface** : la classe de cette surface dans `app/shell/input/` (`HomeInput`, `OverlayInput`, `PowerMenuInput`…), qui traduit la touche en intentions et joue le son. `ShellController.navigate` ne fait que choisir la surface — modale de l'emplacement, puis Guide, puis route courante — et une nouvelle modale ajoute une classe et un `case` dans ce `switch`.
 - **Un écran ou un composant** : `presentation/`. Les composants de l'accueil sont dans `widgets/` ; un petit helper privé utilisé par un seul composant peut rester dans le même fichier pour éviter une dispersion inutile.
-- **Une adaptation Riverpod de route** : le fichier `*_container.dart`. Les abonnements fréquents restent proches des zones qui changent, pour préserver les optimisations de rebuild. Le container monte aussi `LauncherScopeHost` : sous lui, thème, traductions et dossier d'assets se lisent par `context.launcher` (`shared/scope/launcher_scope.dart`) au lieu de descendre de constructeur en constructeur. La vue Guide (`GuideWindowContent`) monte le même hôte. Les tests d'un widget isolé l'entourent d'un `LauncherScope`.
+- **Une adaptation Riverpod de route** : le fichier `*_container.dart`. Les abonnements fréquents restent proches des zones qui changent, pour préserver les optimisations de rebuild. Le container monte aussi `LauncherScopeHost` : sous lui, thème, traductions, dossier d'assets et taille de l'interface (`uiScale`) se lisent par `context.launcher` (`shared/scope/launcher_scope.dart`) au lieu de descendre de constructeur en constructeur. Chaque écran calcule son unité d'après la hauteur disponible (`ResponsiveMetrics.scale`, `settings.scaleForHeight`, `overlay.scaleFor`) puis la multiplie par `uiScale` : aucune taille en pixels fixes, la police vient de `LauncherTheme.fontFamily` (Nunito embarquée). La vue Guide (`GuideWindowContent`) monte le même hôte. Les tests d'un widget isolé l'entourent d'un `LauncherScope`.
 - **Une ressource réellement partagée** : `shared/`, avec un dossier nommé d'après sa responsabilité. Ne pas y déplacer un composant utilisé par un seul écran.
 
 Le fichier `settings_model.dart` est un point d'entrée des modèles des réglages : il exporte `settings_nav_state.dart`, `settings_view.dart`, `settings_row_action.dart` et `settings_schema.dart`. Les définitions sont dans ces fichiers dédiés. `focus_state.dart` exporte les deux enums nécessaires à ses consommateurs. Les exports sont réservés aux APIs de modèles et au point d'entrée du routeur, pas aux vues.

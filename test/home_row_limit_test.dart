@@ -117,7 +117,7 @@ void main() {
       shell.openSettings();
       shell.navigate(NavKey.down); // Appearance
       shell.navigate(NavKey.right); // first row
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i < 8; i++) {
         shell.navigate(NavKey.down);
       }
       expect(container.read(settingsNavProvider).row.label, 'Tiles per row');
@@ -192,4 +192,38 @@ void main() {
       },
     );
   });
+
+  test(
+    'Interface size moves by 5 %, by 25 % with L/R, within 75-150 %',
+    () async {
+      final (container, config) = await _setUp(const Settings());
+      final shell = container.read(shellControllerProvider.notifier);
+      void press(NavKey key) => shell.navigate(key);
+      int? editValue() => container.read(settingsNavProvider).editValue;
+      shell.openSettings();
+      press(NavKey.down); // Appearance
+      press(NavKey.right);
+      press(NavKey.down);
+      press(NavKey.down);
+      expect(container.read(settingsNavProvider).row.label, 'Interface size');
+
+      press(NavKey.a);
+      expect(editValue(), 100);
+      press(NavKey.right);
+      expect(editValue(), 105);
+      press(NavKey.r);
+      expect(editValue(), 130);
+      press(NavKey.r);
+      press(NavKey.r);
+      expect(editValue(), 150);
+      for (var i = 0; i < 4; i++) {
+        press(NavKey.l);
+      }
+      expect(editValue(), 75);
+      press(NavKey.right);
+      press(NavKey.a);
+      await pumpEventQueue();
+      expect(config.saved.single.uiScale, .8);
+    },
+  );
 }

@@ -76,29 +76,33 @@ void main() {
       expect(container.read(settingsNavProvider).rowIndex, 2);
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, 3);
+      expect(kSettingsSchema[1].rows[2].label, 'Interface size');
+      expect(kSettingsSchema[1].rows[2].stepper, isNotNull);
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, 4);
       expect(navigation.down(), isTrue);
-      expect(container.read(settingsNavProvider).rowIndex, 6);
-      expect(
-        kSettingsSchema[1].rows[6].action,
-        SettingsRowAction.cycleFolderSources,
-      );
+      expect(container.read(settingsNavProvider).rowIndex, 5);
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, 7);
       expect(
         kSettingsSchema[1].rows[7].action,
-        SettingsRowAction.toggleHomeOrder,
+        SettingsRowAction.cycleFolderSources,
       );
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, 8);
-      expect(kSettingsSchema[1].rows[8].stepper, isNotNull);
-      // The "Status bar" heading (9) is skipped too.
+      expect(
+        kSettingsSchema[1].rows[8].action,
+        SettingsRowAction.toggleHomeOrder,
+      );
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 9);
+      expect(kSettingsSchema[1].rows[9].stepper, isNotNull);
+      // The "Status bar" heading (10) is skipped too.
       for (final (row, action) in [
-        (10, SettingsRowAction.cycleClock),
-        (11, SettingsRowAction.toggleDate),
-        (12, SettingsRowAction.toggleNetwork),
-        (13, SettingsRowAction.toggleControllerBattery),
+        (11, SettingsRowAction.cycleClock),
+        (12, SettingsRowAction.toggleDate),
+        (13, SettingsRowAction.toggleNetwork),
+        (14, SettingsRowAction.toggleControllerBattery),
       ]) {
         expect(navigation.down(), isTrue);
         expect(container.read(settingsNavProvider).rowIndex, row);

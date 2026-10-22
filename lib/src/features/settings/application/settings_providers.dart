@@ -41,11 +41,12 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     return true;
   }
 
-  /// Moves the value being set by [delta]; false at the bound.
-  bool adjust(int delta) {
+  /// Moves the value being set by [direction] steps, large ones when
+  /// [large]; false at the bound.
+  bool adjust(int direction, {bool large = false}) {
     final (value, stepper) = (state.editValue, state.row.stepper);
     if (value == null || stepper == null) return false;
-    final next = stepper.step(value, delta);
+    final next = stepper.move(value, direction, large: large);
     if (next == value) return false;
     state = state.copyWith(editValue: next);
     return true;
