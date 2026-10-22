@@ -127,25 +127,20 @@ class SessionSwitchDialog extends ConsumerWidget {
                       scale: scale,
                     ),
                   SizedBox(height: tokens.itemInset * scale),
-                ],
-              ),
-            ),
-            SizedBox(height: tokens.headerVerticalPadding * scale),
-            SizedBox(
-              width: tokens.panelWidth * scale,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  ControllerHint(
-                    button: 'B',
-                    label: strings.text('Cancel'),
+                  ModalHintFooter(
                     unit: scale,
-                  ),
-                  SizedBox(width: tokens.itemHorizontalPadding * scale),
-                  ControllerHint(
-                    button: 'A',
-                    label: strings.text('OK'),
-                    unit: scale,
+                    hints: [
+                      ControllerHint(
+                        button: 'B',
+                        label: strings.text('Cancel'),
+                        unit: scale,
+                      ),
+                      ControllerHint(
+                        button: 'A',
+                        label: strings.text('OK'),
+                        unit: scale,
+                      ),
+                    ],
                   ),
                 ],
               ),

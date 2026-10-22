@@ -85,7 +85,10 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `SIGSTOP`.
 - **Menu Power** : la pastille *Alimentation* du dock ou la ligne *Alimentation*
   du menu Guide ouvrent le même menu modal *Veille / Redémarrer / Éteindre*
-  (B annule, pas de confirmation). Les actions passent par le port `PowerPort` :
+  (B annule). *Veille* s'exécute sur A ; *Redémarrer* et *Éteindre* ouvrent
+  d'abord une confirmation (*Annuler* sélectionnée par défaut, donc un double
+  appui ne coupe rien) : la machine tombe avec le launcher, il n'y a pas de
+  retour en arrière possible. Les actions passent par le port `PowerPort` :
   `systemctl` sur Linux (logind/polkit), `shutdown.exe`/`powrprof` sur Windows,
   `pmset`/`osascript` sur macOS, repli explicite ailleurs ; jamais par un shell,
   et un refus système est remonté en toast localisé.
@@ -403,7 +406,10 @@ touches sont ignorées jusqu'à ce que la fenêtre soit prise (ou que le délai
 
 Le dock donne aussi accès à *Manettes*, *Paramètres* et *Alimentation* :
 **A** sur la pastille Power ouvre le menu *Veille / Redémarrer / Éteindre*,
-**B** le referme sans rien exécuter. Le menu Guide expose la même entrée
+**B** le referme sans rien exécuter. *Veille* part tout de suite ; *Redémarrer*
+et *Éteindre* ouvrent une confirmation (*Confirmer : Éteindre*, *Annuler* /
+*Oui, éteindre*) où **A** sur *Annuler* — la ligne par défaut — ne fait rien et
+**B** referme la confirmation sans revenir au menu Power. Le menu Guide expose la même entrée
 *Alimentation*.
 
 **X** sur une tuile (application ouverte ou non) ouvre le menu *Options* :

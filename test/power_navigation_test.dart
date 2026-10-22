@@ -103,13 +103,19 @@ void main() {
     await press(LogicalKeyboardKey.enter);
     expect(container.read(powerMenuProvider), PowerAction.sleep);
 
-    // Power off is reachable by wrapping upwards, and A runs it through the
-    // injected port while closing the menu.
+    // Power off is reachable by wrapping upwards; A asks first, and the
+    // machine only goes down from the confirm row.
     await press(LogicalKeyboardKey.arrowUp);
     expect(container.read(powerMenuProvider), PowerAction.powerOff);
     await press(LogicalKeyboardKey.numpadEnter);
-    expect(power.executed, [PowerAction.powerOff]);
     expect(container.read(powerMenuProvider), isNull);
+    expect(container.read(powerConfirmProvider)?.action, PowerAction.powerOff);
+    expect(power.executed, isEmpty);
+
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.numpadEnter);
+    expect(power.executed, [PowerAction.powerOff]);
+    expect(container.read(powerConfirmProvider), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -66,6 +66,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `overlay_1920x1080.png` | overlay pause (bouton Guide) : vignette de la jaquette, « En pause depuis 12 min », rappels B/A dans le panneau |
 | `overlay_moonlight_1920x1080.png` | overlay d'un stream Moonlight conservé (*Retour au stream*, *Stream actif*) |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
+| `power_confirm_1920x1080.png` | confirmation « Confirmer : Éteindre » (*Annuler* / *Oui, éteindre*) |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `home_retained_session_1920x1080.png` | stream Moonlight conservé, en première tuile « Stream actif » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |

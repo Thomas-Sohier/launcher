@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/network/models/network_status.dart'
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/features/session_switch/presentation/session_switch_dialog.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -53,6 +54,7 @@ class HomeContainer extends ConsumerWidget {
             // the Power menu itself while it is up.
             if (!overlayVisible) ...[
               const Positioned.fill(child: PowerMenu()),
+              const Positioned.fill(child: PowerConfirmDialog()),
               const Positioned.fill(child: OptionsMenu()),
               const Positioned.fill(child: SessionSwitchDialog()),
             ],

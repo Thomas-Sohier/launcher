@@ -169,6 +169,13 @@ const _fr = <String, String>{
   'HDR': 'HDR',
   'Paused': 'En pause',
   'Paused for': 'En pause depuis',
+  'Confirm': 'Confirmer',
+  'Yes, shut down': 'Oui, éteindre',
+  'Yes, restart': 'Oui, redémarrer',
+  'The machine will shut down. The launcher follows.':
+      'La machine va s’éteindre. Le launcher s’arrête avec elle.',
+  'The machine will restart. The launcher follows.':
+      'La machine va redémarrer. Le launcher repart avec elle.',
   'Active stream': 'Stream actif',
   'Session active': 'Session active',
   'Resume': 'Reprendre',

@@ -85,6 +85,49 @@ class ControllerHint extends StatelessWidget {
   }
 }
 
+/// Footer of a modal panel: the B/A hints under a divider, inside the panel.
+///
+/// Every modal draws its hints here rather than under the panel: in the
+/// fallback composition (no gtk-layer-shell) the home, its dock included, is
+/// still behind the modal, and floating hints crossed the dock pills.
+class ModalHintFooter extends StatelessWidget {
+  const ModalHintFooter({super.key, required this.unit, required this.hints});
+
+  final double unit;
+  final List<ControllerHint> hints;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    final tokens = theme.overlay;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ColoredBox(
+          color: theme.divider,
+          child: SizedBox(height: unit.clamp(1.0, 2.0), width: double.infinity),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: tokens.headerHorizontalPadding * unit,
+            vertical: tokens.headerVerticalPadding * unit * .7,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              for (final (index, hint) in hints.indexed) ...[
+                if (index > 0)
+                  SizedBox(width: tokens.itemHorizontalPadding * unit),
+                hint,
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Shared footer shell. Settings and Controllers use the same dimensions,
 /// alignment, background and divider so the action hints do not drift apart.
 class ControllerHintBar extends StatelessWidget {

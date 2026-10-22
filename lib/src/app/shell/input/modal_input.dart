@@ -6,6 +6,7 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
@@ -25,7 +26,35 @@ class PowerMenuInput extends ShellInput {
         modal.show(menu.moved(1));
         sfx(SoundEffect.move);
       case NavKey.a:
-        run(_execute(menu));
+        if (menu.selected.needsConfirmation) {
+          sfx(SoundEffect.select);
+          modal.show(PowerConfirmState(menu.selected));
+        } else {
+          run(_execute(menu));
+        }
+      case NavKey.b:
+        sfx(SoundEffect.back);
+        modal.hide();
+      default:
+        break;
+    }
+  }
+
+  /// The "restart / power off?" prompt: B cancels, A runs the action only when
+  /// the confirm row is the selected one.
+  void handleConfirm(NavKey key, PowerConfirmState confirm) {
+    switch (key) {
+      case NavKey.up:
+      case NavKey.down:
+        modal.show(confirm.moved(key == NavKey.down ? 1 : -1));
+        sfx(SoundEffect.move);
+      case NavKey.a:
+        if (confirm.selected == PowerConfirmChoice.confirm) {
+          run(_execute(PowerMenuState(confirm.action)));
+        } else {
+          sfx(SoundEffect.back);
+          modal.hide();
+        }
       case NavKey.b:
         sfx(SoundEffect.back);
         modal.hide();

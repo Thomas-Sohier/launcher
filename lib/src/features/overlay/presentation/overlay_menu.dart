@@ -166,28 +166,20 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
                       sessionKind: widget.sessionKind,
                     ),
                   SizedBox(height: tokens.itemInset * scale),
-                  divider,
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.headerHorizontalPadding * scale,
-                      vertical: tokens.headerVerticalPadding * scale * .7,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ControllerHint(
-                          button: 'B',
-                          label: strings.text('Back'),
-                          unit: scale,
-                        ),
-                        SizedBox(width: tokens.itemHorizontalPadding * scale),
-                        ControllerHint(
-                          button: 'A',
-                          label: strings.text('OK'),
-                          unit: scale,
-                        ),
-                      ],
-                    ),
+                  ModalHintFooter(
+                    unit: scale,
+                    hints: [
+                      ControllerHint(
+                        button: 'B',
+                        label: strings.text('Back'),
+                        unit: scale,
+                      ),
+                      ControllerHint(
+                        button: 'A',
+                        label: strings.text('OK'),
+                        unit: scale,
+                      ),
+                    ],
                   ),
                 ],
               ),

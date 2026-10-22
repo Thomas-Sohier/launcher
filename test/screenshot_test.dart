@@ -35,6 +35,8 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
@@ -579,6 +581,25 @@ void main() {
     );
   }
 
+  /// The confirmation the Power menu opens before stopping the machine.
+  Widget powerConfirm() {
+    return Stack(
+      children: [
+        _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(
+            sections: config.sections,
+            region: FocusRegion.dock,
+            dockIndex: 2,
+          ),
+          assetsRoot: '/nonexistent',
+        ),
+        const Positioned.fill(child: _PowerConfirmHost()),
+      ],
+    );
+  }
+
   Widget tileOptions({bool details = false}) {
     return Stack(
       children: [
@@ -844,6 +865,10 @@ void main() {
       ),
       settle: const Duration(milliseconds: 250),
     ),
+  );
+  testWidgets(
+    'power confirm 1920x1080',
+    (t) => capture(t, 'power_confirm_1920x1080', 1920, 1080, powerConfirm()),
   );
   testWidgets(
     'home dock focused 1920x1080',
@@ -1405,6 +1430,28 @@ class _PowerHost extends StatelessWidget {
         powerMenuProvider.overrideWithValue(PowerAction.sleep),
       ],
       child: const LauncherScopeHost(child: PowerMenu()),
+    );
+  }
+}
+
+class _PowerConfirmHost extends StatelessWidget {
+  const _PowerConfirmHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      overrides: [
+        themeProvider.overrideWithValue(
+          LauncherTheme(accent: const Color(0xFF00E5FF)),
+        ),
+        powerConfirmProvider.overrideWithValue(
+          const PowerConfirmState(
+            PowerAction.powerOff,
+            selected: PowerConfirmChoice.confirm,
+          ),
+        ),
+      ],
+      child: const LauncherScopeHost(child: PowerConfirmDialog()),
     );
   }
 }

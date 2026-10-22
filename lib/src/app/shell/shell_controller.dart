@@ -25,6 +25,7 @@ import 'package:switch_launcher/src/features/games/application/game_folders_pane
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
@@ -155,6 +156,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     switch (ref.read(modalProvider)) {
       case final PowerMenuState menu:
         return _power.handle(key, menu);
+      case final PowerConfirmState confirm:
+        return _power.handleConfirm(key, confirm);
       case final OptionsMenuState menu:
         return _options.handle(key, menu);
       case final SessionSwitchState prompt:

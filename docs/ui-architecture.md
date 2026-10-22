@@ -65,9 +65,11 @@ lib/src/
                                   network, controller battery)
 ```
 
-Les modales (Power, Options, « Fermer le logiciel ? ») partagent un seul
-emplacement, `modalProvider` (`shared/modal/`). Chacune a son type d'état dans
-ses `models/` (`PowerMenuState`, `OptionsMenuState`, `SessionSwitchState`, tous
+Les modales (Power, Options, « Fermer le logiciel ? », confirmation de
+*Redémarrer* / *Éteindre*) partagent un seul emplacement, `modalProvider`
+(`shared/modal/`) — la confirmation remplace le menu Power, elle ne s'empile
+pas dessus. Chacune a son type d'état dans ses `models/` (`PowerMenuState`,
+`OptionsMenuState`, `SessionSwitchState`, `PowerConfirmState`, tous
 `LauncherModal`) avec ses transitions pures (`moved`, `copyWith`), et un
 provider dérivé en lecture seule dans `application/` (`powerMenuProvider`…) que
 regarde son widget, monté en `Positioned.fill` au-dessus de l'accueil. Ouvrir
@@ -109,6 +111,11 @@ les images du dossier avant ses sous-dossiers, sans ligne « Utiliser ce
 dossier », et **A** sur une image rend son chemin à `SettingsActions`
 (`avatar`). Le panneau ne fait que naviguer et rendre la ligne choisie ; c'est
 l'appelant qui persiste.
+
+Les rappels **B** / **A** d'une modale sont dans son panneau
+(`ModalHintFooter`, `shared/widgets/controller_hints.dart`), séparés de la
+liste par un filet : posés dessous, ils croisaient les pastilles du dock dans
+la composition de repli.
 
 Le toast est le seul état global d'affichage qui survit à un changement de
 page : `ToastLayer` (`shared/notifications/toast_layer.dart`) est monté dans la

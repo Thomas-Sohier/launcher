@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
@@ -108,6 +109,7 @@ class _NativeOverlaySurface extends ConsumerWidget {
         // this view: it is the surface the player sees, the home view is under
         // the paused application.
         const PowerMenu(),
+        const PowerConfirmDialog(),
       ],
     );
   }

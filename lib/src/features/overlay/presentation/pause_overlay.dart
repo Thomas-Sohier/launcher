@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 
@@ -41,6 +42,7 @@ class PauseOverlay extends ConsumerWidget {
         // Same composition as the native Guide view: the Guide menu's Power
         // row opens the dock's modal above this surface.
         const PowerMenu(),
+        const PowerConfirmDialog(),
       ],
     );
   }

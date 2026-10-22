@@ -6,6 +6,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
@@ -13,6 +14,14 @@ import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 final powerMenuProvider = Provider<PowerAction?>(
   (ref) => switch (ref.watch(modalProvider)) {
     PowerMenuState(:final selected) => selected,
+    _ => null,
+  },
+);
+
+/// The confirmation of a destructive action, or `null` while it is closed.
+final powerConfirmProvider = Provider<PowerConfirmState?>(
+  (ref) => switch (ref.watch(modalProvider)) {
+    final PowerConfirmState state => state,
     _ => null,
   },
 );

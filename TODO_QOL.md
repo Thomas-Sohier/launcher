@@ -105,4 +105,7 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
   passent par `error`, les confirmations restent en `info`. La couche est
   sortie de `main.dart` dans `ToastLayer` / `ToastPill`
   (`shared/notifications/toast_layer.dart`), donc capturable en golden.
-- [ ] **Éteindre** : exécuté sans confirmation ni compte à rebours.
+- [x] **Éteindre** : `Redémarrer` et `Éteindre` ouvrent une confirmation
+  (`PowerConfirmState`, *Annuler* par défaut) au lieu de partir sur A ;
+  `Veille` reste immédiate. Même langage que les autres modales, et rappels
+  B/A dans le panneau.
