@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/games/application/game_folders_pane
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
 class SettingsInput extends ShellInput {
@@ -27,6 +28,8 @@ class SettingsInput extends ShellInput {
     if (ref.read(gameFoldersPanelProvider) case final panel?) {
       return _gameFolders.handle(key, panel);
     }
+
+    if (nav.editValue case final value?) return _edit(key, nav, value);
 
     if (nav.learning) {
       // En apprentissage, l'Isolate capture les touches; B annule
@@ -60,6 +63,9 @@ class SettingsInput extends ShellInput {
           sfx(
             notifier.intoContent() ? SoundEffect.select : SoundEffect.boundary,
           );
+        } else if (nav.row.stepper case final stepper?) {
+          sfx(SoundEffect.select);
+          notifier.startEditing(stepper.read(ref.read(settingsProvider)));
         } else {
           switch (nav.row.action) {
             case final action?:
@@ -79,6 +85,33 @@ class SettingsInput extends ShellInput {
         }
       default:
         break;
+    }
+  }
+
+  /// A numeric row holds the focus: ←/→ move the value by one, L/R by ten, A
+  /// saves it and B puts the saved value back.
+  void _edit(NavKey key, SettingsNavState nav, int value) {
+    final notifier = ref.read(settingsNavProvider.notifier);
+    switch (key) {
+      case NavKey.left:
+        cursor(notifier.adjust(-1));
+      case NavKey.right:
+        cursor(notifier.adjust(1));
+      case NavKey.l:
+      case NavKey.minus:
+        cursor(notifier.adjust(-10));
+      case NavKey.r:
+      case NavKey.plus:
+        cursor(notifier.adjust(10));
+      case NavKey.a:
+        sfx(SoundEffect.select);
+        notifier.stopEditing();
+        run(ref.read(settingsActionsProvider).saveStepper(nav.row, value));
+      case NavKey.b:
+        sfx(SoundEffect.back);
+        notifier.stopEditing();
+      default:
+        sfx(SoundEffect.boundary);
     }
   }
 }

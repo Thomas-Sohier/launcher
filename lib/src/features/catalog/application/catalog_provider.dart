@@ -95,18 +95,31 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     ...games,
     ...remote,
   ];
-  // Last launched first, as on the console; a row longer than
-  // [homeRowLimit] ends on the "All software" grid (catalog_order.dart).
+  // Last launched first, as on the console, unless Settings keep the order of
+  // the configuration (`home_order`); a row longer than `home_row_limit` ends
+  // on the "All software" grid (catalog_order.dart), in the order picked there
+  // with L/R, which keeps following the history.
   final recent = ref.watch(launchHistoryProvider).value ?? const <String>[];
+  final homeOrder = ref.watch(
+    settingsProvider.select((settings) => settings.homeOrder),
+  );
+  final rowRecent = homeOrder == HomeOrder.recent ? recent : const <String>[];
+  final limit = ref.watch(
+    settingsProvider.select((settings) => settings.homeRowLimit),
+  );
   final strings = ref.watch(stringsProvider);
+  final sort = ref.watch(
+    settingsProvider.select((settings) => settings.allSoftwareSort),
+  );
   final all = AllSoftwareFolder(
     title: strings.text('All software'),
-    children: byRecency(applications, recent),
+    children: bySoftwareSort(applications, recent, sort),
+    sort: sort,
   );
   CatalogNodeSection row(String name, List<CatalogNode> entries) =>
       CatalogNodeSection(
         name: name,
-        entries: withAllSoftware(byRecency(entries, recent), all),
+        entries: withAllSoftware(byRecency(entries, rowRecent), all, limit),
       );
   // Favourites pinned with Y get their own row, first, and are never cut
   // short: the user chose each of them. The tiles stay where they are in
@@ -114,7 +127,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   ref.watch(favoriteEntriesKeyProvider);
   final favorites = byRecency(
     _favorites(ref.read(settingsProvider).favoriteEntries, applications),
-    recent,
+    rowRecent,
   );
   final favoritesSection = favorites.isEmpty
       ? null
@@ -135,7 +148,9 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     if (favoritesSection != null) favoritesSection,
     row(
       'Accueil',
-      CatalogOrganizer(folderSources).organize(byRecency(applications, recent)),
+      CatalogOrganizer(
+        folderSources,
+      ).organize(byRecency(applications, rowRecent)),
     ),
   ];
 });

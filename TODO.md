@@ -53,12 +53,13 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   (`features/catalog/application/launch_history.dart`, fichier d'état
   `$XDG_STATE_HOME/switch-launcher/history.json`, enregistré par le shell au
   passage en `running`) ; rangées, dossiers et favoris triés par dernier
-  lancement (`catalog_order.dart`) ; rangée coupée à 12 + tuile *Tous les
-  logiciels* (tout le catalogue en grille). Reste ouvert : pas de choix de tri
-  dans *Tous les logiciels* (titre, source) comme sur la console, pas de
-  réglage pour revenir à l'ordre de la config (supprimer le fichier
-  d'historique le fait une fois), et la limite de 12 est une constante
-  (`homeRowLimit`).
+  lancement (`catalog_order.dart`) ; rangée coupée à `home_row_limit` (12 par
+  défaut, 6 à 100, réglée aux flèches dans Paramètres) + tuile *Tous les
+  logiciels* (tout le catalogue en grille), triée au choix avec L/R dans la
+  grille (dernier lancement, titre, source ; `all_software_sort`) ; réglage
+  *Ordre des tuiles* (`home_order`) pour garder l'ordre de la config. Deux
+  appuis sur R plus rapides que l'écriture de `config.toml` n'avancent que
+  d'un cran (l'action relit le réglage persisté).
 
 ## Partiellement faits / incohérences
 

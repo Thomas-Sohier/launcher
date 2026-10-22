@@ -3,6 +3,7 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -37,11 +38,13 @@ class HomeInput extends ShellInput {
         cursor(focus.down());
       case NavKey.l:
       case NavKey.minus:
+        if (_sortAllSoftware(-1)) return;
         sfx(
           focus.previousSection() ? SoundEffect.section : SoundEffect.boundary,
         );
       case NavKey.r:
       case NavKey.plus:
+        if (_sortAllSoftware(1)) return;
         sfx(focus.nextSection() ? SoundEffect.section : SoundEffect.boundary);
       case NavKey.a:
         _throttledConfirm();
@@ -100,6 +103,17 @@ class HomeInput extends ShellInput {
     }
     sfx(SoundEffect.launch);
     ctrl.launch(entry);
+  }
+
+  /// In the "All software" grid, L/R change its order instead of the section,
+  /// as on the console. The cursor stays on its tile, found by id.
+  bool _sortAllSoftware(int step) {
+    if (ref.read(focusProvider).currentFolder is! AllSoftwareFolder) {
+      return false;
+    }
+    sfx(SoundEffect.section);
+    run(ref.read(settingsActionsProvider).cycleAllSoftwareSort(step));
+    return true;
   }
 
   void _onDockAction(DockAction action) {

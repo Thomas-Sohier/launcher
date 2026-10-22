@@ -91,6 +91,15 @@ class SettingsActions {
         );
       case SettingsRowAction.cycleFolderSources:
         await _cycleFolderSources();
+      case SettingsRowAction.toggleHomeOrder:
+        final settings = ref.read(settingsProvider);
+        final order = settings.homeOrder == HomeOrder.recent
+            ? HomeOrder.config
+            : HomeOrder.recent;
+        await _save(
+          settings.copyWith(homeOrder: order),
+          _strings.labelled('Tile order', homeOrderLabel(order, _strings)),
+        );
       case SettingsRowAction.manageGameFolders:
         ref.read(gameFoldersPanelProvider.notifier).show();
       case SettingsRowAction.rescanGameFolders:
@@ -208,6 +217,34 @@ class SettingsActions {
     await _save(
       settings.copyWith(favoriteEntries: favorites),
       _strings.text(added ? 'Added to favourites' : 'Removed from favourites'),
+    );
+  }
+
+  /// Moves the "All software" grid to the next order ([step] 1) or the
+  /// previous one (-1), wrapping around. The footer shows the new order, so
+  /// only a failure is announced.
+  Future<void> cycleAllSoftwareSort(int step) async {
+    final settings = ref.read(settingsProvider);
+    const sorts = SoftwareSort.values;
+    final sort = sorts[(settings.allSoftwareSort.index + step) % sorts.length];
+    try {
+      await ref
+          .read(configProvider.notifier)
+          .saveSettings(settings.copyWith(allSoftwareSort: sort));
+    } catch (error) {
+      _toast(_strings.labelled('Could not save setting', error));
+    }
+  }
+
+  /// Saves the [value] set on the numeric [row]; an unchanged value writes
+  /// nothing.
+  Future<void> saveStepper(RowDef row, int value) async {
+    final stepper = row.stepper;
+    final settings = ref.read(settingsProvider);
+    if (stepper == null || stepper.read(settings) == value) return;
+    await _save(
+      stepper.write(settings, value),
+      _strings.labelled(row.label, value),
     );
   }
 

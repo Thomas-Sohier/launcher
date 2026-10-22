@@ -12,6 +12,14 @@ enum EntryType { native, x11 }
 
 enum CatalogSourceKind { local, moonlight, other }
 
+/// Order of the "All software" grid, picked there with L/R as on the console:
+/// last launched first, by title, or grouped by source.
+enum SoftwareSort { recent, title, source }
+
+/// Order of the home rows, their folders and the favourites: last launched
+/// first as on the console, or the order of the configuration.
+enum HomeOrder { recent, config }
+
 @immutable
 class CatalogSource {
   const CatalogSource({required this.kind, this.groupId});

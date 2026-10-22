@@ -9,6 +9,7 @@ class SettingsNavState {
     this.onContent = false,
     this.learning = false,
     this.pairingPin,
+    this.editValue,
   });
 
   final int categoryIndex;
@@ -17,7 +18,12 @@ class SettingsNavState {
   final bool learning;
   final String? pairingPin;
 
+  /// Value of the numeric row being set, not saved yet; null when no row
+  /// holds the focus.
+  final int? editValue;
+
   bool get pairing => pairingPin != null;
+  bool get editing => editValue != null;
 
   CatDef get category => kSettingsSchema[categoryIndex];
   RowDef get row => category.rows[rowIndex];
@@ -29,11 +35,18 @@ class SettingsNavState {
       rowIndex == other.rowIndex &&
       onContent == other.onContent &&
       learning == other.learning &&
-      pairingPin == other.pairingPin;
+      pairingPin == other.pairingPin &&
+      editValue == other.editValue;
 
   @override
-  int get hashCode =>
-      Object.hash(categoryIndex, rowIndex, onContent, learning, pairingPin);
+  int get hashCode => Object.hash(
+    categoryIndex,
+    rowIndex,
+    onContent,
+    learning,
+    pairingPin,
+    editValue,
+  );
 
   SettingsNavState copyWith({
     int? categoryIndex,
@@ -42,6 +55,8 @@ class SettingsNavState {
     bool? learning,
     String? pairingPin,
     bool clearPairingPin = false,
+    int? editValue,
+    bool clearEditValue = false,
   }) {
     return SettingsNavState(
       categoryIndex: categoryIndex ?? this.categoryIndex,
@@ -49,6 +64,7 @@ class SettingsNavState {
       onContent: onContent ?? this.onContent,
       learning: learning ?? this.learning,
       pairingPin: clearPairingPin ? null : pairingPin ?? this.pairingPin,
+      editValue: clearEditValue ? null : editValue ?? this.editValue,
     );
   }
 }

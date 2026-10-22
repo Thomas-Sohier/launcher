@@ -107,11 +107,17 @@ de page vient de `FocusState.breadcrumb` (nom de section + titres des dossiers
 ouverts).
 
 L'ordre des tuiles est décidé en amont, dans `sectionsProvider` : tri par
-dernier lancement et coupure à 12 avec la tuile *Tous les logiciels*
+dernier lancement (sauf `Settings.homeOrder == HomeOrder.config`, où les
+rangées, dossiers et favoris reçoivent un historique vide) et coupure à
+`Settings.homeRowLimit` avec la tuile *Tous les logiciels*
 (`catalog/application/catalog_order.dart`). Cette tuile est un dossier comme
 les autres (`AllSoftwareFolder`) : ouverture, grille, retour et fil d'Ariane
 n'ont rien de particulier ; seul `CatalogTile` la dessine avec un glyphe au
-lieu de l'aperçu 2×2. L'historique (`launch_history.dart`) est alimenté par
+lieu de l'aperçu 2×2. Ses enfants sont triés par `bySoftwareSort` selon
+`Settings.allSoftwareSort`, qu'elle porte (`AllSoftwareFolder.sort`) pour le
+pied de page. Dans cette grille, `HomeInput` détourne L/R vers
+`SettingsActions.cycleAllSoftwareSort` ; la grille retriée revient par
+`sectionsProvider` et `FocusNotifier` garde le curseur sur la tuile, par id. L'historique (`launch_history.dart`) est alimenté par
 `ShellController` depuis le flux du contrôleur de cycle de vie, pas par un
 `ref.listen` : un provider que plus aucun widget n'écoute est mis en pause
 par Riverpod, et un lancement passerait inaperçu.
@@ -150,3 +156,14 @@ Les flèches acceptent la répétition du clavier. Confirmer et revenir agissent
 Tout élément sélectionnable porte `FocusFrame` (`shared/widgets/focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation est infinie ; elle se fige quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
 
 Les sons sont déclenchés par les classes de surface (`app/shell/input/`) selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker et surcharge le provider. Les tests restent ainsi silencieux sans configuration. Le worker écrit dans un `SoundOutputPort` (ALSA sur Linux via `LinuxSoundOutput`, repli muet ailleurs), choisi par `platformSoundOutput()` dans `providers/audio_providers.dart`.
+
+## Réglages numériques
+
+Une ligne de Paramètres porte soit une action (`SettingsRowAction`, exécutée
+par **A**), soit un `RowStepper` (bornes, lecture et écriture dans
+`Settings`). Sur un stepper, **A** passe `SettingsNavState.editValue` à la
+valeur enregistrée : tant qu'elle est non nulle, `SettingsInput` route ←/→
+(±1) et L/R (±10) vers `SettingsNavNotifier.adjust`, et les déplacements du
+notifier sont bloqués. **A** appelle `SettingsActions.saveStepper` (rien
+n'est écrit si la valeur n'a pas changé), **B** abandonne le brouillon. La
+ligne affiche le brouillon entre deux chevrons, éteints aux bornes.

@@ -31,8 +31,31 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   void enter() => state = const SettingsNavState();
 
+  /// Learning, pairing and setting a number keep the focus where it is.
+  bool get _busy => state.learning || state.pairing || state.editing;
+
+  /// Holds the focus on the selected numeric row, starting from [value].
+  bool startEditing(int value) {
+    if (_busy || !state.onContent || state.row.stepper == null) return false;
+    state = state.copyWith(editValue: value);
+    return true;
+  }
+
+  /// Moves the value being set by [delta]; false at the bound.
+  bool adjust(int delta) {
+    final (value, stepper) = (state.editValue, state.row.stepper);
+    if (value == null || stepper == null) return false;
+    final next = stepper.step(value, delta);
+    if (next == value) return false;
+    state = state.copyWith(editValue: next);
+    return true;
+  }
+
+  /// Lets go of the numeric row; the caller saves the value or drops it.
+  void stopEditing() => state = state.copyWith(clearEditValue: true);
+
   bool up() {
-    if (state.learning || state.pairing) return false;
+    if (_busy) return false;
     if (state.onContent) {
       final selectable = state.category.selectableRowIndexes;
       final position = selectable.indexOf(state.rowIndex);
@@ -51,7 +74,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   bool down() {
-    if (state.learning || state.pairing) return false;
+    if (_busy) return false;
     if (state.onContent) {
       final selectable = state.category.selectableRowIndexes;
       final position = selectable.indexOf(state.rowIndex);
@@ -70,7 +93,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   bool intoContent() {
-    if (state.learning || state.pairing || state.onContent) return false;
+    if (_busy || state.onContent) return false;
     final selectable = state.category.selectableRowIndexes;
     if (selectable.isEmpty) return false;
     state = state.copyWith(onContent: true, rowIndex: selectable.first);
@@ -78,18 +101,18 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   bool backToSidebar() {
-    if (state.learning || state.pairing || !state.onContent) return false;
+    if (_busy || !state.onContent) return false;
     state = state.copyWith(onContent: false);
     return true;
   }
 
   void nextCategory() {
-    if (state.learning || state.pairing) return;
+    if (_busy) return;
     _selectCategory((state.categoryIndex + 1) % kSettingsSchema.length);
   }
 
   void previousCategory() {
-    if (state.learning || state.pairing) return;
+    if (_busy) return;
     final len = kSettingsSchema.length;
     _selectCategory((state.categoryIndex - 1 + len) % len);
   }

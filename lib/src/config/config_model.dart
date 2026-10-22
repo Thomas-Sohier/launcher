@@ -11,7 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
 export 'package:switch_launcher/src/features/catalog/models/catalog_application.dart'
-    show AppProfile, EntryType, GuideAction;
+    show AppProfile, EntryType, GuideAction, HomeOrder, SoftwareSort;
 
 AppProfile _profileFrom(String? s, String entryId) {
   switch (s) {
@@ -281,6 +281,9 @@ class Settings {
     Set<String> hiddenEntryIds = const {},
     List<String> favoriteEntries = const [],
     List<String> gameFolders = const [],
+    this.allSoftwareSort = SoftwareSort.recent,
+    this.homeOrder = HomeOrder.recent,
+    this.homeRowLimit = defaultHomeRowLimit,
     this.exeRunner = '',
     this.language = 'auto',
     this.soundEffects = true,
@@ -328,6 +331,23 @@ class Settings {
   /// them gets a tile; the order is the order they were added.
   final List<String> _gameFolders;
   List<String> get gameFolders => List.unmodifiable(_gameFolders);
+
+  /// Order of the "All software" grid, changed in the grid with L/R. The home
+  /// rows themselves always follow the last launch.
+  final SoftwareSort allSoftwareSort;
+
+  /// Order of the home rows, folders and favourites. [HomeOrder.config] keeps
+  /// the configuration order; the launch history is still recorded, so going
+  /// back to [HomeOrder.recent] loses nothing.
+  final HomeOrder homeOrder;
+
+  /// Tiles a home row shows before the "All software" tile takes over,
+  /// between [minHomeRowLimit] and [maxHomeRowLimit]. Set in Settings with the
+  /// arrows.
+  final int homeRowLimit;
+  static const defaultHomeRowLimit = 12;
+  static const minHomeRowLimit = 6;
+  static const maxHomeRowLimit = 100;
 
   /// What runs a Windows executable on Linux (`wine`, `umu-run`…). Empty:
   /// `.exe` files are not games there. Ignored on other platforms.
@@ -388,6 +408,15 @@ class Settings {
             .where((folder) => folder.isNotEmpty)
             .toSet(),
       ),
+      allSoftwareSort:
+          SoftwareSort.values.asNameMap()[m['all_software_sort']] ??
+          SoftwareSort.recent,
+      homeOrder:
+          HomeOrder.values.asNameMap()[m['home_order']] ?? HomeOrder.recent,
+      homeRowLimit: switch (m['home_row_limit']) {
+        final int limit => limit.clamp(minHomeRowLimit, maxHomeRowLimit),
+        _ => defaultHomeRowLimit,
+      },
       exeRunner: switch (m['exe_runner']) {
         final String runner => runner.trim(),
         _ => '',
@@ -428,6 +457,9 @@ class Settings {
     Set<String>? hiddenEntryIds,
     List<String>? favoriteEntries,
     List<String>? gameFolders,
+    SoftwareSort? allSoftwareSort,
+    HomeOrder? homeOrder,
+    int? homeRowLimit,
     String? exeRunner,
     String? language,
     bool? soundEffects,
@@ -456,6 +488,9 @@ class Settings {
       hiddenEntryIds: hiddenEntryIds ?? this.hiddenEntryIds,
       favoriteEntries: favoriteEntries ?? this.favoriteEntries,
       gameFolders: gameFolders ?? this.gameFolders,
+      allSoftwareSort: allSoftwareSort ?? this.allSoftwareSort,
+      homeOrder: homeOrder ?? this.homeOrder,
+      homeRowLimit: homeRowLimit ?? this.homeRowLimit,
       exeRunner: exeRunner ?? this.exeRunner,
       language: language ?? this.language,
       soundEffects: soundEffects ?? this.soundEffects,
@@ -486,6 +521,9 @@ class Settings {
       'hidden_entries': hiddenEntryIds.toList(growable: false),
       'favorite_entries': favoriteEntries,
       'game_folders': gameFolders,
+      'all_software_sort': allSoftwareSort.name,
+      'home_order': homeOrder.name,
+      'home_row_limit': homeRowLimit,
       'exe_runner': exeRunner,
       'language': language,
       'sound_effects': soundEffects,
@@ -524,6 +562,9 @@ class Settings {
           setEquals(hiddenEntryIds, other.hiddenEntryIds) &&
           listEquals(favoriteEntries, other.favoriteEntries) &&
           listEquals(gameFolders, other.gameFolders) &&
+          allSoftwareSort == other.allSoftwareSort &&
+          homeOrder == other.homeOrder &&
+          homeRowLimit == other.homeRowLimit &&
           exeRunner == other.exeRunner &&
           language == other.language &&
           soundEffects == other.soundEffects &&
@@ -552,6 +593,9 @@ class Settings {
     Object.hashAllUnordered(hiddenEntryIds),
     Object.hashAll(favoriteEntries),
     Object.hashAll(gameFolders),
+    allSoftwareSort,
+    homeOrder,
+    homeRowLimit,
     exeRunner,
     language,
     soundEffects,

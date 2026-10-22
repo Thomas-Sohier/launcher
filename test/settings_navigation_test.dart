@@ -61,7 +61,7 @@ void main() {
   });
 
   test(
-    'appearance includes language and home organisation, skipping heading',
+    'appearance includes language, home organisation and tile order, skipping heading',
     () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -80,6 +80,19 @@ void main() {
       expect(container.read(settingsNavProvider).rowIndex, 4);
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, 6);
+      expect(
+        kSettingsSchema[1].rows[6].action,
+        SettingsRowAction.cycleFolderSources,
+      );
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 7);
+      expect(
+        kSettingsSchema[1].rows[7].action,
+        SettingsRowAction.toggleHomeOrder,
+      );
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, 8);
+      expect(kSettingsSchema[1].rows[8].stepper, isNotNull);
       expect(navigation.down(), isFalse);
     },
   );

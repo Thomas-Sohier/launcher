@@ -15,15 +15,38 @@ class RowDef {
     this.label, {
     this.value,
     this.action,
+    this.stepper,
     this.isSectionHeading = false,
   });
   final String label;
   final RowValue? value;
   final SettingsRowAction? action;
+
+  /// A numeric setting: A holds the focus on the row, the arrows change the
+  /// value, A saves it and B puts it back.
+  final RowStepper? stepper;
   final bool isSectionHeading;
 
   /// Informational rows and section headings are skipped by controller focus.
-  bool get isSelectable => action != null && !isSectionHeading;
+  bool get isSelectable =>
+      (action != null || stepper != null) && !isSectionHeading;
+}
+
+/// A whole number set from the controller, between [min] and [max].
+class RowStepper {
+  const RowStepper({
+    required this.min,
+    required this.max,
+    required this.read,
+    required this.write,
+  });
+  final int min;
+  final int max;
+  final int Function(Settings settings) read;
+  final Settings Function(Settings settings, int value) write;
+
+  /// [value] moved by [delta], kept within [min]..[max].
+  int step(int value, int delta) => (value + delta).clamp(min, max);
 }
 
 class CatDef {
@@ -103,6 +126,12 @@ String folderSourcesLabel(Set<String> sources, AppStrings strings) {
   return strings.text('None');
 }
 
+String homeOrderLabel(HomeOrder order, AppStrings strings) =>
+    strings.text(switch (order) {
+      HomeOrder.recent => 'Last launched',
+      HomeOrder.config => 'Configuration',
+    });
+
 String _onOff(bool? value, AppStrings strings) =>
     strings.text(value == true ? 'On' : 'Off');
 String _surround(MoonlightSurround? value) => switch (value) {
@@ -159,6 +188,21 @@ final List<CatDef> kSettingsSchema = [
       'Folder organisation',
       value: (v, s, strings) => folderSourcesLabel(s.folderSources, strings),
       action: SettingsRowAction.cycleFolderSources,
+    ),
+    RowDef(
+      'Tile order',
+      value: (v, s, strings) => homeOrderLabel(s.homeOrder, strings),
+      action: SettingsRowAction.toggleHomeOrder,
+    ),
+    RowDef(
+      'Tiles per row',
+      value: (v, s, strings) => '${s.homeRowLimit}',
+      stepper: RowStepper(
+        min: Settings.minHomeRowLimit,
+        max: Settings.maxHomeRowLimit,
+        read: (s) => s.homeRowLimit,
+        write: (s, limit) => s.copyWith(homeRowLimit: limit),
+      ),
     ),
   ]),
   CatDef('Moonlight', Icons.cast_connected, [

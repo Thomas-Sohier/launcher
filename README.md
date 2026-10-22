@@ -41,7 +41,7 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `pmset`/`osascript` sur macOS, repli explicite ailleurs ; jamais par un shell,
   et un refus système est remonté en toast localisé.
 - **Dossiers** : *Organisation en dossiers* (`folder_sources = ["local",
-  "moonlight"]`, aussi réglable dans Paramètres › Accueil) regroupe les applis
+  "moonlight"]`, aussi réglable dans Paramètres › Apparence › Écran d'accueil) regroupe les applis
   locales et/ou les streams d’un même hôte Sunshine. La tuile dossier montre un
   aperçu 2×2 : au plus trois artworks, la quatrième cellule affichant le nombre
   d’applications. **A** ouvre le dossier : la rangée devient une **grille** de
@@ -97,12 +97,24 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   lancée est la première tuile, sous le curseur. L'historique est un fichier
   d'état, `$XDG_STATE_HOME/switch-launcher/history.json`
   (`~/.local/state/…` par défaut, 200 ids au plus), pas une clé de
-  `config.toml` ; le supprimer revient à l'ordre de la config.
-- **Tous les logiciels** : une rangée de plus de 12 tuiles est coupée à 12 et
-  se termine par la tuile *Tous les logiciels* (glyphe grille + nombre), qui
+  `config.toml` ; le supprimer revient à l'ordre de la config une fois.
+  Pour le garder, *Paramètres › Apparence › Écran d'accueil › Ordre des
+  tuiles* passe de *Dernier lancement* à *Configuration* (`home_order =
+  "config"`) : rangées, dossiers et favoris (dans l'ordre d'épinglage) ne
+  bougent plus. L'historique continue d'être tenu, revenir à *Dernier
+  lancement* ne perd rien ; la grille *Tous les logiciels* garde son propre
+  tri.
+- **Tous les logiciels** : une rangée plus longue que la limite (12 tuiles par
+  défaut, de 6 à 100 : *Paramètres › Apparence › Écran d'accueil › Tuiles par
+  rangée*, `home_row_limit`) est coupée à cette limite et se termine par la tuile *Tous les logiciels* (glyphe grille + nombre), qui
   ouvre en grille toutes les applications du catalogue — toutes sections et
-  sources confondues, hors tuiles retirées — dans le même ordre. La rangée
-  *Favoris* n'est jamais coupée.
+  sources confondues, hors tuiles retirées. Dans la grille, **L/R** changent
+  l'ordre au lieu de la section : *Dernier lancement* (par défaut, comme les
+  rangées), *Titre* (sans casse ni accents) ou *Source* (entrées de la config,
+  puis jeux, puis chaque hôte Moonlight, par titre). Le pied de page rappelle
+  l'ordre en cours (« R Tri : Titre ») ; le curseur reste sur sa tuile. Le
+  choix est gardé dans `all_software_sort`. La rangée *Favoris* n'est jamais
+  coupée.
 - **Favoris (Y)** : **Y** sur une tuile l'épingle (ou la détache) des favoris.
   Les tuiles épinglées forment une rangée *Favoris* en tête de la liste, par
   dernier lancement puis dans l'ordre où elles ont été épinglées, et portent
@@ -327,7 +339,7 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | **B** | Retour (dans le menu : reprise rapide) |
 | **X** | Menu *Options* de la tuile : informations, retirer de la liste, fermer le logiciel |
 | **Y** | Épingler / détacher la tuile des favoris (rangée *Favoris*) |
-| **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) |
+| **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) ; dans *Tous les logiciels* : changer l'ordre de la grille |
 | **Guide** (configurable) | Overlay pause / retour menu |
 
 Le dock donne aussi accès à *Manettes*, *Paramètres* et *Alimentation* :
@@ -350,6 +362,13 @@ ajoutés (la rangée les trie par dernier lancement, cet ordre départageant les
 tuiles jamais lancées) ; un id qui ne correspond plus à aucune application (entrée supprimée,
 hôte Moonlight absent) est ignoré plutôt que de laisser un trou. *Retirer de la
 liste* (X) détache aussi la tuile des favoris.
+
+*Paramètres › Apparence › Tuiles par rangée* se règle à la manette : **A**
+garde le focus sur la ligne (chevrons autour de la valeur), **←/→** retirent
+ou ajoutent 1, **L/R** 10, entre 6 et 100 (butée sonore aux bornes). **A**
+enregistre la valeur, **B** remet la valeur enregistrée ; ↑/↓ et le changement
+de catégorie sont bloqués tant que la ligne a le focus. L'accueil n'est mis à
+jour qu'à la validation.
 
 *Paramètres › Jeux* : **A** sur *Dossiers de jeux* ouvre le panneau des
 dossiers. Dans la liste, **A** sur *Ajouter un dossier…* ouvre le navigateur et
@@ -399,7 +418,15 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 - `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
   runtime, jamais persistés.
 - `folder_sources` (`["local", "moonlight"]`) regroupe les applis en tuiles
-  dossier ; vide par défaut. Même réglage dans Paramètres › Accueil.
+  dossier ; vide par défaut. Même réglage dans Paramètres › Apparence › Écran
+  d'accueil.
+- `home_order` (`recent` par défaut, `config`) : ordre des rangées, des
+  dossiers et des favoris — dernier lancement d'abord, ou ordre de la config.
+  Même réglage dans Paramètres › Apparence › Écran d'accueil (*Ordre des
+  tuiles*).
+- `home_row_limit` (`12` par défaut, de `6` à `100`, ramené dans ces bornes) :
+  nombre de tuiles d'une rangée avant la tuile *Tous les logiciels*. Même
+  réglage dans Paramètres › Apparence › Écran d'accueil (*Tuiles par rangée*).
 - `game_folders` (`["/home/kiosk/Jeux"]`) liste les dossiers de jeux, dans
   l'ordre d'ajout ; vide par défaut. Même réglage dans Paramètres › Jeux.
 - `exe_runner` (vide par défaut) : sous Linux, l'exécutable qui lance un `.exe`
@@ -412,6 +439,9 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 - `favorite_entries` liste les tuiles épinglées avec **Y** (`local:<id>`,
   `moonlight:<hôte>:<app>`, `games:<chemin du jeu>`), dans l'ordre où elles ont été épinglées ; vide par
   défaut. Retirer un id détache la tuile, il n'y a rien d'autre à écrire.
+- `all_software_sort` (`recent` par défaut, `title`, `source`) : ordre de la
+  grille *Tous les logiciels*, choisi dans la grille avec **L/R**. Les rangées
+  de l'accueil suivent toujours le dernier lancement.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
 
 ---
@@ -439,8 +469,16 @@ panneau d’informations, retrait persistant filtré du catalogue), **favoris**
 effet), **historique de lancement** (fichier d'état aller-retour, fichier
 absent ou abîmé = vide, enregistrement au passage en `running` une fois par
 exécution, depuis le shell ; tri des rangées, dossiers et favoris ; coupure à
-12 + *Tous les logiciels* qui ouvre tout le catalogue ; curseur qui suit la
-tuile lancée), **session conservée** (première tuile sans doublon, pastille,
+la limite + *Tous les logiciels* qui ouvre tout le catalogue ; curseur qui suit la
+tuile lancée), **tri de *Tous les logiciels*** (titre sans casse ni accents,
+source, égalités dans l'ordre des lancements, round-trip TOML, L/R dans la
+grille sans changer de section, curseur gardé sur sa tuile), **ordre de la
+config** (`home_order` : round-trip TOML, rangées, dossiers et favoris
+immobiles, grille *Tous les logiciels* qui suit encore l'historique, bascule
+depuis Paramètres), **limite des rangées** (`home_row_limit` : bornes 6–100
+au chargement, round-trip TOML, coupure ; réglage à la manette : A pour
+prendre la ligne, ←/→ ±1, L/R ±10, butées, ↑/↓ et catégories bloqués, A qui
+enregistre, B qui annule, A sans changement qui n'écrit rien), **session conservée** (première tuile sans doublon, pastille,
 libellé « Reprendre », curseur conservé à l’arrivée/au départ de la session,
 confirmation *Fermer le logiciel ?* : Annuler par défaut, fermer puis lancer,
 échec de fermeture sans lancement), **grille de dossier** (bascule rangée→grille, déplacement par rangées,
@@ -457,10 +495,12 @@ nettoyé —, repli
 navigateur aller-retour, ajout/retrait à la manette depuis le shell) et
 **emplacement des modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, la
-tuile *Tous les logiciels*, le
+tuile *Tous les logiciels* et sa grille triée par titre, le
 dossier ouvert en grille, l’accueil avec session conservée (locale en pause
 et stream Moonlight), la confirmation de fermeture de session et
-*Paramètres › Jeux* (catégorie, liste des dossiers, navigateur).
+*Paramètres › Apparence* (ligne *Ordre des tuiles*, *Tuiles par rangée* en
+cours de réglage) et *Paramètres › Jeux*
+(catégorie, liste des dossiers, navigateur).
 
 ---
 

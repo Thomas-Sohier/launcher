@@ -16,11 +16,15 @@ class ControllerButtonGlyph extends StatelessWidget {
 
   static const _shoulders = {'L', 'R', 'ZL', 'ZR'};
 
+  /// Label of the D-pad's left and right, drawn as a pair of chevrons: the
+  /// arrow characters are missing from the UI font.
+  static const leftRight = '←→';
+
   @override
   Widget build(BuildContext context) {
     final theme = context.launcher.theme;
     final size = theme.settings.hintButtonSize * unit;
-    final shoulder = _shoulders.contains(label);
+    final shoulder = _shoulders.contains(label) || label == leftRight;
     return Container(
       width: shoulder ? size * 1.45 : size,
       height: size,
@@ -29,18 +33,20 @@ class ControllerButtonGlyph extends StatelessWidget {
         color: theme.onSurface,
         borderRadius: BorderRadius.circular(shoulder ? size * .32 : size / 2),
       ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: theme
-            .scaledTextStyle(
-              theme.material.textTheme.bodyMedium,
-              unit * (label.length > 1 ? .78 : .92),
-              theme.background,
-              weight: FontWeight.w800,
-            )
-            .copyWith(height: 1),
-      ),
+      child: label == leftRight
+          ? Icon(Icons.code_rounded, size: size * .8, color: theme.background)
+          : Text(
+              label,
+              textAlign: TextAlign.center,
+              style: theme
+                  .scaledTextStyle(
+                    theme.material.textTheme.bodyMedium,
+                    unit * (label.length > 1 ? .78 : .92),
+                    theme.background,
+                    weight: FontWeight.w800,
+                  )
+                  .copyWith(height: 1),
+            ),
     );
   }
 }

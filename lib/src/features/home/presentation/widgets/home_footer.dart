@@ -15,6 +15,7 @@ class HomeFooter extends StatelessWidget {
     this.sectionName,
     this.canSwitchSection = false,
     this.canGoBack = false,
+    this.sortLabel,
   });
 
   final ResponsiveMetrics metrics;
@@ -22,6 +23,9 @@ class HomeFooter extends StatelessWidget {
   final String? sectionName;
   final bool canSwitchSection;
   final bool canGoBack;
+
+  /// Current order of the "All software" grid, changed with R; null elsewhere.
+  final String? sortLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +35,7 @@ class HomeFooter extends StatelessWidget {
     final unit = m.scale;
     final gap = m.safeInset * .5;
     final section = sectionName;
+    final sort = sortLabel;
     return SizedBox(
       height: m.footerHeight,
       child: Column(
@@ -80,6 +85,10 @@ class HomeFooter extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (sort != null) ...[
+                    ControllerHint(button: 'R', label: sort, unit: unit),
+                    SizedBox(width: gap * 1.2),
+                  ],
                   if (canGoBack) ...[
                     ControllerHint(
                       button: 'B',

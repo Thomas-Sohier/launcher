@@ -15,12 +15,15 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_organiz
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:toml/toml.dart';
 
 CatalogApplication _app(String id) => CatalogApplicationAdapter(
   namespace: 'local',
@@ -52,6 +55,17 @@ class _Config extends ConfigNotifier {
       ),
     ],
   );
+
+  /// Applies the settings without touching config.toml.
+  @override
+  Future<void> saveSettings(Settings newSettings) async {
+    state = AsyncData(
+      LauncherConfig(
+        settings: newSettings,
+        sections: state.value?.sections ?? const [],
+      ),
+    );
+  }
 }
 
 LifecycleSnapshot _snapshot(String id, LifecycleState state) =>
@@ -112,9 +126,9 @@ void main() {
       final apps = [for (var i = 0; i < 14; i++) _app('$i')];
       final all = AllSoftwareFolder(title: 'All', children: apps);
 
-      expect(withAllSoftware(apps.take(12).toList(), all), hasLength(12));
-      final row = withAllSoftware(apps, all);
-      expect(row, hasLength(homeRowLimit + 1));
+      expect(withAllSoftware(apps.take(12).toList(), all, 12), hasLength(12));
+      final row = withAllSoftware(apps, all, 12);
+      expect(row, hasLength(Settings.defaultHomeRowLimit + 1));
       expect(row.last, same(all));
       expect(all.id, 'folder:all');
       expect(all.badge, '14');
@@ -253,13 +267,13 @@ void main() {
       );
 
       final row = container.read(sectionsProvider).single.entries;
-      expect(row, hasLength(homeRowLimit + 1));
+      expect(row, hasLength(Settings.defaultHomeRowLimit + 1));
       expect(row.first.id, 'local:app13');
       expect(row.last, isA<AllSoftwareFolder>());
       expect(row.last.title, 'All software');
 
       final focus = container.read(focusProvider.notifier);
-      for (var i = 0; i < homeRowLimit; i++) {
+      for (var i = 0; i < Settings.defaultHomeRowLimit; i++) {
         focus.right();
       }
       expect(focus.openSelectedFolder(), isTrue);
@@ -288,6 +302,75 @@ void main() {
         ]);
       },
     );
+
+    test(
+      'the config order leaves rows, folders and favourites alone',
+      () async {
+        final ids = [for (var i = 0; i < 13; i++) 'app$i'];
+        final (:container, store: _) = await _setUp(
+          ids,
+          recent: const ['local:app12', 'local:app3'],
+          settings: const Settings(
+            homeOrder: HomeOrder.config,
+            favoriteEntries: ['local:app1', 'local:app3'],
+          ),
+        );
+
+        final sections = container.read(sectionsProvider);
+        expect(_ids(sections.first.entries), ['local:app1', 'local:app3']);
+        final row = sections.last.entries;
+        expect(_ids(row.take(Settings.defaultHomeRowLimit)), [
+          for (var i = 0; i < Settings.defaultHomeRowLimit; i++) 'local:app$i',
+        ]);
+        // The grid keeps its own order, which still follows the history.
+        expect(_ids((row.last as CatalogFolder).children.take(2)), [
+          'local:app12',
+          'local:app3',
+        ]);
+      },
+    );
+
+    test('the Settings row switches the order back and forth', () async {
+      final (:container, store: _) = await _setUp(
+        const ['a', 'b', 'c'],
+        recent: const ['local:c'],
+        settings: const Settings(folderSources: {'local'}),
+      );
+      List<String> folder() => _ids(
+        (container.read(sectionsProvider).single.entries.single
+                as CatalogFolder)
+            .children,
+      );
+      final actions = container.read(settingsActionsProvider);
+      expect(folder(), ['local:c', 'local:a', 'local:b']);
+
+      await actions.execute(SettingsRowAction.toggleHomeOrder);
+      expect(container.read(settingsProvider).homeOrder, HomeOrder.config);
+      expect(folder(), ['local:a', 'local:b', 'local:c']);
+
+      await actions.execute(SettingsRowAction.toggleHomeOrder);
+      expect(container.read(settingsProvider).homeOrder, HomeOrder.recent);
+      expect(folder(), ['local:c', 'local:a', 'local:b']);
+    });
+
+    test('home_order parses, defaults and round-trips', () {
+      Settings parse(String toml) =>
+          LauncherConfig.fromMap(TomlDocument.parse(toml).toMap()).settings;
+
+      expect(const Settings().homeOrder, HomeOrder.recent);
+      expect(
+        parse('[settings]\nhome_order = "config"').homeOrder,
+        HomeOrder.config,
+      );
+      expect(parse('[settings]\nhome_order = 3').homeOrder, HomeOrder.recent);
+      const settings = Settings(homeOrder: HomeOrder.config);
+      final reloaded = parse(
+        TomlDocument.fromMap(
+          LauncherConfig(settings: settings, sections: const []).toMap(),
+        ).toString(),
+      );
+      expect(reloaded.homeOrder, HomeOrder.config);
+    });
 
     test('folders take the place of their last launched child', () async {
       final (:container, store: _) = await _setUp(

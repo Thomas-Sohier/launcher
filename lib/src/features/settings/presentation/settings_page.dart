@@ -367,12 +367,14 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
             if (def.isSectionHeading) {
               return _SectionHeading(label: def.label, unit: widget.unit);
             }
+            final isSelected =
+                widget.nav.onContent && rowIndex == widget.nav.rowIndex;
             return _SettingRowTile(
               def: def,
-              isSelected:
-                  widget.nav.onContent && rowIndex == widget.nav.rowIndex,
+              isSelected: isSelected,
               value:
                   def.value?.call(widget.view, widget.settings, strings) ?? '',
+              editValue: isSelected ? widget.nav.editValue : null,
               unit: widget.unit,
             );
           },
@@ -464,11 +466,16 @@ class _SettingRowTile extends StatelessWidget {
     required this.isSelected,
     required this.value,
     required this.unit,
+    this.editValue,
   });
   final RowDef def;
   final bool isSelected;
   final String value;
   final double unit;
+
+  /// Value being set with the arrows, shown between chevrons that fade at
+  /// the bounds; null when the row does not hold the focus.
+  final int? editValue;
 
   @override
   Widget build(BuildContext context) {
@@ -521,19 +528,68 @@ class _SettingRowTile extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                value,
-                style: theme.scaledTextStyle(
-                  theme.material.textTheme.bodyLarge,
-                  unit,
-                  def.action != null ? theme.accent : theme.muted,
-                  weight: FontWeight.w400,
+              if ((editValue, def.stepper) case (final edited?, final stepper?))
+                _Stepper(
+                  value: edited,
+                  stepper: stepper,
+                  unit: unit,
+                  style: theme.scaledTextStyle(
+                    theme.material.textTheme.titleLarge,
+                    unit,
+                    theme.accent,
+                    weight: FontWeight.w500,
+                  ),
+                )
+              else
+                Text(
+                  value,
+                  style: theme.scaledTextStyle(
+                    theme.material.textTheme.bodyLarge,
+                    unit,
+                    def.isSelectable ? theme.accent : theme.muted,
+                    weight: FontWeight.w400,
+                  ),
                 ),
-              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.value,
+    required this.stepper,
+    required this.unit,
+    required this.style,
+  });
+  final int value;
+  final RowStepper stepper;
+  final double unit;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    final size = (style.fontSize ?? 20) * 1.3;
+    Icon chevron(IconData icon, bool enabled) => Icon(
+      icon,
+      size: size,
+      color: enabled ? theme.accent : theme.muted.withValues(alpha: .35),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chevron(Icons.chevron_left_rounded, value > stepper.min),
+        // Wide enough for the largest value, so the chevrons do not move.
+        SizedBox(
+          width: size * '${stepper.max}'.length * .5,
+          child: Text('$value', textAlign: TextAlign.center, style: style),
+        ),
+        chevron(Icons.chevron_right_rounded, value < stepper.max),
+      ],
     );
   }
 }
@@ -694,6 +750,31 @@ class _SettingsHintBar extends StatelessWidget {
     final scope = context.launcher;
     final theme = scope.theme;
     final strings = scope.strings;
+    final gap = SizedBox(width: theme.settings.footerHintGap * unit);
+    if (nav.editing) {
+      return ControllerHintBar(
+        unit: unit,
+        children: [
+          ControllerHint(
+            button: ControllerButtonGlyph.leftRight,
+            label: strings.text('Adjust'),
+            unit: unit,
+          ),
+          gap,
+          ControllerHint(button: 'L', label: '−10', unit: unit),
+          gap,
+          ControllerHint(button: 'R', label: '+10', unit: unit),
+          gap,
+          ControllerHint(button: 'A', label: 'OK', unit: unit),
+          gap,
+          ControllerHint(
+            button: 'B',
+            label: strings.text('Cancel'),
+            unit: unit,
+          ),
+        ],
+      );
+    }
     return ControllerHintBar(
       unit: unit,
       children: [

@@ -405,11 +405,11 @@ void main() {
     );
   }
 
-  /// A row cut at [homeRowLimit] ends on the "All software" tile, drawn with
+  /// A row cut at [Settings.defaultHomeRowLimit] ends on the "All software" tile, drawn with
   /// its own glyph rather than a preview of the artworks already on screen.
-  Widget homeAllSoftware() {
+  Widget homeAllSoftware({bool opened = false}) {
     final apps = [
-      for (var i = 0; i < homeRowLimit + 2; i++)
+      for (var i = 0; i < Settings.defaultHomeRowLimit + 2; i++)
         CatalogApplicationAdapter(
           namespace: 'local',
           sourceId: '$i',
@@ -419,18 +419,28 @@ void main() {
           launchSpec: ApplicationLaunchSpec(executable: '$i'),
         ),
     ];
+    // Opened, the grid shows the whole catalogue sorted by title, the order
+    // being named in the footer (R).
     final all = AllSoftwareFolder(
       title: const AppStrings('fr').text('All software'),
-      children: apps,
+      children: opened
+          ? bySoftwareSort(apps, const [], SoftwareSort.title)
+          : apps,
+      sort: opened ? SoftwareSort.title : SoftwareSort.recent,
     );
     return _homePreview(
       settings: config.settings,
       theme: theme,
       focus: FocusState(
         sections: [
-          CatalogNodeSection(name: 'Apps', entries: withAllSoftware(apps, all)),
+          CatalogNodeSection(
+            name: 'Apps',
+            entries: withAllSoftware(apps, all, Settings.defaultHomeRowLimit),
+          ),
         ],
-        tileIndex: homeRowLimit,
+        folderPath: [if (opened) all.id],
+        tileIndex: opened ? 0 : Settings.defaultHomeRowLimit,
+        tilesPerRow: ResponsiveMetrics.of(const Size(1920, 1080)).gridColumns,
       ),
       assetsRoot: '/nonexistent',
     );
@@ -588,6 +598,7 @@ void main() {
     int categoryIndex = 0,
     int rowIndex = 0,
     String? pairingPin,
+    int? editValue,
     GameFoldersPanel? gameFolders,
   }) {
     return scoped(
@@ -598,6 +609,7 @@ void main() {
           onContent: onContent,
           learning: learning,
           pairingPin: pairingPin,
+          editValue: editValue,
         ),
         view: SettingsView(
           guideBinding: Binding.guideButton(),
@@ -689,6 +701,16 @@ void main() {
       1920,
       1080,
       homeAllSoftware(),
+    ),
+  );
+  testWidgets(
+    'home All software grid sorted by title 1920x1080',
+    (t) => capture(
+      t,
+      'home_all_software_grid_1920x1080',
+      1920,
+      1080,
+      homeAllSoftware(opened: true),
     ),
   );
   testWidgets(
@@ -865,6 +887,26 @@ void main() {
       1920,
       1080,
       settings(onContent: true, learning: true),
+    ),
+  );
+  testWidgets(
+    'Appearance settings, tile order selected 1920x1080',
+    (t) => capture(
+      t,
+      'settings_appearance_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 1, rowIndex: 7, onContent: true),
+    ),
+  );
+  testWidgets(
+    'Tiles per row being set 1920x1080',
+    (t) => capture(
+      t,
+      'settings_row_limit_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 1, rowIndex: 8, onContent: true, editValue: 24),
     ),
   );
   testWidgets(

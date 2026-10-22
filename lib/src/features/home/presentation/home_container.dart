@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -89,13 +90,25 @@ class _HomeFooterHost extends ConsumerWidget {
             : 'Resume',
       ),
     );
+    // In the "All software" grid, L/R pick its order instead of the section.
+    final sort = ref.watch(
+      focusProvider.select(
+        (s) => switch (s.currentFolder) {
+          AllSoftwareFolder(:final sort) => sort,
+          _ => null,
+        },
+      ),
+    );
     return HomeFooter(
       metrics: metrics,
       confirmLabel: strings.text(confirm),
       sectionName: ref.watch(focusProvider.select((s) => _sectionLabel(s))),
-      canSwitchSection: ref.watch(
-        focusProvider.select((s) => s.sections.length > 1),
-      ),
+      canSwitchSection:
+          sort == null &&
+          ref.watch(focusProvider.select((s) => s.sections.length > 1)),
+      sortLabel: sort == null
+          ? null
+          : strings.labelled('Sort', strings.text(_sortName(sort))),
       canGoBack: ref.watch(
         focusProvider.select((s) => s.folderPath.isNotEmpty),
       ),
@@ -155,6 +168,12 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
     });
   }
 }
+
+String _sortName(SoftwareSort sort) => switch (sort) {
+  SoftwareSort.recent => 'Last launched',
+  SoftwareSort.title => 'Title',
+  SoftwareSort.source => 'Source',
+};
 
 /// Section label shown in the footer: the open folder adds a breadcrumb
 /// (`Accueil › PC local`) so the depth is visible without a second header.

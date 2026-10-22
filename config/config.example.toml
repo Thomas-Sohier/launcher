@@ -52,6 +52,21 @@ hidden_entries = []
 # sits above the configured sections. Same id scheme as `hidden_entries`.
 favorite_entries = []
 
+# Order of the "All software" grid, changed in the grid with L/R: "recent"
+# (last launched first, like the home rows), "title", or "source" (config
+# entries, then games, then each Moonlight host, each by title).
+all_software_sort = "recent"
+
+# Order of the home rows, their folders and the favourites: "recent" (last
+# launched first, as on the console) or "config" (the order of this file;
+# favourites in the order they were pinned). Also in Paramètres > Apparence.
+home_order = "recent"
+
+# Tiles a home row shows before the "All software" tile, from 6 to 100 (values
+# outside are brought back in range). Also in Paramètres > Apparence, set with
+# the arrows.
+home_row_limit = 12
+
 # Game folders, picked in-app in Paramètres > Jeux > Dossiers de jeux. Every
 # game found in their subfolders (up to 6 levels; installers, runtimes and
 # crash reporters skipped) gets a tile; ids are `games:<path to the game>`.

@@ -178,6 +178,15 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     gameFolders: listChanged(next.gameFolders, base.gameFolders)
         ? next.gameFolders
         : current.gameFolders,
+    allSoftwareSort: next.allSoftwareSort != base.allSoftwareSort
+        ? next.allSoftwareSort
+        : current.allSoftwareSort,
+    homeOrder: next.homeOrder != base.homeOrder
+        ? next.homeOrder
+        : current.homeOrder,
+    homeRowLimit: next.homeRowLimit != base.homeRowLimit
+        ? next.homeRowLimit
+        : current.homeRowLimit,
     exeRunner: next.exeRunner != base.exeRunner
         ? next.exeRunner
         : current.exeRunner,

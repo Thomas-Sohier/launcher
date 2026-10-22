@@ -4,6 +4,7 @@ enum SettingsRowAction {
   cycleAccent,
   cycleTileRatio,
   cycleFolderSources,
+  toggleHomeOrder,
   toggleSoundEffects,
   cycleSoundVolume,
   manageGameFolders,
