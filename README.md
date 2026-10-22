@@ -88,9 +88,25 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `hidden_entries` sans toucher à l'entrée de configuration ; *Fermer le
   logiciel* n'apparaît que pour l'application en cours, session conservée
   comprise.
+- **Ordre des tuiles — dernier lancement** : chaque rangée (sections, enfants
+  des dossiers, favoris) place en tête les applications lancées le plus
+  récemment ; un dossier prend la place de son enfant le plus récent, et les
+  applications jamais lancées suivent dans l'ordre de la config. Un lancement
+  compte quand la fenêtre de l'appli est apparue (`running`) : un échec ne
+  bouge rien, une reprise après pause non plus. Au retour à l'accueil, l'appli
+  lancée est la première tuile, sous le curseur. L'historique est un fichier
+  d'état, `$XDG_STATE_HOME/switch-launcher/history.json`
+  (`~/.local/state/…` par défaut, 200 ids au plus), pas une clé de
+  `config.toml` ; le supprimer revient à l'ordre de la config.
+- **Tous les logiciels** : une rangée de plus de 12 tuiles est coupée à 12 et
+  se termine par la tuile *Tous les logiciels* (glyphe grille + nombre), qui
+  ouvre en grille toutes les applications du catalogue — toutes sections et
+  sources confondues, hors tuiles retirées — dans le même ordre. La rangée
+  *Favoris* n'est jamais coupée.
 - **Favoris (Y)** : **Y** sur une tuile l'épingle (ou la détache) des favoris.
-  Les tuiles épinglées forment une rangée *Favoris* en tête de la liste, dans
-  l'ordre où elles ont été ajoutées, et portent une étoile sur la vignette.
+  Les tuiles épinglées forment une rangée *Favoris* en tête de la liste, par
+  dernier lancement puis dans l'ordre où elles ont été épinglées, et portent
+  une étoile sur la vignette.
   L'état vit dans `favorite_entries` ; la tuile reste aussi dans sa section
   d'origine. Un dossier n'est pas épinglable.
 - **Session conservée** : Retour à l’accueil ne ferme pas l’application. Elle
@@ -330,7 +346,8 @@ comprise.
 passe en tête (elle disparaît si elle est vide) et l'étoile marque les tuiles
 concernées ; sur le dock ou sur un dossier, **Y** sonne la butée. Les ids
 épinglés sont conservés dans `favorite_entries`, dans l'ordre où ils ont été
-ajoutés ; un id qui ne correspond plus à aucune application (entrée supprimée,
+ajoutés (la rangée les trie par dernier lancement, cet ordre départageant les
+tuiles jamais lancées) ; un id qui ne correspond plus à aucune application (entrée supprimée,
 hôte Moonlight absent) est ignoré plutôt que de laisser un trou. *Retirer de la
 liste* (X) détache aussi la tuile des favoris.
 
@@ -393,7 +410,7 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   `moonlight:<hôte>:<app>`, `games:<chemin du jeu>`) ; vide par défaut. Supprimer une entrée de cette
   liste fait revenir la tuile au prochain démarrage.
 - `favorite_entries` liste les tuiles épinglées avec **Y** (`local:<id>`,
-  `moonlight:<hôte>:<app>`, `games:<chemin du jeu>`), dans l'ordre de la rangée *Favoris* ; vide par
+  `moonlight:<hôte>:<app>`, `games:<chemin du jeu>`), dans l'ordre où elles ont été épinglées ; vide par
   défaut. Retirer un id détache la tuile, il n'y a rien d'autre à écrire.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
 
@@ -419,7 +436,11 @@ navigation Settings/home, **menu Power** (argv de chaque backend, repli
 `UnsupportedPower`, refus remonté), **menu Options** de tuile (sélection,
 panneau d’informations, retrait persistant filtré du catalogue), **favoris**
 (round-trip TOML, rangée dédiée, étoile sur la tuile, Y sur dossier/dock sans
-effet), **session conservée** (première tuile sans doublon, pastille,
+effet), **historique de lancement** (fichier d'état aller-retour, fichier
+absent ou abîmé = vide, enregistrement au passage en `running` une fois par
+exécution, depuis le shell ; tri des rangées, dossiers et favoris ; coupure à
+12 + *Tous les logiciels* qui ouvre tout le catalogue ; curseur qui suit la
+tuile lancée), **session conservée** (première tuile sans doublon, pastille,
 libellé « Reprendre », curseur conservé à l’arrivée/au départ de la session,
 confirmation *Fermer le logiciel ?* : Annuler par défaut, fermer puis lancer,
 échec de fermeture sans lancement), **grille de dossier** (bascule rangée→grille, déplacement par rangées,
@@ -435,7 +456,8 @@ nettoyé —, repli
 `UnsupportedGameLibrary`, round-trip TOML, rangée *Jeux* et dossier *PC local*,
 navigateur aller-retour, ajout/retrait à la manette depuis le shell) et
 **emplacement des modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
-Power, les options de tuile (liste et informations), la rangée des favoris, le
+Power, les options de tuile (liste et informations), la rangée des favoris, la
+tuile *Tous les logiciels*, le
 dossier ouvert en grille, l’accueil avec session conservée (locale en pause
 et stream Moonlight), la confirmation de fermeture de session et
 *Paramètres › Jeux* (catégorie, liste des dossiers, navigateur).

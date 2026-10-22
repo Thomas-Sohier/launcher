@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
@@ -93,45 +95,53 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     ...games,
     ...remote,
   ];
-  // Favourites pinned with Y get their own row, first, in the order the user
-  // added them (the config list keeps that order). The tiles stay where they
-  // are in their own sections, as on the console.
+  // Last launched first, as on the console; a row longer than
+  // [homeRowLimit] ends on the "All software" grid (catalog_order.dart).
+  final recent = ref.watch(launchHistoryProvider).value ?? const <String>[];
+  final strings = ref.watch(stringsProvider);
+  final all = AllSoftwareFolder(
+    title: strings.text('All software'),
+    children: byRecency(applications, recent),
+  );
+  CatalogNodeSection row(String name, List<CatalogNode> entries) =>
+      CatalogNodeSection(
+        name: name,
+        entries: withAllSoftware(byRecency(entries, recent), all),
+      );
+  // Favourites pinned with Y get their own row, first, and are never cut
+  // short: the user chose each of them. The tiles stay where they are in
+  // their own sections, as on the console.
   ref.watch(favoriteEntriesKeyProvider);
-  final favorites = _favorites(
-    ref.read(settingsProvider).favoriteEntries,
-    applications,
+  final favorites = byRecency(
+    _favorites(ref.read(settingsProvider).favoriteEntries, applications),
+    recent,
   );
   final favoritesSection = favorites.isEmpty
       ? null
       : CatalogApplicationSection(
-          name: ref.watch(stringsProvider).text('Favorites'),
+          name: strings.text('Favorites'),
           entries: favorites,
         );
   if (!folderSources.contains('local') &&
       !folderSources.contains('moonlight')) {
     return List.unmodifiable([
       if (favoritesSection != null) favoritesSection,
-      ...visibleLocal,
-      if (games.isNotEmpty)
-        CatalogApplicationSection(
-          name: ref.watch(stringsProvider).text('Games'),
-          entries: games,
-        ),
-      if (remote.isNotEmpty)
-        CatalogApplicationSection(name: 'Moonlight', entries: remote),
+      for (final section in visibleLocal) row(section.name, section.entries),
+      if (games.isNotEmpty) row(strings.text('Games'), games),
+      if (remote.isNotEmpty) row('Moonlight', remote),
     ]);
   }
   return [
     if (favoritesSection != null) favoritesSection,
-    CatalogNodeSection(
-      name: 'Accueil',
-      entries: CatalogOrganizer(folderSources).organize(applications),
+    row(
+      'Accueil',
+      CatalogOrganizer(folderSources).organize(byRecency(applications, recent)),
     ),
   ];
 });
 
 /// Pinned ids resolved against the applications currently on offer, in the
-/// pinned order. Ids that no longer exist (entry deleted from the config, a
+/// pinned order (the order among those never launched). Ids that no longer exist (entry deleted from the config, a
 /// Moonlight host gone) are skipped instead of leaving a hole in the row.
 List<CatalogApplication> _favorites(
   List<String> ids,

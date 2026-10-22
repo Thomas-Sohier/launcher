@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -160,12 +161,19 @@ class CatalogTile extends StatelessWidget {
         .take(3)
         .toList();
     final gap = height * .035;
-    if (artworks.isEmpty) {
-      // Nothing to preview: the folder glyph carries the count underneath.
+    // Nothing to preview, or the "All software" tile, whose first artworks
+    // would repeat the row: the glyph carries the count underneath.
+    if (artworks.isEmpty || folder is AllSoftwareFolder) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.folder_rounded, size: height * .36, color: theme.muted),
+          Icon(
+            folder is AllSoftwareFolder
+                ? Icons.apps_rounded
+                : Icons.folder_rounded,
+            size: height * .36,
+            color: theme.muted,
+          ),
           if (badge != null) ...[
             SizedBox(height: height * .05),
             TileBadge(text: badge, fontSize: badgeFontSize),

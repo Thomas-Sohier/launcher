@@ -30,9 +30,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   `_favorites` (ids périmés ignorés) ; le curseur reste sur sa section grâce au
   suivi par nom dans `FocusNotifier._updateSections`. Sur le dock ou un dossier,
   **Y** sonne la butée ; *Retirer de la liste* (X) détache aussi la tuile des
-  favoris. Reste ouvert : l'ordre par **dernier lancement** (aucun
-  historique de lancement n'est conservé) — à traiter avec la tuile « Tous les
-  logiciels » ci-dessous.
+  favoris. La rangée suit le dernier lancement (voir *Ordre des tuiles*).
 - [x] **Dossiers de jeux** : *Paramètres › Jeux* choisit des dossiers à la
   manette (navigateur depuis le dossier personnel, les disques montés et `/`),
   les sous-dossiers sont scannés et chaque jeu devient une tuile (rangée
@@ -51,10 +49,16 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **Fond vidéo** (M7, *roadmap*).
 - [ ] **Utilisateurs** : un seul profil, avatar = initiale. Ajouter une image
   d'avatar configurable, éventuellement plusieurs profils.
-- [ ] **Ordre des tuiles** : ordre de la config uniquement (les favoris, eux,
-  ont leur propre rangée en tête depuis **Y**). Envisager le tri par dernier
-  lancement — il faudrait persister un historique — et une tuile « Tous les
-  logiciels ».
+- [x] **Ordre des tuiles** : historique de lancement
+  (`features/catalog/application/launch_history.dart`, fichier d'état
+  `$XDG_STATE_HOME/switch-launcher/history.json`, enregistré par le shell au
+  passage en `running`) ; rangées, dossiers et favoris triés par dernier
+  lancement (`catalog_order.dart`) ; rangée coupée à 12 + tuile *Tous les
+  logiciels* (tout le catalogue en grille). Reste ouvert : pas de choix de tri
+  dans *Tous les logiciels* (titre, source) comme sur la console, pas de
+  réglage pour revenir à l'ordre de la config (supprimer le fichier
+  d'historique le fait une fois), et la limite de 12 est une constante
+  (`homeRowLimit`).
 
 ## Partiellement faits / incohérences
 

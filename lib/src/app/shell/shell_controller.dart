@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/app/shell/input/page_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
@@ -98,9 +99,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
     final ctrl = _lifecycle;
     if (ctrl != null) {
+      final history = ref.read(launchHistoryProvider.notifier);
       subs
         ..add(ctrl.onSignal.listen(_onControllerSignal))
-        ..add(ctrl.onError.listen(_feedback.toast));
+        ..add(ctrl.onError.listen(_feedback.toast))
+        // Orders the home rows by last launch.
+        ..add(ctrl.onState.listen((_) => history.observe(ctrl.snapshot)));
     }
 
     ref.onDispose(() {

@@ -15,6 +15,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
@@ -404,6 +405,37 @@ void main() {
     );
   }
 
+  /// A row cut at [homeRowLimit] ends on the "All software" tile, drawn with
+  /// its own glyph rather than a preview of the artworks already on screen.
+  Widget homeAllSoftware() {
+    final apps = [
+      for (var i = 0; i < homeRowLimit + 2; i++)
+        CatalogApplicationAdapter(
+          namespace: 'local',
+          sourceId: '$i',
+          source: const CatalogSource(kind: CatalogSourceKind.local),
+          title: [..._media, ..._games][i % 7].title,
+          artwork: Uri.file('$_artDir/${[..._media, ..._games][i % 7].id}.png'),
+          launchSpec: ApplicationLaunchSpec(executable: '$i'),
+        ),
+    ];
+    final all = AllSoftwareFolder(
+      title: const AppStrings('fr').text('All software'),
+      children: apps,
+    );
+    return _homePreview(
+      settings: config.settings,
+      theme: theme,
+      focus: FocusState(
+        sections: [
+          CatalogNodeSection(name: 'Apps', entries: withAllSoftware(apps, all)),
+        ],
+        tileIndex: homeRowLimit,
+      ),
+      assetsRoot: '/nonexistent',
+    );
+  }
+
   Widget foldersHome({required bool opened}) => _homePreview(
     settings: config.settings.copyWith(
       folderSources: const {'local', 'moonlight'},
@@ -648,6 +680,16 @@ void main() {
   testWidgets(
     'home dock focused 1920x1080',
     (t) => capture(t, 'home_dock_1920x1080', 1920, 1080, homeDockFocused()),
+  );
+  testWidgets(
+    'home All software tile 1920x1080',
+    (t) => capture(
+      t,
+      'home_all_software_1920x1080',
+      1920,
+      1080,
+      homeAllSoftware(),
+    ),
   );
   testWidgets(
     'home favourites 1920x1080',

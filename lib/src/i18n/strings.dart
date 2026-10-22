@@ -145,6 +145,7 @@ const _fr = <String, String>{
   'Power off': 'Éteindre',
   'Options': 'Options',
   'Favorites': 'Favoris',
+  'All software': 'Tous les logiciels',
   'Added to favourites': 'Ajoutée aux favoris',
   'Removed from favourites': 'Retirée des favoris',
   'Informations': 'Informations',

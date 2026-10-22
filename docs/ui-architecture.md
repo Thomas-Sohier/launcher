@@ -106,6 +106,16 @@ rangée sans que l'état de navigation connaisse l'écran. Le fil d'Ariane du pi
 de page vient de `FocusState.breadcrumb` (nom de section + titres des dossiers
 ouverts).
 
+L'ordre des tuiles est décidé en amont, dans `sectionsProvider` : tri par
+dernier lancement et coupure à 12 avec la tuile *Tous les logiciels*
+(`catalog/application/catalog_order.dart`). Cette tuile est un dossier comme
+les autres (`AllSoftwareFolder`) : ouverture, grille, retour et fil d'Ariane
+n'ont rien de particulier ; seul `CatalogTile` la dessine avec un glyphe au
+lieu de l'aperçu 2×2. L'historique (`launch_history.dart`) est alimenté par
+`ShellController` depuis le flux du contrôleur de cycle de vie, pas par un
+`ref.listen` : un provider que plus aucun widget n'écoute est mis en pause
+par Riverpod, et un lancement passerait inaperçu.
+
 ## Où ajouter du code
 
 - **Une enum ou une valeur d'état** : `models/` de sa fonctionnalité. Un fichier dédié pour chaque enum. Les modèles n'importent pas les widgets. Le schéma des réglages contient les libellés et icônes d'affichage ; il dépend donc de Flutter mais ne contient aucun widget.
