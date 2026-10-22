@@ -6,10 +6,12 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
+import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
@@ -134,6 +136,22 @@ class SettingsActions {
             _strings.text(shown ? 'On' : 'Off'),
           ),
         );
+      case SettingsRowAction.openControllers:
+        // Leaving Settings is the shell's business: `SettingsInput` routes this
+        // intent instead of running a side effect here.
+        break;
+      case SettingsRowAction.cycleAvatar:
+        final settings = ref.read(settingsProvider);
+        final next = nextProfileAvatar(parseProfileAvatar(settings.avatar));
+        await _save(
+          settings.copyWith(
+            avatar: encodeProfileAvatar(next),
+            clearAvatar: next is AutomaticAvatar,
+          ),
+          _strings.labelled('Picture', profileAvatarLabel(next, _strings)),
+        );
+      case SettingsRowAction.pickAvatarPicture:
+        ref.read(gameFoldersPanelProvider.notifier).pickPicture();
       case SettingsRowAction.manageGameFolders:
         ref.read(gameFoldersPanelProvider.notifier).show();
       case SettingsRowAction.rescanGameFolders:
@@ -306,6 +324,17 @@ class SettingsActions {
         ],
       ),
       _strings.labelled('Folder removed', folder),
+    );
+  }
+
+  /// Stores [picture] as the profile picture, picked in the browser of
+  /// Settings › Profile. The path is kept as picked, so a picture under the
+  /// config folder stays readable in `config.toml`.
+  Future<void> setAvatarPicture(String picture) async {
+    final settings = ref.read(settingsProvider);
+    await _save(
+      settings.copyWith(avatar: picture),
+      _strings.labelled('Picture', p.basename(picture)),
     );
   }
 

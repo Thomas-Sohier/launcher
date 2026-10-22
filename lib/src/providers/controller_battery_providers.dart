@@ -7,9 +7,12 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
 
 ControllerBatteryPort platformControllerBattery() {
   if (Platform.isLinux) return LinuxControllerBattery();
@@ -29,6 +32,46 @@ final controllerBatteriesProvider =
     NotifierProvider<ControllerBatteriesNotifier, List<ControllerBattery>>(
       ControllerBatteriesNotifier.new,
     );
+
+/// Battery of each connected controller, keyed by its
+/// [InputDeviceInfo.eventPath].
+///
+/// A battery follows the input device its driver reports (`inputNode`); when
+/// the backend cannot tell, a controller of the same name takes it. A wired
+/// controller, or a driver without a power supply, simply has no entry.
+final controllerBatteriesByDeviceProvider =
+    Provider<Map<String, ControllerBattery>>((ref) {
+      final batteries = ref.watch(controllerBatteriesProvider);
+      final gamepads = ref.watch(connectedGamepadsProvider);
+      if (batteries.isEmpty || gamepads.isEmpty) return const {};
+      final byNode = {
+        for (final battery in batteries)
+          if (battery.inputNode case final node?) node: battery,
+      };
+      final attached = <String, ControllerBattery>{};
+      final taken = <ControllerBattery>{};
+      for (final gamepad in gamepads) {
+        final node = p.basename(gamepad.eventPath);
+        final battery =
+            byNode[node] ??
+            batteries
+                .where((b) => !taken.contains(b) && b.name == gamepad.name)
+                .firstOrNull;
+        if (battery == null) continue;
+        taken.add(battery);
+        attached[gamepad.eventPath] = battery;
+      }
+      return attached;
+    });
+
+/// The emptiest battery among the connected controllers, or null when none
+/// reports one: the footer shows it next to the gamepad glyph.
+final weakestControllerBatteryProvider = Provider<ControllerBattery?>((ref) {
+  final attached = ref.watch(controllerBatteriesByDeviceProvider);
+  final batteries = attached.values;
+  if (batteries.isEmpty) return null;
+  return batteries.reduce((a, b) => b.fill < a.fill ? b : a);
+});
 
 /// Follows [ControllerBatteryPort] while the status bar listens.
 class ControllerBatteriesNotifier extends Notifier<List<ControllerBattery>> {

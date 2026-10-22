@@ -166,6 +166,17 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   --subsystem-match=power_supply`) à chaque variation de pourcentage, ou
   seulement le sondage de 30 s rattrape-t-il ? Si oui à chaque variation, le
   sondage des batteries peut être allongé ou retiré.
+- [ ] **Batterie rattachée à sa manette** : le lien `power_supply` →
+  `device/input/input*/event/event*` est vérifié seulement sur un faux arbre
+  sysfs. Sur la cible : xpadneo, hid-playstation et hid-nintendo exposent-ils
+  bien le même nœud `event*` que `/dev/input/by-id` et `/dev/input` ? Sinon, le
+  repli par nom de périphérique prend le relais (à confirmer : `model_name` vs
+  nom d'entrée HID).
+- [ ] **Sélecteur d'image du profil** : le navigateur en mode image
+  (`GameLibraryPort.images`) liste les extensions `.png/.jpg/.jpeg/.webp` sans
+  décoder le fichier ; une image corrompue ou un HEIC reste sans erreur mais
+  retombe sur l'initiale. À valider sur la cible avec une photo de téléphone et
+  un dossier réseau monté (lenteur de listing).
 - [ ] **Barre d'état hors Linux** : pas de `NetworkPort` ni de
   `ControllerBatteryPort` pour Windows/macOS, l'icône réseau et les batteries
   y sont absentes (replis `UnsupportedNetwork`/`UnsupportedControllerBattery`).

@@ -276,6 +276,7 @@ class Settings {
     this.appWorkspace = 2,
     this.launcherAppId = 'fl_launcher',
     this.userName = 'Kiosk',
+    this.avatar,
     this.showClock = true,
     this.showNetwork = true,
     this.clockFormat = ClockFormat.h24,
@@ -314,6 +315,12 @@ class Settings {
   final int appWorkspace;
   final String launcherAppId;
   final String userName;
+
+  /// Profile picture of [userName]: a `#RRGGBB` colour or a path to a picture,
+  /// relative to the config file; null derives the colour from the name.
+  /// Read by `features/profile/models/profile_avatar.dart`, set in Settings ›
+  /// Profile.
+  final String? avatar;
   final bool showClock;
   final bool showNetwork;
 
@@ -408,6 +415,10 @@ class Settings {
       appWorkspace: (m['app_workspace'] as int?) ?? 2,
       launcherAppId: (m['launcher_app_id'] as String?) ?? 'fl_launcher',
       userName: (m['user_name'] as String?) ?? 'Kiosk',
+      avatar: switch (m['avatar']) {
+        final String avatar when avatar.trim().isNotEmpty => avatar.trim(),
+        _ => null,
+      },
       showClock: (m['show_clock'] as bool?) ?? true,
       showNetwork: (m['show_network'] as bool?) ?? true,
       clockFormat: m['clock_format'] == '12h'
@@ -476,6 +487,10 @@ class Settings {
     int? appWorkspace,
     String? launcherAppId,
     String? userName,
+    String? avatar,
+
+    /// Drops [avatar] (back to the name-derived colour) instead of keeping it.
+    bool clearAvatar = false,
     bool? showClock,
     bool? showNetwork,
     ClockFormat? clockFormat,
@@ -509,6 +524,7 @@ class Settings {
       appWorkspace: appWorkspace ?? this.appWorkspace,
       launcherAppId: launcherAppId ?? this.launcherAppId,
       userName: userName ?? this.userName,
+      avatar: clearAvatar ? null : (avatar ?? this.avatar),
       showClock: showClock ?? this.showClock,
       showNetwork: showNetwork ?? this.showNetwork,
       clockFormat: clockFormat ?? this.clockFormat,
@@ -547,6 +563,7 @@ class Settings {
       'app_workspace': appWorkspace,
       'launcher_app_id': launcherAppId,
       'user_name': userName,
+      if (avatar != null) 'avatar': avatar,
       'show_clock': showClock,
       'show_network': showNetwork,
       'clock_format': switch (clockFormat) {
@@ -594,6 +611,7 @@ class Settings {
           appWorkspace == other.appWorkspace &&
           launcherAppId == other.launcherAppId &&
           userName == other.userName &&
+          avatar == other.avatar &&
           showClock == other.showClock &&
           showNetwork == other.showNetwork &&
           clockFormat == other.clockFormat &&
@@ -628,6 +646,7 @@ class Settings {
     appWorkspace,
     launcherAppId,
     userName,
+    avatar,
     showClock,
     showNetwork,
     clockFormat,

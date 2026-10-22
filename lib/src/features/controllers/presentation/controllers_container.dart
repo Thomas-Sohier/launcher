@@ -4,6 +4,7 @@ import 'package:switch_launcher/src/features/controllers/application/controllers
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -26,6 +27,7 @@ class ControllersContainer extends ConsumerWidget {
         .toList(growable: false);
     final navigation = ref.watch(controllersNavigationProvider);
     final error = ref.watch(controllersErrorProvider);
+    final batteries = ref.watch(controllerBatteriesByDeviceProvider);
     return LauncherScopeHost(
       child: Scaffold(
         backgroundColor: ref.watch(themeProvider).background,
@@ -34,6 +36,7 @@ class ControllersContainer extends ConsumerWidget {
           selectedIndex: navigation.selectedIndex,
           testingDevicePath: navigation.testingDevicePath,
           inputStates: input,
+          batteries: batteries,
           onSelect: ref.read(controllersNavigationProvider.notifier).select,
           onTestDevice: ref
               .read(controllersNavigationProvider.notifier)

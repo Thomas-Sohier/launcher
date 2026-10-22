@@ -23,6 +23,12 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   bas avec aides boutons (Ⓐ Démarrer, Ⓑ Retour, L/R), barre de statut (avatar
   et date à gauche ; batterie des manettes, horloge et réseau à droite — pas de
   batterie machine).
+- **Profil** : l'avatar rond de la barre d'état montre l'initiale du joueur sur
+  une couleur dérivée du nom, sur une des six couleurs prédéfinies
+  (`avatar = "#RRGGBB"`) ou l'image de son choix (`avatar = "moi.png"`,
+  *Paramètres › Profil › Choisir une image…*), choisie dans le navigateur de
+  dossiers des jeux ; une image disparue laisse l'initiale, jamais une case
+  d'erreur.
 - **Lisibilité à distance** : police **Nunito** embarquée (instances statiques
   400 à 800 de la police variable, licence OFL dans `assets/fonts/`), jamais
   laissée à fontconfig ; textes en semi-gras et échelle typographique pensée
@@ -44,7 +50,11 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `/proc/net/wireless` pour le réseau, `/sys/class/power_supply` (xpadneo,
   hid-playstation, hid-nintendo…) pour les manettes sous Linux, relus sur
   les notifications netlink du noyau (routes et interfaces, uevents
-  `power_supply`) lues sur un isolate qui dort tant que rien ne bouge. Seuls le
+  `power_supply`) lues sur un isolate qui dort tant que rien ne bouge. La
+  batterie est rattachée à sa manette par le nœud d'entrée que le pilote
+  expose (`event*`) : la page *Manettes* affiche donc un pourcentage par
+  manette, et le pied de page de l'accueil rappelle celle qui est la plus
+  basse à côté de l'icône manette. Seuls le
   signal Wi-Fi et un pourcentage affiché sont aussi relus toutes les 30 s, que
   le noyau ne notifie pas (ou pas toujours) ; sans netlink, repli sur un
   sondage toutes les 5 s (réseau) et 15 s (manettes). Repli sans icône hors
@@ -398,6 +408,13 @@ enregistre la valeur, **B** remet la valeur enregistrée ; ↑/↓ et le changem
 de catégorie sont bloqués tant que la ligne a le focus. L'accueil n'est mis à
 jour qu'à la validation.
 
+Une ligne de Paramètres dit ce qu'elle contient sans le nommer : les réglages
+marche/arrêt (*Effets sonores*, *Date*, *Réseau*, *Batterie des manettes*,
+options Moonlight) affichent un interrupteur, la *Couleur d'accentuation* sa
+pastille, le *Volume* une barre de niveau suivie du pourcentage, la *Forme des
+tuiles* un rectangle au rapport choisi, et toute valeur qui défile d'une liste
+se cadre de chevrons `‹ valeur ›` quand la ligne a le focus.
+
 *Paramètres › Apparence › Taille de l'interface* se règle de la même façon :
 **←/→** par pas de 5 %, **L/R** de 25 %, de 75 à 150 %. **A** l'applique à
 tous les écrans, sans redémarrage.
@@ -405,6 +422,26 @@ tous les écrans, sans redémarrage.
 *Paramètres › Apparence › Barre d'état* : *Horloge* passe de *24 heures* à
 *12 heures* puis *Masquée* ; *Date*, *Réseau* et *Batterie des manettes*
 s'affichent ou se masquent. Un élément masqué n'est plus interrogé.
+
+*Paramètres › Manettes* : *Bouton Guide* lance l'apprentissage du bouton ;
+*Manettes connectées* (compte) ouvre la page *Manettes* (**B** revient à
+l'accueil).
+
+*Paramètres › Moonlight* est découpé en quatre intertitres — *Hôte* (recherche,
+hôte, association, application, actualisation), *Stream* (qualité, codec, HDR,
+rotation, WAN, audio local, surround), *Entrées* (émulation souris) et *Avancé*
+(réglages de jeu, modes non supportés, fermeture de l'appli distante, lecture
+seule, fenêtré, plateforme, journaux). Les valeurs d'énumération se lisent en
+mots (`Automatique`, `Oui`/`Non`, `H.264`, `Verbeux`…) au lieu des identifiants
+de `moonlight.toml`.
+
+*Paramètres › Profil* : *Nom* rappelle le `user_name` de la configuration
+(modifiable à la main seulement, faute de clavier virtuel) ; *Image de profil*
+défile *Automatique*, les six couleurs prédéfinies puis revient à
+*Automatique* ; *Choisir une image…* ouvre le navigateur de dossiers en mode
+image — les images du dossier d'abord, puis ses sous-dossiers, sans ligne
+*Utiliser ce dossier* : **A** sur une image l'enregistre et referme le panneau,
+**B** remonte puis referme.
 
 *Paramètres › Jeux* : **A** sur *Dossiers de jeux* ouvre le panneau des
 dossiers. Dans la liste, **A** sur *Ajouter un dossier…* ouvre le navigateur et
@@ -481,6 +518,11 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 - `ui_scale` (`1.0` par défaut, de `0.75` à `1.5`, ramené dans ces bornes) :
   taille de toute l'interface, en plus de l'adaptation à la hauteur de l'écran.
   Même réglage dans Paramètres › Apparence (*Taille de l'interface*).
+- `user_name` (`"Kiosk"`) est le nom affiché à côté de l'avatar ; `avatar`
+  (absent par défaut) choisit l'image de profil : absent, l'initiale sur une
+  couleur dérivée du nom ; `"#RRGGBB"`, l'initiale sur cette couleur ; tout
+  autre chemin, une image (relative à la config, résolue comme `icon`). Même
+  réglage dans *Paramètres › Profil*.
 - Barre d'état : `show_clock` (`true`), `clock_format` (`"24h"` par défaut,
   `"12h"`), `show_date` (`false`), `show_network` (`true`),
   `show_controller_battery` (`true`). Mêmes réglages dans *Paramètres ›
@@ -544,7 +586,8 @@ d'état** (réseau sur un faux `/sys` + `/proc` : filaire, Wi-Fi et qualité,
 VPN et pont ramenés au lien physique, route IPv6 seule, arbre illisible =
 inconnu, câble débranché vu au prochain événement ; batteries : manettes
 gardées, clavier et batterie du portable écartés, niveau sans pourcentage,
-charge, nom de repli, manette connectée vue au prochain uevent ; relecture
+charge, nom de repli, nœud `event*` du périphérique HID, manette connectée
+vue au prochain uevent ; relecture
 sur événements en temps virtuel : une relecture par rafale, rien sans
 événement, sondage lent seulement quand la dernière valeur le demande, repli
 sur sondage si les événements échouent ; netlink réel dans
@@ -552,15 +595,26 @@ sur sondage si les événements échouent ; netlink réel dans
 immédiat de l'isolate par eventfd, analyse des uevents ; icônes selon l'état,
 horloge 12 h et date à gauche (indépendante de l'horloge), éléments masqués,
 round-trip TOML, cycle de la ligne
-*Horloge*) et **emplacement des modales** (une seule ouverte à la fois). Les captures headless couvrent les menus local/Moonlight, le menu
+*Horloge*), **profil** (parsing de la clé `avatar` — absent, `#RRGGBB`,
+chemin —, round-trip TOML, image effacée qui quitte la configuration, cycle
+automatique → couleurs prédéfinies → automatique, libellés traduits ; batterie
+rattachée par nœud `event*` et, à défaut, par nom, manette filaire sans
+entrée ; sélecteur d'image : ouverture en mode image, images avant
+sous-dossiers, pas de ligne *Utiliser ce dossier*, B qui remonte puis referme,
+image choisie enregistrée) et **emplacement des modales** (une seule ouverte à
+la fois). Les captures headless couvrent les menus local/Moonlight, le menu
 Power, les options de tuile (liste et informations), la rangée des favoris, la
 tuile *Tous les logiciels* et sa grille triée par titre, le
 dossier ouvert en grille, la barre d'état complète (trois manettes, date,
-filaire), l’accueil avec session conservée (locale en pause
+filaire, batterie la plus basse rappelée dans le pied de page), la page
+*Manettes* avec une pastille de batterie par manette, les catégories
+*Paramètres › Profil* (image de profil) et son sélecteur d'image, l’accueil avec session conservée (locale en pause
 et stream Moonlight), la confirmation de fermeture de session et
 *Paramètres › Apparence* (ligne *Ordre des tuiles*, *Tuiles par rangée* et
-*Taille de l'interface* en cours de réglage, ligne *Horloge* de la *Barre
-d'état*), l'accueil et les Paramètres à 150 % sur un écran 720p, et *Paramètres › Jeux*
+*Taille de l'interface* en cours de réglage, *Couleur d'accentuation* et
+*Volume* sélectionnés, ligne *Horloge* de la *Barre d'état*),
+*Paramètres › Moonlight* découpé en intertitres, l'accueil et les Paramètres
+à 150 % sur un écran 720p, et *Paramètres › Jeux*
 (catégorie, liste des dossiers, navigateur).
 
 ---
@@ -592,6 +646,7 @@ journalctl --user -u switch-launcher -f   # logs du launcher
 | Texte flou | `swaymsg -t get_outputs` : `scale` doit valoir 1 (`output * scale 1` dans `deploy/sway/config`). La taille se règle dans *Paramètres › Apparence › Taille de l'interface*, pas avec l'échelle de Sway |
 | Icône réseau ou batterie en retard | `ip monitor link route` et `udevadm monitor --kernel --subsystem-match=power_supply` montrent ce que le noyau notifie ; « No change events » dans les logs = netlink indisponible, repli sur sondage (5 s / 15 s) |
 | Batterie de manette absente | `grep . /sys/class/power_supply/*/{type,scope,capacity}` : le pilote doit exposer une batterie de portée `Device` (xpadneo le fait ; une manette en USB n'en a en général pas) |
+| Batterie dans la barre d'état mais pas sur la page *Manettes* | le rattachement passe par `ls /sys/class/power_supply/<fourniture>/device/input/*/event/` : sans nœud `event*` (ou avec un nom différent de `/dev/input/eventN`), la batterie reste listée dans la barre d'état et n'est associée à aucune manette |
 | Menu Power sans effet | `systemctl suspend` refusé : vérifier `/etc/polkit-1/rules.d/50-switch-launcher.rules` (installé par `install.sh system`), le relancer via `sudo systemctl restart polkit`, et tester à la main en tant que `kiosk` |
 
 ---
@@ -633,7 +688,7 @@ switch_launcher/
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
 │       ├── app/                        # routeur, shell (routage des touches par surface)
 │       ├── features/                   # home, catalog, audio, settings, controllers, overlay,
-│       │                               # power, options, session_switch, games, network
+│       │                               # power, options, session_switch, games, profile, network
 │       ├── providers/                  # injection et sélection des backends par plateforme
 │       └── shared/                     # thème, scope, modales, layout, assets, notifications
 ├── assets/

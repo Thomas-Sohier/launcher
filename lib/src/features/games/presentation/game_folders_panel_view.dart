@@ -45,6 +45,7 @@ class GameFoldersPanelView extends StatelessWidget {
       final GameFolderBrowser browser => browser,
       GameFoldersList() => null,
     };
+    final pickingPicture = browser?.picksPicture ?? false;
 
     final (title, subtitle) = switch (panel) {
       GameFoldersList() => (
@@ -54,17 +55,18 @@ class GameFoldersPanelView extends StatelessWidget {
         ),
       ),
       GameFolderBrowser(:final path?) => (
-        strings.text('Choose a folder'),
+        strings.text(pickingPicture ? 'Choose a picture' : 'Choose a folder'),
         path,
       ),
       GameFolderBrowser() => (
-        strings.text('Choose a folder'),
+        strings.text(pickingPicture ? 'Choose a picture' : 'Choose a folder'),
         strings.text('Locations'),
       ),
     };
 
     final aLabel = switch (panel) {
       GameFoldersList() when selected > 0 => 'Remove',
+      GameFolderBrowser(selectedImage: _?) => 'Choose',
       GameFolderBrowser(selectedFolder: _?) => 'Open',
       _ => 'Select',
     };
@@ -126,12 +128,18 @@ class GameFoldersPanelView extends StatelessWidget {
                 _FolderRow(row: rows[i], selected: i == selected, unit: unit),
               if (browser != null &&
                   (browser.loading ||
-                      (!browser.atRoots && browser.folders.isEmpty)))
+                      (!browser.atRoots &&
+                          browser.folders.isEmpty &&
+                          browser.images.isEmpty)))
                 Padding(
                   padding: EdgeInsets.all(tokens.rowHorizontalPadding * unit),
                   child: Text(
                     strings.text(
-                      browser.loading ? 'Loading…' : 'No subfolders',
+                      browser.loading
+                          ? 'Loading…'
+                          : pickingPicture
+                          ? 'No pictures'
+                          : 'No subfolders',
                     ),
                     style: theme.scaledTextStyle(
                       theme.material.textTheme.bodyLarge,
@@ -179,11 +187,16 @@ class GameFoldersPanelView extends StatelessWidget {
     GameFolderBrowser(atRoots: true, :final folders) => [
       for (final root in folders) (icon: Icons.storage, label: root),
     ],
-    GameFolderBrowser(:final folders) => [
-      (
-        icon: Icons.check_circle_outline,
-        label: strings.text('Use this folder'),
-      ),
+    GameFolderBrowser(:final images, :final folders, :final picksPicture) => [
+      // Pictures first: the player rarely needs to go deeper than the folder
+      // holding them.
+      for (final image in images)
+        (icon: Icons.image_outlined, label: p.basename(image)),
+      if (!picksPicture)
+        (
+          icon: Icons.check_circle_outline,
+          label: strings.text('Use this folder'),
+        ),
       for (final folder in folders)
         (icon: Icons.folder_outlined, label: p.basename(folder)),
     ],

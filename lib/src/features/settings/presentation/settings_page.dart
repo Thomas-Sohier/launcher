@@ -387,6 +387,8 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
             return _SettingRowTile(
               def: def,
               isSelected: isSelected,
+              view: widget.view,
+              settings: widget.settings,
               value:
                   def.value?.call(widget.view, widget.settings, strings) ?? '',
               editValue: isSelected ? widget.nav.editValue : null,
@@ -453,6 +455,7 @@ class _SectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.launcher.theme;
+    final strings = context.launcher.strings;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         theme.settings.rowHorizontalPadding * unit,
@@ -461,7 +464,7 @@ class _SectionHeading extends StatelessWidget {
         theme.settings.rowBottomMargin * unit,
       ),
       child: Text(
-        label.toUpperCase(),
+        strings.text(label).toUpperCase(),
         style: theme
             .scaledTextStyle(
               theme.material.textTheme.bodyLarge,
@@ -480,12 +483,16 @@ class _SettingRowTile extends StatelessWidget {
     required this.def,
     required this.isSelected,
     required this.value,
+    required this.view,
+    required this.settings,
     required this.unit,
     this.editValue,
   });
   final RowDef def;
   final bool isSelected;
   final String value;
+  final SettingsView view;
+  final Settings settings;
   final double unit;
 
   /// Value being set with the arrows, shown between chevrons that fade at
@@ -556,18 +563,214 @@ class _SettingRowTile extends StatelessWidget {
                   ),
                 )
               else
-                Text(
-                  value,
-                  style: theme.scaledTextStyle(
-                    theme.material.textTheme.bodyLarge,
-                    unit,
-                    def.isSelectable ? theme.accent : theme.muted,
-                    weight: FontWeight.w600,
-                  ),
+                _RowValue(
+                  def: def,
+                  value: value,
+                  view: view,
+                  settings: settings,
+                  isSelected: isSelected,
+                  unit: unit,
                 ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RowValue extends StatelessWidget {
+  const _RowValue({
+    required this.def,
+    required this.value,
+    required this.view,
+    required this.settings,
+    required this.isSelected,
+    required this.unit,
+  });
+  final RowDef def;
+  final String value;
+  final SettingsView view;
+  final Settings settings;
+  final bool isSelected;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    final tokens = theme.settings;
+    if (def.toggle case final on?) {
+      return _SwitchPill(on: on(view, settings), unit: unit);
+    }
+    final gap = SizedBox(width: tokens.valuePartGap * unit);
+    final chevrons = def.cycles && def.isSelectable;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (def.level case final level?) ...[
+          _LevelBar(fraction: level(settings), unit: unit),
+          gap,
+        ],
+        if (def.swatch case final swatch?) ...[
+          _ColourDot(color: swatch(settings), unit: unit),
+          gap,
+        ],
+        if (def.preview case final preview?) ...[
+          _TilePreview(ratio: preview(settings) ?? 16 / 9, unit: unit),
+          gap,
+        ],
+        // The chevrons keep their room when the row is not focused, so the
+        // value does not jump as the cursor moves.
+        if (chevrons) _Chevron(left: true, shown: isSelected, unit: unit),
+        Text(
+          value,
+          style: theme.scaledTextStyle(
+            theme.material.textTheme.bodyLarge,
+            unit,
+            def.isSelectable ? theme.accent : theme.muted,
+            weight: FontWeight.w600,
+          ),
+        ),
+        if (chevrons) _Chevron(left: false, shown: isSelected, unit: unit),
+      ],
+    );
+  }
+}
+
+/// A row value that walks through a list: the chevron marks it as a value
+/// that changes in place, and lights up with the focus.
+class _Chevron extends StatelessWidget {
+  const _Chevron({required this.left, required this.shown, required this.unit});
+  final bool left;
+  final bool shown;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    return Icon(
+      left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+      size: theme.settings.valueChevronSize * unit,
+      color: theme.accent.withValues(alpha: shown ? 1 : 0),
+    );
+  }
+}
+
+/// An on/off setting: a pill that slides its knob instead of the On/Off text.
+class _SwitchPill extends StatelessWidget {
+  const _SwitchPill({required this.on, required this.unit});
+  final bool on;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    final tokens = theme.settings;
+    final height = tokens.toggleHeight * unit;
+    final inset = tokens.toggleInset * unit;
+    final knob = height - inset * 2;
+    return AnimatedContainer(
+      duration: tokens.rowAnimation,
+      width: tokens.toggleWidth * unit,
+      height: height,
+      padding: EdgeInsets.all(inset),
+      alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: on ? theme.accent : tokens.transparent,
+        borderRadius: BorderRadius.circular(height / 2),
+        border: Border.all(
+          color: on ? theme.accent : tokens.toggleOffBorder,
+          width: tokens.hairline * unit,
+        ),
+      ),
+      child: Container(
+        width: knob,
+        height: knob,
+        decoration: BoxDecoration(
+          color: on ? tokens.accentForeground : tokens.toggleKnobOff,
+          shape: BoxShape.circle,
+        ),
+      ),
+    );
+  }
+}
+
+/// The accent colour, shown with the name that goes with it.
+class _ColourDot extends StatelessWidget {
+  const _ColourDot({required this.color, required this.unit});
+  final Color color;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    final size = theme.settings.swatchSize * unit;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: theme.settings.swatchBorder,
+          width: theme.settings.hairline * unit,
+        ),
+      ),
+    );
+  }
+}
+
+/// A level, filled from the left (sound volume).
+class _LevelBar extends StatelessWidget {
+  const _LevelBar({required this.fraction, required this.unit});
+  final double fraction;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    final tokens = theme.settings;
+    final height = tokens.levelHeight * unit;
+    final radius = BorderRadius.circular(height / 2);
+    return Container(
+      width: tokens.levelWidth * unit,
+      height: height,
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: tokens.softDivider,
+        borderRadius: radius,
+      ),
+      child: FractionallySizedBox(
+        widthFactor: fraction.clamp(0.0, 1.0),
+        heightFactor: 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: theme.accent, borderRadius: radius),
+        ),
+      ),
+    );
+  }
+}
+
+/// The tile shape, at the aspect ratio it sets.
+class _TilePreview extends StatelessWidget {
+  const _TilePreview({required this.ratio, required this.unit});
+  final double ratio;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    final tokens = theme.settings;
+    final height = tokens.previewHeight * unit;
+    return Container(
+      width: height * ratio,
+      height: height,
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: theme.accent.withValues(alpha: .75),
+          width: tokens.hairline * unit,
+        ),
+        borderRadius: BorderRadius.circular(tokens.cornerRadius * unit * 2),
       ),
     );
   }

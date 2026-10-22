@@ -3,8 +3,10 @@
 
 import 'package:flutter/material.dart';
 
+import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 
 class HomeFooter extends StatelessWidget {
@@ -16,6 +18,7 @@ class HomeFooter extends StatelessWidget {
     this.canSwitchSection = false,
     this.canGoBack = false,
     this.sortLabel,
+    this.battery,
   });
 
   final ResponsiveMetrics metrics;
@@ -24,6 +27,10 @@ class HomeFooter extends StatelessWidget {
   final bool canSwitchSection;
   final bool canGoBack;
 
+  /// The emptiest controller battery, next to the gamepad glyph: the player
+  /// sees it without opening Settings. Null when no controller reports one.
+  final ControllerBattery? battery;
+
   /// Current order of the "All software" grid, changed with R; null elsewhere.
   final String? sortLabel;
 
@@ -31,6 +38,7 @@ class HomeFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = context.launcher;
     final theme = scope.theme;
+    final strings = scope.strings;
     final m = metrics;
     final unit = m.scale;
     final gap = m.safeInset * .5;
@@ -61,6 +69,21 @@ class HomeFooter extends StatelessWidget {
                           color: theme.onSurface,
                           size: m.statusFontSize * 1.15,
                         ),
+                        if (battery case final reading?) ...[
+                          SizedBox(width: gap * .4),
+                          Semantics(
+                            label: strings.labelled(
+                              'Controller battery',
+                              reading.percent == null
+                                  ? reading.name
+                                  : '${reading.percent} %',
+                            ),
+                            child: ControllerBatteryGlyph(
+                              battery: reading,
+                              size: m.statusFontSize,
+                            ),
+                          ),
+                        ],
                         if (section != null) ...[
                           SizedBox(width: gap),
                           if (canSwitchSection)

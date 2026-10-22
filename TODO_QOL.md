@@ -20,18 +20,25 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
   `ControllerBatteryPort` → `LinuxControllerBattery`
   (`/sys/class/power_supply`, portée `Device`, filtre `BTN_GAMEPAD`), relu
   toutes les 15 s ; rouge sous 25 %, éclair en charge.
-- [ ] **Batterie des manettes ailleurs** : page *Manettes* (pastille par
-  manette) et icône manette du pied de page (icône générique fixe). Associer
-  une batterie à son `InputDeviceInfo` demandera de remonter du
-  `power_supply` au nœud `event*` (même périphérique HID).
+- [x] **Batterie des manettes ailleurs** : `ControllerBattery.inputNode`
+  remonte du `power_supply` au nœud `event*` du périphérique HID ;
+  `controllerBatteriesByDeviceProvider` rattache chaque batterie à son
+  `InputDeviceInfo` (repli sur le nom). Page *Manettes* : pastille par
+  manette (`ControllerBatteryBadge`), chiffre rouge sous 25 %, éclair en
+  charge. Pied de page : la batterie la plus basse à côté de l'icône manette,
+  masquée avec `show_controller_battery`.
 
 ## Profil
 
-- [ ] **Avatar** : initiale sur une couleur dérivée du nom ; nom modifiable
-  seulement dans la config. Minimum : clé `avatar` (chemin d'image). Ensuite :
-  catégorie *Profil* dans les Paramètres, avatars prédéfinis + « Image… » via le
-  navigateur de dossiers de *Jeux*. Le nom à la manette demande un clavier
-  virtuel (chantier séparé).
+- [x] **Avatar** : l'initiale sur une couleur dérivée du nom reste le défaut ;
+  la clé `avatar` accepte `#RRGGBB` (couleur prédéfinie) ou un chemin d'image
+  (relatif à la config), et la catégorie *Paramètres › Profil* propose le nom
+  (en lecture), le cycle *Automatique* → six couleurs → *Automatique*, et
+  *Choisir une image…* qui rouvre le navigateur de dossiers de *Jeux* en mode
+  image (images avant sous-dossiers, sans « Utiliser ce dossier »). Une image
+  introuvable laisse l'initiale.
+- [ ] **Nom à la manette** : `user_name` reste dans la configuration ; l'éditer
+  à la manette demande un clavier virtuel (chantier séparé).
 
 ## Accueil
 
@@ -47,12 +54,19 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
 
 ## Paramètres
 
-- [ ] **Valeurs en texte brut** : pastille de couleur pour l'accent,
-  interrupteur pour On/Off, barre pour le volume, aperçu pour la forme des
-  tuiles, chevrons `‹ valeur ›` pour signaler qu'une valeur se fait défiler.
-- [ ] **Moonlight** : 20 lignes à plat, valeurs d'enum non traduites
-  (`auto`, `normal`, `remote.name`). Intertitres (Hôte / Flux / Entrées /
-  Avancé) et traductions.
+- [x] **Valeurs en texte brut** : chaque ligne dit ce qu'elle contient sans
+  le nommer. `RowDef` porte la décoration (`toggle`, `swatch`, `level`,
+  `preview`, `cycles`) : les réglages marche/arrêt affichent un interrupteur
+  (pastille qui glisse, accent quand c'est actif), la couleur d'accentuation
+  sa pastille, le volume une barre de niveau suivie du pourcentage, la forme
+  des tuiles un rectangle au rapport choisi, et toute valeur qui défile
+  d'une liste se cadre de chevrons `‹ valeur ›` (place réservée, chevrons
+  allumés avec le focus, jamais de valeur qui saute).
+- [x] **Moonlight** : quatre intertitres — *Hôte* / *Stream* / *Entrées* /
+  *Avancé* — et des valeurs en mots : `Automatique` au lieu de `auto`,
+  `Oui`/`Non` pour l'optimisation WAN, `H.264`/`H.265`/`AV1`, `x11-vdpau`,
+  `Verbeux`/`Débogage`, `Non` pour le surround coupé. Les intertitres de
+  section sont traduits (`_SectionHeading` passait le libellé brut).
 - [x] **Taille de l'interface** : `ui_scale` (75–150 %) réglable dans
   *Paramètres › Apparence* et appliqué à tous les écrans.
 - [ ] **Catégorie Affichage** : `overscan_safe_area_fraction` seulement en
@@ -62,8 +76,9 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
   noyau, uptime, espace disque, résolution.
 - [ ] **Fond d'écran** : couleur unie ou image en config seulement ; pas de
   choix dans l'interface, pas d'assombrissement ni de flou.
-- [ ] **« Manettes connectées »** : ligne non sélectionnable, pourrait ouvrir
-  la page *Manettes*.
+- [x] **« Manettes connectées »** : la ligne devient sélectionnable et
+  `A` ouvre la page *Manettes* (intention de routage : `SettingsInput`
+  l'exécute, `SettingsActions` la documente sans effet de bord).
 
 ## Overlay, menus, toasts
 

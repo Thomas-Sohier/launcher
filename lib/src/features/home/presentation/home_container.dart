@@ -133,6 +133,11 @@ class _HomeFooterHost extends ConsumerWidget {
     return HomeFooter(
       metrics: metrics,
       confirmLabel: strings.text(confirm),
+      // A hidden battery keeps no poller running either.
+      battery:
+          ref.watch(homeSettingsProvider.select((s) => s.showControllerBattery))
+          ? ref.watch(weakestControllerBatteryProvider)
+          : null,
       sectionName: ref.watch(focusProvider.select((s) => _sectionLabel(s))),
       canSwitchSection:
           sort == null &&

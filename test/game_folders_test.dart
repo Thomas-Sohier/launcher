@@ -23,13 +23,20 @@ import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 /// In-memory file system: each folder maps to its subfolders.
 class _FakeLibrary implements GameLibraryPort {
-  _FakeLibrary({this.games = const [], Map<String, List<int>>? images})
-    : images = images ?? {};
+  _FakeLibrary({
+    this.games = const [],
+    Map<String, List<int>>? artwork,
+    Map<String, List<String>>? pictures,
+  }) : covers = artwork ?? {},
+       pictures = pictures ?? {};
 
   final List<GameExecutable> games;
 
-  /// Image bytes by game path; a game missing here has no artwork.
-  final Map<String, List<int>> images;
+  /// Image bytes by game path; a game missing here has no picture.
+  final Map<String, List<int>> covers;
+
+  /// Pictures by folder, for the profile picture picker.
+  final Map<String, List<String>> pictures;
   final scanned = <List<String>>[];
 
   static const _tree = {
@@ -50,6 +57,13 @@ class _FakeLibrary implements GameLibraryPort {
   }
 
   @override
+  Future<List<String>> images(String folder) async {
+    final children = _tree[folder];
+    if (children == null) throw const GameLibraryException('Permission denied');
+    return pictures[folder] ?? const [];
+  }
+
+  @override
   Future<List<GameExecutable>> scan(List<String> folders) async {
     scanned.add(folders);
     return games;
@@ -61,7 +75,7 @@ class _FakeLibrary implements GameLibraryPort {
 
   @override
   Future<GameArtwork?> artwork(GameExecutable game) async {
-    final bytes = images[game.path];
+    final bytes = covers[game.path];
     if (bytes == null) return null;
     if (bytes.isEmpty) throw const GameLibraryException('Permission denied');
     return GameArtwork(Uint8List.fromList(bytes));
@@ -232,7 +246,7 @@ void main() {
       File('${cache.path}/stale.img').writeAsBytesSync(_image(9));
       final library = _FakeLibrary(
         games: [_celeste, _hades],
-        images: {_celeste.path: _image(1)},
+        artwork: {_celeste.path: _image(1)},
       );
       final container = await _container(
         const Settings(gameFolders: ['/home/kiosk/Games']),
@@ -251,7 +265,7 @@ void main() {
       expect(cache.listSync().map((file) => file.path), [celeste.toFilePath()]);
 
       // A cover replaced on disk gets a new file, the old one goes.
-      library.images[_celeste.path] = _image(2);
+      library.covers[_celeste.path] = _image(2);
       container.invalidate(gameExecutablesProvider);
       await container.read(gameArtworkProvider.future);
       final replaced = _artworkOf(container, 'games:${_celeste.path}')!;
@@ -267,7 +281,7 @@ void main() {
         const Settings(gameFolders: ['/home/kiosk/Games']),
         library: _FakeLibrary(
           games: [_celeste, _hades],
-          images: {_celeste.path: const [], _hades.path: 'GIF89a'.codeUnits},
+          artwork: {_celeste.path: const [], _hades.path: 'GIF89a'.codeUnits},
         ),
       );
 
@@ -413,8 +427,14 @@ void main() {
     }
 
     shell.openSettings();
-    // Games is the fourth category; its first row opens the panel.
-    await press([NavKey.down, NavKey.down, NavKey.down, NavKey.right]);
+    // Games is the fifth category; its first row opens the panel.
+    await press([
+      NavKey.down,
+      NavKey.down,
+      NavKey.down,
+      NavKey.down,
+      NavKey.right,
+    ]);
     await press([NavKey.a]);
     expect(container.read(gameFoldersPanelProvider), const GameFoldersList());
 

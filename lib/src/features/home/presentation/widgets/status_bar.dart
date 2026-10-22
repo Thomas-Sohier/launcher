@@ -6,13 +6,17 @@
 // toggleable in Settings › Appearance › Status bar.
 
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
+import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 
 class StatusBar extends StatelessWidget {
   const StatusBar({
@@ -21,6 +25,7 @@ class StatusBar extends StatelessWidget {
     required this.metrics,
     this.network = const NetworkUnknown(),
     this.batteries = const [],
+    this.avatar,
     this.now = DateTime.now,
     this.heading,
   });
@@ -29,6 +34,9 @@ class StatusBar extends StatelessWidget {
   final ResponsiveMetrics metrics;
   final NetworkStatus network;
   final List<ControllerBattery> batteries;
+
+  /// Profile picture; [Settings.avatar] when null.
+  final ProfileAvatar? avatar;
 
   /// Source of the clock, injected so captures show a fixed time.
   final DateTime Function() now;
@@ -51,7 +59,11 @@ class StatusBar extends StatelessWidget {
         child: Row(
           children: [
             // --- Section Gauche: Avatar & date ---
-            _UserAvatar(userName: s.userName, size: m.avatarSize),
+            _UserAvatar(
+              userName: s.userName,
+              avatar: avatar ?? parseProfileAvatar(s.avatar),
+              size: m.avatarSize,
+            ),
             SizedBox(width: m.safeInset * .5),
             if (s.showDate) ...[
               _MinuteTicker(
@@ -120,59 +132,81 @@ String formatClock(DateTime n, ClockFormat format) {
 // COMPOSANTS ISOLÉS
 // -----------------------------------------------------------------------------
 
-/// Round profile picture: the user's initial on a colour derived from the
-/// name, like a console user icon.
+/// Round profile picture: the player's own image, or the initial on a colour
+/// — the one they picked, else one derived from the name, like a console user
+/// icon.
 class _UserAvatar extends StatelessWidget {
-  const _UserAvatar({required this.userName, required this.size});
+  const _UserAvatar({
+    required this.userName,
+    required this.avatar,
+    required this.size,
+  });
 
   final String userName;
+  final ProfileAvatar avatar;
   final double size;
-
-  static const _palette = [
-    Color(0xFFE6553F),
-    Color(0xFFF2A230),
-    Color(0xFF3FB56A),
-    Color(0xFF2F9BE0),
-    Color(0xFF7A5BE0),
-    Color(0xFFE05B9B),
-  ];
 
   @override
   Widget build(BuildContext context) {
     final name = userName.trim();
-    final hash = name.codeUnits.fold<int>(0, (a, c) => a + c);
-    final color = _palette[hash % _palette.length];
     return Semantics(
       label: name,
-      child: SizedBox.square(
-        dimension: size,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color.lerp(color, Colors.white, .18)!, color],
-            ),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: .9),
-              width: size * .045,
-            ),
+      child: SizedBox.square(dimension: size, child: _face(context, name)),
+    );
+  }
+
+  Widget _face(BuildContext context, String name) {
+    switch (avatar) {
+      case ImageAvatar(:final path):
+        final file = File(resolveAssetPath(context.launcher.assetsRoot, path));
+        return ClipOval(
+          child: Image.file(
+            file,
+            fit: BoxFit.cover,
+            cacheWidth: (size * 3).round(),
+            // A picture that moved away leaves the initial: never an error
+            // box in the corner of a kiosk.
+            errorBuilder: (_, __, ___) => _initial(name),
           ),
-          child: Center(
-            child: name.isEmpty
-                ? Icon(Icons.person, size: size * .62, color: Colors.white)
-                : Text(
-                    name.characters.first.toUpperCase(),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: size * .5,
-                      fontWeight: FontWeight.w800,
-                      height: 1,
-                    ),
-                  ),
-          ),
+        );
+      case ColourAvatar(:final color):
+        return _initial(name, color: color);
+      case AutomaticAvatar():
+        return _initial(name);
+    }
+  }
+
+  Widget _initial(String name, {Color? color}) {
+    final hash = name.codeUnits.fold<int>(0, (a, c) => a + c);
+    // The name's colour is one of the presets Settings offers, so switching to
+    // "automatic" gives the same picture back.
+    final base =
+        color ?? profileAvatarPresets[hash % profileAvatarPresets.length].color;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(base, Colors.white, .18)!, base],
         ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: .9),
+          width: size * .045,
+        ),
+      ),
+      child: Center(
+        child: name.isEmpty
+            ? Icon(Icons.person, size: size * .62, color: Colors.white)
+            : Text(
+                name.characters.first.toUpperCase(),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: size * .5,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
       ),
     );
   }
@@ -236,8 +270,7 @@ class _NetworkIcon extends StatelessWidget {
   }
 }
 
-/// One wireless controller: a gamepad glyph and a horizontal battery, red when
-/// low, with a bolt while charging.
+/// One wireless controller: a gamepad glyph and its battery.
 class _ControllerBatteryIndicator extends StatelessWidget {
   const _ControllerBatteryIndicator({
     required this.battery,
@@ -251,7 +284,6 @@ class _ControllerBatteryIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.launcher.theme;
     final strings = context.launcher.strings;
-    final low = battery.isLow && !battery.charging;
     final percent = battery.percent;
     return Semantics(
       label: [
@@ -268,78 +300,11 @@ class _ControllerBatteryIndicator extends StatelessWidget {
             color: theme.onSurface,
           ),
           SizedBox(width: size * .2),
-          CustomPaint(
-            size: Size(size * 1.05, size * .55),
-            painter: _BatteryPainter(
-              fill: battery.fill,
-              outline: theme.muted,
-              color: low ? theme.danger : theme.onSurface,
-            ),
-          ),
-          if (battery.charging)
-            Icon(Icons.bolt_rounded, size: size * .7, color: theme.accent),
+          ControllerBatteryGlyph(battery: battery, size: size),
         ],
       ),
     );
   }
-}
-
-class _BatteryPainter extends CustomPainter {
-  const _BatteryPainter({
-    required this.fill,
-    required this.outline,
-    required this.color,
-  });
-
-  final double fill;
-  final Color outline;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = size.height * .12;
-    final capWidth = size.width * .08;
-    final body = Rect.fromLTWH(
-      stroke / 2,
-      stroke / 2,
-      size.width - capWidth - stroke,
-      size.height - stroke,
-    );
-    final radius = Radius.circular(size.height * .22);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(body, radius),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..color = outline,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          body.right + stroke / 2,
-          size.height * .3,
-          capWidth,
-          size.height * .4,
-        ),
-        Radius.circular(capWidth / 2),
-      ),
-      Paint()..color = outline,
-    );
-    final inner = body.deflate(stroke * 1.2);
-    // A sliver stays visible on an empty battery.
-    final level = fill.clamp(.06, 1.0);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(inner.left, inner.top, inner.width * level, inner.height),
-        Radius.circular(size.height * .1),
-      ),
-      Paint()..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BatteryPainter old) =>
-      old.fill != fill || old.outline != outline || old.color != color;
 }
 
 /// Rebuilds [builder] at each new minute, on the minute. Only this widget

@@ -1,5 +1,7 @@
 enum SettingsRowAction {
   reassignGuide,
+  cycleAvatar,
+  pickAvatarPicture,
   cycleLanguage,
   cycleAccent,
   cycleTileRatio,
@@ -11,6 +13,7 @@ enum SettingsRowAction {
   toggleDate,
   toggleNetwork,
   toggleControllerBattery,
+  openControllers,
   manageGameFolders,
   rescanGameFolders,
   discoverMoonlightHost,

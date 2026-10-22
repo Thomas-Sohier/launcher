@@ -6,6 +6,10 @@
 [settings]
 # Identity / status bar (§5.1)
 user_name   = "Kiosk"
+# Profile picture: omitted = the initial on a colour derived from the name,
+# "#RRGGBB" = the initial on that colour, anything else = a picture path
+# (relative paths resolve next to this file). Also in Paramètres > Profil.
+# avatar    = "photos/me.png"
 show_clock  = true
 clock_format = "24h"                 # 24h or 12h
 show_date    = false                 # short date before the clock

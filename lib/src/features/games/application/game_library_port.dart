@@ -33,6 +33,11 @@ abstract interface class GameLibraryPort {
   /// Visible subfolders of [folder], sorted by name.
   Future<List<String>> subfolders(String folder);
 
+  /// Pictures directly inside [folder], sorted by name: the profile picture
+  /// picker (Settings › Profile) browses the same places as the game folders,
+  /// because a kiosk has no other file dialog.
+  Future<List<String>> images(String folder);
+
   /// Every game found under [folders], sorted by title. What counts as a
   /// game is the platform's business: an `.exe`, a native binary, an `.app`.
   Future<List<GameExecutable>> scan(List<String> folders);
@@ -74,6 +79,10 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
   /// bound keeps a folder picked too high from walking a whole drive.
   static const maxDepth = 6;
 
+  /// Extensions the picture picker lists; whether an image really decodes is
+  /// checked when it is displayed.
+  static const imageExtensions = {'.png', '.jpg', '.jpeg', '.webp'};
+
   @override
   Future<List<String>> subfolders(String folder) async {
     try {
@@ -82,6 +91,22 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
           if (entity is Directory && !isHidden(entity.path)) entity.path,
       ];
       return folders..sort(_byName);
+    } on FileSystemException catch (error) {
+      throw GameLibraryException(error.osError?.message ?? error.message);
+    }
+  }
+
+  @override
+  Future<List<String>> images(String folder) async {
+    try {
+      final images = <String>[
+        await for (final entity in Directory(folder).list(followLinks: false))
+          if (entity is File &&
+              !isHidden(entity.path) &&
+              imageExtensions.contains(p.extension(entity.path).toLowerCase()))
+            entity.path,
+      ];
+      return images..sort(_byName);
     } on FileSystemException catch (error) {
       throw GameLibraryException(error.osError?.message ?? error.message);
     }
@@ -195,6 +220,9 @@ class UnsupportedGameLibrary implements GameLibraryPort {
 
   @override
   Future<List<String>> subfolders(String folder) async => throw _unsupported;
+
+  @override
+  Future<List<String>> images(String folder) async => throw _unsupported;
 
   @override
   Future<List<GameExecutable>> scan(List<String> folders) async =>

@@ -68,6 +68,11 @@ class SettingsInput extends ShellInput {
           notifier.startEditing(stepper.read(ref.read(settingsProvider)));
         } else {
           switch (nav.row.action) {
+            // "Connected controllers" leads to the Controllers page: the row's
+            // action is a route change, so the shell owns it.
+            case SettingsRowAction.openControllers:
+              sfx(SoundEffect.select);
+              _routes.openControllers();
             case final action?:
               sfx(SoundEffect.select);
               // SettingsActions owns persistence, Moonlight and learning side effects.
@@ -153,6 +158,9 @@ class GameFoldersInput extends ShellInput {
         }
       case GameFolderBrowser(loading: true):
         sfx(SoundEffect.boundary);
+      case GameFolderBrowser(:final selectedImage?):
+        sfx(SoundEffect.select);
+        run(_pickPicture(selectedImage));
       case GameFolderBrowser(:final selectedFolder?):
         sfx(SoundEffect.select);
         run(notifier.browse(selectedFolder));
@@ -171,6 +179,13 @@ class GameFoldersInput extends ShellInput {
     ref
         .read(gameFoldersPanelProvider.notifier)
         .show(folders.indexOf(folder) + 1);
+  }
+
+  /// Saves the picture picked in Settings › Profile, then closes the browser:
+  /// the row behind it now shows its name.
+  Future<void> _pickPicture(String picture) async {
+    await ref.read(settingsActionsProvider).setAvatarPicture(picture);
+    ref.read(gameFoldersPanelProvider.notifier).hide();
   }
 }
 

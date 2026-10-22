@@ -97,6 +97,13 @@ disques et les sous-dossiers, reconnaître un jeu (binaire ELF, `.exe`, `.app`
 selon la plateforme) et savoir comment le lancer reste derrière
 `GameLibraryPort`, sélectionné par `gameLibraryPortProvider`.
 
+Le même panneau sert au choix de l'image de profil (*Paramètres › Profil ›
+Choisir une image…*), en mode `FolderPicker.avatar` : le navigateur liste alors
+les images du dossier avant ses sous-dossiers, sans ligne « Utiliser ce
+dossier », et **A** sur une image rend son chemin à `SettingsActions`
+(`avatar`). Le panneau ne fait que naviguer et rendre la ligne choisie ; c'est
+l'appelant qui persiste.
+
 ## Rendu des tuiles et dossiers
 
 L'accueil a deux vues qui partagent la même tuile (`widgets/catalog_tile.dart`,

@@ -155,6 +155,10 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
         ? next.launcherAppId
         : current.launcherAppId,
     userName: next.userName != base.userName ? next.userName : current.userName,
+    avatar: next.avatar != base.avatar ? next.avatar : current.avatar,
+    // A picture dropped in Settings must leave the configuration: copyWith
+    // would otherwise keep the previous path.
+    clearAvatar: next.avatar != base.avatar && next.avatar == null,
     showClock: next.showClock != base.showClock
         ? next.showClock
         : current.showClock,

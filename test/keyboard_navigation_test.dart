@@ -117,6 +117,8 @@ void main() {
     await press(LogicalKeyboardKey.arrowRight);
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(SettingsPage), findsOneWidget);
+    // Settings opens on Profile; the Guide row lives in Controllers.
+    await press(LogicalKeyboardKey.arrowDown);
     await press(LogicalKeyboardKey.numpadEnter);
     expect(container.read(settingsNavProvider).onContent, isTrue);
     await press(LogicalKeyboardKey.space);
@@ -139,6 +141,19 @@ void main() {
     expect(container.read(overlayProvider), OverlayChoice.settings);
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(SettingsPage), findsOneWidget);
+
+    // Paramètres › Manettes › « Manettes connectées » ouvre la page.
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(container.read(settingsNavProvider).category.title, 'Controllers');
+    await press(LogicalKeyboardKey.numpadEnter);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+    await press(LogicalKeyboardKey.enter);
+    expect(find.byType(ControllersPage), findsOneWidget);
+    expect(find.byType(SettingsPage), findsNothing);
+    await press(LogicalKeyboardKey.backspace);
+    expect(find.byType(ControllersPage), findsNothing);
+
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

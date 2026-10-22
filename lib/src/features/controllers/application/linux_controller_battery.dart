@@ -78,6 +78,7 @@ class LinuxControllerBattery implements ControllerBatteryPort {
     if (await _read('$supply/present') == '0') return null;
 
     final inputs = await _inputs(supply);
+    final inputNode = await _eventNode(inputs);
     final keys = [
       for (final input in inputs) await _read('$input/capabilities/key'),
     ].nonNulls;
@@ -115,7 +116,24 @@ class LinuxControllerBattery implements ControllerBatteryPort {
       percent: capacity?.clamp(0, 100),
       level: capacity == null ? (level ?? BatteryLevel.unknown) : null,
       charging: status == 'Charging',
+      inputNode: inputNode,
     );
+  }
+
+  /// The first `event*` node the supply's HID device exports, the same name
+  /// the input layer sees in a device path.
+  Future<String?> _eventNode(List<String> inputs) async {
+    for (final input in inputs) {
+      final directory = Directory('$input/event');
+      if (!await directory.exists()) continue;
+      final nodes = await directory.list().map((e) => e.path).toList()
+        ..sort();
+      for (final node in nodes) {
+        final name = node.split('/').last;
+        if (name.startsWith('event')) return name;
+      }
+    }
+    return null;
   }
 
   Future<List<String>> _inputs(String supply) async {

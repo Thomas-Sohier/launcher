@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -36,6 +38,7 @@ class ControllersPage extends StatelessWidget {
     this.selectedIndex = 0,
     this.testingDevicePath,
     this.inputStates = const {},
+    this.batteries = const {},
     this.learningGuide = false,
     this.onLearnGuide,
     this.onCancelLearn,
@@ -50,6 +53,9 @@ class ControllersPage extends StatelessWidget {
   final int selectedIndex;
   final String? testingDevicePath;
   final Map<String, ControllerInputSnapshot> inputStates;
+
+  /// Battery of each controller that reports one, by input device path.
+  final Map<String, ControllerBattery> batteries;
   final bool learningGuide;
   final VoidCallback? onLearnGuide;
   final VoidCallback? onCancelLearn;
@@ -98,6 +104,7 @@ class ControllersPage extends StatelessWidget {
                                   padding: EdgeInsets.only(bottom: 12 * scale),
                                   child: _DeviceCard(
                                     device: device,
+                                    battery: batteries[device.eventPath],
                                     scale: scale,
                                     selected: selected,
                                     onTap:
@@ -239,10 +246,12 @@ class _DeviceCard extends StatelessWidget {
   const _DeviceCard({
     required this.device,
     required this.scale,
+    this.battery,
     this.onTap,
     this.selected = false,
   });
   final InputDeviceInfo device;
+  final ControllerBattery? battery;
   final double scale;
   final VoidCallback? onTap;
   final bool selected;
@@ -333,6 +342,10 @@ class _DeviceCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (battery != null) ...[
+                  ControllerBatteryBadge(battery: battery, unit: scale),
+                  SizedBox(width: 12 * scale),
+                ],
                 _Status(device: device, scale: scale),
                 SizedBox(width: 16 * scale),
                 Icon(

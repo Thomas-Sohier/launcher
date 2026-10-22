@@ -43,6 +43,7 @@ import 'package:switch_launcher/src/features/settings/presentation/settings_page
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -585,9 +586,39 @@ void main() {
     assetsRoot: '/nonexistent',
     network: const NetworkWired(),
     batteries: const [
-      ControllerBattery(name: 'Xbox Wireless Controller', percent: 80),
-      ControllerBattery(name: '8BitDo Pro 2', percent: 12, charging: true),
-      ControllerBattery(name: 'DualSense', level: BatteryLevel.critical),
+      ControllerBattery(
+        name: 'Xbox Wireless Controller',
+        percent: 80,
+        inputNode: 'event12',
+      ),
+      ControllerBattery(
+        name: '8BitDo Pro 2',
+        percent: 12,
+        charging: true,
+        inputNode: 'event18',
+      ),
+      ControllerBattery(
+        name: 'DualSense',
+        level: BatteryLevel.critical,
+        inputNode: 'event24',
+      ),
+    ],
+    gamepads: const [
+      InputDeviceInfo(
+        eventPath: '/dev/input/event12',
+        name: 'Xbox Wireless Controller',
+        isGamepad: true,
+      ),
+      InputDeviceInfo(
+        eventPath: '/dev/input/event18',
+        name: '8BitDo Pro 2',
+        isGamepad: true,
+      ),
+      InputDeviceInfo(
+        eventPath: '/dev/input/event24',
+        name: 'DualSense',
+        isGamepad: true,
+      ),
     ],
   );
 
@@ -601,8 +632,10 @@ void main() {
     child: child,
   );
 
-  Widget controllers(List<InputDeviceInfo> devices) =>
-      scoped(ControllersPage(devices: devices));
+  Widget controllers(
+    List<InputDeviceInfo> devices, {
+    Map<String, ControllerBattery> batteries = const {},
+  }) => scoped(ControllersPage(devices: devices, batteries: batteries));
 
   Widget controllerTesting() {
     const device = InputDeviceInfo(
@@ -879,18 +912,31 @@ void main() {
       'controllers_multiple_1920x1080',
       1920,
       1080,
-      controllers(const [
-        InputDeviceInfo(
-          eventPath: '/dev/input/event12',
-          name: 'Xbox Wireless Controller',
-          isGamepad: true,
-        ),
-        InputDeviceInfo(
-          eventPath: '/dev/input/event18',
-          name: '8BitDo Pro 2',
-          isGamepad: true,
-        ),
-      ]),
+      controllers(
+        const [
+          InputDeviceInfo(
+            eventPath: '/dev/input/event12',
+            name: 'Xbox Wireless Controller',
+            isGamepad: true,
+          ),
+          InputDeviceInfo(
+            eventPath: '/dev/input/event18',
+            name: '8BitDo Pro 2',
+            isGamepad: true,
+          ),
+        ],
+        batteries: const {
+          '/dev/input/event12': ControllerBattery(
+            name: 'Xbox Wireless Controller',
+            percent: 80,
+          ),
+          '/dev/input/event18': ControllerBattery(
+            name: '8BitDo Pro 2',
+            percent: 22,
+            charging: true,
+          ),
+        },
+      ),
     ),
   );
   testWidgets(
@@ -904,8 +950,48 @@ void main() {
     ),
   );
   testWidgets(
+    'profile settings 1920x1080',
+    (t) => capture(
+      t,
+      'settings_profile_1920x1080',
+      1920,
+      1080,
+      settings(rowIndex: 1, onContent: true),
+    ),
+  );
+  testWidgets(
+    'profile picture picker 1920x1080',
+    (t) => capture(
+      t,
+      'settings_profile_picture_1920x1080',
+      1920,
+      1080,
+      settings(
+        rowIndex: 2,
+        onContent: true,
+        gameFolders: GameFolderBrowser(
+          roots: const ['/home/thomas'],
+          path: '/home/thomas/Photos',
+          folders: const ['/home/thomas/Photos/Vacances'],
+          images: const [
+            '/home/thomas/Photos/me.png',
+            '/home/thomas/Photos/avatar.jpg',
+          ],
+          picker: FolderPicker.avatar,
+          selected: 1,
+        ),
+      ),
+    ),
+  );
+  testWidgets(
     'settings 1920x1080',
-    (t) => capture(t, 'settings_1920x1080', 1920, 1080, settings()),
+    (t) => capture(
+      t,
+      'settings_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 1),
+    ),
   );
   testWidgets(
     'settings content focused 1920x1080',
@@ -914,7 +1000,7 @@ void main() {
       'settings_content_1920x1080',
       1920,
       1080,
-      settings(onContent: true),
+      settings(categoryIndex: 1, onContent: true),
     ),
   );
   testWidgets(
@@ -924,7 +1010,7 @@ void main() {
       'settings_learning_1920x1080',
       1920,
       1080,
-      settings(onContent: true, learning: true),
+      settings(categoryIndex: 1, onContent: true, learning: true),
     ),
   );
   testWidgets(
@@ -934,7 +1020,7 @@ void main() {
       'settings_appearance_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, rowIndex: 8, onContent: true),
+      settings(categoryIndex: 2, rowIndex: 8, onContent: true),
     ),
   );
   testWidgets(
@@ -948,7 +1034,7 @@ void main() {
       'settings_status_bar_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, rowIndex: 11, onContent: true),
+      settings(categoryIndex: 2, rowIndex: 11, onContent: true),
     ),
   );
   testWidgets(
@@ -958,7 +1044,7 @@ void main() {
       'settings_row_limit_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, rowIndex: 9, onContent: true, editValue: 24),
+      settings(categoryIndex: 2, rowIndex: 9, onContent: true, editValue: 24),
     ),
   );
   testWidgets(
@@ -968,7 +1054,7 @@ void main() {
       'settings_ui_scale_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, rowIndex: 2, onContent: true, editValue: 125),
+      settings(categoryIndex: 2, rowIndex: 2, onContent: true, editValue: 125),
     ),
   );
   testWidgets(
@@ -993,7 +1079,27 @@ void main() {
       'settings_ui_scale_150_1280x720',
       1280,
       720,
-      settings(categoryIndex: 1, rowIndex: 2, onContent: true, uiScale: 1.5),
+      settings(categoryIndex: 2, rowIndex: 2, onContent: true, uiScale: 1.5),
+    ),
+  );
+  testWidgets(
+    'Appearance settings, accent colour selected 1920x1080',
+    (t) => capture(
+      t,
+      'settings_appearance_accent_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 2, rowIndex: 1, onContent: true),
+    ),
+  );
+  testWidgets(
+    'Appearance settings, volume selected 1920x1080',
+    (t) => capture(
+      t,
+      'settings_appearance_volume_1920x1080',
+      1920,
+      1080,
+      settings(categoryIndex: 2, rowIndex: 4, onContent: true),
     ),
   );
   testWidgets(
@@ -1003,7 +1109,7 @@ void main() {
       'settings_moonlight_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 2, onContent: true),
+      settings(categoryIndex: 3, rowIndex: 2, onContent: true),
     ),
   );
   testWidgets(
@@ -1014,7 +1120,7 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 2,
+        categoryIndex: 3,
         rowIndex: 2,
         onContent: true,
         pairingPin: '0427',
@@ -1028,7 +1134,7 @@ void main() {
       'settings_games_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 3, onContent: true),
+      settings(categoryIndex: 4, onContent: true),
     ),
   );
   testWidgets(
@@ -1039,7 +1145,7 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 3,
+        categoryIndex: 4,
         onContent: true,
         gameFolders: const GameFoldersList(1),
       ),
@@ -1053,7 +1159,7 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 3,
+        categoryIndex: 4,
         onContent: true,
         gameFolders: GameFolderBrowser(
           roots: const ['/home/thomas', '/'],
@@ -1100,10 +1206,12 @@ Widget _homePreview({
   SessionSwitchState? prompt,
   NetworkStatus network = const NetworkWireless(signal: 1),
   List<ControllerBattery> batteries = const [],
+  List<InputDeviceInfo> gamepads = const [],
 }) => ProviderScope(
   overrides: [
     networkPortProvider.overrideWithValue(_FixedNetwork(network)),
     controllerBatteryPortProvider.overrideWithValue(_FixedBatteries(batteries)),
+    connectedGamepadsProvider.overrideWithValue(gamepads),
     clockProvider.overrideWithValue(() => DateTime(2026, 10, 22, 15, 7)),
     settingsProvider.overrideWithValue(settings),
     themeProvider.overrideWithValue(theme),

@@ -11,10 +11,17 @@ class ControllerBattery {
     this.percent,
     BatteryLevel? level,
     this.charging = false,
+    this.inputNode,
   }) : _level = level;
 
   /// Controller name, e.g. "Xbox Wireless Controller".
   final String name;
+
+  /// The input device this battery belongs to, when the platform can tell:
+  /// on Linux the `event*` node name the power supply's HID device exports
+  /// (`event20`), compared with the last segment of an input device path.
+  /// Null leaves the battery unattached to a controller.
+  final String? inputNode;
 
   /// Charge from 0 to 100, null when the driver only reports a level.
   final int? percent;
@@ -54,8 +61,9 @@ class ControllerBattery {
       other.name == name &&
       other.percent == percent &&
       other.level == level &&
-      other.charging == charging;
+      other.charging == charging &&
+      other.inputNode == inputNode;
 
   @override
-  int get hashCode => Object.hash(name, percent, level, charging);
+  int get hashCode => Object.hash(name, percent, level, charging, inputNode);
 }

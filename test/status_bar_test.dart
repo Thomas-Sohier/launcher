@@ -248,6 +248,25 @@ void main() {
       },
     );
 
+    test('names the event node the driver exports', () async {
+      supply(
+        'hid-xx-battery',
+        capacity: '55',
+        model: 'Xbox Wireless Controller',
+        keys: _gamepadKeys,
+      );
+      tree
+        ..dir(
+          '/sys/class/power_supply/hid-xx-battery/device/input/input7/event',
+        )
+        ..dir(
+          '/sys/class/power_supply/hid-xx-battery/device/input/input7/event/event20',
+        );
+      final [battery] = await batteries();
+      expect(battery.inputNode, 'event20');
+      expect(battery.percent, 55);
+    });
+
     test('a device battery without input node is kept', () async {
       supply('gip0.0', capacity: '5');
       final [battery] = await batteries();

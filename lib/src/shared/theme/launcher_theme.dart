@@ -161,6 +161,9 @@ class SettingsThemeTokens {
   final Color tileBorder = const Color(0xFF474747);
   final Color accentForeground = const Color(0xFF1E1E1E);
   final Color learningScrim = const Color(0xC8000000);
+  final Color toggleOffBorder = const Color(0xFF6A6A6A);
+  final Color toggleKnobOff = const Color(0xFFA8A8A8);
+  final Color swatchBorder = const Color(0x40FFFFFF);
 
   // Responsive frame.
   final double referenceHeight = 1080;
@@ -187,6 +190,7 @@ class SettingsThemeTokens {
   final double sidebarIconSize = 29;
   final double sidebarGap = 20;
   final double chevronSize = 27;
+  final double valueChevronSize = 24;
   final double contentHorizontalPadding = 52;
   final double contentTopPadding = 38;
   final double contentBottomPadding = 30;
@@ -200,6 +204,14 @@ class SettingsThemeTokens {
   final double rowHorizontalPadding = 24;
   final double rowVerticalPadding = 16;
   final double rowActionGap = 12;
+  final double valuePartGap = 14;
+  final double toggleWidth = 62;
+  final double toggleHeight = 34;
+  final double toggleInset = 4;
+  final double swatchSize = 22;
+  final double levelWidth = 120;
+  final double levelHeight = 10;
+  final double previewHeight = 34;
   final double learningWidth = 600;
   final double learningPadding = 38;
   final double learningIconSize = 54;

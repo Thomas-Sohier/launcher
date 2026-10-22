@@ -115,6 +115,7 @@ void main() {
       final (container, config) = await _setUp(const Settings());
       final shell = container.read(shellControllerProvider.notifier);
       shell.openSettings();
+      shell.navigate(NavKey.down); // Controllers
       shell.navigate(NavKey.down); // Appearance
       shell.navigate(NavKey.right); // first row
       for (var i = 0; i < 8; i++) {
@@ -201,6 +202,7 @@ void main() {
       void press(NavKey key) => shell.navigate(key);
       int? editValue() => container.read(settingsNavProvider).editValue;
       shell.openSettings();
+      press(NavKey.down); // Controllers
       press(NavKey.down); // Appearance
       press(NavKey.right);
       press(NavKey.down);
