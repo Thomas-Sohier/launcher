@@ -56,6 +56,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_3440x1440.png` | accueil, ultrawide |
 | `home_launching_1920x1080.png` | accueil figé pendant un démarrage : voile et carte « RetroArch / Démarrage… » |
 | `toast_info_1920x1080.png`, `toast_error_1920x1080.png` | toast de confirmation (accent) et d'échec (rouge) par-dessus l'accueil |
+| `home_last_launch_1920x1080.png` | accueil avec historique : « Dernier lancement : RetroArch · il y a 2 h » dans la bande vide sous la rangée |
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
 | `home_favorites_1920x1080.png` | accueil, rangée des favoris (Y) |
 | `home_all_software_1920x1080.png` | rangée coupée à la limite par défaut (12), tuile « Tous les logiciels » sélectionnée |
@@ -81,6 +82,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `settings_ui_scale_1920x1080.png` | Paramètres › Apparence, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
 | `home_ui_scale_150_1280x720.png`, `settings_ui_scale_150_1280x720.png` | accueil (date à gauche) et Paramètres à 150 % sur un petit écran |
 | `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Jeux : catégorie, liste des dossiers, navigateur |
+| `settings_about_1920x1080.png` | Paramètres › À propos : machine, système, noyau, démarré depuis, disque, affichage, adresse IP (catégorie en lecture seule) |
 
 Pour écouter les effets sonores (synthétisés, joués via ALSA) :
 `dart run tool/play_sounds.dart` ; `--wav build/sounds` les exporte en WAV.

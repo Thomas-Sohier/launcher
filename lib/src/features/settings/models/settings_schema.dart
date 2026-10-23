@@ -485,5 +485,48 @@ final List<CatDef> kSettingsSchema = [
   ]),
   CatDef('About', Icons.info_outline, [
     RowDef('Version', value: (v, s, strings) => kAppVersion),
+    RowDef(
+      'Machine',
+      value: (v, s, strings) => _orUnknown(v.system.machine, strings),
+    ),
+    RowDef(
+      'Operating system',
+      value: (v, s, strings) => _orUnknown(v.system.operatingSystem, strings),
+    ),
+    RowDef(
+      'Kernel',
+      value: (v, s, strings) => _orUnknown(v.system.kernel, strings),
+    ),
+    RowDef(
+      'Uptime',
+      value: (v, s, strings) => switch (v.system.uptime) {
+        final up? => strings.uptime(up),
+        null => strings.text('Unknown'),
+      },
+    ),
+    RowDef(
+      'Disk',
+      value: (v, s, strings) =>
+          switch ((v.system.diskFreeBytes, v.system.diskTotalBytes)) {
+            (final free?, final total?) => strings.diskFree(free, total),
+            _ => strings.text('Unknown'),
+          },
+    ),
+    RowDef(
+      'Display',
+      value: (v, s, strings) => switch (v.screenSize) {
+        final size? => strings.resolution(size),
+        null => strings.text('Unknown'),
+      },
+    ),
+    RowDef(
+      'IP address',
+      value: (v, s, strings) => _orUnknown(v.address, strings),
+    ),
   ]),
 ];
+
+/// A machine detail the backend could not read still has a row: an empty value
+/// would read as a broken page rather than as a missing capability.
+String _orUnknown(String? value, AppStrings strings) =>
+    value ?? strings.text('Unknown');

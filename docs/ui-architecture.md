@@ -105,6 +105,14 @@ disques et les sous-dossiers, reconnaître un jeu (binaire ELF, `.exe`, `.app`
 selon la plateforme) et savoir comment le lancer reste derrière
 `GameLibraryPort`, sélectionné par `gameLibraryPortProvider`.
 
+La catégorie *À propos* est en lecture seule : ses lignes n'ont ni action ni
+pas-à-pas, donc `SettingsNavNotifier` n'y entre jamais (le curseur reste sur la
+catégorie) et elles ne sont pas « selectable » dans le schéma. Ce qu'elle
+affiche vient de `SystemInfoPort` (sélection dans `system_providers.dart`,
+`systemInfoProvider` : une lecture par session) sauf la taille de l'écran, que
+`SettingsContainer` passe au `SettingsView` (`withScreenSize`, pixels physiques
+via `MediaQuery`) : seule la fenêtre sait sur quel écran elle est dessinée.
+
 Le même panneau sert au choix de l'image de profil (*Paramètres › Profil ›
 Choisir une image…*), en mode `FolderPicker.avatar` : le navigateur liste alors
 les images du dossier avant ses sous-dossiers, sans ligne « Utiliser ce
@@ -151,7 +159,12 @@ pied de page. Dans cette grille, `HomeInput` détourne L/R vers
 `sectionsProvider` et `FocusNotifier` garde le curseur sur la tuile, par id. L'historique (`launch_history.dart`) est alimenté par
 `ShellController` depuis le flux du contrôleur de cycle de vie, pas par un
 `ref.listen` : un provider que plus aucun widget n'écoute est mis en pause
-par Riverpod, et un lancement passerait inaperçu.
+par Riverpod, et un lancement passerait inaperçu. Chaque entrée garde l'id, le
+titre affiché et l'instant du démarrage (`LaunchRecord`), ce qui donne deux
+vues : `launchOrderProvider` (les ids, pour l'ordre des rangées) et
+`lastLaunchProvider` (la dernière entrée, reprise par `LastLaunchLine` dans la
+bande vide sous la rangée). La bande n'existe que si `HomeScreen` lui laisse
+trois lignes de texte : `bandBuilder` est un emplacement, pas un drawer.
 
 ## Où ajouter du code
 

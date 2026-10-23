@@ -48,6 +48,36 @@ class _Tree {
         '$name\t0001A8C0\t00000000\t0001\t0\t0\t$metric\t00FFFFFF\t0\t0\t0\n',
   );
 
+  /// The kernel's routing trie: a `/32 host LOCAL` line under an address makes
+  /// it one of this machine's own.
+  void fibTrie(Map<String, List<String>> networks) {
+    final networks_ = [
+      for (final MapEntry(key: network, value: addresses) in networks.entries)
+        ...[
+          '     +-- $network 2 0 2',
+          '        |-- ${network.split('/').first}',
+        ]
+        // Every address of the network is listed, the link one first.
+        .followedBy([
+          '           /32 link BROADCAST',
+          for (final address in addresses) ...[
+            '        |-- $address',
+            '           /32 host LOCAL',
+          ],
+        ]),
+    ];
+    file(
+      '/proc/net/fib_trie',
+      [
+        'Main:',
+        '  +-- /0 3 0 0',
+        '     |-- 0.0.0.0',
+        '        /0 universe UNICAST',
+        ...networks_,
+      ].join('\n'),
+    );
+  }
+
   void noRoute() => file(
     '/proc/net/route',
     'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n',
@@ -95,6 +125,27 @@ void main() {
         ..dir('/sys/class/net/wlan0/phy80211')
         ..defaultRoute('wlan0');
       expect(await status(), const NetworkWireless());
+    });
+
+    test('the address is the one on the gateway network', () async {
+      tree
+        ..iface('enp3s0')
+        ..defaultRoute('enp3s0')
+        // A container bridge comes first in the trie: it is not the address
+        // the machine answers on.
+        ..fibTrie({
+          '172.17.0.0/16': ['172.17.0.1'],
+          '192.168.1.0/24': ['192.168.1.42'],
+          '127.0.0.0/8': ['127.0.0.1'],
+        });
+      expect(await status(), const NetworkWired(address: '192.168.1.42'));
+    });
+
+    test('without a trie the address stays unknown', () async {
+      tree
+        ..iface('enp3s0')
+        ..defaultRoute('enp3s0');
+      expect(await status(), const NetworkWired());
     });
 
     test('no default route is offline, on the medium that is up', () async {

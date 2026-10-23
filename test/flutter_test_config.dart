@@ -5,8 +5,10 @@ import 'dart:async';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
+import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/system_providers.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // Launches recorded by a test stay in its own container, never in the
@@ -15,5 +17,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // The status bar never reads the developer's network or controllers.
   createNetworkPort = () => const UnsupportedNetwork();
   createControllerBatteryPort = () => const UnsupportedControllerBattery();
+  // ...nor reads its `/proc` or runs `df` for the About page.
+  createSystemInfoPort = () => const UnsupportedSystemInfo();
   await testMain();
 }

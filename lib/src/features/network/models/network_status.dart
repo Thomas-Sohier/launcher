@@ -38,20 +38,28 @@ final class NetworkOffline extends NetworkStatus {
 }
 
 final class NetworkWired extends NetworkStatus {
-  const NetworkWired();
+  const NetworkWired({this.address});
+
+  /// IPv4 address of this machine on that link, when the backend can tell:
+  /// the About page shows it, the status bar ignores it.
+  final String? address;
 
   @override
-  bool operator ==(Object other) => other is NetworkWired;
+  bool operator ==(Object other) =>
+      other is NetworkWired && other.address == address;
 
   @override
-  int get hashCode => (NetworkWired).hashCode;
+  int get hashCode => Object.hash(NetworkWired, address);
 }
 
 final class NetworkWireless extends NetworkStatus {
-  const NetworkWireless({this.signal});
+  const NetworkWireless({this.signal, this.address});
 
   /// Link quality from 0 to 1, null when the driver does not report it.
   final double? signal;
+
+  /// IPv4 address of this machine on that link, when the backend can tell.
+  final String? address;
 
   /// Arcs of the status bar icon, from 1 to 3 (3 when unknown).
   int get bars => switch (signal) {
@@ -63,8 +71,10 @@ final class NetworkWireless extends NetworkStatus {
 
   @override
   bool operator ==(Object other) =>
-      other is NetworkWireless && other.signal == signal;
+      other is NetworkWireless &&
+      other.signal == signal &&
+      other.address == address;
 
   @override
-  int get hashCode => Object.hash(NetworkWireless, signal);
+  int get hashCode => Object.hash(NetworkWireless, signal, address);
 }

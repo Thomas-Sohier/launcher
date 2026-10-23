@@ -70,8 +70,9 @@ class LinuxNetwork implements NetworkPort {
         if (await _operstate(name) == 'up') name,
     };
 
-    final route = await _defaultRouteInterface();
-    if (route == null || (physical.contains(route) && !up.contains(route))) {
+    final route = await _defaultRoute();
+    if (route == null ||
+        (physical.contains(route.name) && !up.contains(route.name))) {
       // Offline: show the medium the machine would use.
       final wiredUp = up.where((name) => !wireless.contains(name));
       final medium = wiredUp.isNotEmpty
@@ -86,14 +87,14 @@ class LinuxNetwork implements NetworkPort {
 
     // A bridge or a tunnel: the medium is the physical link underneath,
     // preferring a cable when both are up.
-    final carrier = physical.contains(route)
-        ? route
+    final carrier = physical.contains(route.name)
+        ? route.name
         : up.where((name) => !wireless.contains(name)).firstOrNull ??
               up.firstOrNull;
-    if (carrier == null || !wireless.contains(carrier)) {
-      return const NetworkWired();
-    }
-    return NetworkWireless(signal: await _signal(carrier));
+    if (carrier == null) return const NetworkWired();
+    final address = await _address(route.gatewayPrefix);
+    if (!wireless.contains(carrier)) return NetworkWired(address: address);
+    return NetworkWireless(signal: await _signal(carrier), address: address);
   }
 
   Future<List<String>> _interfaces() async {
@@ -124,22 +125,29 @@ class LinuxNetwork implements NetworkPort {
   }
 
   /// Interface of the IPv4 default route with the lowest metric, else of an
-  /// IPv6 one.
-  Future<String?> _defaultRouteInterface() async {
+  /// IPv6 one. For IPv4 the gateway's network is kept too: the address of this
+  /// machine is looked for on it first.
+  Future<({String name, String? gatewayPrefix})?> _defaultRoute() async {
     final v4 = await _read('/proc/net/route');
     if (v4 != null) {
-      final routes = <({String name, int metric})>[];
+      final routes = <({String name, int metric, String? gateway})>[];
       for (final line in v4.split('\n').skip(1)) {
         final f = line.trim().split(RegExp(r'\s+'));
         if (f.length < 8) continue;
         final flags = int.tryParse(f[3], radix: 16) ?? 0;
         // RTF_UP; destination and mask 0.0.0.0.
         if (f[1] == '00000000' && f[7] == '00000000' && flags & 0x1 != 0) {
-          routes.add((name: f[0], metric: int.tryParse(f[6]) ?? 0));
+          routes.add((
+            name: f[0],
+            metric: int.tryParse(f[6]) ?? 0,
+            gateway: _gatewayPrefix(f[2]),
+          ));
         }
       }
       routes.sort((a, b) => a.metric.compareTo(b.metric));
-      if (routes.isNotEmpty) return routes.first.name;
+      if (routes.isNotEmpty) {
+        return (name: routes.first.name, gatewayPrefix: routes.first.gateway);
+      }
     }
     final v6 = await _read('/proc/net/ipv6_route');
     if (v6 != null) {
@@ -153,11 +161,55 @@ class LinuxNetwork implements NetworkPort {
             flags & 0x1 != 0 &&
             flags & 0x200 == 0 &&
             f[9] != 'lo') {
-          return f[9];
+          return (name: f[9], gatewayPrefix: null);
         }
       }
     }
     return null;
+  }
+
+  /// `/proc/net/route` writes the gateway little-endian in hex (`0101A8C0`):
+  /// `192.168.1.1`. Its first three octets are the network this machine sits
+  /// on, which is where its own address is.
+  static String? _gatewayPrefix(String hex) {
+    if (hex.length != 8) return null;
+    final octets = <int>[];
+    for (var i = 6; i >= 0; i -= 2) {
+      final octet = int.tryParse(hex.substring(i, i + 2), radix: 16);
+      if (octet == null) return null;
+      octets.add(octet);
+    }
+    if (octets.every((octet) => octet == 0)) return null;
+    return '${octets.take(3).join('.')}.';
+  }
+
+  static final _ipv4Line = RegExp(r'^\|-- (\d{1,3}(?:\.\d{1,3}){3})$');
+
+  /// IPv4 address of this machine: a `/32 host LOCAL` entry of the kernel's
+  /// routing trie. That file does not name interfaces, so an address on the
+  /// gateway's network wins when the host has several (bridges, containers);
+  /// the first non-loopback one otherwise.
+  Future<String?> _address(String? gatewayPrefix) async {
+    final trie = await _read('/proc/net/fib_trie');
+    if (trie == null) return null;
+    final local = <String>[];
+    String? address;
+    for (final raw in trie.split('\n')) {
+      final line = raw.trim();
+      if (line == '/32 host LOCAL' &&
+          address != null &&
+          !address.startsWith('127.')) {
+        local.add(address);
+      }
+      address = _ipv4Line.firstMatch(line)?.group(1);
+    }
+    if (local.isEmpty) return null;
+    if (gatewayPrefix != null) {
+      for (final candidate in local) {
+        if (candidate.startsWith(gatewayPrefix)) return candidate;
+      }
+    }
+    return local.first;
   }
 
   Future<double?> _signal(String name) async {

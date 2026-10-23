@@ -22,6 +22,7 @@ class HomeScreen extends StatelessWidget {
     required this.dockBuilder,
     required this.footerBuilder,
     required this.statusBuilder,
+    required this.bandBuilder,
     this.selectedFolder,
   });
 
@@ -29,6 +30,10 @@ class HomeScreen extends StatelessWidget {
   final Widget Function(ResponsiveMetrics) tilesBuilder;
   final Widget Function(ResponsiveMetrics) dockBuilder;
   final Widget Function(ResponsiveMetrics) footerBuilder;
+
+  /// What fills the empty band between the row and the dock (the last launch),
+  /// drawn only when the screen leaves room for it.
+  final Widget Function(ResponsiveMetrics) bandBuilder;
 
   /// The status bar, built by a host that listens to the network and battery
   /// pollers so their updates do not rebuild the home screen.
@@ -70,12 +75,35 @@ class HomeScreen extends StatelessWidget {
                 // open folder is a grid instead: it fills the centre band.
                 if (folder == null)
                   Expanded(
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: SizedBox(
-                        height: metrics.titleBandHeight + metrics.tileHeight,
-                        child: tilesBuilder(metrics),
-                      ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        // The row keeps its place at the top; what is left
+                        // under it is the band, on a screen tall enough for a
+                        // caption.
+                        final rowHeight =
+                            metrics.titleBandHeight + metrics.tileHeight;
+                        final room = constraints.maxHeight - rowHeight;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                              alignment: Alignment.topLeft,
+                              child: SizedBox(
+                                height: rowHeight,
+                                child: tilesBuilder(metrics),
+                              ),
+                            ),
+                            if (room >= metrics.statusFontSize * 3)
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  left: metrics.safeInset,
+                                  top: metrics.statusFontSize * 1.4,
+                                ),
+                                child: bandBuilder(metrics),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   )
                 else

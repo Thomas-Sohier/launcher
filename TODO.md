@@ -181,6 +181,20 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **Barre d'état hors Linux** : pas de `NetworkPort` ni de
   `ControllerBatteryPort` pour Windows/macOS, l'icône réseau et les batteries
   y sont absentes (replis `UnsupportedNetwork`/`UnsupportedControllerBattery`).
+- [ ] **À propos sur la cible** : `LinuxSystemInfo` lit `/proc/sys/kernel/*`,
+  `/etc/os-release` et `/proc/uptime` (vérifié sur un faux arbre) puis
+  `df -P -k /` : confirmer que `df` est bien là et que la ligne « libres / total »
+  tombe sur le bon système de fichiers (sur une cible avec `/` en overlay ou en
+  lecture seule, `df` peut refuser). Vérifier aussi la taille de l'écran
+  (pixels physiques de la fenêtre) une fois `output * scale 1` appliqué.
+- [ ] **Adresse IP locale** : lue dans `/proc/net/fib_trie` (`/32 host LOCAL`),
+  priorisée sur le réseau /24 de la passerelle : sur la cible, vérifier qu'elle
+  est bien celle du câble (et non une adresse de pont Docker) et qu'elle suit un
+  passage filaire ↔ Wi-Fi. Le SSID reste à faire (catégorie *Réseau*).
+- [ ] **À propos hors Linux** : `SystemInfoPort` n'a que son implémentation
+  Linux et son repli ; Windows (`GetComputerNameEx`/`GetDiskFreeSpaceEx`) et
+  macOS (`sw_vers`, `statfs`) sont à écrire, sinon la page n'y montre que la
+  version, l'affichage et l'IP (aucun backend réseau non plus).
 - [ ] **Jeux natifs** sous Sway : fenêtre retrouvée par les PID du groupe
   pour un binaire Wayland, un binaire XWayland et un `start.sh` GOG (le script
   reste-t-il parent du jeu, ou la fenêtre appartient-elle à un PID hors du

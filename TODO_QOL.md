@@ -52,8 +52,19 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
 - [ ] **Icônes automatiques** : sans `icon`, une lettre sur dégradé. Chercher
   l'icône dans le thème freedesktop / le `Icon=` du `.desktop` correspondant à
   `exec` (Firefox, Kodi… en ont une).
-- [ ] **Bande vide entre tuiles et dock** (1080p) : y afficher « Dernier
-  lancement : il y a 2 h » (l'historique existe), voire un temps de jeu.
+- [x] **Bande vide entre tuiles et dock** (1080p) : `LastLaunchLine`
+  (`features/home/presentation/widgets/last_launch_line.dart`) y écrit
+  « Dernier lancement : RetroArch · il y a 2 h » — titre de la tuile et
+  `LaunchRecord.at`, avec `AppStrings.ago` (« à l’instant », `min`, `h`, `j`,
+  puis la date). L'historique passe en version 2 (`{id, title, at}`) et reste
+  lisible en version 1 (liste d'ids, sans date : la ligne n'affiche alors que
+  le titre) ; `lastLaunchProvider` alimente la ligne, `launchOrderProvider`
+  garde l'ordre des rangées. La ligne est dessinée seulement si la bande fait
+  au moins trois lignes de texte (`HomeScreen.bandBuilder`), donc absente d'un
+  720p à 150 %. Golden `home_last_launch_1920x1080.png`.
+- [ ] **Temps de jeu** : l'historique horodate le début d'une session (`at`)
+  mais pas sa durée ; afficher « 12 h de jeu » demande d'enregistrer aussi la
+  fin (retour à l'accueil, fermeture) et de cumuler par application.
 - [ ] **Veille d'écran** : atténuation après inactivité (burn-in sur TV).
 
 ## Paramètres
@@ -75,9 +86,16 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
   *Paramètres › Apparence* et appliqué à tous les écrans.
 - [ ] **Catégorie Affichage** : `overscan_safe_area_fraction` seulement en
   config ; écran de calibrage de l'overscan (repères aux coins).
-- [ ] **Catégorie Réseau** (*port*) : interface, IP, SSID.
-- [ ] **À propos** : seulement la version. Ajouter nom de machine, IP, OS /
-  noyau, uptime, espace disque, résolution.
+- [ ] **Catégorie Réseau** (*port*) : interface, IP, SSID. L'adresse est là
+  (`NetworkStatus.address`, lue dans `/proc/net/fib_trie` et priorisée sur le
+  réseau de la passerelle) et s'affiche dans *À propos* ; il reste le SSID, la
+  catégorie elle-même et le nom des interfaces.
+- [x] **À propos** : version, machine, système (`PRETTY_NAME`), noyau, uptime,
+  disque (`df -P -k`), affichage (pixels physiques de la fenêtre) et adresse IP,
+  derrière `SystemInfoPort` → `LinuxSystemInfo` (repli `UnsupportedSystemInfo`,
+  « Inconnu » pour ce que le backend ne sait pas). Golden
+  `settings_about_1920x1080.png` ; ce qui reste à valider sur la cible est dans
+  `TODO.md`.
 - [ ] **Fond d'écran** : couleur unie ou image en config seulement ; pas de
   choix dans l'interface, pas d'assombrissement ni de flou.
 - [x] **« Manettes connectées »** : la ligne devient sélectionnable et

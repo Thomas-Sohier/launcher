@@ -160,9 +160,20 @@ void main() {
       final store = FileLaunchHistoryStore(path: '${dir.path}/a/history.json');
       expect(await store.read(), isEmpty);
 
-      await store.write(['local:b', 'local:a']);
-      expect(await store.read(), ['local:b', 'local:a']);
+      final at = DateTime.utc(2026, 10, 22, 15, 7);
+      await store.write([
+        LaunchRecord('local:b', title: 'B', at: at),
+        const LaunchRecord('local:a'),
+      ]);
+      expect(await store.read(), [
+        LaunchRecord('local:b', title: 'B', at: at),
+        const LaunchRecord('local:a'),
+      ]);
       expect(File('${store.path}.part').existsSync(), isFalse);
+
+      // A version 1 file holds bare ids: the order survives, the times do not.
+      File(store.path).writeAsStringSync('{"version":1,"recent":["local:a"]}');
+      expect(await store.read(), [const LaunchRecord('local:a')]);
 
       File(store.path).writeAsStringSync('{not json');
       expect(await store.read(), isEmpty);
@@ -195,11 +206,10 @@ void main() {
       await emit('local:c', LifecycleState.stopped);
       await emit('local:b', LifecycleState.running);
 
-      expect(container.read(launchHistoryProvider).value, [
-        'local:b',
-        'local:c',
-      ]);
-      expect(store.recent, ['local:b', 'local:c']);
+      expect(store.ids, ['local:b', 'local:c']);
+      // Recording stamps the launch, so the home can say how long ago.
+      expect(container.read(lastLaunchProvider)?.id, 'local:b');
+      expect(container.read(lastLaunchProvider)?.at, isNotNull);
     });
 
     test('the history keeps the most recent entries only', () async {
@@ -210,9 +220,9 @@ void main() {
 
       await container.read(launchHistoryProvider.notifier).record('new');
 
-      expect(store.recent, hasLength(LaunchHistoryStore.maxEntries));
-      expect(store.recent.first, 'new');
-      expect(store.recent.last, '${LaunchHistoryStore.maxEntries - 2}');
+      expect(store.ids, hasLength(LaunchHistoryStore.maxEntries));
+      expect(store.ids.first, 'new');
+      expect(store.ids.last, '${LaunchHistoryStore.maxEntries - 2}');
     });
   });
 
@@ -235,7 +245,7 @@ void main() {
     controller.emit(_snapshot('local:a', LifecycleState.running));
     await pumpEventQueue();
 
-    expect(store.recent, ['local:a']);
+    expect(store.ids, ['local:a']);
   });
 
   group('home rows', () {

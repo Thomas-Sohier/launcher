@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Size;
 
 /// Immutable, side-effect-free translations for the kiosk UI.
 ///
@@ -50,6 +51,60 @@ class AppStrings {
   String shortDate(DateTime date) => isFrench
       ? '${_frDays[date.weekday - 1]} ${date.day} ${_frMonths[date.month - 1]}'
       : '${_enDays[date.weekday - 1]} ${date.day} ${_enMonths[date.month - 1]}';
+
+  /// How long ago [at] was: "à l’instant", "il y a 12 min", "il y a 2 h",
+  /// "il y a 3 j", then the plain date for anything older than a week.
+  String ago(DateTime at, DateTime now) {
+    final elapsed = now.difference(at);
+    if (elapsed.inMinutes < 1) return isFrench ? 'à l’instant' : 'just now';
+    if (elapsed.inHours < 1) {
+      return isFrench
+          ? 'il y a ${elapsed.inMinutes} min'
+          : '${elapsed.inMinutes} min ago';
+    }
+    if (elapsed.inDays < 1) {
+      return isFrench
+          ? 'il y a ${elapsed.inHours} h'
+          : '${elapsed.inHours} h ago';
+    }
+    if (elapsed.inDays < 7) {
+      return isFrench
+          ? 'il y a ${elapsed.inDays} j'
+          : '${elapsed.inDays} d ago';
+    }
+    return shortDate(at);
+  }
+
+  /// Uptime: "3 j 4 h", "5 h 12 min", "12 min".
+  String uptime(Duration up) {
+    if (up.inMinutes < 1) {
+      return isFrench ? 'moins d’une minute' : 'under a minute';
+    }
+    if (up.inHours < 1) return '${up.inMinutes} min';
+    if (up.inDays < 1) {
+      return '${up.inHours} h ${up.inMinutes % 60} min';
+    }
+    return isFrench
+        ? '${up.inDays} j ${up.inHours % 24} h'
+        : '${up.inDays} d ${up.inHours % 24} h';
+  }
+
+  /// Free space of the disk the launcher runs from: "312 Go libres sur 503".
+  String diskFree(int free, int total) => isFrench
+      ? '${_gigabytes(free)} Go libres sur ${_gigabytes(total, noDecimals: true)}'
+      : '${_gigabytes(free)} GB free of ${_gigabytes(total, noDecimals: true)}';
+
+  /// Display size in physical pixels: "1920 × 1080".
+  String resolution(Size size) =>
+      '${size.width.round()} × ${size.height.round()}';
+
+  String _gigabytes(int bytes, {bool noDecimals = false}) {
+    const gigabyte = 1000 * 1000 * 1000;
+    final value = bytes / gigabyte;
+    if (noDecimals) return '${value.round()}';
+    final onePlace = value.toStringAsFixed(1);
+    return isFrench ? onePlace.replaceAll('.', ',') : onePlace;
+  }
 
   static const _frDays = [
     'lun.',
@@ -152,6 +207,14 @@ const _fr = <String, String>{
   'Logs': 'Journaux',
   'About': 'À propos',
   'Version': 'Version',
+  'Machine': 'Machine',
+  'Operating system': 'Système',
+  'Kernel': 'Noyau',
+  'Uptime': 'Démarré depuis',
+  'Disk': 'Disque',
+  'Display': 'Affichage',
+  'IP address': 'Adresse IP',
+  'Unknown': 'Inconnu',
   'Not configured': 'Non configuré',
   'Loading…': 'Chargement…',
   'On': 'Oui',

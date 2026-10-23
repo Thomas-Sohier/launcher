@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/home_footer.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/last_launch_line.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
@@ -75,6 +76,7 @@ class _HomeContent extends ConsumerWidget {
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
       tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
       dockBuilder: (metrics) => Dock(actions: dock, metrics: metrics),
+      bandBuilder: (metrics) => LastLaunchLine(metrics: metrics),
       footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
       statusBuilder: (metrics, heading) =>
           _StatusBarHost(metrics: metrics, heading: heading),

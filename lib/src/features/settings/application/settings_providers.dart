@@ -12,11 +12,15 @@ import 'package:launcher_input/launcher_input.dart';
 
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
+import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/system_providers.dart';
 
 // --- Settings-screen navigation ---------------------------------------------
 
@@ -154,6 +158,8 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
 
   final moonlight = ref.watch(moonlightSettingsProvider).value;
   final games = ref.watch(gameExecutablesProvider);
+  final system = ref.watch(systemInfoProvider);
+  final network = ref.watch(networkStatusProvider);
 
   return SettingsView(
     guideBinding: guideBinding,
@@ -174,5 +180,12 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
       _ => strings.gameCount(games.value?.length ?? 0),
     },
     windowsGames: ref.watch(gameLibraryPortProvider).windowsGamesLabel,
+    // Loading and failure both leave the machine's rows empty, never wrong.
+    system: system.value ?? const SystemInfo(),
+    address: switch (network) {
+      NetworkWired(:final address) ||
+      NetworkWireless(:final address) => address,
+      _ => null,
+    },
   );
 });

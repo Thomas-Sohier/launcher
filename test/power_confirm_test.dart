@@ -16,7 +16,6 @@ import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 /// Records what reached the system instead of the real port.
 class _RecordingPower implements PowerPort {

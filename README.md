@@ -58,8 +58,9 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   sous 25 %, éclair en charge. Horloge 24 h ou 12 h, date courte en option
   (« jeu. 22 oct. ») à côté de l'avatar. Tout se règle dans *Paramètres › Apparence › Barre
   d'état*. Lecture derrière deux ports, `NetworkPort` et
-  `ControllerBatteryPort` : `/proc/net/route`, `/sys/class/net` et
-  `/proc/net/wireless` pour le réseau, `/sys/class/power_supply` (xpadneo,
+  `ControllerBatteryPort` : `/proc/net/route`, `/sys/class/net`,
+  `/proc/net/wireless` et `/proc/net/fib_trie` (adresse locale, reprise par
+  *À propos*) pour le réseau, `/sys/class/power_supply` (xpadneo,
   hid-playstation, hid-nintendo…) pour les manettes sous Linux, relus sur
   les notifications netlink du noyau (routes et interfaces, uevents
   `power_supply`) lues sur un isolate qui dort tant que rien ne bouge. La
@@ -156,6 +157,11 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   bougent plus. L'historique continue d'être tenu, revenir à *Dernier
   lancement* ne perd rien ; la grille *Tous les logiciels* garde son propre
   tri.
+- **Dernier lancement sous la rangée** : la bande vide entre les tuiles et le
+  dock (1920×1080, ultrawide) porte « Dernier lancement : RetroArch · il y a
+  2 h » — titre de la tuile et date du dernier démarrage, pris dans
+  l'historique, la date seule au-delà d'une semaine. Rien quand rien n'a encore
+  été lancé, ni sur un écran qui n'a pas la place (petit écran à 150 %).
 - **Tous les logiciels** : une rangée plus longue que la limite (12 tuiles par
   défaut, de 6 à 100 : *Paramètres › Apparence › Écran d'accueil › Tuiles par
   rangée*, `home_row_limit`) est coupée à cette limite et se termine par la tuile *Tous les logiciels* (glyphe grille + nombre), qui
@@ -247,6 +253,7 @@ flowchart TD
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
 | **Jeux** | Contrat `GameLibraryPort` (racines du navigateur, sous-dossiers, scan des jeux, argv de lancement) ; base `FileSystemGameLibrary` (parcours `dart:io`, la plateforme déclare ce qu'est un jeu via `isGame`/`isGameDirectory`), `LinuxGameLibrary` (ELF/scripts +x, `.exe` via `exe_runner`), `WindowsGameLibrary` (`.exe`), `MacOsGameLibrary` (`.app`) et repli `UnsupportedGameLibrary`. Règles communes (programmes écartés, dossiers ignorés, titres) dans `game_scanner.dart`. Sélection unique dans `gameLibraryPortProvider`. | `lib/src/features/games/`, `lib/src/providers/game_library_providers.dart` |
 | **Barre d'état** | Contrats `NetworkPort` (`NetworkStatus` : filaire, Wi-Fi + qualité, hors ligne, inconnu) et `ControllerBatteryPort` (`ControllerBattery`) ; implémentations Linux `LinuxNetwork` (route par défaut, `/sys/class/net`, `/proc/net/wireless`) et `LinuxControllerBattery` (`/sys/class/power_supply`, portée `Device`, manettes reconnues à `BTN_GAMEPAD`/`BTN_JOYSTICK`), replis `UnsupportedNetwork`/`UnsupportedControllerBattery`. Interrogés à intervalle fixe tant que la barre est affichée ; horloge injectée par `clockProvider`. | `lib/src/features/network/`, `lib/src/features/controllers/`, `lib/src/providers/network_providers.dart`, `lib/src/providers/controller_battery_providers.dart` |
+| **Système** | Contrat `SystemInfoPort` (`SystemInfo` : machine, système, noyau, uptime, disque) ; implémentation Linux `LinuxSystemInfo` (`/proc/sys/kernel/*`, `/etc/os-release`, `/proc/uptime`, `df -P -k`) et repli `UnsupportedSystemInfo`. Sélection unique dans `platformSystemInfo()`. | `lib/src/features/system/`, `lib/src/providers/system_providers.dart` |
 | **Audio** | Contrat `SoundOutputPort` + implémentation Linux `LinuxSoundOutput` (ALSA via `launcher_linux_ffi`) et repli muet ; synthèse et mixage sur un isolate. Sélection unique dans `platformSoundOutput()`. | `lib/src/features/audio/`, `lib/src/providers/audio_providers.dart` |
 | **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, choisit la surface qui reçoit chaque touche (modale, Guide, route) ; une classe par surface traduit la touche en intentions. | `lib/main.dart`, `lib/src/app/shell/` |
 | **Backend Moonlight** | Contrat `MoonlightPort` (Dart pur) + implémentation Linux `EmbeddedMoonlightBackend` (CLI `moonlight`, helper natif, argv de stream) ; sélection unique dans `moonlightPortProvider`. | `packages/launcher_moonlight/`, `packages/launcher_moonlight_linux/`, `lib/src/providers/moonlight_providers.dart` |
@@ -469,6 +476,14 @@ défile *Automatique*, les six couleurs prédéfinies puis revient à
 image — les images du dossier d'abord, puis ses sous-dossiers, sans ligne
 *Utiliser ce dossier* : **A** sur une image l'enregistre et referme le panneau,
 **B** remonte puis referme.
+
+*Paramètres › À propos* (lecture seule, le curseur reste sur la catégorie) :
+version, nom de la machine, système (`PRETTY_NAME` de `/etc/os-release`),
+noyau, « démarré depuis » (uptime), espace disque libre et total (en Go, via
+`df -P -k /`), taille de l'écran en pixels et adresse IP locale. Tout vient du
+port `SystemInfoPort` (implémentation Linux `LinuxSystemInfo`), sauf la taille
+de l'écran, que seule la fenêtre connaît ; ce qu'un backend ne sait pas lire
+s'affiche « Inconnu » plutôt que de disparaître.
 
 *Paramètres › Jeux* : **A** sur *Dossiers de jeux* ouvre le panneau des
 dossiers. Dans la liste, **A** sur *Ajouter un dossier…* ouvre le navigateur et

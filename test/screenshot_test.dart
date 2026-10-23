@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
@@ -42,6 +43,7 @@ import 'package:switch_launcher/src/features/session_switch/application/session_
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
+import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -454,6 +456,27 @@ void main() {
     );
   }
 
+  /// The home with a launch history: the empty band under the row names the
+  /// last application and how long ago it was launched.
+  Widget lastLaunchHome() => _homePreview(
+    settings: config.settings,
+    theme: theme,
+    focus: FocusState(sections: config.sections, tileIndex: 1),
+    assetsRoot: '/nonexistent',
+    history: [
+      LaunchRecord(
+        'retroarch',
+        title: 'RetroArch',
+        at: _kNow.subtract(const Duration(hours: 2)),
+      ),
+      LaunchRecord(
+        'kodi',
+        title: 'Kodi',
+        at: _kNow.subtract(const Duration(days: 2)),
+      ),
+    ],
+  );
+
   /// A row cut at [Settings.defaultHomeRowLimit] ends on the "All software" tile, drawn with
   /// its own glyph rather than a preview of the artworks already on screen.
   Widget homeAllSoftware({bool opened = false}) {
@@ -728,6 +751,9 @@ void main() {
     int? editValue,
     GameFoldersPanel? gameFolders,
     double uiScale = 1,
+    SystemInfo system = const SystemInfo(),
+    String? address,
+    Size screenSize = const Size(1920, 1080),
   }) {
     return scoped(
       uiScale: uiScale,
@@ -747,6 +773,9 @@ void main() {
           moonlightProfile: '1080p · 60 FPS',
           moonlightApplication: 'Steam Big Picture',
           detectedGames: '12 games',
+          system: system,
+          address: address,
+          screenSize: screenSize,
         ),
         settings: config.settings.copyWith(
           gameFolders: const ['/home/thomas/Games', '/media/thomas/USB/Jeux'],
@@ -897,6 +926,11 @@ void main() {
   testWidgets(
     'home favourites 1920x1080',
     (t) => capture(t, 'home_favorites_1920x1080', 1920, 1080, homeFavorites()),
+  );
+  testWidgets(
+    'home last launch 1920x1080',
+    (t) =>
+        capture(t, 'home_last_launch_1920x1080', 1920, 1080, lastLaunchHome()),
   );
   testWidgets(
     'overlay local paused 1920x1080',
@@ -1243,6 +1277,28 @@ void main() {
     ),
   );
   testWidgets(
+    'About settings 1920x1080',
+    (t) => capture(
+      t,
+      'settings_about_1920x1080',
+      1920,
+      1080,
+      // Read-only category: the controller does not enter its rows.
+      settings(
+        categoryIndex: 5,
+        system: const SystemInfo(
+          machine: 'switch-kiosk',
+          operatingSystem: 'Debian GNU/Linux 12 (bookworm)',
+          kernel: '6.1.0-13-amd64',
+          uptime: Duration(days: 3, hours: 4, minutes: 12),
+          diskFreeBytes: 312000000000,
+          diskTotalBytes: 503000000000,
+        ),
+        address: '192.168.1.42',
+      ),
+    ),
+  );
+  testWidgets(
     'Games settings 1920x1080',
     (t) => capture(
       t,
@@ -1336,8 +1392,12 @@ Widget _homePreview({
   List<ControllerBattery> batteries = const [],
   List<InputDeviceInfo> gamepads = const [],
   String? launching,
+  List<LaunchRecord> history = const [],
 }) => ProviderScope(
   overrides: [
+    launchHistoryStoreProvider.overrideWithValue(
+      MemoryLaunchHistoryStore.records(history),
+    ),
     networkPortProvider.overrideWithValue(_FixedNetwork(network)),
     controllerBatteryPortProvider.overrideWithValue(_FixedBatteries(batteries)),
     connectedGamepadsProvider.overrideWithValue(gamepads),

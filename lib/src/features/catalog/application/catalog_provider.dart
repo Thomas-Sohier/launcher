@@ -99,7 +99,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   // the configuration (`home_order`); a row longer than `home_row_limit` ends
   // on the "All software" grid (catalog_order.dart), in the order picked there
   // with L/R, which keeps following the history.
-  final recent = ref.watch(launchHistoryProvider).value ?? const <String>[];
+  final recent = ref.watch(launchOrderProvider);
   final homeOrder = ref.watch(
     settingsProvider.select((settings) => settings.homeOrder),
   );
