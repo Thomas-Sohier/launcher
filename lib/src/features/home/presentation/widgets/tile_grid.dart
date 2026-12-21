@@ -9,11 +9,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 class TileGrid extends StatefulWidget {
@@ -122,30 +122,44 @@ class _TileGridState extends State<TileGrid> {
           ),
         ),
         Expanded(
-          child: ClipRect(
-            clipper: const _VerticalGridClip(),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: top, end: top),
-              duration: _scroll,
-              curve: Curves.easeOutCubic,
-              builder: (context, offset, child) =>
-                  Transform.translate(offset: Offset(0, offset), child: child),
-              // Prebuilt child: the tiles are not rebuilt on animation ticks.
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  for (var row = _firstRow; row <= lastRow; row++)
-                    for (var col = 0; col < columns; col++)
-                      if (row * columns + col < entries.length)
-                        _positioned(
-                          row * columns + col,
-                          column: col,
-                          row: row,
-                          stepX: stepX,
-                          stepY: stepY,
-                          selected: row * columns + col == selected,
-                        ),
-                ],
+          // Touch: rows move under a transform, so the grid finds the tile
+          // under the finger itself; a vertical swipe walks it row by row.
+          child: _GridTouch(
+            originX: m.rowStart,
+            originY: top,
+            stepX: stepX,
+            stepY: stepY,
+            tileWidth: m.gridTileSize,
+            tileHeight: m.gridTileHeight,
+            columns: columns,
+            count: entries.length,
+            child: ClipRect(
+              clipper: const _VerticalGridClip(),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: top, end: top),
+                duration: _scroll,
+                curve: Curves.easeOutCubic,
+                builder: (context, offset, child) => Transform.translate(
+                  offset: Offset(0, offset),
+                  child: child,
+                ),
+                // Prebuilt child: the tiles are not rebuilt on animation ticks.
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (var row = _firstRow; row <= lastRow; row++)
+                      for (var col = 0; col < columns; col++)
+                        if (row * columns + col < entries.length)
+                          _positioned(
+                            row * columns + col,
+                            column: col,
+                            row: row,
+                            stepX: stepX,
+                            stepY: stepY,
+                            selected: row * columns + col == selected,
+                          ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -199,4 +213,55 @@ class _VerticalGridClip extends CustomClipper<Rect> {
 
   @override
   bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;
+}
+
+/// Reports the grid tile under a tap and turns a vertical swipe into ↑/↓.
+class _GridTouch extends StatelessWidget {
+  const _GridTouch({
+    required this.originX,
+    required this.originY,
+    required this.stepX,
+    required this.stepY,
+    required this.tileWidth,
+    required this.tileHeight,
+    required this.columns,
+    required this.count,
+    required this.child,
+  });
+
+  final double originX;
+  final double originY;
+  final double stepX;
+  final double stepY;
+  final double tileWidth;
+  final double tileHeight;
+  final int columns;
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final onTouch = TouchInput.maybeOf(context);
+    if (onTouch == null) return child;
+    return SwipeToNavigate(
+      axis: Axis.vertical,
+      step: stepY,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) {
+          final x = details.localPosition.dx - originX;
+          final y = details.localPosition.dy - originY;
+          final col = (x / stepX).floor();
+          final row = (y / stepY).floor();
+          if (col < 0 || col >= columns || row < 0) return;
+          if (x - col * stepX > tileWidth || y - row * stepY > tileHeight) {
+            return;
+          }
+          final index = row * columns + col;
+          if (index < count) onTouch(TouchItem(TouchArea.tile, index));
+        },
+        child: child,
+      ),
+    );
+  }
 }

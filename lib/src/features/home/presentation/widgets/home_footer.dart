@@ -2,10 +2,11 @@
 // the contextual button hints on the right, as on the console HOME menu.
 
 import 'package:flutter/material.dart';
-
+import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 
@@ -87,7 +88,13 @@ class HomeFooter extends StatelessWidget {
                         if (section != null) ...[
                           SizedBox(width: gap),
                           if (canSwitchSection)
-                            ControllerButtonGlyph(label: 'L', unit: unit),
+                            Touchable(
+                              target: const TouchKey(NavKey.l),
+                              child: ControllerButtonGlyph(
+                                label: 'L',
+                                unit: unit,
+                              ),
+                            ),
                           SizedBox(width: gap * .4),
                           Flexible(
                             child: Text(
@@ -103,7 +110,13 @@ class HomeFooter extends StatelessWidget {
                           ),
                           SizedBox(width: gap * .4),
                           if (canSwitchSection)
-                            ControllerButtonGlyph(label: 'R', unit: unit),
+                            Touchable(
+                              target: const TouchKey(NavKey.r),
+                              child: ControllerButtonGlyph(
+                                label: 'R',
+                                unit: unit,
+                              ),
+                            ),
                         ],
                       ],
                     ),

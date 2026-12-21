@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -156,7 +157,10 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
                   divider,
                   SizedBox(height: tokens.itemInset * scale),
                   for (final choice in OverlayMenu.order)
-                    _OverlayItem(choice: choice, scale: scale),
+                    Touchable(
+                      target: TouchItem(TouchArea.choice, choice),
+                      child: _OverlayItem(choice: choice, scale: scale),
+                    ),
                   SizedBox(height: tokens.itemInset * scale),
                   ModalHintFooter(
                     unit: scale,

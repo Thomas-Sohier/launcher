@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/power/application/power_menu_provid
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -112,19 +113,22 @@ class PowerConfirmDialog extends ConsumerWidget {
                 ),
               ),
               for (final choice in PowerConfirmChoice.values)
-                _PowerConfirmItem(
-                  choice: choice,
-                  // The confirm row names the action: "Yes, restart" beats a
-                  // bare "Yes" when the panel is read from the couch.
-                  label: strings.text(
-                    choice == PowerConfirmChoice.confirm
-                        ? state.isPowerOff
-                              ? 'Yes, shut down'
-                              : 'Yes, restart'
-                        : _cancelLabel,
+                Touchable(
+                  target: TouchItem(TouchArea.choice, choice),
+                  child: _PowerConfirmItem(
+                    choice: choice,
+                    // The confirm row names the action: "Yes, restart" beats a
+                    // bare "Yes" when the panel is read from the couch.
+                    label: strings.text(
+                      choice == PowerConfirmChoice.confirm
+                          ? state.isPowerOff
+                                ? 'Yes, shut down'
+                                : 'Yes, restart'
+                          : _cancelLabel,
+                    ),
+                    icon: _icons[choice] ?? Icons.circle_outlined,
+                    scale: scale,
                   ),
-                  icon: _icons[choice] ?? Icons.circle_outlined,
-                  scale: scale,
                 ),
               SizedBox(height: tokens.itemInset * scale),
               ModalHintFooter(

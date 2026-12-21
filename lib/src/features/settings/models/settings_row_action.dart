@@ -13,6 +13,7 @@ enum SettingsRowAction {
   toggleDate,
   toggleNetwork,
   toggleBattery,
+  toggleDesktopButton,
   toggleControllerBattery,
   openControllers,
   manageGameFolders,

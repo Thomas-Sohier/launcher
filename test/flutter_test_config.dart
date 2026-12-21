@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
+import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
@@ -12,6 +13,7 @@ import 'package:switch_launcher/src/features/system/application/system_info_port
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
@@ -38,5 +40,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createQuickSettingsPort = () => const UnsupportedQuickSettings();
   // ...nor holds an idle inhibition on the session bus.
   createScreenIdlePort = () => const UnsupportedScreenIdle();
+  // ...nor asks steamos-manager whether a desktop session exists.
+  createDesktopModePort = () => const UnsupportedDesktopMode();
   await testMain();
 }

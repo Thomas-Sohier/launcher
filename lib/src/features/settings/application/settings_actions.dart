@@ -137,6 +137,15 @@ class SettingsActions {
             _strings.text(settings.showBattery ? 'Off' : 'On'),
           ),
         );
+      case SettingsRowAction.toggleDesktopButton:
+        final settings = ref.read(settingsProvider);
+        await _save(
+          settings.copyWith(showDesktopButton: !settings.showDesktopButton),
+          _strings.labelled(
+            'Desktop button',
+            _strings.text(settings.showDesktopButton ? 'Off' : 'On'),
+          ),
+        );
       case SettingsRowAction.toggleControllerBattery:
         final settings = ref.read(settingsProvider);
         final shown = !settings.showControllerBattery;

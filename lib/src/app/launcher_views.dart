@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
@@ -19,6 +20,7 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 // Keep the view service API available to existing consumers of this file.
 export 'guide_window.dart';
@@ -74,7 +76,7 @@ class GuideWindowContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Theme(
+    final content = Theme(
       data: ref.watch(themeProvider).material,
       child: const Directionality(
         textDirection: TextDirection.ltr,
@@ -82,6 +84,12 @@ class GuideWindowContent extends ConsumerWidget {
           child: SizedBox.expand(child: _NativeOverlaySurface()),
         ),
       ),
+    );
+    // The Guide view is its own Flutter view: touches on it reach the shell
+    // the same way as on the main window.
+    return TouchInput(
+      onTouch: ref.read(shellControllerProvider.notifier).touch,
+      child: content,
     );
   }
 }

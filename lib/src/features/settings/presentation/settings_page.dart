@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/games/presentation/game_folders_pan
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -201,12 +202,15 @@ class _SettingsSidebar extends StatelessWidget {
         itemCount: kSettingsSchema.length,
         itemBuilder: (context, i) {
           final cat = kSettingsSchema[i];
-          return _SidebarItem(
-            title: cat.title,
-            icon: cat.icon,
-            isCurrent: i == selectedCategory,
-            dimmed: i == selectedCategory && onContent,
-            unit: unit,
+          return Touchable(
+            target: TouchItem(TouchArea.settingsCategory, i),
+            child: _SidebarItem(
+              title: cat.title,
+              icon: cat.icon,
+              isCurrent: i == selectedCategory,
+              dimmed: i == selectedCategory && onContent,
+              unit: unit,
+            ),
           );
         },
       ),
@@ -384,7 +388,7 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
             }
             final isSelected =
                 widget.nav.onContent && rowIndex == widget.nav.rowIndex;
-            return _SettingRowTile(
+            final tile = _SettingRowTile(
               def: def,
               isSelected: isSelected,
               view: widget.view,
@@ -394,6 +398,12 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
               editValue: isSelected ? widget.nav.editValue : null,
               unit: widget.unit,
             );
+            return cat.selectableRowIndexes.contains(rowIndex)
+                ? Touchable(
+                    target: TouchItem(TouchArea.settingsRow, rowIndex),
+                    child: tile,
+                  )
+                : tile;
           },
         ),
         if (widget.nav.learning) _LearningOverlay(unit: widget.unit),
@@ -790,10 +800,16 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.launcher.theme;
     final size = (style.fontSize ?? 20) * 1.3;
-    Icon chevron(IconData icon, bool enabled) => Icon(
-      icon,
-      size: size,
-      color: enabled ? theme.accent : theme.muted.withValues(alpha: .35),
+    // Touching a chevron is ←/→ while the value is being set.
+    Widget chevron(IconData icon, bool enabled) => Touchable(
+      target: TouchKey(
+        icon == Icons.chevron_left_rounded ? NavKey.left : NavKey.right,
+      ),
+      child: Icon(
+        icon,
+        size: size,
+        color: enabled ? theme.accent : theme.muted.withValues(alpha: .35),
+      ),
     );
     return Row(
       mainAxisSize: MainAxisSize.min,

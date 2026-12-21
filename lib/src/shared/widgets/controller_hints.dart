@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 /// A controller glyph used by the footer and modal hints: a filled disc with
 /// the button letter cut out, or a rounded pill for shoulder buttons.
@@ -67,7 +68,7 @@ class ControllerHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.launcher.theme;
-    return Row(
+    final hint = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         ControllerButtonGlyph(label: button, unit: unit),
@@ -82,6 +83,11 @@ class ControllerHint extends StatelessWidget {
         ),
       ],
     );
+    // A drawn button is pressed by touching it: B is the way back on a touch
+    // screen.
+    final key = navKeyForHint(button);
+    if (key == null) return hint;
+    return Touchable(target: TouchKey(key), child: hint);
   }
 }
 

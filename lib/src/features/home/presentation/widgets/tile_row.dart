@@ -10,11 +10,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 class TileRow extends StatefulWidget {
@@ -97,7 +97,7 @@ class _TileRowState extends State<TileRow> {
                 .toDouble();
         final target = m.rowStart - first * step;
 
-        return ClipRect(
+        final row = ClipRect(
           clipper: const _HorizontalRowClip(),
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: target, end: target),
@@ -127,6 +127,22 @@ class _TileRowState extends State<TileRow> {
             ),
           ),
         );
+        // Touch: the tiles move under a transform and leave the stack's
+        // bounds, so the row finds the tile under the finger itself. A swipe
+        // walks the row one tile per tile width.
+        return SwipeToNavigate(
+          axis: Axis.horizontal,
+          step: step,
+          child: _TileTapRegion(
+            originX: target,
+            top: m.titleBandHeight,
+            step: step,
+            tileWidth: m.tileSize,
+            tileHeight: m.tileHeight,
+            count: entries.length,
+            child: row,
+          ),
+        );
       },
     );
   }
@@ -154,6 +170,48 @@ class _TileRowState extends State<TileRow> {
           session: entry.id == widget.sessionId,
         ),
       ),
+    );
+  }
+}
+
+/// Reports the tile under a tap: tile `i` spans `originX + i * step` over
+/// [tileWidth], below [top].
+class _TileTapRegion extends StatelessWidget {
+  const _TileTapRegion({
+    required this.originX,
+    required this.top,
+    required this.step,
+    required this.tileWidth,
+    required this.tileHeight,
+    required this.count,
+    required this.child,
+  });
+
+  final double originX;
+  final double top;
+  final double step;
+  final double tileWidth;
+  final double tileHeight;
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final onTouch = TouchInput.maybeOf(context);
+    if (onTouch == null) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (details) {
+        final local = details.localPosition;
+        if (local.dy < top || local.dy > top + tileHeight) return;
+        final x = local.dx - originX;
+        final index = (x / step).floor();
+        if (index < 0 || index >= count || x - index * step > tileWidth) {
+          return;
+        }
+        onTouch(TouchItem(TouchArea.tile, index));
+      },
+      child: child,
     );
   }
 }

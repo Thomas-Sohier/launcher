@@ -169,6 +169,9 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     showBattery: next.showBattery != base.showBattery
         ? next.showBattery
         : current.showBattery,
+    showDesktopButton: next.showDesktopButton != base.showDesktopButton
+        ? next.showDesktopButton
+        : current.showDesktopButton,
     clockFormat: next.clockFormat != base.clockFormat
         ? next.clockFormat
         : current.clockFormat,

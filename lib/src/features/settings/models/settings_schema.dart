@@ -320,6 +320,12 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.toggleControllerBattery,
       toggle: (v, s) => s.showControllerBattery,
     ),
+    const RowDef('Dock', isSectionHeading: true),
+    RowDef(
+      'Desktop button',
+      action: SettingsRowAction.toggleDesktopButton,
+      toggle: (v, s) => s.showDesktopButton,
+    ),
   ]),
   CatDef('Games', Icons.videogame_asset_outlined, [
     RowDef(

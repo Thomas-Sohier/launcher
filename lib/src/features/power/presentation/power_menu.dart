@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -102,11 +103,14 @@ class PowerMenu extends ConsumerWidget {
                   ),
                   SizedBox(height: tokens.itemInset * scale),
                   for (final action in PowerAction.values)
-                    _PowerItem(
-                      action: action,
-                      icon: _icons[action] ?? Icons.circle_outlined,
-                      label: strings.text(_labels[action] ?? ''),
-                      scale: scale,
+                    Touchable(
+                      target: TouchItem(TouchArea.choice, action),
+                      child: _PowerItem(
+                        action: action,
+                        icon: _icons[action] ?? Icons.circle_outlined,
+                        label: strings.text(_labels[action] ?? ''),
+                        scale: scale,
+                      ),
                     ),
                   SizedBox(height: tokens.itemInset * scale),
                   ModalHintFooter(

@@ -172,6 +172,21 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   1280×720 (16:9 avec bandes noires) ; `screen_fit.cc` le met à 2560×1600,
   vérifié dans le gamescope imbriqué. À valider : rotation/écran externe
   (`monitors-changed`).
+- [ ] **Tactile (21/12/2026)** : sélection/activation au doigt, rappels de
+  boutons touchables, balayage de la rangée et de la grille (voir
+  `docs/ui-architecture.md` §Tactile). À valider sur la Legion Go : mode
+  tactile de gamescope (`--default-touch-mode 4` = transmis tel quel dans la
+  session Steam ; en imbriqué, converti en clic), défilement des listes de
+  Paramètres au doigt face au défilement piloté par le focus. Non couverts :
+  page Manettes, panneau Dossiers de jeux, appui hors d'une modale pour la
+  fermer, ouvrir le Guide ou le menu rapide au doigt.
+- [ ] **Session de jeu dédiée (21/12/2026)** : `deploy/bazzite/ogui-steam`
+  remplace le client du mode jeu par le launcher ; bouton *Bureau* du dock
+  (steamos-manager), réglage `show_desktop_button`. À valider sur la console :
+  démarrage de la session, jeu Steam lancé à froid sans Steam préalable
+  (fenêtre, focus, plein écran), profil InputPlumber sans OpenGamepadUI
+  (manette vue par les jeux), bascule Bureau et retour. Pas de confirmation
+  avant la bascule : une session en pause est perdue.
 - [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne
   n'assombrit ni n'éteint l'écran (ni gamescope ni steamos-manager). Le
   launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`

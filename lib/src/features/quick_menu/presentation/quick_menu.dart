@@ -5,9 +5,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -188,7 +190,7 @@ class _QuickItem extends ConsumerWidget {
         ? theme.onSurface
         : theme.onSurface.withValues(alpha: .35);
 
-    return Padding(
+    final item = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: tokens.itemInset * scale,
         vertical: tokens.itemInset * scale * .3,
@@ -255,6 +257,26 @@ class _QuickItem extends ConsumerWidget {
           ),
         ),
       ),
+    );
+    // Touch: a first tap selects the row; on the selected row the left half
+    // is ← and the right half →, like the D-pad on the value.
+    final onTouch = TouchInput.maybeOf(context);
+    if (onTouch == null || !enabled) return item;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (details) {
+        if (!highlighted) {
+          onTouch(TouchItem(TouchArea.choice, row));
+          return;
+        }
+        final width = context.size?.width ?? 0;
+        onTouch(
+          TouchKey(
+            details.localPosition.dx < width / 2 ? NavKey.left : NavKey.right,
+          ),
+        );
+      },
+      child: item,
     );
   }
 }

@@ -81,6 +81,14 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
 - **Navigation manette-first** : tout est atteignable sans souris ni clavier.
 - **Menu Guide contextuel** : une appli locale pausable affiche *Reprendre /
   Retour à l’accueil / Quitter / Paramètres / Alimentation*.
+- **Bouton Bureau** (Bazzite) : une pastille *Bureau* entre *Paramètres* et
+  *Alimentation* quitte la session de jeu pour le bureau (KDE) via
+  steamos-manager (`SessionManagement1.SwitchToDesktopMode`, D-Bus session).
+  Elle n'apparaît que si steamos-manager expose cette interface ; réglage
+  `show_desktop_button` (*Paramètres › Apparence › Dock*). Contrat
+  `DesktopModePort` (`features/desktop_mode/`), repli `UnsupportedDesktopMode`.
+  Le retour se fait par le raccourci *Return to Gaming Mode* du bureau
+  (`/usr/bin/return-to-gamemode`).
 - **Menu Power** : la pastille *Alimentation* du dock ou la ligne *Alimentation*
   du menu Guide ouvrent le même menu modal *Veille / Redémarrer / Éteindre*
   (B annule). *Veille* s'exécute sur A ; *Redémarrer* et *Éteindre* ouvrent
@@ -404,6 +412,24 @@ sudo systemctl daemon-reload   # pour l'autologin getty
 
 Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran.
 
+### Bazzite (Legion Go) : session de jeu dédiée
+
+Le launcher remplace le client du mode jeu de Bazzite (OpenGamepadUI + Steam) :
+`gamescope-session-plus` lit en dernier
+`~/.config/gamescope-session-plus/sessions.d/ogui-steam`, où
+`deploy/bazzite/ogui-steam` fixe `CLIENTCMD` sur le launcher et
+`GDK_BACKEND=x11`. Steam ne démarre qu'au lancement d'un jeu Steam.
+
+```bash
+# bundle déjà copié dans ~/.local/lib/switch-launcher (docs/legion_go_runbook.md)
+./deploy/install.sh bazzite         # active la session dédiée
+steamosctl switch-to-game-mode      # l'ouvre maintenant
+./deploy/install.sh bazzite-remove  # rend le mode jeu d'origine
+```
+
+Si le launcher échoue au démarrage plusieurs fois de suite, la session de
+Bazzite bascule d'elle-même sur le bureau (`short_session_recover`).
+
 ---
 
 ## 🎛️ Utilisation & contrôles
@@ -419,6 +445,7 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) ; dans *Tous les logiciels* : changer l'ordre de la grille |
 | **Guide** (configurable) | Overlay pause / retour menu |
 | **Legion L** (`ui_guide`) / **Legion R** (`ui_quick`, touche *menu rapide*, `F1` au clavier) | Legion Go sous InputPlumber : L ouvre le Guide, R ouvre le **menu rapide** (accueil ou pendant une appli, sans la mettre en pause) |
+| **Écran tactile** (ou souris) | Comme sur la console : un appui sélectionne une tuile, un bouton du dock, une catégorie, une ligne ou une entrée de menu, un second appui sur l'élément sélectionné vaut **A**. Les rappels de boutons dessinés (**B** Retour, **A**, **L**/**R**…) sont touchables, ce qui donne le retour arrière ; un balayage fait défiler la rangée (horizontal) ou la grille d'un dossier (vertical). Menu rapide : sur la ligne sélectionnée, moitié gauche = ←, moitié droite = →. Chevrons d'un réglage numérique en cours = ←/→. |
 
 **Menu rapide** (`features/quick_menu/`) : panneau à droite avec *Luminosité*,
 *Volume*, *Profil de performance* et *Limite de puissance (TDP)* ; ↑/↓ change de
@@ -601,6 +628,9 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   `show_battery` (`true`, sans effet sans batterie),
   `show_controller_battery` (`true`). Mêmes réglages dans *Paramètres ›
   Apparence › Barre d'état*.
+- Dock : `show_desktop_button` (`true`) affiche le bouton *Bureau* là où une
+  session de bureau existe (steamos-manager, Bazzite). Même réglage dans
+  *Paramètres › Apparence › Dock*.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).
 
 ---

@@ -1,5 +1,6 @@
-/// Default dock composition (§5.1) — configurable later via theme hooks.
-enum DockAction { controllers, settings, power }
+/// Dock composition (§5.1). [desktop] appears only where a desktop session
+/// exists and the user keeps it (`show_desktop_button`), see `dockProvider`.
+enum DockAction { controllers, settings, desktop, power }
 
 const List<DockAction> kDefaultDock = [
   DockAction.controllers,

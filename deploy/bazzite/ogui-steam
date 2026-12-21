@@ -1,0 +1,17 @@
+# switch_launcher: dedicated game mode session on Bazzite.
+#
+# gamescope-session-plus sources this file last for the `ogui-steam` client
+# (the session Bazzite's autologin and steamos-manager's "Return to Gaming
+# Mode" start), with `set -a`: every variable below is exported. It replaces
+# the client (OpenGamepadUI over Steam) with the launcher; Steam only starts
+# when a Steam game is launched.
+#
+# Installed by `deploy/install.sh bazzite` into
+# ~/.config/gamescope-session-plus/sessions.d/ogui-steam.
+# Remove that file (`deploy/install.sh bazzite-remove`) to get the stock game
+# mode back.
+
+CLIENTCMD="$HOME/.local/lib/switch-launcher/switch_launcher"
+
+# X11 (XWayland) under gamescope: window properties and the Guide overlay.
+GDK_BACKEND=x11

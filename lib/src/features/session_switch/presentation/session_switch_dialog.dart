@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -120,11 +121,14 @@ class SessionSwitchDialog extends ConsumerWidget {
                     ),
                   ),
                   for (final choice in SessionSwitchChoice.values)
-                    _SessionSwitchItem(
-                      choice: choice,
-                      icon: _icons[choice] ?? Icons.circle_outlined,
-                      label: strings.text(_labels[choice] ?? ''),
-                      scale: scale,
+                    Touchable(
+                      target: TouchItem(TouchArea.choice, choice),
+                      child: _SessionSwitchItem(
+                        choice: choice,
+                        icon: _icons[choice] ?? Icons.circle_outlined,
+                        label: strings.text(_labels[choice] ?? ''),
+                        scale: scale,
+                      ),
                     ),
                   SizedBox(height: tokens.itemInset * scale),
                   ModalHintFooter(

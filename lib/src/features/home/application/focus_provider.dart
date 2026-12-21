@@ -9,10 +9,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 
 // --- Home-grid focus --------------------------------------------------------
 
@@ -28,10 +29,12 @@ class FocusNotifier extends Notifier<FocusState> {
       _updateSections(nextSections);
     });
     ref.listen(retainedSessionProvider, (_, session) => _setSession(session));
+    ref.listen(dockProvider, (_, dock) => _setDock(dock));
 
     return FocusState(
       sections: ref.read(sectionsProvider),
       session: ref.read(retainedSessionProvider),
+      dock: ref.read(dockProvider),
     );
   }
 
@@ -50,6 +53,17 @@ class FocusNotifier extends Notifier<FocusState> {
       return;
     }
     _reselect(state.copyWith(clearSession: true), state.selectedNode?.id);
+  }
+
+  /// The dock changed (Desktop button shown or hidden): the cursor stays on
+  /// the same button when it is still there.
+  void _setDock(List<DockAction> dock) {
+    final current = state.selectedDock;
+    final index = dock.indexOf(current);
+    state = state.copyWith(
+      dock: dock,
+      dockIndex: index < 0 ? state.dockIndex.clamp(0, dock.length - 1) : index,
+    );
   }
 
   /// Publishes [next] with the cursor on the node [id] when it is still in the
@@ -205,6 +219,23 @@ class FocusNotifier extends Notifier<FocusState> {
     return false;
   }
 
+  /// Touch: puts the cursor on tile [index] of the current view. False when
+  /// it already was there or [index] is out of range.
+  bool selectTile(int index) {
+    if (index < 0 || index >= state.currentEntries.length) return false;
+    if (state.isTilesRegion && state.tileIndex == index) return false;
+    state = state.copyWith(region: FocusRegion.tiles, tileIndex: index);
+    return true;
+  }
+
+  /// Touch: puts the cursor on dock button [index].
+  bool selectDock(int index) {
+    if (index < 0 || index >= state.dock.length) return false;
+    if (state.isDockRegion && state.dockIndex == index) return false;
+    state = state.copyWith(region: FocusRegion.dock, dockIndex: index);
+    return true;
+  }
+
   /// Columns of the open-folder grid, published by the layout that renders it.
   /// Idempotent: the layout may call it on every frame.
   void setTilesPerRow(int columns) {
@@ -244,4 +275,20 @@ final isTilesFocusedProvider = Provider<bool>((ref) {
 /// Ne rebuilde que si la tuile active change.
 final selectedTileIndexProvider = Provider<int>((ref) {
   return ref.watch(focusProvider.select((s) => s.tileIndex));
+});
+
+/// The dock's buttons: the Desktop one only where a desktop session exists
+/// and `show_desktop_button` keeps it.
+final dockProvider = Provider<List<DockAction>>((ref) {
+  final shown = ref.watch(
+    settingsProvider.select((settings) => settings.showDesktopButton),
+  );
+  final available = ref.watch(desktopModeAvailableProvider).value ?? false;
+  if (!shown || !available) return kDefaultDock;
+  return const [
+    DockAction.controllers,
+    DockAction.settings,
+    DockAction.desktop,
+    DockAction.power,
+  ];
 });

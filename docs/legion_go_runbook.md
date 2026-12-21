@@ -58,6 +58,25 @@ ssh thomas@10.0.0.3 'tar -C ~/projets/switch_launcher-legion/build/linux/x64/rel
 Au premier lancement, la config par défaut est créée dans
 `~/.config/switch-launcher/config.toml`.
 
+## 3 bis. Session de jeu dédiée
+
+Le mode jeu de Bazzite démarre le launcher à la place d'OpenGamepadUI et de
+Steam :
+
+```bash
+ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam
+ssh thomas@10.0.0.76 'steamosctl switch-to-game-mode'   # ferme la session en cours (Bureau)
+```
+
+Sur la console, `deploy/install.sh bazzite` fait la même chose ; pour revenir
+au mode jeu d'origine, supprimer ce fichier (`deploy/install.sh
+bazzite-remove`). Pour basculer vers le Bureau : bouton *Bureau* du dock, ou
+`steamosctl switch-to-desktop-mode`. Pour revenir au jeu depuis le Bureau :
+raccourci *Return to Gaming Mode*.
+
+Le journal du launcher dans la session dédiée :
+`journalctl --user -b | grep -E "switch_launcher|gamescope-session"`.
+
 ## 4. Lancer un essai
 
 **Toujours via `systemd-run --user`** : lancé depuis la session SSH, le

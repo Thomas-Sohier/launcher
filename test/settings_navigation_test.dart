@@ -107,6 +107,8 @@ void main() {
         (13, SettingsRowAction.toggleNetwork),
         (14, SettingsRowAction.toggleBattery),
         (15, SettingsRowAction.toggleControllerBattery),
+        // The "Dock" heading (16) is skipped.
+        (17, SettingsRowAction.toggleDesktopButton),
       ]) {
         expect(navigation.down(), isTrue);
         expect(container.read(settingsNavProvider).rowIndex, row);
@@ -159,7 +161,7 @@ void main() {
           if (row.isSectionHeading) row.label,
     ];
     expect(headings, isNotEmpty);
-    const sameInFrench = <String>{};
+    const sameInFrench = {'Dock'};
     final untranslated = {
       for (final heading in headings)
         if (french.text(heading) == heading) heading,

@@ -130,6 +130,27 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     );
   }
 
+  /// Touch: the cursor goes to category [index] in the sidebar. False when it
+  /// already was there, or while a row holds the focus.
+  bool selectCategory(int index) {
+    if (_busy || index < 0 || index >= kSettingsSchema.length) return false;
+    if (!state.onContent && state.categoryIndex == index) return false;
+    _selectCategory(index);
+    state = state.copyWith(onContent: false);
+    return true;
+  }
+
+  /// Touch: the cursor goes to row [index] of the current category, if that
+  /// row can take it.
+  bool selectRow(int index) {
+    if (_busy || !state.category.selectableRowIndexes.contains(index)) {
+      return false;
+    }
+    if (state.onContent && state.rowIndex == index) return false;
+    state = state.copyWith(onContent: true, rowIndex: index);
+    return true;
+  }
+
   void setLearning(bool v) => state = state.copyWith(learning: v);
 }
 

@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
@@ -12,6 +13,7 @@ import 'package:switch_launcher/src/features/power/models/power_menu_state.dart'
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 class HomeInput extends ShellInput {
@@ -128,9 +130,22 @@ class HomeInput extends ShellInput {
         _routes.openControllers();
       case DockAction.settings:
         _routes.openSettings();
+      case DockAction.desktop:
+        sfx(SoundEffect.select);
+        run(_switchToDesktop());
       case DockAction.power:
         sfx(SoundEffect.menuOpen);
         modal.show(const PowerMenuState());
+    }
+  }
+
+  /// steamos-manager ends this session (the launcher gets SIGTERM and gives
+  /// the controller back) and opens the desktop.
+  Future<void> _switchToDesktop() async {
+    try {
+      await ref.read(desktopModePortProvider).switchToDesktop();
+    } on DesktopModeException catch (error) {
+      this.error(strings.labelled('Could not switch to the desktop', error));
     }
   }
 

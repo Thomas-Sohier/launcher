@@ -23,6 +23,7 @@ import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -106,20 +107,24 @@ class _ShellHost extends ConsumerWidget {
     // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
     ref.watch(shellControllerProvider.notifier);
 
+    final shell = ref.read(shellControllerProvider.notifier);
     return NavigationInputRegion(
-      onNavigate: ref.read(shellControllerProvider.notifier).navigate,
-      child: Stack(
-        children: [
-          if (child != null) child!,
-          // RepaintBoundary limite les invalidations de peinture du toast ; il ne
-          // constitue pas une garantie de build ou de cache raster.
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: RepaintBoundary(child: ToastLayer()),
-          ),
-        ],
+      onNavigate: shell.navigate,
+      child: TouchInput(
+        onTouch: shell.touch,
+        child: Stack(
+          children: [
+            if (child != null) child!,
+            // RepaintBoundary limite les invalidations de peinture du toast ; il ne
+            // constitue pas une garantie de build ou de cache raster.
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: RepaintBoundary(child: ToastLayer()),
+            ),
+          ],
+        ),
       ),
     );
   }

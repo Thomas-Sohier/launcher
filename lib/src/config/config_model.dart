@@ -280,6 +280,7 @@ class Settings {
     this.showClock = true,
     this.showNetwork = true,
     this.showBattery = true,
+    this.showDesktopButton = true,
     this.clockFormat = ClockFormat.h24,
     this.showDate = false,
     this.showControllerBattery = true,
@@ -331,6 +332,9 @@ class Settings {
 
   /// The machine's own battery (hidden anyway when there is none).
   final bool showBattery;
+
+  /// The dock's Desktop button (shown only where a desktop session exists).
+  final bool showDesktopButton;
 
   /// 24-hour or 12-hour clock in the status bar.
   final ClockFormat clockFormat;
@@ -441,6 +445,7 @@ class Settings {
       showClock: (m['show_clock'] as bool?) ?? true,
       showNetwork: (m['show_network'] as bool?) ?? true,
       showBattery: (m['show_battery'] as bool?) ?? true,
+      showDesktopButton: (m['show_desktop_button'] as bool?) ?? true,
       clockFormat: m['clock_format'] == '12h'
           ? ClockFormat.h12
           : ClockFormat.h24,
@@ -518,6 +523,7 @@ class Settings {
     bool? showClock,
     bool? showNetwork,
     bool? showBattery,
+    bool? showDesktopButton,
     ClockFormat? clockFormat,
     bool? showDate,
     bool? showControllerBattery,
@@ -557,6 +563,7 @@ class Settings {
       showClock: showClock ?? this.showClock,
       showNetwork: showNetwork ?? this.showNetwork,
       showBattery: showBattery ?? this.showBattery,
+      showDesktopButton: showDesktopButton ?? this.showDesktopButton,
       clockFormat: clockFormat ?? this.clockFormat,
       showDate: showDate ?? this.showDate,
       showControllerBattery:
@@ -601,6 +608,7 @@ class Settings {
       'show_clock': showClock,
       'show_network': showNetwork,
       'show_battery': showBattery,
+      'show_desktop_button': showDesktopButton,
       'clock_format': switch (clockFormat) {
         ClockFormat.h24 => '24h',
         ClockFormat.h12 => '12h',
@@ -654,6 +662,7 @@ class Settings {
           showClock == other.showClock &&
           showNetwork == other.showNetwork &&
           showBattery == other.showBattery &&
+          showDesktopButton == other.showDesktopButton &&
           clockFormat == other.clockFormat &&
           showDate == other.showDate &&
           showControllerBattery == other.showControllerBattery &&
@@ -694,6 +703,7 @@ class Settings {
     showClock,
     showNetwork,
     showBattery,
+    showDesktopButton,
     clockFormat,
     showDate,
     showControllerBattery,

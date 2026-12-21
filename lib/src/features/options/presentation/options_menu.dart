@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -191,11 +192,14 @@ class OptionsMenu extends ConsumerWidget {
                     line('Identifier', node.id),
                   ] else
                     for (final row in state.rows)
-                      _OptionsItem(
-                        row: row,
-                        icon: _icons[row] ?? Icons.circle_outlined,
-                        label: strings.text(_labels[row] ?? ''),
-                        scale: scale,
+                      Touchable(
+                        target: TouchItem(TouchArea.choice, row),
+                        child: _OptionsItem(
+                          row: row,
+                          icon: _icons[row] ?? Icons.circle_outlined,
+                          label: strings.text(_labels[row] ?? ''),
+                          scale: scale,
+                        ),
                       ),
                   SizedBox(height: tokens.itemInset * scale),
                 ],

@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/home/application/focus_provider.dar
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 // --- Constantes statiques (aucun rebuild, 0 allocation mémoire) ---------------
@@ -17,12 +18,14 @@ import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 const Map<DockAction, IconData> _dockIcons = {
   DockAction.controllers: Icons.sports_esports_rounded,
   DockAction.settings: Icons.settings_rounded,
+  DockAction.desktop: Icons.desktop_windows_rounded,
   DockAction.power: Icons.power_settings_new_rounded,
 };
 
 const Map<DockAction, String> _dockLabels = {
   DockAction.controllers: 'Controllers',
   DockAction.settings: 'System Settings',
+  DockAction.desktop: 'Desktop',
   DockAction.power: 'Power',
 };
 
@@ -94,19 +97,22 @@ class _DockButton extends ConsumerWidget {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: FocusFrame(
-              active: isHighlighted,
-              unit: metrics.scale,
-              circle: true,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: tokens.fill,
-                ),
-                child: Icon(
-                  icon,
-                  size: size * tokens.iconFraction,
-                  color: tokens.icon,
+            child: Touchable(
+              target: TouchItem(TouchArea.dock, index),
+              child: FocusFrame(
+                active: isHighlighted,
+                unit: metrics.scale,
+                circle: true,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: tokens.fill,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: size * tokens.iconFraction,
+                    color: tokens.icon,
+                  ),
                 ),
               ),
             ),

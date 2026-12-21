@@ -66,13 +66,35 @@ install_user() {
   log "Then (as $KIOSK_USER): systemctl --user enable switch-launcher.service"
 }
 
+# Bazzite (Legion Go): the launcher becomes the game mode session client. The
+# bundle is expected in ~/.local/lib/switch-launcher (see
+# docs/legion_go_runbook.md); run as the console user, no sudo.
+BAZZITE_SESSION="${XDG_CONFIG_HOME:-$HOME/.config}/gamescope-session-plus/sessions.d/ogui-steam"
+
+install_bazzite() {
+  [ -x "$HOME/.local/lib/switch-launcher/switch_launcher" ] || {
+    echo "No bundle in ~/.local/lib/switch-launcher; deploy it first." >&2
+    exit 1
+  }
+  install -Dm644 "$REPO_DIR/deploy/bazzite/ogui-steam" "$BAZZITE_SESSION"
+  log "Game mode now starts the launcher (next session)."
+  log "Switch now: steamosctl switch-to-game-mode"
+}
+
+remove_bazzite() {
+  rm -f "$BAZZITE_SESSION"
+  log "Stock game mode restored (next session)."
+}
+
 case "${1:-all}" in
   build)        build ;;
   binary)       install_binary ;;
   system)       install_system ;;
   user)         install_user ;;
   all)          build; install_binary; install_system; install_user ;;
-  *) echo "Usage: $0 {build|binary|system|user|all}"; exit 1 ;;
+  bazzite)      install_bazzite ;;
+  bazzite-remove) remove_bazzite ;;
+  *) echo "Usage: $0 {build|binary|system|user|all|bazzite|bazzite-remove}"; exit 1 ;;
 esac
 
 log "Done."

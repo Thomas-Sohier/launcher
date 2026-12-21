@@ -199,6 +199,23 @@ Le `NavigationInputRegion` de l'application (`lib/src/app/input/`) adapte les to
 
 Les flèches acceptent la répétition du clavier. Confirmer et revenir agissent uniquement au premier appui. Les combinaisons Ctrl, Alt ou Meta et les champs de texte gardent leurs touches. Échap sur l'accueil conserve le comportement du bouton B du gamepad, sans quitter le launcher. La capture globale du Guide pour une application Linux au premier plan reste gérée par evdev.
 
+## Tactile
+
+Le tactile ne crée aucune intention : il passe par le shell comme une touche.
+`shared/touch/touch_input.dart` définit `TouchTarget` (`TouchKey` : un bouton
+dessiné ou un geste ; `TouchItem` : un élément d'une `TouchArea`, son index ou,
+pour une modale ou le Guide, sa valeur de modèle : `PowerAction`,
+`OverlayChoice`…), le widget `Touchable` et `SwipeToNavigate` (un pas du D-pad
+par largeur d'élément). `TouchInput` est monté par `_ShellHost` (`main.dart`)
+et par la vue Guide (`GuideWindowContent`), branché sur
+`ShellController.touch` : un premier appui sélectionne (méthodes `select…` des
+notifiers, nouvel état de la modale), un appui sur la sélection rejoue
+`navigate(NavKey.a)`, avec les mêmes garde-fous que les touches. La rangée et
+la grille calculent elles-mêmes la tuile sous le doigt : leurs tuiles bougent
+sous une transformation et sortent des bornes du `Stack`, où le test de
+contact ne les trouverait plus. Sans `TouchInput` au-dessus, `Touchable` rend
+son enfant tel quel : les tests de widgets et les goldens ne changent pas.
+
 ## Focus et sons
 
 Tout élément sélectionnable porte `FocusFrame` (`shared/widgets/focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation est infinie ; elle se fige quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
