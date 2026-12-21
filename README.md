@@ -236,7 +236,7 @@ flowchart TD
 |---|---|---|
 | **0 — POSIX/FFI** | Signaux de **groupe de processus** (`kill(-pgid, …)`) via `dart:ffi`, indispensables au pause/resume/close. | `packages/launcher_linux_ffi/lib/posix_signals.dart` |
 | **1 — Input** | Linux : lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`) sur une **isolate dédiée**. Windows : backend XInput chargé à la demande. Les deux détectent le binding Guide (bouton/combo/appui long), le mode apprentissage et émettent une navigation normalisée. | `packages/launcher_input/`, `packages/launcher_input_linux/`, `packages/launcher_input_windows/`, `packages/launcher_linux_ffi/` |
-| **2 — Compositeur** | Contrat `CompositorPort` (intentions : `findWindow`, `presentApplication`, `showApplication`, `showLauncher`, `wakeDisplay`, événements `onWindow`), implémenté par `SwayCompositor` (client IPC i3/sway, workspaces et syntaxe `[con_id=…]` confinés ici) ; `UnsupportedCompositor` en repli (le lancement échoue avec un message, l'accueil reste navigable). Sélection unique dans `providers/compositor_providers.dart`. | `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/sway/sway_compositor.dart`, `lib/src/sway/sway_ipc.dart`, `lib/src/lifecycle/unsupported_compositor.dart` |
+| **2 — Compositeur** | Contrat `CompositorPort` (intentions : `findWindow`, `presentApplication`, `showApplication`, `showLauncher`, `wakeDisplay`, événements `onWindow`), implémenté par `SwayCompositor` (client IPC i3/sway, workspaces et syntaxe `[con_id=…]` confinés ici) ; `GamescopeCompositor` (session gamescope, Bazzite/Legion Go : appid `STEAM_GAME` par fenêtre + `GAMESCOPECTRL_BASELAYER_APPID`, plage `0x7F000000–0x7FFFFFFF` hors des appids Steam, via `launcher_gamescope`) choisi quand `GAMESCOPE_WAYLAND_DISPLAY` est défini ; `UnsupportedCompositor` en repli (le lancement échoue avec un message, l'accueil reste navigable). Sélection unique dans `providers/compositor_providers.dart`. | `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/sway/sway_compositor.dart`, `lib/src/sway/sway_ipc.dart`, `lib/src/gamescope/gamescope_compositor.dart`, `packages/launcher_gamescope/`, `lib/src/lifecycle/unsupported_compositor.dart` |
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
@@ -284,6 +284,8 @@ revient à l’accueil.
 > machine de build Debian 12).
 
 ### 1. Prérequis (Debian 12)
+
+> **Compositeurs supportés** : Sway (IPC + `gtk-layer-shell`) et gamescope (Bazzite/Legion Go, propriétés X11 via XWayland ; dépendance `libX11.so.6`, présente d'office sur Bazzite). Gamescope est choisi automatiquement si `GAMESCOPE_WAYLAND_DISPLAY` est défini ; exporter aussi `GDK_BACKEND=x11`. Validation sur la cible : `TODO.md`.
 
 Installation complète pour compiler, exécuter Sway/Flutter
 et diagnostiquer le décodage matériel :
@@ -729,7 +731,8 @@ switch_launcher/
 │   ├── launcher_input/           # contrats et logique Dart pure
 │   ├── launcher_linux_ffi/       # appels natifs Linux
 │   ├── launcher_input_linux/     # backend evdev et isolate
-│   └── launcher_input_windows/   # backend XInput Windows
+│   ├── launcher_input_windows/   # backend XInput Windows
+│   └── launcher_gamescope/       # contrat X11Session + FFI libX11 (gamescope)
 ├── tool/check.dart               # validation du workspace
 ├── pubspec.yaml                  # application et workspace Pub
 ├── pubspec.lock                  # résolution partagée

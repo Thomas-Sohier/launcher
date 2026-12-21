@@ -71,3 +71,20 @@ Le callback `first-frame` de la fenêtre secondaire ne l'affiche jamais de sa
 propre initiative : seule la demande Dart explicite `show` peut la rendre
 visible. `hide` conserve la `FlView` et son view ID afin d'éviter de recréer le
 moteur à chaque ouverture.
+
+## Variante gamescope (overlay `STEAM_OVERLAY`)
+
+Dans une session gamescope (Bazzite, Legion Go) il n'y a ni Sway ni
+`gtk-layer-shell` : GTK tourne sur XWayland. Le runner choisit son mode
+nativement dans `guide_window_new` — Dart et le canal
+`switch_launcher/guide_window` (`create`/`show`/`hide`) sont inchangés :
+
+| Condition | Fenêtre Guide |
+|---|---|
+| `GDK_IS_X11_DISPLAY` **et** `GAMESCOPE_WAYLAND_DISPLAY` défini | fenêtre GTK X11 ordinaire, plein écran, visuel RGBA ; propriété `STEAM_OVERLAY` (CARDINAL 32) = `1` à `show`, `0` à `hide` et à la création (comme OpenGamepadUI) |
+| sinon, `gtk-layer-shell` supporté | surface layer-shell `overlay` (Sway), inchangé |
+| sinon | pas de seconde vue : repli mono-vue (`unsupported`) |
+
+La propriété est écrite via `gdk_property_change` (pas de lien direct libX11
+côté runner). La session doit forcer `GDK_BACKEND=x11` si `WAYLAND_DISPLAY`
+est aussi exporté. Non validé sur la cible : voir `TODO.md`.

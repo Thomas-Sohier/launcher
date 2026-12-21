@@ -43,7 +43,7 @@ static void guide_method_call_cb(FlMethodChannel* channel,
     if (self->guide_window == nullptr) {
       response = FL_METHOD_RESPONSE(fl_method_error_response_new(
           "unsupported",
-          "gtk-layer-shell is unavailable or unsupported by this display",
+          "no overlay available: needs gtk-layer-shell (Wayland) or a gamescope X11 session",
           nullptr));
     } else {
       g_autoptr(FlValue) result =
