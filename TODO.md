@@ -302,3 +302,13 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [x] **Streaming distant retiré** (packages `launcher_*` du client de stream, source
   du catalogue, page Paramètres, session « stream », helper C) : le launcher ne
   gère plus que les applis locales.
+
+## Menu rapide & InputPlumber (C2) — à valider sur la cible
+
+- [ ] **`InterceptMode` réel** : la table (0 none, 1 pass, 2 always, 3 gamepad-only) vient de `composite_device.rs`, la sémantique de `pass` + `SetInterceptActivation` n'est pas vérifiée ; plusieurs appels successifs (Guide puis QuickAccess) écrasent-ils l'activation ? Sinon Legion R ne répond pas pendant une appli.
+- [ ] **Aucun double événement vers le jeu** : en mode `pass`, Legion L/R ne doivent pas atteindre le jeu ; en mode `always`, rien ne doit fuiter.
+- [ ] **Luminosité via logind** : `Session.SetBrightness("backlight", <nom>, n)` sur `/org/freedesktop/login1/session/auto` sans polkit sous Bazzite ; lecture dans `/sys/class/backlight`.
+- [ ] **TDP hors profil `custom`** : noms `com.steampowered.SteamOSManager1.TdpLimit1` / `TdpLimit`, `TdpLimitMin`, `TdpLimitMax` écrits de mémoire (non vérifiés) ; ligne masquée si l'interface est absente.
+- [ ] **Menu rapide pendant une appli** : la fenêtre Guide s'affiche-t-elle au-dessus du jeu sans lui voler le rendu, et le focus revient-il au jeu à la fermeture (gamescope, étape 4) ?
+- [ ] **Binding menu rapide configurable** pour evdev (`NavKey.quickMenu` n'y est jamais émis), et diagnostic *Manettes* (`onInput`) vide sous InputPlumber, apprentissage du bouton Guide indisponible.
+- [ ] **Isolation InputPlumber** : `neutralState` et la couverture hotplug sont déclarés vrais (InputPlumber gère la manette composite), à confirmer.

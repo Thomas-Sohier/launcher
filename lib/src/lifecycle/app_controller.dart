@@ -153,6 +153,7 @@ class AppController {
       );
 
       _emit(inst, LifecycleState.running);
+      _setForeground(true);
     } catch (e) {
       if (identical(_active, inst)) {
         await _failStartup(inst, 'lifecycle setup failed: $e');
@@ -392,6 +393,63 @@ class AppController {
       _publishGuideState(inst);
       _errorCtrl.add('Could not retain session at launcher: $error');
       _signalCtrl.add(ControllerSignal.error);
+    }
+  }
+
+  // --- Quick menu (no pause) -----------------------------------------------
+
+  bool _quickMenuOpen = false;
+  bool get quickMenuOpen => _quickMenuOpen;
+
+  /// Tells a backend that tunes its interception (InputPlumber) whether an
+  /// application owns the screen. Backends without the notion ignore it.
+  void _setForeground(bool foreground) {
+    final Object? service = _inputIsolation;
+    if (service is InputForegroundAware) {
+      unawaited(
+        service.setApplicationForeground(foreground).catchError((Object _) {}),
+      );
+    }
+  }
+
+  /// Opens the quick menu above the running application. Unlike the Guide it
+  /// never sends SIGSTOP and leaves the compositor focus alone: only the input
+  /// is isolated and the Guide window shown. False when it cannot open.
+  Future<bool> openQuickMenu() async {
+    final inst = _active;
+    if (inst == null ||
+        inst.state != LifecycleState.running ||
+        _guideOperation != null ||
+        _guideState != GuideSessionState.closed ||
+        _quickMenuOpen) {
+      return false;
+    }
+    if (!await _acquireInputIsolation()) return false;
+    try {
+      await _guideWindow?.show();
+    } catch (error) {
+      _errorCtrl.add('Could not show quick menu: $error');
+      await _releaseInputIsolation();
+      return false;
+    }
+    if (!identical(_active, inst)) {
+      await _releaseInputIsolation();
+      return false;
+    }
+    _quickMenuOpen = true;
+    return true;
+  }
+
+  Future<void> closeQuickMenu() async {
+    if (!_quickMenuOpen) return;
+    _quickMenuOpen = false;
+    try {
+      await _guideWindow?.hide();
+    } catch (error) {
+      _errorCtrl.add('Could not hide quick menu: $error');
+    }
+    if (_guideState == GuideSessionState.closed) {
+      await _releaseInputIsolation();
     }
   }
 
@@ -959,6 +1017,8 @@ class AppController {
   void _finalize(AppInstance inst) {
     if (identical(_active, inst)) {
       _active = null;
+      _quickMenuOpen = false;
+      _setForeground(false);
       _windowCompleter = null;
       _guideState = GuideSessionState.closed;
     }

@@ -144,3 +144,10 @@ abstract class InputIsolationService {
     int? generation,
   });
 }
+
+/// Optionnel : un backend qui sait si une application tient le premier plan
+/// (InputPlumber règle alors son mode d'interception). Les autres backends
+/// l'ignorent.
+abstract interface class InputForegroundAware {
+  Future<void> setApplicationForeground(bool foreground);
+}

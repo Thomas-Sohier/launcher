@@ -131,6 +131,20 @@ class AppStrings {
 }
 
 const _fr = <String, String>{
+  'Quick settings': 'Réglages rapides',
+  'Brightness': 'Luminosité',
+  'Performance profile': 'Profil de performance',
+  'Power limit (TDP)': 'Limite de puissance (TDP)',
+  'Low power': 'Économie d’énergie',
+  'Balanced': 'Équilibré',
+  'Performance': 'Performance',
+  'Could not change the setting': 'Réglage impossible',
+  'Quick settings are not available on this platform':
+      'Les réglages rapides ne sont pas disponibles sur cette plateforme',
+  'Brightness control is not available':
+      'Réglage de la luminosité indisponible',
+  'No backlight found': 'Aucun rétroéclairage trouvé',
+  'steamos-manager is not available': 'steamos-manager est indisponible',
   'System Settings': 'Paramètres système',
   'Language': 'Langue',
   'Automatic': 'Automatique',

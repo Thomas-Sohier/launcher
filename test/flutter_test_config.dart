@@ -6,11 +6,13 @@ import 'package:switch_launcher/src/features/battery/application/battery_port.da
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
 
 import 'support/no_unix_sockets.dart';
@@ -30,5 +32,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // ...nor lists the Steam games, Flatpaks and .desktop entries installed
   // on the developer's machine.
   createAppSourcePorts = unsupportedAppSources;
+  // The quick menu never opens a D-Bus connection from a test.
+  createQuickSettingsPort = () => const UnsupportedQuickSettings();
   await testMain();
 }

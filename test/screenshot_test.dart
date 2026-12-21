@@ -40,6 +40,10 @@ import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -826,6 +830,26 @@ void main() {
     ),
   );
   testWidgets(
+    'quick menu 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_2560x1600',
+      2560,
+      1600,
+      Stack(
+        children: [
+          _homePreview(
+            settings: config.settings,
+            theme: theme,
+            focus: FocusState(sections: config.sections, tileIndex: 1),
+            assetsRoot: '/nonexistent',
+          ),
+          const Positioned.fill(child: _QuickMenuHost()),
+        ],
+      ),
+    ),
+  );
+  testWidgets(
     'power menu 1920x1080',
     (t) => capture(t, 'power_menu_1920x1080', 1920, 1080, powerMenu()),
   );
@@ -1317,6 +1341,35 @@ class _PreviewFocus extends FocusNotifier {
 class _PreviewOverlay extends OverlayNotifier {
   @override
   OverlayChoice? build() => OverlayChoice.resume;
+}
+
+class _FixedQuickSettings extends QuickSettingsNotifier {
+  @override
+  QuickSettings build() => const QuickSettings(
+    brightness: 0.65,
+    volume: 0.4,
+    profiles: ['low-power', 'balanced', 'performance'],
+    profile: 'balanced',
+    tdp: TdpRange(min: 4, max: 30, current: 15),
+  );
+}
+
+class _QuickMenuHost extends StatelessWidget {
+  const _QuickMenuHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      overrides: [
+        themeProvider.overrideWithValue(
+          LauncherTheme(accent: const Color(0xFF00E5FF)),
+        ),
+        quickMenuProvider.overrideWithValue(QuickRow.volume),
+        quickSettingsProvider.overrideWith(_FixedQuickSettings.new),
+      ],
+      child: const LauncherScopeHost(child: QuickMenu()),
+    );
+  }
 }
 
 class _PowerHost extends StatelessWidget {

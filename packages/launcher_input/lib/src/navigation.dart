@@ -1,4 +1,22 @@
-enum NavKey { up, down, left, right, a, b, x, y, l, r, plus, minus }
+enum NavKey {
+  up,
+  down,
+  left,
+  right,
+  a,
+  b,
+  x,
+  y,
+  l,
+  r,
+  plus,
+  minus,
+
+  /// Menu rapide (bouton Legion droit sur Legion Go). Les backends qui ne
+  /// savent pas l'émettre (evdev) ne le produisent jamais ; le clavier le
+  /// mappe sur F1.
+  quickMenu,
+}
 
 /// Événement de navigation normalisé pour l'UI et le Shell.
 class NavEvent {

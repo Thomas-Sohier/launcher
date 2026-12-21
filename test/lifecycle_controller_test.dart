@@ -495,4 +495,64 @@ void main() {
       expect(secondController.state, LifecycleState.running);
     },
   );
+
+  test(
+    'the quick menu isolates input and shows the window, never pausing',
+    () async {
+      final process = _FakeProcess();
+      final isolation = _ForegroundIsolation();
+      final window = _FakeWindow();
+      final controller = AppController(
+        compositor: _FakeCompositor(),
+        options: _options,
+        process: process,
+        pausedStore: _FakeStore(),
+        inputIsolation: isolation,
+        guideWindow: window,
+      );
+      addTearDown(controller.dispose);
+      await controller.launch(_entry);
+      await Future<void>.delayed(Duration.zero);
+      expect(isolation.foreground, [true]);
+
+      expect(await controller.openQuickMenu(), isTrue);
+      expect(controller.quickMenuOpen, isTrue);
+      expect(isolation.events, ['acquire']);
+      expect(window.events, ['show']);
+      expect(process.events, isEmpty, reason: 'no SIGSTOP');
+      expect(controller.state, LifecycleState.running);
+      expect(controller.guideState, GuideSessionState.closed);
+      expect(await controller.openQuickMenu(), isFalse);
+
+      await controller.closeQuickMenu();
+      expect(window.events, ['show', 'hide']);
+      expect(isolation.events, ['acquire', 'release']);
+      expect(process.events, isEmpty);
+      expect(controller.quickMenuOpen, isFalse);
+    },
+  );
+
+  test('the quick menu needs a running application', () async {
+    final isolation = _ForegroundIsolation();
+    final controller = AppController(
+      compositor: _FakeCompositor(),
+      options: _options,
+      process: _FakeProcess(),
+      pausedStore: _FakeStore(),
+      inputIsolation: isolation,
+      guideWindow: _FakeWindow(),
+    );
+    addTearDown(controller.dispose);
+    expect(await controller.openQuickMenu(), isFalse);
+    expect(isolation.events, isEmpty);
+  });
+}
+
+class _ForegroundIsolation extends _FakeIsolation
+    implements InputForegroundAware {
+  final foreground = <bool>[];
+
+  @override
+  Future<void> setApplicationForeground(bool value) async =>
+      foreground.add(value);
 }

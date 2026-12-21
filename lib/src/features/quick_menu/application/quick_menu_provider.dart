@@ -1,0 +1,77 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+
+/// Highlighted row, or null while the menu is closed.
+final quickMenuProvider = Provider<QuickRow?>(
+  (ref) => switch (ref.watch(modalProvider)) {
+    QuickMenuState(:final selected) => selected,
+    _ => null,
+  },
+);
+
+final quickSettingsProvider =
+    NotifierProvider<QuickSettingsNotifier, QuickSettings>(
+      QuickSettingsNotifier.new,
+    );
+
+/// Values shown by the menu, read when it opens and updated optimistically as
+/// the player adjusts them. A failed write is re-read and rethrown.
+class QuickSettingsNotifier extends Notifier<QuickSettings> {
+  static const step = 0.05;
+
+  @override
+  QuickSettings build() => QuickSettings.unavailable;
+
+  QuickSettingsPort get _port => ref.read(quickSettingsPortProvider);
+
+  /// One step, kept on the 1 % grid so repeated presses do not drift.
+  static double _step(double? from, int direction) =>
+      (((from ?? 0) + direction * step).clamp(0.0, 1.0) * 100).round() / 100;
+
+  Future<void> load() async {
+    try {
+      state = await _port.read();
+    } on Object {
+      state = QuickSettings.unavailable;
+    }
+  }
+
+  /// Moves [row] by [direction] (-1 / +1). Throws [QuickSettingsException].
+  Future<void> adjust(QuickRow row, int direction) async {
+    final s = state;
+    try {
+      switch (row) {
+        case QuickRow.brightness:
+          final v = _step(s.brightness, direction);
+          state = s.copyWith(brightness: v);
+          await _port.setBrightness(v);
+        case QuickRow.volume:
+          final v = _step(s.volume, direction);
+          state = s.copyWith(volume: v);
+          await _port.setVolume(v);
+        case QuickRow.performance:
+          if (!s.hasProfiles) return;
+          final i = s.profiles.indexOf(s.profile!);
+          final next =
+              s.profiles[(i + direction + s.profiles.length) %
+                  s.profiles.length];
+          state = s.copyWith(profile: next);
+          await _port.setPerformanceProfile(next);
+          // The TDP interface appears or disappears with the profile.
+          await load();
+        case QuickRow.tdp:
+          final t = s.tdp;
+          if (t == null) return;
+          final next = t.withCurrent(t.current + direction);
+          state = s.copyWith(tdp: next);
+          await _port.setTdp(next.current);
+      }
+    } on QuickSettingsException {
+      await load();
+      rethrow;
+    }
+  }
+}

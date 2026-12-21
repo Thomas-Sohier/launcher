@@ -14,6 +14,8 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -89,7 +91,12 @@ class _NativeOverlaySurface extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(overlayProvider) == null) return const SizedBox.shrink();
+    if (ref.watch(overlayProvider) == null) {
+      // The quick menu has no pause overlay behind it.
+      return ref.watch(quickMenuProvider) == null
+          ? const SizedBox.shrink()
+          : const QuickMenu();
+    }
     final snapshot = ref.watch(lifecycleSnapshotProvider).value;
     final active = ref.read(appControllerProvider)?.active;
     final title = snapshot?.title ?? active?.entry.title ?? '';
