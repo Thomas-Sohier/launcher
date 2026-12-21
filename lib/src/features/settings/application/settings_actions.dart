@@ -44,6 +44,7 @@ class SettingsActions {
   Future<void> execute(SettingsRowAction action) async {
     switch (action) {
       case SettingsRowAction.reassignGuide:
+        if (!_input.canLearn) return _fail(_strings.cannotLearnGuide);
         _input.learnNext();
         ref.read(settingsNavProvider.notifier).setLearning(true);
       case SettingsRowAction.cycleLanguage:

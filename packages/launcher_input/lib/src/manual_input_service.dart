@@ -166,6 +166,9 @@ class ManualInputService implements InputService {
   }
 
   @override
+  bool get canLearn => true;
+
+  @override
   void learnNext() {
     _checkActive();
     _learning = true;

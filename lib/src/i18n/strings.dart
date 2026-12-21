@@ -21,6 +21,10 @@ class AppStrings {
   String labelled(String label, Object value) =>
       '${text(label)}${isFrench ? ' :' : ':'} $value';
 
+  /// The input backend cannot learn a binding (InputService.canLearn).
+  String get cannotLearnGuide =>
+      text('This controller cannot reassign the Guide button.');
+
   String applicationCount(int count) => isFrench
       ? '$count application${count > 1 ? 's' : ''}'
       : '$count application${count == 1 ? '' : 's'}';
@@ -131,6 +135,8 @@ class AppStrings {
 }
 
 const _fr = <String, String>{
+  'This controller cannot reassign the Guide button.':
+      'Le bouton Guide ne peut pas être réassigné sur cette manette.',
   'Steam is open on the desktop: close it to launch this game.':
       'Steam est ouvert sur le Bureau : fermez-le pour lancer ce jeu.',
   'Steam did not start the game.': "Steam n'a pas démarré le jeu.",

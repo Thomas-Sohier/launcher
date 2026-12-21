@@ -403,9 +403,9 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **Legion R (menu rapide) pendant une appli** : plus intercepté depuis
   que l'activation est le Guide ; proposer le menu rapide depuis le Guide, ou
   une activation par accord.
-- [ ] **Apprentissage du bouton Guide sous InputPlumber** : non supporté
-  (`learnNext` renvoie une erreur), l'écran d'apprentissage attend sans
-  réagir ; masquer la ligne ou afficher le message.
+- [x] **Apprentissage du bouton Guide sous InputPlumber** : non supporté ;
+  `InputService.canLearn` est faux et Paramètres/Manettes affichent un
+  message traduit au lieu d'attendre.
 - [ ] **Aucun double événement vers le jeu** : en mode `pass`, Legion L/R ne doivent pas atteindre le jeu ; en mode `always`, rien ne doit fuiter.
 - [ ] **Luminosité via logind** : `Session.SetBrightness("backlight", <nom>, n)` sur `/org/freedesktop/login1/session/auto` sans polkit sous Bazzite ; lecture dans `/sys/class/backlight`.
 - [ ] **TDP hors profil `custom`** : noms `com.steampowered.SteamOSManager1.TdpLimit1` / `TdpLimit`, `TdpLimitMin`, `TdpLimitMax` écrits de mémoire (non vérifiés) ; ligne masquée si l'interface est absente.

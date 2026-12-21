@@ -469,6 +469,8 @@ class LinuxInputService implements InputService {
 
   /// Passe en mode écoute pour capturer le prochain appui.
   @override
+  bool get canLearn => true;
+  @override
   void learnNext() => _cmd?.send({'tag': InputCmd.learn});
   @override
   void cancelLearn() => _cmd?.send({'tag': InputCmd.cancelLearn});

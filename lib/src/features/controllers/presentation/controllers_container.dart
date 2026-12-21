@@ -6,6 +6,7 @@ import 'package:switch_launcher/src/features/controllers/presentation/controller
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// Route shell for controller management. Provider subscriptions are added in
@@ -46,10 +47,17 @@ class ControllersContainer extends ConsumerWidget {
               .stopTest,
           learningGuide: navigation.learningGuide,
           onLearnGuide: () {
+            final input = ref.read(inputServiceProvider);
+            if (!input.canLearn) {
+              ref
+                  .read(toastProvider.notifier)
+                  .error(ref.read(stringsProvider).cannotLearnGuide);
+              return;
+            }
             ref
                 .read(controllersNavigationProvider.notifier)
                 .startGuideLearning();
-            ref.read(inputServiceProvider).learnNext();
+            input.learnNext();
           },
           onCancelLearn: () {
             ref.read(inputServiceProvider).cancelLearn();

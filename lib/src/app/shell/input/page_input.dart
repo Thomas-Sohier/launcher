@@ -215,6 +215,9 @@ class ControllersInput extends ShellInput {
         if (ref.read(controllersDevicesProvider).isEmpty) {
           sfx(SoundEffect.boundary);
           say('No controllers detected.');
+        } else if (navigation.testingDevicePath != null && !input.canLearn) {
+          sfx(SoundEffect.boundary);
+          error(strings.cannotLearnGuide);
         } else if (navigation.testingDevicePath != null) {
           // A is the primary action in the diagnostic panel.
           sfx(SoundEffect.select);

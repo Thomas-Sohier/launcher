@@ -18,6 +18,11 @@ abstract interface class InputService extends InputIsolationService {
 
   Future<void> start(List<Binding> bindings);
   void setBindings(List<Binding> bindings);
+
+  /// False when the backend cannot learn a binding (InputPlumber hands
+  /// over named actions, not raw buttons): the UI then explains instead of
+  /// waiting for a press that will never be learned.
+  bool get canLearn;
   void learnNext();
   void cancelLearn();
   void rescan();

@@ -277,6 +277,9 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   }
 
   @override
+  bool get canLearn => false;
+
+  @override
   void learnNext() => _errors.add(
         'Button learning is not available with InputPlumber.',
       );
