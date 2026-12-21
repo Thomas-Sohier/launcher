@@ -1,0 +1,95 @@
+// Linux battery through UPower's DisplayDevice (system D-Bus), event-driven.
+// The D-Bus side is a [UPowerSource]; translation to [BatteryStatus] is pure
+// and testable from any machine.
+
+import 'dart:async';
+
+import 'package:dbus/dbus.dart';
+import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+
+/// Properties of `org.freedesktop.UPower.Device`, as plain Dart values.
+/// `read` returns null when UPower is unreachable.
+abstract interface class UPowerSource {
+  Future<Map<String, Object?>?> read();
+
+  /// Fires when any property changed; the caller re-reads.
+  Stream<void> get changes;
+}
+
+class LinuxBattery implements BatteryPort {
+  LinuxBattery({UPowerSource? source}) : _source = source ?? DBusUPowerSource();
+
+  final UPowerSource _source;
+
+  @override
+  Stream<BatteryStatus?> watch() async* {
+    BatteryStatus? last;
+    Future<BatteryStatus?> load() async {
+      try {
+        return translateUPower(await _source.read());
+      } on Object {
+        return null;
+      }
+    }
+
+    final initial = await load();
+    last = initial;
+    yield initial;
+    try {
+      await for (final _ in _source.changes) {
+        final next = await load();
+        if (next == last) continue;
+        last = next;
+        yield next;
+      }
+    } on Object {
+      // Bus gone: keep the last value, nothing else to say.
+    }
+  }
+}
+
+/// UPower properties → status; null when there is no battery.
+BatteryStatus? translateUPower(Map<String, Object?>? p) {
+  if (p == null) return null;
+  if (p['IsPresent'] != true) return null;
+  final type = p['Type'];
+  if (type is int && type != 2) return null;
+  final pct = p['Percentage'];
+  if (pct is! num) return null;
+  final state = p['State'] is int ? p['State'] as int : 0;
+  final charge = switch (state) {
+    1 || 5 => BatteryCharge.charging,
+    4 => BatteryCharge.full,
+    _ => BatteryCharge.discharging,
+  };
+  final secs =
+      p[charge == BatteryCharge.charging ? 'TimeToFull' : 'TimeToEmpty'];
+  return BatteryStatus(
+    percent: pct.round().clamp(0, 100),
+    charge: charge,
+    remaining: secs is int && secs > 0 ? Duration(seconds: secs) : null,
+  );
+}
+
+class DBusUPowerSource implements UPowerSource {
+  static const _iface = 'org.freedesktop.UPower.Device';
+  DBusClient? _client;
+  DBusRemoteObject? _object;
+
+  DBusRemoteObject get _obj => _object ??= DBusRemoteObject(
+    _client ??= DBusClient.system(),
+    name: 'org.freedesktop.UPower',
+    path: DBusObjectPath('/org/freedesktop/UPower/devices/DisplayDevice'),
+  );
+
+  @override
+  Future<Map<String, Object?>?> read() async {
+    final all = await _obj.getAllProperties(_iface);
+    return {for (final e in all.entries) e.key: e.value.toNative()};
+  }
+
+  @override
+  Stream<void> get changes =>
+      _obj.propertiesChanged.where((s) => s.propertiesInterface == _iface);
+}

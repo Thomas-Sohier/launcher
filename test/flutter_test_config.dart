@@ -2,6 +2,8 @@
 
 import 'dart:async';
 
+import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
@@ -19,6 +21,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // developer's ~/.local/state.
   LaunchHistoryStore.createDefault = MemoryLaunchHistoryStore.new;
   // The status bar never reads the developer's network or controllers.
+  createBatteryPort = () => const UnsupportedBattery();
   createNetworkPort = () => const UnsupportedNetwork();
   createControllerBatteryPort = () => const UnsupportedControllerBattery();
   // ...nor reads its `/proc` or runs `df` for the About page.

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
@@ -396,6 +397,7 @@ void main() {
       Settings settings = const Settings(),
       NetworkStatus network = const NetworkUnknown(),
       List<ControllerBattery> batteries = const [],
+      BatteryStatus? battery,
       String language = 'en',
     }) => tester.pumpWidget(
       MaterialApp(
@@ -409,12 +411,39 @@ void main() {
               metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
               network: network,
               batteries: batteries,
+              battery: battery,
               now: () => DateTime(2026, 10, 22, 15, 7),
             ),
           ),
         ),
       ),
     );
+
+    testWidgets('own battery: charging, low, absent, hidden', (tester) async {
+      await pump(
+        tester,
+        battery: const BatteryStatus(
+          percent: 80,
+          charge: BatteryCharge.charging,
+        ),
+      );
+      expect(find.text('80%'), findsOneWidget);
+      expect(find.byIcon(Icons.bolt), findsOneWidget);
+
+      await pump(tester, battery: const BatteryStatus(percent: 9));
+      expect(find.text('9%'), findsOneWidget);
+      expect(find.byIcon(Icons.bolt), findsNothing);
+
+      await pump(tester);
+      expect(find.textContaining('%'), findsNothing);
+
+      await pump(
+        tester,
+        settings: const Settings(showBattery: false),
+        battery: const BatteryStatus(percent: 50),
+      );
+      expect(find.text('50%'), findsNothing);
+    });
 
     testWidgets('the network icon follows the medium', (tester) async {
       await pump(tester, network: const NetworkWired());

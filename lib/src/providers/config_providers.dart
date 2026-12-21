@@ -166,6 +166,9 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     showNetwork: next.showNetwork != base.showNetwork
         ? next.showNetwork
         : current.showNetwork,
+    showBattery: next.showBattery != base.showBattery
+        ? next.showBattery
+        : current.showBattery,
     clockFormat: next.clockFormat != base.clockFormat
         ? next.clockFormat
         : current.clockFormat,
@@ -277,6 +280,7 @@ final homeSettingsProvider = Provider<Settings>((ref) {
         settings.userName,
         settings.showClock,
         settings.showNetwork,
+        settings.showBattery,
         settings.clockFormat,
         settings.showDate,
         settings.showControllerBattery,

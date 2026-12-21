@@ -279,6 +279,7 @@ class Settings {
     this.avatar,
     this.showClock = true,
     this.showNetwork = true,
+    this.showBattery = true,
     this.clockFormat = ClockFormat.h24,
     this.showDate = false,
     this.showControllerBattery = true,
@@ -323,6 +324,9 @@ class Settings {
   final String? avatar;
   final bool showClock;
   final bool showNetwork;
+
+  /// The machine's own battery (hidden anyway when there is none).
+  final bool showBattery;
 
   /// 24-hour or 12-hour clock in the status bar.
   final ClockFormat clockFormat;
@@ -421,6 +425,7 @@ class Settings {
       },
       showClock: (m['show_clock'] as bool?) ?? true,
       showNetwork: (m['show_network'] as bool?) ?? true,
+      showBattery: (m['show_battery'] as bool?) ?? true,
       clockFormat: m['clock_format'] == '12h'
           ? ClockFormat.h12
           : ClockFormat.h24,
@@ -493,6 +498,7 @@ class Settings {
     bool clearAvatar = false,
     bool? showClock,
     bool? showNetwork,
+    bool? showBattery,
     ClockFormat? clockFormat,
     bool? showDate,
     bool? showControllerBattery,
@@ -527,6 +533,7 @@ class Settings {
       avatar: clearAvatar ? null : (avatar ?? this.avatar),
       showClock: showClock ?? this.showClock,
       showNetwork: showNetwork ?? this.showNetwork,
+      showBattery: showBattery ?? this.showBattery,
       clockFormat: clockFormat ?? this.clockFormat,
       showDate: showDate ?? this.showDate,
       showControllerBattery:
@@ -566,6 +573,7 @@ class Settings {
       if (avatar != null) 'avatar': avatar,
       'show_clock': showClock,
       'show_network': showNetwork,
+      'show_battery': showBattery,
       'clock_format': switch (clockFormat) {
         ClockFormat.h24 => '24h',
         ClockFormat.h12 => '12h',
@@ -614,6 +622,7 @@ class Settings {
           avatar == other.avatar &&
           showClock == other.showClock &&
           showNetwork == other.showNetwork &&
+          showBattery == other.showBattery &&
           clockFormat == other.clockFormat &&
           showDate == other.showDate &&
           showControllerBattery == other.showControllerBattery &&
@@ -649,6 +658,7 @@ class Settings {
     avatar,
     showClock,
     showNetwork,
+    showBattery,
     clockFormat,
     showDate,
     showControllerBattery,

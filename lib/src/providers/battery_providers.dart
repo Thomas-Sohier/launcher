@@ -1,0 +1,38 @@
+// Own-battery indicator of the status bar, Riverpod-wrapped.
+//
+// The only place that knows which battery backends exist. Adding a target:
+// `<os>_battery.dart` implementing `BatteryPort`, one branch below.
+
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
+import 'package:switch_launcher/src/features/battery/application/linux_battery.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+
+BatteryPort platformBattery() {
+  if (Platform.isLinux) return LinuxBattery();
+  return const UnsupportedBattery();
+}
+
+/// Factory of the default backend; `test/flutter_test_config.dart` swaps it.
+BatteryPort Function() createBatteryPort = platformBattery;
+
+final batteryPortProvider = Provider<BatteryPort>((_) => createBatteryPort());
+
+final batteryStatusProvider =
+    NotifierProvider<BatteryStatusNotifier, BatteryStatus?>(
+      BatteryStatusNotifier.new,
+    );
+
+class BatteryStatusNotifier extends Notifier<BatteryStatus?> {
+  @override
+  BatteryStatus? build() {
+    final subscription = ref
+        .watch(batteryPortProvider)
+        .watch()
+        .listen((next) => state = next);
+    ref.onDispose(subscription.cancel);
+    return null;
+  }
+}

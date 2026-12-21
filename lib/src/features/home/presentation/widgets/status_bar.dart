@@ -1,8 +1,8 @@
 // Layer 5 — top status bar (§5.1).
 //
 // Left: round user avatar, short date, optional heading. Right: controller
-// batteries, clock, network — in the console order. The machine's own battery
-// is intentionally absent (home server on HDMI, §5.1). Each item is
+// batteries, clock, network, then the machine's own battery (only when it has
+// one). Each item is
 // toggleable in Settings › Appearance › Status bar.
 
 import 'dart:async';
@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
@@ -25,6 +26,7 @@ class StatusBar extends StatelessWidget {
     required this.metrics,
     this.network = const NetworkUnknown(),
     this.batteries = const [],
+    this.battery,
     this.avatar,
     this.now = DateTime.now,
     this.heading,
@@ -34,6 +36,9 @@ class StatusBar extends StatelessWidget {
   final ResponsiveMetrics metrics;
   final NetworkStatus network;
   final List<ControllerBattery> batteries;
+
+  /// The machine's own battery; null hides the indicator.
+  final BatteryStatus? battery;
 
   /// Profile picture; [Settings.avatar] when null.
   final ProfileAvatar? avatar;
@@ -104,6 +109,10 @@ class StatusBar extends StatelessWidget {
             ],
             if (s.showNetwork)
               _NetworkIcon(status: network, size: m.statusFontSize * 1.15),
+            if (s.showBattery && battery != null) ...[
+              gap,
+              _OwnBatteryIndicator(status: battery!, size: m.statusFontSize),
+            ],
           ],
         ),
       ),
@@ -266,6 +275,56 @@ class _NetworkIcon extends StatelessWidget {
               ],
             )
           : glyph,
+    );
+  }
+}
+
+/// The machine's battery: level icon, bolt when charging, red when low.
+class _OwnBatteryIndicator extends StatelessWidget {
+  const _OwnBatteryIndicator({required this.status, required this.size});
+
+  final BatteryStatus status;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.launcher.theme;
+    final strings = context.launcher.strings;
+    final color = status.low ? theme.danger : theme.onSurface;
+    final level = (status.percent * 7 / 100).round().clamp(0, 6);
+    final icon = status.charge == BatteryCharge.full
+        ? Icons.battery_full
+        : const [
+            Icons.battery_0_bar,
+            Icons.battery_1_bar,
+            Icons.battery_2_bar,
+            Icons.battery_3_bar,
+            Icons.battery_4_bar,
+            Icons.battery_5_bar,
+            Icons.battery_6_bar,
+          ][level];
+    return Semantics(
+      label: [
+        '${status.percent} %',
+        if (status.charging) strings.text('Charging'),
+      ].join(', '),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (status.charging)
+            Icon(Icons.bolt, size: size, color: theme.onSurface),
+          Icon(icon, size: size * 1.3, color: color),
+          Text(
+            '${status.percent}%',
+            style: TextStyle(
+              color: color,
+              fontSize: size,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

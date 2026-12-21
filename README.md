@@ -57,7 +57,7 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   signalée par le pilote) s'affiche à gauche de l'horloge : rouge
   sous 25 %, éclair en charge. Horloge 24 h ou 12 h, date courte en option
   (« jeu. 22 oct. ») à côté de l'avatar. Tout se règle dans *Paramètres › Apparence › Barre
-  d'état*. Lecture derrière deux ports, `NetworkPort` et
+  d'état*. La batterie de la machine (laptop, console portable) s'affiche à droite du réseau (icône de niveau, éclair en charge, rouge sous 15 %, pourcentage) ; masquée sans batterie ou si UPower est absent. Lecture derrière trois ports, `BatteryPort` (UPower via D-Bus, événements `PropertiesChanged`, sans polling), `NetworkPort` et
   `ControllerBatteryPort` : `/proc/net/route`, `/sys/class/net`,
   `/proc/net/wireless` et `/proc/net/fib_trie` (adresse locale, reprise par
   *À propos*) pour le réseau, `/sys/class/power_supply` (xpadneo,
@@ -252,7 +252,7 @@ flowchart TD
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
 | **Jeux** | Contrat `GameLibraryPort` (racines du navigateur, sous-dossiers, scan des jeux, argv de lancement) ; base `FileSystemGameLibrary` (parcours `dart:io`, la plateforme déclare ce qu'est un jeu via `isGame`/`isGameDirectory`), `LinuxGameLibrary` (ELF/scripts +x, `.exe` via `exe_runner`), `WindowsGameLibrary` (`.exe`), `MacOsGameLibrary` (`.app`) et repli `UnsupportedGameLibrary`. Règles communes (programmes écartés, dossiers ignorés, titres) dans `game_scanner.dart`. Sélection unique dans `gameLibraryPortProvider`. | `lib/src/features/games/`, `lib/src/providers/game_library_providers.dart` |
-| **Barre d'état** | Contrats `NetworkPort` (`NetworkStatus` : filaire, Wi-Fi + qualité, hors ligne, inconnu) et `ControllerBatteryPort` (`ControllerBattery`) ; implémentations Linux `LinuxNetwork` (route par défaut, `/sys/class/net`, `/proc/net/wireless`) et `LinuxControllerBattery` (`/sys/class/power_supply`, portée `Device`, manettes reconnues à `BTN_GAMEPAD`/`BTN_JOYSTICK`), replis `UnsupportedNetwork`/`UnsupportedControllerBattery`. Interrogés à intervalle fixe tant que la barre est affichée ; horloge injectée par `clockProvider`. | `lib/src/features/network/`, `lib/src/features/controllers/`, `lib/src/providers/network_providers.dart`, `lib/src/providers/controller_battery_providers.dart` |
+| **Barre d'état** | Contrat `BatteryPort` (`BatteryStatus`) : `LinuxBattery` (UPower `DisplayDevice` via `dbus`, source injectée `UPowerSource`), repli `UnsupportedBattery` (`lib/src/features/battery/`, `lib/src/providers/battery_providers.dart`). Contrats `NetworkPort` (`NetworkStatus` : filaire, Wi-Fi + qualité, hors ligne, inconnu) et `ControllerBatteryPort` (`ControllerBattery`) ; implémentations Linux `LinuxNetwork` (route par défaut, `/sys/class/net`, `/proc/net/wireless`) et `LinuxControllerBattery` (`/sys/class/power_supply`, portée `Device`, manettes reconnues à `BTN_GAMEPAD`/`BTN_JOYSTICK`), replis `UnsupportedNetwork`/`UnsupportedControllerBattery`. Interrogés à intervalle fixe tant que la barre est affichée ; horloge injectée par `clockProvider`. | `lib/src/features/network/`, `lib/src/features/controllers/`, `lib/src/providers/network_providers.dart`, `lib/src/providers/controller_battery_providers.dart` |
 | **Système** | Contrat `SystemInfoPort` (`SystemInfo` : machine, système, noyau, uptime, disque) ; implémentation Linux `LinuxSystemInfo` (`/proc/sys/kernel/*`, `/etc/os-release`, `/proc/uptime`, `df -P -k`) et repli `UnsupportedSystemInfo`. Sélection unique dans `platformSystemInfo()`. | `lib/src/features/system/`, `lib/src/providers/system_providers.dart` |
 | **Audio** | Contrat `SoundOutputPort` + implémentation Linux `LinuxSoundOutput` (ALSA via `launcher_linux_ffi`) et repli muet ; synthèse et mixage sur un isolate. Sélection unique dans `platformSoundOutput()`. | `lib/src/features/audio/`, `lib/src/providers/audio_providers.dart` |
 | **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, choisit la surface qui reçoit chaque touche (modale, Guide, route) ; une classe par surface traduit la touche en intentions. | `lib/main.dart`, `lib/src/app/shell/` |
@@ -567,6 +567,7 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   réglage dans *Paramètres › Profil*.
 - Barre d'état : `show_clock` (`true`), `clock_format` (`"24h"` par défaut,
   `"12h"`), `show_date` (`false`), `show_network` (`true`),
+  `show_battery` (`true`, sans effet sans batterie),
   `show_controller_battery` (`true`). Mêmes réglages dans *Paramètres ›
   Apparence › Barre d'état*.
 - Pas de shell implicite : `exec` et `args` sont passés séparément (§11).

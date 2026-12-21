@@ -26,6 +26,9 @@ import 'package:switch_launcher/src/features/controllers/presentation/controller
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
@@ -1172,6 +1175,29 @@ void main() {
       settings(categoryIndex: 2, rowIndex: 8, onContent: true),
     ),
   );
+  for (final (name, battery) in [
+    (
+      'charging',
+      const BatteryStatus(percent: 64, charge: BatteryCharge.charging),
+    ),
+    ('low', const BatteryStatus(percent: 11)),
+  ])
+    testWidgets(
+      'status bar battery $name 2560x1600',
+      (t) => capture(
+        t,
+        'status_battery_${name}_2560x1600',
+        2560,
+        1600,
+        _homePreview(
+          settings: config.settings.copyWith(showClock: true),
+          theme: theme,
+          focus: FocusState(sections: config.sections, tileIndex: 1),
+          assetsRoot: '/nonexistent',
+          battery: battery,
+        ),
+      ),
+    );
   testWidgets(
     'home status bar 1920x1080',
     (t) => capture(t, 'home_status_bar_1920x1080', 1920, 1080, homeStatusBar()),
@@ -1389,6 +1415,7 @@ Widget _homePreview({
   CatalogApplication? session,
   SessionSwitchState? prompt,
   NetworkStatus network = const NetworkWireless(signal: 1),
+  BatteryStatus? battery,
   List<ControllerBattery> batteries = const [],
   List<InputDeviceInfo> gamepads = const [],
   String? launching,
@@ -1399,6 +1426,7 @@ Widget _homePreview({
       MemoryLaunchHistoryStore.records(history),
     ),
     networkPortProvider.overrideWithValue(_FixedNetwork(network)),
+    batteryPortProvider.overrideWithValue(_FixedBattery(battery)),
     controllerBatteryPortProvider.overrideWithValue(_FixedBatteries(batteries)),
     connectedGamepadsProvider.overrideWithValue(gamepads),
     clockProvider.overrideWithValue(() => _kNow),
@@ -1456,6 +1484,13 @@ class _FixedNetwork implements NetworkPort {
   final NetworkStatus value;
   @override
   Stream<NetworkStatus> watch() => Stream.value(value);
+}
+
+class _FixedBattery implements BatteryPort {
+  const _FixedBattery(this.value);
+  final BatteryStatus? value;
+  @override
+  Stream<BatteryStatus?> watch() => Stream.value(value);
 }
 
 class _FixedBatteries implements ControllerBatteryPort {
