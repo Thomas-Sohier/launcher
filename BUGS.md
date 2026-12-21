@@ -31,6 +31,22 @@ le commit qui la corrige, avec son entrée dans `TODO.md` si elle y figure.
 - **Piste** : arrêter la pulsation après quelques secondes sans entrée, ou la
   ralentir à 30 images/s ; mesurer avant/après.
 
+### Mesure de référence (21/12/2026, 10:24, accueil, aucun jeu)
+
+Session dédiée, `free -m` et `top` :
+
+- mémoire : 2 989 Mo utilisés sur 15 151 Mo, 12 162 Mo disponibles ;
+- launcher : ~200 Mo résidents, 55–60 % d'un cœur ;
+- gamescope ~65 Mo, ses deux Xwayland ~85 et ~75 Mo, mangoapp ~75 Mo ;
+- KDE, OpenGamepadUI et Steam ne tournent pas ;
+- système : 95 % du CPU au repos.
+
+Le gain par rapport à la session Steam d'origine n'est pas chiffré : la
+session d'origine n'a pas été mesurée avant le remplacement. Pour le chiffrer,
+retirer le temps d'une mesure le fichier de session (`install.sh
+bazzite-remove`, puis `steamosctl switch-to-game-mode`), mesurer de la même
+façon, puis le remettre.
+
 ## Legion Go, launcher dans un gamescope imbriqué en mode Bureau (KDE)
 
 Constatés le 21/12/2026, lancement décrit dans `docs/legion_go_runbook.md` §4.

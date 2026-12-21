@@ -189,11 +189,18 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   bureau. Bascule vers le Bureau validée (21/12/2026). Pas de confirmation
   avant la bascule : une session en pause est perdue. La sortie de session
   tue le launcher par SIGKILL (pas d'arrêt propre possible).
+- [ ] **Plantage X11 au lancement d'un jeu Steam** (`BUGS.md`) : gestionnaire
+  d'erreurs Xlib appelé depuis l'isolate d'événements. Bloque les jeux Steam
+  dans la session dédiée.
+- [ ] **CPU au repos** (`BUGS.md`) : ~57 % d'un cœur à l'accueil, pulsation
+  du cadre de focus probable.
+- [ ] **Mesurer le gain mémoire/CPU** face à la session Steam d'origine
+  (référence dans `BUGS.md`).
 - [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne
   n'assombrit ni n'éteint l'écran (ni gamescope ni steamos-manager). Le
   launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`
   du compositeur gamescope aujourd'hui vide).
-- [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib (`Pointer.fromFunction`) appelé depuis les deux isolates ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
+- [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib (`Pointer.fromFunction`) appelé depuis les deux isolates (**confirmé : plantage**, voir `BUGS.md`) ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
 - [ ] **Catalogue Steam / Flatpak / .desktop** sur la Legion Go : vrais
   `libraryfolders.vdf` et `appmanifest_*.acf` (jeux sur carte SD, outils
   Proton bien écartés), disposition réelle de `appcache/librarycache/`
