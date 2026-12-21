@@ -3,6 +3,34 @@
 Bugs constatés et non corrigés. Une entrée corrigée sort d'ici et passe dans
 le commit qui la corrige, avec son entrée dans `TODO.md` si elle y figure.
 
+## Legion Go, session de jeu dédiée
+
+### Le launcher plante au démarrage d'un jeu Steam
+
+- **Symptôme** (21/12/2026, 10:23:07) : en lançant un jeu Steam, le launcher
+  meurt et toute la session de jeu redémarre (Steam tué avec elle). Journal :
+  `runtime_entry.cc: 5315: error: Cannot invoke native callback from a
+  different isolate.`
+- **Cause** : `linux_x11_session.dart` installe un gestionnaire d'erreurs Xlib
+  avec `Pointer.fromFunction` depuis l'isolate principal. `XSetErrorHandler`
+  est global au processus : quand une requête de l'isolate d'événements X11
+  provoque une erreur (fenêtre de Steam déjà détruite, `BadWindow`), Xlib
+  appelle ce rappel depuis l'autre isolate et la VM Dart abandonne. Point déjà
+  listé « à valider » dans `TODO.md` (gamescope, plan C1).
+- **Piste** : un rappel appelable depuis n'importe quel thread
+  (`NativeCallable.listener`, Xlib ignore la valeur de retour), ou une
+  fonction native sans Dart comme gestionnaire.
+
+### Le launcher consomme ~57 % d'un cœur au repos
+
+- **Symptôme** : à l'accueil, sans rien toucher, `top` donne 55–60 % de CPU
+  (d'un cœur) au launcher ; le reste du système est à 95 % au repos.
+- **Cause probable** : la pulsation infinie du cadre de focus (`FocusFrame`)
+  redessine l'écran à chaque image (jusqu'à 144 Hz sur la Legion Go). Coût en
+  batterie.
+- **Piste** : arrêter la pulsation après quelques secondes sans entrée, ou la
+  ralentir à 30 images/s ; mesurer avant/après.
+
 ## Legion Go, launcher dans un gamescope imbriqué en mode Bureau (KDE)
 
 Constatés le 21/12/2026, lancement décrit dans `docs/legion_go_runbook.md` §4.
