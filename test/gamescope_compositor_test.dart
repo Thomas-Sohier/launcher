@@ -1,0 +1,254 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_gamescope/launcher_gamescope.dart';
+import 'package:switch_launcher/src/gamescope/gamescope_compositor.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
+
+const _root = 1;
+const _launcherPid = 100;
+
+/// Session X11 factice : propriétés en mémoire, aucun serveur ni libX11.
+class _FakeX11 implements X11Session {
+  final Map<(int, String), List<int>> properties = {};
+  final List<X11Window> windows = [];
+  final List<(int, String, List<int>)> writes = [];
+  final StreamController<X11Event> controller = StreamController.broadcast();
+  X11Exception? failure;
+  bool closed = false;
+
+  @override
+  int get rootWindow => _root;
+
+  @override
+  Stream<X11Event> get events => controller.stream;
+
+  void _check() {
+    if (failure case final error?) throw error;
+  }
+
+  @override
+  Future<List<X11Window>> listWindows() async {
+    _check();
+    return List.of(windows);
+  }
+
+  @override
+  Future<List<int>?> readCardinals(int window, String property) async {
+    _check();
+    return properties[(window, property)];
+  }
+
+  @override
+  Future<void> writeCardinals(
+    int window,
+    String property,
+    List<int> values,
+  ) async {
+    _check();
+    properties[(window, property)] = values;
+    writes.add((window, property, values));
+  }
+
+  @override
+  Future<void> close() async => closed = true;
+
+  int? baselayer() =>
+      properties[(_root, 'GAMESCOPECTRL_BASELAYER_APPID')]?.first;
+}
+
+void main() {
+  late _FakeX11 x11;
+  late GamescopeCompositor compositor;
+
+  setUp(() {
+    x11 = _FakeX11();
+    compositor = GamescopeCompositor(x11: x11, launcherPid: _launcherPid);
+  });
+
+  test(
+    'findWindow trouve la fenêtre par PID et lui attribue un appid',
+    () async {
+      x11.windows.addAll(const [
+        X11Window(id: 10, pid: 5),
+        X11Window(id: 11, pid: 42),
+      ]);
+      final window = await compositor.findWindow({41, 42});
+      expect(window?.id, 11);
+      expect(window?.pid, 42);
+      final appId = x11.properties[(11, 'STEAM_GAME')]!.single;
+      expect(appId, inInclusiveRange(0x7F000001, 0x7FFFFFFF));
+      expect(x11.properties.containsKey((10, 'STEAM_GAME')), isFalse);
+      expect(await compositor.findWindow({999}), isNull);
+    },
+  );
+
+  test(
+    'appids uniques et stables, dans la plage sans collision Steam',
+    () async {
+      x11.windows.addAll(const [
+        X11Window(id: 10, pid: 1),
+        X11Window(id: 11, pid: 2),
+      ]);
+      await compositor.findWindow({1});
+      await compositor.findWindow({2});
+      await compositor.findWindow({1});
+      final a = x11.properties[(10, 'STEAM_GAME')]!.single;
+      final b = x11.properties[(11, 'STEAM_GAME')]!.single;
+      expect(a, isNot(b));
+      expect(a, isNot(gamescopeLauncherAppId));
+      expect(x11.writes.where((w) => w.$2 == 'STEAM_GAME'), hasLength(2));
+      expect(gamescopeLauncherAppId, lessThan(0x80000000));
+    },
+  );
+
+  test('un appid Steam existant est conservé', () async {
+    x11.windows.add(const X11Window(id: 10, pid: 1));
+    x11.properties[(10, 'STEAM_GAME')] = [730];
+    await compositor.findWindow({1});
+    await compositor.presentApplication(10, fullscreen: true);
+    expect(x11.properties[(10, 'STEAM_GAME')], [730]);
+    expect(x11.baselayer(), 730);
+  });
+
+  test('BASELAYER suit chaque transition', () async {
+    x11.windows.addAll(const [
+      X11Window(id: 10, pid: 1),
+      X11Window(id: _launcherPid, pid: _launcherPid),
+    ]);
+    await compositor.findWindow({1});
+    final appId = x11.properties[(10, 'STEAM_GAME')]!.single;
+
+    await compositor.presentApplication(10, fullscreen: true);
+    expect(x11.baselayer(), appId);
+
+    await compositor.showLauncher();
+    expect(x11.baselayer(), gamescopeLauncherAppId);
+    expect(x11.properties[(_launcherPid, 'STEAM_GAME')], [
+      gamescopeLauncherAppId,
+    ]);
+
+    await compositor.showApplication(10);
+    expect(x11.baselayer(), appId);
+
+    await compositor.showLauncher();
+    await compositor.showApplication(null);
+    expect(x11.baselayer(), appId);
+  });
+
+  test('showApplication(null) sans application connue échoue', () {
+    expect(
+      compositor.showApplication(null),
+      throwsA(isA<CompositorException>()),
+    );
+  });
+
+  test(
+    'showLauncher ignore la fenêtre overlay et échoue sans fenêtre',
+    () async {
+      expect(compositor.showLauncher(), throwsA(isA<CompositorException>()));
+      x11.windows.add(const X11Window(id: 7, pid: _launcherPid));
+      x11.properties[(7, 'STEAM_OVERLAY')] = [0];
+      await expectLater(
+        compositor.showLauncher(),
+        throwsA(isA<CompositorException>()),
+      );
+      expect(x11.properties.containsKey((7, 'STEAM_GAME')), isFalse);
+    },
+  );
+
+  test('une erreur X est traduite en CompositorException', () async {
+    x11.windows.add(const X11Window(id: 10, pid: 1));
+    x11.failure = const X11Exception('boom');
+    expect(compositor.findWindow({1}), throwsA(isA<CompositorException>()));
+    expect(
+      compositor.presentApplication(10, fullscreen: true),
+      throwsA(
+        isA<CompositorException>().having(
+          (e) => e.message,
+          'message',
+          contains('boom'),
+        ),
+      ),
+    );
+    expect(compositor.showLauncher(), throwsA(isA<CompositorException>()));
+    expect(compositor.showApplication(10), throwsA(isA<CompositorException>()));
+  });
+
+  test('wakeDisplay est sans effet et close ferme la session', () async {
+    await compositor.wakeDisplay();
+    expect(x11.writes, isEmpty);
+    await compositor.close();
+    expect(x11.closed, isTrue);
+  });
+
+  test('les événements X11 sont traduits', () async {
+    final events = <CompositorWindowEvent>[];
+    final sub = compositor.onWindow.listen(events.add);
+    Future<void> flush() => Future<void>.delayed(Duration.zero);
+
+    // Création sans PID : rien tant que le PID n'est pas posé.
+    x11.controller.add(const X11Event(X11EventKind.windowCreated, 20));
+    await flush();
+    expect(events, isEmpty);
+
+    x11.properties[(20, '_NET_WM_PID')] = [55];
+    x11.controller.add(
+      const X11Event(X11EventKind.propertyChanged, 20, property: '_NET_WM_PID'),
+    );
+    await flush();
+    expect(events.single.change, CompositorWindowChange.opened);
+    expect(events.single.window.id, 20);
+    expect(events.single.window.pid, 55);
+
+    // Focus : propriété de la racine.
+    x11.properties[(_root, 'GAMESCOPE_FOCUSED_WINDOW')] = [20];
+    x11.controller.add(
+      const X11Event(
+        X11EventKind.propertyChanged,
+        _root,
+        property: 'GAMESCOPE_FOCUSED_WINDOW',
+      ),
+    );
+    await flush();
+    expect(events.last.change, CompositorWindowChange.focused);
+    expect(events.last.window.id, 20);
+    expect(events.last.window.pid, 55);
+
+    x11.controller.add(const X11Event(X11EventKind.windowDestroyed, 20));
+    await flush();
+    expect(events.last.change, CompositorWindowChange.closed);
+    expect(events.last.window.pid, 55);
+
+    // Une fenêtre jamais annoncée ne produit pas de `closed`.
+    final count = events.length;
+    x11.controller.add(const X11Event(X11EventKind.windowDestroyed, 99));
+    await flush();
+    expect(events, hasLength(count));
+    await sub.cancel();
+  });
+
+  test('sélection du compositeur par variables d\'environnement', () {
+    expect(
+      selectCompositorKind({'GAMESCOPE_WAYLAND_DISPLAY': 'gamescope-0'}),
+      CompositorKind.gamescope,
+    );
+    expect(
+      selectCompositorKind({
+        'GAMESCOPE_WAYLAND_DISPLAY': 'gamescope-0',
+        'SWAYSOCK': '/run/sway.sock',
+      }),
+      CompositorKind.gamescope,
+    );
+    expect(
+      selectCompositorKind({'SWAYSOCK': '/run/sway.sock'}),
+      CompositorKind.sway,
+    );
+    expect(
+      selectCompositorKind({'GAMESCOPE_WAYLAND_DISPLAY': ''}),
+      CompositorKind.sway,
+    );
+    expect(selectCompositorKind(const {}), CompositorKind.sway);
+  });
+}

@@ -12,7 +12,11 @@ typedef struct _GuideWindow GuideWindow;
 /**
  * Creates the secondary Flutter view and its layer-shell host.
  *
- * Returns NULL when the compositor is not Wayland/layer-shell or when the
+ * Under a gamescope session (X11 display + GAMESCOPE_WAYLAND_DISPLAY) the host
+ * is a plain fullscreen X11 window carrying the STEAM_OVERLAY property (1 when
+ * shown, 0 when hidden); otherwise it is a gtk-layer-shell surface.
+ *
+ * Returns NULL when neither mode applies (no gamescope, no layer-shell) or when the
  * native dependency is not available at build time. The caller keeps the
  * returned object until application shutdown.
  */

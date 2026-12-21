@@ -57,3 +57,13 @@ flutter build linux --release
 ```
 
 See `deploy/install.sh` for install steps.
+
+## 3 bis. Guide sous gamescope (X11, `STEAM_OVERLAY`)
+
+`linux/runner/guide_window.cc` contient deux chemins : layer-shell (Sway) et,
+si `GDK_IS_X11_DISPLAY` + `GAMESCOPE_WAYLAND_DISPLAY`, une fenêtre X11 plein
+écran portant `STEAM_OVERLAY` (voir `docs/guide-window.md`). Il utilise
+`<gdk/gdkx.h>` (fourni par `gtk+-3.0`, aucune dépendance de build en plus ;
+`gtk-layer-shell` reste optionnel). `my_application.cc` n'a pas changé de
+contrat : après régénération de `linux/`, rien à réappliquer en plus du §3,
+sinon conserver `guide_window.cc/.h` tels quels.

@@ -138,6 +138,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib (`Pointer.fromFunction`) appelé depuis les deux isolates ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
 - [ ] **Batterie système** : mise à jour en direct au branchement/débranchement du chargeur (UPower `DisplayDevice` via D-Bus), sur la Legion Go.
 
 - [ ] Corrélation PID ↔ fenêtre Sway avec RetroArch

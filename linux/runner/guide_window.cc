@@ -6,25 +6,71 @@
 #include <gtk-layer-shell.h>
 #endif
 
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#endif
+
+// How the Guide window is presented:
+//  - LAYER_SHELL: a gtk-layer-shell overlay surface (Sway / wlroots).
+//  - GAMESCOPE:   an ordinary fullscreen X11 window flagged with the
+//                 STEAM_OVERLAY property, which gamescope composites above the
+//                 running game (the way OpenGamepadUI draws its overlay).
+typedef enum {
+  GUIDE_MODE_LAYER_SHELL,
+  GUIDE_MODE_GAMESCOPE,
+} GuideMode;
+
 struct _GuideWindow {
   GtkWindow* window;
   FlView* view;
+  GuideMode mode;
   gboolean visible_requested;
   gboolean first_frame_received;
 };
 
-#ifdef HAVE_GTK_LAYER_SHELL
+// Gamescope session = GTK on X11 (XWayland) + GAMESCOPE_WAYLAND_DISPLAY.
+static gboolean running_under_gamescope() {
+#ifdef GDK_WINDOWING_X11
+  const gchar* gamescope = g_getenv("GAMESCOPE_WAYLAND_DISPLAY");
+  GdkDisplay* display = gdk_display_get_default();
+  return gamescope != nullptr && gamescope[0] != '\0' && display != nullptr &&
+         GDK_IS_X11_DISPLAY(display);
+#else
+  return FALSE;
+#endif
+}
+
+#ifdef GDK_WINDOWING_X11
+// Writes STEAM_OVERLAY (CARDINAL, 32 bits): 1 = overlay displayed, 0 = hidden.
+static void set_steam_overlay(GuideWindow* guide, gulong value) {
+  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(guide->window));
+  if (gdk_window == nullptr) return;
+  gdk_property_change(gdk_window, gdk_atom_intern("STEAM_OVERLAY", FALSE),
+                      gdk_atom_intern("CARDINAL", FALSE), 32,
+                      GDK_PROP_MODE_REPLACE,
+                      reinterpret_cast<const guchar*>(&value), 1);
+}
+#endif
+
+static void guide_present(GuideWindow* guide) {
+  gtk_widget_show(GTK_WIDGET(guide->window));
+#ifdef GDK_WINDOWING_X11
+  if (guide->mode == GUIDE_MODE_GAMESCOPE) set_steam_overlay(guide, 1);
+#endif
+  gtk_widget_grab_focus(GTK_WIDGET(guide->view));
+}
+
 static void guide_first_frame_cb(FlView* view, GuideWindow* guide) {
   guide->first_frame_received = TRUE;
 
   // Do not mirror the runner's usual first-frame behaviour here. A secondary
   // view is created hidden; only an explicit Dart `show` request may reveal it.
   if (guide->visible_requested) {
-    gtk_widget_show(GTK_WIDGET(guide->window));
-    gtk_widget_grab_focus(GTK_WIDGET(guide->view));
+    guide_present(guide);
   }
 }
 
+#ifdef HAVE_GTK_LAYER_SHELL
 static GdkMonitor* monitor_for_window(GtkWindow* main_window) {
   GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(main_window));
   if (gdk_window != nullptr) {
@@ -41,35 +87,53 @@ static GdkMonitor* monitor_for_window(GtkWindow* main_window) {
 #endif
 
 GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window) {
+  GuideMode mode;
+  if (running_under_gamescope()) {
+    mode = GUIDE_MODE_GAMESCOPE;
+  } else {
 #ifndef HAVE_GTK_LAYER_SHELL
-  (void)engine;
-  (void)main_window;
-  return nullptr;
-#else
-  if (!gtk_layer_is_supported()) {
-    g_warning("gtk-layer-shell is not supported by this display backend");
+    (void)engine;
+    (void)main_window;
     return nullptr;
+#else
+    if (!gtk_layer_is_supported()) {
+      g_warning("gtk-layer-shell is not supported by this display backend");
+      return nullptr;
+    }
+    mode = GUIDE_MODE_LAYER_SHELL;
+#endif
   }
 
   GuideWindow* guide = g_new0(GuideWindow, 1);
   guide->window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
+  guide->mode = mode;
   guide->visible_requested = FALSE;
   guide->first_frame_received = FALSE;
 
-  // Layer-shell must be initialized before the window is realized. Anchoring
-  // all four edges makes this a compositor-sized transparent surface without
-  // reserving any layout space for it.
-  gtk_layer_init_for_window(guide->window);
-  gtk_layer_set_namespace(guide->window, "switch-launcher-guide");
-  gtk_layer_set_layer(guide->window, GTK_LAYER_SHELL_LAYER_OVERLAY);
-  gtk_layer_set_anchor(guide->window, GTK_LAYER_SHELL_EDGE_TOP, TRUE);
-  gtk_layer_set_anchor(guide->window, GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
-  gtk_layer_set_anchor(guide->window, GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
-  gtk_layer_set_anchor(guide->window, GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
-  gtk_layer_set_exclusive_zone(guide->window, 0);
-  gtk_layer_set_keyboard_mode(guide->window,
-                              GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE);
-  gtk_layer_set_monitor(guide->window, monitor_for_window(main_window));
+  if (mode == GUIDE_MODE_GAMESCOPE) {
+    // Plain X11 toplevel: gamescope sizes it to the output. No layer-shell.
+    gtk_window_fullscreen(guide->window);
+  }
+#ifdef HAVE_GTK_LAYER_SHELL
+  else {
+    // Layer-shell must be initialized before the window is realized.
+    // Anchoring all four edges makes this a compositor-sized transparent
+    // surface without reserving any layout space for it.
+    gtk_layer_init_for_window(guide->window);
+    gtk_layer_set_namespace(guide->window, "switch-launcher-guide");
+    gtk_layer_set_layer(guide->window, GTK_LAYER_SHELL_LAYER_OVERLAY);
+    gtk_layer_set_anchor(guide->window, GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+    gtk_layer_set_anchor(guide->window, GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
+    gtk_layer_set_anchor(guide->window, GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
+    gtk_layer_set_anchor(guide->window, GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+    gtk_layer_set_exclusive_zone(guide->window, 0);
+    gtk_layer_set_keyboard_mode(guide->window,
+                                GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE);
+    gtk_layer_set_monitor(guide->window, monitor_for_window(main_window));
+  }
+#else
+  (void)main_window;
+#endif
 
   gtk_window_set_decorated(guide->window, FALSE);
   gtk_window_set_resizable(guide->window, FALSE);
@@ -100,8 +164,12 @@ GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window) {
   gtk_widget_realize(GTK_WIDGET(guide->window));
   gtk_widget_realize(GTK_WIDGET(guide->view));
 
-  return guide;
+#ifdef GDK_WINDOWING_X11
+  // Realized but unmapped: declare the overlay hidden from the start.
+  if (mode == GUIDE_MODE_GAMESCOPE) set_steam_overlay(guide, 0);
 #endif
+
+  return guide;
 }
 
 int64_t guide_window_view_id(GuideWindow* window) {
@@ -110,35 +178,26 @@ int64_t guide_window_view_id(GuideWindow* window) {
 
 void guide_window_show(GuideWindow* window) {
   if (window == nullptr) return;
-#ifndef HAVE_GTK_LAYER_SHELL
-  return;
-#else
   window->visible_requested = TRUE;
   if (window->first_frame_received) {
-    gtk_widget_show(GTK_WIDGET(window->window));
-    gtk_widget_grab_focus(GTK_WIDGET(window->view));
+    guide_present(window);
   }
   // Do not call gtk_window_present(): it maps the toplevel immediately and
   // can expose a blank secondary surface before Flutter has attached the
   // shared-engine view. The first-frame callback performs the actual map.
-#endif
 }
 
 void guide_window_hide(GuideWindow* window) {
   if (window == nullptr) return;
-#ifndef HAVE_GTK_LAYER_SHELL
-  return;
-#else
   window->visible_requested = FALSE;
-  gtk_widget_hide(GTK_WIDGET(window->window));
+#ifdef GDK_WINDOWING_X11
+  if (window->mode == GUIDE_MODE_GAMESCOPE) set_steam_overlay(window, 0);
 #endif
+  gtk_widget_hide(GTK_WIDGET(window->window));
 }
 
 void guide_window_free(GuideWindow* window) {
   if (window == nullptr) return;
-#ifdef HAVE_GTK_LAYER_SHELL
   gtk_widget_destroy(GTK_WIDGET(window->window));
-  g_clear_object(&window->window);
-#endif
   g_free(window);
 }

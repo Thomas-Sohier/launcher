@@ -216,5 +216,5 @@ ligne affiche le brouillon entre deux chevrons, éteints aux bornes.
 
 L'UI ne connaît pas Sway : elle lit `appControllerProvider` et
 `compositorWarningProvider` (`providers/compositor_providers.dart`), qui choisit
-l'implémentation de `CompositorPort` (Sway si une socket IPC est joignable,
-sinon `UnsupportedCompositor`).
+l'implémentation de `CompositorPort` (gamescope si `GAMESCOPE_WAYLAND_DISPLAY` est défini, sinon Sway si une socket IPC est joignable,
+sinon `UnsupportedCompositor`). Sous gamescope, `GamescopeCompositor` ne parle qu'au contrat `X11Session` (package `launcher_gamescope`).

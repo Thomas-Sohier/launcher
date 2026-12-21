@@ -11,6 +11,7 @@ packages/
   launcher_linux_ffi/           evdev, poll, signaux POSIX, netlink et lecture ALSA
   launcher_input_linux/         découverte Linux, isolate, LinuxInputService
   launcher_input_windows/       backend XInput Windows, WindowsInputService
+  launcher_gamescope/              contrat X11Session et FFI libX11 (pilotage de gamescope)
 tool/check.dart                 format, analyse et tests du workspace
 ```
 
@@ -21,6 +22,7 @@ flowchart TD
   App[Application Flutter et providers Riverpod] --> Core[launcher_input]
   App --> Linux[launcher_input_linux]
   App --> Windows[launcher_input_windows]
+  App --> Gamescope[launcher_gamescope]
   App --> Native[launcher_linux_ffi : posix_signals, alsa, netlink]
   Linux --> Core
   Windows --> Core
@@ -76,3 +78,5 @@ await input.dispose();
 ```
 
 Les abonnements de périphériques reçoivent le snapshot actuel avant les changements suivants : une UI montée après le démarrage ne perd plus la liste initiale broadcast. Les snapshots exposés par les backends ne sont pas modifiables par les consommateurs. Les modèles partagés suivent la même convention : champs `final`, listes/ensembles/maps encapsulés à la construction, égalité par valeur lorsque le snapshot traverse une frontière Riverpod. Les états runtime explicitement mutables (`AppInstance`) restent l'exception documentée. Un service est à démarrage unique ; créer une nouvelle instance après sa destruction.
+
+- **`launcher_gamescope`** : contrat Dart pur `X11Session` (propriétés CARDINAL de la racine et d'une fenêtre, liste des fenêtres avec `_NET_WM_PID`, flux `X11Event` création/destruction/propriété) et son implémentation `LinuxX11Session` en FFI `libX11.so.6` (chargée à l'ouverture, Linux seulement ; ailleurs `X11Exception`). Deux connexions X : l'isolate courant fait les requêtes, un isolate dédié lit les événements (`XSelectInput` SubstructureNotify|PropertyChange sur la racine, PropertyChange sur chaque fenêtre) via `poll()` sur le descripteur de connexion. Seul package hors `launcher_linux_ffi` à importer `dart:ffi` ; l'application ne le touche que par `X11Session` (`GamescopeCompositor`) et le provider de sélection. Les tests passent par un faux : aucun test n'ouvre de socket ni ne charge libX11.
