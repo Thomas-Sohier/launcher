@@ -90,11 +90,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _quickMenu = QuickMenuInput(ref);
     _repeater = KeyRepeater(onRepeat: navigate, surface: _repeatSurface);
     ref.onDispose(_repeater.cancel);
-    _powerButton = PowerButton(
-      onShortPress: _sleepFromPowerButton,
-      onLongPress: _powerMenuFromPowerButton,
-    );
-    ref.onDispose(_powerButton.dispose);
+    _powerButton = PowerButton(onPress: _sleepFromPowerButton);
 
     final input = _feedback.input;
     final subs = <StreamSubscription<dynamic>>[
@@ -188,7 +184,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   // --- Routage des entrées Gamepad (§5.2) ------------------------------------
 
   void _onNav(NavEvent e) {
-    // The power button counts its own press and release, everywhere.
+    // The power button sleeps the machine from any surface, even in a game.
     if (e.key == NavKey.power) {
       _powerButton.handle(e);
       return;
@@ -198,7 +194,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _repeater.handle(e);
   }
 
-  /// Short press of the power button: sleep, as on a console.
+  /// Press of the power button: sleep, as on a console.
   void _sleepFromPowerButton() {
     Log.app.info('power button: sleep');
     _feedback.run(_sleep());
@@ -213,20 +209,6 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         severity: ToastSeverity.error,
       );
     }
-  }
-
-  /// Long press: the Power menu, when the launcher is on screen (not behind
-  /// a running application, which would hide it).
-  void _powerMenuFromPowerButton() {
-    final lifecycle = _lifecycle;
-    if (_isLifecycleTransitioning(lifecycle) ||
-        _isHomeBlockedByActiveApp(lifecycle, ref.read(overlayProvider))) {
-      Log.app.info('power button: long press ignored (application in front)');
-      return;
-    }
-    Log.app.info('power button: power menu');
-    _feedback.sfx(SoundEffect.menuOpen);
-    _modal.show(const PowerMenuState());
   }
 
   /// Token of the surface a repeated direction would act on; null when the

@@ -189,8 +189,9 @@ après l'essai (vu le 21/12/2026).
 **Bouton power en session de jeu** : `/etc/systemd/logind.conf.d/deck.conf`
 (image Bazzite) contient `HandlePowerKey=ignore`, car Steam gère le bouton.
 Dans la session du launcher, c'est le launcher qui le lit (`Power Button`,
-`/dev/input/event0`, lisible par le groupe `input`) : appui court → veille,
-appui long → menu Alimentation. Le journal montre `systemd-logind: Power key
+`/dev/input/event0`, lisible par le groupe `input`) et met en veille. Bouton
+ACPI (`PNP0C0C`) : appui et relâchement arrivent ensemble, aucun appui long
+possible ; tenu ~4 s, le firmware coupe la machine. Le journal montre `systemd-logind: Power key
 pressed short.` même quand rien ne suit ; côté launcher, chercher
 `power button:` dans `launcher.log`.
 

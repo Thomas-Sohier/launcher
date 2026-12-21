@@ -23,8 +23,7 @@ enum NavKey {
   volumeDown,
 
   /// Bouton d'alimentation de la machine, lu sans grab. Le shell s'en sert
-  /// (appui court : veille, appui long : menu Alimentation) ; jamais une
-  /// touche de navigation.
+  /// pour la mise en veille ; jamais une touche de navigation.
   power,
 }
 

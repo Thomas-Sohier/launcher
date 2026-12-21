@@ -257,12 +257,9 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 
 ## À valider sur la cible (*roadmap*)
 
-- [ ] **Bouton power (Legion Go, session de jeu)** : appui court → veille,
-  appui long → menu Alimentation ; vérifier que l'appui de réveil ne rendort
-  pas la console (délai de garde 5 s sur l'horloge monotone), que
-  `systemctl suspend` passe sans mot de passe depuis la session kiosque, et
-  qu'un appui pendant un jeu met bien en veille. Appui long pendant un jeu :
-  ignoré pour l'instant (le menu serait caché derrière le jeu).
+- [ ] **Bouton power (Legion Go, session de jeu)** : veille depuis l'accueil
+  et réveil sans rendormissement vérifiés le 21/12/2026 ; reste à vérifier
+  qu'un appui pendant un jeu met bien en veille (et que le jeu reprend).
 
 - [ ] **Radios du menu rapide (Wi-Fi, Bluetooth, mode avion)** : sur la Legion
   Go, vérifier que `nmcli radio wifi on|off` et `rfkill block|unblock

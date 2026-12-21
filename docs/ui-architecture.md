@@ -353,9 +353,10 @@ le jeton de surface). Le clavier répète déjà via l'OS
 une règle `EvdevPassiveKeySource` (`^Power Button$`, `KEY_POWER` →
 `NavKey.power`, `input_providers.dart`). `ShellController._onNav` la passe à
 `app/shell/input/power_button.dart` (`PowerButton`) avant toute surface :
-relâchée avant 800 ms, veille (`PowerPort.execute(PowerAction.sleep)`, échec en
-toast) ; tenue 800 ms, menu Alimentation, sauf derrière une application au
-premier plan. Après une demande de veille, la touche est ignorée 5 s mesurées
+l'appui demande la veille (`PowerPort.execute(PowerAction.sleep)`, échec en
+toast), depuis n'importe quelle surface. Pas d'appui long : le bouton de la
+Legion Go est un bouton ACPI (`PNP0C0C`) qui envoie appui et relâchement
+ensemble, à l'enfoncement. Après une demande de veille, la touche est ignorée 5 s mesurées
 sur l'horloge monotone (`Stopwatch`), qui n'avance pas pendant la veille :
 l'appui qui réveille la machine ne la rendort pas. Backend evdev (Sway) : pas
 de règle, le compositeur garde la main.
