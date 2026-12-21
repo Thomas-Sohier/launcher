@@ -672,6 +672,7 @@ void main() {
     SystemInfo system = const SystemInfo(),
     String? address,
     Size screenSize = const Size(1920, 1080),
+    List<MenuEntry> applications = const [],
   }) {
     return scoped(
       uiScale: uiScale,
@@ -690,6 +691,7 @@ void main() {
           system: system,
           address: address,
           screenSize: screenSize,
+          applications: applications,
         ),
         settings: config.settings.copyWith(
           gameFolders: const ['/home/thomas/Games', '/media/thomas/USB/Jeux'],
@@ -1207,6 +1209,30 @@ void main() {
           ],
           selected: 2,
         ),
+      ),
+    ),
+  );
+  testWidgets(
+    'Application editor 1920x1080',
+    (t) => capture(
+      t,
+      'settings_application_editor_1920x1080',
+      1920,
+      1080,
+      settings(
+        categoryIndex: 4,
+        onContent: true,
+        applications: const [
+          MenuEntry(
+            id: 'manual-nightjar',
+            title: 'Nightjar',
+            exec: 'flatpak',
+            args: ['run', 'io.github.ramazankara.nightjar'],
+            icon: '/home/thomas/.local/share/flatpak/exports/share/icons/'
+                'hicolor/256x256/apps/io.github.ramazankara.nightjar.png',
+          ),
+        ],
+        gameFolders: const ApplicationEditor('manual-nightjar', 2),
       ),
     ),
   );

@@ -412,6 +412,8 @@ void main() {
       );
 
       expect(await library.roots(), [home.path, '${media.path}/USB', '/']);
+      // The application picker keeps only the key places.
+      expect(await library.applicationRoots(), [home.path, '/']);
     });
 
     test('mount points follow the user', () {

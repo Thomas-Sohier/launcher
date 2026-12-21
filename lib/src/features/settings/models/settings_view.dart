@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 
 class SettingsView {
@@ -24,8 +25,8 @@ class SettingsView {
   /// untranslated.
   final String windowsGames;
 
-  /// Titles of the applications added by hand, in config order.
-  final List<String> applications;
+  /// The applications added by hand, in config order.
+  final List<MenuEntry> applications;
 
   /// What the About page reports about the machine; empty fields are null.
   final SystemInfo system;

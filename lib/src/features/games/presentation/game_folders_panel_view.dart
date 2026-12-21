@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -19,9 +20,13 @@ class GameFoldersPanelView extends StatelessWidget {
     required this.panel,
     required this.items,
     required this.unit,
+    this.editing,
   });
 
   final GameFoldersPanel panel;
+
+  /// The application [ApplicationEditor] shows.
+  final MenuEntry? editing;
 
   /// What the list shows under its "Add…" row, in order: the configured game
   /// folders, or the titles of the applications added.
@@ -34,7 +39,7 @@ class GameFoldersPanelView extends StatelessWidget {
     final theme = scope.theme;
     final strings = scope.strings;
     final tokens = theme.settings;
-    final rows = _rows(panel, items, strings);
+    final rows = _rows(panel, items, strings, editing);
     final count = rows.length;
     final visible = tokens.folderVisibleRows;
     final selected = panel.selected.clamp(0, count == 0 ? 0 : count - 1);
@@ -44,11 +49,12 @@ class GameFoldersPanelView extends StatelessWidget {
     );
     final browser = switch (panel) {
       final GameFolderBrowser browser => browser,
-      GameFoldersList() => null,
+      GameFoldersList() || ApplicationEditor() => null,
     };
     final picker = switch (panel) {
       GameFoldersList(:final picker) ||
       GameFolderBrowser(:final picker) => picker,
+      ApplicationEditor() => FolderPicker.application,
     };
 
     final (title, subtitle) = switch (panel) {
@@ -74,10 +80,20 @@ class GameFoldersPanelView extends StatelessWidget {
         strings.text(_browserTitle(picker)),
         strings.text('Locations'),
       ),
+      ApplicationEditor(:final id) => (
+        editing?.title ?? id,
+        strings.text('Changes are saved at once.'),
+      ),
     };
 
     final aLabel = switch (panel) {
-      GameFoldersList() when selected > 0 => 'Remove',
+      GameFoldersList() when selected > 0 => 'Edit',
+      ApplicationEditor(field: ApplicationField.remove) => 'Remove',
+      ApplicationEditor(
+        field: ApplicationField.profile || ApplicationField.fullscreen,
+      ) =>
+        'Change',
+      ApplicationEditor() => 'Choose',
       GameFolderBrowser(selectedFile: _?) => 'Choose',
       GameFolderBrowser(selectedFolder: _?) => 'Open',
       _ => 'Select',
@@ -150,8 +166,10 @@ class GameFoldersPanelView extends StatelessWidget {
                       browser.loading
                           ? 'Loading…'
                           : switch (picker) {
-                              FolderPicker.avatar => 'No pictures',
-                              FolderPicker.application => 'No applications',
+                              FolderPicker.avatar ||
+                              FolderPicker.applicationImage => 'No pictures',
+                              FolderPicker.application ||
+                              FolderPicker.applicationFile => 'No applications',
                               FolderPicker.gameFolder => 'No subfolders',
                             },
                     ),
@@ -171,6 +189,16 @@ class GameFoldersPanelView extends StatelessWidget {
                     label: strings.text(aLabel),
                     unit: unit,
                   ),
+                  if (panel case ApplicationEditor(
+                    field: ApplicationField.image,
+                  ) when editing?.icon != null) ...[
+                    SizedBox(width: tokens.footerHintGap * unit),
+                    ControllerHint(
+                      button: 'Y',
+                      label: strings.text('No image'),
+                      unit: unit,
+                    ),
+                  ],
                   if (panel case GameFolderBrowser(:final showHidden)) ...[
                     SizedBox(width: tokens.footerHintGap * unit),
                     ControllerHint(
@@ -201,17 +229,73 @@ class GameFoldersPanelView extends StatelessWidget {
   }
 
   static String _browserTitle(FolderPicker picker) => switch (picker) {
-    FolderPicker.avatar => 'Choose a picture',
-    FolderPicker.application => 'Choose an application',
+    FolderPicker.avatar || FolderPicker.applicationImage => 'Choose a picture',
+    FolderPicker.application ||
+    FolderPicker.applicationFile => 'Choose an application',
     FolderPicker.gameFolder => 'Choose a folder',
   };
+
+  static const _profiles = {
+    AppProfile.pausable: 'Pauses it',
+    AppProfile.realtime: 'Keeps running',
+    AppProfile.background: 'In the background',
+  };
+
+  /// Editor rows: what each one holds now.
+  static List<({IconData icon, String label})> _editorRows(
+    MenuEntry? entry,
+    AppStrings strings,
+  ) {
+    String row(String name, String value) => '${strings.text(name)} : $value';
+    return [
+      for (final field in ApplicationField.values)
+        switch (field) {
+          ApplicationField.file => (
+            icon: Icons.insert_drive_file_outlined,
+            label: row(
+              'Command',
+              entry == null ? '' : [entry.exec, ...entry.args].join(' '),
+            ),
+          ),
+          ApplicationField.image => (
+            icon: Icons.image_outlined,
+            label: row(
+              'Image',
+              entry?.icon == null
+                  ? strings.text('No image')
+                  : p.basename(entry!.icon!),
+            ),
+          ),
+          ApplicationField.profile => (
+            icon: Icons.pause_circle_outline,
+            label: row(
+              'Guide button',
+              strings.text(_profiles[entry?.profile ?? AppProfile.pausable]!),
+            ),
+          ),
+          ApplicationField.fullscreen => (
+            icon: Icons.fullscreen,
+            label: row(
+              'Full screen',
+              strings.text((entry?.fullscreen ?? true) ? 'On' : 'Off'),
+            ),
+          ),
+          ApplicationField.remove => (
+            icon: Icons.delete_outline,
+            label: strings.text('Remove this application'),
+          ),
+        },
+    ];
+  }
 
   /// One entry per selectable row, in the order the cursor walks them.
   List<({IconData icon, String label})> _rows(
     GameFoldersPanel panel,
     List<String> items,
     AppStrings strings,
+    MenuEntry? editing,
   ) => switch (panel) {
+    ApplicationEditor() => _editorRows(editing, strings),
     GameFoldersList(picker: FolderPicker.application) => [
       (icon: Icons.add, label: strings.text('Add an application…')),
       for (final title in items) (icon: Icons.apps, label: title),
@@ -234,9 +318,7 @@ class GameFoldersPanelView extends StatelessWidget {
         // holding them.
         for (final file in files)
           (
-            icon: picker == FolderPicker.avatar
-                ? Icons.image_outlined
-                : Icons.apps,
+            icon: picker.picksImage ? Icons.image_outlined : Icons.apps,
             label: p.basename(file),
           ),
         if (!picksFile)

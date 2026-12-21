@@ -148,15 +148,23 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `GameLibraryPort`, avec un repli qui explique pourquoi rien n'est trouvé
   ailleurs.
 - **Applications ajoutées à la main** : *Paramètres › Applications › Applications
-  ajoutées* liste les entrées de `config.toml` (**A** sur l'une d'elles la
-  retire, le fichier n'est pas touché) et *Ajouter une application…* ouvre le
-  même navigateur en mode fichier : sont listés les exécutables (+x, ELF ou
-  script), `.sh`, `.AppImage`, `.desktop` et, si `exe_runner` est réglé, les
-  `.exe`. La tuile apparaît sans redémarrage (filtre *Mes ajouts*). Le titre est
-  le `Name=` d'un `.desktop`, sinon le nom du fichier sans extension ; pas de
-  saisie de texte (clavier virtuel au `TODO.md`). Le navigateur commence par
-  les dossiers de `.desktop` qui existent (`~/.local/share/applications`,
-  exports Flatpak système et utilisateur, `XDG_DATA_DIRS`).
+  ajoutées* liste les entrées de `config.toml` et *Ajouter une application…*
+  ouvre le même navigateur en mode fichier : sont listés les exécutables (+x,
+  ELF ou script), `.sh`, `.AppImage`, `.desktop` et, si `exe_runner` est réglé,
+  les `.exe`. Le navigateur ne propose que deux points de départ : le dossier
+  personnel et `/` (**Y** affiche les dossiers cachés, par exemple
+  `~/.local/share/flatpak/exports/share/applications`). La tuile apparaît sans
+  redémarrage (filtre *Mes ajouts*). Le titre est le `Name=` d'un `.desktop`,
+  sinon le nom du fichier sans extension ; l'image est celle de son `Icon=`
+  (chemin absolu, thème hicolor PNG/JPEG/WebP le plus grand, ou `pixmaps`,
+  exports Flatpak compris), retrouvée à l'ajout et écrite dans `icon`.
+  **A** sur une application ouvre son **éditeur** (enregistré aussitôt) :
+  *Commande* (choisir un autre fichier ; l'id, l'image et les options sont
+  gardés), *Image* (navigateur d'images, **Y** la retire), *Bouton Guide*
+  (`profile` : met en pause, laisse tourner, arrière-plan ; ←/→ ou **A**),
+  *Plein écran* et *Retirer cette application* (le fichier n'est pas touché).
+  Pas de saisie de texte : le titre et les arguments se modifient dans
+  `config.toml` (clavier virtuel au `TODO.md`).
 - **Applications installées** (Linux) : trois sources lues **hors ligne**
   (seules les jaquettes Switch sont téléchargées, une fois),
   chacune activable dans *Paramètres › Jeux › Applications installées* et
@@ -629,7 +637,8 @@ lanceur configuré ou `Désactivés`) sont informatifs.
 **A** sur *Ajouter une application…* ouvre le navigateur en mode fichier (les
 fichiers lançables du dossier d'abord, puis ses sous-dossiers, sans ligne
 *Utiliser ce dossier*) ; **A** sur un fichier l'ajoute et revient à la liste,
-**A** sur une application la retire ; **B** remonte, puis ferme le panneau.
+**A** sur une application ouvre son éditeur (↑/↓ lignes, **A** agit, ←/→
+change l'option, **Y** retire l'image) ; **B** remonte, puis ferme le panneau.
 Dans tout navigateur de fichiers, **Y** affiche ou masque les dossiers cachés.
 
 Le binding Guide est **configurable et appris** depuis l'app (mode

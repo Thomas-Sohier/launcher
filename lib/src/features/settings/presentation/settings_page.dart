@@ -411,9 +411,15 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
           GameFoldersPanelView(
             panel: panel,
             items: switch (panel) {
-              GameFoldersList(picker: FolderPicker.application) =>
-                widget.view.applications,
+              GameFoldersList(picker: FolderPicker.application) => [
+                for (final entry in widget.view.applications) entry.title,
+              ],
               _ => widget.settings.gameFolders,
+            },
+            editing: switch (panel) {
+              ApplicationEditor(:final id) =>
+                widget.view.applications.where((e) => e.id == id).firstOrNull,
+              _ => null,
             },
             unit: widget.unit,
           ),

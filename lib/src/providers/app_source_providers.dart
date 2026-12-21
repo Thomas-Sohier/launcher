@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entries.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/emulator_library.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/flatpak_apps.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
@@ -33,6 +34,15 @@ List<AppSourcePort> platformAppSources() {
   }
   return unsupportedAppSources();
 }
+
+/// Where the icon of a `.desktop` picked by hand is looked up.
+final iconResolverProvider = Provider<IconResolver>(
+  (_) => IconResolver(
+    Platform.isLinux
+        ? SourceEnvironment.fromMap(Platform.environment).iconDataDirs
+        : const [],
+  ),
+);
 
 /// Every source kind, each one empty.
 List<AppSourcePort> unsupportedAppSources() => const [

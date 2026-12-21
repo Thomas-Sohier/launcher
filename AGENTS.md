@@ -74,6 +74,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes (pastille de batterie par manette quand le pilote la rapporte) |
 | `settings_profile_1920x1080.png` | Paramètres › Profil : nom, image de profil (cycle des couleurs prédéfinies), entrée « Choisir une image… » |
 | `settings_profile_picture_1920x1080.png` | Paramètres › Profil › Choisir une image… : navigateur en mode image (images avant sous-dossiers, pas de « Utiliser ce dossier ») |
+| `settings_application_editor_1920x1080.png` | Paramètres › Applications › une application ajoutée : éditeur (commande, image, bouton Guide sélectionné, plein écran, retrait) |
 | `settings_appearance_1920x1080.png` | Paramètres › Apparence, ligne « Ordre des tuiles » sélectionnée |
 | `settings_appearance_accent_1920x1080.png` | Paramètres › Apparence, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›` |
 | `settings_appearance_volume_1920x1080.png` | Paramètres › Apparence, « Volume » sélectionné : barre de niveau, pourcentage, chevrons |

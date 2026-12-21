@@ -108,6 +108,32 @@ class MenuEntry implements CatalogApplication {
   @override
   Uri? get artwork => icon == null || icon!.isEmpty ? null : Uri.parse(icon!);
 
+  /// [icon] set to null with [clearIcon].
+  MenuEntry copyWith({
+    String? title,
+    String? exec,
+    String? icon,
+    bool clearIcon = false,
+    List<String>? args,
+    String? cwd,
+    bool? fullscreen,
+    EntryType? type,
+    AppProfile? profile,
+  }) => MenuEntry(
+    id: id,
+    title: title ?? this.title,
+    exec: exec ?? this.exec,
+    icon: clearIcon ? null : icon ?? this.icon,
+    args: args ?? _args,
+    cwd: cwd ?? this.cwd,
+    fullscreen: fullscreen ?? this.fullscreen,
+    type: type ?? this.type,
+    profile: profile ?? this.profile,
+    guideAction: guideAction,
+    badge: badge,
+    subtitle: subtitle,
+  );
+
   @override
   CatalogSource get source =>
       const CatalogSource(kind: CatalogSourceKind.local);

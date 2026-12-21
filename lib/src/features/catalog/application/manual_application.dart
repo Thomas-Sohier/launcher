@@ -25,11 +25,18 @@ String manualEntryId(String path) {
   return 'manual-${name.isEmpty ? '' : '$name-'}${hash.toRadixString(16).padLeft(8, '0')}';
 }
 
-/// The entry that starts the file at [path]: a `.desktop` runs its `Exec`
-/// and takes its `Name`; anything else is started the way [library] starts a
-/// game (`[exe_runner, path]` for a `.exe`) and is named after the file.
-Future<MenuEntry> manualEntry(String path, GameLibraryPort library) async {
-  final id = manualEntryId(path);
+/// The entry that starts the file at [path]: a `.desktop` runs its `Exec`,
+/// takes its `Name` and the image of its `Icon` found by [icons]; anything
+/// else is started the way [library] starts a game (`[exe_runner, path]` for
+/// a `.exe`) and is named after the file. [id] keeps the id of an entry whose
+/// file is replaced, so favourites and history follow it.
+Future<MenuEntry> manualEntry(
+  String path,
+  GameLibraryPort library, {
+  IconResolver? icons,
+  String? id,
+}) async {
+  id ??= manualEntryId(path);
   if (p.extension(path).toLowerCase() == '.desktop') {
     final desktop = DesktopEntry.parse(await File(path).readAsString());
     if (desktop == null) {
@@ -38,6 +45,7 @@ Future<MenuEntry> manualEntry(String path, GameLibraryPort library) async {
     return MenuEntry(
       id: id,
       title: desktop.name,
+      icon: await icons?.find(desktop.icon),
       exec: desktop.argv.first,
       args: desktop.argv.skip(1).toList(growable: false),
       cwd: desktop.path,

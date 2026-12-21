@@ -318,6 +318,38 @@ void main() {
   });
 
   group('folder panel', () {
+    test(
+      'an added application opens its editor; pickers come back to it',
+      () async {
+        final container = await _container(const Settings());
+        final panel = container.read(gameFoldersPanelProvider.notifier);
+
+        panel.edit('manual-x');
+        expect(panel.move(1), isTrue);
+        expect(
+          container.read(gameFoldersPanelProvider),
+          const ApplicationEditor('manual-x', 1),
+        );
+
+        panel.browseFor(FolderPicker.applicationImage);
+        await Future<void>.delayed(Duration.zero);
+        final browser =
+            container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
+        expect(browser.picker, FolderPicker.applicationImage);
+
+        panel.back();
+        expect(
+          container.read(gameFoldersPanelProvider),
+          ApplicationEditor('manual-x', ApplicationField.image.index),
+        );
+        panel.back();
+        expect(
+          container.read(gameFoldersPanelProvider),
+          const GameFoldersList(0, FolderPicker.application),
+        );
+      },
+    );
+
     test('browses from the roots and comes back up the way it went', () async {
       final container = await _container(const Settings());
       final panel = container.read(gameFoldersPanelProvider.notifier);

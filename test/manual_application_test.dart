@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
@@ -76,6 +77,28 @@ void main() {
       },
     );
 
+    test('a .desktop brings the image of its Icon', () async {
+      final icons = Directory('${dir.path}/share/icons/hicolor/128x128/apps')
+        ..createSync(recursive: true);
+      final png = File('${icons.path}/org.example.App.png')
+        ..writeAsBytesSync([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+      final file = File('${dir.path}/x.desktop')
+        ..writeAsStringSync(
+          '[Desktop Entry]\nType=Application\nName=App\nExec=app\n'
+          'Icon=org.example.App\n',
+        );
+
+      final entry = await manualEntry(
+        file.path,
+        LinuxGameLibrary(),
+        icons: IconResolver(['${dir.path}/share']),
+      );
+
+      expect(entry.icon, png.path);
+      // No resolver, or an icon nowhere: no image.
+      expect((await manualEntry(file.path, LinuxGameLibrary())).icon, isNull);
+    });
+
     test('a .desktop that cannot be listed is refused', () {
       final file = File(
         '${dir.path}/x.desktop',
@@ -113,5 +136,45 @@ void main() {
 
     expect((await loader.load()).allEntries, isEmpty);
     expect(container.read(configProvider).value!.allEntries, isEmpty);
+  });
+
+  test('editing keeps the id: new file, options and image', () async {
+    final loader = ConfigLoader(explicitPath: '${dir.path}/config.toml');
+    final container = ProviderContainer(
+      overrides: [
+        configLoaderProvider.overrideWithValue(loader),
+        gameLibraryPortProvider.overrideWithValue(LinuxGameLibrary()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(configProvider.future);
+    final actions = container.read(settingsActionsProvider);
+    final id = manualEntryId('/apps/start.sh');
+    await actions.addApplication('/apps/start.sh');
+
+    await actions.updateApplication(
+      id,
+      (e) => e.copyWith(
+        profile: AppProfile.realtime,
+        fullscreen: false,
+        icon: '/img/a.png',
+      ),
+      'ok',
+    );
+    await actions.replaceApplicationFile(id, '/apps/other.sh');
+
+    final entry = (await loader.load()).allEntries.single;
+    expect(entry.id, id);
+    expect([entry.title, entry.exec], ['other', '/apps/other.sh']);
+    expect(entry.profile, AppProfile.realtime);
+    expect(entry.fullscreen, isFalse);
+    expect(entry.icon, '/img/a.png');
+
+    await actions.updateApplication(
+      id,
+      (e) => e.copyWith(clearIcon: true),
+      'ok',
+    );
+    expect((await loader.load()).allEntries.single.icon, isNull);
   });
 }

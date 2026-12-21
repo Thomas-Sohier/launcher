@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
@@ -339,7 +340,11 @@ class SettingsActions {
   Future<void> addApplication(String path) async {
     final MenuEntry entry;
     try {
-      entry = await manualEntry(path, ref.read(gameLibraryPortProvider));
+      entry = await manualEntry(
+        path,
+        ref.read(gameLibraryPortProvider),
+        icons: ref.read(iconResolverProvider),
+      );
     } catch (error) {
       _fail(_strings.labelled('Could not add the application', error));
       return;
@@ -362,6 +367,61 @@ class SettingsActions {
       _strings.labelled('Application added', entry.title),
     );
   }
+
+  /// Settings › Applications › an application › *File*: starts [path]
+  /// instead. Id, image and options are kept; title, command and working
+  /// folder follow the new file.
+  Future<void> replaceApplicationFile(String id, String path) async {
+    final MenuEntry fresh;
+    try {
+      fresh = await manualEntry(
+        path,
+        ref.read(gameLibraryPortProvider),
+        icons: ref.read(iconResolverProvider),
+        id: id,
+      );
+    } catch (error) {
+      _fail(_strings.labelled('Could not add the application', error));
+      return;
+    }
+    await updateApplication(
+      id,
+      (old) => MenuEntry(
+        id: id,
+        title: fresh.title,
+        exec: fresh.exec,
+        args: fresh.args,
+        cwd: fresh.cwd,
+        type: fresh.type,
+        icon: old.icon ?? fresh.icon,
+        fullscreen: old.fullscreen,
+        profile: old.profile,
+        guideAction: old.guideAction,
+        badge: old.badge,
+        subtitle: old.subtitle,
+      ),
+      _strings.labelled('Application', fresh.title),
+    );
+  }
+
+  /// Rewrites the application [id] with [change]; [confirmation] is toasted.
+  Future<void> updateApplication(
+    String id,
+    MenuEntry Function(MenuEntry entry) change,
+    String confirmation,
+  ) => _saveSections(
+    (sections) => [
+      for (final section in sections)
+        MenuSection(
+          name: section.name,
+          entries: [
+            for (final entry in section.entries)
+              entry.id == id ? change(entry) : entry,
+          ],
+        ),
+    ],
+    confirmation,
+  );
 
   /// Forgets the application [id]; the file itself is left alone.
   Future<void> removeApplication(String id) async {

@@ -30,8 +30,8 @@ abstract interface class GameLibraryPort {
   /// Where the folder browser starts: the home folder, mounted drives…
   Future<List<String>> roots();
 
-  /// Extra starting points of the application picker: the folders that
-  /// hold `.desktop` files, hidden ones included (`~/.local/share/…`).
+  /// Starting points of the application picker: only the key places (the
+  /// home folder and the file-system root on Linux).
   Future<List<String>> applicationRoots();
 
   /// Subfolders of [folder], sorted by name; dot-folders only with [hidden].
@@ -96,9 +96,9 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
   /// checked when it is displayed.
   static const imageExtensions = {'.png', '.jpg', '.jpeg', '.webp'};
 
-  /// None by default: only platforms with `.desktop` files have some.
+  /// The browser's own roots by default.
   @override
-  Future<List<String>> applicationRoots() async => const [];
+  Future<List<String>> applicationRoots() => roots();
 
   @override
   Future<List<String>> subfolders(String folder, {bool hidden = false}) async {

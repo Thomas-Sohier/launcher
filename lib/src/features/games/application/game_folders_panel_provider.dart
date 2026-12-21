@@ -28,7 +28,7 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
 
   /// The rows of the list under the "Add…" row, as persisted: the game
   /// folders, or the ids of the applications added.
-  List<String> get items => _picker == FolderPicker.application
+  List<String> get items => _picker.isApplication
       ? [
           for (final entry
               in ref.read(configProvider).value?.allEntries ??
@@ -45,6 +45,10 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
   FolderPicker _picker = FolderPicker.gameFolder;
   bool _showHidden = false;
 
+  /// The application whose editor opened the browser.
+  String? _editing;
+  String? get editing => _editing;
+
   @override
   GameFoldersPanel? build() => null;
 
@@ -54,6 +58,21 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
     _request++;
     _picker = picker;
     state = GameFoldersList(selected.clamp(0, items.length), picker);
+  }
+
+  /// The editor of the added application [id], cursor on [selected].
+  void edit(String id, [int selected = 0]) {
+    _request++;
+    _editing = id;
+    _picker = FolderPicker.application;
+    state = ApplicationEditor(id, selected);
+  }
+
+  /// From the editor: the browser that picks the new file or image.
+  void browseFor(FolderPicker picker) {
+    _picker = picker;
+    state = null;
+    unawaited(browse(null));
   }
 
   /// Opens the browser in picture mode, for Settings › Profile.
@@ -76,6 +95,7 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
     state = switch (panel) {
       GameFoldersList(:final picker) => GameFoldersList(next, picker),
       GameFolderBrowser() => panel.copyWith(selected: next),
+      ApplicationEditor(:final id) => ApplicationEditor(id, next),
     };
     return true;
   }
@@ -98,11 +118,10 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
     try {
       final roots = current is GameFolderBrowser
           ? current.roots
-          : [
-              if (_picker == FolderPicker.application)
-                ...await _library.applicationRoots(),
-              ...await _library.roots(),
-            ];
+          : _picker == FolderPicker.application ||
+                _picker == FolderPicker.applicationFile
+          ? await _library.applicationRoots()
+          : await _library.roots();
       final folders = folder == null
           ? roots
           : await _library.subfolders(folder, hidden: _showHidden);
@@ -112,8 +131,10 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
           ? const <String>[]
           : switch (_picker) {
               FolderPicker.gameFolder => const <String>[],
-              FolderPicker.avatar => await _library.images(folder),
-              FolderPicker.application => await _library.applications(folder),
+              FolderPicker.avatar ||
+              FolderPicker.applicationImage => await _library.images(folder),
+              FolderPicker.application || FolderPicker.applicationFile =>
+                await _library.applications(folder),
             };
       if (request != _request) return;
       final index = focus == null ? -1 : folders.indexOf(focus);
@@ -147,12 +168,20 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
         final parent = roots.contains(path) ? null : p.dirname(path);
         unawaited(browse(parent, focus: path));
       case GameFolderBrowser():
-        // A picture picker opened from a row has no list underneath.
-        if (_picker == FolderPicker.avatar) {
-          hide();
-        } else {
-          show(0, _picker);
+        // A picture picker opened from a row has no list underneath; the
+        // pickers of the editor go back to it.
+        switch (_picker) {
+          case FolderPicker.avatar:
+            hide();
+          case FolderPicker.applicationFile:
+            edit(_editing!, ApplicationField.file.index);
+          case FolderPicker.applicationImage:
+            edit(_editing!, ApplicationField.image.index);
+          case FolderPicker.gameFolder || FolderPicker.application:
+            show(0, _picker);
         }
+      case ApplicationEditor(:final id):
+        show(items.indexOf(id) + 1, FolderPicker.application);
       case GameFoldersList():
         hide();
       case null:

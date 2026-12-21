@@ -1,16 +1,31 @@
 import 'package:flutter/foundation.dart';
 
 /// What A picks in the browser: a folder to scan for games, a picture for the
-/// profile (Settings › Profile) or an application to add (Settings ›
-/// Applications).
+/// profile (Settings › Profile), an application to add (Settings ›
+/// Applications), or the new file or image of an added application (its
+/// editor).
 enum FolderPicker {
   gameFolder,
   avatar,
-  application;
+  application,
+  applicationFile,
+  applicationImage;
 
   /// Picks a file listed in the folder rather than the folder itself.
   bool get picksFile => this != gameFolder;
+
+  /// Lists pictures rather than launchable files.
+  bool get picksImage => this == avatar || this == applicationImage;
+
+  /// Belongs to Settings › Applications.
+  bool get isApplication =>
+      this == application ||
+      this == applicationFile ||
+      this == applicationImage;
 }
+
+/// The rows of [ApplicationEditor], in order.
+enum ApplicationField { file, image, profile, fullscreen, remove }
 
 /// The panel of Settings while it is up: either the list of the configured
 /// folders (or added applications) or the browser opened from it.
@@ -51,6 +66,30 @@ class GameFoldersList extends GameFoldersPanel {
 
   @override
   int get hashCode => Object.hash(selected, picker);
+}
+
+/// Settings › Applications › an added application: what A changes on it.
+@immutable
+class ApplicationEditor extends GameFoldersPanel {
+  const ApplicationEditor(this.id, [this.selected = 0]);
+
+  final String id;
+  @override
+  final int selected;
+
+  ApplicationField get field => ApplicationField.values[selected];
+
+  @override
+  int rowCount(List<String> _) => ApplicationField.values.length;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ApplicationEditor &&
+      id == other.id &&
+      selected == other.selected;
+
+  @override
+  int get hashCode => Object.hash(id, selected);
 }
 
 /// Browses the file system, from the platform's [roots] down.

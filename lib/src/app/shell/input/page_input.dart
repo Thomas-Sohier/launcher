@@ -2,7 +2,9 @@
 // and Controllers. B (or the page's own exit) leaves through [ShellRoutes].
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
@@ -128,6 +130,7 @@ class GameFoldersInput extends ShellInput {
 
   void handle(NavKey key, GameFoldersPanel panel) {
     final notifier = ref.read(gameFoldersPanelProvider.notifier);
+    if (panel is ApplicationEditor) return _edit(key, panel);
     switch (key) {
       case NavKey.up:
         cursor(notifier.move(-1));
@@ -153,15 +156,12 @@ class GameFoldersInput extends ShellInput {
       case GameFoldersList(:final picker):
         sfx(SoundEffect.select);
         switch (panel.selectedFolder(items)) {
+          case final item? when picker == FolderPicker.application:
+            notifier.edit(item);
           case final item?:
             // The cursor stays on the row that slides up into the gap.
             notifier.show(panel.selected.clamp(0, items.length - 1), picker);
-            final actions = ref.read(settingsActionsProvider);
-            run(
-              picker == FolderPicker.application
-                  ? actions.removeApplication(item)
-                  : actions.removeGameFolder(item),
-            );
+            run(ref.read(settingsActionsProvider).removeGameFolder(item));
           case null:
             run(notifier.browse(null));
         }
@@ -178,6 +178,79 @@ class GameFoldersInput extends ShellInput {
         run(_pick(path, picker));
       case GameFolderBrowser():
         sfx(SoundEffect.boundary);
+      case ApplicationEditor():
+        break; // handled by _edit
+    }
+  }
+
+  /// The editor of an added application: ↑/↓ rows, A acts, ←/→ cycles the
+  /// options, Y drops the image, B back to the list.
+  void _edit(NavKey key, ApplicationEditor editor) {
+    final notifier = ref.read(gameFoldersPanelProvider.notifier);
+    final actions = ref.read(settingsActionsProvider);
+    final id = editor.id;
+    final entry = ref.read(configProvider).value?.entryById(id);
+    if (entry == null) {
+      notifier.show(0, FolderPicker.application);
+      return;
+    }
+    Future<void> update(MenuEntry Function(MenuEntry) change) =>
+        actions.updateApplication(
+          id,
+          change,
+          strings.labelled('Application updated', entry.title),
+        );
+    void cycle(int step) {
+      sfx(SoundEffect.move);
+      switch (editor.field) {
+        case ApplicationField.profile:
+          const all = AppProfile.values;
+          final next = all[(all.indexOf(entry.profile) + step) % all.length];
+          run(update((e) => e.copyWith(profile: next)));
+        case ApplicationField.fullscreen:
+          run(update((e) => e.copyWith(fullscreen: !e.fullscreen)));
+        default:
+          sfx(SoundEffect.boundary);
+      }
+    }
+
+    switch (key) {
+      case NavKey.up:
+        cursor(notifier.move(-1));
+      case NavKey.down:
+        cursor(notifier.move(1));
+      case NavKey.left:
+        cycle(-1 + AppProfile.values.length);
+      case NavKey.right:
+        cycle(1);
+      case NavKey.b:
+        sfx(SoundEffect.back);
+        notifier.back();
+      case NavKey.y when editor.field == ApplicationField.image:
+        if (entry.icon == null) return sfx(SoundEffect.boundary);
+        sfx(SoundEffect.select);
+        run(update((e) => e.copyWith(clearIcon: true)));
+      case NavKey.a:
+        switch (editor.field) {
+          case ApplicationField.file:
+            sfx(SoundEffect.select);
+            notifier.browseFor(FolderPicker.applicationFile);
+          case ApplicationField.image:
+            sfx(SoundEffect.select);
+            notifier.browseFor(FolderPicker.applicationImage);
+          case ApplicationField.profile || ApplicationField.fullscreen:
+            cycle(1);
+          case ApplicationField.remove:
+            sfx(SoundEffect.select);
+            final index = notifier.items.indexOf(id);
+            run(actions.removeApplication(id));
+            notifier.show(
+              index.clamp(0, notifier.items.length),
+              FolderPicker.application,
+            );
+        }
+      default:
+        break;
     }
   }
 
@@ -194,6 +267,18 @@ class GameFoldersInput extends ShellInput {
       case FolderPicker.application:
         await actions.addApplication(path);
         notifier.show(notifier.items.indexOf(manualEntryId(path)) + 1, picker);
+      case FolderPicker.applicationFile:
+        final id = notifier.editing!;
+        await actions.replaceApplicationFile(id, path);
+        notifier.edit(id, ApplicationField.file.index);
+      case FolderPicker.applicationImage:
+        final id = notifier.editing!;
+        await actions.updateApplication(
+          id,
+          (e) => e.copyWith(icon: path),
+          strings.labelled('Image', p.basename(path)),
+        );
+        notifier.edit(id, ApplicationField.image.index);
       case FolderPicker.avatar:
         await actions.setAvatarPicture(path);
         notifier.hide();

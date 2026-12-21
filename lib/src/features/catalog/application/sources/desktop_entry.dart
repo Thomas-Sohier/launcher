@@ -161,9 +161,15 @@ class IconResolver {
   static const _extensions = ['.png', '.jpg', '.jpeg', '.webp'];
 
   Future<GameArtwork?> resolve(String? icon) async {
+    final path = await find(icon);
+    return path == null ? null : _read(path);
+  }
+
+  /// The file [resolve] would read, or null.
+  Future<String?> find(String? icon) async {
     if (icon == null || icon.isEmpty) return null;
     if (p.posix.isAbsolute(icon) || p.isAbsolute(icon)) {
-      return _read(icon);
+      return await _read(icon) == null ? null : icon;
     }
     for (final dir in dataDirs) {
       final found = await _inTheme(p.join(dir, 'icons', 'hicolor'), icon);
@@ -171,14 +177,14 @@ class IconResolver {
     }
     for (final dir in dataDirs) {
       for (final extension in _extensions) {
-        final found = await _read(p.join(dir, 'pixmaps', '$icon$extension'));
-        if (found != null) return found;
+        final path = p.join(dir, 'pixmaps', '$icon$extension');
+        if (await _read(path) != null) return path;
       }
     }
     return null;
   }
 
-  Future<GameArtwork?> _inTheme(String theme, String icon) async {
+  Future<String?> _inTheme(String theme, String icon) async {
     final sizes = <(int, String)>[];
     try {
       await for (final entity in Directory(theme).list(followLinks: false)) {
@@ -192,8 +198,8 @@ class IconResolver {
     sizes.sort((a, b) => b.$1.compareTo(a.$1));
     for (final (_, dir) in sizes) {
       for (final extension in _extensions) {
-        final found = await _read(p.join(dir, 'apps', '$icon$extension'));
-        if (found != null) return found;
+        final path = p.join(dir, 'apps', '$icon$extension');
+        if (await _read(path) != null) return path;
       }
     }
     return null;

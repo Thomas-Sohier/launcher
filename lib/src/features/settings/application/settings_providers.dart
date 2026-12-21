@@ -189,14 +189,9 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
       _ => strings.gameCount(games.value?.length ?? 0),
     },
     windowsGames: ref.watch(gameLibraryPortProvider).windowsGamesLabel,
-    applications: [
-      for (final entry in ref.watch(
-        configProvider.select(
-          (c) => c.value?.allEntries ?? const <MenuEntry>[],
-        ),
-      ))
-        entry.title,
-    ],
+    applications: ref.watch(
+      configProvider.select((c) => c.value?.allEntries ?? const <MenuEntry>[]),
+    ),
     // Loading and failure both leave the machine's rows empty, never wrong.
     system: system.value ?? const SystemInfo(),
     address: switch (network) {
