@@ -15,6 +15,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 // Public compatibility export; catalog aggregation is implemented in the
@@ -227,48 +228,43 @@ final settingsProvider = Provider<Settings>((ref) {
   );
 });
 
+/// Raw input bindings: the Guide binding, then the fallbacks. A value list,
+/// so a change to an unrelated setting does not reconfigure evdev.
+final inputBindingsProvider = Provider<ValueList<String>>((ref) {
+  final settings = ref.watch(settingsProvider);
+  return ValueList([settings.guideBinding, ...settings.fallbackBindings]);
+});
+
+/// Sources grouped into folders on the home screen (`folder_sources`).
+final folderSourcesProvider = Provider<ValueSet<String>>((ref) {
+  return ValueSet(ref.watch(settingsProvider).folderSources);
+});
+
+/// Tiles removed from the home list: the catalogue rebuilds only when the
+/// hidden set actually changes.
+final hiddenEntryIdsProvider = Provider<ValueSet<String>>((ref) {
+  return ValueSet(ref.watch(settingsProvider).hiddenEntryIds);
+});
+
+/// Ids pinned into the favourites row, in the order they were added: the
+/// catalogue rebuilds only when the pinned list — or its order — changes.
+final favoriteEntriesProvider = Provider<ValueList<String>>((ref) {
+  return ValueList(ref.watch(settingsProvider).favoriteEntries);
+});
+
+/// Game folders scanned for local games: the scan reruns only when the list
+/// of folders actually changes.
+final gameFoldersProvider = Provider<ValueList<String>>((ref) {
+  return ValueList(ref.watch(settingsProvider).gameFolders);
+});
+
+/// The same ids as a set the tile row can query per tile.
+final favoriteEntryIdsProvider = Provider<ValueSet<String>>((ref) {
+  return ValueSet(ref.watch(favoriteEntriesProvider));
+});
+
 /// Slice utilisée uniquement par l'accueil. Les réglages runtime/input ne
 /// reconstruisent pas le shell visuel lorsqu'ils changent.
-/// Stable scalar key for input bindings. It avoids restarting/reconfiguring
-/// evdev when an unrelated visual setting changes.
-final inputBindingsKeyProvider = Provider<String>((ref) {
-  final settings = ref.watch(settingsProvider);
-  return [settings.guideBinding, ...settings.fallbackBindings].join('\u0000');
-});
-
-/// Stable scalar key for set-valued settings. Riverpod select compares the
-/// key by value instead of observing a freshly wrapped Set on every snapshot.
-final folderSourcesKeyProvider = Provider<String>((ref) {
-  final sources = ref.watch(settingsProvider).folderSources.toList()..sort();
-  return sources.join('\u0000');
-});
-
-/// Same trick for the tiles removed from the home list: the catalogue rebuilds
-/// only when the hidden set actually changes.
-final hiddenEntryIdsKeyProvider = Provider<String>((ref) {
-  final ids = ref.watch(settingsProvider).hiddenEntryIds.toList()..sort();
-  return ids.join('\u0000');
-});
-
-/// Same trick for the favourites row: the catalogue and the tiles rebuild only
-/// when the pinned list — or its order — actually changes.
-final favoriteEntriesKeyProvider = Provider<String>((ref) {
-  return ref.watch(settingsProvider).favoriteEntries.join('\u0000');
-});
-
-/// Same trick for the game folders: the scan reruns only when the list of
-/// folders actually changes.
-final gameFoldersKeyProvider = Provider<String>((ref) {
-  return ref.watch(settingsProvider).gameFolders.join('\u0000');
-});
-
-/// Ids pinned into the favourites row, as a set the tile row can query per
-/// tile. The cached set only changes when the key above does.
-final favoriteEntryIdsProvider = Provider<Set<String>>((ref) {
-  ref.watch(favoriteEntriesKeyProvider);
-  return ref.read(settingsProvider).favoriteEntries.toSet();
-});
-
 final homeSettingsProvider = Provider<Settings>((ref) {
   ref.watch(
     settingsProvider.select(

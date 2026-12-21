@@ -248,6 +248,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   des touches par le focus Flutter (la manette passe par evdev, et le Guide
   vit dans une seconde `FlutterView`).
 
+- [x] **Clés texte des réglages ensemble/liste** : les `*KeyProvider`
+  (`join('\u0000')`) sont remplacés par des providers qui rendent des
+  `ValueSet` / `ValueList` (`lib/src/shared/collections/`), filtrés par
+  l'égalité de contenu de Riverpod.
+
 ## Documentation périmée
 
 - [x] `README.md` (table des couches) pointait l'UI vers `lib/src/ui/*`, qui

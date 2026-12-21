@@ -83,7 +83,7 @@ final inputReadyProvider = FutureProvider<void>((ref) async {
   await service.start(bindings);
 
   // A reload or a Guide learning updates the backend without restarting evdev.
-  ref.listen(inputBindingsKeyProvider, (_, __) {
+  ref.listen(inputBindingsProvider, (_, __) {
     service.setBindings(_bindingsFor(ref));
   });
 });

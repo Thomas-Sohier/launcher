@@ -46,8 +46,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   );
   // Tiles removed from the list through the Options menu: the config keeps the
   // entry, the catalogue skips it.
-  ref.watch(hiddenEntryIdsKeyProvider);
-  final hidden = ref.read(settingsProvider).hiddenEntryIds;
+  final hidden = ref.watch(hiddenEntryIdsProvider);
   CatalogApplicationAdapter localApplication(MenuEntry entry) =>
       CatalogApplicationAdapter(
         namespace: 'local',
@@ -88,8 +87,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
       : local
             .where((section) => section.entries.isNotEmpty)
             .toList(growable: false);
-  ref.watch(folderSourcesKeyProvider);
-  final folderSources = ref.read(settingsProvider).folderSources;
+  final folderSources = ref.watch(folderSourcesProvider);
   final applications = <CatalogApplication>[
     for (final section in visibleLocal) ...section.entries,
     ...games,
@@ -124,9 +122,8 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   // Favourites pinned with Y get their own row, first, and are never cut
   // short: the user chose each of them. The tiles stay where they are in
   // their own sections, as on the console.
-  ref.watch(favoriteEntriesKeyProvider);
   final favorites = byRecency(
-    _favorites(ref.read(settingsProvider).favoriteEntries, applications),
+    _favorites(ref.watch(favoriteEntriesProvider), applications),
     rowRecent,
   );
   final favoritesSection = favorites.isEmpty

@@ -665,6 +665,13 @@ et stream Moonlight), la confirmation de fermeture de session et
 à 150 % sur un écran 720p, et *Paramètres › Jeux*
 (catégorie, liste des dossiers, navigateur).
 
+Les providers dérivés d'un réglage ensemble/liste (`hiddenEntryIdsProvider`,
+`favoriteEntriesProvider`, `folderSourcesProvider`, `gameFoldersProvider`,
+`inputBindingsProvider`)
+rendent des `ValueSet` / `ValueList` (`lib/src/shared/collections/`), comparés
+par contenu : un réglage sans rapport ne reconstruit ni le catalogue ni les
+bindings evdev (`test/value_collections_test.dart`).
+
 ---
 
 ## 🩺 Dépannage (SSH)

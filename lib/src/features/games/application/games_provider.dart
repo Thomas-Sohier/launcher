@@ -18,8 +18,7 @@ import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
 final gameExecutablesProvider = FutureProvider<List<GameExecutable>>((
   ref,
 ) async {
-  ref.watch(gameFoldersKeyProvider);
-  final folders = ref.read(settingsProvider).gameFolders;
+  final folders = ref.watch(gameFoldersProvider);
   if (folders.isEmpty) return const [];
   return ref.watch(gameLibraryPortProvider).scan(folders);
 });
