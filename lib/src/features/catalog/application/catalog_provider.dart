@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
@@ -50,10 +51,15 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
       .watch(gamesCatalogProvider)
       .where((application) => !hidden.contains(application.id))
       .toList(growable: false);
+  // Installed applications: Steam, Flatpak and `.desktop` entries.
+  final installed = ref
+      .watch(appSourcesCatalogProvider)
+      .where((application) => !hidden.contains(application.id))
+      .toList(growable: false);
   // The seeded configuration contains an empty "Apps" section. Keep it when
   // there is no catalogue at all (so the empty-state UI remains meaningful),
   // but do not let it hide the games section once one exists.
-  final visibleLocal = games.isEmpty
+  final visibleLocal = games.isEmpty && installed.isEmpty
       ? local
       : local
             .where((section) => section.entries.isNotEmpty)
@@ -62,6 +68,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   final applications = <CatalogApplication>[
     for (final section in visibleLocal) ...section.entries,
     ...games,
+    ...installed,
   ];
   // Last launched first, as on the console, unless Settings keep the order of
   // the configuration (`home_order`); a row longer than `home_row_limit` ends
@@ -102,11 +109,21 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
           name: strings.text('Favorites'),
           entries: favorites,
         );
-  if (!folderSources.contains('local')) {
+  final installedBySource = [
+    for (final kind in const [
+      CatalogSourceKind.steam,
+      CatalogSourceKind.flatpak,
+      CatalogSourceKind.desktop,
+    ])
+      (kind, installed.where((a) => a.source.kind == kind).toList()),
+  ].where((group) => group.$2.isNotEmpty);
+  if (!CatalogOrganizer.groupsAny(folderSources)) {
     return List.unmodifiable([
       if (favoritesSection != null) favoritesSection,
       for (final section in visibleLocal) row(section.name, section.entries),
       if (games.isNotEmpty) row(strings.text('Games'), games),
+      for (final (kind, applications) in installedBySource)
+        row(strings.text(CatalogOrganizer.folderTitles[kind]!), applications),
     ]);
   }
   return [

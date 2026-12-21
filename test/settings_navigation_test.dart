@@ -129,6 +129,19 @@ void main() {
       container.read(settingsNavProvider).row.action,
       SettingsRowAction.rescanGameFolders,
     );
+    // The installed-application sources follow, the heading being skipped.
+    expect(navigation.down(), isTrue);
+    expect(
+      container.read(settingsNavProvider).row.action,
+      SettingsRowAction.toggleSteamSource,
+    );
+    for (var i = 0; i < 4; i++) {
+      navigation.down();
+    }
+    expect(
+      container.read(settingsNavProvider).row.action,
+      SettingsRowAction.refreshAppSources,
+    );
     expect(navigation.down(), isFalse);
   });
 

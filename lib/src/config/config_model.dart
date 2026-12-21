@@ -293,6 +293,10 @@ class Settings {
     this.homeOrder = HomeOrder.recent,
     this.homeRowLimit = defaultHomeRowLimit,
     this.exeRunner = '',
+    this.steamSource = true,
+    this.flatpakSource = true,
+    this.desktopSource = false,
+    this.closeSteamAfterGame = true,
     this.language = 'auto',
     this.soundEffects = true,
     this.soundVolume = 0.7,
@@ -383,6 +387,17 @@ class Settings {
   /// What runs a Windows executable on Linux (`wine`, `umu-run`…). Empty:
   /// `.exe` files are not games there. Ignored on other platforms.
   final String exeRunner;
+
+  /// Installed-application sources shown in the catalogue (`source_steam`,
+  /// `source_flatpak`, `source_desktop`). `.desktop` entries are off by
+  /// default: a desktop install lists dozens of system tools.
+  final bool steamSource;
+  final bool flatpakSource;
+  final bool desktopSource;
+
+  /// Quit the Steam client once the game it started has exited
+  /// (`close_steam_after_game`). Steam is only ever started on demand.
+  final bool closeSteamAfterGame;
   final String language;
 
   /// Navigation sounds (§5.4), synthesised and played through ALSA.
@@ -464,6 +479,10 @@ class Settings {
         final String runner => runner.trim(),
         _ => '',
       },
+      steamSource: (m['source_steam'] as bool?) ?? true,
+      flatpakSource: (m['source_flatpak'] as bool?) ?? true,
+      desktopSource: (m['source_desktop'] as bool?) ?? false,
+      closeSteamAfterGame: (m['close_steam_after_game'] as bool?) ?? true,
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
           : 'auto',
@@ -512,6 +531,10 @@ class Settings {
     HomeOrder? homeOrder,
     int? homeRowLimit,
     String? exeRunner,
+    bool? steamSource,
+    bool? flatpakSource,
+    bool? desktopSource,
+    bool? closeSteamAfterGame,
     String? language,
     bool? soundEffects,
     double? soundVolume,
@@ -549,6 +572,10 @@ class Settings {
       homeOrder: homeOrder ?? this.homeOrder,
       homeRowLimit: homeRowLimit ?? this.homeRowLimit,
       exeRunner: exeRunner ?? this.exeRunner,
+      steamSource: steamSource ?? this.steamSource,
+      flatpakSource: flatpakSource ?? this.flatpakSource,
+      desktopSource: desktopSource ?? this.desktopSource,
+      closeSteamAfterGame: closeSteamAfterGame ?? this.closeSteamAfterGame,
       language: language ?? this.language,
       soundEffects: soundEffects ?? this.soundEffects,
       soundVolume: soundVolume ?? this.soundVolume,
@@ -590,6 +617,10 @@ class Settings {
       'home_order': homeOrder.name,
       'home_row_limit': homeRowLimit,
       'exe_runner': exeRunner,
+      'source_steam': steamSource,
+      'source_flatpak': flatpakSource,
+      'source_desktop': desktopSource,
+      'close_steam_after_game': closeSteamAfterGame,
       'language': language,
       'sound_effects': soundEffects,
       'sound_volume': soundVolume,
@@ -636,6 +667,10 @@ class Settings {
           homeOrder == other.homeOrder &&
           homeRowLimit == other.homeRowLimit &&
           exeRunner == other.exeRunner &&
+          steamSource == other.steamSource &&
+          flatpakSource == other.flatpakSource &&
+          desktopSource == other.desktopSource &&
+          closeSteamAfterGame == other.closeSteamAfterGame &&
           language == other.language &&
           soundEffects == other.soundEffects &&
           soundVolume == other.soundVolume &&
@@ -672,6 +707,10 @@ class Settings {
     homeOrder,
     homeRowLimit,
     exeRunner,
+    steamSource,
+    flatpakSource,
+    desktopSource,
+    closeSteamAfterGame,
     language,
     soundEffects,
     soundVolume,

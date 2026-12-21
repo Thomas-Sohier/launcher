@@ -6,6 +6,16 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## Fonctionnalités manquantes
 
+- [x] **Catalogue Steam / Flatpak / .desktop** (plan Legion Go, étape 7) :
+  `AppSourcePort`, `SteamLibrary`, `FlatpakApps`, `DesktopEntries`, réglages
+  `source_*`, ids `steam:`/`flatpak:`/`desktop:`, lancement Steam à la demande
+  (`steam -silent steam://rungameid/<appid>`, `steamAppId` dans le spec).
+- [ ] **`close_steam_after_game` non appliqué** : le réglage existe (défaut
+  `true`) mais le cycle de vie ne ferme pas Steam. À faire avec le backend
+  gamescope : suivre la fenêtre du jeu par `STEAM_GAME`, puis, à sa fermeture,
+  `steam -shutdown` (seulement si c'est le launcher qui a démarré Steam) ; et
+  un écran d'attente pendant le démarrage à froid de Steam.
+
 - [x] **Batterie dans la barre d'état** : `BatteryPort`, `LinuxBattery` (UPower), réglage `show_battery`.
 
 - [x] **Pastille « Power » du dock** : menu modal *Veille / Redémarrer /
@@ -139,6 +149,14 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 ## À valider sur la cible (*roadmap*)
 
 - [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib (`Pointer.fromFunction`) appelé depuis les deux isolates ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
+- [ ] **Catalogue Steam / Flatpak / .desktop** sur la Legion Go : vrais
+  `libraryfolders.vdf` et `appmanifest_*.acf` (jeux sur carte SD, outils
+  Proton bien écartés), disposition réelle de `appcache/librarycache/`
+  (jaquettes portrait, sous-dossiers de hachage), `Exec`/`Icon` des `.desktop`
+  Bazzite et des Flatpaks, démarrage à froid de Steam par
+  `steam -silent steam://rungameid/<appid>` (délai, pas de fenêtre Big Picture),
+  fermeture de Steam après la partie (`close_steam_after_game`).
+
 - [ ] **Batterie système** : mise à jour en direct au branchement/débranchement du chargeur (UPower `DisplayDevice` via D-Bus), sur la Legion Go.
 
 - [ ] Corrélation PID ↔ fenêtre Sway avec RetroArch

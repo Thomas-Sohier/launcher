@@ -1,17 +1,13 @@
 // The games found in the folders picked in Settings, as catalogue tiles.
 
-import 'dart:io';
-
-import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
+import 'package:switch_launcher/src/shared/assets/artwork_cache.dart';
 import 'package:switch_launcher/src/shared/assets/cache_root.dart';
-import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
 
 /// Scan of the configured game folders. It reruns when the list of folders
 /// changes, or when Settings → Games asks for a new scan (invalidation).
@@ -43,7 +39,7 @@ final gameArtworkProvider = FutureProvider<Map<String, String>>((ref) async {
     for (final (path, file) in found)
       if (file != null) path: file,
   };
-  await _prune(cache, artwork.values.toSet());
+  await pruneArtworkCache(cache, artwork.values.toSet());
   return artwork;
 });
 
@@ -74,9 +70,7 @@ final gamesCatalogProvider = Provider<List<CatalogApplication>>((ref) {
 });
 
 /// The library hands over bytes; validating, caching and locating the file
-/// are this layer's business. Files are named after their content: a cover
-/// replaced on disk gets a new name, so the image cache never shows the old
-/// one, and two executables of one game share a file.
+/// are this layer's business (see `artwork_cache.dart`).
 Future<String?> _cachedArtwork(
   GameLibraryPort library,
   String cache,
@@ -84,35 +78,10 @@ Future<String?> _cachedArtwork(
 ) async {
   try {
     final artwork = await library.artwork(game);
-    if (artwork == null ||
-        artwork.bytes.length > maxArtworkBytes ||
-        !isDisplayableImage(artwork.bytes)) {
-      return null;
-    }
-    final file = File(p.join(cache, '${sha1.convert(artwork.bytes)}.img'));
-    if (!await file.exists()) {
-      await file.parent.create(recursive: true);
-      // Written aside then renamed: a file cut short by a crash would
-      // otherwise be trusted on every later scan.
-      final partial = File('${file.path}.part');
-      await partial.writeAsBytes(artwork.bytes, flush: true);
-      await partial.rename(file.path);
-    }
-    return file.path;
+    return artwork == null
+        ? null
+        : await cacheArtworkBytes(cache, artwork.bytes);
   } on GameLibraryException {
     return null;
-  } on FileSystemException {
-    // Missing artwork is local to one tile and must not fail the catalogue.
-    return null;
-  }
-}
-
-Future<void> _prune(String cache, Set<String> kept) async {
-  try {
-    await for (final entity in Directory(cache).list()) {
-      if (entity is File && !kept.contains(entity.path)) await entity.delete();
-    }
-  } on FileSystemException {
-    // No cache yet, or one we cannot clean: neither hides a cover.
   }
 }
