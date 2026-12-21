@@ -10,7 +10,11 @@ import 'package:switch_launcher/src/providers/controller_battery_providers.dart'
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
 
+import 'support/no_unix_sockets.dart';
+
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  // Never reach afunix.sys on Windows: it bugchecks the whole machine.
+  installUnixSocketGuard();
   // Launches recorded by a test stay in its own container, never in the
   // developer's ~/.local/state.
   LaunchHistoryStore.createDefault = MemoryLaunchHistoryStore.new;

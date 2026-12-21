@@ -161,6 +161,12 @@ aux `Platform.is…` dans tout le code.
   `ManualInputService`, `UnsupportedSoundOutput`) qui échoue *proprement* : l'écran reste utilisable et
   l'action affiche un message traduit. Jamais d'exception silencieuse, jamais
   une fonctionnalité qui disparaît sans explication.
+- **Jamais de vrai socket Unix ni de D-Bus dans un test** : sous Windows 11
+  24H2, `afunix.sys` fait planter toute la machine (écran bleu `0xD1`). Un
+  test passe par un port factice ; s'il lui faut vraiment un socket (IPC
+  Sway), il sort avant de le créer quand `Platform.isWindows`. Deux
+  garde-fous le vérifient (`test/support/no_unix_sockets.dart`,
+  `tool/check.dart`) : ne jamais les retirer ni les contourner.
 - **Effets de bord injectés** : runner de process, horloge, accès disque,
   signaux. Un test doit pouvoir vérifier les argv d'une plateforme **depuis
   n'importe quelle machine**, et le chemin d'échec (exit ≠ 0 → exception typée

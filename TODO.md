@@ -261,6 +261,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   `afunix.sys+0xb1fe`, processus `flutter_tester`, 4 fois les 20–21/12/2026).
   Le test est ignoré sous Windows. À réactiver après une mise à jour
   cumulative de Windows qui change `afunix.sys`, en le lançant seul.
+  5ᵉ plantage le 21/12 à 08:47 : des worktrees de sous-agents partis
+  d'`origin/main`, qui n'avait pas encore la garde. D'où les garde-fous
+  (override `IOOverrides` dans `flutter_test_config.dart` + scan statique
+  dans `tool/check.dart`, voir README §Tests).
 - [ ] **13 tests rouges sous Windows** (`retained_session_navigation_test`,
   `retained_session_tile_test`, `options_navigation_test` › *X follows the
   cursor while a session is retained*) : `AppController` construit un

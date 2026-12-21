@@ -675,6 +675,12 @@ bindings evdev (`test/value_collections_test.dart`).
 > ⚠️ **Windows** : `test/sway_ipc_test.dart` (vrais sockets AF_UNIX) est
 > ignoré sous Windows : sur Windows 11 24H2 (build 26100), il provoque un
 > écran bleu `0xD1` dans `afunix.sys`. Il tourne normalement sous Linux.
+> Deux garde-fous empêchent qu'un autre test le refasse : sous Windows,
+> `test/flutter_test_config.dart` refuse tout socket AF_UNIX côté Dart
+> (`test/support/no_unix_sockets.dart`, vérifié par
+> `test/unix_socket_guard_test.dart`), et `tool/check.dart` refuse de lancer
+> la suite si un test (application ou paquet) mentionne
+> `InternetAddressType.unix` ou `DBusClient` sans garde `Platform.isWindows`.
 
 ---
 
