@@ -316,7 +316,7 @@ revient à l’accueil.
 
 ### 1. Prérequis (Debian 12)
 
-> **Compositeurs supportés** : Sway (IPC + `gtk-layer-shell`) et gamescope (Bazzite/Legion Go, propriétés X11 via XWayland ; dépendance `libX11.so.6`, présente d'office sur Bazzite). Gamescope est choisi automatiquement si `GAMESCOPE_WAYLAND_DISPLAY` est défini ; exporter aussi `GDK_BACKEND=x11`. Validation sur la cible : `TODO.md`.
+> **Compositeurs supportés** : Sway (IPC + `gtk-layer-shell`) et gamescope (Bazzite/Legion Go, propriétés X11 via XWayland ; dépendance `libX11.so.6`, présente d'office sur Bazzite). Gamescope est choisi automatiquement si `GAMESCOPE_WAYLAND_DISPLAY` est défini ; exporter aussi `GDK_BACKEND=x11`. Sous gamescope, le runner prend lui-même la taille de l'écran (`linux/runner/screen_fit.cc`) : sans gestionnaire de fenêtres, il restait en 1280×720. Validation sur la cible : `TODO.md`.
 
 Installation complète pour compiler, exécuter Sway/Flutter
 et diagnostiquer le décodage matériel :

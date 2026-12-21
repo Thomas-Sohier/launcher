@@ -1,5 +1,7 @@
 #include "guide_window.h"
 
+#include "screen_fit.h"
+
 #include <stdint.h>
 
 #ifdef HAVE_GTK_LAYER_SHELL
@@ -27,18 +29,6 @@ struct _GuideWindow {
   gboolean visible_requested;
   gboolean first_frame_received;
 };
-
-// Gamescope session = GTK on X11 (XWayland) + GAMESCOPE_WAYLAND_DISPLAY.
-static gboolean running_under_gamescope() {
-#ifdef GDK_WINDOWING_X11
-  const gchar* gamescope = g_getenv("GAMESCOPE_WAYLAND_DISPLAY");
-  GdkDisplay* display = gdk_display_get_default();
-  return gamescope != nullptr && gamescope[0] != '\0' && display != nullptr &&
-         GDK_IS_X11_DISPLAY(display);
-#else
-  return FALSE;
-#endif
-}
 
 #ifdef GDK_WINDOWING_X11
 // Writes STEAM_OVERLAY (CARDINAL, 32 bits): 1 = overlay displayed, 0 = hidden.
@@ -88,7 +78,7 @@ static GdkMonitor* monitor_for_window(GtkWindow* main_window) {
 
 GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window) {
   GuideMode mode;
-  if (running_under_gamescope()) {
+  if (screen_fit_under_gamescope()) {
     mode = GUIDE_MODE_GAMESCOPE;
   } else {
 #ifndef HAVE_GTK_LAYER_SHELL
@@ -111,8 +101,9 @@ GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window) {
   guide->first_frame_received = FALSE;
 
   if (mode == GUIDE_MODE_GAMESCOPE) {
-    // Plain X11 toplevel: gamescope sizes it to the output. No layer-shell.
-    gtk_window_fullscreen(guide->window);
+    // Plain X11 toplevel sized to the output: gamescope has no window
+    // manager to do it. No layer-shell.
+    screen_fit_to_monitor(guide->window);
   }
 #ifdef HAVE_GTK_LAYER_SHELL
   else {

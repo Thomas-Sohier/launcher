@@ -3,6 +3,7 @@
 #include <flutter_linux/flutter_linux.h>
 
 #include "guide_window.h"
+#include "screen_fit.h"
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -116,6 +117,7 @@ static void my_application_activate(GApplication* application) {
   }
 
   gtk_window_set_default_size(window, 1280, 720);
+  if (screen_fit_under_gamescope()) screen_fit_to_monitor(window);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

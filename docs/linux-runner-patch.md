@@ -64,6 +64,14 @@ See `deploy/install.sh` for install steps.
 si `GDK_IS_X11_DISPLAY` + `GAMESCOPE_WAYLAND_DISPLAY`, une fenêtre X11 plein
 écran portant `STEAM_OVERLAY` (voir `docs/guide-window.md`). Il utilise
 `<gdk/gdkx.h>` (fourni par `gtk+-3.0`, aucune dépendance de build en plus ;
-`gtk-layer-shell` reste optionnel). `my_application.cc` n'a pas changé de
-contrat : après régénération de `linux/`, rien à réappliquer en plus du §3,
-sinon conserver `guide_window.cc/.h` tels quels.
+`gtk-layer-shell` reste optionnel).
+
+gamescope n'a pas de gestionnaire de fenêtres qui agrandirait un client : une
+fenêtre garde la taille demandée (1280×720 par défaut) et gamescope la met à
+l'échelle avec des bandes noires (16:9 sur l'écran 16:10 de la Legion Go).
+`linux/runner/screen_fit.cc/.h` dimensionne donc la fenêtre principale et la
+fenêtre Guide sur leur moniteur, et les réajuste sur `size-changed` /
+`monitors-changed`. Après régénération de `linux/`, réajouter
+`screen_fit.cc` dans `linux/runner/CMakeLists.txt` et l'appel
+`if (screen_fit_under_gamescope()) screen_fit_to_monitor(window);` après
+`gtk_window_set_default_size` dans `my_application.cc`.

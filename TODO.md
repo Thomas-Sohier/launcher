@@ -168,6 +168,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   `SimulateUserActivity` essayé d'abord : ignoré par KDE Wayland. Vérifié :
   l'inhibition est bien tenue, mais elle ne rallume pas un écran déjà
   éteint (à traiter avec la veille de la session dédiée).
+- [x] **Résolution sous gamescope (21/12/2026)** : le launcher restait en
+  1280×720 (16:9 avec bandes noires) ; `screen_fit.cc` le met à 2560×1600,
+  vérifié dans le gamescope imbriqué. À valider : rotation/écran externe
+  (`monitors-changed`).
 - [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne
   n'assombrit ni n'éteint l'écran (ni gamescope ni steamos-manager). Le
   launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`
