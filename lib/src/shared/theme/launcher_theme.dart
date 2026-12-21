@@ -109,6 +109,11 @@ class FocusFrameTokens {
   final double glowOpacity = .45;
   final double innerLineOpacity = .55;
   final Duration pulse = const Duration(milliseconds: 900);
+
+  /// Half-breaths (accent → glow or back) before the pulse rests on the
+  /// accent. Even, so it ends where it started. Bounded: an endless pulse
+  /// keeps the engine drawing every frame at idle (~57 % of a core).
+  final int pulsePasses = 6;
   final Duration pop = const Duration(milliseconds: 220);
 }
 

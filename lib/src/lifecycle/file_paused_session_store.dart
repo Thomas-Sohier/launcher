@@ -33,6 +33,7 @@ class FilePausedSessionStore implements PausedSessionStore {
       pid: pid,
       pgid: pgid,
       startTimeTicks: startTimeTicks as int?,
+      tree: raw['tree'] == true,
     );
   }
 
@@ -48,6 +49,7 @@ class FilePausedSessionStore implements PausedSessionStore {
         'pgid': record.pgid,
         if (record.startTimeTicks != null)
           'start_time_ticks': record.startTimeTicks,
+        if (record.tree) 'tree': true,
       }),
       flush: true,
     );

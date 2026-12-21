@@ -59,11 +59,6 @@ hidden_entries = []
 # sits above the configured sections. Same id scheme as `hidden_entries`.
 favorite_entries = []
 
-# Order of the "All software" grid, changed in the grid with L/R: "recent"
-# (last launched first, like the home rows), "title", or "source" (config
-# entries, then games, each by title).
-all_software_sort = "recent"
-
 # Order of the home rows, their folders and the favourites: "recent" (last
 # launched first, as on the console) or "config" (the order of this file;
 # favourites in the order they were pinned). Also in Paramètres > Apparence.

@@ -11,7 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
 export 'package:switch_launcher/src/features/catalog/models/catalog_application.dart'
-    show AppProfile, EntryType, GuideAction, HomeOrder, SoftwareSort;
+    show AppProfile, EntryType, GuideAction, HomeOrder;
 
 AppProfile _profileFrom(String? s, String entryId) {
   switch (s) {
@@ -290,13 +290,13 @@ class Settings {
     Set<String> hiddenEntryIds = const {},
     List<String> favoriteEntries = const [],
     List<String> gameFolders = const [],
-    this.allSoftwareSort = SoftwareSort.recent,
     this.homeOrder = HomeOrder.recent,
     this.homeRowLimit = defaultHomeRowLimit,
     this.exeRunner = '',
     this.steamSource = true,
     this.flatpakSource = true,
     this.desktopSource = false,
+    this.emulationSource = true,
     this.closeSteamAfterGame = true,
     this.language = 'auto',
     this.soundEffects = true,
@@ -371,10 +371,6 @@ class Settings {
   final List<String> _gameFolders;
   List<String> get gameFolders => List.unmodifiable(_gameFolders);
 
-  /// Order of the "All software" grid, changed in the grid with L/R. The home
-  /// rows themselves always follow the last launch.
-  final SoftwareSort allSoftwareSort;
-
   /// Order of the home rows, folders and favourites. [HomeOrder.config] keeps
   /// the configuration order; the launch history is still recorded, so going
   /// back to [HomeOrder.recent] loses nothing.
@@ -393,11 +389,12 @@ class Settings {
   final String exeRunner;
 
   /// Installed-application sources shown in the catalogue (`source_steam`,
-  /// `source_flatpak`, `source_desktop`). `.desktop` entries are off by
+  /// `source_flatpak`, `source_desktop`, `source_emulation`). `.desktop` entries are off by
   /// default: a desktop install lists dozens of system tools.
   final bool steamSource;
   final bool flatpakSource;
   final bool desktopSource;
+  final bool emulationSource;
 
   /// Quit the Steam client once the game it started has exited
   /// (`close_steam_after_game`). Steam is only ever started on demand.
@@ -471,9 +468,6 @@ class Settings {
             .where((folder) => folder.isNotEmpty)
             .toSet(),
       ),
-      allSoftwareSort:
-          SoftwareSort.values.asNameMap()[m['all_software_sort']] ??
-          SoftwareSort.recent,
       homeOrder:
           HomeOrder.values.asNameMap()[m['home_order']] ?? HomeOrder.recent,
       homeRowLimit: switch (m['home_row_limit']) {
@@ -487,6 +481,7 @@ class Settings {
       steamSource: (m['source_steam'] as bool?) ?? true,
       flatpakSource: (m['source_flatpak'] as bool?) ?? true,
       desktopSource: (m['source_desktop'] as bool?) ?? false,
+      emulationSource: (m['source_emulation'] as bool?) ?? true,
       closeSteamAfterGame: (m['close_steam_after_game'] as bool?) ?? true,
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
@@ -533,13 +528,13 @@ class Settings {
     Set<String>? hiddenEntryIds,
     List<String>? favoriteEntries,
     List<String>? gameFolders,
-    SoftwareSort? allSoftwareSort,
     HomeOrder? homeOrder,
     int? homeRowLimit,
     String? exeRunner,
     bool? steamSource,
     bool? flatpakSource,
     bool? desktopSource,
+    bool? emulationSource,
     bool? closeSteamAfterGame,
     String? language,
     bool? soundEffects,
@@ -575,13 +570,13 @@ class Settings {
       hiddenEntryIds: hiddenEntryIds ?? this.hiddenEntryIds,
       favoriteEntries: favoriteEntries ?? this.favoriteEntries,
       gameFolders: gameFolders ?? this.gameFolders,
-      allSoftwareSort: allSoftwareSort ?? this.allSoftwareSort,
       homeOrder: homeOrder ?? this.homeOrder,
       homeRowLimit: homeRowLimit ?? this.homeRowLimit,
       exeRunner: exeRunner ?? this.exeRunner,
       steamSource: steamSource ?? this.steamSource,
       flatpakSource: flatpakSource ?? this.flatpakSource,
       desktopSource: desktopSource ?? this.desktopSource,
+      emulationSource: emulationSource ?? this.emulationSource,
       closeSteamAfterGame: closeSteamAfterGame ?? this.closeSteamAfterGame,
       language: language ?? this.language,
       soundEffects: soundEffects ?? this.soundEffects,
@@ -621,13 +616,13 @@ class Settings {
       'hidden_entries': hiddenEntryIds.toList(growable: false),
       'favorite_entries': favoriteEntries,
       'game_folders': gameFolders,
-      'all_software_sort': allSoftwareSort.name,
       'home_order': homeOrder.name,
       'home_row_limit': homeRowLimit,
       'exe_runner': exeRunner,
       'source_steam': steamSource,
       'source_flatpak': flatpakSource,
       'source_desktop': desktopSource,
+      'source_emulation': emulationSource,
       'close_steam_after_game': closeSteamAfterGame,
       'language': language,
       'sound_effects': soundEffects,
@@ -672,13 +667,13 @@ class Settings {
           setEquals(hiddenEntryIds, other.hiddenEntryIds) &&
           listEquals(favoriteEntries, other.favoriteEntries) &&
           listEquals(gameFolders, other.gameFolders) &&
-          allSoftwareSort == other.allSoftwareSort &&
           homeOrder == other.homeOrder &&
           homeRowLimit == other.homeRowLimit &&
           exeRunner == other.exeRunner &&
           steamSource == other.steamSource &&
           flatpakSource == other.flatpakSource &&
           desktopSource == other.desktopSource &&
+          emulationSource == other.emulationSource &&
           closeSteamAfterGame == other.closeSteamAfterGame &&
           language == other.language &&
           soundEffects == other.soundEffects &&
@@ -713,13 +708,13 @@ class Settings {
     Object.hashAllUnordered(hiddenEntryIds),
     Object.hashAll(favoriteEntries),
     Object.hashAll(gameFolders),
-    allSoftwareSort,
     homeOrder,
     homeRowLimit,
     exeRunner,
     steamSource,
     flatpakSource,
     desktopSource,
+    emulationSource,
     closeSteamAfterGame,
     language,
     soundEffects,

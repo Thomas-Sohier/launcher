@@ -365,6 +365,11 @@ final List<CatDef> kSettingsSchema = [
       toggle: (v, s) => s.desktopSource,
     ),
     RowDef(
+      'Emulation',
+      action: SettingsRowAction.toggleEmulationSource,
+      toggle: (v, s) => s.emulationSource,
+    ),
+    RowDef(
       'Refresh applications',
       value: (v, s, strings) => strings.text('Refresh now'),
       action: SettingsRowAction.refreshAppSources,

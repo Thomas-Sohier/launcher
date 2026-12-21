@@ -60,7 +60,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
 | `home_favorites_1920x1080.png` | accueil, rangée des favoris (Y) |
 | `home_all_software_1920x1080.png` | rangée coupée à la limite par défaut (12), tuile « Tous les logiciels » sélectionnée |
-| `home_all_software_grid_1920x1080.png` | grille « Tous les logiciels » triée par titre, rappel « R Tri » |
+| `home_all_software_grid_1920x1080.png` | grille « Tous les logiciels » filtrée (Steam), rappel « R ‹ Steam · 7 › » |
 | `home_folders_before_click_1920x1080.png` | accueil, tuiles dossier |
 | `home_folder_local_after_click_1920x1080.png` | dossier « PC local » ouvert en grille |
 | `status_battery_charging_2560x1600.png`, `status_battery_low_2560x1600.png` | barre d'état avec la batterie de la machine : 64 % en charge (éclair), 11 % en rouge |

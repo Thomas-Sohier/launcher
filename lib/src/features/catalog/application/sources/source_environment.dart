@@ -8,6 +8,7 @@ class SourceEnvironment {
     required this.dataHome,
     required this.dataDirs,
     this.currentDesktops = const [],
+    this.executableDirs = const [],
   });
 
   factory SourceEnvironment.fromMap(Map<String, String> env) {
@@ -24,6 +25,10 @@ class SourceEnvironment {
         env['XDG_DATA_DIRS'],
         '/usr/local/share:/usr/share',
       ).split(':').where((dir) => dir.isNotEmpty).toList(growable: false),
+      executableDirs: (env['PATH'] ?? '')
+          .split(':')
+          .where((dir) => dir.isNotEmpty)
+          .toList(growable: false),
       currentDesktops: (env['XDG_CURRENT_DESKTOP'] ?? '')
           .split(':')
           .where((name) => name.isNotEmpty)
@@ -39,6 +44,9 @@ class SourceEnvironment {
 
   /// `XDG_CURRENT_DESKTOP`, for `OnlyShowIn` / `NotShowIn`.
   final List<String> currentDesktops;
+
+  /// `PATH`, to find a program by name without a shell.
+  final List<String> executableDirs;
 
   /// Where Flatpak exports `.desktop` files and icons: system, then user.
   List<String> get flatpakExports => [

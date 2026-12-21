@@ -17,6 +17,7 @@ class AppInstance {
     required this.pid,
     required this.pgid,
     this.startTimeTicks,
+    this.tree = false,
     LifecycleState state = LifecycleState.starting,
     DateTime? startedAt,
   }) : _state = state,
@@ -36,6 +37,9 @@ class AppInstance {
 
   /// PGID (Process Group ID) ciblé par les signaux POSIX kill(-pgid).
   final int pgid;
+
+  /// [pgid] is the root of a process tree, not a group (Steam game).
+  final bool tree;
 
   /// Start time used to reject a stale PID during crash recovery.
   final int? startTimeTicks;

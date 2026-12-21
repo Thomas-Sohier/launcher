@@ -119,8 +119,14 @@ class AppController {
         pid: res.pid,
         pgid: res.pgid,
         startTimeTicks: res.startTimeTicks,
+        tree: res.tree,
         state: LifecycleState.starting,
       );
+    } on ProcessLaunchException catch (e) {
+      _launchReserved = false;
+      _errorCtrl.add(e.message);
+      _signalCtrl.add(ControllerSignal.home);
+      return;
     } catch (e) {
       _launchReserved = false;
       _errorCtrl.add('Failed to spawn "${entry.title}": $e');
@@ -133,7 +139,10 @@ class AppController {
     _watchExit(inst);
 
     try {
-      final node = await _awaitWindow(inst, _options.launchTimeout);
+      final node = await _awaitWindow(
+        inst,
+        inst.tree ? _options.steamWindowTimeout : _options.launchTimeout,
+      );
       // closeActive() may have completed while the compositor was being polled.
       if (!identical(_active, inst)) return;
       if (node == null) {
@@ -186,7 +195,7 @@ class AppController {
           inst.state == LifecycleState.failed) {
         break;
       }
-      if (!_process.groupAlive(inst.pgid)) {
+      if (!_process.groupAlive(inst.pgid, tree: inst.tree)) {
         break;
       }
 
@@ -199,7 +208,8 @@ class AppController {
 
       await Future<void>.delayed(const Duration(milliseconds: 150));
 
-      final pids = _process.groupPids(inst.pgid)..add(inst.pid);
+      final pids = _process.groupPids(inst.pgid, tree: inst.tree)
+        ..add(inst.pid);
       try {
         final node = await _compositor.findWindow(pids);
         if (node != null) {
@@ -222,7 +232,11 @@ class AppController {
     _emit(inst, LifecycleState.failed);
     _errorCtrl.add('Launch of "${inst.entry.title}" failed: $reason');
     try {
-      await _process.terminateGroup(inst.pgid, _options.closeTimeout);
+      await _process.terminateGroup(
+        inst.pgid,
+        _options.closeTimeout,
+        tree: inst.tree,
+      );
     } catch (e) {
       _errorCtrl.add('Could not terminate failed launch: $e');
     }
@@ -464,7 +478,7 @@ class AppController {
     if (!await _persistPaused(inst)) return;
     bool stopped;
     try {
-      stopped = _process.stopGroup(inst.pgid);
+      stopped = _process.stopGroup(inst.pgid, tree: inst.tree);
     } catch (error) {
       await _failActive(inst, 'could not stop process group: $error');
       return;
@@ -476,7 +490,7 @@ class AppController {
     }
     bool aliveAfterStop;
     try {
-      aliveAfterStop = _process.groupAlive(inst.pgid);
+      aliveAfterStop = _process.groupAlive(inst.pgid, tree: inst.tree);
     } catch (error) {
       await _failActive(
         inst,
@@ -535,10 +549,10 @@ class AppController {
       }
       if (inst.state == LifecycleState.paused) {
         _emit(inst, LifecycleState.resuming);
-        if (!_process.continueGroup(inst.pgid)) {
+        if (!_process.continueGroup(inst.pgid, tree: inst.tree)) {
           throw StateError('could not resume process group');
         }
-        if (!_process.groupAlive(inst.pgid)) {
+        if (!_process.groupAlive(inst.pgid, tree: inst.tree)) {
           throw StateError('application exited while resuming');
         }
       }
@@ -547,7 +561,7 @@ class AppController {
         return;
       }
       await _compositor.showApplication(inst.conId);
-      if (!_process.groupAlive(inst.pgid)) {
+      if (!_process.groupAlive(inst.pgid, tree: inst.tree)) {
         throw StateError('application exited while returning to session');
       }
       if (inst.state == LifecycleState.resuming) {
@@ -582,7 +596,7 @@ class AppController {
       _errorCtrl.add('Could not return to application: $error');
       bool processAlive;
       try {
-        processAlive = _process.groupAlive(inst.pgid);
+        processAlive = _process.groupAlive(inst.pgid, tree: inst.tree);
       } catch (_) {
         processAlive = false;
       }
@@ -632,7 +646,7 @@ class AppController {
     if (inst.state == LifecycleState.paused) {
       bool continued;
       try {
-        continued = _process.continueGroup(inst.pgid);
+        continued = _process.continueGroup(inst.pgid, tree: inst.tree);
       } catch (error) {
         await _failActive(
           inst,
@@ -647,7 +661,11 @@ class AppController {
     }
     _emit(inst, LifecycleState.stopping);
     try {
-      await _process.terminateGroup(inst.pgid, _options.closeTimeout);
+      await _process.terminateGroup(
+        inst.pgid,
+        _options.closeTimeout,
+        tree: inst.tree,
+      );
       await _clearPersisted();
       await _returnToLauncher();
       if (!await _releaseInputIsolation()) {
@@ -683,7 +701,7 @@ class AppController {
       if (_disposed) return;
       // Le leader peut disparaître avant ses descendants : on conserve le
       // suivi jusqu'à disparition réelle du groupe, sans timeout arbitraire.
-      while (!_disposed && _process.groupAlive(inst.pgid)) {
+      while (!_disposed && _process.groupAlive(inst.pgid, tree: inst.tree)) {
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
 
@@ -731,7 +749,8 @@ class AppController {
     _errorCtrl.add('Could not observe process ${inst.pid}: $error');
     // A failed exit future is not proof that descendants stopped. Keep the
     // same group-based policy and let the normal watcher resolve it.
-    if (!_process.groupAlive(inst.pgid) && inst.state.isActive) {
+    if (!_process.groupAlive(inst.pgid, tree: inst.tree) &&
+        inst.state.isActive) {
       // Reuse the complete natural-exit cleanup. Finalizing directly here
       // would leave a visible Guide layer, a paused-session record or an
       // EVIOCGRAB held after an exit-observer error.
@@ -751,7 +770,8 @@ class AppController {
       final window = e.window;
       final winPid = window.pid;
       if (winPid != null &&
-          (winPid == inst.pid || _process.pidInGroup(winPid, inst.pgid))) {
+          (winPid == inst.pid ||
+              _process.pidInGroup(winPid, inst.pgid, tree: inst.tree))) {
         _windowCompleter!.complete(window);
       }
     }
@@ -816,7 +836,7 @@ class AppController {
 
     bool alive;
     try {
-      alive = _process.groupAlive(record.pgid);
+      alive = _process.groupAlive(record.pgid, tree: record.tree);
     } catch (error) {
       _errorCtrl.add('Could not inspect paused session group: $error');
       return;
@@ -832,7 +852,7 @@ class AppController {
 
     final identity = _process is ProcessIdentityPort
         ? (_process as ProcessIdentityPort).identityMatches(record)
-        : _process.pidInGroup(record.pid, record.pgid);
+        : _process.pidInGroup(record.pid, record.pgid, tree: record.tree);
     if (!identity) {
       _errorCtrl.add(
         'Paused session identity no longer matches; no signal was sent.',
@@ -842,7 +862,7 @@ class AppController {
 
     bool continued;
     try {
-      continued = _process.continueGroup(record.pgid);
+      continued = _process.continueGroup(record.pgid, tree: record.tree);
     } catch (error) {
       _errorCtrl.add(
         'Could not resume recovered process group (${record.pgid}): $error',
@@ -926,10 +946,10 @@ class AppController {
     _emit(inst, LifecycleState.pausing);
     if (!await _persistPaused(inst)) return false;
     try {
-      if (!_process.stopGroup(inst.pgid)) {
+      if (!_process.stopGroup(inst.pgid, tree: inst.tree)) {
         throw StateError('could not stop process group');
       }
-      if (!_process.groupAlive(inst.pgid)) {
+      if (!_process.groupAlive(inst.pgid, tree: inst.tree)) {
         throw StateError('application exited while pausing');
       }
       await _returnToLauncher();
@@ -962,8 +982,8 @@ class AppController {
     if (inst.state == LifecycleState.paused) {
       try {
         _emit(inst, LifecycleState.resuming);
-        if (!_process.continueGroup(inst.pgid) ||
-            !_process.groupAlive(inst.pgid)) {
+        if (!_process.continueGroup(inst.pgid, tree: inst.tree) ||
+            !_process.groupAlive(inst.pgid, tree: inst.tree)) {
           throw StateError('could not resume application after Guide error');
         }
         await _compositor.showApplication(inst.conId);
@@ -1007,7 +1027,11 @@ class AppController {
       _emit(inst, LifecycleState.failed);
     }
     try {
-      await _process.terminateGroup(inst.pgid, _options.closeTimeout);
+      await _process.terminateGroup(
+        inst.pgid,
+        _options.closeTimeout,
+        tree: inst.tree,
+      );
     } catch (e) {
       _errorCtrl.add('Could not terminate application: $e');
     }
@@ -1057,6 +1081,7 @@ class AppController {
           pid: inst.pid,
           pgid: inst.pgid,
           startTimeTicks: inst.startTimeTicks,
+          tree: inst.tree,
         ),
       );
       return true;

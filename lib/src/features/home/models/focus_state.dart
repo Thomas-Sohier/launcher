@@ -8,7 +8,9 @@
 // plain, trivially testable value type.
 
 import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 
 import 'dock_action.dart';
 import 'focus_region.dart';
@@ -30,11 +32,18 @@ class FocusState {
     Map<String, String> rememberedSelectionByPath = const {},
     this.tilesPerRow = 1,
     this.session,
+    this.libraryFilter = LibraryFilter.all,
   }) : sections = List.unmodifiable(sections),
        dock = List.unmodifiable(dock),
        folderPath = List.unmodifiable(folderPath),
        rememberedSelectionByPath = Map.unmodifiable(rememberedSelectionByPath),
-       currentEntries = _entriesOf(sections, sectionIndex, folderPath, session);
+       currentEntries = _entriesOf(
+         sections,
+         sectionIndex,
+         folderPath,
+         session,
+         libraryFilter,
+       );
 
   // Keeps unchanged collections identical, which is important for Riverpod
   // selectors (moving a tile must not rebuild the dock or status bar).
@@ -49,6 +58,7 @@ class FocusState {
     required this.rememberedSelectionByPath,
     required this.tilesPerRow,
     required this.session,
+    required this.libraryFilter,
     required this.currentEntries,
   });
 
@@ -70,6 +80,10 @@ class FocusState {
   /// leads the root row of every section, moved there rather than duplicated.
   final CatalogApplication? session;
 
+  /// Filter of the "All software" grid while it is open; ephemeral, back to
+  /// [LibraryFilter.all] each time a folder opens or closes.
+  final LibraryFilter libraryFilter;
+
   /// Tiles of the current view: the section row, or the open folder's
   /// children. Computed once per state and carried over while the view is the
   /// same, so selectors on it only fire when the tiles really change.
@@ -80,13 +94,17 @@ class FocusState {
     int sectionIndex,
     List<String> folderPath,
     CatalogApplication? session,
+    LibraryFilter filter,
   ) {
     if (sections.isEmpty) return const [];
     var nodes = sections[sectionIndex.clamp(0, sections.length - 1)].entries;
     for (final id in folderPath) {
       final folders = nodes.whereType<CatalogFolder>().where((f) => f.id == id);
       if (folders.isEmpty) return const [];
-      nodes = folders.first.children;
+      final folder = folders.first;
+      nodes = folder is AllSoftwareFolder
+          ? filter.apply(folder.children.cast<CatalogApplication>())
+          : folder.children;
     }
     if (session == null || folderPath.isNotEmpty) return nodes;
     return List.unmodifiable([
@@ -174,6 +192,7 @@ class FocusState {
     int? tilesPerRow,
     CatalogApplication? session,
     bool clearSession = false,
+    LibraryFilter? libraryFilter,
   }) {
     final nextSections = sections == null
         ? this.sections
@@ -183,7 +202,9 @@ class FocusState {
         ? this.folderPath
         : List<String>.unmodifiable(folderPath);
     final nextSession = clearSession ? null : session ?? this.session;
+    final nextFilter = libraryFilter ?? this.libraryFilter;
     final sameView =
+        nextFilter == this.libraryFilter &&
         identical(nextSections, this.sections) &&
         nextSectionIndex == this.sectionIndex &&
         _listEquals(nextPath, this.folderPath) &&
@@ -201,9 +222,16 @@ class FocusState {
           : Map.unmodifiable(rememberedSelectionByPath),
       tilesPerRow: tilesPerRow ?? this.tilesPerRow,
       session: nextSession,
+      libraryFilter: nextFilter,
       currentEntries: sameView
           ? currentEntries
-          : _entriesOf(nextSections, nextSectionIndex, nextPath, nextSession),
+          : _entriesOf(
+              nextSections,
+              nextSectionIndex,
+              nextPath,
+              nextSession,
+              nextFilter,
+            ),
     );
   }
 
@@ -219,6 +247,7 @@ class FocusState {
           tileIndex == other.tileIndex &&
           dockIndex == other.dockIndex &&
           tilesPerRow == other.tilesPerRow &&
+          libraryFilter == other.libraryFilter &&
           identical(sections, other.sections) &&
           identical(dock, other.dock) &&
           identical(session, other.session) &&
@@ -235,6 +264,7 @@ class FocusState {
     tileIndex,
     dockIndex,
     tilesPerRow,
+    libraryFilter,
     identityHashCode(sections),
     identityHashCode(dock),
     identityHashCode(session),

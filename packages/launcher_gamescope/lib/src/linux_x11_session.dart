@@ -109,14 +109,24 @@ typedef _QueryTreeD = int Function(
 );
 typedef _PollC = Int32 Function(Pointer<Uint8>, Uint64, Int32);
 typedef _PollD = int Function(Pointer<Uint8>, int, int);
-typedef _ErrorHandlerC = Int32 Function(Pointer<Void>, Pointer<Void>);
+typedef _ErrorHandlerC = Void Function(Pointer<Void>, Pointer<Void>);
 typedef _SetErrorHandlerC = Pointer<Void> Function(Pointer<Void>);
 typedef _SetErrorHandlerD = Pointer<Void> Function(Pointer<Void>);
 
 /// Erreur X asynchrone (ex. BadWindow sur une fenêtre détruite entre-temps) :
 /// le gestionnaire par défaut de Xlib quitterait le processus, on l'ignore et
 /// on laisse la requête suivante échouer proprement.
-int _ignoreXError(Pointer<Void> display, Pointer<Void> event) => 0;
+///
+/// `XSetErrorHandler` est global au processus : Xlib peut appeler ce rappel
+/// depuis le thread de l'autre isolate (événements). Un `Pointer.fromFunction`
+/// ferait alors abandonner la VM (« Cannot invoke native callback from a
+/// different isolate ») ; un `NativeCallable.listener` est appelable de
+/// n'importe quel thread. Il ne renvoie rien : Xlib ignore la valeur de retour
+/// du gestionnaire. Jamais fermé : Xlib peut le rappeler jusqu'à la fin.
+final NativeCallable<_ErrorHandlerC> _ignoreXError =
+    NativeCallable<_ErrorHandlerC>.listener(
+  (Pointer<Void> display, Pointer<Void> event) {},
+);
 
 class _Xlib {
   _Xlib._(DynamicLibrary lib)
@@ -193,9 +203,7 @@ class _XConnection {
 
   factory _XConnection.open() {
     final x = _Xlib.load();
-    x.setErrorHandler(
-      Pointer.fromFunction<_ErrorHandlerC>(_ignoreXError, 0).cast<Void>(),
-    );
+    x.setErrorHandler(_ignoreXError.nativeFunction.cast<Void>());
     final display = x.openDisplay(nullptr);
     if (display == nullptr) {
       throw const X11Exception('XOpenDisplay failed (is DISPLAY set?)');

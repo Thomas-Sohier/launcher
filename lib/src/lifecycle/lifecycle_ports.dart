@@ -108,9 +108,14 @@ class LifecycleOptions {
     required this.launchTimeout,
     required this.closeTimeout,
     this.isolationTimeout = const Duration(seconds: 2),
+    this.steamWindowTimeout = const Duration(minutes: 3),
   });
 
   final Duration launchTimeout;
+
+  /// Wait for a Steam game's window once the game has started: a Proton
+  /// game can compile shaders for minutes before its first window.
+  final Duration steamWindowTimeout;
   final Duration closeTimeout;
   final Duration isolationTimeout;
 }
@@ -127,25 +132,44 @@ class ProcessLaunch {
     required this.pid,
     required this.pgid,
     this.startTimeTicks,
+    this.tree = false,
   });
 
   final ProcessHandle process;
   final int pid;
   final int pgid;
 
+  /// True when the application is not a process group of its own but the
+  /// process tree rooted at [pgid] (a Steam game inside the Steam client's
+  /// group): signals then reach that tree only, never the client.
+  final bool tree;
+
   /// Linux `/proc/<pid>/stat` start time. It prevents PID reuse during recovery.
   final int? startTimeTicks;
 }
 
-/// Port de contrôle des groupes de processus.
+/// Port de contrôle des groupes de processus. With `tree: true`, [pgid]
+/// names the root of a process tree instead (see [ProcessLaunch.tree]).
 abstract interface class ProcessPort {
+  /// Starts [application]. For a Steam game it returns once the game itself
+  /// runs, and throws [ProcessLaunchException] if it never does.
   Future<ProcessLaunch> launch(CatalogApplication application);
-  bool stopGroup(int pgid);
-  bool continueGroup(int pgid);
-  bool groupAlive(int pgid);
-  bool pidInGroup(int pid, int pgid);
-  Set<int> groupPids(int pgid);
-  Future<void> terminateGroup(int pgid, Duration timeout);
+  bool stopGroup(int pgid, {bool tree = false});
+  bool continueGroup(int pgid, {bool tree = false});
+  bool groupAlive(int pgid, {bool tree = false});
+  bool pidInGroup(int pid, int pgid, {bool tree = false});
+  Set<int> groupPids(int pgid, {bool tree = false});
+  Future<void> terminateGroup(int pgid, Duration timeout, {bool tree = false});
+}
+
+/// The application could not be started (translated by the implementation).
+class ProcessLaunchException implements Exception {
+  const ProcessLaunchException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'ProcessLaunchException: $message';
 }
 
 /// Implémenté par les adaptateurs capables de vérifier l'identité d'un PID
@@ -185,11 +209,13 @@ class PausedSessionRecord {
     required this.pid,
     required this.pgid,
     this.startTimeTicks,
+    this.tree = false,
   });
 
   final int pid;
   final int pgid;
   final int? startTimeTicks;
+  final bool tree;
 }
 
 /// Persistance minimale nécessaire à la récupération après crash.

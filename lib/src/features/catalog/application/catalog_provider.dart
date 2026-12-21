@@ -51,7 +51,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
       .watch(gamesCatalogProvider)
       .where((application) => !hidden.contains(application.id))
       .toList(growable: false);
-  // Installed applications: Steam, Flatpak and `.desktop` entries.
+  // Installed applications: Steam, Flatpak, `.desktop` entries and emulated games.
   final installed = ref
       .watch(appSourcesCatalogProvider)
       .where((application) => !hidden.contains(application.id))
@@ -72,8 +72,8 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   ];
   // Last launched first, as on the console, unless Settings keep the order of
   // the configuration (`home_order`); a row longer than `home_row_limit` ends
-  // on the "All software" grid (catalog_order.dart), in the order picked there
-  // with L/R, which keeps following the history.
+  // on the "All software" grid (catalog_order.dart), last launched first and
+  // filtered there with L/R, which keeps following the history.
   final recent = ref.watch(launchOrderProvider);
   final homeOrder = ref.watch(
     settingsProvider.select((settings) => settings.homeOrder),
@@ -83,13 +83,9 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     settingsProvider.select((settings) => settings.homeRowLimit),
   );
   final strings = ref.watch(stringsProvider);
-  final sort = ref.watch(
-    settingsProvider.select((settings) => settings.allSoftwareSort),
-  );
   final all = AllSoftwareFolder(
     title: strings.text('All software'),
-    children: bySoftwareSort(applications, recent, sort),
-    sort: sort,
+    children: byRecency(applications, recent),
   );
   CatalogNodeSection row(String name, List<CatalogNode> entries) =>
       CatalogNodeSection(
@@ -110,11 +106,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
           entries: favorites,
         );
   final installedBySource = [
-    for (final kind in const [
-      CatalogSourceKind.steam,
-      CatalogSourceKind.flatpak,
-      CatalogSourceKind.desktop,
-    ])
+    for (final kind in installedSourceKinds)
       (kind, installed.where((a) => a.source.kind == kind).toList()),
   ].where((group) => group.$2.isNotEmpty);
   if (!CatalogOrganizer.groupsAny(folderSources)) {

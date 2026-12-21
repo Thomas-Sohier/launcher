@@ -13,11 +13,11 @@ enum EntryType { native, x11 }
 /// Where a tile comes from. `steam`, `flatpak` and `desktop` are the
 /// installed-application sources (`AppSourcePort`); each can be grouped into
 /// a folder through `folder_sources`, like `local`.
-enum CatalogSourceKind { local, steam, flatpak, desktop, other }
+enum CatalogSourceKind { local, steam, flatpak, desktop, emulation, other }
 
-/// Order of the "All software" grid, picked there with L/R as on the console:
-/// last launched first, by title, or grouped by source.
-enum SoftwareSort { recent, title, source }
+/// `CatalogSource.groupId` (and id namespace) of the games found in the game
+/// folders: local entries that are not user additions.
+const gamesGroupId = 'games';
 
 /// Order of the home rows, their folders and the favourites: last launched
 /// first as on the console, or the order of the configuration.

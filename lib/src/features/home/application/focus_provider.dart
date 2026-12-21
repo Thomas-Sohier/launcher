@@ -9,7 +9,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -160,6 +162,7 @@ class FocusNotifier extends Notifier<FocusState> {
     final index = folder.children.indexWhere((node) => node.id == wanted);
     state = state.copyWith(
       folderPath: path,
+      libraryFilter: LibraryFilter.all,
       tileIndex: index < 0 ? 0 : index,
       region: FocusRegion.tiles,
     );
@@ -175,6 +178,7 @@ class FocusNotifier extends Notifier<FocusState> {
     final path = state.folderPath.sublist(0, state.folderPath.length - 1);
     final parent = state.copyWith(
       folderPath: path,
+      libraryFilter: LibraryFilter.all,
       rememberedSelectionByPath: remembered,
       region: FocusRegion.tiles,
     );
@@ -241,6 +245,25 @@ class FocusNotifier extends Notifier<FocusState> {
   void setTilesPerRow(int columns) {
     if (columns < 1 || columns == state.tilesPerRow) return;
     state = state.copyWith(tilesPerRow: columns);
+  }
+
+  /// In the "All software" grid, moves its filter [step] (±1) along, skipping
+  /// the empty ones, and puts the cursor on the first tile. False outside the
+  /// grid or when no other filter has anything (for the boundary sound).
+  bool cycleLibraryFilter(int step) {
+    final folder = state.currentFolder;
+    if (folder is! AllSoftwareFolder) return false;
+    final next = state.libraryFilter.step(
+      step,
+      folder.children.cast<CatalogApplication>(),
+    );
+    if (next == state.libraryFilter) return false;
+    state = state.copyWith(
+      libraryFilter: next,
+      tileIndex: 0,
+      region: FocusRegion.tiles,
+    );
+    return true;
   }
 
   bool nextSection() {

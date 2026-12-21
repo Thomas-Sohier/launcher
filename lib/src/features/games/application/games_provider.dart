@@ -52,11 +52,11 @@ final gamesCatalogProvider = Provider<List<CatalogApplication>>((ref) {
   return [
     for (final game in games)
       CatalogApplicationAdapter(
-        namespace: 'games',
+        namespace: gamesGroupId,
         sourceId: game.path,
         source: const CatalogSource(
           kind: CatalogSourceKind.local,
-          groupId: 'games',
+          groupId: gamesGroupId,
         ),
         title: game.title,
         subtitle: game.folder,

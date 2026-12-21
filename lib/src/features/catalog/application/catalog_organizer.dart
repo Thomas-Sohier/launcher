@@ -14,6 +14,7 @@ class CatalogOrganizer {
     CatalogSourceKind.steam: 'Steam',
     CatalogSourceKind.flatpak: 'Flatpak',
     CatalogSourceKind.desktop: 'Applications',
+    CatalogSourceKind.emulation: 'Emulation',
   };
 
   /// Whether [folderSources] groups at least one known source.

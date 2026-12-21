@@ -18,7 +18,7 @@ class HomeFooter extends StatelessWidget {
     this.sectionName,
     this.canSwitchSection = false,
     this.canGoBack = false,
-    this.sortLabel,
+    this.filterLabel,
     this.battery,
   });
 
@@ -32,8 +32,9 @@ class HomeFooter extends StatelessWidget {
   /// sees it without opening Settings. Null when no controller reports one.
   final ControllerBattery? battery;
 
-  /// Current order of the "All software" grid, changed with R; null elsewhere.
-  final String? sortLabel;
+  /// Current filter of the "All software" grid, changed with L/R; null
+  /// elsewhere.
+  final String? filterLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +45,7 @@ class HomeFooter extends StatelessWidget {
     final unit = m.scale;
     final gap = m.safeInset * .5;
     final section = sectionName;
-    final sort = sortLabel;
+    final filter = filterLabel;
     return SizedBox(
       height: m.footerHeight,
       child: Column(
@@ -121,8 +122,8 @@ class HomeFooter extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (sort != null) ...[
-                    ControllerHint(button: 'R', label: sort, unit: unit),
+                  if (filter != null) ...[
+                    ControllerHint(button: 'R', label: filter, unit: unit),
                     SizedBox(width: gap * 1.2),
                   ],
                   if (canGoBack) ...[

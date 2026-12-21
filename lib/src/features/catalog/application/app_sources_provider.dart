@@ -1,4 +1,4 @@
-// Installed applications (Steam, Flatpak, `.desktop`) as catalogue tiles.
+// Installed applications (Steam, Flatpak, `.desktop`, emulation) as catalogue tiles.
 //
 // Each source is scanned on its own and only when enabled in Settings › Games
 // (`source_*`); a failing source gives an empty list and never hides the
@@ -17,12 +17,21 @@ final appSourceCacheRootProvider = Provider<String>(
   (_) => '${launcherCacheRoot()}/apps/artwork',
 );
 
+/// Source kinds of the installed-application ports, in catalogue order.
+const installedSourceKinds = [
+  CatalogSourceKind.steam,
+  CatalogSourceKind.flatpak,
+  CatalogSourceKind.desktop,
+  CatalogSourceKind.emulation,
+];
+
 /// Whether Settings turns [kind] on.
 bool appSourceEnabled(Settings settings, CatalogSourceKind kind) =>
     switch (kind) {
       CatalogSourceKind.steam => settings.steamSource,
       CatalogSourceKind.flatpak => settings.flatpakSource,
       CatalogSourceKind.desktop => settings.desktopSource,
+      CatalogSourceKind.emulation => settings.emulationSource,
       _ => false,
     };
 
@@ -73,15 +82,11 @@ final appSourceTilesProvider =
     });
 
 /// The tiles of every enabled source, in catalogue order: Steam, Flatpak,
-/// then `.desktop`. Ids are `steam:<appid>`, `flatpak:<appid>` and
-/// `desktop:<file>`.
+/// `.desktop`, then emulation. Ids are `steam:<appid>`, `flatpak:<appid>`,
+/// `desktop:<file>` and `emulation:<system>:<rom>`.
 final appSourcesCatalogProvider = Provider<List<CatalogApplication>>((ref) {
   return [
-    for (final kind in const [
-      CatalogSourceKind.steam,
-      CatalogSourceKind.flatpak,
-      CatalogSourceKind.desktop,
-    ])
+    for (final kind in installedSourceKinds)
       for (final tile
           in ref.watch(appSourceTilesProvider(kind)).value ??
               const <SourceTile>[])

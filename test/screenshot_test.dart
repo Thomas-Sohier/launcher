@@ -20,6 +20,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_order.d
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
@@ -411,20 +412,19 @@ void main() {
         CatalogApplicationAdapter(
           namespace: 'local',
           sourceId: '$i',
-          source: const CatalogSource(kind: CatalogSourceKind.local),
+          source: CatalogSource(
+            kind: i.isEven ? CatalogSourceKind.steam : CatalogSourceKind.local,
+          ),
           title: [..._media, ..._games][i % 7].title,
           artwork: Uri.file('$_artDir/${[..._media, ..._games][i % 7].id}.png'),
           launchSpec: ApplicationLaunchSpec(executable: '$i'),
         ),
     ];
-    // Opened, the grid shows the whole catalogue sorted by title, the order
-    // being named in the footer (R).
+    // Opened, the grid shows the Steam filter, named in the footer with its
+    // count (L/R).
     final all = AllSoftwareFolder(
       title: const AppStrings('fr').text('All software'),
-      children: opened
-          ? bySoftwareSort(apps, const [], SoftwareSort.title)
-          : apps,
-      sort: opened ? SoftwareSort.title : SoftwareSort.recent,
+      children: apps,
     );
     return _homePreview(
       settings: config.settings,
@@ -437,6 +437,7 @@ void main() {
           ),
         ],
         folderPath: [if (opened) all.id],
+        libraryFilter: opened ? LibraryFilter.steam : LibraryFilter.all,
         tileIndex: opened ? 0 : Settings.defaultHomeRowLimit,
         tilesPerRow: ResponsiveMetrics.of(const Size(1920, 1080)).gridColumns,
       ),
@@ -797,7 +798,7 @@ void main() {
     ),
   );
   testWidgets(
-    'home All software grid sorted by title 1920x1080',
+    'home All software grid filtered 1920x1080',
     (t) => capture(
       t,
       'home_all_software_grid_1920x1080',

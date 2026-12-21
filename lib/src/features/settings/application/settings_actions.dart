@@ -197,6 +197,13 @@ class SettingsActions {
           settings.desktopSource,
           settings.copyWith(desktopSource: !settings.desktopSource),
         );
+      case SettingsRowAction.toggleEmulationSource:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Emulation',
+          settings.emulationSource,
+          settings.copyWith(emulationSource: !settings.emulationSource),
+        );
       case SettingsRowAction.toggleCloseSteam:
         final settings = ref.read(settingsProvider);
         await _toggled(
@@ -280,22 +287,6 @@ class SettingsActions {
     );
   }
 
-  /// Moves the "All software" grid to the next order ([step] 1) or the
-  /// previous one (-1), wrapping around. The footer shows the new order, so
-  /// only a failure is announced.
-  Future<void> cycleAllSoftwareSort(int step) async {
-    final settings = ref.read(settingsProvider);
-    const sorts = SoftwareSort.values;
-    final sort = sorts[(settings.allSoftwareSort.index + step) % sorts.length];
-    try {
-      await ref
-          .read(configProvider.notifier)
-          .saveSettings(settings.copyWith(allSoftwareSort: sort));
-    } catch (error) {
-      _fail(_strings.labelled('Could not save setting', error));
-    }
-  }
-
   /// Saves the [value] set on the numeric [row]; an unchanged value writes
   /// nothing.
   Future<void> saveStepper(RowDef row, int value) async {
@@ -352,11 +343,7 @@ class SettingsActions {
   );
 
   void _refreshAppSources() {
-    for (final kind in const [
-      CatalogSourceKind.steam,
-      CatalogSourceKind.flatpak,
-      CatalogSourceKind.desktop,
-    ]) {
+    for (final kind in installedSourceKinds) {
       ref.invalidate(appSourceTilesProvider(kind));
     }
     _toast(_strings.text('Applications refreshed'));

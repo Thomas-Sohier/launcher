@@ -42,19 +42,19 @@ class _FakeProcess implements ProcessPort {
   }
 
   @override
-  bool stopGroup(int pgid) {
+  bool stopGroup(int pgid, {bool tree = false}) {
     events.add('stop');
     return stopSucceeds;
   }
 
   @override
-  bool continueGroup(int pgid) {
+  bool continueGroup(int pgid, {bool tree = false}) {
     events.add('continue');
     return continueSucceeds;
   }
 
   @override
-  bool groupAlive(int pgid) {
+  bool groupAlive(int pgid, {bool tree = false}) {
     if (descendantChecksBeforeExit case final limit?) {
       return _aliveChecks++ < limit;
     }
@@ -64,13 +64,17 @@ class _FakeProcess implements ProcessPort {
   void exitLeader() => handle._exit.complete(0);
 
   @override
-  bool pidInGroup(int pid, int pgid) => pid == 101;
+  bool pidInGroup(int pid, int pgid, {bool tree = false}) => pid == 101;
 
   @override
-  Set<int> groupPids(int pgid) => {101};
+  Set<int> groupPids(int pgid, {bool tree = false}) => {101};
 
   @override
-  Future<void> terminateGroup(int pgid, Duration timeout) async {
+  Future<void> terminateGroup(
+    int pgid,
+    Duration timeout, {
+    bool tree = false,
+  }) async {
     events.add('terminate');
     alive = false;
   }

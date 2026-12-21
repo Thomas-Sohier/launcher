@@ -197,9 +197,6 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     gameFolders: listChanged(next.gameFolders, base.gameFolders)
         ? next.gameFolders
         : current.gameFolders,
-    allSoftwareSort: next.allSoftwareSort != base.allSoftwareSort
-        ? next.allSoftwareSort
-        : current.allSoftwareSort,
     homeOrder: next.homeOrder != base.homeOrder
         ? next.homeOrder
         : current.homeOrder,
@@ -218,6 +215,9 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     desktopSource: next.desktopSource != base.desktopSource
         ? next.desktopSource
         : current.desktopSource,
+    emulationSource: next.emulationSource != base.emulationSource
+        ? next.emulationSource
+        : current.emulationSource,
     closeSteamAfterGame: next.closeSteamAfterGame != base.closeSteamAfterGame
         ? next.closeSteamAfterGame
         : current.closeSteamAfterGame,

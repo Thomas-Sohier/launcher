@@ -131,6 +131,9 @@ class AppStrings {
 }
 
 const _fr = <String, String>{
+  'Steam is open on the desktop: close it to launch this game.':
+      'Steam est ouvert sur le Bureau : fermez-le pour lancer ce jeu.',
+  'Steam did not start the game.': "Steam n'a pas démarré le jeu.",
   'Quick settings': 'Réglages rapides',
   'Brightness': 'Luminosité',
   'Performance profile': 'Profil de performance',
@@ -254,9 +257,11 @@ const _fr = <String, String>{
   'Options': 'Options',
   'Favorites': 'Favoris',
   'All software': 'Tous les logiciels',
-  'Sort': 'Tri',
   'Last launched': 'Dernier lancement',
-  'Title': 'Titre',
+  'All': 'Tout',
+  'Emulation': 'Émulation',
+  'PC games': 'Jeux PC',
+  'My additions': 'Mes ajouts',
   'Added to favourites': 'Ajoutée aux favoris',
   'Removed from favourites': 'Retirée des favoris',
   'Informations': 'Informations',

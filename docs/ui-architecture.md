@@ -156,11 +156,12 @@ rangées, dossiers et favoris reçoivent un historique vide) et coupure à
 (`catalog/application/catalog_order.dart`). Cette tuile est un dossier comme
 les autres (`AllSoftwareFolder`) : ouverture, grille, retour et fil d'Ariane
 n'ont rien de particulier ; seul `CatalogTile` la dessine avec un glyphe au
-lieu de l'aperçu 2×2. Ses enfants sont triés par `bySoftwareSort` selon
-`Settings.allSoftwareSort`, qu'elle porte (`AllSoftwareFolder.sort`) pour le
-pied de page. Dans cette grille, `HomeInput` détourne L/R vers
-`SettingsActions.cycleAllSoftwareSort` ; la grille retriée revient par
-`sectionsProvider` et `FocusNotifier` garde le curseur sur la tuile, par id. L'historique (`launch_history.dart`) est alimenté par
+lieu de l'aperçu 2×2. Ses enfants suivent `byRecency`. Dans cette grille,
+`HomeInput` détourne L/R vers `FocusNotifier.cycleLibraryFilter` : le filtre
+(`LibraryFilter`, `catalog/models/library_filter.dart`, seul endroit qui dit
+qui appartient à quoi) est un état éphémère de `FocusState`, remis à *Tout* à
+chaque ouverture ou fermeture de dossier, et `currentEntries` l'applique ; le
+pied de page affiche « ‹ nom · nombre › ». L'historique (`launch_history.dart`) est alimenté par
 `ShellController` depuis le flux du contrôleur de cycle de vie, pas par un
 `ref.listen` : un provider que plus aucun widget n'écoute est mis en pause
 par Riverpod, et un lancement passerait inaperçu. Chaque entrée garde l'id, le
@@ -218,7 +219,7 @@ son enfant tel quel : les tests de widgets et les goldens ne changent pas.
 
 ## Focus et sons
 
-Tout élément sélectionnable porte `FocusFrame` (`shared/widgets/focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation est infinie ; elle se fige quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
+Tout élément sélectionnable porte `FocusFrame` (`shared/widgets/focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `FocusFrameTokens.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour. La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
 
 Les sons sont déclenchés par les classes de surface (`app/shell/input/`) selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker et surcharge le provider. Les tests restent ainsi silencieux sans configuration. Le worker écrit dans un `SoundOutputPort` (ALSA sur Linux via `LinuxSoundOutput`, repli muet ailleurs), choisi par `platformSoundOutput()` dans `providers/audio_providers.dart`.
 

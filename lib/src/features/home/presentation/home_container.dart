@@ -131,13 +131,12 @@ class _HomeFooterHost extends ConsumerWidget {
             : 'Resume',
       ),
     );
-    // In the "All software" grid, L/R pick its order instead of the section.
-    final sort = ref.watch(
+    // In the "All software" grid, L/R pick its filter instead of the section.
+    final filter = ref.watch(
       focusProvider.select(
-        (s) => switch (s.currentFolder) {
-          AllSoftwareFolder(:final sort) => sort,
-          _ => null,
-        },
+        (s) => s.currentFolder is AllSoftwareFolder
+            ? '‹ ${strings.text(s.libraryFilter.label)} · ${s.currentEntries.length} ›'
+            : null,
       ),
     );
     return HomeFooter(
@@ -150,11 +149,9 @@ class _HomeFooterHost extends ConsumerWidget {
           : null,
       sectionName: ref.watch(focusProvider.select((s) => _sectionLabel(s))),
       canSwitchSection:
-          sort == null &&
+          filter == null &&
           ref.watch(focusProvider.select((s) => s.sections.length > 1)),
-      sortLabel: sort == null
-          ? null
-          : strings.labelled('Sort', strings.text(_sortName(sort))),
+      filterLabel: filter,
       canGoBack: ref.watch(
         focusProvider.select((s) => s.folderPath.isNotEmpty),
       ),
@@ -214,12 +211,6 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
     });
   }
 }
-
-String _sortName(SoftwareSort sort) => switch (sort) {
-  SoftwareSort.recent => 'Last launched',
-  SoftwareSort.title => 'Title',
-  SoftwareSort.source => 'Source',
-};
 
 /// Section label shown in the footer: the open folder adds a breadcrumb
 /// (`Accueil › PC local`) so the depth is visible without a second header.

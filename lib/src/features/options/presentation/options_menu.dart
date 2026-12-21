@@ -169,6 +169,7 @@ class OptionsMenu extends ConsumerWidget {
                       CatalogSourceKind.steam => 'Steam',
                       CatalogSourceKind.flatpak => 'Flatpak',
                       CatalogSourceKind.desktop => strings.text('Applications'),
+                      CatalogSourceKind.emulation => strings.text('Emulation'),
                       CatalogSourceKind.other => strings.text('Other'),
                     }),
                     line(

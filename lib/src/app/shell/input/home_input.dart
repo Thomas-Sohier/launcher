@@ -41,14 +41,12 @@ class HomeInput extends ShellInput {
         cursor(focus.down());
       case NavKey.l:
       case NavKey.minus:
-        if (_sortAllSoftware(-1)) return;
-        sfx(
-          focus.previousSection() ? SoundEffect.section : SoundEffect.boundary,
+        section(
+          _inLibrary ? focus.cycleLibraryFilter(-1) : focus.previousSection(),
         );
       case NavKey.r:
       case NavKey.plus:
-        if (_sortAllSoftware(1)) return;
-        sfx(focus.nextSection() ? SoundEffect.section : SoundEffect.boundary);
+        section(_inLibrary ? focus.cycleLibraryFilter(1) : focus.nextSection());
       case NavKey.a:
         _throttledConfirm();
       case NavKey.b:
@@ -113,16 +111,9 @@ class HomeInput extends ShellInput {
     ctrl.launch(entry);
   }
 
-  /// In the "All software" grid, L/R change its order instead of the section,
-  /// as on the console. The cursor stays on its tile, found by id.
-  bool _sortAllSoftware(int step) {
-    if (ref.read(focusProvider).currentFolder is! AllSoftwareFolder) {
-      return false;
-    }
-    sfx(SoundEffect.section);
-    run(ref.read(settingsActionsProvider).cycleAllSoftwareSort(step));
-    return true;
-  }
+  /// In the "All software" grid, L/R change its filter instead of the section.
+  bool get _inLibrary =>
+      ref.read(focusProvider).currentFolder is AllSoftwareFolder;
 
   void _onDockAction(DockAction action) {
     switch (action) {

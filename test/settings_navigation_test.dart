@@ -143,7 +143,7 @@ void main() {
       container.read(settingsNavProvider).row.action,
       SettingsRowAction.toggleSteamSource,
     );
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 5; i++) {
       navigation.down();
     }
     expect(

@@ -1,5 +1,6 @@
 // The console selection frame: a cyan outline drawn just outside the focused
 // element, with a slow colour pulse and a short "pop" when focus arrives.
+// The pulse breathes a few times then rests, so an idle screen draws nothing.
 // Shared by the home tiles, the dock, the Guide menu and the settings lists so
 // every screen speaks the same focus language.
 
@@ -36,6 +37,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
   // Durations come from the theme, which is only readable once the element
   // is mounted: they are set in didChangeDependencies.
   late final AnimationController _pulse = AnimationController(vsync: this);
+  late int _pulsePasses;
   late final AnimationController _pop = AnimationController(
     vsync: this,
     value: 1,
@@ -47,6 +49,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
     super.didChangeDependencies();
     final tokens = context.launcher.theme.focus;
     _pulse.duration = tokens.pulse;
+    _pulsePasses = tokens.pulsePasses;
     _pop.duration = tokens.pop;
     // Accessibility setting, also used by widget tests to settle frames.
     _animate = !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
@@ -67,7 +70,11 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
       _pop.value = 1;
       return;
     }
-    if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
+    if (popIn || !_pulse.isAnimating) {
+      _pulse
+        ..value = 0
+        ..repeat(reverse: true, count: _pulsePasses);
+    }
     if (popIn) _pop.forward(from: 0);
   }
 
@@ -80,17 +87,21 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      foregroundPainter: _FramePainter(
-        active: widget.active,
-        theme: context.launcher.theme,
-        unit: widget.unit,
-        radius: widget.radius,
-        circle: widget.circle,
-        pulse: _pulse,
-        pop: _pop,
+    // The boundary keeps the frame's animation frames out of the parent's
+    // layer: only the outline is re-recorded, never the screen around it.
+    return RepaintBoundary(
+      child: CustomPaint(
+        foregroundPainter: _FramePainter(
+          active: widget.active,
+          theme: context.launcher.theme,
+          unit: widget.unit,
+          radius: widget.radius,
+          circle: widget.circle,
+          pulse: _pulse,
+          pop: _pop,
+        ),
+        child: RepaintBoundary(child: widget.child),
       ),
-      child: RepaintBoundary(child: widget.child),
     );
   }
 }

@@ -46,6 +46,10 @@ class ShellInput {
   void cursor(bool moved) =>
       sfx(moved ? SoundEffect.move : SoundEffect.boundary);
 
+  /// Section or filter feedback: a chime when it changed, a bump otherwise.
+  void section(bool changed) =>
+      sfx(changed ? SoundEffect.section : SoundEffect.boundary);
+
   /// A confirmation or progress note; [ToastSeverity.error] for a refusal or
   /// a failed side effect, which the pill draws in the danger colour.
   void toast(String message, {ToastSeverity severity = ToastSeverity.info}) =>

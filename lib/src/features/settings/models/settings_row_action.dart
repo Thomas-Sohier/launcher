@@ -21,6 +21,7 @@ enum SettingsRowAction {
   toggleSteamSource,
   toggleFlatpakSource,
   toggleDesktopSource,
+  toggleEmulationSource,
   toggleCloseSteam,
   refreshAppSources,
 }

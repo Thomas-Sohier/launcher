@@ -11,10 +11,35 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   `source_*`, ids `steam:`/`flatpak:`/`desktop:`, lancement Steam à la demande
   (`steam -silent steam://rungameid/<appid>`, `steamAppId` dans le spec).
 - [ ] **`close_steam_after_game` non appliqué** : le réglage existe (défaut
-  `true`) mais le cycle de vie ne ferme pas Steam. À faire avec le backend
-  gamescope : suivre la fenêtre du jeu par `STEAM_GAME`, puis, à sa fermeture,
-  `steam -shutdown` (seulement si c'est le launcher qui a démarré Steam) ; et
-  un écran d'attente pendant le démarrage à froid de Steam.
+  `true`) mais le cycle de vie ne ferme pas Steam. Le jeu est désormais suivi
+  par l'arbre de son reaper (`ProcessLauncher`) ; reste, à sa fin,
+  `steam -shutdown` (seulement si c'est le launcher qui a démarré Steam).
+- [ ] **Jeu Steam suivi par son reaper, à valider sur la cible** : lancement
+  pendant une mise à jour du client, pause/reprise (SIGSTOP de l'arbre du
+  reaper, Steam intact), fermeture depuis le Guide, retour à l'accueil quand
+  on quitte le jeu, fenêtre trouvée par PID de l'arbre (Proton). Pas
+  d'annulation possible pendant l'attente du jeu (3 min max). Refus quand
+  le Steam de KDE tourne (gamescope imbriqué en mode Bureau).
+- [ ] **Clavier virtuel à la manette** : saisir ou corriger le titre et les
+  arguments d'une application ajoutée à la main (Paramètres › Applications) ;
+  en attendant, titre déduit du fichier, modifiable dans `config.toml`.
+- [ ] **Couches : `AllSoftwareFolder` dans la couche application** : le
+  modèle `focus_state.dart` importe `catalog_order.dart` pour le tester ;
+  déplacer `AllSoftwareFolder` dans les modèles du catalogue.
+- [ ] **Libellé du filtre construit dans la vue** : `‹ nom · N ›` est assemblé
+  dans un `select` de `home_container.dart` ; le porter par un helper
+  d'`AppStrings`.
+- [ ] **Titres non traduits** : dossiers de `catalog_organizer.dart`
+  (« Applications », « Emulation ») et sources « Steam »/« Flatpak » de
+  `options_menu.dart` contournent `strings.text`.
+- [ ] **`appSourceEnabled` ignore un kind inconnu** (`_ => false`) en silence
+  (`app_sources_provider.dart`).
+- [ ] **Doublon possible Ryujinx** : un `.desktop` Ryujinx/EmuDeck apparaîtrait
+  aussi dans « Applications » ; filtrer les lanceurs d'émulateurs côté
+  `DesktopEntries`/`FlatpakApps`.
+- [ ] **Messages d'échec de lancement non traduits** : hors échecs Steam
+  (`ProcessLaunchException`, traduits), `AppController` publie des chaînes
+  anglaises brutes (`Failed to spawn …`) affichées en toast.
 
 - [x] **Batterie dans la barre d'état** : `BatteryPort`, `LinuxBattery` (UPower), réglage `show_battery`.
 
@@ -66,11 +91,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   passage en `running`) ; rangées, dossiers et favoris triés par dernier
   lancement (`catalog_order.dart`) ; rangée coupée à `home_row_limit` (12 par
   défaut, 6 à 100, réglée aux flèches dans Paramètres) + tuile *Tous les
-  logiciels* (tout le catalogue en grille), triée au choix avec L/R dans la
-  grille (dernier lancement, titre, source ; `all_software_sort`) ; réglage
-  *Ordre des tuiles* (`home_order`) pour garder l'ordre de la config. Deux
-  appuis sur R plus rapides que l'écriture de `config.toml` n'avancent que
-  d'un cran (l'action relit le réglage persisté).
+  logiciels* (tout le catalogue en grille), classée par dernier lancement et
+  filtrée avec L/R dans la grille (Tout, Jeux, Steam, Émulation, Jeux PC,
+  Applications, Mes ajouts ; `library_filter.dart`) ; réglage
+  *Ordre des tuiles* (`home_order`) pour garder l'ordre de la config.
 
 ## Partiellement faits / incohérences
 
@@ -189,18 +213,20 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   bureau. Bascule vers le Bureau validée (21/12/2026). Pas de confirmation
   avant la bascule : une session en pause est perdue. La sortie de session
   tue le launcher par SIGKILL (pas d'arrêt propre possible).
-- [ ] **Plantage X11 au lancement d'un jeu Steam** (`BUGS.md`) : gestionnaire
-  d'erreurs Xlib appelé depuis l'isolate d'événements. Bloque les jeux Steam
+- [ ] **Plantage X11 au lancement d'un jeu Steam** : gestionnaire d'erreurs
+  Xlib appelé depuis l'isolate d'événements. Corrigé (`NativeCallable.listener`
+  appelable de tout thread), **à valider sur la cible** en lançant un jeu Steam
   dans la session dédiée.
-- [ ] **CPU au repos** (`BUGS.md`) : ~57 % d'un cœur à l'accueil, pulsation
-  du cadre de focus probable.
+- [ ] **CPU au repos** : ~57 % d'un cœur à l'accueil, causé par la pulsation
+  infinie du cadre de focus. Pulsation bornée à ~5 s après chaque arrivée du
+  focus, **à mesurer sur la cible** (`top`, accueil sans entrée).
 - [ ] **Mesurer le gain mémoire/CPU** face à la session Steam d'origine
   (référence dans `BUGS.md`).
 - [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne
   n'assombrit ni n'éteint l'écran (ni gamescope ni steamos-manager). Le
   launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`
   du compositeur gamescope aujourd'hui vide).
-- [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib (`Pointer.fromFunction`) appelé depuis les deux isolates (**confirmé : plantage**, voir `BUGS.md`) ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
+- [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib appelé depuis les deux isolates (plantage confirmé, corrigé par `NativeCallable.listener`, à revalider) ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
 - [ ] **Catalogue Steam / Flatpak / .desktop** sur la Legion Go : vrais
   `libraryfolders.vdf` et `appmanifest_*.acf` (jeux sur carte SD, outils
   Proton bien écartés), disposition réelle de `appcache/librarycache/`
@@ -208,6 +234,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   Bazzite et des Flatpaks, démarrage à froid de Steam par
   `steam -silent steam://rungameid/<appid>` (délai, pas de fenêtre Big Picture),
   fermeture de Steam après la partie (`close_steam_after_game`).
+
+- [ ] **Source Émulation (Switch)** sur la Legion Go : lancement de
+  `~/Applications/publish/Ryujinx.sh <rom>` (argv, plein écran), fenêtre
+  Ryujinx retrouvée par PID, pause `SIGSTOP`/reprise via le Guide, détection
+  des candidats (`PATH`, Flatpak `org.ryujinx.Ryujinx`).
 
 - [ ] **Batterie système** : mise à jour en direct au branchement/débranchement du chargeur (UPower `DisplayDevice` via D-Bus), sur la Legion Go.
 

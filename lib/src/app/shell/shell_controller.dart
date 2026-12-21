@@ -41,6 +41,7 @@ import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
@@ -118,7 +119,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       final history = ref.read(launchHistoryProvider.notifier);
       subs
         ..add(ctrl.onSignal.listen(_onControllerSignal))
-        ..add(ctrl.onError.listen(_feedback.error))
+        // Typed launch failures arrive as fixed English sentences.
+        ..add(
+          ctrl.onError.listen(
+            (m) => _feedback.say(m, severity: ToastSeverity.error),
+          ),
+        )
         // Orders the home rows by last launch.
         ..add(ctrl.onState.listen((_) => history.observe(ctrl.snapshot)));
     }

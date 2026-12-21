@@ -154,9 +154,15 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
     `<id>_library_600x900.jpg` ; en-tête à défaut), jamais le réseau. **Steam
     n'est jamais lancé au démarrage** : un jeu démarre par
     `steam -silent steam://rungameid/<appid>` (argv fixe), ce qui ne lance le
-    client que si besoin. L'appid voyage dans le `ApplicationLaunchSpec`
-    (`steamAppId`) pour que le futur backend gamescope reconnaisse la fenêtre
-    du jeu (`STEAM_GAME`). `close_steam_after_game` (défaut `true`) est lu et
+    client que si besoin. Le client n'est pas suivi : le launcher attend
+    (jusqu'à 3 min, mise à jour de Steam comprise, écran « Démarrage… ») le
+    `reaper SteamLaunch AppId=<id>` du jeu et suit **son arbre de processus**,
+    pas le groupe de Steam (le reaper ne crée pas de groupe) : pause, fermeture
+    et fin de partie ne touchent jamais au client. Si un client Steam tourne
+    sur un autre affichage (celui de KDE, launcher lancé depuis le Bureau),
+    le lancement est refusé avec un message : le jeu s'ouvrirait hors du
+    gamescope du launcher. La fenêtre du jeu a ensuite
+    3 min pour apparaître (shaders Proton). `close_steam_after_game` (défaut `true`) est lu et
     réglable mais **pas encore appliqué** (voir `TODO.md`).
   - **Flatpak** (`flatpak:<appid>`) : les `.desktop` exportés par Flatpak
     (`/var/lib/flatpak/exports/share/applications`,
@@ -168,6 +174,14 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
     freedesktop (guillemets, codes `%f %u %F %U %i %c %k` supprimés), jamais
     par un shell. Pas de doublon : les exports Flatpak, les `flatpak run …` et
     tout ce qui touche à Steam (`steam`, `steam://…`) ne sont pas listés ici.
+  - **Émulation** (`emulation:<système>:<fichier>`) : ROMs d'EmuDeck dans
+    `~/Emulation/roms/<dossier>`, un système par donnée (`EmulatedSystem`).
+    Préréglage actuel : *Nintendo Switch* (`switch/`, `.nsp` `.xci` `.nca`
+    `.nro`, titre sans blocs `[…]`/`(…)`), lancé par le premier émulateur
+    trouvé : `~/Applications/publish/Ryujinx.sh`, `Ryujinx` dans le `PATH`,
+    Flatpak `org.ryujinx.Ryujinx` (`<émulateur> <rom>`, jamais le script
+    EmuDeck qui fait un `git pull`). Aucun émulateur : pas de tuile. Pas de
+    jaquette locale (placeholder), aucun accès réseau.
   Icône : chemin absolu ou thème hicolor (plus grande taille PNG/JPEG), puis
   `pixmaps` ; sans icône trouvée, placeholder. Contrat `AppSourcePort`
   (plutôt qu'une extension de `GameLibraryPort`, qui parle de dossiers à
@@ -192,8 +206,8 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   tuiles* passe de *Dernier lancement* à *Configuration* (`home_order =
   "config"`) : rangées, dossiers et favoris (dans l'ordre d'épinglage) ne
   bougent plus. L'historique continue d'être tenu, revenir à *Dernier
-  lancement* ne perd rien ; la grille *Tous les logiciels* garde son propre
-  tri.
+  lancement* ne perd rien ; la grille *Tous les logiciels* suit toujours le
+  dernier lancement.
 - **Dernier lancement sous la rangée** : la bande vide entre les tuiles et le
   dock (1920×1080, ultrawide) porte « Dernier lancement : RetroArch · il y a
   2 h » — titre de la tuile et date du dernier démarrage, pris dans
@@ -203,12 +217,15 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   défaut, de 6 à 100 : *Paramètres › Apparence › Écran d'accueil › Tuiles par
   rangée*, `home_row_limit`) est coupée à cette limite et se termine par la tuile *Tous les logiciels* (glyphe grille + nombre), qui
   ouvre en grille toutes les applications du catalogue — toutes sections et
-  sources confondues, hors tuiles retirées. Dans la grille, **L/R** changent
-  l'ordre au lieu de la section : *Dernier lancement* (par défaut, comme les
-  rangées), *Titre* (sans casse ni accents) ou *Source* (entrées de la config,
-  puis jeux, par titre). Le pied de page rappelle
-  l'ordre en cours (« R Tri : Titre ») ; le curseur reste sur sa tuile. Le
-  choix est gardé dans `all_software_sort`. La rangée *Favoris* n'est jamais
+  sources confondues, hors tuiles retirées. Elle est
+  classée par dernier lancement, comme les rangées. Dans la grille, **L/R**
+  changent le filtre au lieu de la section : *Tout* (au départ), *Jeux* (Steam,
+  émulation et jeux PC), *Steam*, *Émulation*, *Jeux PC* (dossiers de jeux),
+  *Applications* (Flatpak et lanceurs du bureau) ou *Mes ajouts* (entrées de
+  `config.toml`). Les filtres vides sont sautés ; le cycle boucle. Le pied de
+  page affiche le filtre en cours et son nombre (« ‹ Steam · 7 › ») ; le
+  filtre n'est pas gardé : il revient à *Tout* à chaque ouverture de la grille.
+  Le nombre de la tuile reste le total. La rangée *Favoris* n'est jamais
   coupée.
 - **Favoris (Y)** : **Y** sur une tuile l'épingle (ou la détache) des favoris.
   Les tuiles épinglées forment une rangée *Favoris* en tête de la liste, par
@@ -281,7 +298,7 @@ flowchart TD
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
 | **Jeux** | Contrat `GameLibraryPort` (racines du navigateur, sous-dossiers, scan des jeux, argv de lancement) ; base `FileSystemGameLibrary` (parcours `dart:io`, la plateforme déclare ce qu'est un jeu via `isGame`/`isGameDirectory`), `LinuxGameLibrary` (ELF/scripts +x, `.exe` via `exe_runner`), `WindowsGameLibrary` (`.exe`), `MacOsGameLibrary` (`.app`) et repli `UnsupportedGameLibrary`. Règles communes (programmes écartés, dossiers ignorés, titres) dans `game_scanner.dart`. Sélection unique dans `gameLibraryPortProvider`. | `lib/src/features/games/`, `lib/src/providers/game_library_providers.dart` |
-| **Sources d'applications** | Contrat `AppSourcePort` (scan hors ligne, argv de lancement, jaquette), `SteamLibrary` (parseur VDF/ACF, outils exclus, cache `librarycache`), `FlatpakApps`, `DesktopEntries` (base commune `DesktopFileSource`, `Exec` freedesktop sans shell), repli `UnsupportedAppSource`. Environnement (`HOME`, `XDG_*`) injecté via `SourceEnvironment`. Sélection unique dans `appSourcePortsProvider`. | `lib/src/features/catalog/application/app_source_port.dart`, `…/sources/`, `lib/src/providers/app_source_providers.dart` |
+| **Sources d'applications** | Contrat `AppSourcePort` (scan hors ligne, argv de lancement, jaquette), `SteamLibrary` (parseur VDF/ACF, outils exclus, cache `librarycache`), `FlatpakApps`, `DesktopEntries`, `EmulatorLibrary` (systèmes et émulateurs en données : `EmulatedSystem`), (base commune `DesktopFileSource`, `Exec` freedesktop sans shell), repli `UnsupportedAppSource`. Environnement (`HOME`, `XDG_*`) injecté via `SourceEnvironment`. Sélection unique dans `appSourcePortsProvider`. | `lib/src/features/catalog/application/app_source_port.dart`, `…/sources/`, `lib/src/providers/app_source_providers.dart` |
 | **Barre d'état** | Contrat `BatteryPort` (`BatteryStatus`) : `LinuxBattery` (UPower `DisplayDevice` via `dbus`, source injectée `UPowerSource`), repli `UnsupportedBattery` (`lib/src/features/battery/`, `lib/src/providers/battery_providers.dart`). Contrats `NetworkPort` (`NetworkStatus` : filaire, Wi-Fi + qualité, hors ligne, inconnu) et `ControllerBatteryPort` (`ControllerBattery`) ; implémentations Linux `LinuxNetwork` (route par défaut, `/sys/class/net`, `/proc/net/wireless`) et `LinuxControllerBattery` (`/sys/class/power_supply`, portée `Device`, manettes reconnues à `BTN_GAMEPAD`/`BTN_JOYSTICK`), replis `UnsupportedNetwork`/`UnsupportedControllerBattery`. Interrogés à intervalle fixe tant que la barre est affichée ; horloge injectée par `clockProvider`. | `lib/src/features/network/`, `lib/src/features/controllers/`, `lib/src/providers/network_providers.dart`, `lib/src/providers/controller_battery_providers.dart` |
 | **Système** | Contrat `SystemInfoPort` (`SystemInfo` : machine, système, noyau, uptime, disque) ; implémentation Linux `LinuxSystemInfo` (`/proc/sys/kernel/*`, `/etc/os-release`, `/proc/uptime`, `df -P -k`) et repli `UnsupportedSystemInfo`. Sélection unique dans `platformSystemInfo()`. | `lib/src/features/system/`, `lib/src/providers/system_providers.dart` |
 | **Audio** | Contrat `SoundOutputPort` + implémentation Linux `LinuxSoundOutput` (ALSA via `launcher_linux_ffi`) et repli muet ; synthèse et mixage sur un isolate. Sélection unique dans `platformSoundOutput()`. | `lib/src/features/audio/`, `lib/src/providers/audio_providers.dart` |
@@ -480,7 +497,7 @@ installer les deux fichiers de `deploy/bazzite/`, remettre `config.toml`, puis
 | **B** | Retour (dans le menu : reprise rapide) |
 | **X** | Menu *Options* de la tuile : informations, retirer de la liste, fermer le logiciel |
 | **Y** | Épingler / détacher la tuile des favoris (rangée *Favoris*) |
-| **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) ; dans *Tous les logiciels* : changer l'ordre de la grille |
+| **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) ; dans *Tous les logiciels* : changer le filtre de la grille |
 | **Guide** (configurable) | Overlay pause / retour menu |
 | **Legion L** (`ui_guide`) / **Legion R** (`ui_quick`, touche *menu rapide*, `F1` au clavier) | Legion Go sous InputPlumber : L ouvre le Guide, R ouvre le **menu rapide** (accueil ou pendant une appli, sans la mettre en pause) |
 | **Écran tactile** (ou souris) | Comme sur la console : un appui sélectionne une tuile, un bouton du dock, une catégorie, une ligne ou une entrée de menu, un second appui sur l'élément sélectionné vaut **A**. Les rappels de boutons dessinés (**B** Retour, **A**, **L**/**R**…) sont touchables, ce qui donne le retour arrière ; un balayage fait défiler la rangée (horizontal) ou la grille d'un dossier (vertical). Menu rapide : sur la ligne sélectionnée, moitié gauche = ←, moitié droite = →. Chevrons d'un réglage numérique en cours = ←/→. |
@@ -636,10 +653,11 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   sont pas listés. Argv `[exe_runner, <chemin du .exe>]`, jamais un shell.
   Ignoré sous Windows et macOS.
 - `source_steam` (`true`), `source_flatpak` (`true`), `source_desktop`
-  (`false`, un poste de bureau liste des dizaines d'outils système) : sources
-  d'applications installées affichées dans le catalogue. Même réglage dans
+  (`false`, un poste de bureau liste des dizaines d'outils système),
+  `source_emulation` (`true`) : sources d'applications installées affichées
+  dans le catalogue. Même réglage dans
   Paramètres › Jeux, avec une ligne *Actualiser les applications*.
-  `folder_sources` accepte `local`, `steam`, `flatpak`, `desktop`.
+  `folder_sources` accepte `local`, `steam`, `flatpak`, `desktop`, `emulation`.
 - `close_steam_after_game` (`true`) : fermer le client Steam quand le jeu
   qu'il a démarré se termine (Steam n'est lancé qu'à la demande). Réglage
   persistant, pas encore appliqué par le cycle de vie.
@@ -650,9 +668,6 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 - `favorite_entries` liste les tuiles épinglées avec **Y** (`local:<id>`,
   `games:<chemin du jeu>`), dans l'ordre où elles ont été épinglées ; vide par
   défaut. Retirer un id détache la tuile, il n'y a rien d'autre à écrire.
-- `all_software_sort` (`recent` par défaut, `title`, `source`) : ordre de la
-  grille *Tous les logiciels*, choisi dans la grille avec **L/R**. Les rangées
-  de l'accueil suivent toujours le dernier lancement.
 - `ui_scale` (`1.0` par défaut, de `0.75` à `1.5`, ramené dans ces bornes) :
   taille de toute l'interface, en plus de l'adaptation à la hauteur de l'écran.
   Même réglage dans Paramètres › Apparence (*Taille de l'interface*).
@@ -697,9 +712,9 @@ effet), **historique de lancement** (fichier d'état aller-retour, fichier
 absent ou abîmé = vide, enregistrement au passage en `running` une fois par
 exécution, depuis le shell ; tri des rangées, dossiers et favoris ; coupure à
 la limite + *Tous les logiciels* qui ouvre tout le catalogue ; curseur qui suit la
-tuile lancée), **tri de *Tous les logiciels*** (titre sans casse ni accents,
-source, égalités dans l'ordre des lancements, round-trip TOML, L/R dans la
-grille sans changer de section, curseur gardé sur sa tuile), **ordre de la
+tuile lancée), **filtres de *Tous les logiciels*** (appartenance, cycle qui saute
+les filtres vides, ancienne clé `all_software_sort` ignorée, L/R dans la
+grille sans changer de section, retour à *Tout* à la réouverture), **ordre de la
 config** (`home_order` : round-trip TOML, rangées, dossiers et favoris
 immobiles, grille *Tous les logiciels* qui suit encore l'historique, bascule
 depuis Paramètres), **limite des rangées** (`home_row_limit` : bornes 6–100
@@ -748,7 +763,7 @@ la fois) et **overlay** (durée de pause par palier — sous la minute, minutes,
 heures, jours —, jaquette ou icône de repli, rappels B/A
 dans le panneau). Les captures headless couvrent le menu local, le
 menu Power, les options de tuile (liste et informations), la rangée des favoris, la
-tuile *Tous les logiciels* et sa grille triée par titre, l'accueil figé pendant
+tuile *Tous les logiciels* et sa grille filtrée, l'accueil figé pendant
 un démarrage, un toast de confirmation puis un d'échec, l'overlay (jaquette et
 « En pause depuis 12 min »), le dossier ouvert en grille, la barre d'état
 complète (trois manettes, date, filaire, batterie la plus basse rappelée dans
