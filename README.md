@@ -360,6 +360,7 @@ dart run tool/play_sounds.dart                  # écouter les sons synthétisé
 | [`docs/monorepo.md`](docs/monorepo.md) | Découpage des packages `packages/launcher_*` |
 | [`docs/guide-window.md`](docs/guide-window.md) | Fenêtre Guide (`gtk-layer-shell`) et isolation input |
 | [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) | Déploiement, test et restauration sur Legion Go / Bazzite |
+| [`docs/legion_go_tests.md`](docs/legion_go_tests.md) | Essais réels à dérouler sur la Legion Go (cases à cocher, relevés de watts et de mémoire) |
 | [`docs/linux-runner-patch.md`](docs/linux-runner-patch.md) | Patch GTK `app_id = fl_launcher` |
 | [`docs/audit-performance.md`](docs/audit-performance.md) | Notes d'audit performance |
 | [`docs/CONTROLLERS_MANAGEMENT_PLAN.md`](docs/CONTROLLERS_MANAGEMENT_PLAN.md) | Plan de gestion des manettes |
