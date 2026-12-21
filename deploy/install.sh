@@ -70,6 +70,9 @@ install_user() {
 # bundle is expected in ~/.local/lib/switch-launcher (see
 # docs/legion_go_runbook.md); run as the console user, no sudo.
 BAZZITE_SESSION="${XDG_CONFIG_HOME:-$HOME/.config}/gamescope-session-plus/sessions.d/ogui-steam"
+# KDE entry (menu + desktop icon) that goes back to the launcher session.
+BAZZITE_ENTRY="${XDG_DATA_HOME:-$HOME/.local/share}/applications/switch-launcher.desktop"
+BAZZITE_ICON="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")/switch-launcher.desktop"
 
 install_bazzite() {
   [ -x "$HOME/.local/lib/switch-launcher/switch_launcher" ] || {
@@ -77,12 +80,15 @@ install_bazzite() {
     exit 1
   }
   install -Dm644 "$REPO_DIR/deploy/bazzite/ogui-steam" "$BAZZITE_SESSION"
+  install -Dm644 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ENTRY"
+  # KDE only runs a desktop icon that is executable (trusted).
+  install -Dm755 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ICON"
   log "Game mode now starts the launcher (next session)."
   log "Switch now: steamosctl switch-to-game-mode"
 }
 
 remove_bazzite() {
-  rm -f "$BAZZITE_SESSION"
+  rm -f "$BAZZITE_SESSION" "$BAZZITE_ENTRY" "$BAZZITE_ICON"
   log "Stock game mode restored (next session)."
 }
 

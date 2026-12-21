@@ -72,7 +72,13 @@ Sur la console, `deploy/install.sh bazzite` fait la même chose ; pour revenir
 au mode jeu d'origine, supprimer ce fichier (`deploy/install.sh
 bazzite-remove`). Pour basculer vers le Bureau : bouton *Bureau* du dock, ou
 `steamosctl switch-to-desktop-mode`. Pour revenir au jeu depuis le Bureau :
-raccourci *Return to Gaming Mode*.
+entrée *Switch Launcher* (menu et icône du bureau, installée par
+`deploy/install.sh bazzite`) ou *Return to Gaming Mode*.
+
+À la sortie de la session (bascule vers le Bureau), systemd tue tout le
+service `gamescope-session-plus@ogui-steam` d'un coup par SIGKILL : le
+launcher n'a pas d'arrêt propre, et c'est le mode Bureau qui remet
+InputPlumber au mode 0.
 
 Le journal du launcher dans la session dédiée :
 `journalctl --user -b | grep -E "switch_launcher|gamescope-session"`.

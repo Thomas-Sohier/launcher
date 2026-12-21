@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Switch Launcher
+Comment=Back to the launcher (game mode)
+Comment[fr]=Revenir au launcher (mode jeu)
+Exec=steamosctl switch-to-game-mode
+Icon=input-gaming
+Terminal=false
+Categories=Game;
+# Shown on the KDE desktop only: the launcher lists .desktop entries and would
+# otherwise offer a tile that restarts itself.
+OnlyShowIn=KDE;

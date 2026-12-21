@@ -185,8 +185,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   (steamos-manager), réglage `show_desktop_button`. À valider sur la console :
   démarrage de la session, jeu Steam lancé à froid sans Steam préalable
   (fenêtre, focus, plein écran), profil InputPlumber sans OpenGamepadUI
-  (manette vue par les jeux), bascule Bureau et retour. Pas de confirmation
-  avant la bascule : une session en pause est perdue.
+  (manette vue par les jeux), retour depuis l'entrée *Switch Launcher* du
+  bureau. Bascule vers le Bureau validée (21/12/2026). Pas de confirmation
+  avant la bascule : une session en pause est perdue. La sortie de session
+  tue le launcher par SIGKILL (pas d'arrêt propre possible).
 - [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne
   n'assombrit ni n'éteint l'écran (ni gamescope ni steamos-manager). Le
   launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`

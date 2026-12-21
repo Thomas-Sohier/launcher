@@ -87,8 +87,10 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   Elle n'apparaît que si steamos-manager expose cette interface ; réglage
   `show_desktop_button` (*Paramètres › Apparence › Dock*). Contrat
   `DesktopModePort` (`features/desktop_mode/`), repli `UnsupportedDesktopMode`.
-  Le retour se fait par le raccourci *Return to Gaming Mode* du bureau
-  (`/usr/bin/return-to-gamemode`).
+  Le retour se fait par l'entrée *Switch Launcher* du menu et du bureau de KDE
+  (`deploy/bazzite/switch-launcher.desktop`, `steamosctl
+  switch-to-game-mode`, marquée `OnlyShowIn=KDE` pour ne pas devenir une
+  tuile du launcher), ou par *Return to Gaming Mode*.
 - **Menu Power** : la pastille *Alimentation* du dock ou la ligne *Alimentation*
   du menu Guide ouvrent le même menu modal *Veille / Redémarrer / Éteindre*
   (B annule). *Veille* s'exécute sur A ; *Redémarrer* et *Éteindre* ouvrent
@@ -422,7 +424,7 @@ Le launcher remplace le client du mode jeu de Bazzite (OpenGamepadUI + Steam) :
 
 ```bash
 # bundle déjà copié dans ~/.local/lib/switch-launcher (docs/legion_go_runbook.md)
-./deploy/install.sh bazzite         # active la session dédiée
+./deploy/install.sh bazzite         # active la session dédiée + entrée « Switch Launcher » du bureau
 steamosctl switch-to-game-mode      # l'ouvre maintenant
 ./deploy/install.sh bazzite-remove  # rend le mode jeu d'origine
 ```
