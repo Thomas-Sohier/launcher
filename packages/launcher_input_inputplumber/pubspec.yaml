@@ -1,0 +1,12 @@
+name: launcher_input_inputplumber
+description: InputPlumber (D-Bus) implementation of the launcher input contract.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+dependencies:
+  launcher_input: ^0.1.0
+  dbus: ^0.7.12
+dev_dependencies:
+  test: ^1.25.0

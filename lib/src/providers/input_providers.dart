@@ -13,23 +13,56 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
 import 'package:launcher_input_linux/launcher_input_linux.dart';
 import 'package:launcher_input_windows/launcher_input_windows.dart';
 
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
+/// Backends d'entrée sélectionnables.
+enum InputBackend { inputPlumber, evdev, xinput, manual }
+
+/// Choix du backend : InputPlumber s'il est présent sur le bus système, sinon
+/// evdev (Linux), XInput (Windows), saisie manuelle. Pur et testable.
+InputBackend selectInputBackend({
+  required bool isLinux,
+  required bool isWindows,
+  required bool inputPlumberPresent,
+}) {
+  if (isLinux && inputPlumberPresent) return InputBackend.inputPlumber;
+  if (isLinux) return InputBackend.evdev;
+  if (isWindows) return InputBackend.xinput;
+  return InputBackend.manual;
+}
+
+/// Sonde d'InputPlumber sur le bus système (injectable). Faux hors Linux ;
+/// aucune connexion n'est tentée ailleurs.
+Future<bool> detectInputPlumber({Future<bool> Function()? probe}) async {
+  if (!Platform.isLinux) return false;
+  return (probe ?? probeInputPlumber)();
+}
+
+/// Résultat de la sonde, résolu une fois au démarrage (`main`) : le service
+/// d'entrée est créé de façon synchrone. Faux par défaut (tests).
+final inputPlumberPresentProvider = Provider<bool>((_) => false);
+
 /// Facade d'entrée globale (singleton au niveau du ProviderScope).
 final inputServiceProvider = Provider<InputService>((ref) {
-  final InputService service;
-  if (Platform.isLinux) {
-    service = LinuxInputService();
-  } else if (Platform.isWindows) {
-    service = WindowsInputService();
-  } else {
-    service = ManualInputService();
-  }
-  // Garantit la fermeture propre de l'Isolate evdev et des descripteurs de fichiers (/dev/input)
+  final backend = selectInputBackend(
+    isLinux: Platform.isLinux,
+    isWindows: Platform.isWindows,
+    inputPlumberPresent: ref.watch(inputPlumberPresentProvider),
+  );
+  final InputService service = switch (backend) {
+    InputBackend.inputPlumber => InputPlumberInputService(
+      source: DBusInputPlumberSource(),
+    ),
+    InputBackend.evdev => LinuxInputService(),
+    InputBackend.xinput => WindowsInputService(),
+    InputBackend.manual => ManualInputService(),
+  };
+  // Garantit la fermeture propre (isolate evdev, mode d'interception InputPlumber)
   ref.onDispose(service.dispose);
   return service;
 });

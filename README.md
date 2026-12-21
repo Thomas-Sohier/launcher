@@ -210,7 +210,7 @@ flowchart TD
     CTRL["<b>Couche 4 — Cycle de vie</b><br/>AppController (FSM, orchestration)<br/>ProcessLauncher · AppInstance · lifecycle_state"]
     SWAY["<b>Couche 2 — Compositeur</b><br/>CompositorPort · SwayCompositor · SwayCommandClient · SwayEventClient"]
     CFG["<b>Couche 3 — Config</b><br/>LauncherConfig · Settings · MenuEntry · ConfigLoader (TOML)"]
-    INPUT["<b>Couche 1 — Input</b><br/>launcher_input · launcher_input_linux · launcher_input_windows · launcher_linux_ffi"]
+    INPUT["<b>Couche 1 — Input</b><br/>launcher_input · launcher_input_linux · launcher_input_inputplumber · launcher_input_windows · launcher_linux_ffi"]
     FFI["<b>Couche 0 — POSIX/FFI</b><br/>PosixSignals (kill/killpg de groupe)"]
 
     UI --> CTRL
@@ -235,7 +235,7 @@ flowchart TD
 | Couche | Rôle | Fichiers clés |
 |---|---|---|
 | **0 — POSIX/FFI** | Signaux de **groupe de processus** (`kill(-pgid, …)`) via `dart:ffi`, indispensables au pause/resume/close. | `packages/launcher_linux_ffi/lib/posix_signals.dart` |
-| **1 — Input** | Linux : lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`) sur une **isolate dédiée**. Windows : backend XInput chargé à la demande. Les deux détectent le binding Guide (bouton/combo/appui long), le mode apprentissage et émettent une navigation normalisée. | `packages/launcher_input/`, `packages/launcher_input_linux/`, `packages/launcher_input_windows/`, `packages/launcher_linux_ffi/` |
+| **1 — Input** | Linux : lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`) sur une **isolate dédiée**. Windows : backend XInput chargé à la demande. Sur Legion Go (Bazzite) : backend **InputPlumber** (`launcher_input_inputplumber`, signaux D-Bus `InputEvent`, isolation par `InterceptMode` au lieu d'un grab evdev), choisi au démarrage si `org.shadowblip.InputPlumber` est présent sur le bus système, sinon evdev. Les deux détectent le binding Guide (bouton/combo/appui long), le mode apprentissage et émettent une navigation normalisée. | `packages/launcher_input/`, `packages/launcher_input_linux/`, `packages/launcher_input_windows/`, `packages/launcher_linux_ffi/` |
 | **2 — Compositeur** | Contrat `CompositorPort` (intentions : `findWindow`, `presentApplication`, `showApplication`, `showLauncher`, `wakeDisplay`, événements `onWindow`), implémenté par `SwayCompositor` (client IPC i3/sway, workspaces et syntaxe `[con_id=…]` confinés ici) ; `UnsupportedCompositor` en repli (le lancement échoue avec un message, l'accueil reste navigable). Sélection unique dans `providers/compositor_providers.dart`. | `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/sway/sway_compositor.dart`, `lib/src/sway/sway_ipc.dart`, `lib/src/lifecycle/unsupported_compositor.dart` |
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
@@ -385,6 +385,18 @@ Au prochain boot : autologin `kiosk` sur tty1 → Sway → launcher plein écran
 | **Y** | Épingler / détacher la tuile des favoris (rangée *Favoris*) |
 | **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) ; dans *Tous les logiciels* : changer l'ordre de la grille |
 | **Guide** (configurable) | Overlay pause / retour menu |
+| **Legion L** (`ui_guide`) / **Legion R** (`ui_quick`, touche *menu rapide*, `F1` au clavier) | Legion Go sous InputPlumber : L ouvre le Guide, R ouvre le **menu rapide** (accueil ou pendant une appli, sans la mettre en pause) |
+
+**Menu rapide** (`features/quick_menu/`) : panneau à droite avec *Luminosité*,
+*Volume*, *Profil de performance* et *Limite de puissance (TDP)* ; ↑/↓ change de
+ligne, ←/→ règle, **B** ou Legion R referme. Une ligne que le système ne sait pas
+piloter est grisée (« Indisponible »), le TDP n'apparaît que si steamos-manager
+expose son interface (profil `custom`). Contrat `QuickSettingsPort` ;
+implémentation Linux : steamos-manager (D-Bus session) pour profil/TDP, logind
+`Session.SetBrightness` + lecture `/sys/class/backlight` pour la luminosité,
+`wpctl` pour le volume ; repli `UnsupportedQuickSettings`. Le backend evdev
+n'émet jamais la touche menu rapide ; un binding configurable reste à écrire
+(voir `TODO.md`). Dépendances système : `wpctl` (PipeWire), steamos-manager.
 
 Pendant le démarrage, un voile nomme l'application et l'accueil est gelé : les
 touches sont ignorées jusqu'à ce que la fenêtre soit prise (ou que le délai
@@ -729,6 +741,7 @@ switch_launcher/
 │   ├── launcher_input/           # contrats et logique Dart pure
 │   ├── launcher_linux_ffi/       # appels natifs Linux
 │   ├── launcher_input_linux/     # backend evdev et isolate
+│   ├── launcher_input_inputplumber/ # backend InputPlumber (D-Bus)
 │   └── launcher_input_windows/   # backend XInput Windows
 ├── tool/check.dart               # validation du workspace
 ├── pubspec.yaml                  # application et workspace Pub

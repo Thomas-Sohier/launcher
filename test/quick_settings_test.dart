@@ -1,0 +1,146 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+
+class _Steamos implements SteamOsManagerSource {
+  String current = 'balanced';
+  int? watts;
+  bool tdpExposed = true;
+
+  @override
+  Future<List<String>> availableProfiles() async => [
+    'low-power',
+    'balanced',
+    'performance',
+    'custom',
+  ];
+  @override
+  Future<String?> profile() async => current;
+  @override
+  Future<void> setProfile(String id) async => current = id;
+  @override
+  Future<({int min, int max, int current})?> tdp() async =>
+      tdpExposed ? (min: 4, max: 30, current: watts ?? 15) : null;
+  @override
+  Future<void> setTdp(int w) async => watts = w;
+}
+
+class _Logind implements LogindBrightnessSink {
+  final calls = <(String, String, int)>[];
+  @override
+  Future<void> set(String subsystem, String device, int value) async =>
+      calls.add((subsystem, device, value));
+}
+
+class _Backlight implements BacklightReader {
+  @override
+  Future<Backlight?> read() async => const Backlight('amdgpu_bl1', 50, 100);
+}
+
+void main() {
+  test('wpctl argv are fixed literals', () {
+    expect(LinuxQuickSettings.volumeGetArgv(), [
+      'wpctl',
+      'get-volume',
+      '@DEFAULT_AUDIO_SINK@',
+    ]);
+    expect(LinuxQuickSettings.volumeSetArgv(0.456), [
+      'wpctl',
+      'set-volume',
+      '@DEFAULT_AUDIO_SINK@',
+      '0.46',
+    ]);
+    expect(LinuxQuickSettings.volumeSetArgv(7).last, '1.00');
+    expect(parseWpctlVolume('Volume: 0.45'), 0.45);
+    expect(parseWpctlVolume('Volume: 0.30 [MUTED]'), 0.30);
+    expect(parseWpctlVolume('garbage'), isNull);
+  });
+
+  test(
+    'read gathers every source; the setters hit the right backend',
+    () async {
+      final calls = <List<String>>[];
+      final steamos = _Steamos();
+      final logind = _Logind();
+      final settings = LinuxQuickSettings(
+        steamos: steamos,
+        logind: logind,
+        backlight: _Backlight(),
+        runner: (exe, args) async {
+          calls.add([exe, ...args]);
+          return ProcessResult(1, 0, 'Volume: 0.40\n', '');
+        },
+      );
+
+      final read = await settings.read();
+      expect(read.volume, 0.40);
+      expect(read.brightness, 0.5);
+      expect(read.profile, 'balanced');
+      expect(read.tdp, const TdpRange(min: 4, max: 30, current: 15));
+
+      await settings.setVolume(0.6);
+      expect(calls.last, [
+        'wpctl',
+        'set-volume',
+        '@DEFAULT_AUDIO_SINK@',
+        '0.60',
+      ]);
+      await settings.setBrightness(0.8);
+      expect(logind.calls.single, ('backlight', 'amdgpu_bl1', 80));
+      await settings.setBrightness(0);
+      expect(logind.calls.last.$3, 1, reason: 'never fully off');
+      await settings.setPerformanceProfile('performance');
+      expect(steamos.current, 'performance');
+      await settings.setTdp(20);
+      expect(steamos.watts, 20);
+    },
+  );
+
+  test('TDP is optional: absent interface leaves it null', () async {
+    final steamos = _Steamos()..tdpExposed = false;
+    final settings = LinuxQuickSettings(
+      steamos: steamos,
+      backlight: _Backlight(),
+      runner: (_, __) async => ProcessResult(1, 1, '', ''),
+    );
+    final read = await settings.read();
+    expect(read.tdp, isNull);
+    expect(read.volume, isNull);
+  });
+
+  test('failures become typed exceptions', () async {
+    final settings = LinuxQuickSettings(
+      backlight: _Backlight(),
+      runner: (_, __) async => ProcessResult(1, 1, '', 'no sink'),
+    );
+    await expectLater(
+      settings.setVolume(0.5),
+      throwsA(
+        isA<QuickSettingsException>()
+            .having((e) => e.setting, 'setting', QuickSetting.volume)
+            .having((e) => e.message, 'message', 'no sink'),
+      ),
+    );
+    await expectLater(
+      settings.setTdp(10),
+      throwsA(isA<QuickSettingsException>()),
+    );
+    await expectLater(
+      settings.setBrightness(0.5),
+      throwsA(isA<QuickSettingsException>()),
+    );
+  });
+
+  test('the fallback reads nothing and refuses writes', () async {
+    const port = UnsupportedQuickSettings();
+    final read = await port.read();
+    expect(read.brightness, isNull);
+    expect(read.hasProfiles, isFalse);
+    await expectLater(
+      port.setVolume(0.5),
+      throwsA(isA<QuickSettingsException>()),
+    );
+  });
+}

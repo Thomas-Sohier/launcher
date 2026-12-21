@@ -11,6 +11,7 @@ workspace:
   - packages/launcher_linux_ffi
   - packages/launcher_input_linux
   - packages/launcher_input_windows
+  - packages/launcher_input_inputplumber
 
 environment:
   # The shared-engine ViewCollection used by the optional Guide window is
@@ -25,6 +26,7 @@ dependencies:
   launcher_linux_ffi: ^0.1.0
   launcher_input_linux: ^0.1.0
   launcher_input_windows: ^0.1.0
+  launcher_input_inputplumber: ^0.1.0
   # TOML config parsing (§10).
   toml: ^0.16.0
   # Path splitting for the scanned game folders, on every platform.

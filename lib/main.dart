@@ -21,10 +21,12 @@ import 'package:switch_launcher/src/features/audio/application/sound_player.dart
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final inputPlumber = await detectInputPlumber();
   // Audio is best-effort and off the boot path: the worker opens the sound
   // output while the rest of the backend starts, and stays silent if no
   // device is found.
@@ -35,7 +37,10 @@ void main() {
   runWidget(
     ProviderScope(
       retry: (_, __) => null,
-      overrides: [soundEffectsProvider.overrideWithValue(sounds)],
+      overrides: [
+        soundEffectsProvider.overrideWithValue(sounds),
+        inputPlumberPresentProvider.overrideWithValue(inputPlumber),
+      ],
       child: const LauncherViewsRoot(child: LauncherApp()),
     ),
   );

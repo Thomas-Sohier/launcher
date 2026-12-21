@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/app/shell/input/home_input.dart';
 import 'package:switch_launcher/src/app/shell/input/modal_input.dart';
 import 'package:switch_launcher/src/app/shell/input/overlay_input.dart';
 import 'package:switch_launcher/src/app/shell/input/page_input.dart';
+import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
@@ -27,6 +28,7 @@ import 'package:switch_launcher/src/features/overlay/application/overlay_provide
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
@@ -53,6 +55,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final PowerMenuInput _power;
   late final OptionsMenuInput _options;
   late final SessionSwitchInput _sessionSwitch;
+  late final QuickMenuInput _quickMenu;
 
   // Settings opened from the Guide must return to the Guide, while Settings
   // opened from the dock/home returns to the plain home surface.
@@ -68,6 +71,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _power = PowerMenuInput(ref);
     _options = OptionsMenuInput(ref);
     _sessionSwitch = SessionSwitchInput(ref);
+    _quickMenu = QuickMenuInput(ref);
 
     final input = _feedback.input;
     final subs = <StreamSubscription<dynamic>>[
@@ -80,7 +84,11 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       // it must not trigger the global lifecycle action behind that page.
       input.onGuide.listen((_) {
         if (ref.read(modalProvider) != null) {
-          _modal.hide();
+          if (ref.read(modalProvider) is QuickMenuState) {
+            unawaited(_quickMenu.close());
+          } else {
+            _modal.hide();
+          }
           return;
         }
         if (state != ShellMode.controllers) _lifecycle?.handleGuide();
@@ -153,7 +161,19 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       return;
     }
     // A modal is above everything else, retained sessions included.
+    if (key == NavKey.quickMenu && state == ShellMode.home) {
+      final guide = lifecycle?.guideState ?? GuideSessionState.closed;
+      if (ref.read(overlayProvider) == null &&
+          guide != GuideSessionState.open) {
+        _quickMenu.toggle();
+      } else if (ref.read(modalProvider) is QuickMenuState) {
+        _quickMenu.toggle();
+      }
+      return;
+    }
     switch (ref.read(modalProvider)) {
+      case final QuickMenuState menu:
+        return _quickMenu.handle(key, menu);
       case final PowerMenuState menu:
         return _power.handle(key, menu);
       case final PowerConfirmState confirm:

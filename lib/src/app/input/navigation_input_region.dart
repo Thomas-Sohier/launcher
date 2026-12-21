@@ -32,6 +32,7 @@ class NavigationInputRegion extends StatelessWidget {
     LogicalKeyboardKey.pageUp: NavKey.l,
     LogicalKeyboardKey.pageDown: NavKey.r,
     LogicalKeyboardKey.minus: NavKey.minus,
+    LogicalKeyboardKey.f1: NavKey.quickMenu,
   };
 
   @override

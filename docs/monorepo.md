@@ -11,6 +11,7 @@ packages/
   launcher_linux_ffi/           evdev, poll, signaux POSIX, netlink et lecture ALSA
   launcher_input_linux/         découverte Linux, isolate, LinuxInputService
   launcher_input_windows/       backend XInput Windows, WindowsInputService
+  launcher_input_inputplumber/  backend InputPlumber (D-Bus), InputPlumberInputService
 tool/check.dart                 format, analyse et tests du workspace
 ```
 
@@ -21,6 +22,8 @@ flowchart TD
   App[Application Flutter et providers Riverpod] --> Core[launcher_input]
   App --> Linux[launcher_input_linux]
   App --> Windows[launcher_input_windows]
+  App --> Plumber[launcher_input_inputplumber]
+  Plumber --> Core
   App --> Native[launcher_linux_ffi : posix_signals, alsa, netlink]
   Linux --> Core
   Windows --> Core
@@ -30,6 +33,7 @@ flowchart TD
 
 - **`launcher_input`** : `InputService`, `NavKey`, `NavEvent`, `InputDeviceInfo`, `InputEvent`, codes, bindings, détecteur et apprentissage. Aucune bibliothèque native, aucun accès disque et aucune dépendance au launcher. Les codes numériques conservent la convention evdev existante pour préserver les configurations TOML ; un autre backend doit traduire ses codes vers cette convention. `ManualInputService` permet d'injecter des événements, sans simuler une détection de matériel.
 - **`launcher_linux_ffi`** : seuls fichiers important `dart:ffi` et `package:ffi`. `EvdevDevice` possède ses descripteurs et buffers ; `EvdevPoller` possède le buffer de poll multiplexé. L'API publique ne transmet aucun pointeur. Les événements retournés sont les valeurs Dart du package de contrats. `posix_signals.dart` fournit les signaux au service de lancement, indépendamment du backend d'entrée. `alsa.dart` (`AlsaPlayback`) ouvre un PCM libasound en lecture S16 bloquante pour les effets sonores ; l'application ne l'atteint que par `LinuxSoundOutput` (`features/audio/application/linux_sound_output.dart`), l'implémentation Linux du contrat `SoundOutputPort`, qui traduit `AlsaException` en `SoundOutputException`. `netlink.dart` ouvre les sockets `NETLINK_ROUTE` (groupes liens + routes IPv4/IPv6) et `NETLINK_KOBJECT_UEVENT` (uevents noyau, émetteur vérifié = noyau) ; `NetlinkSocket` est la primitive bloquante, `KernelEvents.networkChanges()` / `deviceChanges(subsystem)` des `Stream<void>` (« relis l'état ») lus sur un isolate qui dort dans `poll()` sans délai et qu'un `eventfd` réveille à l'annulation. Le package regroupe tout le FFI Linux, pas seulement l'entrée : evdev sert `launcher_input_linux`, les signaux le cycle de vie, ALSA l'audio, netlink la barre d'état. Le fusionner dans `launcher_input_linux` ferait dépendre le lancement de processus et l'audio du backend d'entrée. Les bibliothèques natives sont chargées lors des appels, pas à l'import. L'ABI evdev actuelle exige Linux 64 bits.
+- **`launcher_input_inputplumber`** : implémente `InputService` par les signaux `org.shadowblip.Input.DBusDevice.InputEvent` d'InputPlumber (actions `ui_*` → `NavKey`, `ui_guide` → Guide, `ui_quick` → `NavKey.quickMenu`) et réalise l'isolation par `InterceptMode` (`always` quand le launcher a la main ou pendant une isolation, `pass` + `SetInterceptActivation` pendant une application), en rétablissant le mode initial à la fermeture. La frontière D-Bus est `InputPlumberSource` (injectée ; `DBusInputPlumberSource` est la seule classe qui crée un client D-Bus et n'est jamais instanciée par un test). Implémente aussi `InputForegroundAware`, que `AppController` notifie.
 - **`launcher_input_linux`** : implémente `InputService`, découvre `/dev/input` et `/sys`, orchestre l'isolate et traduit les événements en navigation. Le protocole entre isolates et la découverte restent privés sous `lib/src`. Le polling bloquant reste sur l'isolate de travail ; sans périphérique, un délai empêche une boucle consommant un cœur CPU. À la fermeture, le service laisse le worker libérer ses ressources avant un arrêt forcé de secours.
 - **`launcher_input_windows`** : implémente `InputService` avec XInput, charge la DLL Windows à la demande, sonde les quatre slots XInput et traduit boutons/stick vers les mêmes codes et flux. Le backend reste indépendant de Flutter et Riverpod.
 - **Application** : décide des backends dans des providers dédiés — `inputServiceProvider`, `powerPortProvider`, `soundOutputPortProvider`, `networkPortProvider`, `controllerBatteryPortProvider` — et de leur durée de vie. Le shell ne connaît que `InputService`. Linux utilise `LinuxInputService`, Windows `WindowsInputService`, et les autres plateformes `ManualInputService` . Le catalogue et les Paramètres dépendent des contrats, jamais d'un paquet de plateforme. Sway et le lancement d'applications restent spécifiques à Linux.

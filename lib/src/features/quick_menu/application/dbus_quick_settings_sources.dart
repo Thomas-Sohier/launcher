@@ -1,0 +1,69 @@
+// Sources D-Bus réelles du menu rapide. Jamais construites par les tests
+// (socket AF_UNIX réel = écran bleu Windows) : le port reçoit des factices.
+
+import 'package:dbus/dbus.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
+
+const _manager = 'com.steampowered.SteamOSManager1';
+const _managerPath = '/com/steampowered/SteamOSManager1';
+const _profileIface = 'com.steampowered.SteamOSManager1.PerformanceProfile1';
+const _tdpIface = 'com.steampowered.SteamOSManager1.TdpLimit1';
+
+class DBusSteamOsManager implements SteamOsManagerSource {
+  DBusClient? _client;
+  DBusRemoteObject get _obj => DBusRemoteObject(
+    _client ??= DBusClient.session(),
+    name: _manager,
+    path: DBusObjectPath(_managerPath),
+  );
+
+  @override
+  Future<List<String>> availableProfiles() async => (await _obj.getProperty(
+    _profileIface,
+    'AvailablePerformanceProfiles',
+  )).asStringArray().toList();
+
+  @override
+  Future<String?> profile() async =>
+      (await _obj.getProperty(_profileIface, 'PerformanceProfile')).asString();
+
+  @override
+  Future<void> setProfile(String id) =>
+      _obj.setProperty(_profileIface, 'PerformanceProfile', DBusString(id));
+
+  @override
+  Future<({int min, int max, int current})?> tdp() async {
+    try {
+      final o = _obj;
+      final min = (await o.getProperty(_tdpIface, 'TdpLimitMin')).asUint32();
+      final max = (await o.getProperty(_tdpIface, 'TdpLimitMax')).asUint32();
+      final cur = (await o.getProperty(_tdpIface, 'TdpLimit')).asUint32();
+      return (min: min, max: max, current: cur);
+    } on DBusMethodResponseException {
+      // Interface absente hors profil `custom`.
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setTdp(int watts) =>
+      _obj.setProperty(_tdpIface, 'TdpLimit', DBusUint32(watts));
+}
+
+class DBusLogindBrightness implements LogindBrightnessSink {
+  DBusClient? _client;
+
+  @override
+  Future<void> set(String subsystem, String device, int value) async {
+    final obj = DBusRemoteObject(
+      _client ??= DBusClient.system(),
+      name: 'org.freedesktop.login1',
+      path: DBusObjectPath('/org/freedesktop/login1/session/auto'),
+    );
+    await obj.callMethod('org.freedesktop.login1.Session', 'SetBrightness', [
+      DBusString(subsystem),
+      DBusString(device),
+      DBusUint32(value),
+    ], replySignature: DBusSignature(''));
+  }
+}
