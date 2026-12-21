@@ -16,12 +16,19 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   cf. AGENTS.md § Portabilité).
 - [ ] **Menu rapide : onglet courant plus lisible** : distinguer nettement
   l'onglet actif (atténuer les autres par opacité, ou autre marqueur).
-- [ ] **Alignement des cartes sur la barre d'état** : en rangée comme en grille,
+- [x] **Alignement des cartes sur la barre d'état** : en rangée comme en grille,
   le bord gauche de la première carte (et le bord droit en grille) s'aligne
   sur le contenu des barres haute et basse, au lieu du retrait propre au
-  contenu (`rowStart` ≠ `safeInset`).
-- [ ] **Grille : retirer le titre de dossier** (« Tous les logiciels », nom du
+  contenu (`rowStart` ≠ `safeInset`). Fait : `rowStart = safeInset`. Effet de
+  bord : plus de place, donc 5 tuiles de rangée entières à 1080p et des tuiles
+  de grille un peu plus grandes que celles de la rangée.
+- [x] **Grille : retirer le titre de dossier** (« Tous les logiciels », nom du
   dossier) dans la barre haute : doublon du fil d'Ariane du pied de page.
+  Fait : `_FolderHeading`, le paramètre `heading` de la barre d'état et le
+  style `folderHeading` sont supprimés.
+- [ ] **Paramètres : options alignées en haut** : dans les Paramètres, les
+  lignes d'une catégorie sont centrées verticalement dans le panneau ; elles
+  doivent commencer en haut (rendu bizarre actuellement).
 
 - [x] **Catalogue Steam / Flatpak / .desktop** (plan Legion Go, étape 7) :
   `AppSourcePort`, `SteamLibrary`, `FlatpakApps`, `DesktopEntries`, réglages

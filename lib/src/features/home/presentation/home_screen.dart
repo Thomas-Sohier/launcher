@@ -36,7 +36,7 @@ class HomeScreen extends StatelessWidget {
 
   /// The status bar, built by a host that listens to the network and battery
   /// pollers so their updates do not rebuild the home screen.
-  final Widget Function(ResponsiveMetrics metrics, Widget? heading)
+  final Widget Function(ResponsiveMetrics metrics)
   statusBuilder;
   final CatalogFolder? selectedFolder;
 
@@ -68,10 +68,7 @@ class HomeScreen extends StatelessWidget {
                     padding: EdgeInsets.symmetric(
                       horizontal: metrics.safeInset,
                     ),
-                    child: statusBuilder(
-                      metrics,
-                      folder == null ? null : _FolderHeading(folder: folder),
-                    ),
+                    child: statusBuilder(metrics),
                   ),
                   // The row spans the full width so tiles bleed off the edge. An
                   // open folder is a grid instead: it fills the centre band.
@@ -133,35 +130,5 @@ class HomeScreen extends StatelessWidget {
       );
     }
     return ColoredBox(color: colors.background);
-  }
-}
-
-class _FolderHeading extends StatelessWidget {
-  const _FolderHeading({required this.folder});
-
-  final CatalogFolder folder;
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final statusSize = style.home.statusSize;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.folder_rounded,
-          color: style.colors.accent,
-          size: statusSize * 1.2,
-        ),
-        SizedBox(width: statusSize * .45),
-        Flexible(
-          child: Text(
-            folder.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style.home.folderHeading,
-          ),
-        ),
-      ],
-    );
   }
 }

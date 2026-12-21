@@ -105,7 +105,7 @@ void main() {
         tilesBuilder: (_) => const SizedBox.expand(),
         dockBuilder: (m) => SizedBox(height: m.dockHeight),
         footerBuilder: (m) => SizedBox(height: m.footerHeight),
-        statusBuilder: (m, _) => SizedBox(height: m.statusBarHeight),
+        statusBuilder: (m) => SizedBox(height: m.statusBarHeight),
         bandBuilder: (_) => const Text('BAND'),
         selectedFolder: null,
       ),

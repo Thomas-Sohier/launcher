@@ -60,13 +60,6 @@ class HomeStyle {
     fontFeatures: const [FontFeature.tabularFigures()],
   );
 
-  /// Name of the open folder in the status bar.
-  TextStyle get folderHeading => TextStyle(
-    color: colors.onSurface,
-    fontSize: statusSize,
-    fontWeight: FontWeight.w700,
-  );
-
   /// Name of the focused dock button.
   TextStyle get dockLabel => TextStyle(
     color: colors.accent,

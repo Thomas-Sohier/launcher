@@ -1,6 +1,6 @@
 // Layer 5 — top status bar (§5.1).
 //
-// Left: round user avatar, short date, optional heading. Right: controller
+// Left: round user avatar, short date. Right: controller
 // batteries, clock, network, then the machine's own battery (only when it has
 // one). Each item is
 // toggleable in Settings › Appearance › Status bar.
@@ -29,7 +29,6 @@ class StatusBar extends StatelessWidget {
     this.battery,
     this.avatar,
     this.now = DateTime.now,
-    this.heading,
     this.controllerBatteriesSlot,
     this.networkSlot,
     this.batterySlot,
@@ -50,7 +49,6 @@ class StatusBar extends StatelessWidget {
   final DateTime Function() now;
 
   /// Optional title shown after the avatar, e.g. the open folder.
-  final Widget? heading;
 
   /// Self-updating items (e.g. [ControllerBatteriesSlot]): when given they
   /// replace [batteries], [network] and [battery], so that a change in one
@@ -92,12 +90,7 @@ class StatusBar extends StatelessWidget {
               ),
               SizedBox(width: m.safeInset * .5),
             ],
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: heading ?? const SizedBox.shrink(),
-              ),
-            ),
+            const Spacer(),
             // --- Section Droite: Batteries, Horloge & Réseau ---
             if (controllerBatteriesSlot != null)
               controllerBatteriesSlot!

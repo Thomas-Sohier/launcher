@@ -68,8 +68,9 @@ void main() {
     test('square tiles leave the next one bleeding off a 16:9 screen', () {
       final m = metricsFor(1920, 1080);
       expect(m.tileSize, m.tileHeight);
-      // Four between the margins, a fifth past the right one, a sixth cut.
-      expect(m.visibleTiles, 4);
+      // Five between the margins (the first flush with the bars), a sixth cut.
+      expect(m.rowStart, m.safeInset);
+      expect(m.visibleTiles, 5);
       final sixth = m.rowStart + 5 * (m.tileSize + m.tileGap);
       expect(sixth, lessThan(1920));
       expect(sixth + m.tileSize, greaterThan(1920));

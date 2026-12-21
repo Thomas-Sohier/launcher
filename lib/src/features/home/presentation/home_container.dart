@@ -84,16 +84,14 @@ class _HomeContent extends ConsumerWidget {
       dockBuilder: (metrics) => Dock(actions: dock, metrics: metrics),
       bandBuilder: (metrics) => const LastLaunchLine(),
       footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
-      statusBuilder: (metrics, heading) =>
-          _StatusBarHost(metrics: metrics, heading: heading),
+      statusBuilder: (metrics) => _StatusBarHost(metrics: metrics),
     );
   }
 }
 
 class _StatusBarHost extends ConsumerWidget {
-  const _StatusBarHost({required this.metrics, this.heading});
+  const _StatusBarHost({required this.metrics});
   final ResponsiveMetrics metrics;
-  final Widget? heading;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -107,7 +105,6 @@ class _StatusBarHost extends ConsumerWidget {
       networkSlot: const _NetworkSlot(),
       batterySlot: _OwnBatterySlot(metrics: metrics),
       now: ref.watch(clockProvider),
-      heading: heading,
     );
   }
 }

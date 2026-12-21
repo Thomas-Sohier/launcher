@@ -272,7 +272,8 @@ void main() {
         closeTo(_screen.width - 2 * geometry.rowStart, 1e-6),
       );
       expect(tile.height, geometry.gridTileHeight);
-      expect(geometry.gridTileHeight, lessThan(geometry.tileHeight));
+      // Flush with the bars: the grid starts where their content starts.
+      expect(geometry.gridStart, geometry.safeInset);
     });
 
     testWidgets('the grid scrolls by rows to keep the selection visible', (

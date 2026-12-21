@@ -67,7 +67,8 @@ class ResponsiveMetrics {
   final double tileGap;
   final double tileRadius;
 
-  /// Distance from the left edge to the first tile, kept on the right too.
+  /// Distance from the left edge to the first tile, kept on the right too:
+  /// equal to [safeInset] so cards line up with the bars above and below.
   final double rowStart;
 
   /// Open-folder grid: [gridColumns] columns (`grid_columns`) between the
@@ -112,7 +113,6 @@ class ResponsiveMetrics {
   static const double _refTitleBand = 100;
   static const double _refTitleGap = 20;
   static const double _refTile = 320;
-  static const double _refRowStart = 154;
   static const double _refDock = 176;
   static const double _refDockButton = 112;
   static const double _refDockGap = 28;
@@ -166,7 +166,8 @@ class ResponsiveMetrics {
     // The grid spreads [gridColumns] tiles between the row's margins, in the
     // centre band plus the dock's place; the inset keeps the focus frame off
     // the clip edge.
-    final rowStart = math.max(safeInset, _refRowStart * scale);
+    // Flush with the status bar and footer content (same inset).
+    final rowStart = safeInset;
     final columns = math.max(1, gridColumns);
     final gridGap = tileHeight * _tileGapFraction;
     final gridRowInset = gridGap * .5;

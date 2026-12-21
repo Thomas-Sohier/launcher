@@ -35,7 +35,10 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**.
   Dossiers et *Tous les logiciels* s'affichent en grille de **5** colonnes
   (*Colonnes de la grille*, de 3 à 10). Le titre de la tuile sélectionnée
-  tient sur la largeur de la carte, en 2 lignes au plus.
+  tient sur la largeur de la carte, en 2 lignes au plus. Rangée et grille sont
+  alignées sur les bords du contenu des barres haute et basse (même retrait) ;
+  la barre haute ne répète pas le nom du dossier ouvert, le fil d'Ariane du
+  pied de page suffit.
 - **Retour visuel & sonore** : voile « Démarrage… » pendant le lancement
   (**B** l'abandonne, y compris pendant l'attente du client Steam),
   notifications claires en bas d'écran (succès / erreur, 4 s) et effets sonores

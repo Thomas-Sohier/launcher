@@ -151,7 +151,11 @@ la largeur entre les marges (`gridTileWidth`) ; la hauteur suit
 (`gridTileHeight`), donc les tuiles gardent le format d'image réglé. Si une
 tuile serait plus haute que la zone, elle rétrécit et la grille se centre
 (`gridStart`). Autant de rangées visibles que la hauteur en tient
-(`gridVisibleRows`, au moins une), défilement par rangées. Le basculement se fait dans
+(`gridVisibleRows`, au moins une), défilement par rangées. Rangée et grille
+partent de `ResponsiveMetrics.rowStart` (= `safeInset`), le retrait du contenu
+des barres haute et basse : première carte et bord droit de la grille sont à
+l'aplomb de leurs bords. La barre haute n'affiche pas le nom du dossier ouvert
+(doublon du fil d'Ariane). Le basculement se fait dans
 `HomeContainer._FocusedTiles` d'après `FocusState.isFolderOpen` ; la grille
 publie sa longueur de rangée (`ResponsiveMetrics.gridColumns`) au notifier via
 `FocusNotifier.setTilesPerRow` après la frame, pour que `↑`/`↓` déplacent d'une
