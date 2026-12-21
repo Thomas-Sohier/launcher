@@ -71,8 +71,10 @@ class ResponsiveMetrics {
   /// Distance from the left edge to the first tile, kept on the right too.
   final double rowStart;
 
-  /// Open-folder grid: two rows of smaller tiles share the centre band. Same
-  /// anchoring as the row (left) and the same gap, so both read as the console.
+  /// Open-folder grid: [gridRows] rows of smaller tiles share the centre band
+  /// and the dock's place (the dock is hidden there). [gridTileSize] is the
+  /// target width; [gridTileWidth] is what the tiles really get, stretched to
+  /// fill the width between the margins.
   final double gridTileSize;
   final double gridTileHeight;
   final double gridGap;
@@ -95,15 +97,40 @@ class ResponsiveMetrics {
         .floor(),
   );
 
-  /// Columns of the open-folder grid: as many as fit, never zero.
-  int get gridColumns => math.max(
-    1,
-    ((screen.width - 2 * rowStart + gridGap) / (gridTileSize + gridGap) + 1e-6)
-        .floor(),
+  /// Columns of the open-folder grid and the width of its tiles for a row of
+  /// [available] width: as many tiles of at least [tile] as fit (never zero),
+  /// stretched so the row ends exactly at the right margin. A tile is thus
+  /// between [tile] and `tile × (columns + 1) / columns` wide, or the whole
+  /// row when [tile] is wider than it.
+  static ({int columns, double width}) fitGrid({
+    required double available,
+    required double tile,
+    required double gap,
+  }) {
+    final columns = math.max(
+      1,
+      ((available + gap) / (tile + gap) + 1e-6).floor(),
+    );
+    return (
+      columns: columns,
+      width: (available - gap * (columns - 1)) / columns,
+    );
+  }
+
+  ({int columns, double width}) get _grid => fitGrid(
+    available: screen.width - 2 * rowStart,
+    tile: gridTileSize,
+    gap: gridGap,
   );
 
+  /// Columns of the open-folder grid, published to the focus by the layout.
+  int get gridColumns => _grid.columns;
+
+  /// Width of a grid tile: [gridTileSize] stretched to fill the row.
+  double get gridTileWidth => _grid.width;
+
   /// Rows of a full folder grid; a smaller folder shows fewer, from the top.
-  static const int gridRows = 2;
+  static const int gridRows = 3;
 
   // --- Constantes de référence 1080p -----------------------------------------
   static const double _refUsableH = 1080 - 2 * 54; // 972
@@ -161,12 +188,13 @@ class ResponsiveMetrics {
       tileHeight = tileWidth / tileAspectRatio;
     }
 
-    // The grid divides the same centre band into two rows, so a group of apps
-    // reads as a group; the inset keeps the focus frame off the clip edge.
+    // The grid divides the centre band, plus the dock's place, into rows; the
+    // inset keeps the focus frame off the clip edge.
     final gridGap = tileHeight * _tileGapFraction;
     final gridRowInset = gridGap * .5;
     final gridRoom =
-        centerHeight -
+        centerHeight +
+        dockHeight -
         titleBandHeight -
         2 * gridRowInset -
         gridGap * (gridRows - 1);

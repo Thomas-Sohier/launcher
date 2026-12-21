@@ -108,7 +108,8 @@ class HomeScreen extends StatelessWidget {
                   )
                 else
                   Expanded(child: tilesBuilder(metrics)),
-                dockBuilder(metrics),
+                // An open folder is all grid: its tiles take the dock's place.
+                if (folder == null) dockBuilder(metrics),
                 footerBuilder(metrics),
               ],
             ),

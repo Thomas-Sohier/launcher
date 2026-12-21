@@ -117,6 +117,10 @@ class HomeInput extends ShellInput {
 
   void _onDockAction(DockAction action) {
     switch (action) {
+      case DockAction.library:
+        if (ref.read(focusProvider.notifier).openLibrary()) {
+          sfx(SoundEffect.select);
+        }
       case DockAction.controllers:
         _routes.openControllers();
       case DockAction.settings:

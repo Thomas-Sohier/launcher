@@ -118,7 +118,9 @@ void main() {
 
     expect(apps.first.id, startsWith('emulation:switch:'));
     expect(apps.every(LibraryFilter.emulation.matches), isTrue);
-    final nodes = const CatalogOrganizer({'emulation'}).organize(apps);
+    final nodes = CatalogOrganizer({
+      'emulation',
+    }, (c) => c.label).organize(apps);
     expect(nodes.single.id, 'folder:emulation');
     expect((nodes.single as CatalogFolder).children, hasLength(3));
   });

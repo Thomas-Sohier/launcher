@@ -465,7 +465,7 @@ void main() {
             title: id,
             launchSpec: const ApplicationLaunchSpec(executable: 'x'),
           );
-      final nodes = const CatalogOrganizer({'steam'}).organize([
+      final nodes = CatalogOrganizer({'steam'}, (c) => c.label).organize([
         app(CatalogSourceKind.steam, '1'),
         app(CatalogSourceKind.steam, '2'),
         app(CatalogSourceKind.flatpak, 'f'),

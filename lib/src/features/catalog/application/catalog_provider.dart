@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_order.d
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
@@ -13,9 +14,16 @@ final catalogServiceCallCounterProvider = Provider<ServiceCallCounter>(
   (_) => ServiceCallCounter(),
 );
 
-/// Agrégation du catalogue : la configuration ne connaît plus les sources
-/// distantes. Ajouter une source se fait ici, sans modifier le shell ou Settings.
-final sectionsProvider = Provider<List<CatalogSection>>((ref) {
+/// The catalogue's applications by origin, hidden tiles removed, and all of
+/// them in one list.
+typedef _CatalogParts = ({
+  List<CatalogApplicationSection> local,
+  List<CatalogApplication> games,
+  List<CatalogApplication> installed,
+  List<CatalogApplication> applications,
+});
+
+final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
   final configured = ref.watch(
     configProvider.select(
       (config) => config.value?.sections ?? const <MenuSection>[],
@@ -35,7 +43,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
         artwork: entry.artwork,
         launchSpec: entry.launchSpec,
       );
-  final local = configured
+  final configuredLocal = configured
       .map(
         (section) => CatalogApplicationSection(
           name: section.name,
@@ -59,17 +67,41 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   // The seeded configuration contains an empty "Apps" section. Keep it when
   // there is no catalogue at all (so the empty-state UI remains meaningful),
   // but do not let it hide the games section once one exists.
-  final visibleLocal = games.isEmpty && installed.isEmpty
-      ? local
-      : local
+  final local = games.isEmpty && installed.isEmpty
+      ? configuredLocal
+      : configuredLocal
             .where((section) => section.entries.isNotEmpty)
             .toList(growable: false);
-  final folderSources = ref.watch(folderSourcesProvider);
   final applications = <CatalogApplication>[
-    for (final section in visibleLocal) ...section.entries,
+    for (final section in local) ...section.entries,
     ...games,
     ...installed,
   ];
+  return (
+    local: local,
+    games: games,
+    installed: installed,
+    applications: applications,
+  );
+});
+
+/// The "All software" grid, built once: the end of a cut row, and the
+/// dock's Library button when no row is cut.
+final allSoftwareProvider = Provider<AllSoftwareFolder>((ref) {
+  final recent = ref.watch(launchOrderProvider);
+  return AllSoftwareFolder(
+    title: ref.watch(stringsProvider).text('All software'),
+    children: byRecency(ref.watch(_catalogPartsProvider).applications, recent),
+  );
+});
+
+/// Agrégation du catalogue : la configuration ne connaît plus les sources
+/// distantes. Ajouter une source se fait ici, sans modifier le shell ou Settings.
+final sectionsProvider = Provider<List<CatalogSection>>((ref) {
+  final (:local, :games, :installed, :applications) = ref.watch(
+    _catalogPartsProvider,
+  );
+  final folderSources = ref.watch(folderSourcesProvider);
   // Last launched first, as on the console, unless Settings keep the order of
   // the configuration (`home_order`); a row longer than `home_row_limit` ends
   // on the "All software" grid (catalog_order.dart), last launched first and
@@ -83,10 +115,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     settingsProvider.select((settings) => settings.homeRowLimit),
   );
   final strings = ref.watch(stringsProvider);
-  final all = AllSoftwareFolder(
-    title: strings.text('All software'),
-    children: byRecency(applications, recent),
-  );
+  final all = ref.watch(allSoftwareProvider);
   CatalogNodeSection row(String name, List<CatalogNode> entries) =>
       CatalogNodeSection(
         name: name,
@@ -105,17 +134,18 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
           name: strings.text('Favorites'),
           entries: favorites,
         );
-  final installedBySource = [
-    for (final kind in installedSourceKinds)
-      (kind, installed.where((a) => a.source.kind == kind).toList()),
+  final installedByCategory = [
+    for (final category in LibraryFilter.folders)
+      (category, installed.where(category.matches).toList()),
   ].where((group) => group.$2.isNotEmpty);
-  if (!CatalogOrganizer.groupsAny(folderSources)) {
+  String titleOf(LibraryFilter category) => strings.text(category.label);
+  if (CatalogOrganizer.grouped(folderSources).isEmpty) {
     return List.unmodifiable([
       if (favoritesSection != null) favoritesSection,
-      for (final section in visibleLocal) row(section.name, section.entries),
+      for (final section in local) row(section.name, section.entries),
       if (games.isNotEmpty) row(strings.text('Games'), games),
-      for (final (kind, applications) in installedBySource)
-        row(strings.text(CatalogOrganizer.folderTitles[kind]!), applications),
+      for (final (category, applications) in installedByCategory)
+        row(titleOf(category), applications),
     ]);
   }
   return [
@@ -124,6 +154,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
       'Accueil',
       CatalogOrganizer(
         folderSources,
+        titleOf,
       ).organize(byRecency(applications, rowRecent)),
     ),
   ];

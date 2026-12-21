@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 
@@ -161,13 +162,12 @@ double nextVolumeChoice(double current) => settingsVolumeChoices.firstWhere(
 );
 
 String folderSourcesLabel(Set<String> sources, AppStrings strings) {
-  if (CatalogOrganizer.folderTitles.keys.every(
-    (kind) => sources.contains(kind.name),
-  )) {
+  final grouped = CatalogOrganizer.grouped(sources);
+  if (grouped.isEmpty) return strings.text('None');
+  if (grouped.length == LibraryFilter.folders.length) {
     return strings.text('All sources');
   }
-  if (sources.contains('local')) return strings.text('Local PC');
-  return strings.text('None');
+  return grouped.map((category) => strings.text(category.label)).join(', ');
 }
 
 String homeOrderLabel(HomeOrder order, AppStrings strings) =>

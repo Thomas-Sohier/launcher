@@ -205,24 +205,34 @@ void main() {
       },
     );
 
-    test('with local folders, games join the local PC folder', () async {
-      final container = await _container(
-        const Settings(
-          gameFolders: ['/home/kiosk/Games'],
-          folderSources: {'local'},
-        ),
-        library: _FakeLibrary(games: [_celeste]),
-      );
-      await container.read(gameExecutablesProvider.future);
+    test(
+      'with local folders, games and additions get their own folders',
+      () async {
+        final container = await _container(
+          const Settings(
+            gameFolders: ['/home/kiosk/Games'],
+            folderSources: {'local'},
+          ),
+          library: _FakeLibrary(games: [_celeste]),
+        );
+        await container.read(gameExecutablesProvider.future);
 
-      final folder =
-          container.read(sectionsProvider).single.entries.single
-              as CatalogFolder;
-      expect(folder.children.map((child) => child.id), [
-        'local:kodi',
-        'games:${_celeste.path}',
-      ]);
-    });
+        // `local` (older configs) groups both the games and the additions.
+        final folders = container
+            .read(sectionsProvider)
+            .single
+            .entries
+            .cast<CatalogFolder>();
+        expect(folders.map((folder) => folder.title), [
+          'PC games',
+          'My additions',
+        ]);
+        expect(folders.first.children.map((child) => child.id), [
+          'games:${_celeste.path}',
+        ]);
+        expect(folders.last.children.map((child) => child.id), ['local:kodi']);
+      },
+    );
 
     test('a hidden game stays out of the home list', () async {
       final container = await _container(

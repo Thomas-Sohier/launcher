@@ -83,6 +83,7 @@ void main() {
   group('dock', () {
     test('has the Desktop button before Power when a session exists', () async {
       expect(await _dock(available: true, shown: true), [
+        DockAction.library,
         DockAction.controllers,
         DockAction.settings,
         DockAction.desktop,

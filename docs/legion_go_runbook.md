@@ -155,6 +155,18 @@ Pour voir l'inhibition tenue par le launcher :
 busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement/PolicyAgent org.kde.Solid.PowerManagement.PolicyAgent ListInhibitions
 ```
 
+**Piège : jeux Steam sur le second Xwayland.** gamescope lancé avec
+`--xwayland-count 2` (sockets `/tmp/.X11-unix/X0` et `X1`) et
+`STEAM_MULTIPLE_XWAYLANDS=1` : Steam (sur `:0`) ouvre les jeux sur `:1`, alors
+que `GAMESCOPECTRL_BASELAYER_APPID` reste sur la racine de `:0`. Le launcher
+ouvre donc aussi `:1` (`nextXwaylandDisplay`). Si « Démarrage… » ne finit
+jamais, chercher la fenêtre du jeu :
+
+```bash
+DISPLAY=:1 xwininfo -root -children
+DISPLAY=:1 xprop -id <fenêtre> _NET_WM_PID STEAM_GAME
+```
+
 ## 6. À ne pas faire
 
 - Ne pas créer l'override de session

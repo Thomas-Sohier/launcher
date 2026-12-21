@@ -140,8 +140,11 @@ couleur du liseré et le glyphe, jamais le texte.
 
 L'accueil a deux vues qui partagent la même tuile (`widgets/catalog_tile.dart`,
 `CatalogTile` + `SelectedTitle`) : `tile_row.dart` pour la rangée console, et
-`tile_grid.dart` pour un dossier ouvert — deux rangées de tuiles plus petites,
-ancrées à gauche, défilant par rangées. Le basculement se fait dans
+`tile_grid.dart` pour un dossier ouvert — trois rangées de tuiles plus petites,
+sans dock (`HomeScreen` le retire, `FocusNotifier.down` s'arrête à la dernière
+rangée), dont le nombre de colonnes vient de la largeur utile
+(`ResponsiveMetrics.fitGrid`) et dont la largeur s'étire pour la remplir
+(`gridTileWidth`), défilant par rangées. Le basculement se fait dans
 `HomeContainer._FocusedTiles` d'après `FocusState.isFolderOpen` ; la grille
 publie sa longueur de rangée (`ResponsiveMetrics.gridColumns`) au notifier via
 `FocusNotifier.setTilesPerRow` après la frame, pour que `↑`/`↓` déplacent d'une

@@ -100,14 +100,19 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `systemctl` sur Linux (logind/polkit), `shutdown.exe`/`powrprof` sur Windows,
   `pmset`/`osascript` sur macOS, repli explicite ailleurs ; jamais par un shell,
   et un refus système est remonté en toast localisé.
-- **Dossiers** : *Organisation en dossiers* (`folder_sources = ["local"]`,
-  aussi réglable dans Paramètres › Apparence › Écran d'accueil) regroupe les applis
-  locales. La tuile dossier montre un
+- **Dossiers** : *Organisation en dossiers* (`folder_sources`, aussi réglable dans Paramètres › Apparence › Écran
+  d'accueil : aucune source ou toutes) regroupe les applis par source, avec les
+  noms du filtre de la Bibliothèque : *Steam*, *Émulation*, *Jeux PC* (jeux des
+  dossiers de jeux), *Applications* (Flatpak et `.desktop`), *Mes ajouts*
+  (entrées de `config.toml` et ajouts de Paramètres › Applications). La tuile dossier montre un
   aperçu 2×2 : au plus trois artworks, la quatrième cellule affichant le nombre
   d’applications. **A** ouvre le dossier : la rangée devient une **grille** de
-  deux rangées de tuiles plus petites (le curseur monte/descend de rangée en
-  rangée, la grille défile par rangées quand le dossier est grand) et le pied de
-  page affiche le chemin (`Accueil › PC local`). **B** revient à la racine.
+  trois rangées de tuiles plus petites, sans dock (la grille prend sa place ; le
+  curseur monte/descend de rangée en rangée sans pouvoir atteindre le dock, la
+  grille défile par rangées quand le dossier est grand). Le nombre de colonnes
+  vient de la largeur utile et les tuiles s'étirent pour la remplir. Le pied de
+  page affiche le chemin (`Accueil › Jeux PC`). **B** revient à la racine, et
+  le dock avec.
 - **Dossiers de jeux** : *Paramètres › Jeux › Dossiers de jeux* ouvre un
   panneau piloté à la manette : la liste des dossiers choisis (**A** sur l'un
   d'eux le retire) et *Ajouter un dossier…*, un navigateur qui part du dossier
@@ -138,7 +143,7 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   GOG, `UnityPlayer.png` Unity sous Linux, `.icns` du bundle sous macOS),
   copiée dans `~/.cache/switch-launcher/games/artwork/`. Sans image, la tuile
   garde son placeholder. Les jeux forment une rangée *Jeux* (ou
-  entrent dans le dossier *PC local* avec l'organisation en dossiers), et se
+  entrent dans le dossier *Jeux PC* avec l'organisation en dossiers), et se
   masquent ou s'épinglent comme les autres tuiles. Le tout passe par le port
   `GameLibraryPort`, avec un repli qui explique pourquoi rien n'est trouvé
   ailleurs.
@@ -154,7 +159,7 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   exports Flatpak système et utilisateur, `XDG_DATA_DIRS`).
 - **Applications installées** (Linux) : trois sources lues **hors ligne**,
   chacune activable dans *Paramètres › Jeux › Applications installées* et
-  regroupable en dossier (`folder_sources`) comme *PC local*.
+  regroupable en dossier (`folder_sources`) : *Steam*, *Émulation*, *Applications*.
   - **Steam** (`steam:<appid>`) : `~/.local/share/Steam` (`libraryfolders.vdf`
     puis un `appmanifest_<appid>.acf` par jeu complètement installé) ;
     Proton, *Steam Linux Runtime*, *Steamworks Common Redistributables* et
@@ -303,7 +308,7 @@ flowchart TD
 |---|---|---|
 | **0 — POSIX/FFI** | Signaux de **groupe de processus** (`kill(-pgid, …)`) via `dart:ffi`, indispensables au pause/resume/close. | `packages/launcher_linux_ffi/lib/posix_signals.dart` |
 | **1 — Input** | Linux : lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`) sur une **isolate dédiée**. Windows : backend XInput chargé à la demande. Sur Legion Go (Bazzite) : backend **InputPlumber** (`launcher_input_inputplumber`, signaux D-Bus `InputEvent`, isolation par `InterceptMode` au lieu d'un grab evdev), choisi au démarrage si `org.shadowblip.InputPlumber` est présent sur le bus système, sinon evdev. Les deux détectent le binding Guide (bouton/combo/appui long), le mode apprentissage et émettent une navigation normalisée. | `packages/launcher_input/`, `packages/launcher_input_linux/`, `packages/launcher_input_windows/`, `packages/launcher_linux_ffi/` |
-| **2 — Compositeur** | Contrat `CompositorPort` (intentions : `findWindow`, `presentApplication`, `showApplication`, `showLauncher`, `wakeDisplay`, événements `onWindow`), implémenté par `SwayCompositor` (client IPC i3/sway, workspaces et syntaxe `[con_id=…]` confinés ici) ; `GamescopeCompositor` (session gamescope, Bazzite/Legion Go : appid `STEAM_GAME` par fenêtre + `GAMESCOPECTRL_BASELAYER_APPID`, plage `0x7F000000–0x7FFFFFFF` hors des appids Steam, via `launcher_gamescope`) choisi quand `GAMESCOPE_WAYLAND_DISPLAY` est défini ; `UnsupportedCompositor` en repli (le lancement échoue avec un message, l'accueil reste navigable). Sélection unique dans `providers/compositor_providers.dart`. | `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/sway/sway_compositor.dart`, `lib/src/sway/sway_ipc.dart`, `lib/src/gamescope/gamescope_compositor.dart`, `packages/launcher_gamescope/`, `lib/src/lifecycle/unsupported_compositor.dart` |
+| **2 — Compositeur** | Contrat `CompositorPort` (intentions : `findWindow`, `presentApplication`, `showApplication`, `showLauncher`, `wakeDisplay`, événements `onWindow`), implémenté par `SwayCompositor` (client IPC i3/sway, workspaces et syntaxe `[con_id=…]` confinés ici) ; `GamescopeCompositor` (session gamescope, Bazzite/Legion Go : appid `STEAM_GAME` par fenêtre + `GAMESCOPECTRL_BASELAYER_APPID`, plage `0x7F000000–0x7FFFFFFF` hors des appids Steam, via `launcher_gamescope` ; avec `STEAM_MULTIPLE_XWAYLANDS=1`, les fenêtres d'application sont aussi cherchées sur le second Xwayland `:N+1`, ids de fenêtre qualifiés par session) choisi quand `GAMESCOPE_WAYLAND_DISPLAY` est défini ; `UnsupportedCompositor` en repli (le lancement échoue avec un message, l'accueil reste navigable). Sélection unique dans `providers/compositor_providers.dart`. | `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/sway/sway_compositor.dart`, `lib/src/sway/sway_ipc.dart`, `lib/src/gamescope/gamescope_compositor.dart`, `packages/launcher_gamescope/`, `lib/src/lifecycle/unsupported_compositor.dart` |
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
@@ -535,7 +540,9 @@ Pendant le démarrage, un voile nomme l'application et l'accueil est gelé : les
 touches sont ignorées jusqu'à ce que la fenêtre soit prise (ou que le délai
 `launch_timeout_ms` expire, la session repassant alors la main à l'accueil).
 
-Le dock donne aussi accès à *Manettes*, *Paramètres* et *Alimentation* :
+Le dock donne aussi accès à *Bibliothèque* (première pastille : **A** ouvre la
+grille *Tous les logiciels*, filtre *Tout*, comme la tuile en bout de rangée ;
+**B** revient à l'accueil), *Manettes*, *Paramètres* et *Alimentation* :
 **A** sur la pastille Power ouvre le menu *Veille / Redémarrer / Éteindre*,
 **B** le referme sans rien exécuter. *Veille* part tout de suite ; *Redémarrer*
 et *Éteindre* ouvrent une confirmation (*Confirmer : Éteindre*, *Annuler* /
@@ -658,8 +665,10 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   `Exec` pour un `.desktop`.
 - `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
   runtime, jamais persistés.
-- `folder_sources` (`["local"]`) regroupe les applis en tuiles
-  dossier ; vide par défaut. Même réglage dans Paramètres › Apparence › Écran
+- `folder_sources` (`["pcGames", "mine"]`) regroupe les applis en tuiles
+  dossier ; vide par défaut. Valeurs : `steam`, `emulation`, `pcGames`
+  (*Jeux PC*), `applications` (Flatpak et `.desktop`), `mine` (*Mes ajouts*) ;
+  les anciens `local`, `flatpak` et `desktop` sont encore compris. Même réglage dans Paramètres › Apparence › Écran
   d'accueil.
 - `home_order` (`recent` par défaut, `config`) : ordre des rangées, des
   dossiers et des favoris — dernier lancement d'abord, ou ordre de la config.
@@ -679,7 +688,6 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   `source_emulation` (`true`) : sources d'applications installées affichées
   dans le catalogue. Même réglage dans
   Paramètres › Jeux, avec une ligne *Actualiser les applications*.
-  `folder_sources` accepte `local`, `steam`, `flatpak`, `desktop`, `emulation`.
 - `close_steam_after_game` (`true`) : fermer le client Steam quand le jeu
   qu'il a démarré se termine (Steam n'est lancé qu'à la demande). Réglage
   persistant, pas encore appliqué par le cycle de vie.
@@ -756,7 +764,7 @@ ALSA traduites en `SoundOutputException`, repli muet), **dossiers de jeux**
 en boucle et profondeur bornée, argv Linux/Windows, jaquettes — ordre des
 noms, icônes GOG/Unity, couches PNG d'un `.icns`, cache par contenu et
 nettoyé —, repli
-`UnsupportedGameLibrary`, round-trip TOML, rangée *Jeux* et dossier *PC local*,
+`UnsupportedGameLibrary`, round-trip TOML, rangée *Jeux* et dossier *Jeux PC*,
 navigateur aller-retour, ajout/retrait à la manette depuis le shell), **barre
 d'état** (réseau sur un faux `/sys` + `/proc` : filaire, Wi-Fi et qualité,
 `phy80211`, hors ligne selon le support actif, route sur une interface tombée,

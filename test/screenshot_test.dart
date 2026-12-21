@@ -371,13 +371,13 @@ void main() {
         launchSpec: ApplicationLaunchSpec(executable: app.id),
       ),
     );
-    final nodes = const CatalogOrganizer({
+    final nodes = CatalogOrganizer({
       'local',
-    }).organize(localApps.toList());
+    }, (c) => c.label).organize(localApps.toList());
     final section = CatalogNodeSection(name: 'Accueil', entries: nodes);
     return FocusState(
       sections: [section],
-      folderPath: opened ? const ['folder:local'] : const [],
+      folderPath: opened ? const ['folder:mine'] : const [],
       tileIndex: 0,
       tilesPerRow: ResponsiveMetrics.of(const Size(1920, 1080)).gridColumns,
     );

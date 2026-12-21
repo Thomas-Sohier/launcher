@@ -46,6 +46,16 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   injectable (`manual_application.dart`).
 - [ ] **Nom trompeur `GameFoldersPanel*`** : le panneau sert aussi à l'image
   de profil et aux applications ; renommer en navigateur de fichiers.
+- [ ] **Liste des pastilles du dock dupliquée** : `kDefaultDock`
+  (`dock_action.dart`) et la liste littérale de `dockProvider`
+  (`focus_provider.dart`).
+- [ ] **« Une application est déjà active » non traduit** : un second A
+  pendant un démarrage affiche ce message anglais brut ; dire « Démarrage en
+  cours » ou l'ignorer en silence.
+- [ ] **Fermeture des ressources du compositeur dupliquée** dans
+  `compositor_providers.dart` (`closeResources` et le `catch`).
+- [ ] **Échec d'ouverture du second Xwayland silencieux** (`developer.log`
+  seulement) : les jeux Steam resteraient alors introuvables sans message.
 - [ ] **Messages d'échec de lancement non traduits** : hors échecs Steam
   (`ProcessLaunchException`, traduits), `AppController` publie des chaînes
   anglaises brutes (`Failed to spawn …`) affichées en toast.
@@ -79,7 +89,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [x] **Dossiers de jeux** : *Paramètres › Jeux* choisit des dossiers à la
   manette (navigateur depuis le dossier personnel, les disques montés et `/`),
   les sous-dossiers sont scannés et chaque jeu devient une tuile (rangée
-  *Jeux* ou dossier *PC local*), derrière `GameLibraryPort` : binaire ELF ou
+  *Jeux* ou dossier *Jeux PC*), derrière `GameLibraryPort` : binaire ELF ou
   script `#!` exécutable sous Linux (`.exe` via `exe_runner`, vide par
   défaut), `.exe` sous Windows, bundle `.app` sous macOS. Jaquettes : image
   `cover`/`poster`/`boxart`/`folder`/nom du jeu/`icon` dans le dossier du jeu,
@@ -180,6 +190,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   sortie HDMI débranchée puis rebranchée est bien rouverte.
 
 ## À valider sur la cible (*roadmap*)
+
+- [ ] **Second Xwayland (`STEAM_MULTIPLE_XWAYLANDS=1`)** : le launcher ouvre
+  `:N+1` en plus de `$DISPLAY` pour retrouver les jeux Steam (sinon bloqué sur
+  « Démarrage… »). À valider sur la cible avec `--xwayland-count 2` : le jeu
+  est trouvé, passe en base layer, et la reprise/fermeture fonctionnent.
 
 - [x] **Premier essai sur la Legion Go (21/12/2026)** : build Debian 12
   (glibc ≤ 2.34) lancé à la main dans la session gamescope. Le runner compile

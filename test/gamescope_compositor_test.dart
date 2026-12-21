@@ -11,6 +11,10 @@ const _launcherPid = 100;
 
 /// Session X11 factice : propriétés en mémoire, aucun serveur ni libX11.
 class _FakeX11 implements X11Session {
+  _FakeX11([this.root = _root]);
+
+  final int root;
+
   final Map<(int, String), List<int>> properties = {};
   final List<X11Window> windows = [];
   final List<(int, String, List<int>)> writes = [];
@@ -19,7 +23,7 @@ class _FakeX11 implements X11Session {
   bool closed = false;
 
   @override
-  int get rootWindow => _root;
+  int get rootWindow => root;
 
   @override
   Stream<X11Event> get events => controller.stream;
@@ -55,7 +59,7 @@ class _FakeX11 implements X11Session {
   Future<void> close() async => closed = true;
 
   int? baselayer() =>
-      properties[(_root, 'GAMESCOPECTRL_BASELAYER_APPID')]?.first;
+      properties[(root, 'GAMESCOPECTRL_BASELAYER_APPID')]?.first;
 }
 
 void main() {
@@ -227,6 +231,104 @@ void main() {
     await flush();
     expect(events, hasLength(count));
     await sub.cancel();
+  });
+
+  group('second Xwayland', () {
+    late _FakeX11 second;
+    const secondShift = 1 << 32;
+
+    setUp(() {
+      // Mêmes ids X que la session principale : collision volontaire.
+      second = _FakeX11(77);
+      compositor = GamescopeCompositor(
+        x11: x11,
+        applicationSessions: [second],
+        launcherPid: _launcherPid,
+      );
+    });
+
+    test('fenêtre trouvée par PID, appid posé sur sa session', () async {
+      x11.windows.add(const X11Window(id: 10, pid: 5));
+      second.windows.add(const X11Window(id: 10, pid: 42));
+      final window = await compositor.findWindow({42});
+      expect(window?.id, secondShift | 10);
+      expect(window?.pid, 42);
+      expect(second.properties[(10, 'STEAM_GAME')], isNotNull);
+      expect(x11.properties.containsKey((10, 'STEAM_GAME')), isFalse);
+    });
+
+    test('ids qualifiés sans collision', () async {
+      x11.windows.add(const X11Window(id: 10, pid: 1));
+      second.windows.add(const X11Window(id: 10, pid: 2));
+      final a = await compositor.findWindow({1});
+      final b = await compositor.findWindow({2});
+      expect(a?.id, isNot(b?.id));
+    });
+
+    test('la base layer est écrite sur la racine principale', () async {
+      second.properties[(10, 'STEAM_GAME')] = [2868840];
+      second.windows.add(const X11Window(id: 10, pid: 42));
+      final window = await compositor.findWindow({42});
+      await compositor.presentApplication(window!.id, fullscreen: true);
+      expect(x11.baselayer(), 2868840);
+      expect(
+        second.properties.containsKey((77, 'GAMESCOPECTRL_BASELAYER_APPID')),
+        isFalse,
+      );
+    });
+
+    test('événements de la session secondaire traduits', () async {
+      final events = <CompositorWindowEvent>[];
+      final sub = compositor.onWindow.listen(events.add);
+      second.properties[(20, '_NET_WM_PID')] = [55];
+      second.controller.add(const X11Event(X11EventKind.windowCreated, 20));
+      await Future<void>.delayed(Duration.zero);
+      expect(events.single.change, CompositorWindowChange.opened);
+      expect(events.single.window.id, secondShift | 20);
+
+      // Focus gamescope : id X brut, rapproché de la fenêtre connue.
+      x11.properties[(_root, 'GAMESCOPE_FOCUSED_WINDOW')] = [20];
+      x11.controller.add(
+        const X11Event(
+          X11EventKind.propertyChanged,
+          _root,
+          property: 'GAMESCOPE_FOCUSED_WINDOW',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(events.last.change, CompositorWindowChange.focused);
+      expect(events.last.window.id, secondShift | 20);
+
+      // La racine secondaire ne produit pas d'événement de focus.
+      final count = events.length;
+      second.controller.add(
+        const X11Event(
+          X11EventKind.propertyChanged,
+          77,
+          property: 'GAMESCOPE_FOCUSED_WINDOW',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(events, hasLength(count));
+      await sub.cancel();
+    });
+
+    test('close ferme toutes les sessions', () async {
+      await compositor.close();
+      expect(x11.closed && second.closed, isTrue);
+    });
+  });
+
+  test('second Xwayland : sélection par environnement', () {
+    bool exists(String path) => path == '/tmp/.X11-unix/X1';
+    const env = {'DISPLAY': ':0', 'STEAM_MULTIPLE_XWAYLANDS': '1'};
+    expect(nextXwaylandDisplay(env, exists), ':1');
+    expect(nextXwaylandDisplay(env, (_) => false), isNull);
+    expect(nextXwaylandDisplay({'DISPLAY': ':0'}, exists), isNull);
+    expect(
+      nextXwaylandDisplay({'STEAM_MULTIPLE_XWAYLANDS': '1'}, exists),
+      isNull,
+    );
   });
 
   test('sélection du compositeur par variables d\'environnement', () {

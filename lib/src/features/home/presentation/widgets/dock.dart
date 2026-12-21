@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 // --- Constantes statiques (aucun rebuild, 0 allocation mémoire) ---------------
 
 const Map<DockAction, IconData> _dockIcons = {
+  DockAction.library: Icons.apps_rounded,
   DockAction.controllers: Icons.sports_esports_rounded,
   DockAction.settings: Icons.settings_rounded,
   DockAction.desktop: Icons.desktop_windows_rounded,
@@ -23,6 +24,7 @@ const Map<DockAction, IconData> _dockIcons = {
 };
 
 const Map<DockAction, String> _dockLabels = {
+  DockAction.library: 'Library',
   DockAction.controllers: 'Controllers',
   DockAction.settings: 'System Settings',
   DockAction.desktop: 'Desktop',

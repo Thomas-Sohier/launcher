@@ -60,7 +60,7 @@ class CompositorBootFailure extends CompositorBoot {
 final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
   SwayCommandClient? cmd;
   SwayEventClient? evt;
-  X11Session? x11;
+  final x11Sessions = <X11Session>[];
   AppController? controller;
 
   // The provider owns both sockets for the whole attempt, including failures
@@ -73,7 +73,9 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
       } else {
         await evt?.close();
         await cmd?.close();
-        await x11?.close();
+        for (final session in x11Sessions) {
+          await session.close();
+        }
       }
     } catch (_) {}
   }
@@ -86,9 +88,30 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
     if (selectCompositorKind(ref.read(compositorEnvironmentProvider)) ==
         CompositorKind.gamescope) {
       // Session gamescope : fenêtres pilotées par propriétés X11 (XWayland).
-      x11 = await ref.read(x11SessionOpenerProvider)();
+      final open = ref.read(x11SessionOpenerProvider);
+      x11Sessions.add(await open());
+      final secondary = nextXwaylandDisplay(
+        ref.read(compositorEnvironmentProvider),
+        (path) =>
+            io.FileSystemEntity.typeSync(path) !=
+            io.FileSystemEntityType.notFound,
+      );
+      if (secondary != null) {
+        try {
+          x11Sessions.add(await open(display: secondary));
+        } catch (e, st) {
+          // Le launcher fonctionne sans le second Xwayland.
+          developer.log(
+            'Secondary Xwayland $secondary unavailable.',
+            name: 'CompositorBoot',
+            error: e,
+            stackTrace: st,
+          );
+        }
+      }
       compositor = GamescopeCompositor(
-        x11: x11,
+        x11: x11Sessions.first,
+        applicationSessions: x11Sessions.skip(1).toList(),
         launcherPid: ref.read(launcherPidProvider),
       );
     } else {
@@ -147,7 +170,9 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
       } else {
         await evt?.close();
         await cmd?.close();
-        await x11?.close();
+        for (final session in x11Sessions) {
+          await session.close();
+        }
       }
     } catch (_) {}
 
@@ -226,8 +251,21 @@ final compositorEnvironmentProvider = Provider<Map<String, String>>(
   (_) => io.Platform.environment,
 );
 
+/// Second Xwayland où Steam ouvre les jeux (`STEAM_MULTIPLE_XWAYLANDS=1`) :
+/// `:N+1` si `$DISPLAY` vaut `:N` et que son socket existe.
+String? nextXwaylandDisplay(
+  Map<String, String> environment,
+  bool Function(String socketPath) socketExists,
+) {
+  if (environment['STEAM_MULTIPLE_XWAYLANDS'] != '1') return null;
+  final current = RegExp(r'^:(\d+)').firstMatch(environment['DISPLAY'] ?? '');
+  if (current == null) return null;
+  final next = int.parse(current.group(1)!) + 1;
+  return socketExists('/tmp/.X11-unix/X$next') ? ':$next' : null;
+}
+
 /// Ouverture de la session X11 de gamescope (faux injectable en test).
-typedef X11SessionOpener = Future<X11Session> Function();
+typedef X11SessionOpener = Future<X11Session> Function({String? display});
 
 final x11SessionOpenerProvider = Provider<X11SessionOpener>(
   (_) => LinuxX11Session.open,

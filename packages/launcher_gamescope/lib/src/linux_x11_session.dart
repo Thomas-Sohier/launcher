@@ -197,16 +197,21 @@ class _Xlib {
   final _PollD poll;
 }
 
-/// Une connexion X (affichage `$DISPLAY`) et ses opérations synchrones.
+/// Une connexion X (affichage [display], `$DISPLAY` par défaut) et ses
+/// opérations synchrones.
 class _XConnection {
   _XConnection._(this._x, this._display) : root = _x.defaultRoot(_display);
 
-  factory _XConnection.open() {
+  factory _XConnection.open(String? name) {
     final x = _Xlib.load();
     x.setErrorHandler(_ignoreXError.nativeFunction.cast<Void>());
-    final display = x.openDisplay(nullptr);
+    final display = using((arena) {
+      return x.openDisplay(
+        name == null ? nullptr : name.toNativeUtf8(allocator: arena),
+      );
+    });
     if (display == nullptr) {
-      throw const X11Exception('XOpenDisplay failed (is DISPLAY set?)');
+      throw X11Exception('XOpenDisplay(${name ?? r'$DISPLAY'}) failed');
     }
     return _XConnection._(x, display);
   }
@@ -371,11 +376,12 @@ const String _msgError = 'error';
 const String _msgEvent = 'event';
 const String _cmdStop = 'stop';
 
-void _eventsMain(SendPort out) {
+void _eventsMain((SendPort, String?) args) {
+  final (out, display) = args;
   final commands = ReceivePort();
   _XConnection connection;
   try {
-    connection = _XConnection.open();
+    connection = _XConnection.open(display);
   } on Object catch (e) {
     out.send([_msgError, '$e']);
     return;
@@ -435,14 +441,16 @@ void _eventsMain(SendPort out) {
 class LinuxX11Session implements X11Session {
   LinuxX11Session._(this._connection, this._events, this._stopPort);
 
-  /// Ouvre `$DISPLAY` et démarre la lecture des événements. Lève
-  /// [X11Exception] hors Linux, sans libX11 ou sans serveur joignable.
-  static Future<LinuxX11Session> open() async {
-    final connection = _XConnection.open();
+  /// Ouvre [display] (ex. `:1`, `$DISPLAY` par défaut) et démarre la lecture
+  /// des événements. Lève [X11Exception] hors Linux, sans libX11 ou sans
+  /// serveur joignable.
+  static Future<LinuxX11Session> open({String? display}) async {
+    final connection = _XConnection.open(display);
     final fromIsolate = ReceivePort();
     final controller = StreamController<X11Event>.broadcast();
     final ready = Completer<SendPort>();
-    final isolate = await Isolate.spawn(_eventsMain, fromIsolate.sendPort);
+    final isolate =
+        await Isolate.spawn(_eventsMain, (fromIsolate.sendPort, display));
     fromIsolate.listen((dynamic message) {
       if (message == null) {
         fromIsolate.close();

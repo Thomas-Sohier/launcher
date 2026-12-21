@@ -16,26 +16,32 @@ enum LibraryFilter {
   /// English key of the translated name.
   final String label;
 
-  /// Games are Steam, emulation and the PC games folders; applications are
+  /// The filters that are also a folder of the home screen (`folder_sources`
+  /// names them), in folder order. Each application is in exactly one.
+  static const folders = [steam, emulation, pcGames, applications, mine];
+
+  /// The folder category of [application], null for an `other` source.
+  /// Steam, emulation and the PC games folders are games; applications are
   /// Flatpak and desktop entries; the rest of `local` is what the user added.
-  bool matches(CatalogApplication application) {
+  static LibraryFilter? categoryOf(CatalogApplication application) {
     final source = application.source;
-    final pcGame =
-        source.kind == CatalogSourceKind.local &&
-        source.groupId == gamesGroupId;
+    return switch (source.kind) {
+      CatalogSourceKind.steam => steam,
+      CatalogSourceKind.emulation => emulation,
+      CatalogSourceKind.flatpak || CatalogSourceKind.desktop => applications,
+      CatalogSourceKind.local =>
+        source.groupId == gamesGroupId ? pcGames : mine,
+      CatalogSourceKind.other => null,
+    };
+  }
+
+  bool matches(CatalogApplication application) {
+    final category = categoryOf(application);
     return switch (this) {
       all => true,
       games =>
-        pcGame ||
-            source.kind == CatalogSourceKind.steam ||
-            source.kind == CatalogSourceKind.emulation,
-      steam => source.kind == CatalogSourceKind.steam,
-      emulation => source.kind == CatalogSourceKind.emulation,
-      pcGames => pcGame,
-      applications =>
-        source.kind == CatalogSourceKind.flatpak ||
-            source.kind == CatalogSourceKind.desktop,
-      mine => source.kind == CatalogSourceKind.local && !pcGame,
+        category == steam || category == emulation || category == pcGames,
+      _ => category == this,
     };
   }
 

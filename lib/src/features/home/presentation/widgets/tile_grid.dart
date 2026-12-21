@@ -1,10 +1,10 @@
 // Layer 5 — the open-folder grid (§5.1).
 //
 // Entering a folder switches the home tiles from the console row to a grid of
-// smaller tiles: two rows give a group its own shape, anchored left like the
-// row so the two views line up. The selected title stays in the band above,
+// smaller tiles: three rows give a group its own shape, stretched between the
+// row's margins (the dock is hidden). The selected title stays in the band above,
 // centred on the selected column, and the grid scrolls by whole rows when the
-// selection leaves the two visible ones.
+// selection leaves the visible ones.
 
 import 'dart:math' as math;
 
@@ -84,15 +84,16 @@ class _TileGridState extends State<TileGrid> {
     final selected = widget.selectedIndex.clamp(0, entries.length - 1);
     _firstRow = _firstVisibleRow(selected ~/ columns, rowCount, visibleRows);
 
-    final stepX = m.gridTileSize + m.gridGap;
+    final tileWidth = m.gridTileWidth;
+    final stepX = tileWidth + m.gridGap;
     final stepY = m.gridTileHeight + m.gridGap;
     final column = selected % columns;
     final titleWidth = math.min(
       m.screen.width - 2 * m.safeInset,
-      m.gridTileSize * 2.6,
+      tileWidth * 2.6,
     );
     final titleLeft =
-        (m.rowStart + column * stepX + (m.gridTileSize - titleWidth) / 2)
+        (m.rowStart + column * stepX + (tileWidth - titleWidth) / 2)
             .clamp(m.safeInset, m.screen.width - m.safeInset - titleWidth)
             .toDouble();
     // Rows are laid out from a small inset so the focus frame of the first and
@@ -129,7 +130,7 @@ class _TileGridState extends State<TileGrid> {
             originY: top,
             stepX: stepX,
             stepY: stepY,
-            tileWidth: m.gridTileSize,
+            tileWidth: tileWidth,
             tileHeight: m.gridTileHeight,
             columns: columns,
             count: entries.length,
@@ -156,6 +157,7 @@ class _TileGridState extends State<TileGrid> {
                             row: row,
                             stepX: stepX,
                             stepY: stepY,
+                            tileWidth: tileWidth,
                             selected: row * columns + col == selected,
                           ),
                   ],
@@ -174,6 +176,7 @@ class _TileGridState extends State<TileGrid> {
     required int row,
     required double stepX,
     required double stepY,
+    required double tileWidth,
     required bool selected,
   }) {
     final m = widget.metrics;
@@ -182,7 +185,7 @@ class _TileGridState extends State<TileGrid> {
       key: ValueKey(entry.id),
       left: m.rowStart + column * stepX,
       top: row * stepY,
-      width: m.gridTileSize,
+      width: tileWidth,
       height: m.gridTileHeight,
       child: FocusFrame(
         active: selected && widget.focused,
@@ -190,7 +193,7 @@ class _TileGridState extends State<TileGrid> {
         radius: m.tileRadius,
         child: CatalogTile(
           entry: entry,
-          width: m.gridTileSize,
+          width: tileWidth,
           height: m.gridTileHeight,
           radius: m.tileRadius,
           badgeFontSize: m.badgeFontSize,

@@ -8,9 +8,12 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/models/dock_action.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
@@ -48,6 +51,44 @@ class _Config extends ConfigNotifier {
 }
 
 void main() {
+  test('folders, the setting and the filter share one table of names', () {
+    final apps = [
+      _app('1', CatalogSourceKind.local, group: gamesGroupId),
+      _app('2', CatalogSourceKind.local),
+      _app('3', CatalogSourceKind.steam),
+      _app('4', CatalogSourceKind.flatpak),
+      _app('5', CatalogSourceKind.desktop),
+      _app('6', CatalogSourceKind.emulation),
+      _app('7', CatalogSourceKind.other),
+    ];
+    final nodes = CatalogOrganizer(
+      LibraryFilter.folders.map((category) => category.name).toSet(),
+      (category) => category.label,
+    ).organize(apps);
+
+    // One folder per category, each holding what its filter matches.
+    expect(
+      nodes.whereType<CatalogFolder>().map((folder) => folder.title),
+      LibraryFilter.folders.map((category) => category.label),
+    );
+    for (final folder in nodes.whereType<CatalogFolder>()) {
+      final category = LibraryFilter.folders.singleWhere(
+        (c) => folder.id == 'folder:${c.name}',
+      );
+      expect(
+        folder.children.cast<CatalogApplication>(),
+        apps.where(category.matches).toList(),
+      );
+    }
+    // `other` is never grouped; older names still group their share.
+    expect(nodes.whereType<CatalogApplication>().single.id, 'other:7');
+    expect(CatalogOrganizer.grouped({'local', 'flatpak'}), [
+      LibraryFilter.pcGames,
+      LibraryFilter.applications,
+      LibraryFilter.mine,
+    ]);
+  });
+
   group('membership', () {
     final steam = _app('s', CatalogSourceKind.steam);
     final emulated = _app('r', CatalogSourceKind.emulation);
@@ -163,6 +204,25 @@ void main() {
 
       shell.navigate(NavKey.a);
       expect(container.read(focusProvider).libraryFilter, LibraryFilter.all);
+    });
+
+    test('the dock opens the grid with every application, B leaves', () async {
+      final container = await setUp();
+      final shell = container.read(shellControllerProvider.notifier);
+      final all = container.read(allSoftwareProvider);
+
+      shell.navigate(NavKey.down);
+      expect(container.read(focusProvider).selectedDock, DockAction.library);
+      shell.navigate(NavKey.a);
+      var focus = container.read(focusProvider);
+      expect(focus.currentFolder, same(all));
+      expect(focus.libraryFilter, LibraryFilter.all);
+      expect(focus.currentEntries, hasLength(all.children.length));
+
+      shell.navigate(NavKey.b);
+      focus = container.read(focusProvider);
+      expect(focus.currentFolder, isNull);
+      expect(focus.isFolderOpen, isFalse);
     });
 
     test('outside the grid, L/R still change the section', () async {

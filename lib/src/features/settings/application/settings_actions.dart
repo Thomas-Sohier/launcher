@@ -2,7 +2,6 @@
 
 import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
@@ -10,6 +9,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
@@ -441,17 +441,13 @@ class SettingsActions {
 
   Future<void> _cycleFolderSources() async {
     final settings = ref.read(settingsProvider);
-    final all = CatalogOrganizer.folderTitles.keys.map((kind) => kind.name);
-    final choices = <Set<String>>[
-      {},
-      {'local'},
-      all.toSet(),
-    ];
-    final known = settings.folderSources.where(all.contains).toSet();
-    final current = choices.indexWhere((choice) => setEquals(choice, known));
-    final nextIndex = (current + 1) % choices.length;
-    final unknown = settings.folderSources.where((s) => !all.contains(s));
-    final folderSources = {...unknown, ...choices[nextIndex]};
+    final all = LibraryFilter.folders.map((category) => category.name);
+    final grouped = CatalogOrganizer.grouped(settings.folderSources);
+    // None, then every source; names this version does not know are kept.
+    final unknown = settings.folderSources.where(
+      (s) => !CatalogOrganizer.isKnown(s),
+    );
+    final folderSources = {...unknown, if (grouped.isEmpty) ...all};
     await _save(
       settings.copyWith(folderSources: folderSources),
       _strings.labelled(

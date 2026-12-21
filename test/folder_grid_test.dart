@@ -1,6 +1,8 @@
 // Open-folder view: the row becomes a grid, the cursor moves by rows and the
 // footer names the folder path.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,7 @@ import 'package:switch_launcher/src/features/home/application/focus_provider.dar
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_container.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/dock.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -127,12 +130,11 @@ void main() {
     expect(container.read(focusProvider).tileIndex, 3);
     expect(focus.down(), isTrue);
     expect(container.read(focusProvider).tileIndex, 6);
-    // No fourth row: the next press leaves for the dock.
-    expect(focus.down(), isTrue);
-    expect(container.read(focusProvider).region, FocusRegion.dock);
-
-    expect(focus.up(), isTrue);
+    // No fourth row: the dock is hidden in a folder, so down is a stop.
+    expect(focus.down(), isFalse);
+    expect(container.read(focusProvider).region, FocusRegion.tiles);
     expect(container.read(focusProvider).tileIndex, 6);
+
     expect(focus.up(), isTrue);
     expect(container.read(focusProvider).tileIndex, 3);
     expect(focus.up(), isTrue);
@@ -157,8 +159,65 @@ void main() {
     expect(container.read(focusProvider).region, FocusRegion.dock);
   });
 
+  test('grid columns fill the row at any width', () {
+    for (final width in [1074.0, 1612.0, 2400.0, 3000.0, 80.0]) {
+      final grid = ResponsiveMetrics.fitGrid(
+        available: width,
+        tile: 250,
+        gap: 16,
+      );
+      expect(grid.columns, greaterThanOrEqualTo(1));
+      expect(
+        grid.columns * grid.width + (grid.columns - 1) * 16,
+        closeTo(width, 1e-9),
+      );
+      // Never narrower than the target, unless the row itself is.
+      expect(grid.width, greaterThanOrEqualTo(math.min(250, width) - 1e-9));
+      expect(
+        grid.width,
+        lessThanOrEqualTo(250 * (grid.columns + 1) / grid.columns),
+      );
+    }
+    expect(
+      ResponsiveMetrics.fitGrid(available: 1612, tile: 250, gap: 16).columns,
+      6,
+    );
+    expect(
+      ResponsiveMetrics.fitGrid(available: 3000, tile: 250, gap: 16).columns,
+      11,
+    );
+    expect(
+      ResponsiveMetrics.fitGrid(available: 80, tile: 250, gap: 16).columns,
+      1,
+    );
+  });
+
+  test(
+    'the grid fills the row from 1280x720 to 3440x1440, at any ui scale',
+    () {
+      for (final size in const [
+        Size(1280, 720),
+        Size(1920, 1080),
+        Size(2560, 1600),
+        Size(3440, 1440),
+      ]) {
+        for (final uiScale in [.75, 1.0, 1.5]) {
+          final m = ResponsiveMetrics.of(size, uiScale: uiScale);
+          expect(
+            m.gridColumns * m.gridTileWidth + (m.gridColumns - 1) * m.gridGap,
+            closeTo(size.width - 2 * m.rowStart, 1e-6),
+            reason: '$size × $uiScale',
+          );
+        }
+      }
+    },
+  );
+
   group('home', () {
-    Future<ProviderContainer> pumpHome(WidgetTester tester) async {
+    Future<ProviderContainer> pumpHome(
+      WidgetTester tester, {
+      int tiles = 12,
+    }) async {
       tester.view
         ..physicalSize = _screen
         ..devicePixelRatio = 1;
@@ -174,7 +233,7 @@ void main() {
             const Settings(showClock: false, userName: 'Kiosk'),
           ),
           sectionsProvider.overrideWithValue([
-            CatalogNodeSection(name: 'Accueil', entries: [_folder(12)]),
+            CatalogNodeSection(name: 'Accueil', entries: [_folder(tiles)]),
           ]),
           assetsRootProvider.overrideWithValue('/unused'),
           appControllerProvider.overrideWithValue(null),
@@ -203,11 +262,18 @@ void main() {
       expect(find.byType(TileRow), findsNothing);
       // The footer names the path instead of the mere section.
       expect(find.text('Accueil › PC local'), findsOneWidget);
+      // The dock gives its place to the grid, and comes back with the row.
+      expect(find.byType(Dock), findsNothing);
       // The layout published the row length to the focus notifier.
       expect(container.read(focusProvider).tilesPerRow, geometry.gridColumns);
-      // Smaller tiles than the row: two rows share the centre band.
+      // Smaller tiles than the row, stretched over the whole usable width.
       final tile = tester.widget<CatalogTile>(find.byType(CatalogTile).first);
-      expect(tile.width, geometry.gridTileSize);
+      expect(tile.width, geometry.gridTileWidth);
+      expect(
+        geometry.gridColumns * geometry.gridTileWidth +
+            (geometry.gridColumns - 1) * geometry.gridGap,
+        closeTo(_screen.width - 2 * geometry.rowStart, 1e-6),
+      );
       expect(tile.height, geometry.gridTileHeight);
       expect(geometry.gridTileHeight, lessThan(geometry.tileHeight));
     });
@@ -215,7 +281,7 @@ void main() {
     testWidgets('the grid scrolls by rows to keep the selection visible', (
       tester,
     ) async {
-      final container = await pumpHome(tester);
+      final container = await pumpHome(tester, tiles: 20);
       final focus = container.read(focusProvider.notifier);
       focus.openSelectedFolder();
       await tester.pumpAndSettle();
@@ -223,22 +289,23 @@ void main() {
       // The grid starts on its first row.
       expect(find.byKey(const ValueKey('local:app-0')), findsOneWidget);
 
-      for (var i = 0; i < 11; i++) {
+      for (var i = 0; i < 19; i++) {
         focus.right();
       }
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('local:app-11')), findsOneWidget);
-      // Twelve tiles on five columns span three rows: the viewport keeps the
+      expect(find.byKey(const ValueKey('local:app-19')), findsOneWidget);
+      // Twenty tiles on six columns span four rows: the viewport keeps the
       // selection's row in view, so the first row scrolled out of the tree.
       expect(find.byKey(const ValueKey('local:app-0')), findsNothing);
-      expect(find.byKey(const ValueKey('local:app-5')), findsOneWidget);
+      expect(find.byKey(const ValueKey('local:app-6')), findsOneWidget);
 
       // B goes back to the root and the row returns.
       focus.back();
       await tester.pumpAndSettle();
       expect(find.byType(TileRow), findsOneWidget);
       expect(find.byType(TileGrid), findsNothing);
+      expect(find.byType(Dock), findsOneWidget);
       expect(find.text('Accueil'), findsOneWidget);
     });
   });

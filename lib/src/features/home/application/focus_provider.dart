@@ -10,6 +10,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -35,6 +36,7 @@ class FocusNotifier extends Notifier<FocusState> {
 
     return FocusState(
       sections: ref.read(sectionsProvider),
+      library: ref.read(allSoftwareProvider),
       session: ref.read(retainedSessionProvider),
       dock: ref.read(dockProvider),
     );
@@ -97,10 +99,13 @@ class FocusNotifier extends Notifier<FocusState> {
         ? sameName
         : state.sectionIndex.clamp(0, newSections.length - 1);
     final actualPath = [...state.folderPath];
-    var nodes = newSections[newSectionIndex].entries;
+    final library = ref.read(allSoftwareProvider);
     while (true) {
       var valid = true;
-      nodes = newSections[newSectionIndex].entries;
+      var nodes = FocusState.foldersOf(
+        newSections[newSectionIndex].entries,
+        library,
+      );
       for (final id in actualPath) {
         final folders = nodes.whereType<CatalogFolder>().where(
           (f) => f.id == id,
@@ -117,6 +122,7 @@ class FocusNotifier extends Notifier<FocusState> {
     _reselect(
       state.copyWith(
         sections: newSections,
+        library: library,
         sectionIndex: newSectionIndex,
         folderPath: actualPath,
       ),
@@ -154,7 +160,16 @@ class FocusNotifier extends Notifier<FocusState> {
 
   bool openSelectedFolder() {
     final folder = state.selectedNode;
-    if (folder is! CatalogFolder) return false;
+    return folder is CatalogFolder && _open(folder);
+  }
+
+  /// The dock's Library button: the "All software" grid, as its tile opens it.
+  bool openLibrary() {
+    final library = state.library;
+    return library != null && _open(library);
+  }
+
+  bool _open(CatalogFolder folder) {
     final remembered = state.rememberedSelectionByPath;
     final path = [...state.folderPath, folder.id];
     final key = '/${path.join('/')}';
@@ -193,14 +208,13 @@ class FocusNotifier extends Notifier<FocusState> {
 
   bool down() {
     if (state.region == FocusRegion.tiles) {
-      // Inside a folder the tiles form a grid: down moves one row down, and
-      // only leaves for the dock once the last row is reached.
+      // Inside a folder the tiles form a grid: down moves one row down. The
+      // dock is hidden there, so the last row is a stop.
       if (state.isFolderOpen) {
         final next = state.tileIndex + state.tilesPerRow;
-        if (next < state.currentEntries.length) {
-          state = state.copyWith(tileIndex: next);
-          return true;
-        }
+        if (next >= state.currentEntries.length) return false;
+        state = state.copyWith(tileIndex: next);
+        return true;
       }
       state = state.copyWith(region: FocusRegion.dock);
       return true;
@@ -309,6 +323,7 @@ final dockProvider = Provider<List<DockAction>>((ref) {
   final available = ref.watch(desktopModeAvailableProvider).value ?? false;
   if (!shown || !available) return kDefaultDock;
   return const [
+    DockAction.library,
     DockAction.controllers,
     DockAction.settings,
     DockAction.desktop,

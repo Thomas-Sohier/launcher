@@ -94,6 +94,7 @@ void main() {
 
     await press(LogicalKeyboardKey.arrowDown);
     expect(container.read(focusProvider).region, FocusRegion.dock);
+    await press(LogicalKeyboardKey.arrowRight); // after Library
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(ControllersPage), findsOneWidget);
     var rescans = 0;

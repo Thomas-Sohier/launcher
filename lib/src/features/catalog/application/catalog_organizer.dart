@@ -1,51 +1,62 @@
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 
 /// Pure presentation service which turns source applications into a tree.
 class CatalogOrganizer {
-  const CatalogOrganizer(this.folderSources);
+  const CatalogOrganizer(this.folderSources, this.titleOf);
 
   final Set<String> folderSources;
 
-  /// Sources that can become a folder, in display order, with the folder's
-  /// title. A kind outside this list (`other`) is never grouped.
-  static const folderTitles = {
-    CatalogSourceKind.local: 'PC local',
-    CatalogSourceKind.steam: 'Steam',
-    CatalogSourceKind.flatpak: 'Flatpak',
-    CatalogSourceKind.desktop: 'Applications',
-    CatalogSourceKind.emulation: 'Emulation',
+  /// Translated title of a folder category.
+  final String Function(LibraryFilter category) titleOf;
+
+  /// Names of [LibraryFilter.folders] before `local` was split into PC games
+  /// and user additions and Flatpak and desktop entries merged.
+  static const _legacy = {
+    'local': [LibraryFilter.pcGames, LibraryFilter.mine],
+    'flatpak': [LibraryFilter.applications],
+    'desktop': [LibraryFilter.applications],
   };
 
-  /// Whether [folderSources] groups at least one known source.
-  static bool groupsAny(Set<String> folderSources) =>
-      folderTitles.keys.any((kind) => folderSources.contains(kind.name));
+  /// Whether [name] in `folder_sources` is understood.
+  static bool isKnown(String name) =>
+      _legacy.containsKey(name) ||
+      LibraryFilter.folders.any((category) => category.name == name);
+
+  /// The categories [folderSources] groups, in folder order.
+  static List<LibraryFilter> grouped(Set<String> folderSources) => [
+    for (final category in LibraryFilter.folders)
+      if (folderSources.contains(category.name) ||
+          folderSources.any(
+            (name) => _legacy[name]?.contains(category) ?? false,
+          ))
+        category,
+  ];
 
   List<CatalogNode> organize(Iterable<CatalogApplication> applications) {
-    final byKind = <CatalogSourceKind, List<CatalogApplication>>{};
+    final folders = grouped(folderSources);
+    final byCategory = <LibraryFilter, List<CatalogApplication>>{};
+    final loose = <CatalogApplication>[];
     for (final app in applications) {
-      byKind.putIfAbsent(app.source.kind, () => []).add(app);
+      final category = LibraryFilter.categoryOf(app);
+      if (category != null && folders.contains(category)) {
+        byCategory.putIfAbsent(category, () => []).add(app);
+      } else {
+        loose.add(app);
+      }
     }
-
-    final result = <CatalogNode>[];
-    for (final MapEntry(key: kind, value: title) in folderTitles.entries) {
-      final group = byKind[kind];
-      if (group == null || group.isEmpty) continue;
-      if (folderSources.contains(kind.name)) {
-        result.add(
+    return List.unmodifiable([
+      for (final category in folders)
+        if (byCategory[category] case final group?)
           CatalogFolderNode(
-            id: 'folder:${kind.name}',
-            title: title,
+            id: 'folder:${category.name}',
+            title: titleOf(category),
             badge: '${group.length}',
             children: group,
           ),
-        );
-      } else {
-        result.addAll(group);
-      }
-    }
-    result.addAll(byKind[CatalogSourceKind.other] ?? const []);
-    return List.unmodifiable(result);
+      ...loose,
+    ]);
   }
 }
 

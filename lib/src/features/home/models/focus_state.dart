@@ -33,6 +33,7 @@ class FocusState {
     this.tilesPerRow = 1,
     this.session,
     this.libraryFilter = LibraryFilter.all,
+    this.library,
   }) : sections = List.unmodifiable(sections),
        dock = List.unmodifiable(dock),
        folderPath = List.unmodifiable(folderPath),
@@ -43,6 +44,7 @@ class FocusState {
          folderPath,
          session,
          libraryFilter,
+         library,
        );
 
   // Keeps unchanged collections identical, which is important for Riverpod
@@ -59,6 +61,7 @@ class FocusState {
     required this.tilesPerRow,
     required this.session,
     required this.libraryFilter,
+    required this.library,
     required this.currentEntries,
   });
 
@@ -89,16 +92,29 @@ class FocusState {
   /// same, so selectors on it only fire when the tiles really change.
   final List<CatalogNode> currentEntries;
 
+  /// The "All software" grid, reachable from the dock even when no row is cut
+  /// short and ends on its tile.
+  final AllSoftwareFolder? library;
+
+  /// [row] plus [library], where folders of the first level are looked up.
+  static List<CatalogNode> foldersOf(
+    List<CatalogNode> row,
+    AllSoftwareFolder? library,
+  ) => library == null || row.contains(library) ? row : [...row, library];
+
   static List<CatalogNode> _entriesOf(
     List<CatalogSection> sections,
     int sectionIndex,
     List<String> folderPath,
     CatalogApplication? session,
     LibraryFilter filter,
+    AllSoftwareFolder? library,
   ) {
     if (sections.isEmpty) return const [];
-    var nodes = sections[sectionIndex.clamp(0, sections.length - 1)].entries;
-    for (final id in folderPath) {
+    final root = sections[sectionIndex.clamp(0, sections.length - 1)].entries;
+    var nodes = root;
+    for (final (depth, id) in folderPath.indexed) {
+      if (depth == 0) nodes = foldersOf(root, library);
       final folders = nodes.whereType<CatalogFolder>().where((f) => f.id == id);
       if (folders.isEmpty) return const [];
       final folder = folders.first;
@@ -147,7 +163,7 @@ class FocusState {
 
   CatalogFolder? get currentFolder {
     if (folderPath.isEmpty) return null;
-    var nodes = currentSection?.entries ?? const <CatalogNode>[];
+    var nodes = foldersOf(currentSection?.entries ?? const [], library);
     CatalogFolder? result;
     for (final id in folderPath) {
       final folders = nodes.whereType<CatalogFolder>().where((f) => f.id == id);
@@ -166,7 +182,7 @@ class FocusState {
   List<String> get breadcrumb {
     if (!isFolderOpen) return const [];
     final names = [if (currentSection != null) currentSection!.name];
-    var nodes = currentSection?.entries ?? const <CatalogNode>[];
+    var nodes = foldersOf(currentSection?.entries ?? const [], library);
     for (final id in folderPath) {
       final folders = nodes.whereType<CatalogFolder>().where(
         (folder) => folder.id == id,
@@ -193,6 +209,7 @@ class FocusState {
     CatalogApplication? session,
     bool clearSession = false,
     LibraryFilter? libraryFilter,
+    AllSoftwareFolder? library,
   }) {
     final nextSections = sections == null
         ? this.sections
@@ -203,8 +220,10 @@ class FocusState {
         : List<String>.unmodifiable(folderPath);
     final nextSession = clearSession ? null : session ?? this.session;
     final nextFilter = libraryFilter ?? this.libraryFilter;
+    final nextLibrary = library ?? this.library;
     final sameView =
         nextFilter == this.libraryFilter &&
+        identical(nextLibrary, this.library) &&
         identical(nextSections, this.sections) &&
         nextSectionIndex == this.sectionIndex &&
         _listEquals(nextPath, this.folderPath) &&
@@ -223,6 +242,7 @@ class FocusState {
       tilesPerRow: tilesPerRow ?? this.tilesPerRow,
       session: nextSession,
       libraryFilter: nextFilter,
+      library: nextLibrary,
       currentEntries: sameView
           ? currentEntries
           : _entriesOf(
@@ -231,6 +251,7 @@ class FocusState {
               nextPath,
               nextSession,
               nextFilter,
+              nextLibrary,
             ),
     );
   }
@@ -251,6 +272,7 @@ class FocusState {
           identical(sections, other.sections) &&
           identical(dock, other.dock) &&
           identical(session, other.session) &&
+          identical(library, other.library) &&
           _listEquals(folderPath, other.folderPath) &&
           _mapEquals(
             rememberedSelectionByPath,

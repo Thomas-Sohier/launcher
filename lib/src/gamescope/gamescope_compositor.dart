@@ -5,6 +5,12 @@
 // propriété `GAMESCOPECTRL_BASELAYER_APPID` de la racine. On donne donc à
 // chaque application et au launcher un appid propre, puis on bascule la liste.
 // Seul endroit qui connaît ces atomes.
+//
+// Avec `STEAM_MULTIPLE_XWAYLANDS=1`, gamescope a plusieurs Xwayland et Steam
+// ouvre les jeux sur le second : les fenêtres d'application sont cherchées sur
+// toutes les sessions, la base layer reste écrite sur la racine de la
+// principale. Les identifiants de fenêtre X pouvant coïncider d'un serveur à
+// l'autre, l'identifiant exposé qualifie l'id X par l'index de session.
 
 import 'dart:async';
 
@@ -27,12 +33,24 @@ const _appIdProperty = 'STEAM_GAME';
 const _overlayProperty = 'STEAM_OVERLAY';
 const _pidProperty = '_NET_WM_PID';
 
+/// Index de session dans les bits hauts, id X (29 bits) dans les bas.
+const _sessionShift = 32;
+const _xidMask = (1 << _sessionShift) - 1;
+
 class GamescopeCompositor implements CompositorPort {
-  GamescopeCompositor({required X11Session x11, required int launcherPid})
-    : _x11 = x11,
-      _launcherPid = launcherPid;
+  /// [x11] : session principale (racine de la base layer, fenêtre du
+  /// launcher). [applicationSessions] : autres serveurs X où des applications
+  /// peuvent ouvrir leur fenêtre.
+  GamescopeCompositor({
+    required X11Session x11,
+    List<X11Session> applicationSessions = const [],
+    required int launcherPid,
+  }) : _x11 = x11,
+       _sessions = [x11, ...applicationSessions],
+       _launcherPid = launcherPid;
 
   final X11Session _x11;
+  final List<X11Session> _sessions;
   final int _launcherPid;
 
   int _nextAppId = gamescopeLauncherAppId + 1;
@@ -41,11 +59,48 @@ class GamescopeCompositor implements CompositorPort {
   final Set<int> _announced = {};
   int? _currentAppWindow;
 
+  static int _qualify(int session, int xid) => (session << _sessionShift) | xid;
+
+  /// Seul décodage d'un identifiant qualifié.
+  (X11Session, int) _decode(int id) =>
+      (_sessions[id >> _sessionShift], id & _xidMask);
+
+  Future<List<int>?> _read(int id, String property) {
+    final (session, xid) = _decode(id);
+    return session.readCardinals(xid, property);
+  }
+
+  Future<void> _write(int id, String property, List<int> values) {
+    final (session, xid) = _decode(id);
+    return session.writeCardinals(xid, property, values);
+  }
+
+  Stream<(int, X11Event)> get _events {
+    late StreamController<(int, X11Event)> merged;
+    final subscriptions = <StreamSubscription<X11Event>>[];
+    merged = StreamController<(int, X11Event)>.broadcast(
+      onListen: () {
+        for (var i = 0; i < _sessions.length; i++) {
+          subscriptions.add(
+            _sessions[i].events.listen((e) => merged.add((i, e))),
+          );
+        }
+      },
+      onCancel: () async {
+        for (final subscription in subscriptions) {
+          await subscription.cancel();
+        }
+        subscriptions.clear();
+      },
+    );
+    return merged.stream;
+  }
+
   @override
-  Stream<CompositorWindowEvent> get onWindow => _x11.events
+  Stream<CompositorWindowEvent> get onWindow => _events
       .asyncMap<CompositorWindowEvent?>((event) async {
         try {
-          return await _translate(event);
+          return await _translate(event.$1, event.$2);
         } on X11Exception {
           // Fenêtre disparue entre l'événement et la lecture : ignorée.
           return null;
@@ -54,8 +109,8 @@ class GamescopeCompositor implements CompositorPort {
       .where((event) => event != null)
       .cast<CompositorWindowEvent>();
 
-  Future<CompositorWindowEvent?> _translate(X11Event event) async {
-    final id = event.window;
+  Future<CompositorWindowEvent?> _translate(int session, X11Event event) async {
+    final id = _qualify(session, event.window);
     switch (event.kind) {
       case X11EventKind.windowCreated:
         return _opened(id);
@@ -69,11 +124,18 @@ class GamescopeCompositor implements CompositorPort {
           CompositorWindow(id: id, pid: pid),
         );
       case X11EventKind.propertyChanged:
-        if (id == _x11.rootWindow) {
-          if (event.property != _focusedWindowProperty) return null;
-          final focused = await _x11.readCardinals(id, _focusedWindowProperty);
+        if (event.window == _sessions[session].rootWindow) {
+          // Seule la racine principale porte le focus gamescope.
+          if (session != 0 || event.property != _focusedWindowProperty) {
+            return null;
+          }
+          final focused = await _read(id, _focusedWindowProperty);
           if (focused == null || focused.isEmpty) return null;
-          final window = focused.first;
+          // L'id X focalisé peut appartenir à n'importe quel serveur.
+          final window = _knownPids.keys.firstWhere(
+            (known) => known & _xidMask == focused.first,
+            orElse: () => focused.first,
+          );
           return CompositorWindowEvent(
             CompositorWindowChange.focused,
             CompositorWindow(id: window, pid: _knownPids[window]),
@@ -101,18 +163,21 @@ class GamescopeCompositor implements CompositorPort {
   }
 
   Future<int?> _pidOf(int window) async {
-    final values = await _x11.readCardinals(window, _pidProperty);
+    final values = await _read(window, _pidProperty);
     return values == null || values.isEmpty ? null : values.first;
   }
 
   @override
   Future<CompositorWindow?> findWindow(Set<int> pids) => _guard(() async {
-    for (final window in await _x11.listWindows()) {
-      final pid = window.pid;
-      if (pid == null || !pids.contains(pid)) continue;
-      _knownPids[window.id] = pid;
-      await _ensureAppId(window.id);
-      return CompositorWindow(id: window.id, pid: pid);
+    for (var i = 0; i < _sessions.length; i++) {
+      for (final window in await _sessions[i].listWindows()) {
+        final pid = window.pid;
+        if (pid == null || !pids.contains(pid)) continue;
+        final id = _qualify(i, window.id);
+        _knownPids[id] = pid;
+        await _ensureAppId(id);
+        return CompositorWindow(id: id, pid: pid);
+      }
     }
     return null;
   });
@@ -145,12 +210,9 @@ class GamescopeCompositor implements CompositorPort {
     for (final window in await _x11.listWindows()) {
       if (window.pid != _launcherPid) continue;
       // La fenêtre Guide (overlay) ne doit pas porter d'appid de jeu.
-      if (await _x11.readCardinals(window.id, _overlayProperty) != null) {
-        continue;
-      }
-      await _x11.writeCardinals(window.id, _appIdProperty, [
-        gamescopeLauncherAppId,
-      ]);
+      final id = _qualify(0, window.id);
+      if (await _read(id, _overlayProperty) != null) continue;
+      await _write(id, _appIdProperty, [gamescopeLauncherAppId]);
       found = true;
     }
     if (!found) {
@@ -164,7 +226,11 @@ class GamescopeCompositor implements CompositorPort {
   Future<void> wakeDisplay() async {}
 
   @override
-  Future<void> close() => _x11.close();
+  Future<void> close() async {
+    for (final session in _sessions) {
+      await session.close();
+    }
+  }
 
   Future<void> _setBaseLayer(int appId) =>
       _x11.writeCardinals(_x11.rootWindow, _baselineProperty, [appId]);
@@ -173,12 +239,12 @@ class GamescopeCompositor implements CompositorPort {
   Future<int> _ensureAppId(int window) async {
     final known = _appIds[window];
     if (known != null) return known;
-    final existing = await _x11.readCardinals(window, _appIdProperty);
+    final existing = await _read(window, _appIdProperty);
     if (existing != null && existing.isNotEmpty) {
       return _appIds[window] = existing.first;
     }
     final appId = _allocateAppId();
-    await _x11.writeCardinals(window, _appIdProperty, [appId]);
+    await _write(window, _appIdProperty, [appId]);
     return _appIds[window] = appId;
   }
 

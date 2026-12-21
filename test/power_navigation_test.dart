@@ -72,10 +72,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Tiles → dock, then right twice to reach the Power button.
+    // Tiles → dock, then right three times to reach the Power button.
     await press(LogicalKeyboardKey.arrowDown);
     expect(container.read(focusProvider).region, FocusRegion.dock);
-    expect(container.read(focusProvider).selectedDock, DockAction.controllers);
+    expect(container.read(focusProvider).selectedDock, DockAction.library);
+    await press(LogicalKeyboardKey.arrowRight);
     await press(LogicalKeyboardKey.arrowRight);
     await press(LogicalKeyboardKey.arrowRight);
     expect(container.read(focusProvider).selectedDock, DockAction.power);
