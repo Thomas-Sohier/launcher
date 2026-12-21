@@ -64,6 +64,9 @@ final inputServiceProvider = Provider<InputService>((ref) {
           keyVolumeUp: NavKey.volumeUp,
           keyVolumeDown: NavKey.volumeDown,
         }),
+        // Bouton d'alimentation : logind l'ignore en session de jeu
+        // (HandlePowerKey=ignore), le launcher décide (veille / menu).
+        PassiveKeyRule(r'^Power Button$', {keyPower: NavKey.power}),
         // Manette virtuelle d'InputPlumber : son Guide est le bouton droit.
         PassiveKeyRule(r'^Microsoft X-Box 360 pad$', {
           GamepadCode.btnMode: NavKey.quickMenu,

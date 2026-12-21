@@ -113,6 +113,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 | **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
 | **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
 | **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
+| **Bouton power** (session de jeu Legion Go) | Appui court : veille. Appui long (0,8 s) : menu *Alimentation*, quand le launcher est à l'écran. Ignoré 5 s après une mise en veille, pour que l'appui qui réveille la console ne la rendorme pas |
 | **Tactile / souris** | 1er appui = sélectionner, 2e appui = **A** ; glisser pour défiler ; les rappels **A/B/L/R** sont cliquables |
 
 > 💡 **Astuce** : si une application utilise déjà le bouton Guide, configurez

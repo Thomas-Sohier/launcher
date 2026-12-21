@@ -58,6 +58,7 @@ class HomeInput extends ShellInput {
       case NavKey.quickMenu:
       case NavKey.volumeUp:
       case NavKey.volumeDown:
+      case NavKey.power:
         break; // routed by the shell before the surface
     }
   }

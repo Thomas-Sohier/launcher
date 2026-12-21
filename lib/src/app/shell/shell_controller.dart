@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/app/shell/input/key_repeater.dart';
 import 'package:switch_launcher/src/app/shell/input/modal_input.dart';
 import 'package:switch_launcher/src/app/shell/input/overlay_input.dart';
 import 'package:switch_launcher/src/app/shell/input/page_input.dart';
+import 'package:switch_launcher/src/app/shell/input/power_button.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
@@ -45,6 +46,7 @@ import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -69,6 +71,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final SessionSwitchInput _sessionSwitch;
   late final QuickMenuInput _quickMenu;
   late final KeyRepeater _repeater;
+  late final PowerButton _powerButton;
 
   // Settings opened from the Guide must return to the Guide, while Settings
   // opened from the dock/home returns to the plain home surface.
@@ -87,6 +90,11 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _quickMenu = QuickMenuInput(ref);
     _repeater = KeyRepeater(onRepeat: navigate, surface: _repeatSurface);
     ref.onDispose(_repeater.cancel);
+    _powerButton = PowerButton(
+      onShortPress: _sleepFromPowerButton,
+      onLongPress: _powerMenuFromPowerButton,
+    );
+    ref.onDispose(_powerButton.dispose);
 
     final input = _feedback.input;
     final subs = <StreamSubscription<dynamic>>[
@@ -180,9 +188,45 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   // --- Routage des entrées Gamepad (§5.2) ------------------------------------
 
   void _onNav(NavEvent e) {
+    // The power button counts its own press and release, everywhere.
+    if (e.key == NavKey.power) {
+      _powerButton.handle(e);
+      return;
+    }
     if (e.isDown) navigate(e.key); // Press edge only
     // A held direction repeats in the launcher, never towards a game.
     _repeater.handle(e);
+  }
+
+  /// Short press of the power button: sleep, as on a console.
+  void _sleepFromPowerButton() {
+    Log.app.info('power button: sleep');
+    _feedback.run(_sleep());
+  }
+
+  Future<void> _sleep() async {
+    try {
+      await ref.read(powerPortProvider).execute(PowerAction.sleep);
+    } catch (error) {
+      _feedback.toast(
+        _feedback.strings.labelled('Could not run the power action', error),
+        severity: ToastSeverity.error,
+      );
+    }
+  }
+
+  /// Long press: the Power menu, when the launcher is on screen (not behind
+  /// a running application, which would hide it).
+  void _powerMenuFromPowerButton() {
+    final lifecycle = _lifecycle;
+    if (_isLifecycleTransitioning(lifecycle) ||
+        _isHomeBlockedByActiveApp(lifecycle, ref.read(overlayProvider))) {
+      Log.app.info('power button: long press ignored (application in front)');
+      return;
+    }
+    Log.app.info('power button: power menu');
+    _feedback.sfx(SoundEffect.menuOpen);
+    _modal.show(const PowerMenuState());
   }
 
   /// Token of the surface a repeated direction would act on; null when the

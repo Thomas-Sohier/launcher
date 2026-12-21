@@ -21,6 +21,11 @@ enum NavKey {
   /// Traitées par le shell quel que soit l'écran, même pendant un jeu.
   volumeUp,
   volumeDown,
+
+  /// Bouton d'alimentation de la machine, lu sans grab. Le shell s'en sert
+  /// (appui court : veille, appui long : menu Alimentation) ; jamais une
+  /// touche de navigation.
+  power,
 }
 
 /// Événement de navigation normalisé pour l'UI et le Shell.

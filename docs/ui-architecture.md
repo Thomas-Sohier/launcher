@@ -348,6 +348,18 @@ dès qu'un jeu est au premier plan ou qu'une transition tourne (le shell fournit
 le jeton de surface). Le clavier répète déjà via l'OS
 (`NavigationInputRegion`), sans passer par là.
 
+**Bouton power.** En session de jeu Bazzite, logind ignore la touche
+(`HandlePowerKey=ignore`, prévu pour Steam) : le launcher la lit sans grab via
+une règle `EvdevPassiveKeySource` (`^Power Button$`, `KEY_POWER` →
+`NavKey.power`, `input_providers.dart`). `ShellController._onNav` la passe à
+`app/shell/input/power_button.dart` (`PowerButton`) avant toute surface :
+relâchée avant 800 ms, veille (`PowerPort.execute(PowerAction.sleep)`, échec en
+toast) ; tenue 800 ms, menu Alimentation, sauf derrière une application au
+premier plan. Après une demande de veille, la touche est ignorée 5 s mesurées
+sur l'horloge monotone (`Stopwatch`), qui n'avance pas pendant la veille :
+l'appui qui réveille la machine ne la rendort pas. Backend evdev (Sway) : pas
+de règle, le compositeur garde la main.
+
 **Menu rapide — radios.** `ConnectivityPort` (`quick_menu/application/connectivity_port.dart`)
 expose `read()` / `setWifi` / `setBluetooth` / `setAirplaneMode` et ses propres
 types (`ConnectivityStatus`, `ConnectivityException`). Linux

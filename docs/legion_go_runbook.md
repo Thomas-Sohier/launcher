@@ -181,6 +181,19 @@ WAYLAND_DISPLAY=wayland-1 XDG_RUNTIME_DIR=/run/user/1000 kscreen-doctor --dpms o
 cat /sys/class/drm/card*-eDP-1/dpms     # On / Off
 ```
 
+Pour un essai sans mise en veille, les clés `DimDisplayWhenIdle=false`,
+`TurnOffDisplayWhenIdle=false` et `AutoSuspendAction=0` de `powerdevilrc`
+coupent ces délais ; garder une copie (`powerdevilrc.bak`) et la remettre
+après l'essai (vu le 21/12/2026).
+
+**Bouton power en session de jeu** : `/etc/systemd/logind.conf.d/deck.conf`
+(image Bazzite) contient `HandlePowerKey=ignore`, car Steam gère le bouton.
+Dans la session du launcher, c'est le launcher qui le lit (`Power Button`,
+`/dev/input/event0`, lisible par le groupe `input`) : appui court → veille,
+appui long → menu Alimentation. Le journal montre `systemd-logind: Power key
+pressed short.` même quand rien ne suit ; côté launcher, chercher
+`power button:` dans `launcher.log`.
+
 Pour voir l'inhibition tenue par le launcher :
 
 ```bash

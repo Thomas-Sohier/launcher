@@ -19,6 +19,7 @@ class PassiveKeyRule {
 
 const int keyVolumeDown = 114;
 const int keyVolumeUp = 115;
+const int keyPower = 116;
 
 class EvdevPassiveKeySource implements PassiveKeySource {
   EvdevPassiveKeySource(this.rules);
