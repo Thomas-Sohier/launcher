@@ -2,7 +2,7 @@
 //
 // A "binding" is the physical gesture that triggers the Guide action (§7).
 // Three kinds are supported, because a single Guide button is risky when an
-// app forwards inputs to a remote host (Moonlight → Steam Big Picture):
+// app forwards inputs to something else (a remote host, a nested session):
 //
 //   * simple   — one key, on press.
 //   * combo    — a set of keys held simultaneously (e.g. Start+Select).
@@ -68,7 +68,7 @@ class Binding {
     codes: const [GamepadCode.btnMode],
   );
 
-  /// Moonlight-friendly default: View + Menu maintenus ensemble (§7).
+  /// Safer default for apps that read the Guide button: View + Menu maintenus ensemble (§7).
   static final Binding defaultStartSelect = Binding(
     kind: BindingKind.combo,
     codes: const [GamepadCode.btnSelect, GamepadCode.btnStart],

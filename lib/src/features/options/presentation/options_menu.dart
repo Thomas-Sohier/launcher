@@ -165,7 +165,6 @@ class OptionsMenu extends ConsumerWidget {
                   if (details) ...[
                     line('Source', switch (node.source.kind) {
                       CatalogSourceKind.local => strings.text('Local'),
-                      CatalogSourceKind.moonlight => 'Moonlight',
                       CatalogSourceKind.other => strings.text('Other'),
                     }),
                     line(

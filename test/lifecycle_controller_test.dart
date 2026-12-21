@@ -400,15 +400,15 @@ void main() {
   });
 
   test(
-    'Moonlight opens Guide without SIGSTOP and keeps isolation while retained',
+    'A realtime client opens Guide without SIGSTOP and keeps isolation while retained',
     () async {
       const entry = CatalogApplicationAdapter(
-        namespace: 'moonlight',
-        sourceId: 'host:42',
+        namespace: 'local',
+        sourceId: 'stream-client',
         title: 'Remote Game',
-        source: CatalogSource(kind: CatalogSourceKind.moonlight),
+        source: CatalogSource(kind: CatalogSourceKind.local),
         launchSpec: ApplicationLaunchSpec(
-          executable: 'moonlight',
+          executable: 'stream-client',
           profile: AppProfile.realtime,
           guideAction: GuideAction.openMenu,
         ),
@@ -430,7 +430,7 @@ void main() {
       expect(process.events, isEmpty);
       expect(isolation.events, [
         'acquire',
-      ], reason: 'Moonlight Guide must not pause or reacquire input');
+      ], reason: 'Realtime Guide must not pause or reacquire input');
       expect(
         sway.commands.where(
           (command) => command.contains('workspace number 1'),

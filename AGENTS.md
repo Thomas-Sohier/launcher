@@ -65,11 +65,9 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_folder_local_after_click_1920x1080.png` | dossier « PC local » ouvert en grille |
 | `home_status_bar_1920x1080.png` | barre d'état complète : trois manettes (pleine, en charge, critique), date, horloge, filaire ; batterie la plus basse rappelée dans le pied de page |
 | `overlay_1920x1080.png` | overlay pause (bouton Guide) : vignette de la jaquette, « En pause depuis 12 min », rappels B/A dans le panneau |
-| `overlay_moonlight_1920x1080.png` | overlay d'un stream Moonlight conservé (*Retour au stream*, *Stream actif*) |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `power_confirm_1920x1080.png` | confirmation « Confirmer : Éteindre » (*Annuler* / *Oui, éteindre*) |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
-| `home_retained_session_1920x1080.png` | stream Moonlight conservé, en première tuile « Stream actif » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes (pastille de batterie par manette quand le pilote la rapporte) |
 | `settings_profile_1920x1080.png` | Paramètres › Profil : nom, image de profil (cycle des couleurs prédéfinies), entrée « Choisir une image… » |
@@ -136,14 +134,13 @@ aux `Platform.is…` dans tout le code.
   Le contrat ne mentionne ni OS, ni binaire, ni chemin : il parle en intentions
   (`execute(PowerAction)`, `launch(...)`), pas en commandes.
 - **Le contrat a ses propres objets** : tout ce qui le traverse est un type de
-  la couche d'abstraction (`MoonlightApplication`, `MoonlightArtwork`,
-  `MoonlightLaunch`, `PowerAction`), jamais un type emprunté à la couche
-  technique. Aucun chemin de fichier, URI `file:`, argv, JSON, code de sortie ou
-  type d'exception interne ne franchit la frontière : **l'implémentation traduit
-  dans les deux sens** (JSON du helper → `MoonlightApplication`, fichier
-  temporaire → octets → `MoonlightArtwork`, `MoonlightHelperException` →
-  `MoonlightException`). Les types techniques (`MoonlightHelperClient`, protocole
-  du helper, `CommandPower`) restent internes à l'implémentation.
+  la couche d'abstraction (`PowerAction`, `NetworkStatus`,
+  `ControllerBattery`), jamais un type emprunté à la couche technique. Aucun
+  chemin de fichier, URI `file:`, argv, JSON, code de sortie ou type
+  d'exception interne ne franchit la frontière : **l'implémentation traduit
+  dans les deux sens** (`AlsaException` → `SoundOutputException`, échec de
+  `systemctl` → `PowerExecutionException`). Les types techniques
+  (`CommandPower`, `AlsaPlayback`) restent internes à l'implémentation.
 - **Corollaire** : si un paramètre n'existe que pour satisfaire
   l'implémentation — chemin de cache, dossier temporaire, format de sortie — il
   est du mauvais côté de la frontière. Il appartient à l'appelant (cache et

@@ -3,8 +3,7 @@
 > Un **launcher d'applications** maison en Flutter pour Linux/Sway, réplica de
 > l'écran d'accueil de la Nintendo Switch, piloté à la manette — avec un
 > **menu Guide** qui isole les entrées avant d'afficher l'interface ; les
-> applications locales pausables sont gelées (`SIGSTOP`), tandis que Moonlight
-> reste actif et n'est jamais suspendu.
+> applications locales pausables sont gelées (`SIGSTOP`).
 
 Cible : PC x86-64, Debian 12 (Bookworm), sortie HDMI, session kiosk `kiosk`,
 manette Xbox One (Bluetooth) + clavier. Ce n'est **pas** un frontend
@@ -80,10 +79,8 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
 - **100 % responsive** : aucune dimension en dur. Le même layout tient du petit
   moniteur à la TV 4K (16:9 / 16:10 / ultrawide), avec marge d'overscan TV.
 - **Navigation manette-first** : tout est atteignable sans souris ni clavier.
-- **Menu Guide contextuel** : une locale pausable affiche *Reprendre / Retour
-  à l’accueil / Quitter / Paramètres / Alimentation* ; Moonlight affiche *Retour
-  au stream / Retour à l’accueil / Déconnecter / Paramètres / Alimentation* sans
-  `SIGSTOP`.
+- **Menu Guide contextuel** : une appli locale pausable affiche *Reprendre /
+  Retour à l’accueil / Quitter / Paramètres / Alimentation*.
 - **Menu Power** : la pastille *Alimentation* du dock ou la ligne *Alimentation*
   du menu Guide ouvrent le même menu modal *Veille / Redémarrer / Éteindre*
   (B annule). *Veille* s'exécute sur A ; *Redémarrer* et *Éteindre* ouvrent
@@ -93,9 +90,9 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   `systemctl` sur Linux (logind/polkit), `shutdown.exe`/`powrprof` sur Windows,
   `pmset`/`osascript` sur macOS, repli explicite ailleurs ; jamais par un shell,
   et un refus système est remonté en toast localisé.
-- **Dossiers** : *Organisation en dossiers* (`folder_sources = ["local",
-  "moonlight"]`, aussi réglable dans Paramètres › Apparence › Écran d'accueil) regroupe les applis
-  locales et/ou les streams d’un même hôte Sunshine. La tuile dossier montre un
+- **Dossiers** : *Organisation en dossiers* (`folder_sources = ["local"]`,
+  aussi réglable dans Paramètres › Apparence › Écran d'accueil) regroupe les applis
+  locales. La tuile dossier montre un
   aperçu 2×2 : au plus trois artworks, la quatrième cellule affichant le nombre
   d’applications. **A** ouvre le dossier : la rangée devient une **grille** de
   deux rangées de tuiles plus petites (le curseur monte/descend de rangée en
@@ -169,7 +166,7 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   sources confondues, hors tuiles retirées. Dans la grille, **L/R** changent
   l'ordre au lieu de la section : *Dernier lancement* (par défaut, comme les
   rangées), *Titre* (sans casse ni accents) ou *Source* (entrées de la config,
-  puis jeux, puis chaque hôte Moonlight, par titre). Le pied de page rappelle
+  puis jeux, par titre). Le pied de page rappelle
   l'ordre en cours (« R Tri : Titre ») ; le curseur reste sur sa tuile. Le
   choix est gardé dans `all_software_sort`. La rangée *Favoris* n'est jamais
   coupée.
@@ -181,7 +178,7 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   d'origine. Un dossier n'est pas épinglable.
 - **Session conservée** : Retour à l’accueil ne ferme pas l’application. Elle
   prend la tête de la rangée racine de chaque section, sous le curseur, avec
-  une pastille *En pause* (appli locale) ou *Stream actif* (Moonlight) ; si
+  une pastille *En pause* ; si
   elle figure déjà dans la rangée, elle y est déplacée, pas dupliquée.
   L’accueil reste navigable (tuiles, dossiers, sections, dock, favoris). **A**
   sur la session la reprend ; **A** sur une autre application ouvre *Fermer le
@@ -194,17 +191,9 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
 - **Input evdev indépendant du focus** : le Guide est capté même quand une
   appli plein écran a le focus. L'ouverture du menu attend une isolation
   exclusive acquittée (`EVIOCGRAB`), un état neutre et une libération sûre ; le
-  backend ne couvre pas SDL/hidraw/Moonlight réseau et signale cette limite.
-- **Profils d'appli** : `pausable` (SIGSTOP/SIGCONT), `realtime` (Moonlight —
-  jamais suspendu), `background`.
-- **Client Moonlight derrière un contrat** : `MoonlightPort` (découverte,
-  appairage, applications, jaquettes, argv de stream) implémenté par
-  `EmbeddedMoonlightBackend` (CLI Moonlight Embedded + helper natif) ; le
-  catalogue et les Paramètres ne connaissent que le contrat, donc ajouter un
-  autre client (Qt/Windows, GameStream en process) n'ajoute qu'un package et
-  une ligne dans `moonlightPortProvider`. Le contrat a son propre vocabulaire :
-  les jaquettes transitent en **octets** (cache et validation côté app), et
-  toute erreur arrive en `MoonlightException`, jamais en type du helper.
+  backend ne couvre pas SDL/hidraw et signale cette limite.
+- **Profils d'appli** : `pausable` (SIGSTOP/SIGCONT), `realtime` (jamais
+  suspendu), `background`.
 - **Config TOML** simple et éditable à la main, avec **mode apprentissage** du
   binding Guide.
 
@@ -256,7 +245,6 @@ flowchart TD
 | **Système** | Contrat `SystemInfoPort` (`SystemInfo` : machine, système, noyau, uptime, disque) ; implémentation Linux `LinuxSystemInfo` (`/proc/sys/kernel/*`, `/etc/os-release`, `/proc/uptime`, `df -P -k`) et repli `UnsupportedSystemInfo`. Sélection unique dans `platformSystemInfo()`. | `lib/src/features/system/`, `lib/src/providers/system_providers.dart` |
 | **Audio** | Contrat `SoundOutputPort` + implémentation Linux `LinuxSoundOutput` (ALSA via `launcher_linux_ffi`) et repli muet ; synthèse et mixage sur un isolate. Sélection unique dans `platformSoundOutput()`. | `lib/src/features/audio/`, `lib/src/providers/audio_providers.dart` |
 | **Shell** | Câble tout : charge la config, démarre l'input, connecte Sway, choisit la surface qui reçoit chaque touche (modale, Guide, route) ; une classe par surface traduit la touche en intentions. | `lib/main.dart`, `lib/src/app/shell/` |
-| **Backend Moonlight** | Contrat `MoonlightPort` (Dart pur) + implémentation Linux `EmbeddedMoonlightBackend` (CLI `moonlight`, helper natif, argv de stream) ; sélection unique dans `moonlightPortProvider`. | `packages/launcher_moonlight/`, `packages/launcher_moonlight_linux/`, `lib/src/providers/moonlight_providers.dart` |
 
 ### La séquence « bouton Guide » (le cœur du projet)
 
@@ -266,15 +254,13 @@ flowchart TD
      conservé), `swaymsg workspace 1`, affichage de l'overlay.
    - **`realtime`/`background`** → **pas** de `SIGSTOP` ; on applique l'action
      configurée (retour menu, déconnexion propre, fermeture).
-3. Le menu affiche l’action adaptée au profil : *Reprendre* pour une locale
-   pausée, *Retour au stream* pour Moonlight, ou *Déconnecter* pour fermer le
-   client. Son en-tête rappelle la jaquette de l’application, son nom et depuis
+3. Le menu affiche *Reprendre* pour une locale pausée. Son en-tête rappelle la jaquette de l’application, son nom et depuis
    quand la session est en pause (« En pause depuis 12 min », remis à jour
-   toutes les 30 s ; *Stream actif* pour un stream) ; les rappels **B**
+   toutes les 30 s) ; les rappels **B**
    *Retour* et **A** *Valider* sont dans le panneau, sous une ligne de
    séparation, et non plus posés dessous où ils croisaient les pastilles du
    dock. *Retour à l’accueil* conserve la session et maintient l’isolation.
-4. Sur *Reprendre / Retour au stream* → retour sur le workspace de l'appli,
+4. Sur *Reprendre* → retour sur le workspace de l'appli,
    focus, puis libération des entrées après neutralisation.
 
 Une session conservée sur l’accueil se place en première tuile. L’accueil
@@ -287,9 +273,7 @@ choisie, et si la fermeture échoue, rien n’est lancé et un message le dit.
 menu Guide (Guide → *Alimentation* ouvre le menu Power au-dessus, **B** le
 referme et rend la main au menu Guide). Paramètres ouvert
 depuis le menu Guide revient au menu Guide ; Paramètres ouvert depuis le dock
-revient à l’accueil. Déconnecter ferme le client Moonlight local ;
-`-quitappafter` n’est qu’une demande à Sunshine, sans confirmation de fermeture
-distante par le launcher.
+revient à l’accueil.
 
 ---
 
@@ -301,7 +285,7 @@ distante par le launcher.
 
 ### 1. Prérequis (Debian 12)
 
-Installation complète pour compiler, exécuter Sway/Flutter, utiliser Moonlight
+Installation complète pour compiler, exécuter Sway/Flutter
 et diagnostiquer le décodage matériel :
 
 ```bash
@@ -325,11 +309,6 @@ sudo apt install wine
 headers sont nécessaires à l'installation de `xpadneo`. Pour AMD, conserver
 `mesa-va-drivers` et utiliser le pilote VA-API adapté ; pour NVIDIA, installer
 le pilote NVIDIA et son support VA-API.
-
-Moonlight Embedded **2.7.1** doit également être installé séparément dans le
-préfixe `~/.local` : `moonlight` dans `~/.local/bin`, `libgamestream.so` et
-`libmoonlight-common.so` dans `~/.local/lib`. Le build Flutter embarque ensuite
-le helper `launcher-moonlight-helper` et ces deux bibliothèques dans le bundle.
 
 Pour le décodage matériel Intel, ajouter l'utilisateur de la session au groupe
 `render`, puis se reconnecter :
@@ -378,7 +357,7 @@ git clone https://github.com/atar-axis/xpadneo && cd xpadneo && sudo ./install.s
 # xpad est blacklisté par deploy/modprobe/xpadneo.conf
 ```
 
-Pour l'adaptateur officiel 2.4 GHz (Moonlight / multi-manettes) : utiliser
+Pour l'adaptateur officiel 2.4 GHz (multi-manettes) : utiliser
 `xone` à la place — voir §7 de la spec.
 
 ### 5. Activer la session kiosk
@@ -431,8 +410,7 @@ passe en tête (elle disparaît si elle est vide) et l'étoile marque les tuiles
 concernées ; sur le dock ou sur un dossier, **Y** sonne la butée. Les ids
 épinglés sont conservés dans `favorite_entries`, dans l'ordre où ils ont été
 ajoutés (la rangée les trie par dernier lancement, cet ordre départageant les
-tuiles jamais lancées) ; un id qui ne correspond plus à aucune application (entrée supprimée,
-hôte Moonlight absent) est ignoré plutôt que de laisser un trou. *Retirer de la
+tuiles jamais lancées) ; un id qui ne correspond plus à aucune application (entrée supprimée) est ignoré plutôt que de laisser un trou. *Retirer de la
 liste* (X) détache aussi la tuile des favoris.
 
 *Paramètres › Apparence › Tuiles par rangée* se règle à la manette : **A**
@@ -443,8 +421,7 @@ de catégorie sont bloqués tant que la ligne a le focus. L'accueil n'est mis à
 jour qu'à la validation.
 
 Une ligne de Paramètres dit ce qu'elle contient sans le nommer : les réglages
-marche/arrêt (*Effets sonores*, *Date*, *Réseau*, *Batterie des manettes*,
-options Moonlight) affichent un interrupteur, la *Couleur d'accentuation* sa
+marche/arrêt (*Effets sonores*, *Date*, *Réseau*, *Batterie des manettes*) affichent un interrupteur, la *Couleur d'accentuation* sa
 pastille, le *Volume* une barre de niveau suivie du pourcentage, la *Forme des
 tuiles* un rectangle au rapport choisi, et toute valeur qui défile d'une liste
 se cadre de chevrons `‹ valeur ›` quand la ligne a le focus.
@@ -460,14 +437,6 @@ s'affichent ou se masquent. Un élément masqué n'est plus interrogé.
 *Paramètres › Manettes* : *Bouton Guide* lance l'apprentissage du bouton ;
 *Manettes connectées* (compte) ouvre la page *Manettes* (**B** revient à
 l'accueil).
-
-*Paramètres › Moonlight* est découpé en quatre intertitres — *Hôte* (recherche,
-hôte, association, application, actualisation), *Stream* (qualité, codec, HDR,
-rotation, WAN, audio local, surround), *Entrées* (émulation souris) et *Avancé*
-(réglages de jeu, modes non supportés, fermeture de l'appli distante, lecture
-seule, fenêtré, plateforme, journaux). Les valeurs d'énumération se lisent en
-mots (`Automatique`, `Oui`/`Non`, `H.264`, `Verbeux`…) au lieu des identifiants
-de `moonlight.toml`.
 
 *Paramètres › Profil* : *Nom* rappelle le `user_name` de la configuration
 (modifiable à la main seulement, faute de clavier virtuel) ; *Image de profil*
@@ -496,9 +465,9 @@ jeux trouvés ; *Jeux détectés* et *Jeux Windows (.exe)* (`Natif`, le
 lanceur configuré ou `Désactivés`) sont informatifs.
 
 Le binding Guide est **configurable et appris** depuis l'app (mode
-apprentissage : « appuyez sur le bouton à assigner »). Pour Moonlight, préférer
-un **combo** (ex. View+Menu) ou un **appui long**, moins susceptible d'être
-transféré à l'hôte distant.
+apprentissage : « appuyez sur le bouton à assigner »). Préférer un **combo**
+(ex. View+Menu) ou un **appui long** si l'appli lancée lit elle-même le bouton
+Guide.
 
 ---
 
@@ -532,7 +501,7 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   ALSA).
 - `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
   runtime, jamais persistés.
-- `folder_sources` (`["local", "moonlight"]`) regroupe les applis en tuiles
+- `folder_sources` (`["local"]`) regroupe les applis en tuiles
   dossier ; vide par défaut. Même réglage dans Paramètres › Apparence › Écran
   d'accueil.
 - `home_order` (`recent` par défaut, `config`) : ordre des rangées, des
@@ -549,10 +518,10 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   sont pas listés. Argv `[exe_runner, <chemin du .exe>]`, jamais un shell.
   Ignoré sous Windows et macOS.
 - `hidden_entries` liste les tuiles retirées par le menu *Options* (`local:<id>`,
-  `moonlight:<hôte>:<app>`, `games:<chemin du jeu>`) ; vide par défaut. Supprimer une entrée de cette
+  `games:<chemin du jeu>`) ; vide par défaut. Supprimer une entrée de cette
   liste fait revenir la tuile au prochain démarrage.
 - `favorite_entries` liste les tuiles épinglées avec **Y** (`local:<id>`,
-  `moonlight:<hôte>:<app>`, `games:<chemin du jeu>`), dans l'ordre où elles ont été épinglées ; vide par
+  `games:<chemin du jeu>`), dans l'ordre où elles ont été épinglées ; vide par
   défaut. Retirer un id détache la tuile, il n'y a rien d'autre à écrire.
 - `all_software_sort` (`recent` par défaut, `title`, `source`) : ordre de la
   grille *Tous les logiciels*, choisi dans la grille avec **L/R**. Les rangées
@@ -587,8 +556,8 @@ Dart des paquets et ceux de l'application : un fichier mal formaté fait échoue
 le contrôle avant même l'analyse.
 
 Couverture : parsing/round-trip des **bindings** + détecteur + apprentissage,
-**FSM** et orchestration Guide (pause locale, Moonlight sans suspension,
-session conservée), parsing **config** TOML, recherche dans l'**arbre Sway**,
+**FSM** et orchestration Guide (pause locale, client temps réel sans
+suspension, session conservée), parsing **config** TOML, recherche dans l'**arbre Sway**,
 navigation Settings/home, **menu Power** (argv de chaque backend, repli
 `UnsupportedPower`, refus remonté), **menu Options** de tuile (sélection,
 panneau d’informations, retrait persistant filtré du catalogue), **favoris**
@@ -609,9 +578,7 @@ enregistre, B qui annule, A sans changement qui n'écrit rien), **session conser
 libellé « Reprendre », curseur conservé à l’arrivée/au départ de la session,
 confirmation *Fermer le logiciel ?* : Annuler par défaut, fermer puis lancer,
 échec de fermeture sans lancement), **grille de dossier** (bascule rangée→grille, déplacement par rangées,
-défilement, fil d’Ariane), **client
-Moonlight** (contrat + backend Embedded : routage des intentions, refus de PIN
-absent, repli `UnsupportedMoonlightBackend`), bootstrap et **métriques
+défilement, fil d’Ariane), bootstrap et **métriques
 responsive** (taille de l'interface de 75 à 150 % : tout suit l'échelle, la
 rangée ne touche jamais le dock ; ligne *Taille de l'interface* à la manette :
 pas de 5 %, L/R 25 %, bornes, enregistrement ; `ui_scale` ramené dans ses
@@ -647,8 +614,8 @@ entrée ; sélecteur d'image : ouverture en mode image, images avant
 sous-dossiers, pas de ligne *Utiliser ce dossier*, B qui remonte puis referme,
 image choisie enregistrée) et **emplacement des modales** (une seule ouverte à
 la fois) et **overlay** (durée de pause par palier — sous la minute, minutes,
-heures, jours —, stream sans compteur, jaquette ou icône de repli, rappels B/A
-dans le panneau). Les captures headless couvrent les menus local/Moonlight, le
+heures, jours —, jaquette ou icône de repli, rappels B/A
+dans le panneau). Les captures headless couvrent le menu local, le
 menu Power, les options de tuile (liste et informations), la rangée des favoris, la
 tuile *Tous les logiciels* et sa grille triée par titre, l'accueil figé pendant
 un démarrage, un toast de confirmation puis un d'échec, l'overlay (jaquette et
@@ -656,12 +623,11 @@ un démarrage, un toast de confirmation puis un d'échec, l'overlay (jaquette et
 complète (trois manettes, date, filaire, batterie la plus basse rappelée dans
 le pied de page), la page *Manettes* avec une pastille de batterie par manette,
 les catégories
-*Paramètres › Profil* (image de profil) et son sélecteur d'image, l’accueil avec session conservée (locale en pause
-et stream Moonlight), la confirmation de fermeture de session et
+*Paramètres › Profil* (image de profil) et son sélecteur d'image, l’accueil avec session conservée (locale en pause), la confirmation de fermeture de session et
 *Paramètres › Apparence* (ligne *Ordre des tuiles*, *Tuiles par rangée* et
 *Taille de l'interface* en cours de réglage, *Couleur d'accentuation* et
 *Volume* sélectionnés, ligne *Horloge* de la *Barre d'état*),
-*Paramètres › Moonlight* découpé en intertitres, l'accueil et les Paramètres
+l'accueil et les Paramètres
 à 150 % sur un écran 720p, et *Paramètres › Jeux*
 (catégorie, liste des dossiers, navigateur).
 
@@ -726,14 +692,12 @@ Implémenté (structure complète, couches M0→M6) :
 
 À valider **sur cible** (matériel requis) :
 
-- 🔬 Corrélation PID↔fenêtre Sway avec RetroArch + Moonlight (Wayland/XWayland).
+- 🔬 Corrélation PID↔fenêtre Sway avec RetroArch (Wayland/XWayland).
 - 🔬 Superposition `gtk-layer-shell` au-dessus d’un fullscreen sous Sway,
   avec changement de workspace évité.
 - 🔬 Jeux des dossiers de jeux : association fenêtre↔PID (natifs Wayland/
   XWayland, Wine), pause `SIGSTOP` du groupe et fermeture propre, jeux à
   lanceur (`start.sh` GOG).
-- 🔬 Sortie propre pendant Moonlight (combo/appui long vs combo natif), et
-  absence de forwarding réel pour toutes les voies d’entrée.
 - 🔧 Découverte input par `ioctl(EVIOCGBIT)` + hotplug udev, panneau Paramètres
   in-app, fond vidéo (M7).
 
@@ -763,10 +727,7 @@ switch_launcher/
 │   ├── launcher_input/           # contrats et logique Dart pure
 │   ├── launcher_linux_ffi/       # appels natifs Linux
 │   ├── launcher_input_linux/     # backend evdev et isolate
-│   ├── launcher_input_windows/   # backend XInput Windows
-│   ├── launcher_moonlight/       # contrats Moonlight (MoonlightPort, modèles, TOML)
-│   ├── launcher_moonlight_linux/ # backend Moonlight Embedded + helper natif
-│   └── launcher_moonlight_native/# helper C GPLv3 (libgamestream), hors workspace Pub
+│   └── launcher_input_windows/   # backend XInput Windows
 ├── tool/check.dart               # validation du workspace
 ├── pubspec.yaml                  # application et workspace Pub
 ├── pubspec.lock                  # résolution partagée

@@ -29,23 +29,19 @@ réappliquer `docs/linux-runner-patch.md`, conserver `guide_window.cc/.h` dans
 
 ## Matrice de transition et d'input
 
-| Surface | Locale pausable | Moonlight actif | Isolation attendue |
-|---|---|---|---|
-| Menu Guide | `SIGSTOP`, « Reprendre » | aucun signal, « Retour au stream » | grab acquitté avant navigation |
-| Retour à l’accueil | reste `paused`, première tuile « En pause » | reste `running`, première tuile « Stream actif » | grab conservé, session visible dans l’accueil |
-| Paramètres depuis Guide | session inchangée | session inchangée | grab conservé ; retour au menu Guide |
-| Quitter / Déconnecter | fermeture locale | fermeture du client/stream local | libération après neutralisation |
-| A sur la tuile de la session | reprend la session existante | reprend le stream existant | ne lance pas de nouvelle application |
-| A sur une autre tuile | *Fermer le logiciel ?* (Annuler par défaut) | idem | fermeture complète, puis lancement de la nouvelle application |
+| Surface | Locale pausable | Isolation attendue |
+|---|---|---|
+| Menu Guide | `SIGSTOP`, « Reprendre » | grab acquitté avant navigation |
+| Retour à l’accueil | reste `paused`, première tuile « En pause » | grab conservé, session visible dans l’accueil |
+| Paramètres depuis Guide | session inchangée | grab conservé ; retour au menu Guide |
+| Quitter | fermeture locale | libération après neutralisation |
+| A sur la tuile de la session | reprend la session existante | ne lance pas de nouvelle application |
+| A sur une autre tuile | *Fermer le logiciel ?* (Annuler par défaut) | fermeture complète, puis lancement de la nouvelle application |
 
 Le fallback mono-vue conserve les transitions métier mais ne constitue pas une
 preuve de composition au-dessus d’un fullscreen. Les tests Dart/widget valident
 la FSM, l’ordre acquisition → interface, les libellés et la navigation ; ils ne
 peuvent pas valider le forwarding réseau ni le focus d’un compositeur.
-
-`Déconnecter` termine le groupe du client Moonlight local. L’option
-`-quitappafter` peut demander à Sunshine de fermer l’application distante, mais
-la fin du PID local ne constitue pas une confirmation de cette fermeture.
 
 ## Limites de cette tranche
 
@@ -57,14 +53,14 @@ la fin du PID local ne constitue pas une confirmation de cette fermeture.
   avec `EVIOCGRAB`. L'acquisition n'est acquittée qu'après retour à l'état
   neutre ; la libération attend également le relâchement et garde le grab en
   cas de timeout. Elle ne peut pas retirer rétroactivement un événement déjà
-  lu par Moonlight avant l'acquisition. L'orchestrateur attend cette acquisition avant de publier `guideMenu` et
+  lu par l'application avant l'acquisition. L'orchestrateur attend cette acquisition avant de publier `guideMenu` et
   expose le numéro de génération pour ignorer les réponses tardives.
 - La fenêtre native reste un port de présentation : elle ne pilote ni le
   cycle de vie ni la pause métier. `AppController` orchestre l'ordre
   isolation → pause éventuelle → retour Sway → affichage, puis masque la
   fenêtre avant le focus/reprise et la libération.
 - La capacité est explicitement limitée aux `/dev/input/event*` découverts.
-  Elle ne bloque pas SDL, hidraw, Moonlight réseau ou d'autres voies non
+  Elle ne bloque pas SDL, hidraw ou d'autres voies non
   contrôlées. La couverture hotplug est une réacquisition périodique best
   effort et n'est donc pas annoncée comme garantie continue ; une exigence
   de couverture atomique échoue proprement.

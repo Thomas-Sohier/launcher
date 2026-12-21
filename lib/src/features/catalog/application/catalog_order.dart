@@ -42,7 +42,7 @@ List<T> byRecency<T extends CatalogNode>(
 
 /// [applications] in the [sort] order of the "All software" grid. Titles
 /// compare without case or accents; a source groups its applications by
-/// title, local entries first, then games, then each Moonlight host. Ties keep
+/// title, local entries first, then games. Ties keep
 /// the [byRecency] order.
 List<CatalogApplication> bySoftwareSort(
   Iterable<CatalogApplication> applications,

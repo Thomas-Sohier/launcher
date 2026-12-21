@@ -77,11 +77,6 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
   des tuiles un rectangle au rapport choisi, et toute valeur qui défile
   d'une liste se cadre de chevrons `‹ valeur ›` (place réservée, chevrons
   allumés avec le focus, jamais de valeur qui saute).
-- [x] **Moonlight** : quatre intertitres — *Hôte* / *Stream* / *Entrées* /
-  *Avancé* — et des valeurs en mots : `Automatique` au lieu de `auto`,
-  `Oui`/`Non` pour l'optimisation WAN, `H.264`/`H.265`/`AV1`, `x11-vdpau`,
-  `Verbeux`/`Débogage`, `Non` pour le surround coupé. Les intertitres de
-  section sont traduits (`_SectionHeading` passait le libellé brut).
 - [x] **Taille de l'interface** : `ui_scale` (75–150 %) réglable dans
   *Paramètres › Apparence* et appliqué à tous les écrans.
 - [ ] **Catégorie Affichage** : `overscan_safe_area_fraction` seulement en

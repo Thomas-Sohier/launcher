@@ -29,10 +29,7 @@ class _Config extends ConfigNotifier {
 
 ProviderContainer _container(Settings settings) {
   final container = ProviderContainer(
-    overrides: [
-      configProvider.overrideWith(() => _Config(settings)),
-      moonlightCatalogProvider.overrideWith((ref) async => const []),
-    ],
+    overrides: [configProvider.overrideWith(() => _Config(settings))],
   );
   addTearDown(container.dispose);
   return container;

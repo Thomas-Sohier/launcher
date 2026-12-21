@@ -55,7 +55,6 @@ void main() {
         sectionsProvider.overrideWithValue([
           CatalogNodeSection(name: 'Accueil', entries: [_app(7), folder]),
         ]),
-        moonlightCatalogProvider.overrideWith((ref) async => const []),
         retainedSessionProvider.overrideWith((ref) => ref.watch(_session)),
       ],
     );
@@ -115,7 +114,6 @@ void main() {
         sectionsProvider.overrideWithValue([
           CatalogNodeSection(name: 'Accueil', entries: [folder]),
         ]),
-        moonlightCatalogProvider.overrideWith((ref) async => const []),
       ],
     );
     addTearDown(container.dispose);
@@ -149,7 +147,6 @@ void main() {
         sectionsProvider.overrideWithValue([
           CatalogNodeSection(name: 'Accueil', entries: [_folder(8)]),
         ]),
-        moonlightCatalogProvider.overrideWith((ref) async => const []),
       ],
     );
     addTearDown(container.dispose);
@@ -180,7 +177,6 @@ void main() {
             CatalogNodeSection(name: 'Accueil', entries: [_folder(12)]),
           ]),
           assetsRootProvider.overrideWithValue('/unused'),
-          moonlightCatalogProvider.overrideWith((ref) async => const []),
           appControllerProvider.overrideWithValue(null),
         ],
       );

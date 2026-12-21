@@ -33,7 +33,7 @@ sound_device  = "default"            # ALSA PCM, e.g. "hdmi:CARD=PCH,DEV=0"
 # Forms: "simple:0x13c" | "combo:0x13a+0x13b" | "long:0x13c@600"
 # The legacy token "GAMEPAD_BTN_MODE" == the Guide button (simple).
 guide_binding     = "GAMEPAD_BTN_MODE"
-fallback_bindings = ["combo:0x13a+0x13b"]   # View+Menu, good for Moonlight
+fallback_bindings = ["combo:0x13a+0x13b"]   # View+Menu, a safe fallback
 
 # Lifecycle timeouts (§6.6, §6.9)
 launch_timeout_ms = 8000
@@ -45,14 +45,14 @@ launcher_workspace = 1
 app_workspace      = 2
 
 # --- Catalogue -----------------------------------------------------------
-# Group applications into folder tiles: any of "local" (apps from [[menu]]) and
-# "moonlight" (streams of the same Sunshine host). Empty list = flat rows.
+# Group applications into folder tiles: "local" (apps from [[menu]]).
+# Empty list = flat rows.
 # Also configurable in-app: Paramètres > Accueil > Organisation en dossiers.
 folder_sources = []
 
 # Tiles hidden from the home list (Options > Remove from the list). Ids are
-# `local:<entry id>` or `moonlight:<host>:<app>`; deleting one brings the tile
-# back. The entry itself stays in [[menu]] / the Moonlight catalogue.
+# `local:<entry id>`; deleting one brings the tile
+# back. The entry itself stays in [[menu]].
 hidden_entries = []
 
 # Tiles pinned with Y, in the order they appear in the "Favorites" row that
@@ -61,7 +61,7 @@ favorite_entries = []
 
 # Order of the "All software" grid, changed in the grid with L/R: "recent"
 # (last launched first, like the home rows), "title", or "source" (config
-# entries, then games, then each Moonlight host, each by title).
+# entries, then games, each by title).
 all_software_sort = "recent"
 
 # Order of the home rows, their folders and the favourites: "recent" (last
@@ -102,16 +102,6 @@ type        = "x11"          # native | x11
 profile     = "pausable"     # pausable | realtime | background
 guide_action = "pause_menu"  # SIGSTOP/SIGCONT — exact resume
 badge       = "RA"
-
-[[menu.entry]]
-id          = "moonlight"
-title       = "Moonlight"
-icon        = "icons/moonlight.png"
-exec        = "moonlight"
-args        = []
-fullscreen  = true
-profile     = "realtime"     # network stream — never SIGSTOP
-guide_action = "open_menu"  # open_menu | background | disconnect | close
 
 [[menu]]
 name = "System"

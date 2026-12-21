@@ -1,8 +1,8 @@
 // Tile rendering shared by the home row and the open-folder grid (layer 5).
 //
 // A tile shows artwork (or a generated placeholder), the optional badge pill,
-// the favourites star and, for the session kept at the launcher, a pause or
-// stream indicator; a folder tile draws a 2×2 preview of its children plus
+// the favourites star and, for the session kept at the launcher, a pause
+// indicator; a folder tile draws a 2×2 preview of its children plus
 // the child count. Nothing here knows where an application comes from: the
 // folder case is driven by the `CatalogFolder` type alone.
 
@@ -82,7 +82,7 @@ class CatalogTile extends StatelessWidget {
   final bool favorite;
 
   /// The application kept alive at the launcher (Guide › Home): its tile
-  /// leads the row and says whether it is paused or still streaming.
+  /// leads the row and says it is paused.
   final bool session;
 
   @override
@@ -136,10 +136,7 @@ class CatalogTile extends StatelessWidget {
               Positioned(
                 left: height * .045,
                 top: height * .045,
-                child: SessionIndicator(
-                  remote: entry.launchSpec.profile == AppProfile.realtime,
-                  fontSize: badgeFontSize,
-                ),
+                child: SessionIndicator(fontSize: badgeFontSize),
               ),
           ],
         ),
@@ -351,16 +348,10 @@ class TileBadge extends StatelessWidget {
   }
 }
 
-/// Pill on the retained session's tile: paused for a local application,
-/// streaming for a Moonlight client that keeps running.
+/// Pill on the retained session's tile: the local application is paused.
 class SessionIndicator extends StatelessWidget {
-  const SessionIndicator({
-    super.key,
-    required this.remote,
-    required this.fontSize,
-  });
+  const SessionIndicator({super.key, required this.fontSize});
 
-  final bool remote;
   final double fontSize;
 
   @override
@@ -383,13 +374,13 @@ class SessionIndicator extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              remote ? Icons.cast_connected_rounded : Icons.pause_rounded,
+              Icons.pause_rounded,
               color: theme.accent,
               size: fontSize * 1.3,
             ),
             SizedBox(width: fontSize * .35),
             Text(
-              scope.strings.text(remote ? 'Active stream' : 'Paused'),
+              scope.strings.text('Paused'),
               style: TextStyle(
                 color: Colors.white,
                 fontSize: fontSize,

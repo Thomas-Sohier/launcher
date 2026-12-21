@@ -100,10 +100,7 @@ void main() {
     final stream = _app(
       'h:1',
       'Aardvark',
-      source: const CatalogSource(
-        kind: CatalogSourceKind.moonlight,
-        groupId: 'h',
-      ),
+      source: const CatalogSource(kind: CatalogSourceKind.other, groupId: 'h'),
     );
     final accented = _app('e', 'Écran');
     final apps = [stream, game, accented, local];
@@ -174,7 +171,6 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           configProvider.overrideWith(() => config),
-          moonlightCatalogProvider.overrideWith((ref) async => const []),
           launchHistoryStoreProvider.overrideWithValue(
             MemoryLaunchHistoryStore(const ['local:zelda']),
           ),

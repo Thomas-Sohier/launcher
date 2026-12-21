@@ -54,7 +54,6 @@ Future<(ProviderContainer, _Config)> _setUp(Settings settings) async {
   final container = ProviderContainer(
     overrides: [
       configProvider.overrideWith(() => config),
-      moonlightCatalogProvider.overrideWith((ref) async => const []),
       launchHistoryStoreProvider.overrideWithValue(MemoryLaunchHistoryStore()),
       inputServiceProvider.overrideWithValue(input),
       appControllerProvider.overrideWithValue(null),

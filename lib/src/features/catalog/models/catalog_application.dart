@@ -5,12 +5,12 @@ enum AppProfile { pausable, realtime, background }
 /// Action performed when Guide is pressed.
 ///
 /// [pauseMenu] is the historical local-app value. [openMenu] is explicit and
-/// is used by clients such as Moonlight which must never be SIGSTOP'ed.
+/// keeps the menu open without suspending the client.
 enum GuideAction { pauseMenu, openMenu, background, disconnect, close }
 
 enum EntryType { native, x11 }
 
-enum CatalogSourceKind { local, moonlight, other }
+enum CatalogSourceKind { local, other }
 
 /// Order of the "All software" grid, picked there with L/R as on the console:
 /// last launched first, by title, or grouped by source.

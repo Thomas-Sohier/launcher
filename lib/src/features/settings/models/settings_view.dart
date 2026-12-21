@@ -1,16 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 
 class SettingsView {
   const SettingsView({
     required this.guideBinding,
     required this.gamepadCount,
-    this.moonlightHost = 'Not configured',
-    this.moonlightProfile = '1080p · 60 FPS',
-    this.moonlightApplication = 'Desktop',
-    this.streamProfile,
     this.detectedGames = '',
     this.windowsGames = 'Disabled',
     this.system = const SystemInfo(),
@@ -20,10 +15,6 @@ class SettingsView {
 
   final Binding guideBinding;
   final int gamepadCount;
-  final String moonlightHost;
-  final String moonlightProfile;
-  final String moonlightApplication;
-  final MoonlightProfile? streamProfile;
 
   /// Outcome of the last game-folder scan, already worded for display.
   final String detectedGames;
@@ -46,10 +37,6 @@ class SettingsView {
   SettingsView withScreenSize(Size? size) => SettingsView(
     guideBinding: guideBinding,
     gamepadCount: gamepadCount,
-    moonlightHost: moonlightHost,
-    moonlightProfile: moonlightProfile,
-    moonlightApplication: moonlightApplication,
-    streamProfile: streamProfile,
     detectedGames: detectedGames,
     windowsGames: windowsGames,
     system: system,

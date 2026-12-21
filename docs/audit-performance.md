@@ -24,7 +24,7 @@ Les tests de captures utilisent maintenant les providers injectés, chargent une
 2. **Travail bloquant côté Linux.** `AppController` parcourt `/proc` et lit les fichiers `stat` de façon synchrone sur l'isolate principal. Mesurer le coût avec beaucoup de processus, puis déplacer ce travail vers un service asynchrone ou un isolate. Les scans evdev dans l'isolate d'entrée ne sont pas le même problème.
 3. **Performance sur cible.** Le carrousel limite les tuiles montées, mais les temps build/raster, allocations et mémoire des images doivent encore être profilés sur une build Linux réelle.
 4. **Captures reproductibles.** Injecter une horloge fixe et fournir les mêmes polices dans les tests Linux et Windows avant de renouveler les références golden. Les cas 720p / 4K, liste vide, titre long et branchement de manette restent à compléter.
-5. **Validation matérielle et intégration.** Tester Sway, evdev, groupes de processus, RetroArch et Moonlight sur la cible kiosk ; ces vérifications ne sont pas remplaçables par les tests headless.
+5. **Validation matérielle et intégration.** Tester Sway, evdev, groupes de processus, RetroArch sur la cible kiosk ; ces vérifications ne sont pas remplaçables par les tests headless.
 
 ## Mesure sur la cible
 

@@ -61,7 +61,7 @@ lib/src/
     notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart
     widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
   providers/                      injection : services et sélection des backends
-                                  (input, power, moonlight, audio, game library,
+                                  (input, power, audio, game library,
                                   network, controller battery)
 ```
 

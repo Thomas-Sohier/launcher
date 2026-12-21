@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
@@ -156,11 +155,7 @@ double nextVolumeChoice(double current) => settingsVolumeChoices.firstWhere(
 );
 
 String folderSourcesLabel(Set<String> sources, AppStrings strings) {
-  final local = sources.contains('local');
-  final moonlight = sources.contains('moonlight');
-  if (local && moonlight) return strings.text('Both');
-  if (local) return strings.text('Local PC');
-  if (moonlight) return 'Moonlight';
+  if (sources.contains('local')) return strings.text('Local PC');
   return strings.text('None');
 }
 
@@ -185,44 +180,6 @@ Settings nextClockChoice(Settings s) => !s.showClock
     : s.clockFormat == ClockFormat.h24
     ? s.copyWith(clockFormat: ClockFormat.h12)
     : s.copyWith(showClock: false);
-
-String _codecLabel(MoonlightCodec? codec, AppStrings strings) =>
-    switch (codec) {
-      MoonlightCodec.h264 => 'H.264',
-      MoonlightCodec.h265 => 'H.265',
-      MoonlightCodec.av1 => 'AV1',
-      _ => strings.text('Automatic'),
-    };
-
-String _remoteLabel(MoonlightRemote? remote, AppStrings strings) =>
-    switch (remote) {
-      MoonlightRemote.yes => strings.text('On'),
-      MoonlightRemote.no => strings.text('Off'),
-      _ => strings.text('Automatic'),
-    };
-
-String _platformLabel(MoonlightPlatform? platform, AppStrings strings) =>
-    switch (platform) {
-      // The names are moonlight's own `--platform` values, kept as they read
-      // on the command line.
-      MoonlightPlatform.x11Vdpau => 'x11-vdpau',
-      null || MoonlightPlatform.auto => strings.text('Automatic'),
-      final other => other.name,
-    };
-
-String _logLevelLabel(MoonlightLogLevel? level, AppStrings strings) =>
-    switch (level) {
-      MoonlightLogLevel.verbose => strings.text('Verbose'),
-      MoonlightLogLevel.debug => strings.text('Debug'),
-      _ => strings.text('Normal'),
-    };
-
-String _surroundLabel(MoonlightSurround? value, AppStrings strings) =>
-    switch (value) {
-      MoonlightSurround.fiveOne => '5.1',
-      MoonlightSurround.sevenOne => '7.1',
-      _ => strings.text('Off'),
-    };
 
 final List<CatDef> kSettingsSchema = [
   CatDef('Profile', Icons.account_circle_outlined, [
@@ -346,124 +303,6 @@ final List<CatDef> kSettingsSchema = [
       'Controller battery',
       action: SettingsRowAction.toggleControllerBattery,
       toggle: (v, s) => s.showControllerBattery,
-    ),
-  ]),
-  CatDef('Moonlight', Icons.cast_connected, [
-    const RowDef('Host', isSectionHeading: true),
-    RowDef(
-      'Discover Sunshine host',
-      value: (v, s, strings) => strings.text('Scan network'),
-      action: SettingsRowAction.discoverMoonlightHost,
-    ),
-    RowDef(
-      'Host',
-      value: (v, s, strings) => v.moonlightHost,
-      action: SettingsRowAction.cycleMoonlightHost,
-      cycles: true,
-    ),
-    RowDef(
-      'Pair with host',
-      value: (v, s, strings) => strings.text('Show PIN'),
-      action: SettingsRowAction.pairMoonlightHost,
-    ),
-    RowDef(
-      'Application',
-      value: (v, s, strings) => v.moonlightApplication,
-      action: SettingsRowAction.cycleMoonlightApplication,
-      cycles: true,
-    ),
-    RowDef(
-      'Refresh applications',
-      value: (v, s, strings) => strings.text('Refresh now'),
-      action: SettingsRowAction.refreshMoonlightCatalog,
-    ),
-    const RowDef('Stream', isSectionHeading: true),
-    RowDef(
-      'Stream quality',
-      value: (v, s, strings) => v.moonlightProfile,
-      action: SettingsRowAction.cycleMoonlightProfile,
-      cycles: true,
-    ),
-    RowDef(
-      'Codec',
-      value: (v, s, strings) => _codecLabel(v.streamProfile?.codec, strings),
-      action: SettingsRowAction.cycleMoonlightCodec,
-      cycles: true,
-    ),
-    RowDef(
-      'HDR',
-      action: SettingsRowAction.toggleMoonlightHdr,
-      toggle: (v, s) => v.streamProfile?.hdr ?? false,
-    ),
-    RowDef(
-      'Rotation',
-      value: (v, s, strings) => '${v.streamProfile?.rotation ?? 0}°',
-      action: SettingsRowAction.cycleMoonlightRotation,
-      cycles: true,
-    ),
-    RowDef(
-      'WAN optimisation',
-      value: (v, s, strings) => _remoteLabel(v.streamProfile?.remote, strings),
-      action: SettingsRowAction.cycleMoonlightRemote,
-      cycles: true,
-    ),
-    RowDef(
-      'Host local audio',
-      action: SettingsRowAction.toggleMoonlightLocalAudio,
-      toggle: (v, s) => v.streamProfile?.localAudio ?? false,
-    ),
-    RowDef(
-      'Surround',
-      value: (v, s, strings) =>
-          _surroundLabel(v.streamProfile?.surround, strings),
-      action: SettingsRowAction.cycleMoonlightSurround,
-      cycles: true,
-    ),
-    const RowDef('Input', isSectionHeading: true),
-    RowDef(
-      'Gamepad mouse emulation',
-      action: SettingsRowAction.toggleMoonlightMouseEmulation,
-      toggle: (v, s) => v.streamProfile?.mouseEmulation ?? false,
-    ),
-    const RowDef('Advanced', isSectionHeading: true),
-    RowDef(
-      'Allow game settings',
-      action: SettingsRowAction.toggleMoonlightGameSettings,
-      toggle: (v, s) => v.streamProfile?.allowGameSettings ?? false,
-    ),
-    RowDef(
-      'Allow unsupported modes',
-      action: SettingsRowAction.toggleMoonlightUnsupported,
-      toggle: (v, s) => v.streamProfile?.allowUnsupported ?? false,
-    ),
-    RowDef(
-      'Quit remote app after stream',
-      action: SettingsRowAction.toggleMoonlightQuitAfter,
-      toggle: (v, s) => v.streamProfile?.quitAppAfter ?? false,
-    ),
-    RowDef(
-      'View only',
-      action: SettingsRowAction.toggleMoonlightViewOnly,
-      toggle: (v, s) => v.streamProfile?.viewOnly ?? false,
-    ),
-    RowDef(
-      'Windowed',
-      action: SettingsRowAction.toggleMoonlightWindowed,
-      toggle: (v, s) => v.streamProfile?.windowed ?? false,
-    ),
-    RowDef(
-      'Platform',
-      value: (v, s, strings) =>
-          _platformLabel(v.streamProfile?.platform, strings),
-      action: SettingsRowAction.cycleMoonlightPlatform,
-      cycles: true,
-    ),
-    RowDef(
-      'Logs',
-      value: (v, s, strings) =>
-          _logLevelLabel(v.streamProfile?.logLevel, strings),
-      action: SettingsRowAction.cycleMoonlightLogLevel,
-      cycles: true,
     ),
   ]),
   CatDef('Games', Icons.videogame_asset_outlined, [

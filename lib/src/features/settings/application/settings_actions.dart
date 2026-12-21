@@ -1,25 +1,21 @@
 // Actions métier de l'écran Settings. Le shell ne fait que router l'intention.
 
 import 'dart:developer' as developer;
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
-import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/moonlight_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 final settingsActionsProvider = Provider<SettingsActions>(SettingsActions.new);
@@ -159,48 +155,6 @@ class SettingsActions {
         ref.read(gameFoldersPanelProvider.notifier).show();
       case SettingsRowAction.rescanGameFolders:
         await _rescanGameFolders();
-      case SettingsRowAction.discoverMoonlightHost:
-        await _discoverHost();
-      case SettingsRowAction.pairMoonlightHost:
-        await _pairHost();
-      case SettingsRowAction.cycleMoonlightHost:
-        await _cycleHost();
-      case SettingsRowAction.cycleMoonlightProfile:
-        await _cycleProfile();
-      case SettingsRowAction.cycleMoonlightApplication:
-        await _cycleApplication();
-      case SettingsRowAction.refreshMoonlightCatalog:
-        ref.invalidate(moonlightApplicationsProvider);
-        ref.invalidate(moonlightCatalogProvider);
-        _say('Refreshing Moonlight applications…');
-      case SettingsRowAction.cycleMoonlightCodec:
-        await _cycleMoonlightOption(MoonlightStreamOption.codec);
-      case SettingsRowAction.toggleMoonlightHdr:
-        await _cycleMoonlightOption(MoonlightStreamOption.hdr);
-      case SettingsRowAction.cycleMoonlightRotation:
-        await _cycleMoonlightOption(MoonlightStreamOption.rotation);
-      case SettingsRowAction.cycleMoonlightRemote:
-        await _cycleMoonlightOption(MoonlightStreamOption.remote);
-      case SettingsRowAction.toggleMoonlightLocalAudio:
-        await _cycleMoonlightOption(MoonlightStreamOption.localAudio);
-      case SettingsRowAction.cycleMoonlightSurround:
-        await _cycleMoonlightOption(MoonlightStreamOption.surround);
-      case SettingsRowAction.toggleMoonlightGameSettings:
-        await _cycleMoonlightOption(MoonlightStreamOption.gameSettings);
-      case SettingsRowAction.toggleMoonlightUnsupported:
-        await _cycleMoonlightOption(MoonlightStreamOption.unsupported);
-      case SettingsRowAction.toggleMoonlightQuitAfter:
-        await _cycleMoonlightOption(MoonlightStreamOption.quitAfter);
-      case SettingsRowAction.toggleMoonlightViewOnly:
-        await _cycleMoonlightOption(MoonlightStreamOption.viewOnly);
-      case SettingsRowAction.toggleMoonlightMouseEmulation:
-        await _cycleMoonlightOption(MoonlightStreamOption.mouseEmulation);
-      case SettingsRowAction.toggleMoonlightWindowed:
-        await _cycleMoonlightOption(MoonlightStreamOption.windowed);
-      case SettingsRowAction.cycleMoonlightPlatform:
-        await _cycleMoonlightOption(MoonlightStreamOption.platform);
-      case SettingsRowAction.cycleMoonlightLogLevel:
-        await _cycleMoonlightOption(MoonlightStreamOption.logLevel);
     }
   }
 
@@ -369,17 +323,13 @@ class SettingsActions {
     const choices = <Set<String>>[
       {},
       {'local'},
-      {'moonlight'},
-      {'local', 'moonlight'},
     ];
     final known = settings.folderSources
-        .where((source) => source == 'local' || source == 'moonlight')
+        .where((source) => source == 'local')
         .toSet();
     final current = choices.indexWhere((choice) => setEquals(choice, known));
     final nextIndex = (current + 1) % choices.length;
-    final unknown = settings.folderSources.where(
-      (source) => source != 'local' && source != 'moonlight',
-    );
+    final unknown = settings.folderSources.where((source) => source != 'local');
     final folderSources = {...unknown, ...choices[nextIndex]};
     await _save(
       settings.copyWith(folderSources: folderSources),
@@ -388,100 +338,5 @@ class SettingsActions {
         folderSourcesLabel(folderSources, _strings),
       ),
     );
-  }
-
-  Future<void> _discoverHost() async {
-    _say('Searching for Sunshine…');
-    try {
-      final host = await ref
-          .read(moonlightSettingsProvider.notifier)
-          .discoverHost();
-      _toast(
-        host == null
-            ? _strings.text('No Sunshine host found')
-            : _strings.labelled('Sunshine host found', host.name),
-      );
-    } catch (error) {
-      _fail(_strings.labelled('Moonlight discovery failed', error));
-    }
-  }
-
-  Future<void> _pairHost() async {
-    final config = ref.read(moonlightSettingsProvider).value;
-    final host = config?.selectedHost;
-    if (host == null) {
-      _say('Discover or select a Sunshine host first');
-      return;
-    }
-    final pin = Random.secure().nextInt(10000).toString().padLeft(4, '0');
-    final navigation = ref.read(settingsNavProvider.notifier);
-    navigation.setPairingPin(pin);
-    try {
-      await ref.read(moonlightSettingsProvider.notifier).pairSelectedHost(pin);
-      _say('Moonlight paired successfully');
-    } catch (error) {
-      _fail(_strings.labelled('Moonlight pairing failed', error));
-    } finally {
-      navigation.setPairingPin(null);
-    }
-  }
-
-  Future<void> _cycleHost() async {
-    try {
-      final name = await ref
-          .read(moonlightSettingsProvider.notifier)
-          .nextHost();
-      _toast(
-        name == null
-            ? _strings.text('Add a host to moonlight.toml first')
-            : _strings.labelled('Moonlight host', name),
-      );
-    } catch (error) {
-      _fail(_strings.labelled('Could not save Moonlight host', error));
-    }
-  }
-
-  Future<void> _cycleProfile() async {
-    try {
-      final label = await ref
-          .read(moonlightSettingsProvider.notifier)
-          .nextProfile();
-      if (label != null) _toast(_strings.labelled('Stream quality', label));
-    } catch (error) {
-      _fail(_strings.labelled('Could not save Moonlight profile', error));
-    }
-  }
-
-  Future<void> _cycleApplication() async {
-    try {
-      final config = ref.read(moonlightSettingsProvider).value;
-      final host = config?.selectedHost;
-      if (host == null) {
-        _say('Select a Sunshine host first');
-        return;
-      }
-      final apps = await ref
-          .read(moonlightPortProvider)
-          .applications(host.address);
-      final title = await ref
-          .read(moonlightSettingsProvider.notifier)
-          .selectApplication(apps);
-      if (title != null) {
-        _toast(_strings.labelled('Moonlight application', title));
-      }
-    } catch (error) {
-      _fail(_strings.labelled('Could not load applications', error));
-    }
-  }
-
-  Future<void> _cycleMoonlightOption(MoonlightStreamOption option) async {
-    try {
-      await ref
-          .read(moonlightSettingsProvider.notifier)
-          .cycleStreamOption(option);
-      _say('Moonlight option updated');
-    } catch (error) {
-      _fail(_strings.labelled('Could not save Moonlight option', error));
-    }
   }
 }

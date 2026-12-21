@@ -81,7 +81,6 @@ Future<({ProviderContainer container, MemoryLaunchHistoryStore store})> _setUp(
   final container = ProviderContainer(
     overrides: [
       configProvider.overrideWith(() => _Config(entries, settings: settings)),
-      moonlightCatalogProvider.overrideWith((ref) async => const []),
       launchHistoryStoreProvider.overrideWithValue(store),
       ...overrides,
     ],

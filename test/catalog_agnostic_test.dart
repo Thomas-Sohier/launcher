@@ -33,93 +33,38 @@ class _EmptyLocalConfig extends ConfigNotifier {
 }
 
 void main() {
-  test(
-    'catalog skips an empty seeded section when Moonlight is available',
-    () async {
-      const remote = CatalogApplicationAdapter(
-        namespace: 'moonlight',
-        sourceId: 'gaming-pc:42',
-        source: CatalogSource(
-          kind: CatalogSourceKind.moonlight,
-          groupId: 'gaming-pc',
-        ),
-        title: 'Remote App',
-        subtitle: 'Gaming PC',
-        badge: 'STREAM',
-        launchSpec: ApplicationLaunchSpec(
-          executable: 'moonlight',
-          arguments: ['stream', '-app', 'Remote App', '10.0.0.27'],
-          profile: AppProfile.realtime,
-          guideAction: GuideAction.close,
-        ),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          configProvider.overrideWith(_EmptyLocalConfig.new),
-          moonlightCatalogProvider.overrideWith((ref) async => const [remote]),
-        ],
-      );
-      addTearDown(container.dispose);
+  test('catalog keeps the empty seeded section when nothing else exists', () {
+    final container = ProviderContainer(
+      overrides: [configProvider.overrideWith(_EmptyLocalConfig.new)],
+    );
+    addTearDown(container.dispose);
 
-      await container.read(configProvider.future);
-      await container.read(moonlightCatalogProvider.future);
+    return container.read(configProvider.future).then((_) async {
       await container.pump();
       final sections = container.read(sectionsProvider);
 
       expect(sections, hasLength(1));
-      expect(sections.single.name, 'Moonlight');
-      expect(sections.single.entries.single.title, 'Remote App');
-    },
-  );
+      expect(sections.single.name, 'Apps');
+      expect(sections.single.entries, isEmpty);
+    });
+  });
 
-  test(
-    'catalog merges local and Moonlight sources behind one contract',
-    () async {
-      const remote = CatalogApplicationAdapter(
-        namespace: 'moonlight',
-        sourceId: 'gaming-pc:42',
-        source: CatalogSource(
-          kind: CatalogSourceKind.moonlight,
-          groupId: 'gaming-pc',
-        ),
-        title: 'Remote App',
-        subtitle: 'Gaming PC',
-        badge: 'STREAM',
-        launchSpec: ApplicationLaunchSpec(
-          executable: 'moonlight',
-          arguments: ['stream', '-app', 'Remote App', '192.168.1.20'],
-          profile: AppProfile.realtime,
-          guideAction: GuideAction.close,
-        ),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          configProvider.overrideWith(_LocalConfig.new),
-          moonlightCatalogProvider.overrideWith((ref) async => const [remote]),
-        ],
-      );
-      addTearDown(container.dispose);
+  test('catalog exposes local entries behind the catalog contract', () async {
+    final container = ProviderContainer(
+      overrides: [configProvider.overrideWith(_LocalConfig.new)],
+    );
+    addTearDown(container.dispose);
 
-      await container.read(configProvider.future);
-      await container.read(moonlightCatalogProvider.future);
-      await container.pump();
-      final sections = container.read(sectionsProvider);
-      final applications = sections
-          .expand((section) => section.entries)
-          .toList();
+    await container.read(configProvider.future);
+    await container.pump();
+    final applications = container
+        .read(sectionsProvider)
+        .expand((section) => section.entries)
+        .whereType<CatalogApplication>()
+        .toList();
 
-      expect(applications.map((app) => app.id), [
-        'local:local-app',
-        'moonlight:gaming-pc:42',
-      ]);
-      expect(applications[0].launchSpec.executable, '/usr/bin/local-app');
-      expect(applications[1].launchSpec.profile, AppProfile.realtime);
-      expect(applications[1].launchSpec.arguments, [
-        'stream',
-        '-app',
-        'Remote App',
-        '192.168.1.20',
-      ]);
-    },
-  );
+    expect(applications.map((app) => app.id), ['local:local-app']);
+    expect(applications.single.launchSpec.executable, '/usr/bin/local-app');
+    expect(applications.single.launchSpec.arguments, ['--fullscreen']);
+  });
 }
