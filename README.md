@@ -432,6 +432,42 @@ steamosctl switch-to-game-mode      # l'ouvre maintenant
 Si le launcher échoue au démarrage plusieurs fois de suite, la session de
 Bazzite bascule d'elle-même sur le bureau (`short_session_recover`).
 
+#### Remise en place après une réinitialisation de la console
+
+Rien n'est installé au niveau du système : pas de `sudo`, pas de paquet, pas
+de `rpm-ostree`. Tout tient dans le dossier personnel de l'utilisateur
+(`thomas`). Le launcher s'appuie sur ce que l'image `bazzite-deck` fournit
+déjà : `gamescope-session-plus`, steamos-manager, InputPlumber, UPower, logind,
+`wpctl`, `libX11`. Les commandes exactes sont dans
+[`docs/legion_go_runbook.md`](docs/legion_go_runbook.md).
+
+Ce qu'il faut remettre :
+
+| Élément | Emplacement sur la console | Comment |
+|---|---|---|
+| Binaire (bundle Flutter) | `~/.local/lib/switch-launcher/` | build sur le serveur Debian 12, puis copie (runbook §2–3) |
+| Session de jeu dédiée | `~/.config/gamescope-session-plus/sessions.d/ogui-steam` | `deploy/bazzite/ogui-steam` (`install.sh bazzite` ou runbook §3 bis) |
+| Retour depuis le Bureau | `~/.local/share/applications/switch-launcher.desktop` et `~/Desktop/switch-launcher.desktop` (exécutable) | `deploy/bazzite/switch-launcher.desktop`, posé par `install.sh bazzite` |
+| Configuration | `~/.config/switch-launcher/config.toml` | à sauvegarder ; recréée par défaut au premier lancement sinon |
+| Historique des lancements | `~/.local/state/switch-launcher/history.json` | facultatif (ordre des tuiles) |
+| Cache des icônes | `~/.cache/switch-launcher/` | jetable, reconstruit |
+
+Prérequis côté Bazzite, normalement déjà en place sur une image neuve :
+
+- autologin SDDM sur la session de jeu : `/etc/sddm.conf.d/zz-holo-autologin.conf`
+  contient `Session=gamescope-session-ogui-steam.desktop` ;
+- mode de démarrage « jeu » : `steamosctl get-default-login-mode` répond
+  `game` (sinon `steamosctl set-default-login-mode game`) ;
+- Steam installé et **connecté une première fois depuis le Bureau** : le mode
+  jeu ne montre plus l'interface de Steam, qui ne démarre qu'en arrière-plan
+  pour lancer un jeu (`steam -silent steam://rungameid/<id>`).
+
+Ordre conseillé : se connecter à Steam en mode Bureau, copier le bundle,
+installer les deux fichiers de `deploy/bazzite/`, remettre `config.toml`, puis
+`steamosctl switch-to-game-mode`. Pour revenir au mode jeu d'origine
+(OpenGamepadUI + Steam), supprimer le fichier de session
+(`install.sh bazzite-remove`).
+
 ---
 
 ## 🎛️ Utilisation & contrôles
