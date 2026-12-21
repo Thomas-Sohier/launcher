@@ -329,3 +329,12 @@ sinon `UnsupportedCompositor`). Sous gamescope, `GamescopeCompositor` ne parle q
 l'accent (`LauncherSurfaces.tabIndicator`) et les autres sont atténués
 (`ModalStyle.tabTitle`, `inactiveTabOpacity`) ; la barre garde sa place sur les
 onglets inactifs pour que l'en-tête ne saute pas.
+
+**Répétition des directions maintenues.** Les backends manette ne donnent que
+des fronts (appui / relâchement) ; `app/shell/input/key_repeater.dart`
+(`KeyRepeater`, délai 400 ms puis 90 ms) rejoue ↑ ↓ ← → via `ShellController.navigate`
+tant que la direction est tenue. Jamais A/B/L/R… Arrêt au relâchement, à
+l'appui d'une autre touche, au changement de surface (mode, modale, Guide) et
+dès qu'un jeu est au premier plan ou qu'une transition tourne (le shell fournit
+le jeton de surface). Le clavier répète déjà via l'OS
+(`NavigationInputRegion`), sans passer par là.

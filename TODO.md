@@ -8,9 +8,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 Relevé du 2026-12-21 (retours sur la Legion Go) :
 
-- [ ] **Répétition des flèches maintenues** : une direction maintenue renvoie
+- [x] **Répétition des flèches maintenues** : une direction maintenue renvoie
   l'input en continu (délai initial puis cadence) au lieu d'obliger à
-  marteler. Uniquement dans le launcher, jamais vers le jeu.
+  marteler. Uniquement dans le launcher, jamais vers le jeu. Fait :
+  `KeyRepeater` (400 ms puis 90 ms), testé en temps virtuel ; à ressentir sur
+  la cible (stick analogique : dépend des fronts émis par le backend).
 - [ ] **Menu rapide : connectivité** : gérer facilement Bluetooth, Wi-Fi, mode
   avion, etc. depuis le panneau de droite (nouveau port système par capacité,
   cf. AGENTS.md § Portabilité).
@@ -31,6 +33,13 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [ ] **Paramètres : options alignées en haut** : dans les Paramètres, les
   lignes d'une catégorie sont centrées verticalement dans le panneau ; elles
   doivent commencer en haut (rendu bizarre actuellement).
+- [ ] **Indicateur volume / luminosité (OSD)** : à chaque changement de volume
+  ou de luminosité, afficher en surimpression un petit encadré simple et
+  compact avec l'icône, la valeur et une barre de progression (réutiliser les
+  composants existants : barre de niveau des Paramètres / du menu rapide,
+  `ModalPanel`, toast… plutôt que réinventer). Placé en haut à gauche de
+  l'écran, côté boutons de volume de la Legion Go ; même encadré pour la
+  luminosité (pas de touche physique, mais cohérence avec le volume).
 
 - [x] **Catalogue Steam / Flatpak / .desktop** (plan Legion Go, étape 7) :
   `AppSourcePort`, `SteamLibrary`, `FlatpakApps`, `DesktopEntries`, réglages

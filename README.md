@@ -101,7 +101,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 
 | Entrée | Action |
 |---|---|
-| **← / →** (D-pad / stick) | Se déplacer dans la rangée |
+| **← / →** (D-pad / stick) | Se déplacer dans la rangée ; maintenu, la direction se répète (400 ms puis toutes les 90 ms), dans le launcher uniquement |
 | **↑ / ↓** | Passer des tuiles au dock (ou changer de rangée dans un dossier) |
 | **A** | Valider / lancer / reprendre la session conservée |
 | **B** | Retour / fermer un menu |

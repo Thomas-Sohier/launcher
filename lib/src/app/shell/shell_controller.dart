@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell/input/home_input.dart';
+import 'package:switch_launcher/src/app/shell/input/key_repeater.dart';
 import 'package:switch_launcher/src/app/shell/input/modal_input.dart';
 import 'package:switch_launcher/src/app/shell/input/overlay_input.dart';
 import 'package:switch_launcher/src/app/shell/input/page_input.dart';
@@ -66,6 +67,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final OptionsMenuInput _options;
   late final SessionSwitchInput _sessionSwitch;
   late final QuickMenuInput _quickMenu;
+  late final KeyRepeater _repeater;
 
   // Settings opened from the Guide must return to the Guide, while Settings
   // opened from the dock/home returns to the plain home surface.
@@ -82,6 +84,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _options = OptionsMenuInput(ref);
     _sessionSwitch = SessionSwitchInput(ref);
     _quickMenu = QuickMenuInput(ref);
+    _repeater = KeyRepeater(onRepeat: navigate, surface: _repeatSurface);
+    ref.onDispose(_repeater.cancel);
 
     final input = _feedback.input;
     final subs = <StreamSubscription<dynamic>>[
@@ -175,8 +179,21 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   // --- Routage des entrées Gamepad (§5.2) ------------------------------------
 
   void _onNav(NavEvent e) {
-    if (!e.isDown) return; // Uniquement sur le front montant (press edge)
-    navigate(e.key);
+    if (e.isDown) navigate(e.key); // Press edge only
+    // A held direction repeats in the launcher, never towards a game.
+    _repeater.handle(e);
+  }
+
+  /// Token of the surface a repeated direction would act on; null when the
+  /// launcher must stay still (transition, application in the foreground).
+  Object? _repeatSurface() {
+    final lifecycle = _lifecycle;
+    final overlay = ref.read(overlayProvider);
+    if (_isLifecycleTransitioning(lifecycle) ||
+        _isHomeBlockedByActiveApp(lifecycle, overlay)) {
+      return null;
+    }
+    return (state, ref.read(modalProvider)?.runtimeType, overlay != null);
   }
 
   bool _isLifecycleTransitioning(AppController? lifecycle) =>
