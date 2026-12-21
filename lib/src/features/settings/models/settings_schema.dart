@@ -24,6 +24,10 @@ class RowDef {
     this.level,
     this.preview,
     this.isSectionHeading = false,
+    this.navigates = false,
+    this.isCommand = false,
+    this.description,
+    this.enabledWhen,
   });
   final String label;
   final RowValue? value;
@@ -37,6 +41,22 @@ class RowDef {
   /// The action walks through a list: the focused row frames its value with
   /// chevrons so the value reads as scrollable.
   final bool cycles;
+
+  /// The action opens a sub-screen or panel rather than changing a value.
+  final bool navigates;
+
+  /// The action runs at once (rescan, refresh) and changes no setting.
+  final bool isCommand;
+
+  /// Short help, an AppStrings key; only on settings that are not obvious.
+  final String? description;
+
+  /// The row only has an effect while this holds (volume needs sound
+  /// effects); null means always.
+  final bool Function(Settings settings)? enabledWhen;
+
+  /// Whether the row is active under [settings].
+  bool isEnabled(Settings settings) => enabledWhen?.call(settings) ?? true;
 
   /// Colour shown before the value (accent row).
   final Color Function(Settings settings)? swatch;
@@ -200,26 +220,83 @@ final List<CatDef> kSettingsSchema = [
       value: (v, s, strings) =>
           profileAvatarLabel(parseProfileAvatar(s.avatar), strings),
       action: SettingsRowAction.cycleAvatar,
+      cycles: true,
     ),
     RowDef(
       'Choose a picture…',
       value: (v, s, strings) => strings.text('Browse'),
       action: SettingsRowAction.pickAvatarPicture,
+      navigates: true,
     ),
   ]),
-  CatDef('Controllers', Icons.sports_esports, [
+  CatDef('Library', Icons.videogame_asset_outlined, [
+    const RowDef('Sources', isSectionHeading: true),
     RowDef(
-      'Guide button',
-      value: (v, s, strings) => v.guideBinding.describe(),
-      action: SettingsRowAction.reassignGuide,
+      'Steam games',
+      action: SettingsRowAction.toggleSteamSource,
+      toggle: (v, s) => s.steamSource,
     ),
     RowDef(
-      'Connected controllers',
-      value: (v, s, strings) => strings.connectedControllers(v.gamepadCount),
-      action: SettingsRowAction.openControllers,
+      'Close Steam after the game',
+      action: SettingsRowAction.toggleCloseSteam,
+      toggle: (v, s) => s.closeSteamAfterGame,
+      // Stored but not applied by the launch lifecycle yet (TODO.md).
+      description: 'Not applied yet',
+      enabledWhen: (s) => s.steamSource,
+    ),
+    RowDef(
+      'Flatpak applications',
+      action: SettingsRowAction.toggleFlatpakSource,
+      toggle: (v, s) => s.flatpakSource,
+    ),
+    RowDef(
+      'Desktop entries',
+      action: SettingsRowAction.toggleDesktopSource,
+      toggle: (v, s) => s.desktopSource,
+    ),
+    RowDef(
+      'Emulation',
+      action: SettingsRowAction.toggleEmulationSource,
+      toggle: (v, s) => s.emulationSource,
+    ),
+    RowDef(
+      'Refresh applications',
+      value: (v, s, strings) => strings.text('Refresh now'),
+      action: SettingsRowAction.refreshAppSources,
+      isCommand: true,
+    ),
+    const RowDef('Local folders', isSectionHeading: true),
+    RowDef(
+      'Game folders',
+      value: (v, s, strings) => strings.folderCount(s.gameFolders.length),
+      action: SettingsRowAction.manageGameFolders,
+      navigates: true,
+    ),
+    RowDef('Detected games', value: (v, s, strings) => v.detectedGames),
+    RowDef(
+      'Scan folders again',
+      value: (v, s, strings) => strings.text('Scan now'),
+      action: SettingsRowAction.rescanGameFolders,
+      isCommand: true,
+    ),
+    RowDef(
+      'Windows games (.exe)',
+      value: (v, s, strings) => strings.text(v.windowsGames),
+    ),
+    RowDef(
+      'FSR 4 in Windows games',
+      action: SettingsRowAction.toggleFsr4Upgrade,
+      toggle: (v, s) => s.fsr4Upgrade,
+    ),
+    const RowDef('My additions', isSectionHeading: true),
+    RowDef(
+      'Added applications',
+      value: (v, s, strings) => strings.applicationCount(v.applications.length),
+      action: SettingsRowAction.manageApplications,
+      navigates: true,
     ),
   ]),
-  CatDef('Appearance', Icons.palette_outlined, [
+  CatDef('Display', Icons.palette_outlined, [
     RowDef(
       'Language',
       value: (v, s, strings) => switch (s.language) {
@@ -251,18 +328,6 @@ final List<CatDef> kSettingsSchema = [
       ),
     ),
     RowDef(
-      'Sound effects',
-      action: SettingsRowAction.toggleSoundEffects,
-      toggle: (v, s) => s.soundEffects,
-    ),
-    RowDef(
-      'Volume',
-      value: (v, s, strings) => volumeLabel(s.soundVolume),
-      action: SettingsRowAction.cycleSoundVolume,
-      cycles: true,
-      level: (s) => s.soundVolume,
-    ),
-    RowDef(
       'Tile shape',
       value: (v, s, strings) =>
           tileRatioChoiceLabel(s.tileAspectRatio, strings),
@@ -270,18 +335,22 @@ final List<CatDef> kSettingsSchema = [
       cycles: true,
       preview: (s) => s.tileAspectRatio,
     ),
-    const RowDef('Home screen', isSectionHeading: true),
+  ]),
+  CatDef('Home', Icons.home_outlined, [
+    const RowDef('Grid', isSectionHeading: true),
     RowDef(
       'Folder organisation',
       value: (v, s, strings) => folderSourcesLabel(s.folderSources, strings),
       action: SettingsRowAction.cycleFolderSources,
       cycles: true,
+      description: 'Sources shown as a folder tile on the home screen',
     ),
     RowDef(
       'Tile order',
       value: (v, s, strings) => homeOrderLabel(s.homeOrder, strings),
       action: SettingsRowAction.toggleHomeOrder,
       cycles: true,
+      description: 'Last launched first, or the order of the configuration',
     ),
     RowDef(
       'Tiles per row',
@@ -327,64 +396,32 @@ final List<CatDef> kSettingsSchema = [
       toggle: (v, s) => s.showDesktopButton,
     ),
   ]),
-  CatDef('Games', Icons.videogame_asset_outlined, [
+  CatDef('Audio', Icons.volume_up_outlined, [
     RowDef(
-      'Game folders',
-      value: (v, s, strings) => strings.folderCount(s.gameFolders.length),
-      action: SettingsRowAction.manageGameFolders,
-    ),
-    RowDef('Detected games', value: (v, s, strings) => v.detectedGames),
-    RowDef(
-      'Scan folders again',
-      value: (v, s, strings) => strings.text('Scan now'),
-      action: SettingsRowAction.rescanGameFolders,
+      'Sound effects',
+      action: SettingsRowAction.toggleSoundEffects,
+      toggle: (v, s) => s.soundEffects,
     ),
     RowDef(
-      'Windows games (.exe)',
-      value: (v, s, strings) => strings.text(v.windowsGames),
-    ),
-    RowDef(
-      'FSR 4 in Windows games',
-      action: SettingsRowAction.toggleFsr4Upgrade,
-      toggle: (v, s) => s.fsr4Upgrade,
-    ),
-    const RowDef('Installed applications', isSectionHeading: true),
-    RowDef(
-      'Steam games',
-      action: SettingsRowAction.toggleSteamSource,
-      toggle: (v, s) => s.steamSource,
-    ),
-    RowDef(
-      'Close Steam after the game',
-      action: SettingsRowAction.toggleCloseSteam,
-      toggle: (v, s) => s.closeSteamAfterGame,
-    ),
-    RowDef(
-      'Flatpak applications',
-      action: SettingsRowAction.toggleFlatpakSource,
-      toggle: (v, s) => s.flatpakSource,
-    ),
-    RowDef(
-      'Desktop entries',
-      action: SettingsRowAction.toggleDesktopSource,
-      toggle: (v, s) => s.desktopSource,
-    ),
-    RowDef(
-      'Emulation',
-      action: SettingsRowAction.toggleEmulationSource,
-      toggle: (v, s) => s.emulationSource,
-    ),
-    RowDef(
-      'Refresh applications',
-      value: (v, s, strings) => strings.text('Refresh now'),
-      action: SettingsRowAction.refreshAppSources,
+      'Volume',
+      value: (v, s, strings) => volumeLabel(s.soundVolume),
+      action: SettingsRowAction.cycleSoundVolume,
+      cycles: true,
+      level: (s) => s.soundVolume,
+      enabledWhen: (s) => s.soundEffects,
     ),
   ]),
-  CatDef('Applications', Icons.apps, [
+  CatDef('Controllers', Icons.sports_esports, [
     RowDef(
-      'Added applications',
-      value: (v, s, strings) => strings.applicationCount(v.applications.length),
-      action: SettingsRowAction.manageApplications,
+      'Guide button',
+      value: (v, s, strings) => v.guideBinding.describe(),
+      action: SettingsRowAction.reassignGuide,
+    ),
+    RowDef(
+      'Connected controllers',
+      value: (v, s, strings) => strings.connectedControllers(v.gamepadCount),
+      action: SettingsRowAction.openControllers,
+      navigates: true,
     ),
   ]),
   CatDef('About', Icons.info_outline, browsable: true, [

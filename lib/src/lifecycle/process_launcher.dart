@@ -85,10 +85,15 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
 
   /// Lance [entry] dans sa propre session et son propre groupe de processus via `setsid`.
   @override
-  Future<LaunchResult> launch(CatalogApplication application) async {
+  Future<LaunchResult> launch(
+    CatalogApplication application, {
+    bool Function()? isCancelled,
+  }) async {
     final spec = application.launchSpec;
     final steamAppId = spec.steamAppId;
-    if (steamAppId != null) return _launchSteamGame(spec, steamAppId);
+    if (steamAppId != null) {
+      return _launchSteamGame(spec, steamAppId, isCancelled);
+    }
     final args = <String>['--', spec.executable, ...spec.arguments];
 
     final process = await Process.start(
@@ -213,6 +218,7 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
   Future<ProcessLaunch> _launchSteamGame(
     ApplicationLaunchSpec spec,
     int appId,
+    bool Function()? isCancelled,
   ) async {
     // A client on another display (KDE's, in Desktop mode) would receive the
     // URL and open the game where the launcher's compositor cannot see it.
@@ -227,6 +233,9 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     }
     final deadline = DateTime.now().add(steamStartTimeout);
     while (true) {
+      if (isCancelled?.call() ?? false) {
+        throw const ProcessLaunchCancelledException();
+      }
       final root = steamGameRoot(appId);
       if (root != null) {
         return ProcessLaunch(

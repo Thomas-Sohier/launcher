@@ -162,8 +162,13 @@ class ProcessLaunch {
 /// names the root of a process tree instead (see [ProcessLaunch.tree]).
 abstract interface class ProcessPort {
   /// Starts [application]. For a Steam game it returns once the game itself
-  /// runs, and throws [ProcessLaunchException] if it never does.
-  Future<ProcessLaunch> launch(CatalogApplication application);
+  /// runs, and throws [ProcessLaunchException] if it never does. While it
+  /// waits, [isCancelled] is polled; once true the wait stops with
+  /// [ProcessLaunchCancelledException].
+  Future<ProcessLaunch> launch(
+    CatalogApplication application, {
+    bool Function()? isCancelled,
+  });
   bool stopGroup(int pgid, {bool tree = false});
   bool continueGroup(int pgid, {bool tree = false});
   bool groupAlive(int pgid, {bool tree = false});
@@ -185,6 +190,14 @@ class ProcessLaunchException implements Exception {
 
   @override
   String toString() => 'ProcessLaunchException: $message';
+}
+
+/// The launch was abandoned through `isCancelled` before the app appeared.
+class ProcessLaunchCancelledException implements Exception {
+  const ProcessLaunchCancelledException();
+
+  @override
+  String toString() => 'ProcessLaunchCancelledException';
 }
 
 /// Implémenté par les adaptateurs capables de vérifier l'identité d'un PID

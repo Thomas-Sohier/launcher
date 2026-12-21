@@ -17,11 +17,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **Jeu Steam suivi par son reaper, à valider sur la cible** : lancement
   pendant une mise à jour du client, pause/reprise (SIGSTOP de l'arbre du
   reaper, Steam intact), fermeture depuis le Guide, retour à l'accueil quand
-  on quitte le jeu, fenêtre trouvée par PID de l'arbre (Proton). Pas
-  d'annulation possible pendant l'attente du jeu (3 min max). Refus quand
+  on quitte le jeu, fenêtre trouvée par PID de l'arbre (Proton). `ProcessPort.launch(isCancelled:)` permet d'annuler l'attente du jeu (3 min
+  max) ; reste à le brancher dans `AppController` (`_disposed`, B). Refus quand
   le Steam de KDE tourne (gamescope imbriqué en mode Bureau).
 - [ ] **Clavier virtuel à la manette** : saisir ou corriger le titre et les
-  arguments d'une application ajoutée à la main (Paramètres › Applications) ;
+  arguments d'une application ajoutée à la main (Paramètres › Bibliothèque › Mes ajouts) ;
   en attendant, titre déduit du fichier, modifiable dans `config.toml`.
 - [ ] **Couches : `AllSoftwareFolder` dans la couche application** : le
   modèle `focus_state.dart` importe `catalog_order.dart` pour le tester ;
@@ -86,7 +86,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   suivi par nom dans `FocusNotifier._updateSections`. Sur le dock ou un dossier,
   **Y** sonne la butée ; *Retirer de la liste* (X) détache aussi la tuile des
   favoris. La rangée suit le dernier lancement (voir *Ordre des tuiles*).
-- [x] **Dossiers de jeux** : *Paramètres › Jeux* choisit des dossiers à la
+- [x] **Dossiers de jeux** : *Paramètres › Bibliothèque* choisit des dossiers à la
   manette (navigateur depuis le dossier personnel, les disques montés et `/`),
   les sous-dossiers sont scannés et chaque jeu devient une tuile (rangée
   *Jeux* ou dossier *Jeux PC*), derrière `GameLibraryPort` : binaire ELF ou

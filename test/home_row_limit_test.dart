@@ -109,15 +109,16 @@ void main() {
   });
 
   group('Settings row', () {
-    /// Opens Settings › Appearance and selects "Tiles per row".
+    /// Opens Settings › Home and selects "Tiles per row".
     Future<(ProviderContainer, _Config, void Function(NavKey))> open() async {
       final (container, config) = await _setUp(const Settings());
       final shell = container.read(shellControllerProvider.notifier);
       shell.openSettings();
-      shell.navigate(NavKey.down); // Controllers
-      shell.navigate(NavKey.down); // Appearance
+      shell.navigate(NavKey.down); // Library
+      shell.navigate(NavKey.down); // Display
+      shell.navigate(NavKey.down); // Home
       shell.navigate(NavKey.right); // first row
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 2; i++) {
         shell.navigate(NavKey.down);
       }
       expect(container.read(settingsNavProvider).row.label, 'Tiles per row');
@@ -143,7 +144,7 @@ void main() {
       expect(container.read(settingsNavProvider).row.label, 'Tiles per row');
       press(NavKey.r);
       expect(editValue(container), 24);
-      expect(container.read(settingsNavProvider).category.title, 'Appearance');
+      expect(container.read(settingsNavProvider).category.title, 'Home');
       expect(config.saved, isEmpty);
 
       press(NavKey.a);
@@ -201,8 +202,8 @@ void main() {
       void press(NavKey key) => shell.navigate(key);
       int? editValue() => container.read(settingsNavProvider).editValue;
       shell.openSettings();
-      press(NavKey.down); // Controllers
-      press(NavKey.down); // Appearance
+      press(NavKey.down); // Library
+      press(NavKey.down); // Display
       press(NavKey.right);
       press(NavKey.down);
       press(NavKey.down);

@@ -237,10 +237,6 @@ class CatalogTile extends StatelessWidget {
   }
 
   Widget _placeholder(BuildContext context) {
-    final hash = entry.title.codeUnits.fold<int>(0, (a, c) => a + c);
-    final hue = ((hash * 37) % 360).toDouble();
-    final top = HSVColor.fromAHSV(1, hue, .55, .62).toColor();
-    final bottom = HSVColor.fromAHSV(1, (hue + 24) % 360, .7, .36).toColor();
     final initial = entry.title.isEmpty
         ? '?'
         : entry.title.characters.first.toUpperCase();
@@ -249,7 +245,7 @@ class CatalogTile extends StatelessWidget {
     final badgeFontSize = home.badgeSize;
 
     return DecoratedBox(
-      decoration: home.placeholderCover(top, bottom),
+      decoration: home.placeholderCoverFor(entry.title),
       child: Stack(
         fit: StackFit.expand,
         children: [

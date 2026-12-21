@@ -30,7 +30,7 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
 
 ---
 
-### [ ] S1 — Réorganiser `kSettingsSchema` en 7 catégories équilibrées
+### [x] S1 — Réorganiser `kSettingsSchema` en 7 catégories équilibrées
 - **Fichiers** : `lib/src/features/settings/models/settings_schema.dart` (lignes 195–426), `lib/src/i18n/strings.dart`, tests qui référencent des index de catégorie (`rg 'kSettingsSchema|categoryIndex' test/`).
 - **Problème** : déséquilibre fort entre `Appearance` (**19 entrées** mêlant langue, thème, audio, accueil, barre d'état et dock), `Applications` (**1 ligne**), `Controllers` (**2**), `Profile` (**3**) et `Games` (**11**).
 - **Action** :
@@ -50,9 +50,10 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
     7. **À propos** (8, `browsable: true`) : `Version`, `Machine`, `Operating system`, `Kernel`, `Uptime`, `Disk`, `Display`, `IP address`
   - Ajouter les clés FR/EN manquantes (`Library`, `Display`, `Audio`, `Sources`, `Local folders`, `My additions`, `Grid`…).
   - Adapter les tests / scénarios de capture qui ciblaient d'anciens `categoryIndex` ou `rowIndex`.
+- **Réalisé** : ordre Profil, Bibliothèque, Affichage, Accueil, Audio, Manettes, À propos (index 0–6). La ligne `FSR 4 in Windows games` (absente de la liste ci-dessus) est restée avec *Dossiers locaux*. Tests et captures adaptés à ces index ; les goldens `settings_*.png` sont à régénérer après revue visuelle (non fait ici).
 - **Vérification** : chaque catégorie tient sans excès de scroll ; aucune catégorie à 1 seule ligne ; parité FR/EN complète ; tests de navigation Paramètres verts.
 
-### [ ] S2 — Enrichir `RowDef` (types explicites, aide courte, dépendances)
+### [x] S2 — Enrichir `RowDef` (types explicites, aide courte, dépendances)
 - **Fichier** : `lib/src/features/settings/models/settings_schema.dart` (lignes 15–56, 198–208, 352–356).
 - **Problèmes** :
   1. `RowDef` ne distingue pas clairement une ligne qui **ouvre** un sous-écran/panneau (`Choose a picture…`, `Connected controllers`, `Game folders`, `Added applications`) d'une **action immédiate** (`Scan folders again`, `Refresh applications`) ou d'un **cycle**.
@@ -65,6 +66,7 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
   - Mettre `cycles: true` sur `Picture`.
   - Documenter/remplir `description` sur les quelques réglages ambigus (pas sur chaque ligne évidente).
   - Décider explicitement pour `Close Steam after the game` : le masquer tant que non implémenté, ou l'annoter clairement en attendant le chantier `TODO.md:13`.
+- **Réalisé** : `RowDef` gagne `navigates`, `isCommand`, `description` (clé `AppStrings`) et `enabledWhen` (+ `isEnabled(Settings)`) ; `Picture` a `cycles: true` ; `Volume` dépend de `soundEffects`, `Close Steam after the game` de `steamSource`. Décision : cette dernière ligne est **conservée et annotée** (`description: 'Not applied yet'`, affichée par `S3`) jusqu'au chantier `TODO.md` (`close_steam_after_game`). `enabledWhen` n'est pas encore honoré par la navigation (`S6`) ni dessiné (`S3`).
 - **Vérification** : modèle pur sans dépendance Flutter widget/Riverpod ; `dart run tool/check.dart` vert.
 
 ### [ ] S3 — Différencier visuellement les types de lignes et aérer les sections

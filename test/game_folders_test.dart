@@ -474,8 +474,9 @@ void main() {
     }
 
     shell.openSettings();
-    // Games is the fourth category; its first row opens the panel.
-    await press([NavKey.down, NavKey.down, NavKey.down, NavKey.right]);
+    // Library is the second category; "Game folders" follows the sources.
+    await press([NavKey.down, NavKey.right]);
+    await press(List.filled(6, NavKey.down));
     await press([NavKey.a]);
     expect(container.read(gameFoldersPanelProvider), const GameFoldersList());
 

@@ -94,10 +94,10 @@ ne s'affiche que pendant `LifecycleState.starting`, c'est-à-dire exactement
 tant que l'accueil est figé par `AppController` (`navigate` ignore les touches
 tant que `state.isActive`). Il ne porte pas d'état : l'état est la FSM.
 
-Les lignes *Applications installées* de *Paramètres › Jeux* sont des bascules
+Les lignes *Sources* de *Paramètres › Bibliothèque* sont des bascules
 ordinaires du schéma (`settings_schema.dart`), sans vue dédiée.
 
-Le panneau *Dossiers de jeux* de *Paramètres › Jeux* n'est pas dans cet
+Le panneau *Dossiers de jeux* de *Paramètres › Bibliothèque* n'est pas dans cet
 emplacement : comme l'apprentissage du Guide et l'appairage, il est propre à la
 page Paramètres et dessiné dans son panneau de contenu. Son état
 (`GameFoldersPanel` : liste des dossiers ou navigateur, `features/games/models/`)

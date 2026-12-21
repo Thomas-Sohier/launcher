@@ -172,6 +172,30 @@ class HomeStyle {
     ),
   );
 
+  // --- Tile tokens (fractions of the tile height unless stated) -------------
+
+  /// Inner margin of a tile (badge, star, session indicator offsets).
+  double tileInset(double height) => height * .045;
+
+  /// Padding of the folder preview grid, from its gap.
+  double folderGridPadding(double gap) => gap * 1.6;
+
+  /// Folder icon size.
+  double folderIconSize(double height) => height * .36;
+
+  /// Favourite star size.
+  double favoriteStarSize(double height) => height * .11;
+
+  /// Placeholder cover: deterministic gradient derived from [title].
+  BoxDecoration placeholderCoverFor(String title) {
+    final hash = title.codeUnits.fold<int>(0, (a, c) => a + c);
+    final hue = ((hash * 37) % 360).toDouble();
+    return placeholderCover(
+      HSVColor.fromAHSV(1, hue, .55, .62).toColor(),
+      HSVColor.fromAHSV(1, (hue + 24) % 360, .7, .36).toColor(),
+    );
+  }
+
   // --- Dock -----------------------------------------------------------------
 
   final double dockIconFraction = .46;

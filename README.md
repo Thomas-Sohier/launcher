@@ -16,7 +16,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 ### Écran d'accueil & navigation
 - **Interface lisible du canapé** : thème sombre graphite, grande police
   embarquée (**Nunito**), échelle automatique selon la hauteur d'écran et
-  réglage manuel de **75 % à 150 %** (*Paramètres › Apparence › Taille de
+  réglage manuel de **75 % à 150 %** (*Paramètres › Affichage › Taille de
   l'interface*).
 - **Favoris (Y)** : épinglez vos tuiles préférées dans une rangée *Favoris* en
   tête de l'accueil.
@@ -24,14 +24,14 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   plus récentes en premier (désactivable via *Ordre des tuiles* → *Configuration*).
   L'historique est stocké dans `$XDG_STATE_HOME/switch-launcher/history.json`.
 - **Dossiers** : regroupez vos applications par source (*Steam*, *Émulation*,
-  *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Apparence ›
-  Écran d'accueil*.
+  *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Accueil ›
+  Grille*.
 - **Tous les logiciels** : au-delà de la limite de rangée (**12** par défaut,
   réglable de 6 à 100), la tuile *Tous les logiciels* (ou la pastille
   *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**.
 - **Retour visuel & sonore** : voile « Démarrage… » pendant le lancement,
   notifications claires en bas d'écran (succès / erreur, 4 s) et effets sonores
-  synthétisés (désactivables et réglables dans *Paramètres › Apparence*).
+  synthétisés (désactivables et réglables dans *Paramètres › Audio*).
 
 ### Lancer, mettre en pause et reprendre
 - **Menu Guide** : met en pause une application locale `pausable` et propose
@@ -47,13 +47,13 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   profil de performance et limite de puissance (TDP).
 
 ### Bibliothèque & sources
-- **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Jeux ›
-  Dossiers de jeux*. Détection automatique des exécutables (Linux ELF / scripts
+- **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›
+  Dossiers locaux › Dossiers de jeux*. Détection automatique des exécutables (Linux ELF / scripts
   `#!`, `.AppImage`, `.exe` via `exe_runner` comme `wine`/`umu-run`, `.app` sur
   macOS) et des jaquettes locales (`cover`, `poster`, `boxart`, `folder`, nom du
   jeu, `icon`).
-- **Applications ajoutées à la main** : *Paramètres › Applications ›
-  Applications ajoutées* permet de choisir un fichier exécutable ou `.desktop`,
+- **Applications ajoutées à la main** : *Paramètres › Bibliothèque ›
+  Mes ajouts › Applications ajoutées* permet de choisir un fichier exécutable ou `.desktop`,
   changer sa commande, son image, le comportement du bouton Guide et le plein
   écran.
 - **Applications installées (Linux, hors ligne)** :
@@ -71,7 +71,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   dans *Paramètres › Profil › Choisir une image…*).
 - **Indicateurs** : horloge (24 h / 12 h / masquée), date courte, réseau
   (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes sans
-  fil. Chaque élément se règle dans *Paramètres › Apparence › Barre d'état*.
+  fil. Chaque élément se règle dans *Paramètres › Accueil › Barre d'état*.
 - **À propos** : *Paramètres › À propos* affiche en lecture seule la machine,
   le système, le noyau, l'uptime, le disque, la résolution et l'adresse IP.
 
@@ -217,7 +217,7 @@ guide_action = "pause_menu"          # pause_menu | open_menu | background | dis
 | `show_network` / `show_battery` / `show_controller_battery` | `true` | Indicateurs réseau et batteries |
 | `show_desktop_button` | `true` | Pastille *Bureau* sur Bazzite |
 
-Les applications ajoutées depuis *Paramètres › Applications* s'enregistrent
+Les applications ajoutées depuis *Paramètres › Bibliothèque › Mes ajouts* s'enregistrent
 comme `[[menu.entry]]` sans shell implicite (`exec` et `args` séparés).
 
 ---

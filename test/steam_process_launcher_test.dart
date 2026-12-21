@@ -128,6 +128,18 @@ void main() {
       throwsA(isA<ProcessLaunchException>()),
     );
   });
+  test('isCancelled stops the wait without reaching the timeout', () async {
+    var polls = 0;
+    final watch = Stopwatch()..start();
+    await expectLater(
+      launcher(
+        timeout: const Duration(seconds: 30),
+      ).launch(game, isCancelled: () => ++polls > 2),
+      throwsA(isA<ProcessLaunchCancelledException>()),
+    );
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
   test('refuses while Steam runs on another display (KDE)', () async {
     environ(500, {'DISPLAY': ':0'});
     await expectLater(

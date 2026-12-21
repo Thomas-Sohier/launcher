@@ -35,7 +35,10 @@ class _FakeProcess implements ProcessPort {
   final events = <String>[];
 
   @override
-  Future<ProcessLaunch> launch(CatalogApplication application) async {
+  Future<ProcessLaunch> launch(
+    CatalogApplication application, {
+    bool Function()? isCancelled,
+  }) async {
     launches++;
     handle = _FakeProcessHandle(101);
     return ProcessLaunch(process: handle, pid: 101, pgid: 202);
@@ -256,6 +259,50 @@ AppController _controller(
   options: _options,
   process: process,
   pausedStore: store,
+);
+
+class _GatedWindow extends _FakeWindow {
+  final gate = Completer<void>();
+  bool failHide = false;
+
+  @override
+  Future<void> show() async {
+    await super.show();
+    await gate.future;
+  }
+
+  @override
+  Future<void> hide() async {
+    await super.hide();
+    if (failHide) throw StateError('hide failed');
+  }
+}
+
+class _LateWindowCompositor extends _FakeCompositor {
+  @override
+  Future<CompositorWindow?> findWindow(Set<int> pids) async => null;
+
+  void emitWindow() => _windows.add(
+    const CompositorWindowEvent(
+      CompositorWindowChange.opened,
+      CompositorWindow(id: 303, pid: 101, appId: 'demo'),
+    ),
+  );
+}
+
+AppController _guided(
+  _FakeProcess process,
+  _FakeStore store,
+  _FakeIsolation isolation,
+  _FakeWindow window, {
+  _FakeCompositor? compositor,
+}) => AppController(
+  compositor: compositor ?? _FakeCompositor(),
+  options: _options,
+  process: process,
+  pausedStore: store,
+  inputIsolation: isolation,
+  guideWindow: window,
 );
 
 void main() {
@@ -607,6 +654,89 @@ void main() {
       expect(controller.quickMenuOpen, isFalse);
     },
   );
+
+  test('close pressed during Guide opening runs right after it', () async {
+    final process = _FakeProcess();
+    final window = _GatedWindow();
+    final controller = _guided(process, _FakeStore(), _FakeIsolation(), window);
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+
+    final open = controller.openGuideMenu();
+    await pumpEventQueue();
+    final close = controller.closeActive();
+    window.gate.complete();
+    await Future.wait([open, close]);
+
+    expect(process.events, contains('terminate'));
+    expect(controller.hasActive, isFalse);
+  });
+
+  test('pause failure clears the record and fails, from Guide', () async {
+    final process = _FakeProcess()..stopSucceeds = false;
+    final store = _FakeStore();
+    final isolation = _FakeIsolation();
+    final controller = _guided(process, store, isolation, _FakeWindow());
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+
+    await controller.openGuideMenu();
+
+    expect(store.record, isNull);
+    expect(store.clears, greaterThan(0));
+    expect(controller.hasActive, isFalse);
+  });
+
+  test('pause failure clears the record and fails, from pause()', () async {
+    final process = _FakeProcess()..stopSucceeds = false;
+    final store = _FakeStore();
+    final controller = _controller(process, _FakeCompositor(), store);
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+
+    await controller.pause();
+
+    expect(store.record, isNull);
+    expect(controller.hasActive, isFalse);
+  });
+
+  test('a failing hide never prevents isolation release and reset', () async {
+    final process = _FakeProcess()..stopSucceeds = false;
+    final isolation = _FakeIsolation();
+    final window = _GatedWindow()..failHide = true;
+    final controller = _guided(process, _FakeStore(), isolation, window);
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+
+    await controller.openGuideMenu();
+
+    expect(isolation.releaseCalls, 1);
+    expect(controller.hasActive, isFalse);
+  });
+
+  test('a window event resolves startup without the 150 ms poll', () async {
+    final process = _FakeProcess();
+    final sway = _LateWindowCompositor();
+    final controller = AppController(
+      compositor: sway,
+      options: const LifecycleOptions(
+        launchTimeout: Duration(seconds: 5),
+        closeTimeout: Duration(milliseconds: 100),
+      ),
+      process: process,
+      pausedStore: _FakeStore(),
+    );
+    addTearDown(controller.dispose);
+
+    final sw = Stopwatch()..start();
+    final launch = controller.launch(_entry);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    sway.emitWindow();
+    await launch;
+
+    expect(controller.state, LifecycleState.running);
+    expect(sw.elapsedMilliseconds, lessThan(140));
+  });
 
   test('the quick menu needs a running application', () async {
     final isolation = _ForegroundIsolation();

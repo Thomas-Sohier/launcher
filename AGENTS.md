@@ -74,15 +74,15 @@ flutter test --update-goldens test/screenshot_test.dart
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes (pastille de batterie par manette quand le pilote la rapporte) |
 | `settings_profile_1920x1080.png` | Paramètres › Profil : nom, image de profil (cycle des couleurs prédéfinies), entrée « Choisir une image… » |
 | `settings_profile_picture_1920x1080.png` | Paramètres › Profil › Choisir une image… : navigateur en mode image (images avant sous-dossiers, pas de « Utiliser ce dossier ») |
-| `settings_application_editor_1920x1080.png` | Paramètres › Applications › une application ajoutée : éditeur (commande, image, bouton Guide sélectionné, plein écran, retrait) |
-| `settings_appearance_1920x1080.png` | Paramètres › Apparence, ligne « Ordre des tuiles » sélectionnée |
-| `settings_appearance_accent_1920x1080.png` | Paramètres › Apparence, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›` |
-| `settings_appearance_volume_1920x1080.png` | Paramètres › Apparence, « Volume » sélectionné : barre de niveau, pourcentage, chevrons |
-| `settings_status_bar_1920x1080.png` | Paramètres › Apparence, section « Barre d'état », ligne « Horloge » sélectionnée |
-| `settings_row_limit_1920x1080.png` | Paramètres › Apparence, « Tuiles par rangée » en cours de réglage (chevrons, rappels ←/→, L/R, A, B) |
-| `settings_ui_scale_1920x1080.png` | Paramètres › Apparence, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
+| `settings_application_editor_1920x1080.png` | Paramètres › Bibliothèque › une application ajoutée : éditeur (commande, image, bouton Guide sélectionné, plein écran, retrait) |
+| `settings_appearance_1920x1080.png` | Paramètres › Accueil, ligne « Ordre des tuiles » sélectionnée |
+| `settings_appearance_accent_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›` |
+| `settings_appearance_volume_1920x1080.png` | Paramètres › Audio, « Volume » sélectionné : barre de niveau, pourcentage, chevrons |
+| `settings_status_bar_1920x1080.png` | Paramètres › Accueil, section « Barre d'état », ligne « Horloge » sélectionnée |
+| `settings_row_limit_1920x1080.png` | Paramètres › Accueil, « Tuiles par rangée » en cours de réglage (chevrons, rappels ←/→, L/R, A, B) |
+| `settings_ui_scale_1920x1080.png` | Paramètres › Affichage, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
 | `home_ui_scale_150_1280x720.png`, `settings_ui_scale_150_1280x720.png` | accueil (date à gauche) et Paramètres à 150 % sur un petit écran |
-| `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Jeux : catégorie, liste des dossiers, navigateur |
+| `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Bibliothèque : catégorie, liste des dossiers, navigateur |
 | `settings_about_1920x1080.png` | Paramètres › À propos : machine, système, noyau, démarré depuis, disque, affichage, adresse IP (catégorie en lecture seule) |
 
 Pour écouter les effets sonores (synthétisés, joués via ALSA) :

@@ -1010,7 +1010,7 @@ void main() {
       'settings_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1),
+      settings(categoryIndex: 5),
     ),
   );
   testWidgets(
@@ -1020,7 +1020,7 @@ void main() {
       'settings_content_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, onContent: true),
+      settings(categoryIndex: 5, onContent: true),
     ),
   );
   testWidgets(
@@ -1030,7 +1030,7 @@ void main() {
       'settings_learning_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, onContent: true, learning: true),
+      settings(categoryIndex: 5, onContent: true, learning: true),
     ),
   );
   testWidgets(
@@ -1040,7 +1040,7 @@ void main() {
       'settings_appearance_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 2, rowIndex: 8, onContent: true),
+      settings(categoryIndex: 3, rowIndex: 2, onContent: true),
     ),
   );
   for (final (name, battery) in [
@@ -1078,7 +1078,7 @@ void main() {
       'settings_status_bar_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 2, rowIndex: 11, onContent: true),
+      settings(categoryIndex: 3, rowIndex: 5, onContent: true),
     ),
   );
   testWidgets(
@@ -1088,7 +1088,7 @@ void main() {
       'settings_row_limit_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 2, rowIndex: 9, onContent: true, editValue: 24),
+      settings(categoryIndex: 3, rowIndex: 3, onContent: true, editValue: 24),
     ),
   );
   testWidgets(
@@ -1143,7 +1143,7 @@ void main() {
       'settings_appearance_volume_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 2, rowIndex: 4, onContent: true),
+      settings(categoryIndex: 4, rowIndex: 1, onContent: true),
     ),
   );
   testWidgets(
@@ -1155,7 +1155,7 @@ void main() {
       1080,
       // Read-only category: the controller does not enter its rows.
       settings(
-        categoryIndex: 5,
+        categoryIndex: 6,
         system: const SystemInfo(
           machine: 'switch-kiosk',
           operatingSystem: 'Debian GNU/Linux 12 (bookworm)',
@@ -1175,7 +1175,7 @@ void main() {
       'settings_games_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, onContent: true),
+      settings(categoryIndex: 1, onContent: true),
     ),
   );
   testWidgets(
@@ -1186,7 +1186,7 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 4,
+        categoryIndex: 1,
         onContent: true,
         gameFolders: const GameFoldersList(1),
       ),
@@ -1200,7 +1200,7 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 4,
+        categoryIndex: 1,
         onContent: true,
         gameFolders: GameFolderBrowser(
           roots: const ['/home/thomas', '/'],
@@ -1223,7 +1223,7 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 4,
+        categoryIndex: 1,
         onContent: true,
         applications: const [
           MenuEntry(

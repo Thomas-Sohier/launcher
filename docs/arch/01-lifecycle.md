@@ -59,7 +59,7 @@ Périmètre : `lib/src/lifecycle/app_controller.dart` (`1 170` lignes),
 
 Objectif : réduire la taille et la complexité d'`AppController` sans casser les garanties existantes (single-flight Guide, isolation avant `show()`, neutralité avant `release()`, vérification d'identité à la récupération).
 
-### [ ] B1 — Extraire un coordinateur d'isolation d'entrée / opérations Guide
+### [x] B1 — Extraire un coordinateur d'isolation d'entrée / opérations Guide
 - **Fichiers** : `lib/src/lifecycle/app_controller.dart` (lignes 49–59, 318–452, 561–581, 663–668, 939–987) + nouveau helper interne (ex. `lib/src/lifecycle/guide_input_coordinator.dart`).
 - **Problèmes** :
   1. `_inputIsolationHeld`, `_inputIsolationGeneration`, `_guideState`, `_guideOperation` et `_launchReserved` sont des drapeaux ad-hoc éparpillés dans `AppController`.
@@ -70,7 +70,7 @@ Objectif : réduire la taille et la complexité d'`AppController` sans casser le
   - Conserver `AppController` comme façade publique et source unique de `LifecycleState`.
 - **Vérification** : test enchaînant `openGuideMenu()` puis `closeActive()` avant complétion du premier future — la fermeture s'exécute bien juste après l'ouverture.
 
-### [ ] B2 — Unifier la séquence de mise en pause (`pause()` et `_pauseForGuide()`)
+### [x] B2 — Unifier la séquence de mise en pause (`pause()` et `_pauseForGuide()`)
 - **Fichier** : `lib/src/lifecycle/app_controller.dart` (lignes 514–554, 989–1006).
 - **Problème** : deux implémentations parallèles de `pausing → _persistPaused → stopGroup → groupAlive → _returnToLauncher → paused`. En cas d'échec de `stopGroup`, `pause()` appelle `_pausedStore.clear()` (ligne 529) alors que `_pauseForGuide()` appelle directement `_failActive()` (nettoyage asynchrone après `terminateGroup`).
 - **Action** :
@@ -78,7 +78,7 @@ Objectif : réduire la taille et la complexité d'`AppController` sans casser le
   - `pause()` ajoute uniquement `_signalCtrl.add(ControllerSignal.pausedOverlay)`.
 - **Vérification** : tests des 4 chemins d'échec (persistance, `stopGroup` false/throw, `!groupAlive`, `_returnToLauncher` throw) via les deux points d'entrée.
 
-### [ ] B3 — Unifier le nettoyage de fin de session (teardown)
+### [x] B3 — Unifier le nettoyage de fin de session (teardown)
 - **Fichier** : `lib/src/lifecycle/app_controller.dart` (lignes 263–285, 704–729, 756–779, 1061–1102).
 - **Problème** : `_failStartup`, `closeActive`, `_handleNaturalExit` et `_failActive` répètent le même enchaînement `try/catch` (`_guideWindow?.hide()`, `_process.terminateGroup()`, `_clearPersisted()`, `_returnToLauncher()`, `_releaseInputIsolation()`, `_finalize()`).
 - **Action** :
@@ -86,7 +86,7 @@ Objectif : réduire la taille et la complexité d'`AppController` sans casser le
   - Préserver la règle volontaire de `closeActive()` : ne pas tuer un processus sain si masquer le Guide échoue avant la fermeture.
 - **Vérification** : un échec de `hide()` ou `showLauncher()` n'empêche jamais la libération de l'isolation d'entrée ni le reset de `_active`.
 
-### [ ] B4 — Rendre `_awaitWindow()` réellement réactif et scoper son `Completer`
+### [x] B4 — Rendre `_awaitWindow()` réellement réactif et scoper son `Completer`
 - **Fichier** : `lib/src/lifecycle/app_controller.dart` (lignes 44, 211–261, 803–828).
 - **Problèmes** :
   1. `_awaitWindow()` teste `_windowCompleter!.isCompleted` **avant** `await Future.delayed(150ms)` (lignes 238–244) : un événement arrivé 1 ms après le test attend quand même 149 ms.
@@ -98,7 +98,7 @@ Objectif : réduire la taille et la complexité d'`AppController` sans casser le
   - Scoper le completer / callback à l'instance en cours (`inst`) et nettoyer la référence dans `_failStartup`.
 - **Vérification** : test où `onWindow` émet la fenêtre 5 ms après le début de `_awaitWindow()` ; retour immédiat sans dormir 150 ms.
 
-### [ ] B5 — Ajouter l'annulation à `_launchSteamGame()` (attente de 3 min)
+### [~] B5 (ProcessLauncher fait ; reste le branchement `app_controller.dart`) — Ajouter l'annulation à `_launchSteamGame()` (attente de 3 min)
 - **Fichiers** : `lib/src/lifecycle/process_launcher.dart` (lignes 263–299), `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/lifecycle/app_controller.dart`.
 - **Problème** : `_launchSteamGame()` boucle jusqu'à `steamStartTimeout` (3 min par défaut) sans annulation si l'utilisateur annule ou si `AppController.dispose()` est appelé (voir `TODO.md` ligne 21).
 - **Action** :

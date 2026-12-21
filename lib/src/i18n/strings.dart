@@ -162,6 +162,15 @@ const _fr = <String, String>{
   'French': 'Français',
   'English': 'Anglais',
   'Library': 'Bibliothèque',
+  'Audio': 'Audio',
+  'Sources': 'Sources',
+  'Local folders': 'Dossiers locaux',
+  'Grid': 'Grille',
+  'Not applied yet': 'Pas encore appliqué',
+  'Sources shown as a folder tile on the home screen':
+      'Sources affichées en tuile dossier sur l’accueil',
+  'Last launched first, or the order of the configuration':
+      'Dernier lancé en premier, ou ordre de la configuration',
   'Controllers': 'Manettes',
   'Guide button': 'Bouton Guide',
   'Connected controllers': 'Manettes connectées',

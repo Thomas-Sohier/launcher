@@ -147,16 +147,19 @@ class LauncherText {
   );
 
   /// Charge percentage of a controller battery badge.
-  late final TextStyle badge = TextStyle(
-    color: colors.onSurface,
-    fontSize: 17 * unit,
-    fontWeight: FontWeight.w700,
+  late final TextStyle badge = role(
+    textTheme.bodyMedium,
+    colors.onSurface,
+    weight: FontWeight.w700,
+    scale: .85,
   );
 
   /// One-line status under the input test ("Guide button detected").
-  late final TextStyle status = TextStyle(
-    color: colors.muted,
-    fontSize: 18 * unit,
+  late final TextStyle status = role(
+    textTheme.bodyMedium,
+    colors.muted,
+    weight: FontWeight.w400,
+    scale: .9,
   );
 
   // --- Controller hints ----------------------------------------------------

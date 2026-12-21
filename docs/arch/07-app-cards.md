@@ -33,7 +33,7 @@ Périmètre :
 
 ---
 
-### [ ] U1 — Centraliser les tokens de tuiles dans `HomeStyle` et nettoyer `LauncherText`
+### [x] U1 — Centraliser les tokens de tuiles dans `HomeStyle` et nettoyer `LauncherText`
 - **Fichiers** : `lib/src/shared/theme/home_style.dart`, `lib/src/shared/theme/launcher_text.dart` (lignes 149–160).
 - **Problèmes** :
   1. De nombreux ratios et espacements de tuiles vivent en dur dans `catalog_tile.dart` (`height * .045`, `.07`, `.11`, `.36`, `.44`, `gap * 1.6`, `size * .5`, `.25`, `.35`, `.22`…).
