@@ -39,6 +39,14 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     }
   }
 
+  /// Hardware volume key: reads the current level first when the menu has not
+  /// loaded it. Throws [QuickSettingsException].
+  Future<void> stepVolume(int direction) async {
+    if (state.volume == null) await load();
+    if (state.volume == null) return;
+    await adjust(QuickRow.volume, direction);
+  }
+
   /// Moves [row] by [direction] (-1 / +1). Throws [QuickSettingsException].
   Future<void> adjust(QuickRow row, int direction) async {
     final s = state;

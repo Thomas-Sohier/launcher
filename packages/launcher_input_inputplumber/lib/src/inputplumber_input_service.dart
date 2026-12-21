@@ -11,13 +11,23 @@ import 'inputplumber_source.dart';
 class InputPlumberInputService implements InputService, InputForegroundAware {
   InputPlumberInputService({
     required InputPlumberSource source,
+    PassiveKeySource? passiveKeys,
     this.passActivation = const InterceptActivation(
       ['Gamepad:Button:Guide'],
       'Gamepad:Button:Guide',
     ),
-  }) : _source = source;
+  })  : _source = source,
+        _passive = passiveKeys;
 
   final InputPlumberSource _source;
+
+  /// Touches lues hors InputPlumber, sans les capter : volume, et le Guide de
+  /// la manette virtuelle traduit en [NavKey.quickMenu]. En mode `pass`, le
+  /// vrai Guide est capté par l'activation et n'atteint jamais la manette
+  /// virtuelle : un Guide qui y arrive est le bouton Legion droit, que la
+  /// cible Xbox 360 traduit en Guide + A.
+  final PassiveKeySource? _passive;
+  StreamSubscription<NavEvent>? _passiveSub;
 
   /// Activation posée en mode `pass` (pendant une application) : seule cette
   /// pression est captée, le reste va au jeu. InputPlumber n'en garde qu'une
@@ -104,6 +114,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       _devices.add(_currentDevices);
     }
     _sub = _source.events.listen(_onEvent, onError: _onSourceError);
+    _passiveSub = _passive?.events.listen(_onPassive, onError: _onSourceError);
     try {
       await _applyMode();
     } on Object catch (e) {
@@ -135,6 +146,14 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
               _bindings.isNotEmpty ? _bindings.first : Binding.defaultGuide);
         }
     }
+  }
+
+  void _onPassive(NavEvent event) {
+    if (event.key == NavKey.quickMenu && !(_appForeground && !_isolated)) {
+      return;
+    }
+    _activity.add(null);
+    _nav.add(event);
   }
 
   // --- Mode d'interception ---------------------------------------------------
@@ -297,6 +316,8 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     final restore = _initialMode;
     _disposed = true;
     await _sub?.cancel();
+    await _passiveSub?.cancel();
+    await _passive?.close();
     await _modeQueue.catchError((Object _) {});
     if (_started && restore != null) {
       try {

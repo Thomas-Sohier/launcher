@@ -46,6 +46,10 @@ InputPlumberTranslation? translateInputPlumberAction(String action) {
       return const NavTranslation(NavKey.minus);
     case 'ui_quick':
       return const NavTranslation(NavKey.quickMenu);
+    case 'ui_volume_up':
+      return const NavTranslation(NavKey.volumeUp);
+    case 'ui_volume_down':
+      return const NavTranslation(NavKey.volumeDown);
     case 'ui_guide':
       return const GuideTranslation();
   }

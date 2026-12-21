@@ -28,7 +28,7 @@ List<AppSourcePort> platformAppSources() {
       SteamLibrary(environment),
       FlatpakApps(environment),
       DesktopEntries(environment),
-      EmulatorLibrary(environment),
+      EmulatorLibrary(environment, download: httpCoverDownload),
     ];
   }
   return unsupportedAppSources();

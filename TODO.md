@@ -262,7 +262,8 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **Source Émulation (Switch)** sur la Legion Go : lancement de
   `~/Applications/publish/Ryujinx.sh <rom>` (argv, plein écran), fenêtre
   Ryujinx retrouvée par PID, pause `SIGSTOP`/reprise via le Guide, détection
-  des candidats (`PATH`, Flatpak `org.ryujinx.Ryujinx`).
+  des candidats (`PATH`, Flatpak `org.ryujinx.Ryujinx`). Jaquettes
+  tinfoil.media : tuiles remplies au premier scan en ligne.
 
 - [ ] **Batterie système** : mise à jour en direct au branchement/débranchement du chargeur (UPower `DisplayDevice` via D-Bus), sur la Legion Go.
 
@@ -415,9 +416,13 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [x] **`InterceptMode` réel** : vérifié sur la Legion Go (21/12/2026),
   `SetInterceptActivation` remplace l'activation précédente. Le launcher ne
   pose plus que le Guide (Legion L ouvre le menu de pause en jeu).
-- [ ] **Legion R (menu rapide) pendant une appli** : plus intercepté depuis
-  que l'activation est le Guide ; proposer le menu rapide depuis le Guide, ou
-  une activation par accord.
+- [x] **Legion R (menu rapide) pendant une appli** : lu sans grab sur la
+  manette virtuelle Xbox 360 d'InputPlumber (Guide + A ; le vrai Guide est
+  capté en amont). À valider sur la cible : nom du nœud, et effet du Guide + A
+  reçu par le jeu.
+- [ ] **Bascule de volume** : lue sur *AT Translated Set 2 keyboard* (déduit
+  des capacités evdev, pas encore observé à l'appui) ; à confirmer sur la
+  Legion Go, et aucun double pas si InputPlumber l'envoie aussi par D-Bus.
 - [x] **Apprentissage du bouton Guide sous InputPlumber** : non supporté ;
   `InputService.canLearn` est faux et Paramètres/Manettes affichent un
   message traduit au lieu d'attendre.

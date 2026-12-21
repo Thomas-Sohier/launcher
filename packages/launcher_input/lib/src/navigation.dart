@@ -16,6 +16,11 @@ enum NavKey {
   /// savent pas l'émettre (evdev) ne le produisent jamais ; le clavier le
   /// mappe sur F1.
   quickMenu,
+
+  /// Touches de volume de la machine (bascule latérale de la Legion Go).
+  /// Traitées par le shell quel que soit l'écran, même pendant un jeu.
+  volumeUp,
+  volumeDown,
 }
 
 /// Événement de navigation normalisé pour l'UI et le Shell.

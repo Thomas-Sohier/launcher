@@ -168,6 +168,11 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   /// Shared entry point for gamepad events and foreground keyboard shortcuts.
   void navigate(NavKey key) {
+    // Volume keys work everywhere, above a running application too.
+    if (key == NavKey.volumeUp || key == NavKey.volumeDown) {
+      _quickMenu.stepVolume(key == NavKey.volumeUp ? 1 : -1);
+      return;
+    }
     final lifecycle = _lifecycle;
     if (lifecycle?.guideState == GuideSessionState.acquiring ||
         lifecycle?.guideState == GuideSessionState.returning) {

@@ -9,3 +9,4 @@ export 'src/input_isolation.dart';
 export 'src/input_service.dart';
 export 'src/manual_input_service.dart';
 export 'src/navigation.dart';
+export 'src/passive_key_source.dart';

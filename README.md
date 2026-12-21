@@ -157,7 +157,8 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   saisie de texte (clavier virtuel au `TODO.md`). Le navigateur commence par
   les dossiers de `.desktop` qui existent (`~/.local/share/applications`,
   exports Flatpak système et utilisateur, `XDG_DATA_DIRS`).
-- **Applications installées** (Linux) : trois sources lues **hors ligne**,
+- **Applications installées** (Linux) : trois sources lues **hors ligne**
+  (seules les jaquettes Switch sont téléchargées, une fois),
   chacune activable dans *Paramètres › Jeux › Applications installées* et
   regroupable en dossier (`folder_sources`) : *Steam*, *Émulation*, *Applications*.
   - **Steam** (`steam:<appid>`) : `~/.local/share/Steam` (`libraryfolders.vdf`
@@ -195,8 +196,12 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
     `.nro`, titre sans blocs `[…]`/`(…)`), lancé par le premier émulateur
     trouvé : `~/Applications/publish/Ryujinx.sh`, `Ryujinx` dans le `PATH`,
     Flatpak `org.ryujinx.Ryujinx` (`<émulateur> <rom>`, jamais le script
-    EmuDeck qui fait un `git pull`). Aucun émulateur : pas de tuile. Pas de
-    jaquette locale (placeholder), aucun accès réseau.
+    EmuDeck qui fait un `git pull`). Aucun émulateur : pas de tuile.
+    **Jaquette Switch** : icône carrée de l'eShop téléchargée depuis
+    `https://tinfoil.media/ti/<title id>/512/512` (identifiant `[01…]` du nom
+    de fichier, ramené au jeu de base ; sans clé d'API), une seule fois, puis
+    lue dans `~/.local/share/switch-launcher/covers/switch/`. Hors ligne ou
+    sans identifiant : placeholder.
   Icône : chemin absolu ou thème hicolor (plus grande taille PNG/JPEG), puis
   `pixmaps` ; sans icône trouvée, placeholder. Contrat `AppSourcePort`
   (plutôt qu'une extension de `GameLibraryPort`, qui parle de dossiers à
@@ -514,7 +519,8 @@ installer les deux fichiers de `deploy/bazzite/`, remettre `config.toml`, puis
 | **Y** | Épingler / détacher la tuile des favoris (rangée *Favoris*) |
 | **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) ; dans *Tous les logiciels* : changer le filtre de la grille |
 | **Guide** (configurable) | Overlay pause / retour menu |
-| **Legion L** (`ui_guide`) / **Legion R** (`ui_quick`, touche *menu rapide*, `F1` au clavier) | Legion Go sous InputPlumber : L ouvre le Guide, R ouvre le **menu rapide** à l'accueil (pas pendant une appli : InputPlumber n'intercepte qu'un bouton en jeu, le Guide) |
+| **Legion L** (`ui_guide`) / **Legion R** (`ui_quick`, touche *menu rapide*, `F1` au clavier) | Legion Go sous InputPlumber : L ouvre le Guide, R ouvre le **menu rapide**, à l'accueil comme pendant une appli (sans la mettre en pause). En jeu, InputPlumber ne capte que le Guide : R arrive sur sa manette virtuelle *Microsoft X-Box 360 pad* sous forme de Guide + A, que le launcher lit sans grab (le jeu voit donc aussi Guide + A) |
+| **Volume +/−** (bascule de la Legion Go) | ±5 % du volume système (`wpctl`), sur tous les écrans et pendant une appli. Lus sans grab sur *AT Translated Set 2 keyboard* (hors InputPlumber), ou `ui_volume_up/down` d'InputPlumber |
 | **Écran tactile** (ou souris) | Comme sur la console : un appui sélectionne une tuile, un bouton du dock, une catégorie, une ligne ou une entrée de menu, un second appui sur l'élément sélectionné vaut **A**. Les rappels de boutons dessinés (**B** Retour, **A**, **L**/**R**…) sont touchables, ce qui donne le retour arrière ; un balayage fait défiler la rangée (horizontal) ou la grille d'un dossier (vertical). Menu rapide : sur la ligne sélectionnée, moitié gauche = ←, moitié droite = →. Chevrons d'un réglage numérique en cours = ←/→. |
 
 **Menu rapide** (`features/quick_menu/`) : panneau à droite avec *Luminosité*,
@@ -524,7 +530,10 @@ piloter est grisée (« Indisponible »), le TDP n'apparaît que si steamos-mana
 expose son interface (profil `custom`). Contrat `QuickSettingsPort` ;
 implémentation Linux : steamos-manager (D-Bus session) pour profil/TDP, logind
 `Session.SetBrightness` + lecture `/sys/class/backlight` pour la luminosité,
-`wpctl` pour le volume ; repli `UnsupportedQuickSettings`. Le backend evdev
+`wpctl` pour le volume ; repli `UnsupportedQuickSettings`. Les touches lues
+sans grab passent par le contrat `PassiveKeySource` (`launcher_input`),
+implémenté par `EvdevPassiveKeySource` (`launcher_input_linux`, isolate,
+règles nom de périphérique → codes) et injecté dans le service InputPlumber. Le backend evdev
 n'émet jamais la touche menu rapide ; un binding configurable reste à écrire
 (voir `TODO.md`). Dépendances système : `wpctl` (PipeWire), steamos-manager.
 

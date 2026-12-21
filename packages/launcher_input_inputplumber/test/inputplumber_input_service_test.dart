@@ -31,6 +31,15 @@ class FakeSource implements InputPlumberSource {
   Future<void> close() async => closed = true;
 }
 
+class FakePassive implements PassiveKeySource {
+  final controller = StreamController<NavEvent>.broadcast();
+  bool closed = false;
+  @override
+  Stream<NavEvent> get events => controller.stream;
+  @override
+  Future<void> close() async => closed = true;
+}
+
 void main() {
   test('actions ui_* → navigation normalisée', () {
     NavKey? nav(String a) =>
@@ -48,6 +57,8 @@ void main() {
     expect(nav('ui_option'), NavKey.plus);
     expect(nav('ui_select'), NavKey.minus);
     expect(nav('ui_quick'), NavKey.quickMenu);
+    expect(nav('ui_volume_up'), NavKey.volumeUp);
+    expect(nav('ui_volume_down'), NavKey.volumeDown);
     expect(translateInputPlumberAction('ui_guide'), isA<GuideTranslation>());
     expect(translateInputPlumberAction('ui_l2'), isNull);
     expect(translateInputPlumberAction('none'), isNull);
@@ -129,5 +140,38 @@ void main() {
     expect(r.code, InputIsolationResultCode.failed);
     expect(r.message, contains('refused'));
     await svc.dispose();
+  });
+
+  test('touches passives : volume toujours, bouton droit seulement en jeu',
+      () async {
+    final src = FakeSource();
+    final passive = FakePassive();
+    final svc = InputPlumberInputService(source: src, passiveKeys: passive);
+    await svc.start([Binding.defaultGuide]);
+    final keys = <NavKey>[];
+    svc.onKey.listen((e) => keys.add(e.key));
+    Future<void> press(NavKey k) async {
+      passive.controller.add(NavEvent(k, true));
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    // Launcher au premier plan : le Guide de la manette virtuelle n'est pas
+    // le bouton droit (InputPlumber l'envoie déjà par D-Bus).
+    await press(NavKey.quickMenu);
+    await press(NavKey.volumeUp);
+    expect(keys, [NavKey.volumeUp]);
+
+    await svc.setApplicationForeground(true);
+    await press(NavKey.quickMenu);
+    await press(NavKey.volumeDown);
+    expect(keys, [NavKey.volumeUp, NavKey.quickMenu, NavKey.volumeDown]);
+
+    // Menu ouvert au-dessus du jeu : InputPlumber capte tout à nouveau.
+    await svc.acquireIsolation();
+    await press(NavKey.quickMenu);
+    expect(keys.last, NavKey.volumeDown);
+
+    await svc.dispose();
+    expect(passive.closed, isTrue);
   });
 }

@@ -67,6 +67,7 @@ class EmulatedSystem {
     required this.folder,
     required this.extensions,
     required this.emulators,
+    this.cover,
   });
 
   /// Stable, part of the tile ids.
@@ -83,6 +84,22 @@ class EmulatedSystem {
 
   /// Preferred first.
   final List<EmulatorCandidate> emulators;
+
+  /// Where to download the cover of a ROM, from its file name; null when the
+  /// system has no cover service or the name says nothing usable.
+  final Uri? Function(String fileName)? cover;
+}
+
+/// `[0100152000022000]` in a Switch dump name: the title id.
+final _switchTitleId = RegExp(r'\[(01[0-9A-Fa-f]{14})\]');
+
+/// Square eShop icon served by tinfoil.media, keyed by the title id (no API
+/// key). Updates and DLC share the base game's cover.
+Uri? switchCover(String fileName) {
+  final id = _switchTitleId.firstMatch(fileName)?.group(1);
+  if (id == null) return null;
+  final base = '${id.substring(0, 13).toUpperCase()}000';
+  return Uri.https('tinfoil.media', '/ti/$base/512/512');
 }
 
 const emulatedSystems = [
@@ -96,5 +113,6 @@ const emulatedSystems = [
       PathEmulator('Ryujinx'),
       FlatpakEmulator('org.ryujinx.Ryujinx'),
     ],
+    cover: switchCover,
   ),
 ];

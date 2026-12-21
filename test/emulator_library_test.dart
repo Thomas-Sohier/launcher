@@ -2,6 +2,7 @@
 // catalogue tiles, with a temporary `$HOME` (nothing real is started).
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/emulated_system.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/emulator_library.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -75,6 +77,7 @@ void main() {
         ),
       ]);
       expect(mario.launchSpec.profile, AppProfile.pausable);
+      // Without a downloader and nothing cached: no cover, no network.
       expect(await library().artwork(mario), isNull);
     },
   );
@@ -129,5 +132,54 @@ void main() {
     expect(const Settings().emulationSource, isTrue);
     final off = const Settings().copyWith(emulationSource: false);
     expect(Settings.fromMap(off.toMap()).emulationSource, isFalse);
+  });
+
+  test('Switch cover: title id of the base game, tinfoil.media', () {
+    expect(
+      switchCover('Mario Kart 8 Deluxe [0100152000022000].nsp').toString(),
+      'https://tinfoil.media/ti/0100152000022000/512/512',
+    );
+    // Update of the same game: same cover.
+    expect(
+      switchCover('MK8 Update [0100152000022800][v1].nsp').toString(),
+      'https://tinfoil.media/ti/0100152000022000/512/512',
+    );
+    expect(switchCover('homebrew.nro'), isNull);
+  });
+
+  test('cover downloaded once, then read from the cache', () async {
+    roms();
+    touch('home/$ryujinx');
+    final png = Uint8List.fromList([
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, //
+    ]);
+    final fetched = <Uri>[];
+    EmulatorLibrary lib(CoverDownloader? download, {String cache = 'covers'}) =>
+        EmulatorLibrary(
+          SourceEnvironment(
+            home: home,
+            dataHome: p.join(home, '.local/share'),
+            dataDirs: const [],
+          ),
+          download: download,
+          coverCache: p.join(root.path, cache),
+        );
+    final first = lib((url) async {
+      fetched.add(url);
+      return png;
+    });
+    final apps = await first.scan();
+    final mario = apps.firstWhere((a) => a.title == 'Mario Kart 8 Deluxe');
+    expect((await first.artwork(mario))?.bytes, png);
+    // No title id: never asked.
+    expect(await first.artwork(apps.first), isNull);
+    expect(fetched, hasLength(1));
+
+    // Offline afterwards: the cached file still answers.
+    expect((await lib(null).artwork(mario))?.bytes, png);
+    // A download that is not an image is neither shown nor kept.
+    final bad = lib((_) async => Uint8List.fromList([1, 2, 3]), cache: 'x');
+    expect(await bad.artwork(mario), isNull);
+    expect(Directory(p.join(root.path, 'x')).existsSync(), isFalse);
   });
 }

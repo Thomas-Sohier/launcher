@@ -57,6 +57,17 @@ final inputServiceProvider = Provider<InputService>((ref) {
   final InputService service = switch (backend) {
     InputBackend.inputPlumber => InputPlumberInputService(
       source: DBusInputPlumberSource(),
+      passiveKeys: EvdevPassiveKeySource(const [
+        // Bascule de volume de la Legion Go (clavier interne, hors InputPlumber).
+        PassiveKeyRule(r'^AT Translated Set 2 keyboard$', {
+          keyVolumeUp: NavKey.volumeUp,
+          keyVolumeDown: NavKey.volumeDown,
+        }),
+        // Manette virtuelle d'InputPlumber : son Guide est le bouton droit.
+        PassiveKeyRule(r'^Microsoft X-Box 360 pad', {
+          GamepadCode.btnMode: NavKey.quickMenu,
+        }),
+      ]),
     ),
     InputBackend.evdev => LinuxInputService(),
     InputBackend.xinput => WindowsInputService(),

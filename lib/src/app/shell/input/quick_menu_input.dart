@@ -68,6 +68,22 @@ class QuickMenuInput extends ShellInput {
     }
   }
 
+  /// Hardware volume key, from any screen.
+  void stepVolume(int direction) => run(_stepVolume(direction));
+
+  Future<void> _stepVolume(int direction) async {
+    try {
+      await ref.read(quickSettingsProvider.notifier).stepVolume(direction);
+    } on QuickSettingsException catch (error) {
+      this.error(
+        strings.labelled(
+          'Could not change the setting',
+          strings.text(error.message),
+        ),
+      );
+    }
+  }
+
   Future<void> _adjust(QuickMenuState menu, int direction) async {
     if (!rowEnabled(menu.selected, ref.read(quickSettingsProvider))) {
       sfx(SoundEffect.boundary);
