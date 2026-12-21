@@ -187,6 +187,27 @@ void main() {
     expect(x11.closed, isTrue);
   });
 
+  test('la fenêtre qui remplace celle du jeu garde son appid', () async {
+    final sub = compositor.onWindow.listen((_) {});
+    x11.windows.add(const X11Window(id: 11, pid: 42));
+    final window = await compositor.findWindow({42});
+    await compositor.presentApplication(window!.id, fullscreen: true);
+    final appId = x11.baselayer();
+
+    // Wine détruit son écran de démarrage et ouvre la fenêtre du jeu.
+    x11.controller.add(const X11Event(X11EventKind.windowDestroyed, 11));
+    x11.properties[(12, '_NET_WM_PID')] = [42];
+    x11.controller.add(const X11Event(X11EventKind.windowCreated, 12));
+    // Une fenêtre d'un autre processus n'hérite de rien.
+    x11.properties[(13, '_NET_WM_PID')] = [7];
+    x11.controller.add(const X11Event(X11EventKind.windowCreated, 13));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(x11.properties[(12, 'STEAM_GAME')], [appId]);
+    expect(x11.properties.containsKey((13, 'STEAM_GAME')), isFalse);
+    await sub.cancel();
+  });
+
   test('les événements X11 sont traduits', () async {
     final events = <CompositorWindowEvent>[];
     final sub = compositor.onWindow.listen(events.add);

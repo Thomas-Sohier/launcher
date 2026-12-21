@@ -59,6 +59,12 @@ class GamescopeCompositor implements CompositorPort {
   final Set<int> _announced = {};
   int? _currentAppWindow;
 
+  /// Process and appid of the application presented: a game that replaces
+  /// its window (Wine's splash, then the game window) keeps its appid, else
+  /// gamescope would go on showing the launcher.
+  int? _currentAppPid;
+  int? _currentAppId;
+
   static int _qualify(int session, int xid) => (session << _sessionShift) | xid;
 
   /// Seul décodage d'un identifiant qualifié.
@@ -156,6 +162,12 @@ class GamescopeCompositor implements CompositorPort {
     if (pid == null) return null;
     _knownPids[id] = pid;
     _announced.add(id);
+    final appId = _currentAppId;
+    if (appId != null && pid == _currentAppPid && _appIds[id] == null) {
+      await _write(id, _appIdProperty, [appId]);
+      _appIds[id] = appId;
+      _currentAppWindow = id;
+    }
     return CompositorWindowEvent(
       CompositorWindowChange.opened,
       CompositorWindow(id: id, pid: pid),
@@ -189,6 +201,8 @@ class GamescopeCompositor implements CompositorPort {
       _guard(() async {
         final appId = await _ensureAppId(windowId);
         _currentAppWindow = windowId;
+        _currentAppPid = _knownPids[windowId];
+        _currentAppId = appId;
         await _setBaseLayer(appId);
       });
 

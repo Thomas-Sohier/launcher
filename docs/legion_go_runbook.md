@@ -167,6 +167,14 @@ DISPLAY=:1 xwininfo -root -children
 DISPLAY=:1 xprop -id <fenêtre> _NET_WM_PID STEAM_GAME
 ```
 
+**Piège : jeux Proton (`umu-run`).** pressure-vessel lance `Prey.exe` dans
+sa propre session (`setsid`) : le launcher suit l'arbre de processus depuis
+`umu-run`, pas le groupe. Wine ouvre d'abord une fenêtre de démarrage puis la
+remplace : la nouvelle fenêtre doit recevoir le même `STEAM_GAME`, sinon
+gamescope reste sur le launcher (`GAMESCOPE_FOCUSED_APP` = `2130706432`). Pour
+débloquer à la main :
+`DISPLAY=:0 xprop -id <fenêtre> -f STEAM_GAME 32c -set STEAM_GAME <BASELAYER>`.
+
 Une appli Flatpak annonce le PID vu dans son bac à sable (souvent `2`), pas
 celui de l'hôte : le launcher le retrouve par la ligne `NSpid:` de
 `/proc/<pid>/status` (`ProcessPort.windowPids`). Pour le vérifier :
