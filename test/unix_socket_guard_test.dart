@@ -2,24 +2,41 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/no_unix_sockets.dart';
+
 /// The guard installed by flutter_test_config.dart must stop AF_UNIX sockets
 /// in Dart on Windows: reaching afunix.sys reboots the machine (see
-/// test/support/no_unix_sockets.dart). The address points nowhere, and the
-/// override throws before any native call.
+/// test/support/no_unix_sockets.dart). These tests never call
+/// `Socket.connect` themselves: they check that the guard is the installed
+/// override, then call the override directly, so a missing guard fails the
+/// test instead of crashing the PC.
 void main() {
   final address = InternetAddress(
     '${Directory.systemTemp.path}/no-such-socket',
     type: InternetAddressType.unix,
   );
+  final windowsOnly = Platform.isWindows ? false : 'Windows-only guard';
 
-  test('a Unix socket connect is refused on Windows', () {
-    expect(() => Socket.connect(address, 0), throwsA(isA<UnsupportedError>()));
-  }, skip: Platform.isWindows ? false : 'Windows-only guard');
+  test('the guard is the installed IO override on Windows', () {
+    expect(IOOverrides.current, isA<NoUnixSocketsOverrides>());
+  }, skip: windowsOnly);
 
-  test('a Unix server bind is refused on Windows', () {
+  test('the guard refuses a Unix connect before any native call', () {
+    final guard = NoUnixSocketsOverrides();
     expect(
-      () => ServerSocket.bind(address, 0),
+      () => guard.socketConnect(address, 0),
       throwsA(isA<UnsupportedError>()),
     );
-  }, skip: Platform.isWindows ? false : 'Windows-only guard');
+    expect(
+      () => guard.socketStartConnect(address, 0),
+      throwsA(isA<UnsupportedError>()),
+    );
+  });
+
+  test('the guard refuses a Unix server bind before any native call', () {
+    expect(
+      () => NoUnixSocketsOverrides().serverSocketBind(address, 0),
+      throwsA(isA<UnsupportedError>()),
+    );
+  });
 }
