@@ -128,6 +128,10 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
     // 5. Récupération des conteneurs/jeux orphelins (§6.13)
     await controller.recoverOrphans();
 
+    // 6. Gamescope n'affiche rien tant qu'aucun client ne le demande : le
+    // launcher se présente lui-même dès que sa fenêtre existe.
+    unawaited(controller.presentLauncher());
+
     return CompositorBootSuccess(controller);
   } catch (e, st) {
     developer.log(

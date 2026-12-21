@@ -707,6 +707,17 @@ bindings evdev (`test/value_collections_test.dart`).
 
 ## 🩺 Dépannage (SSH)
 
+**Manette « morte » sous gamescope après l'arrêt du launcher** (Legion Go,
+InputPlumber) : le launcher remet le mode d'interception initial à l'arrêt, y
+compris sur SIGTERM/SIGINT ; seul un `kill -9` ou un plantage le laisse en
+mode 2. Pour rendre la main à Steam :
+
+```bash
+busctl --system set-property org.shadowblip.InputPlumber \
+  /org/shadowblip/InputPlumber/CompositeDevice0 \
+  org.shadowblip.Input.CompositeDevice InterceptMode u 1
+```
+
 La machine est administrée en SSH (aucune interaction physique en régime
 normal). Cibler le socket IPC de la session kiosk :
 

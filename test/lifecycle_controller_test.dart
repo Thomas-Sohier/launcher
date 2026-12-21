@@ -195,8 +195,18 @@ class _FakeCompositor implements CompositorPort {
   Future<void> showApplication(int? windowId) async =>
       commands.add('showApplication $windowId');
 
+  /// Number of [showLauncher] calls that fail as if the launcher window were
+  /// not mapped yet (gamescope at startup).
+  int launcherWindowMissing = 0;
+
   @override
-  Future<void> showLauncher() async => commands.add('showLauncher');
+  Future<void> showLauncher() async {
+    if (launcherWindowMissing > 0) {
+      launcherWindowMissing--;
+      throw const CompositorException('launcher window not found');
+    }
+    commands.add('showLauncher');
+  }
 
   @override
   Future<void> wakeDisplay() async => commands.add('wakeDisplay');
@@ -255,6 +265,45 @@ void main() {
     expect(process.launches, 1);
     expect(controller.state, LifecycleState.running);
     expect(sway.commands, hasLength(1));
+  });
+
+  test('startup presents the launcher once its window exists', () async {
+    final sway = _FakeCompositor()..launcherWindowMissing = 2;
+    final controller = _controller(_FakeProcess(), sway, _FakeStore());
+    addTearDown(controller.dispose);
+
+    await controller.presentLauncher(retryEvery: Duration.zero);
+
+    expect(sway.commands, ['showLauncher']);
+  });
+
+  test('startup gives up and reports when the window never appears', () async {
+    final sway = _FakeCompositor()..launcherWindowMissing = 1 << 30;
+    final controller = _controller(_FakeProcess(), sway, _FakeStore());
+    addTearDown(controller.dispose);
+    final errors = <String>[];
+    controller.onError.listen(errors.add);
+
+    await controller.presentLauncher(
+      timeout: const Duration(milliseconds: 20),
+      retryEvery: const Duration(milliseconds: 5),
+    );
+    await pumpEventQueue();
+
+    expect(sway.commands, isEmpty);
+    expect(errors.single, contains('Could not show the launcher at startup'));
+  });
+
+  test('startup leaves the screen to a running session', () async {
+    final sway = _FakeCompositor();
+    final controller = _controller(_FakeProcess(), sway, _FakeStore());
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+    sway.commands.clear();
+
+    await controller.presentLauncher(retryEvery: Duration.zero);
+
+    expect(sway.commands, isEmpty);
   });
 
   test('close is idempotent and publishes stopped', () async {

@@ -148,6 +148,14 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## À valider sur la cible (*roadmap*)
 
+- [x] **Premier essai sur la Legion Go (21/12/2026)** : build Debian 12
+  (glibc ≤ 2.34) lancé à la main dans la session gamescope. Le runner compile
+  (mode gamescope du Guide sans gtk-layer-shell), GTK part bien en X11 et
+  InputPlumber passe en mode 2. Deux bugs corrigés : le launcher ne se
+  présentait jamais au démarrage (`AppController.presentLauncher`, réessayé
+  jusqu'à ce que sa fenêtre existe) et un `kill` laissait InputPlumber en
+  mode 2, manette capturée (`termination_providers.dart` : arrêt propre sur
+  SIGTERM/SIGINT).
 - [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib (`Pointer.fromFunction`) appelé depuis les deux isolates ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
 - [ ] **Catalogue Steam / Flatpak / .desktop** sur la Legion Go : vrais
   `libraryfolders.vdf` et `appmanifest_*.acf` (jeux sur carte SD, outils

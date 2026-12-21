@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/termination_providers.dart';
 
 /// Timeout de garde maximal pour le démarrage complet de la session kiosk.
 const Duration _kBootstrapTimeout = Duration(seconds: 5);
@@ -61,6 +62,10 @@ Future<void> _bootSequence(Ref ref) async {
   // bootstrap here would unmount the router and reset navigation on each save.
   await ref.read(configProvider.future);
   if (!ref.mounted) return;
+
+  // Arrêt propre sur SIGTERM/SIGINT : rend la manette (InputPlumber) et
+  // referme le Guide même si la session tue le launcher.
+  ref.read(terminationHandlerProvider);
 
   // Étape 2 : Lancement simultané des sous-systèmes indépendants
   // L'Isolate evdev et les sockets Sway IPC s'initialisent en parallèle.

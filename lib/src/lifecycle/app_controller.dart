@@ -776,6 +776,32 @@ class AppController {
     } catch (_) {}
   }
 
+  // --- Startup ---------------------------------------------------------------
+
+  /// Puts the launcher on screen at startup. Under Sway the configuration
+  /// already places it on its workspace; gamescope shows nothing until a
+  /// client asks, so the launcher must present itself. Its window may not be
+  /// mapped yet when the compositor connects: retry until [timeout]. A session
+  /// resumed by [recoverOrphans] keeps the screen.
+  Future<void> presentLauncher({
+    Duration timeout = const Duration(seconds: 15),
+    Duration retryEvery = const Duration(milliseconds: 250),
+  }) async {
+    final elapsed = Stopwatch()..start();
+    while (_active == null) {
+      try {
+        await _returnToLauncher();
+        return;
+      } on CompositorException catch (error) {
+        if (elapsed.elapsed >= timeout) {
+          _errorCtrl.add('Could not show the launcher at startup: $error');
+          return;
+        }
+        await Future<void>.delayed(retryEvery);
+      }
+    }
+  }
+
   // --- Crash recovery (§6.13) ---------------------------------------------
 
   Future<void> recoverOrphans() async {

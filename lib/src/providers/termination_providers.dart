@@ -1,0 +1,48 @@
+// Orderly shutdown on SIGTERM / SIGINT (end of the gamescope session, `kill`,
+// systemd stop).
+//
+// Without it the Dart VM dies with the process and nothing is restored: on the
+// Legion Go, InputPlumber stayed in intercept mode 2 after a `kill`, so the
+// controller kept feeding a launcher that no longer existed. The handler hides
+// the Guide, releases the input isolation through the lifecycle controller,
+// restores the input backend (InputPlumber's initial intercept mode), then
+// exits. Linux only: Windows has no SIGTERM to watch.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+
+/// Watches the termination signals for the lifetime of the app. Read once by
+/// the bootstrap.
+final terminationHandlerProvider = Provider<void>((ref) {
+  if (!Platform.isLinux) return;
+  var stopping = false;
+  Future<void> stop(ProcessSignal signal) async {
+    if (stopping) return;
+    stopping = true;
+    try {
+      final controller = ref.read(compositorBootProvider).value?.controller;
+      await controller?.dispose().timeout(const Duration(seconds: 3));
+    } catch (_) {}
+    try {
+      await ref
+          .read(inputServiceProvider)
+          .dispose()
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {}
+    exit(0);
+  }
+
+  final subscriptions = [
+    ProcessSignal.sigterm.watch().listen(stop),
+    ProcessSignal.sigint.watch().listen(stop),
+  ];
+  ref.onDispose(() {
+    for (final subscription in subscriptions) {
+      unawaited(subscription.cancel());
+    }
+  });
+});
