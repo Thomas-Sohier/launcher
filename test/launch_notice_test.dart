@@ -7,7 +7,7 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/launch_no
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 

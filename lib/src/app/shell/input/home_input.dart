@@ -85,7 +85,7 @@ class HomeInput extends ShellInput {
     if (ctrl == null) {
       sfx(SoundEffect.boundary);
       say(
-        'Cannot launch: Sway IPC unavailable.',
+        'Cannot launch: Compositor unavailable.',
         severity: ToastSeverity.error,
       );
       return;

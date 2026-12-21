@@ -9,9 +9,9 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:toml/toml.dart';
 
 /// Records the persisted snapshots instead of touching config.toml.
@@ -57,7 +57,7 @@ Future<(ProviderContainer, _Config)> _setUp(Settings settings) async {
       launchHistoryStoreProvider.overrideWithValue(MemoryLaunchHistoryStore()),
       inputServiceProvider.overrideWithValue(input),
       appControllerProvider.overrideWithValue(null),
-      swayWarningProvider.overrideWithValue(null),
+      compositorWarningProvider.overrideWithValue(null),
     ],
   );
   addTearDown(() {

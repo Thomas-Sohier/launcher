@@ -33,8 +33,8 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
@@ -126,7 +126,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     );
 
     // Avertissement Sway après initialisation
-    final warning = ref.read(swayWarningProvider);
+    final warning = ref.read(compositorWarningProvider);
     if (warning != null) {
       scheduleMicrotask(() => _feedback.error(warning));
     }

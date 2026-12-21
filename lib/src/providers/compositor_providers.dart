@@ -1,7 +1,7 @@
-// Sway IPC + lifecycle layer, Riverpod-wrapped (§6).
+// Compositor + lifecycle layer, Riverpod-wrapped (§6).
 //
-// Boots the command/event IPC connections and the [AppController] that owns the
-// launch→pause→close FSM. Fails soft: if Sway is unavailable the controller is
+// Selects the [CompositorPort] implementation and boots the [AppController] that owns the
+// launch→pause→close FSM. Fails soft: if no compositor is available the controller is
 // null and a warning is surfaced, so the menu stays navigable (launching is
 // just disabled) — the launcher runs under a supervisor that would otherwise
 // restart-loop on a hard crash.
@@ -16,44 +16,47 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/unsupported_compositor.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/sway/sway_compositor.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
-/// Résultat scellé de la tentative de connexion Sway (Dart 3 Sealed Class).
+/// Résultat scellé de la tentative de connexion au compositeur (Dart 3 Sealed Class).
 @immutable
-sealed class SwayBoot {
-  const SwayBoot();
+sealed class CompositorBoot {
+  const CompositorBoot();
 
   AppController? get controller => switch (this) {
-    SwayBootSuccess(:final controller) => controller,
-    SwayBootFailure() => null,
+    CompositorBootSuccess(:final controller) => controller,
+    CompositorBootFailure() => null,
   };
 
   String? get warning => switch (this) {
-    SwayBootSuccess() => null,
-    SwayBootFailure(:final warning) => warning,
+    CompositorBootSuccess() => null,
+    CompositorBootFailure(:final warning) => warning,
   };
 }
 
-class SwayBootSuccess extends SwayBoot {
-  const SwayBootSuccess(this.controller);
+class CompositorBootSuccess extends CompositorBoot {
+  const CompositorBootSuccess(this.controller);
   @override
   final AppController controller;
 }
 
-class SwayBootFailure extends SwayBoot {
-  const SwayBootFailure(this.warning);
+class CompositorBootFailure extends CompositorBoot {
+  const CompositorBootFailure(this.warning);
   @override
   final String warning;
 }
 
-/// Initialise l'IPC Sway et le contrôleur de cycle de vie.
-final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
+/// Choisit le compositeur (seul endroit qui lit l'environnement) et démarre
+/// le contrôleur de cycle de vie. Fail soft : sans compositeur supporté, le
+/// contrôleur reste null.
+final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
   SwayCommandClient? cmd;
   SwayEventClient? evt;
-  IpcSwayPort? port;
   AppController? controller;
 
   // The provider owns both sockets for the whole attempt, including failures
@@ -74,14 +77,24 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
   ref.read(bootstrapCancellationProvider).register(closeResources);
 
   try {
+    if (resolveSwaySocketPath() == null) {
+      const fallback = UnsupportedCompositor('SWAYSOCK not set');
+      return CompositorBootFailure(
+        'Compositor unavailable: ${fallback.reason}\n'
+        'Launching apps is disabled; the menu is still navigable.',
+      );
+    }
+
     // 1. Établissement des deux canaux de communication Unix Socket
     cmd = await SwayCommandClient.connect();
     evt = await SwayEventClient.subscribe(const ['window']);
 
     // 2. Instanciation du contrôleur de cycle de vie
-    port = IpcSwayPort(commands: cmd, events: evt);
     controller = AppController(
-      sway: port,
+      compositor: SwayCompositor(
+        ipc: IpcSwayPort(commands: cmd, events: evt),
+        layout: () => _swayLayout(ref.read(settingsProvider)),
+      ),
       options: _lifecycleOptions(ref.read(settingsProvider)),
       inputIsolation: ref.read(inputServiceProvider),
       guideWindow: ref.read(guideWindowPortProvider),
@@ -98,11 +111,11 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
     // 5. Récupération des conteneurs/jeux orphelins (§6.13)
     await controller.recoverOrphans();
 
-    return SwayBootSuccess(controller);
+    return CompositorBootSuccess(controller);
   } catch (e, st) {
     developer.log(
-      'Sway IPC connection failed. Operating in degraded fallback mode.',
-      name: 'SwayBoot',
+      'Compositor connection failed. Operating in degraded fallback mode.',
+      name: 'CompositorBoot',
       error: e,
       stackTrace: st,
     );
@@ -116,24 +129,29 @@ final swayBootProvider = FutureProvider<SwayBoot>((ref) async {
       }
     } catch (_) {}
 
-    return SwayBootFailure(
-      'Sway IPC unavailable: $e\n'
+    return CompositorBootFailure(
+      'Compositor unavailable: $e\n'
       'Launching apps is disabled; the menu is still navigable.',
     );
   }
 });
 
-LifecycleOptions _lifecycleOptions(Settings settings) => LifecycleOptions(
+SwayLayout _swayLayout(Settings settings) => SwayLayout(
   launcherWorkspace: settings.launcherWorkspace,
   appWorkspace: settings.appWorkspace,
   launcherAppId: settings.launcherAppId,
+);
+
+LifecycleOptions _lifecycleOptions(Settings settings) => LifecycleOptions(
   launchTimeout: settings.launchTimeout,
   closeTimeout: settings.closeTimeout,
 );
 
-/// Fournit le contrôleur actif (ou null si Sway est absent).
+/// Fournit le contrôleur actif (ou null sans compositeur).
 final appControllerProvider = Provider<AppController?>((ref) {
-  return ref.watch(swayBootProvider.select((async) => async.value?.controller));
+  return ref.watch(
+    compositorBootProvider.select((async) => async.value?.controller),
+  );
 });
 
 /// Snapshot réactif : l'instance mutable reste confinée au contrôleur.
@@ -163,7 +181,9 @@ final retainedSessionProvider = Provider<CatalogApplication?>((ref) {
   return ref.read(appControllerProvider)?.active?.entry;
 });
 
-/// Avertissement unique généré lors d'un échec de connexion à Sway.
-final swayWarningProvider = Provider<String?>((ref) {
-  return ref.watch(swayBootProvider.select((async) => async.value?.warning));
+/// Avertissement unique généré lors d'un échec de connexion au compositeur.
+final compositorWarningProvider = Provider<String?>((ref) {
+  return ref.watch(
+    compositorBootProvider.select((async) => async.value?.warning),
+  );
 });

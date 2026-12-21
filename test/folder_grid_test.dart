@@ -13,8 +13,8 @@ import 'package:switch_launcher/src/features/home/presentation/home_container.da
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 
 const _screen = Size(1920, 1080);

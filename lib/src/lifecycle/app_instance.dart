@@ -16,7 +16,6 @@ class AppInstance {
     required this.process,
     required this.pid,
     required this.pgid,
-    required this.workspace,
     this.startTimeTicks,
     LifecycleState state = LifecycleState.starting,
     DateTime? startedAt,
@@ -40,9 +39,6 @@ class AppInstance {
 
   /// Start time used to reject a stale PID during crash recovery.
   final int? startTimeTicks;
-
-  /// Workspace Sway hébergeant la fenêtre (généralement 2).
-  final int workspace;
 
   /// Horodatage de lancement pour le calcul du temps de jeu.
   final DateTime startedAt;
@@ -99,13 +95,12 @@ class AppInstance {
     'pgid': pgid,
     'pid': pid,
     'con_id': _conId,
-    'workspace': workspace,
     'state': _state.name,
     'started_at': startedAt.toIso8601String(),
   };
 
   @override
   String toString() =>
-      'AppInstance(id:$id pid:$pid pgid:$pgid con:$_conId ws:$workspace '
+      'AppInstance(id:$id pid:$pid pgid:$pgid con:$_conId '
       'state:${_state.name} duration:${sessionDuration.inMinutes}m)';
 }

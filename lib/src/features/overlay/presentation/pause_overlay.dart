@@ -7,7 +7,7 @@ import 'package:switch_launcher/src/features/overlay/application/overlay_provide
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 
 class PauseOverlay extends ConsumerWidget {
   const PauseOverlay({super.key});

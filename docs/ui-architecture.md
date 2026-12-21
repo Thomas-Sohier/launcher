@@ -211,3 +211,10 @@ valeur enregistrée : tant qu'elle est non nulle, `SettingsInput` route ←/→
 notifier sont bloqués. **A** appelle `SettingsActions.saveStepper` (rien
 n'est écrit si la valeur n'a pas changé), **B** abandonne le brouillon. La
 ligne affiche le brouillon entre deux chevrons, éteints aux bornes.
+
+## Compositeur
+
+L'UI ne connaît pas Sway : elle lit `appControllerProvider` et
+`compositorWarningProvider` (`providers/compositor_providers.dart`), qui choisit
+l'implémentation de `CompositorPort` (Sway si une socket IPC est joignable,
+sinon `UnsupportedCompositor`).

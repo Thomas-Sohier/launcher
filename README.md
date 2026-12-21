@@ -186,7 +186,7 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   application tourne à la fois. Quand la session part (reprise, fermeture), le
   curseur reste sur la même tuile.
 - **Cycle de vie robuste** : machine à états, groupes de processus, association
-  fenêtre↔PID via l'IPC Sway, timeouts de lancement/fermeture, récupération
+  fenêtre↔PID via le contrat `CompositorPort` (implémenté par Sway), timeouts de lancement/fermeture, récupération
   après crash du launcher (aucune appli ne reste gelée).
 - **Input evdev indépendant du focus** : le Guide est capté même quand une
   appli plein écran a le focus. L'ouverture du menu attend une isolation
@@ -208,7 +208,7 @@ inférieure. C'est l'ordre dans lequel il a été implémenté.
 flowchart TD
     UI["<b>Couche 5 — UI</b><br/>home_screen · tile_row · tile_grid · dock · status_bar · overlay_menu<br/>theme · layout (responsive) · focus_controller"]
     CTRL["<b>Couche 4 — Cycle de vie</b><br/>AppController (FSM, orchestration)<br/>ProcessLauncher · AppInstance · lifecycle_state"]
-    SWAY["<b>Couche 2 — Sway IPC</b><br/>SwayCommandClient · SwayEventClient · SwayTree"]
+    SWAY["<b>Couche 2 — Compositeur</b><br/>CompositorPort · SwayCompositor · SwayCommandClient · SwayEventClient"]
     CFG["<b>Couche 3 — Config</b><br/>LauncherConfig · Settings · MenuEntry · ConfigLoader (TOML)"]
     INPUT["<b>Couche 1 — Input</b><br/>launcher_input · launcher_input_linux · launcher_input_windows · launcher_linux_ffi"]
     FFI["<b>Couche 0 — POSIX/FFI</b><br/>PosixSignals (kill/killpg de groupe)"]
@@ -236,7 +236,7 @@ flowchart TD
 |---|---|---|
 | **0 — POSIX/FFI** | Signaux de **groupe de processus** (`kill(-pgid, …)`) via `dart:ffi`, indispensables au pause/resume/close. | `packages/launcher_linux_ffi/lib/posix_signals.dart` |
 | **1 — Input** | Linux : lecture `/dev/input/event*` **indépendante du focus** (FFI libc `open/read/poll`) sur une **isolate dédiée**. Windows : backend XInput chargé à la demande. Les deux détectent le binding Guide (bouton/combo/appui long), le mode apprentissage et émettent une navigation normalisée. | `packages/launcher_input/`, `packages/launcher_input_linux/`, `packages/launcher_input_windows/`, `packages/launcher_linux_ffi/` |
-| **2 — Sway IPC** | Client du protocole i3/sway (socket Unix) : `run_command`, `get_tree`, abonnement aux événements `window` ; recherche de la fenêtre par PID. | `lib/src/sway/sway_ipc.dart` |
+| **2 — Compositeur** | Contrat `CompositorPort` (intentions : `findWindow`, `presentApplication`, `showApplication`, `showLauncher`, `wakeDisplay`, événements `onWindow`), implémenté par `SwayCompositor` (client IPC i3/sway, workspaces et syntaxe `[con_id=…]` confinés ici) ; `UnsupportedCompositor` en repli (le lancement échoue avec un message, l'accueil reste navigable). Sélection unique dans `providers/compositor_providers.dart`. | `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/sway/sway_compositor.dart`, `lib/src/sway/sway_ipc.dart`, `lib/src/lifecycle/unsupported_compositor.dart` |
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
 | **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
@@ -713,7 +713,8 @@ switch_launcher/
 ├── lib/
 │   ├── main.dart                 # shell : câblage de toutes les couches
 │   └── src/
-│       ├── sway/sway_ipc.dart          # Couche 2
+│       ├── sway/sway_ipc.dart          # Couche 2 : client IPC Sway
+│       ├── sway/sway_compositor.dart   # Couche 2 : CompositorPort pour Sway
 │       ├── config/                     # Couche 3
 │       ├── lifecycle/                  # Couche 4 (FSM, AppController)
 │       ├── app/                        # routeur, shell (routage des touches par surface)

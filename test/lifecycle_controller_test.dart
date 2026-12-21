@@ -9,9 +9,6 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
 const _options = LifecycleOptions(
-  launcherWorkspace: 1,
-  appWorkspace: 2,
-  launcherAppId: 'fl_launcher',
   launchTimeout: Duration(milliseconds: 100),
   closeTimeout: Duration(milliseconds: 100),
 );
@@ -172,33 +169,37 @@ class _FakeWindow implements GuideWindowPort {
   Future<void> hide() async => events.add('hide');
 }
 
-class _FakeSway implements SwayPort {
-  final _windows = StreamController<SwayWindowEvent>.broadcast();
+class _FakeCompositor implements CompositorPort {
+  final _windows = StreamController<CompositorWindowEvent>.broadcast();
+
+  /// Intentions reçues, une chaîne par appel.
   final commands = <String>[];
   bool closed = false;
 
   @override
-  Stream<SwayWindowEvent> get onWindow => _windows.stream;
+  Stream<CompositorWindowEvent> get onWindow => _windows.stream;
 
   @override
-  Future<Map<String, dynamic>> getTree() async => const {};
+  Future<CompositorWindow?> findWindow(Set<int> pids) async =>
+      pids.contains(101)
+      ? const CompositorWindow(id: 303, pid: 101, appId: 'demo')
+      : null;
 
   @override
-  Map<String, dynamic>? findWindowByPids(
-    Map<String, dynamic> tree,
-    Set<int> pids,
-  ) {
-    if (pids.contains(101)) {
-      return const {'id': 303, 'pid': 101, 'app_id': 'demo'};
-    }
-    return null;
-  }
+  Future<void> presentApplication(
+    int windowId, {
+    required bool fullscreen,
+  }) async => commands.add('present $windowId fullscreen=$fullscreen');
 
   @override
-  Future<bool> runCommand(String command) async {
-    commands.add(command);
-    return true;
-  }
+  Future<void> showApplication(int? windowId) async =>
+      commands.add('showApplication $windowId');
+
+  @override
+  Future<void> showLauncher() async => commands.add('showLauncher');
+
+  @override
+  Future<void> wakeDisplay() async => commands.add('wakeDisplay');
 
   @override
   Future<void> close() async {
@@ -232,10 +233,10 @@ class _FakeStore implements PausedSessionStore {
 
 AppController _controller(
   _FakeProcess process,
-  _FakeSway sway,
+  _FakeCompositor sway,
   _FakeStore store,
 ) => AppController(
-  sway: sway,
+  compositor: sway,
   options: _options,
   process: process,
   pausedStore: store,
@@ -244,7 +245,7 @@ AppController _controller(
 void main() {
   test('reserves the session before awaiting spawn', () async {
     final process = _FakeProcess();
-    final sway = _FakeSway();
+    final sway = _FakeCompositor();
     final store = _FakeStore();
     final controller = _controller(process, sway, store);
     addTearDown(controller.dispose);
@@ -258,7 +259,7 @@ void main() {
 
   test('close is idempotent and publishes stopped', () async {
     final process = _FakeProcess();
-    final sway = _FakeSway();
+    final sway = _FakeCompositor();
     final controller = _controller(process, sway, _FakeStore());
     addTearDown(controller.dispose);
     await controller.launch(_entry);
@@ -272,7 +273,7 @@ void main() {
 
   test('leader exit keeps tracking live descendants', () async {
     final process = _FakeProcess()..descendantChecksBeforeExit = 3;
-    final controller = _controller(process, _FakeSway(), _FakeStore());
+    final controller = _controller(process, _FakeCompositor(), _FakeStore());
     addTearDown(controller.dispose);
     await controller.launch(_entry);
 
@@ -286,7 +287,7 @@ void main() {
 
   test('stale recovery identity never receives SIGCONT', () async {
     final process = _StaleIdentityProcess();
-    final sway = _FakeSway();
+    final sway = _FakeCompositor();
     final store = _FakeStore()
       ..record = const PausedSessionRecord(
         pid: 101,
@@ -304,7 +305,7 @@ void main() {
 
   test('persistence failure prevents SIGSTOP', () async {
     final process = _FakeProcess();
-    final sway = _FakeSway();
+    final sway = _FakeCompositor();
     final store = _FakeStore()..failWrite = true;
     final controller = _controller(process, sway, store);
     addTearDown(controller.dispose);
@@ -321,7 +322,7 @@ void main() {
     final isolation = _FakeIsolation();
     final window = _FakeWindow();
     final controller = AppController(
-      sway: _FakeSway(),
+      compositor: _FakeCompositor(),
       options: _options,
       process: _FakeProcess(),
       pausedStore: _FakeStore(),
@@ -346,7 +347,7 @@ void main() {
       final isolation = _FakeIsolation();
       final window = _FakeWindow();
       final controller = AppController(
-        sway: _FakeSway(),
+        compositor: _FakeCompositor(),
         options: _options,
         process: process,
         pausedStore: _FakeStore(),
@@ -377,7 +378,7 @@ void main() {
     final process = _FakeProcess();
     final isolation = _FakeIsolation();
     final controller = AppController(
-      sway: _FakeSway(),
+      compositor: _FakeCompositor(),
       options: _options,
       process: process,
       pausedStore: _FakeStore(),
@@ -415,9 +416,9 @@ void main() {
       );
       final process = _FakeProcess();
       final isolation = _FakeIsolation();
-      final sway = _FakeSway();
+      final sway = _FakeCompositor();
       final controller = AppController(
-        sway: sway,
+        compositor: sway,
         options: _options,
         process: process,
         pausedStore: _FakeStore(),
@@ -432,9 +433,7 @@ void main() {
         'acquire',
       ], reason: 'Realtime Guide must not pause or reacquire input');
       expect(
-        sway.commands.where(
-          (command) => command.contains('workspace number 1'),
-        ),
+        sway.commands.where((command) => command == 'showLauncher'),
         isEmpty,
       );
       expect(controller.state, LifecycleState.running);
@@ -464,7 +463,7 @@ void main() {
         ..acquireCode = InputIsolationResultCode.unsupported;
       final window = _FakeWindow();
       final controller = AppController(
-        sway: _FakeSway(),
+        compositor: _FakeCompositor(),
         options: _options,
         process: process,
         pausedStore: _FakeStore(),
@@ -481,7 +480,7 @@ void main() {
 
       final secondWindow = _FakeWindow()..failShow = true;
       final secondController = AppController(
-        sway: _FakeSway(),
+        compositor: _FakeCompositor(),
         options: _options,
         process: _FakeProcess(),
         pausedStore: _FakeStore(),

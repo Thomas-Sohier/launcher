@@ -10,10 +10,10 @@ import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -54,7 +54,7 @@ void main() {
           inputServiceProvider.overrideWithValue(input),
           appControllerProvider.overrideWithValue(null),
           lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
-          swayWarningProvider.overrideWithValue(null),
+          compositorWarningProvider.overrideWithValue(null),
           settingsProvider.overrideWithValue(const Settings(showClock: false)),
           assetsRootProvider.overrideWithValue('/unused'),
           sectionsProvider.overrideWithValue(const []),

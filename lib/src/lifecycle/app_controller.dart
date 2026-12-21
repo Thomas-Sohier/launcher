@@ -1,8 +1,8 @@
 // Layer 4 — AppController: the lifecycle source of truth (§6).
 //
 // Orchestrates the whole "launch → correlate window → run → pause/resume →
-// close" flow, driving Sway over IPC and signalling process groups. The UI and
-// the input layer talk only to this controller; they never touch Sway or FFI
+// close" flow, driving the compositor through [CompositorPort] and signalling process groups. The UI and
+// the input layer talk only to this controller; they never touch the compositor or FFI
 // directly. Enforces "one active application at a time" (§6.10).
 
 import 'dart:async';
@@ -18,30 +18,30 @@ enum ControllerSignal { home, guideMenu, pausedOverlay, launching, error }
 
 class AppController {
   AppController({
-    required SwayPort sway,
+    required CompositorPort compositor,
     required LifecycleOptions options,
     ProcessPort? process,
     PausedSessionStore? pausedStore,
     InputIsolationService? inputIsolation,
     GuideWindowPort? guideWindow,
-  }) : _sway = sway,
+  }) : _compositor = compositor,
        _options = options,
        _process = process ?? ProcessLauncher(),
        _pausedStore = pausedStore ?? FilePausedSessionStore(),
        _inputIsolation = inputIsolation,
        _guideWindow = guideWindow {
-    _windowSub = _sway.onWindow.listen(_onWindowEvent);
+    _windowSub = _compositor.onWindow.listen(_onWindowEvent);
   }
 
-  final SwayPort _sway;
+  final CompositorPort _compositor;
   LifecycleOptions _options;
   final ProcessPort _process;
   final PausedSessionStore _pausedStore;
   final InputIsolationService? _inputIsolation;
   final GuideWindowPort? _guideWindow;
 
-  StreamSubscription<SwayWindowEvent>? _windowSub;
-  Completer<Map<String, dynamic>>? _windowCompleter;
+  StreamSubscription<CompositorWindowEvent>? _windowSub;
+  Completer<CompositorWindow>? _windowCompleter;
 
   AppInstance? _active;
   AppInstance? get active => _active;
@@ -119,7 +119,6 @@ class AppController {
         pid: res.pid,
         pgid: res.pgid,
         startTimeTicks: res.startTimeTicks,
-        workspace: _options.appWorkspace,
         state: LifecycleState.starting,
       );
     } catch (e) {
@@ -135,33 +134,23 @@ class AppController {
 
     try {
       final node = await _awaitWindow(inst, _options.launchTimeout);
-      // closeActive() may have completed while Sway was being polled.
+      // closeActive() may have completed while the compositor was being polled.
       if (!identical(_active, inst)) return;
       if (node == null) {
         await _failStartup(inst, 'no window appeared within timeout');
         return;
       }
 
-      final con = node['id'] as int?;
-      if (con == null) {
-        await _failStartup(inst, 'window has no con_id');
-        return;
-      }
-
       inst.attachWindow(
-        conId: con,
-        appId: node['app_id'] as String?,
-        windowClass: _classOf(node),
+        conId: node.id,
+        appId: node.appId,
+        windowClass: node.windowClass,
       );
 
-      // Batch IPC atomique : Déplacement + Plein écran + Workspace + Focus
-      final commands = <String>[
-        '[con_id=$con] move to workspace number ${inst.workspace}',
-        if (entry.launchSpec.fullscreen) '[con_id=$con] fullscreen enable',
-        'workspace number ${inst.workspace}',
-        '[con_id=$con] focus',
-      ];
-      await _requireSwayCommand(commands.join('; '));
+      await _compositor.presentApplication(
+        node.id,
+        fullscreen: entry.launchSpec.fullscreen,
+      );
 
       _emit(inst, LifecycleState.running);
     } catch (e) {
@@ -174,17 +163,16 @@ class AppController {
   }
 
   /// Détecte l'apparition de la fenêtre de façon événementielle avec repli sur polling.
-  Future<Map<String, dynamic>?> _awaitWindow(
+  Future<CompositorWindow?> _awaitWindow(
     AppInstance inst,
     Duration timeout,
   ) async {
-    _windowCompleter = Completer<Map<String, dynamic>>();
+    _windowCompleter = Completer<CompositorWindow>();
     final deadline = DateTime.now().add(timeout);
 
-    // Vérification initiale immédiate dans l'arbre Sway
+    // Vérification initiale immédiate dans le compositeur
     try {
-      final tree = await _sway.getTree();
-      final node = _sway.findWindowByPids(tree, {inst.pid});
+      final node = await _compositor.findWindow({inst.pid});
       if (node != null) {
         _windowCompleter = null;
         return node;
@@ -201,7 +189,7 @@ class AppController {
         break;
       }
 
-      // Résolu immédiatement dès l'émission de l'événement Sway
+      // Résolu immédiatement dès l'émission de l'événement du compositeur
       if (_windowCompleter != null && _windowCompleter!.isCompleted) {
         final node = await _windowCompleter!.future;
         _windowCompleter = null;
@@ -212,14 +200,13 @@ class AppController {
 
       final pids = _process.groupPids(inst.pgid)..add(inst.pid);
       try {
-        final tree = await _sway.getTree();
-        final node = _sway.findWindowByPids(tree, pids);
+        final node = await _compositor.findWindow(pids);
         if (node != null) {
           _windowCompleter = null;
           return node;
         }
       } catch (e) {
-        _errorCtrl.add('get_tree check failed during startup: $e');
+        _errorCtrl.add('window lookup failed during startup: $e');
       }
     }
 
@@ -501,13 +488,7 @@ class AppController {
         await _releaseInputIsolation();
         return;
       }
-      final con = inst.conId;
-      await _requireSwayCommand(
-        [
-          'workspace number ${inst.workspace}',
-          if (con != null) '[con_id=$con] focus',
-        ].join('; '),
-      );
+      await _compositor.showApplication(inst.conId);
       if (!_process.groupAlive(inst.pgid)) {
         throw StateError('application exited while returning to session');
       }
@@ -700,24 +681,26 @@ class AppController {
     }
   }
 
-  void _onWindowEvent(SwayWindowEvent e) {
+  void _onWindowEvent(CompositorWindowEvent e) {
     final inst = _active;
 
     // Détection événementielle de la nouvelle fenêtre pendant le démarrage
     if (_windowCompleter != null &&
         !_windowCompleter!.isCompleted &&
         inst != null &&
-        (e.change == 'new' || e.change == 'focus')) {
-      final container = e.container;
-      final winPid = container['pid'] as int?;
+        (e.change == CompositorWindowChange.opened ||
+            e.change == CompositorWindowChange.focused)) {
+      final window = e.window;
+      final winPid = window.pid;
       if (winPid != null &&
           (winPid == inst.pid || _process.pidInGroup(winPid, inst.pgid))) {
-        _windowCompleter!.complete(container);
+        _windowCompleter!.complete(window);
       }
     }
 
     if (inst == null || inst.conId == null) return;
-    if (e.change == 'close' && e.conId == inst.conId) {
+    if (e.change == CompositorWindowChange.closed &&
+        e.window.id == inst.conId) {
       inst.detachWindow();
     }
   }
@@ -731,8 +714,7 @@ class AppController {
     if (now.difference(_lastWake) < const Duration(seconds: 5)) return;
     _lastWake = now;
     try {
-      final ok = await _sway.runCommand('output * dpms on');
-      if (!ok) await _sway.runCommand('output * power on');
+      await _compositor.wakeDisplay();
     } catch (_) {}
   }
 
@@ -900,12 +882,7 @@ class AppController {
             !_process.groupAlive(inst.pgid)) {
           throw StateError('could not resume application after Guide error');
         }
-        await _requireSwayCommand(
-          [
-            'workspace number ${inst.workspace}',
-            if (inst.conId != null) '[con_id=${inst.conId}] focus',
-          ].join('; '),
-        );
+        await _compositor.showApplication(inst.conId);
         await _clearPersisted();
         _emit(inst, LifecycleState.running);
       } catch (error) {
@@ -931,16 +908,7 @@ class AppController {
 
   // --- Helpers -------------------------------------------------------------
 
-  Future<void> _requireSwayCommand(String command) async {
-    if (!await _sway.runCommand(command)) {
-      throw StateError('Sway command failed: $command');
-    }
-  }
-
-  Future<void> _returnToLauncher() => _requireSwayCommand(
-    'workspace number ${_options.launcherWorkspace}; '
-    '[app_id=${_options.launcherAppId}] focus',
-  );
+  Future<void> _returnToLauncher() => _compositor.showLauncher();
 
   Future<void> _failActive(AppInstance inst, String reason) async {
     _errorCtrl.add(reason);
@@ -996,11 +964,6 @@ class AppController {
     }
   }
 
-  static String? _classOf(Map<String, dynamic> node) {
-    final wp = node['window_properties'];
-    return wp is Map ? wp['class'] as String? : null;
-  }
-
   Future<bool> _persistPaused(AppInstance inst) async {
     try {
       await _pausedStore.write(
@@ -1042,7 +1005,7 @@ class AppController {
         _errorCtrl.add('Could not release input while disposing: $error');
       }
     }
-    await _sway.close();
+    await _compositor.close();
     await _stateCtrl.close();
     await _signalCtrl.close();
     await _errorCtrl.close();

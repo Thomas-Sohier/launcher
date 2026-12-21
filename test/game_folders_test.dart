@@ -16,10 +16,10 @@ import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 /// In-memory file system: each folder maps to its subfolders.
 class _FakeLibrary implements GameLibraryPort {
@@ -406,7 +406,7 @@ void main() {
       overrides: [
         inputServiceProvider.overrideWithValue(input),
         appControllerProvider.overrideWithValue(null),
-        swayWarningProvider.overrideWithValue(null),
+        compositorWarningProvider.overrideWithValue(null),
       ],
     );
     final shell = container.read(shellControllerProvider.notifier);

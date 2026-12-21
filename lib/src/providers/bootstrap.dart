@@ -6,12 +6,12 @@
 // is ready, input and Sway initialize concurrently to minimize boot time.
 
 import 'dart:async';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 /// Timeout de garde maximal pour le démarrage complet de la session kiosk.
 const Duration _kBootstrapTimeout = Duration(seconds: 5);
@@ -66,6 +66,6 @@ Future<void> _bootSequence(Ref ref) async {
   // L'Isolate evdev et les sockets Sway IPC s'initialisent en parallèle.
   await Future.wait([
     ref.watch(inputReadyProvider.future),
-    ref.watch(swayBootProvider.future),
+    ref.watch(compositorBootProvider.future),
   ]);
 }

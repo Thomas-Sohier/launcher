@@ -14,8 +14,8 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 // Keep the view service API available to existing consumers of this file.

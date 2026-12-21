@@ -12,9 +12,9 @@ import 'package:switch_launcher/src/features/home/application/focus_provider.dar
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
@@ -190,7 +190,7 @@ favorite_entries = ["local:two", "other:host:3"]
           configProvider.overrideWith(() => config),
           inputServiceProvider.overrideWithValue(input),
           appControllerProvider.overrideWithValue(null),
-          swayWarningProvider.overrideWithValue(null),
+          compositorWarningProvider.overrideWithValue(null),
         ],
       );
       addTearDown(() {

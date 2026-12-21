@@ -13,9 +13,9 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 void main() {
   testWidgets('keyboard navigates home, settings, learning and overlay', (
@@ -43,7 +43,7 @@ void main() {
         bootstrapProvider.overrideWith((ref) async {}),
         inputServiceProvider.overrideWithValue(input),
         appControllerProvider.overrideWithValue(null),
-        swayWarningProvider.overrideWithValue(null),
+        compositorWarningProvider.overrideWithValue(null),
         settingsProvider.overrideWithValue(const Settings(showClock: false)),
         assetsRootProvider.overrideWithValue('/unused'),
         sectionsProvider.overrideWithValue(const [

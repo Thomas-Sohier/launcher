@@ -8,8 +8,8 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/status_ba
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 void main() {
   testWidgets('navigation preserves unrelated home subtrees', (tester) async {

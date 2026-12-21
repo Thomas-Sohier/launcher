@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 class _MemoryConfig extends ConfigNotifier {
   @override
@@ -22,7 +22,7 @@ void main() {
     'bootstrap timeout aborts the gate instead of leaving it pending',
     () async {
       final input = Completer<void>();
-      final sway = Completer<SwayBoot>();
+      final sway = Completer<CompositorBoot>();
       final container = ProviderContainer(
         retry: (_, __) => null,
         overrides: [
@@ -31,7 +31,7 @@ void main() {
           ),
           configProvider.overrideWith(_MemoryConfig.new),
           inputReadyProvider.overrideWith((ref) => input.future),
-          swayBootProvider.overrideWith((ref) => sway.future),
+          compositorBootProvider.overrideWith((ref) => sway.future),
         ],
       );
       addTearDown(container.dispose);
@@ -49,8 +49,8 @@ void main() {
       overrides: [
         configProvider.overrideWith(_MemoryConfig.new),
         inputReadyProvider.overrideWith((ref) async {}),
-        swayBootProvider.overrideWith(
-          (ref) async => const SwayBootFailure('test'),
+        compositorBootProvider.overrideWith(
+          (ref) async => const CompositorBootFailure('test'),
         ),
       ],
     );

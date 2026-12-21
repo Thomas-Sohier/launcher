@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 
 // --- Home-grid focus --------------------------------------------------------
 

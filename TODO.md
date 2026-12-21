@@ -259,13 +259,15 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   d'`origin/main`, qui n'avait pas encore la garde. D'où les garde-fous
   (override `IOOverrides` dans `flutter_test_config.dart` + scan statique
   dans `tool/check.dart`, voir README §Tests).
-- [ ] **13 tests rouges sous Windows** (`retained_session_navigation_test`,
-  `retained_session_tile_test`, `options_navigation_test` › *X follows the
-  cursor while a session is retained*) : `AppController` construit un
-  `ProcessLauncher` qui appelle `PosixSignals.instance`
-  (`lib/src/lifecycle/process_launcher.dart:34`), Linux uniquement. Les
-  signaux doivent être injectés (règle « effets de bord injectés »
-  d'`AGENTS.md`) pour que ces tests passent sur toute machine.
+- [x] **Tests rouges sous Windows (`PosixSignals`)** : `ProcessLauncher` ne
+  résout plus `PosixSignals.instance` à la construction mais à l'usage ;
+  `retained_session_*`, `options_navigation` et `launch_history` passent sur
+  toute machine.
+- [x] **`CompositorPort`** : `AppController` ne construit plus de commande
+  Sway ; `SwayCompositor` (`lib/src/sway/sway_compositor.dart`) et
+  `UnsupportedCompositor` implémentent le contrat, sélection unique dans
+  `lib/src/providers/compositor_providers.dart`. Comportement Sway inchangé,
+  à revérifier sur la cible au prochain déploiement.
 
 ## Documentation périmée
 

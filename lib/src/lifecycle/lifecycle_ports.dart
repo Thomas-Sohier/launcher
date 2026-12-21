@@ -3,23 +3,41 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
-/// Événement de fenêtre transmis par un adaptateur de compositeur.
+/// Fenêtre d'application vue par le compositeur, sans type propre à un
+/// compositeur : [id] est opaque pour l'orchestrateur.
 @immutable
-class SwayWindowEvent {
-  const SwayWindowEvent(this.change, Map<String, dynamic> container)
-    : _container = container;
+class CompositorWindow {
+  const CompositorWindow({
+    required this.id,
+    this.pid,
+    this.appId,
+    this.windowClass,
+  });
 
-  final String change;
-  final Map<String, dynamic> _container;
-  Map<String, dynamic> get container => Map.unmodifiable(_container);
+  final int id;
+  final int? pid;
+  final String? appId;
+  final String? windowClass;
+}
 
-  int? get conId => container['id'] as int?;
-  int? get pid => container['pid'] as int?;
-  String? get appId => container['app_id'] as String?;
-  String? get windowClass {
-    final wp = container['window_properties'];
-    return wp is Map ? wp['class'] as String? : null;
-  }
+enum CompositorWindowChange { opened, focused, closed }
+
+@immutable
+class CompositorWindowEvent {
+  const CompositorWindowEvent(this.change, this.window);
+
+  final CompositorWindowChange change;
+  final CompositorWindow window;
+}
+
+/// Échec d'une intention de compositeur (traduit par l'implémentation).
+class CompositorException implements Exception {
+  const CompositorException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'CompositorException: $message';
 }
 
 /// Paramètres strictement nécessaires à l'orchestrateur de cycle de vie.
@@ -87,17 +105,11 @@ class LifecycleSnapshot {
 
 class LifecycleOptions {
   const LifecycleOptions({
-    required this.launcherWorkspace,
-    required this.appWorkspace,
-    required this.launcherAppId,
     required this.launchTimeout,
     required this.closeTimeout,
     this.isolationTimeout = const Duration(seconds: 2),
   });
 
-  final int launcherWorkspace;
-  final int appWorkspace;
-  final String launcherAppId;
   final Duration launchTimeout;
   final Duration closeTimeout;
   final Duration isolationTimeout;
@@ -142,15 +154,28 @@ abstract interface class ProcessIdentityPort {
   bool identityMatches(PausedSessionRecord record);
 }
 
-/// Port de pilotage et d'observation de Sway.
-abstract interface class SwayPort {
-  Stream<SwayWindowEvent> get onWindow;
-  Future<Map<String, dynamic>> getTree();
-  Map<String, dynamic>? findWindowByPids(
-    Map<String, dynamic> tree,
-    Set<int> pids,
-  );
-  Future<bool> runCommand(String command);
+/// Contrat du compositeur : l'orchestrateur exprime des intentions, chaque
+/// implémentation (Sway, gamescope…) les traduit. Les échecs lèvent
+/// [CompositorException].
+abstract interface class CompositorPort {
+  /// Fenêtres apparues, focalisées ou fermées.
+  Stream<CompositorWindowEvent> get onWindow;
+
+  /// Première fenêtre appartenant à l'un des [pids], ou null.
+  Future<CompositorWindow?> findWindow(Set<int> pids);
+
+  /// Place une fenêtre d'application nouvellement apparue et l'affiche.
+  Future<void> presentApplication(int windowId, {required bool fullscreen});
+
+  /// Réaffiche l'application ([windowId] null si sa fenêtre est inconnue).
+  Future<void> showApplication(int? windowId);
+
+  /// Ramène le launcher au premier plan.
+  Future<void> showLauncher();
+
+  /// Rallume l'écran. Silencieux en cas d'échec.
+  Future<void> wakeDisplay();
+
   Future<void> close();
 }
 

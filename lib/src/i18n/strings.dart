@@ -298,8 +298,8 @@ const _fr = <String, String>{
   // Toasts.
   'Input error': 'Erreur d’entrée',
   'No controllers detected.': 'Aucune manette détectée.',
-  'Cannot launch: Sway IPC unavailable.':
-      'Lancement impossible : IPC Sway indisponible.',
+  'Cannot launch: Compositor unavailable.':
+      'Lancement impossible : compositeur indisponible.',
   'Could not run the power action':
       'Impossible d’exécuter l’action d’alimentation',
   'Guide button reassigned.': 'Bouton Guide réassigné.',

@@ -15,9 +15,9 @@ import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 /// Records the persisted snapshots instead of touching config.toml.
 class _Config extends ConfigNotifier {
@@ -63,7 +63,7 @@ void main() {
         lifecycleSnapshotProvider.overrideWithValue(
           AsyncData(controller?.snapshot),
         ),
-        swayWarningProvider.overrideWithValue(null),
+        compositorWarningProvider.overrideWithValue(null),
       ],
     );
     addTearDown(() {
@@ -200,11 +200,8 @@ void main() {
 class _RetainedController extends AppController {
   _RetainedController({this.session})
     : super(
-        sway: _NoopSway(),
+        compositor: _NoopSway(),
         options: const LifecycleOptions(
-          launcherWorkspace: 1,
-          appWorkspace: 2,
-          launcherAppId: 'fl_launcher',
           launchTimeout: Duration(milliseconds: 10),
           closeTimeout: Duration(milliseconds: 10),
         ),
@@ -226,7 +223,6 @@ class _RetainedController extends AppController {
       process: _NoProcess(),
       pid: 4242,
       pgid: 4242,
-      workspace: 2,
       state: LifecycleState.paused,
     );
   }
@@ -263,21 +259,27 @@ class _NoProcess implements ProcessHandle {
   Future<int> get exitCode => Completer<int>().future;
 }
 
-class _NoopSway implements SwayPort {
+class _NoopSway implements CompositorPort {
   @override
-  Stream<SwayWindowEvent> get onWindow => const Stream.empty();
+  Stream<CompositorWindowEvent> get onWindow => const Stream.empty();
 
   @override
-  Future<Map<String, dynamic>> getTree() async => const {};
+  Future<CompositorWindow?> findWindow(Set<int> pids) async => null;
 
   @override
-  Map<String, dynamic>? findWindowByPids(
-    Map<String, dynamic> tree,
-    Set<int> pids,
-  ) => null;
+  Future<void> presentApplication(
+    int windowId, {
+    required bool fullscreen,
+  }) async {}
 
   @override
-  Future<bool> runCommand(String command) async => true;
+  Future<void> showApplication(int? windowId) async {}
+
+  @override
+  Future<void> showLauncher() async {}
+
+  @override
+  Future<void> wakeDisplay() async {}
 
   @override
   Future<void> close() async {}

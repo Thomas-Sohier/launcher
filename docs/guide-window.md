@@ -57,7 +57,7 @@ peuvent pas valider le forwarding réseau ni le focus d’un compositeur.
   expose le numéro de génération pour ignorer les réponses tardives.
 - La fenêtre native reste un port de présentation : elle ne pilote ni le
   cycle de vie ni la pause métier. `AppController` orchestre l'ordre
-  isolation → pause éventuelle → retour Sway → affichage, puis masque la
+  isolation → pause éventuelle → retour au launcher (`CompositorPort.showLauncher`) → affichage, puis masque la
   fenêtre avant le focus/reprise et la libération.
 - La capacité est explicitement limitée aux `/dev/input/event*` découverts.
   Elle ne bloque pas SDL, hidraw ou d'autres voies non

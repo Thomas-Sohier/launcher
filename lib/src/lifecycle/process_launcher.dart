@@ -30,10 +30,13 @@ class _DartProcessHandle implements ProcessHandle {
 typedef LaunchResult = ProcessLaunch;
 
 class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
-  ProcessLauncher({PosixSignals? signals})
-    : _signals = signals ?? PosixSignals.instance;
+  ProcessLauncher({PosixSignals? signals}) : _injectedSignals = signals;
 
-  final PosixSignals _signals;
+  final PosixSignals? _injectedSignals;
+
+  /// Résolu à l'usage : construire un lanceur ne touche pas à la FFI POSIX,
+  /// donc reste possible hors Linux (tests, repli).
+  PosixSignals get _signals => _injectedSignals ?? PosixSignals.instance;
 
   /// Lance [entry] dans sa propre session et son propre groupe de processus via `setsid`.
   @override

@@ -16,10 +16,26 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:flutter/foundation.dart';
 
-export 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart'
-    show SwayWindowEvent;
+/// Événement de fenêtre brut de Sway (change + conteneur JSON).
+@immutable
+class SwayWindowEvent {
+  const SwayWindowEvent(this.change, Map<String, dynamic> container)
+    : _container = container;
+
+  final String change;
+  final Map<String, dynamic> _container;
+  Map<String, dynamic> get container => Map.unmodifiable(_container);
+
+  int? get conId => container['id'] as int?;
+  int? get pid => container['pid'] as int?;
+  String? get appId => container['app_id'] as String?;
+  String? get windowClass {
+    final wp = container['window_properties'];
+    return wp is Map ? wp['class'] as String? : null;
+  }
+}
 
 /// Types de messages et requêtes IPC Sway/i3.
 class SwayMsgType {
@@ -293,8 +309,15 @@ class SwayCommandClient {
 }
 
 /// Façade possédant les deux sockets nécessaires à une session Sway.
-/// L'orchestrateur ne dépend que de ce contrat, pas du protocole IPC.
-class IpcSwayPort implements SwayPort {
+/// Consommée uniquement par `SwayCompositor`.
+abstract interface class SwayIpc {
+  Stream<SwayWindowEvent> get onWindow;
+  Future<Map<String, dynamic>> getTree();
+  Future<bool> runCommand(String command);
+  Future<void> close();
+}
+
+class IpcSwayPort implements SwayIpc {
   IpcSwayPort({
     required SwayCommandClient commands,
     required SwayEventClient events,
@@ -309,12 +332,6 @@ class IpcSwayPort implements SwayPort {
 
   @override
   Future<Map<String, dynamic>> getTree() => _commands.getTree();
-
-  @override
-  Map<String, dynamic>? findWindowByPids(
-    Map<String, dynamic> tree,
-    Set<int> pids,
-  ) => SwayTree.findByPids(tree, pids);
 
   @override
   Future<bool> runCommand(String command) => _commands.runCommand(command);

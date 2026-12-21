@@ -12,10 +12,10 @@ import 'package:switch_launcher/src/features/power/application/power_port.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 
 class _RecordingPower implements PowerPort {
   final List<PowerAction> executed = [];
@@ -44,7 +44,7 @@ void main() {
         bootstrapProvider.overrideWith((ref) async {}),
         inputServiceProvider.overrideWithValue(input),
         appControllerProvider.overrideWithValue(null),
-        swayWarningProvider.overrideWithValue(null),
+        compositorWarningProvider.overrideWithValue(null),
         settingsProvider.overrideWithValue(const Settings(showClock: false)),
         assetsRootProvider.overrideWithValue('/unused'),
         sectionsProvider.overrideWithValue(const [

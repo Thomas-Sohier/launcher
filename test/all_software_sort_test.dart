@@ -10,9 +10,9 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_order.d
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/providers/sway_providers.dart';
 import 'package:toml/toml.dart';
 
 CatalogApplication _app(
@@ -176,7 +176,7 @@ void main() {
           ),
           inputServiceProvider.overrideWithValue(input),
           appControllerProvider.overrideWithValue(null),
-          swayWarningProvider.overrideWithValue(null),
+          compositorWarningProvider.overrideWithValue(null),
         ],
       );
       addTearDown(() {
