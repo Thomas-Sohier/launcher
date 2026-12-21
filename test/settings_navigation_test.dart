@@ -44,7 +44,7 @@ void main() {
     expect(nextVolumeChoice(1), .2);
   });
 
-  test('about is informational and cannot receive content focus', () {
+  test('about rows take the focus so the page can be scrolled', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
@@ -52,8 +52,14 @@ void main() {
     for (var i = 0; i < kSettingsSchema.length - 1; i++) {
       navigation.down();
     }
-    expect(container.read(settingsNavProvider).category.title, 'About');
-    expect(navigation.intoContent(), isFalse);
+    final about = container.read(settingsNavProvider).category;
+    expect(about.title, 'About');
+    expect(navigation.intoContent(), isTrue);
+    for (var i = 1; i < about.rows.length; i++) {
+      expect(navigation.down(), isTrue);
+    }
+    expect(navigation.down(), isFalse);
+    expect(container.read(settingsNavProvider).rowIndex, about.rows.length - 1);
   });
 
   test(

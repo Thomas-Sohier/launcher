@@ -88,14 +88,19 @@ class RowStepper {
 String uiScaleLabel(int percent) => '$percent %';
 
 class CatDef {
-  const CatDef(this.title, this.icon, this.rows);
+  const CatDef(this.title, this.icon, this.rows, {this.browsable = false});
   final String title;
   final IconData icon;
   final List<RowDef> rows;
 
+  /// Read-only category: every row (but headings) takes the focus even
+  /// without an action, so the controller can scroll a page longer than the
+  /// screen. A on such a row only plays the boundary sound.
+  final bool browsable;
+
   List<int> get selectableRowIndexes => [
     for (var i = 0; i < rows.length; i++)
-      if (rows[i].isSelectable) i,
+      if (rows[i].isSelectable || (browsable && !rows[i].isSectionHeading)) i,
   ];
 }
 
@@ -359,7 +364,7 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.refreshAppSources,
     ),
   ]),
-  CatDef('About', Icons.info_outline, [
+  CatDef('About', Icons.info_outline, browsable: true, [
     RowDef('Version', value: (v, s, strings) => kAppVersion),
     RowDef(
       'Machine',

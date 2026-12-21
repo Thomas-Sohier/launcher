@@ -499,7 +499,7 @@ image — les images du dossier d'abord, puis ses sous-dossiers, sans ligne
 *Utiliser ce dossier* : **A** sur une image l'enregistre et referme le panneau,
 **B** remonte puis referme.
 
-*Paramètres › À propos* (lecture seule, le curseur reste sur la catégorie) :
+*Paramètres › À propos* (lecture seule ; chaque ligne prend le focus pour faire défiler la page) :
 version, nom de la machine, système (`PRETTY_NAME` de `/etc/os-release`),
 noyau, « démarré depuis » (uptime), espace disque libre et total (en Go, via
 `df -P -k /`), taille de l'écran en pixels et adresse IP locale. Tout vient du

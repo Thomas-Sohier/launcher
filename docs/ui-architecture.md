@@ -109,8 +109,9 @@ selon la plateforme) et savoir comment le lancer reste derrière
 `GameLibraryPort`, sélectionné par `gameLibraryPortProvider`.
 
 La catégorie *À propos* est en lecture seule : ses lignes n'ont ni action ni
-pas-à-pas, donc `SettingsNavNotifier` n'y entre jamais (le curseur reste sur la
-catégorie) et elles ne sont pas « selectable » dans le schéma. Ce qu'elle
+pas-à-pas, mais elle est `browsable` dans le schéma (`CatDef.browsable`) :
+chaque ligne prend quand même le focus, pour que la manette fasse défiler une
+page plus haute que l'écran ; **A** n'y joue que le son de butée. Ce qu'elle
 affiche vient de `SystemInfoPort` (sélection dans `system_providers.dart`,
 `systemInfoProvider` : une lecture par session) sauf la taille de l'écran, que
 `SettingsContainer` passe au `SettingsView` (`withScreenSize`, pixels physiques
