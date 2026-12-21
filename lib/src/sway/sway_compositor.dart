@@ -3,9 +3,10 @@
 // syntaxe `[con_id=…]`.
 
 import 'package:logging/logging.dart' show Level;
-import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/ports/compositor_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
+import 'package:switch_launcher/src/sway/sway_tree.dart';
 
 /// Placement des fenêtres sous Sway (relu à chaque commande : réglages vivants).
 class SwayLayout {
@@ -43,27 +44,18 @@ class SwayCompositor implements CompositorPort {
           change == CompositorWindowChange.focused ? Level.FINE : Level.INFO,
           'window ${e.change}: con_id=$id pid=${e.pid} app_id=${e.appId}',
         );
-        return CompositorWindowEvent(
-          change,
-          _window(id, e.pid, e.appId, e.windowClass),
-        );
+        return CompositorWindowEvent(change, _translate(id, e));
       })
       .where((e) => e != null)
       .cast<CompositorWindowEvent>();
 
   @override
-  Future<CompositorWindow?> findWindow(Set<int> pids) async {
-    final node = SwayTree.findByPids(await _ipc.getTree(), pids);
-    final id = node?['id'];
-    if (node == null || id is! int) return null;
-    final wp = node['window_properties'];
-    return _window(
-      id,
-      node['pid'] as int?,
-      node['app_id'] as String?,
-      wp is Map ? wp['class'] as String? : null,
-    );
-  }
+  Future<CompositorWindow?> findWindow(Set<int> pids) => _guard(() async {
+    final node = findSwayWindow(await _ipc.getTree(), pids);
+    final window = node == null ? null : SwayWindowEvent('', node);
+    final id = window?.conId;
+    return window == null || id == null ? null : _translate(id, window);
+  });
 
   @override
   Future<void> presentApplication(int windowId, {required bool fullscreen}) {
@@ -103,32 +95,39 @@ class SwayCompositor implements CompositorPort {
   }
 
   @override
-  Future<void> wakeDisplay() async {
+  Future<void> wakeDisplay() => _guard(() async {
     if (!await _ipc.runCommand('output * dpms on')) {
       await _ipc.runCommand('output * power on');
     }
-  }
+  });
 
   @override
   Future<void> close() => _ipc.close();
 
-  Future<void> _run(List<String> commands) async {
+  Future<void> _run(List<String> commands) => _guard(() async {
     final command = commands.join('; ');
     if (!await _ipc.runCommand(command)) {
-      Log.sway.warning('Sway command rejected: $command');
       throw CompositorException('Sway command failed: $command');
+    }
+  });
+
+  /// Une panne de l'IPC (socket fermée, délai, réponse illisible) ne sort
+  /// d'ici qu'en [CompositorException].
+  Future<T> _guard<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on CompositorException {
+      rethrow;
+    } on Exception catch (e) {
+      throw CompositorException('Sway: $e');
     }
   }
 
-  static CompositorWindow _window(
-    int id,
-    int? pid,
-    String? appId,
-    String? windowClass,
-  ) => CompositorWindow(
-    id: id,
-    pid: pid,
-    appId: appId,
-    windowClass: windowClass,
-  );
+  static CompositorWindow _translate(int id, SwayWindowEvent source) =>
+      CompositorWindow(
+        id: id,
+        pid: source.pid,
+        appId: source.appId,
+        windowClass: source.windowClass,
+      );
 }

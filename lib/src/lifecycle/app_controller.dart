@@ -1,19 +1,19 @@
 // Layer 4 — AppController: the lifecycle source of truth (§6).
 //
 // Orchestrates the whole "launch → correlate window → run → pause/resume →
-// close" flow, driving the compositor through [CompositorPort] and signalling process groups. The UI and
-// the input layer talk only to this controller; they never touch the compositor or FFI
-// directly. Enforces "one active application at a time" (§6.10).
+// close" flow through the lifecycle ports: it knows no compositor, signal or
+// file. The UI and the input layer talk only to this controller. Enforces "one
+// active application at a time" (§6.10).
 
 import 'dart:async';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
-import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
 import 'package:switch_launcher/src/lifecycle/guide_input_coordinator.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
-import 'package:switch_launcher/src/lifecycle/process_launcher.dart';
+import 'package:switch_launcher/src/lifecycle/paused_session_recovery.dart';
+import 'package:switch_launcher/src/lifecycle/window_tracker.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 enum ControllerSignal { home, guideMenu, pausedOverlay, launching, error }
@@ -22,18 +22,23 @@ class AppController {
   AppController({
     required CompositorPort compositor,
     required LifecycleOptions options,
-    ProcessPort? process,
-    PausedSessionStore? pausedStore,
+    required ProcessPort process,
+    required PausedSessionStore pausedStore,
     InputIsolationService? inputIsolation,
     GuideWindowPort? guideWindow,
   }) : _compositor = compositor,
        _options = options,
-       _process = process ?? ProcessLauncher(),
-       _pausedStore = pausedStore ?? FilePausedSessionStore(),
+       _process = process,
+       _pausedStore = pausedStore,
        _guideWindow = guideWindow {
     _guide = GuideInputCoordinator(
       service: inputIsolation,
       timeout: () => _options.isolationTimeout,
+      onError: _reportError,
+    );
+    _windows = WindowTracker(
+      compositor: compositor,
+      process: process,
       onError: _reportError,
     );
     _windowSub = _compositor.onWindow.listen(_onWindowEvent);
@@ -44,11 +49,10 @@ class AppController {
   final ProcessPort _process;
   final PausedSessionStore _pausedStore;
   late final GuideInputCoordinator _guide;
+  late final WindowTracker _windows;
   final GuideWindowPort? _guideWindow;
 
   StreamSubscription<CompositorWindowEvent>? _windowSub;
-  Completer<CompositorWindow>? _windowCompleter;
-  AppInstance? _windowCompleterOwner;
 
   AppInstance? _active;
   AppInstance? get active => _active;
@@ -117,9 +121,6 @@ class AppController {
             state: instance.state,
             applicationId: instance.id,
             title: instance.entry.title,
-            pid: instance.pid,
-            pgid: instance.pgid,
-            conId: instance.conId,
             guideState: _guideState,
             inputIsolationState:
                 _guide.service?.isolationState ?? InputIsolationState.released,
@@ -176,18 +177,12 @@ class AppController {
 
     late AppInstance inst;
     try {
-      final res = await _process.launch(
-        entry,
-        isCancelled: () => _disposed || _launchCancelled,
-      );
       inst = AppInstance(
         entry: entry,
-        process: res.process,
-        pid: res.pid,
-        pgid: res.pgid,
-        startTimeTicks: res.startTimeTicks,
-        tree: res.tree,
-        state: LifecycleState.starting,
+        launch: await _process.launch(
+          entry,
+          isCancelled: () => _disposed || _launchCancelled,
+        ),
       );
     } on ProcessLaunchCancelledException {
       Log.lifecycle.info(
@@ -216,41 +211,40 @@ class AppController {
     _active = inst;
     _pending = null;
     Log.lifecycle.info(
-      'process followed: pid=${inst.pid} pgid=${inst.pgid} tree=${inst.tree} '
+      'process followed: pid=${inst.pid} ${inst.scope} '
       '(${launching.elapsedMilliseconds} ms since launch)',
     );
     _emit(inst, LifecycleState.starting);
     _watchExit(inst);
 
     try {
-      final node = await _awaitWindow(
+      final window = await _windows.waitFor(
         inst,
-        inst.tree ? _options.steamWindowTimeout : _options.launchTimeout,
+        timeout: inst.scope.isTree
+            ? _options.steamWindowTimeout
+            : _options.launchTimeout,
+        isCancelled: () => _disposed || !identical(_active, inst),
       );
       // closeActive() may have completed while the compositor was being polled.
       if (!identical(_active, inst)) return;
-      if (node == null) {
+      if (window == null) {
         Log.lifecycle.warning(
-          'no window for pid=${inst.pid} pgid=${inst.pgid} after '
-          '${launching.elapsedMilliseconds} ms (alive=${_process.groupAlive(inst.pgid, tree: inst.tree)})',
+          'no window for pid=${inst.pid} ${inst.scope} after '
+          '${launching.elapsedMilliseconds} ms (alive=${_process.isAlive(inst.scope)})',
         );
         await _failStartup(inst, 'no window appeared within timeout');
         return;
       }
       Log.lifecycle.info(
-        'window found: con_id=${node.id} app_id=${node.appId} '
-        'class=${node.windowClass} pid=${node.pid} '
+        'window found: id=${window.id} app_id=${window.appId} '
+        'class=${window.windowClass} pid=${window.pid} '
         '(${launching.elapsedMilliseconds} ms since launch)',
       );
 
-      inst.attachWindow(
-        conId: node.id,
-        appId: node.appId,
-        windowClass: node.windowClass,
-      );
+      inst.attachWindow(window);
 
       await _compositor.presentApplication(
-        node.id,
+        window.id,
         fullscreen: entry.launchSpec.fullscreen,
       );
 
@@ -269,70 +263,11 @@ class AppController {
     }
   }
 
-  /// Détecte l'apparition de la fenêtre : réactif aux événements du
-  /// compositeur, avec un repli par polling toutes les 150 ms.
-  Future<CompositorWindow?> _awaitWindow(
-    AppInstance inst,
-    Duration timeout,
-  ) async {
-    final completer = Completer<CompositorWindow>();
-    _windowCompleter = completer;
-    _windowCompleterOwner = inst;
-    final deadline = DateTime.now().add(timeout);
-
-    Future<CompositorWindow?> lookup({required bool report}) async {
-      final pids = _process.windowPids(inst.pgid, tree: inst.tree)
-        ..add(inst.pid);
-      try {
-        return await _compositor.findWindow(pids);
-      } catch (e) {
-        if (report) _reportError('window lookup failed during startup: $e');
-        return null;
-      }
-    }
-
-    try {
-      final first = await lookup(report: false);
-      if (first != null) return first;
-
-      while (DateTime.now().isBefore(deadline)) {
-        if (_disposed ||
-            !identical(_active, inst) ||
-            inst.state == LifecycleState.failed) {
-          break;
-        }
-        if (!_process.groupAlive(inst.pgid, tree: inst.tree)) break;
-
-        final timer = Completer<void>();
-        final t = Timer(const Duration(milliseconds: 150), timer.complete);
-        try {
-          await Future.any<Object?>([completer.future, timer.future]);
-        } finally {
-          t.cancel();
-        }
-        if (completer.isCompleted) return await completer.future;
-
-        final node = await lookup(report: true);
-        if (node != null) return node;
-      }
-      return null;
-    } finally {
-      if (identical(_windowCompleter, completer)) {
-        _windowCompleter = null;
-        _windowCompleterOwner = null;
-      }
-    }
-  }
-
   Future<void> _failStartup(AppInstance inst, String reason) async {
     // A close or a newer session already owns the registry. Late startup
     // results must never transition that session or publish stale errors.
     if (!identical(_active, inst)) return;
     Log.lifecycle.warning('startup of "${inst.id}" failed: $reason');
-    if (identical(_windowCompleterOwner, inst)) {
-      _windowCompleter = null;
-      _windowCompleterOwner = null;
-    }
     _emit(inst, LifecycleState.failed);
     _reportError('Launch of "${inst.entry.title}" failed: $reason');
     await _teardown(
@@ -614,10 +549,10 @@ class AppController {
       }
       if (inst.state == LifecycleState.paused) {
         _emit(inst, LifecycleState.resuming);
-        if (!_process.continueGroup(inst.pgid, tree: inst.tree)) {
+        if (!_process.resume(inst.scope)) {
           throw StateError('could not resume process group');
         }
-        if (!_process.groupAlive(inst.pgid, tree: inst.tree)) {
+        if (!_process.isAlive(inst.scope)) {
           throw StateError('application exited while resuming');
         }
       }
@@ -625,8 +560,8 @@ class AppController {
         await _releaseInputIsolation();
         return;
       }
-      await _compositor.showApplication(inst.conId);
-      if (!_process.groupAlive(inst.pgid, tree: inst.tree)) {
+      await _compositor.showApplication(inst.windowId);
+      if (!_process.isAlive(inst.scope)) {
         throw StateError('application exited while returning to session');
       }
       if (inst.state == LifecycleState.resuming) {
@@ -664,7 +599,7 @@ class AppController {
       _reportError('Could not return to application: $error');
       bool processAlive;
       try {
-        processAlive = _process.groupAlive(inst.pgid, tree: inst.tree);
+        processAlive = _process.isAlive(inst.scope);
       } catch (_) {
         processAlive = false;
       }
@@ -711,7 +646,7 @@ class AppController {
     if (inst.state == LifecycleState.paused) {
       bool continued;
       try {
-        continued = _process.continueGroup(inst.pgid, tree: inst.tree);
+        continued = _process.resume(inst.scope);
       } catch (error) {
         await _failActive(
           inst,
@@ -727,11 +662,7 @@ class AppController {
     Log.lifecycle.info('closing "${inst.id}" on request');
     _emit(inst, LifecycleState.stopping);
     try {
-      await _process.terminateGroup(
-        inst.pgid,
-        _options.closeTimeout,
-        tree: inst.tree,
-      );
+      await _process.terminate(inst.scope, _options.closeTimeout);
       await _clearPersisted();
       await _returnToLauncher();
       if (!await _releaseInputIsolation()) {
@@ -768,7 +699,7 @@ class AppController {
       if (_disposed) return;
       // Le leader peut disparaître avant ses descendants : on conserve le
       // suivi jusqu'à disparition réelle du groupe, sans timeout arbitraire.
-      while (!_disposed && _process.groupAlive(inst.pgid, tree: inst.tree)) {
+      while (!_disposed && _process.isAlive(inst.scope)) {
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
 
@@ -810,8 +741,7 @@ class AppController {
     _reportError('Could not observe process ${inst.pid}: $error');
     // A failed exit future is not proof that descendants stopped. Keep the
     // same group-based policy and let the normal watcher resolve it.
-    if (!_process.groupAlive(inst.pgid, tree: inst.tree) &&
-        inst.state.isActive) {
+    if (!_process.isAlive(inst.scope) && inst.state.isActive) {
       // Reuse the complete natural-exit cleanup. Finalizing directly here
       // would leave a visible Guide layer, a paused-session record or an
       // EVIOCGRAB held after an exit-observer error.
@@ -820,36 +750,19 @@ class AppController {
   }
 
   void _onWindowEvent(CompositorWindowEvent e) {
+    _windows.handleEvent(e);
     final inst = _active;
-
-    // Détection événementielle de la nouvelle fenêtre pendant le démarrage
-    if (_windowCompleter != null &&
-        !_windowCompleter!.isCompleted &&
-        inst != null &&
-        identical(_windowCompleterOwner, inst) &&
-        (e.change == CompositorWindowChange.opened ||
-            e.change == CompositorWindowChange.focused)) {
-      if (_ownsWindow(inst, e.window)) _windowCompleter!.complete(e.window);
-    }
-
-    if (inst == null || inst.conId == null) return;
-    if (e.change == CompositorWindowChange.closed &&
-        e.window.id == inst.conId) {
-      Log.lifecycle.info('window ${inst.conId} of "${inst.id}" closed');
+    final current = inst?.windowId;
+    if (inst == null || current == null) return;
+    if (e.change == CompositorWindowChange.closed && e.window.id == current) {
+      Log.lifecycle.info('window $current of "${inst.id}" closed');
       inst.detachWindow();
     }
     if (e.change == CompositorWindowChange.opened &&
-        e.window.id != inst.conId &&
-        _ownsWindow(inst, e.window)) {
+        e.window.id != current &&
+        _windows.owns(inst, e.window)) {
       unawaited(_adoptWindow(inst, e.window));
     }
-  }
-
-  bool _ownsWindow(AppInstance inst, CompositorWindow window) {
-    final pid = window.pid;
-    return pid != null &&
-        (pid == inst.pid ||
-            _process.windowPids(inst.pgid, tree: inst.tree).contains(pid));
   }
 
   /// A process of the application opened another window after the first one
@@ -860,11 +773,7 @@ class AppController {
     try {
       await _compositor.adoptApplicationWindow(window.id);
       if (!identical(_active, inst)) return;
-      inst.attachWindow(
-        conId: window.id,
-        appId: window.appId,
-        windowClass: window.windowClass,
-      );
+      inst.attachWindow(window);
       Log.lifecycle.info(
         'adopted window ${window.id} (pid ${window.pid}) of "${inst.id}"',
       );
@@ -918,72 +827,14 @@ class AppController {
 
   // --- Crash recovery (§6.13) ---------------------------------------------
 
+  /// Unfreezes an application left paused by a launcher that crashed.
   Future<void> recoverOrphans() async {
-    PausedSessionRecord? record;
-    try {
-      record = await _pausedStore.read();
-    } catch (e) {
-      _reportError('Invalid paused session record: $e');
-      return;
-    }
-    if (record == null) return;
-    Log.lifecycle.info(
-      'paused session record found: pid=${record.pid} pgid=${record.pgid} tree=${record.tree}',
+    final recovery = PausedSessionRecovery(
+      store: _pausedStore,
+      process: _process,
+      onReport: _reportError,
     );
-
-    bool alive;
-    try {
-      alive = _process.groupAlive(record.pgid, tree: record.tree);
-    } catch (error) {
-      _reportError('Could not inspect paused session group: $error');
-      return;
-    }
-    if (!alive) {
-      Log.lifecycle.info(
-        'recovery: group ${record.pgid} is gone, clearing the record',
-      );
-      try {
-        await _clearPersisted();
-      } catch (e) {
-        _reportError('Could not clear stale paused session: $e');
-      }
-      return;
-    }
-
-    final identity = _process is ProcessIdentityPort
-        ? (_process as ProcessIdentityPort).identityMatches(record)
-        : _process.pidInGroup(record.pid, record.pgid, tree: record.tree);
-    if (!identity) {
-      _reportError(
-        'Paused session identity no longer matches; no signal was sent.',
-      );
-      return;
-    }
-
-    Log.lifecycle.info('recovery: resuming frozen group ${record.pgid}');
-    bool continued;
-    try {
-      continued = _process.continueGroup(record.pgid, tree: record.tree);
-    } catch (error) {
-      _reportError(
-        'Could not resume recovered process group (${record.pgid}): $error',
-      );
-      continued = false;
-    }
-    if (continued) {
-      try {
-        await _clearPersisted();
-      } catch (e) {
-        _reportError('Recovered process but could not clear its record: $e');
-      }
-      _reportError(
-        'Recovered and resumed frozen process group (${record.pgid}).',
-      );
-    } else {
-      _reportError(
-        'Could not resume recovered process group (${record.pgid}).',
-      );
-    }
+    if (!await recovery.run()) return;
     try {
       await _returnToLauncher();
     } catch (e) {
@@ -1009,9 +860,9 @@ class AppController {
     if (!await _persistPaused(inst)) return false;
     String? failure;
     try {
-      if (!_process.stopGroup(inst.pgid, tree: inst.tree)) {
+      if (!_process.pause(inst.scope)) {
         failure = 'could not stop process group';
-      } else if (!_process.groupAlive(inst.pgid, tree: inst.tree)) {
+      } else if (!_process.isAlive(inst.scope)) {
         failure = 'application exited while pausing';
       }
     } catch (error) {
@@ -1056,11 +907,10 @@ class AppController {
     if (inst.state == LifecycleState.paused) {
       try {
         _emit(inst, LifecycleState.resuming);
-        if (!_process.continueGroup(inst.pgid, tree: inst.tree) ||
-            !_process.groupAlive(inst.pgid, tree: inst.tree)) {
+        if (!_process.resume(inst.scope) || !_process.isAlive(inst.scope)) {
           throw StateError('could not resume application after Guide error');
         }
-        await _compositor.showApplication(inst.conId);
+        await _compositor.showApplication(inst.windowId);
         await _clearPersisted();
         _emit(inst, LifecycleState.running);
       } catch (error) {
@@ -1132,11 +982,7 @@ class AppController {
     }
     if (terminate) {
       try {
-        await _process.terminateGroup(
-          inst.pgid,
-          _options.closeTimeout,
-          tree: inst.tree,
-        );
+        await _process.terminate(inst.scope, _options.closeTimeout);
       } catch (e) {
         _reportError('$terminateLabel: $e');
       }
@@ -1185,22 +1031,13 @@ class AppController {
       _quickMenuOpen = false;
       _veil = false;
       _setForeground(false);
-      _windowCompleter = null;
-      _windowCompleterOwner = null;
       _guideState = GuideSessionState.closed;
     }
   }
 
   Future<bool> _persistPaused(AppInstance inst) async {
     try {
-      await _pausedStore.write(
-        PausedSessionRecord(
-          pid: inst.pid,
-          pgid: inst.pgid,
-          startTimeTicks: inst.startTimeTicks,
-          tree: inst.tree,
-        ),
-      );
+      await _pausedStore.write(inst.identity);
       return true;
     } catch (e) {
       await _failActive(inst, 'paused session could not be persisted: $e');

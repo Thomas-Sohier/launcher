@@ -20,7 +20,12 @@ class _Source implements UPowerSource {
   @override
   Stream<void> get changes => _c.stream;
   void poke() => _c.add(null);
-  Future<void> close() => _c.close();
+  bool closed = false;
+  @override
+  Future<void> close() async {
+    closed = true;
+    unawaited(_c.close());
+  }
 }
 
 Map<String, Object?> _p(int state, double pct, {int tte = 0, int ttf = 0}) => {
@@ -80,6 +85,11 @@ void main() {
     test('falls back to no battery when UPower fails', () async {
       final src = _Source(null)..fails = true;
       expect(await LinuxBattery(source: src).watch().first, isNull);
+    });
+    test('dispose closes the source', () async {
+      final src = _Source(null);
+      await LinuxBattery(source: src).dispose();
+      expect(src.closed, isTrue);
     });
     test('UnsupportedBattery hides the indicator', () async {
       expect(await const UnsupportedBattery().watch().first, isNull);

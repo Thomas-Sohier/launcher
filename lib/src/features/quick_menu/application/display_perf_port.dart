@@ -67,6 +67,9 @@ abstract interface class DisplayPerfPort {
 
   Future<DisplayPerfState> read();
 
+  /// Libère les ressources du backend.
+  Future<void> dispose();
+
   /// 0 = pas de limite.
   Future<void> setFpsLimit(int fps);
 
@@ -87,6 +90,8 @@ class UnsupportedDisplayPerf implements DisplayPerfPort {
 
   @override
   Future<DisplayPerfState> read() async => DisplayPerfState.unavailable;
+  @override
+  Future<void> dispose() async {}
   @override
   Future<void> setFpsLimit(int fps) async =>
       throw const DisplayPerfException(DisplayPerfSetting.fpsLimit, reason);

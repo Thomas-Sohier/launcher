@@ -31,7 +31,7 @@ void main() {
     test('a native file runs itself and is named after the file', () async {
       final entry = await manualEntry(
         '/apps/Cool App.AppImage',
-        LinuxGameLibrary(),
+        LinuxGameLibrary(environment: const {}),
       );
 
       expect(entry.title, 'Cool App');
@@ -42,7 +42,10 @@ void main() {
     });
 
     test('a script is named without its extension', () async {
-      final entry = await manualEntry('/apps/start.sh', LinuxGameLibrary());
+      final entry = await manualEntry(
+        '/apps/start.sh',
+        LinuxGameLibrary(environment: const {}),
+      );
 
       expect([entry.title, entry.exec], ['start', '/apps/start.sh']);
     });
@@ -50,7 +53,7 @@ void main() {
     test('a .exe goes through the runner, never a shell', () async {
       final entry = await manualEntry(
         '/apps/Doom.exe',
-        LinuxGameLibrary(windowsRunner: 'wine'),
+        LinuxGameLibrary(windowsRunner: 'wine', environment: const {}),
       );
 
       expect(entry.title, 'Doom');
@@ -68,7 +71,10 @@ void main() {
             'Exec=kodi --fullscreen "a b" %U\nPath=/opt/kodi\n',
           );
 
-        final entry = await manualEntry(file.path, LinuxGameLibrary());
+        final entry = await manualEntry(
+          file.path,
+          LinuxGameLibrary(environment: const {}),
+        );
 
         expect(entry.title, 'Kodi Media');
         expect(entry.exec, 'kodi');
@@ -90,19 +96,25 @@ void main() {
 
       final entry = await manualEntry(
         file.path,
-        LinuxGameLibrary(),
+        LinuxGameLibrary(environment: const {}),
         icons: IconResolver(['${dir.path}/share']),
       );
 
       expect(entry.icon, png.path);
       // No resolver, or an icon nowhere: no image.
-      expect((await manualEntry(file.path, LinuxGameLibrary())).icon, isNull);
+      expect(
+        (await manualEntry(
+          file.path,
+          LinuxGameLibrary(environment: const {}),
+        )).icon,
+        isNull,
+      );
     });
 
     test('a .desktop is read through the injected reader', () async {
       final entry = await manualEntry(
         '/nowhere/x.desktop',
-        LinuxGameLibrary(),
+        LinuxGameLibrary(environment: const {}),
         readText: (_) async => '[Desktop Entry]\nName=X\nExec=x --a\n',
       );
 
@@ -117,7 +129,7 @@ void main() {
       )..writeAsStringSync('[Desktop Entry]\nName=X\nExec=x\nNoDisplay=true\n');
 
       expect(
-        manualEntry(file.path, LinuxGameLibrary()),
+        manualEntry(file.path, LinuxGameLibrary(environment: const {})),
         throwsA(isA<GameLibraryException>()),
       );
     });
@@ -128,7 +140,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         configLoaderProvider.overrideWithValue(loader),
-        gameLibraryPortProvider.overrideWithValue(LinuxGameLibrary()),
+        gameLibraryPortProvider.overrideWithValue(
+          LinuxGameLibrary(environment: const {}),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -157,7 +171,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           configLoaderProvider.overrideWithValue(loader),
-          gameLibraryPortProvider.overrideWithValue(LinuxGameLibrary()),
+          gameLibraryPortProvider.overrideWithValue(
+            LinuxGameLibrary(environment: const {}),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -191,7 +207,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         configLoaderProvider.overrideWithValue(loader),
-        gameLibraryPortProvider.overrideWithValue(LinuxGameLibrary()),
+        gameLibraryPortProvider.overrideWithValue(
+          LinuxGameLibrary(environment: const {}),
+        ),
       ],
     );
     addTearDown(container.dispose);

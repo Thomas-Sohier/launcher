@@ -2,154 +2,32 @@
 // (luminosité), wpctl (volume). Les accès D-Bus et disque sont injectés ;
 // la traduction vers le contrat est pure.
 
-import 'dart:async';
 import 'dart:io';
 
+import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/steamos_manager_source.dart';
+import 'package:switch_launcher/src/shared/async/latest_wins.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-
-typedef QuickProcessRunner =
-    Future<ProcessResult> Function(String executable, List<String> arguments);
-
-/// steamos-manager (bus session), sans type D-Bus.
-abstract interface class SteamOsManagerSource {
-  Future<List<String>> availableProfiles();
-  Future<String?> profile();
-  Future<void> setProfile(String id);
-
-  /// Null si l'interface TDP n'est pas exposée.
-  Future<({int min, int max, int current})?> tdp();
-  Future<void> setTdp(int watts);
-
-  /// Null si l'interface GPU n'est pas exposée.
-  Future<GpuClockInfo?> gpuClock();
-
-  /// Passe le niveau GPU en `manual` puis fixe la fréquence (MHz).
-  Future<void> setGpuClock(int mhz);
-
-  /// Rend la main au pilote (niveau `auto`).
-  Future<void> resetGpuClock();
-}
-
-/// Fréquence GPU manuelle : bornes et valeur en MHz, [manual] = niveau
-/// `manual` actif.
-class GpuClockInfo {
-  const GpuClockInfo({
-    required this.min,
-    required this.max,
-    required this.current,
-    required this.manual,
-  });
-  final int min;
-  final int max;
-  final int current;
-  final bool manual;
-}
-
-/// logind `Session.SetBrightness` (bus système).
-abstract interface class LogindBrightnessSink {
-  Future<void> set(String subsystem, String device, int value);
-}
-
-/// Un rétroéclairage `/sys/class/backlight/<name>`.
-class Backlight {
-  const Backlight(this.name, this.current, this.max);
-  final String name;
-  final int current;
-  final int max;
-}
-
-abstract interface class BacklightReader {
-  Future<Backlight?> read();
-}
-
-class SysfsBacklightReader implements BacklightReader {
-  SysfsBacklightReader({this.root = '/sys/class/backlight'});
-  final String root;
-
-  @override
-  Future<Backlight?> read() async {
-    try {
-      final dir = Directory(root);
-      if (!await dir.exists()) return null;
-      await for (final entry in dir.list()) {
-        final name = entry.path.split(RegExp(r'[\\/]')).last;
-        final max = int.tryParse(
-          (await File('${entry.path}/max_brightness').readAsString()).trim(),
-        );
-        final cur = int.tryParse(
-          (await File('${entry.path}/brightness').readAsString()).trim(),
-        );
-        if (max != null && max > 0 && cur != null) {
-          return Backlight(name, cur, max);
-        }
-      }
-    } on FileSystemException {
-      return null;
-    }
-    return null;
-  }
-}
-
-/// Une écriture en vol au plus ; pendant ce temps seule la dernière valeur
-/// demandée est gardée. Les appelants superseded reçoivent le résultat de
-/// l'écriture qui les remplace.
-class _LatestWins<T> {
-  _LatestWins(this._write);
-  final Future<void> Function(T value) _write;
-  bool _busy = false;
-  ({T value})? _pending;
-  Completer<void>? _pendingDone;
-
-  Future<void> call(T value) {
-    if (_busy) {
-      _pending = (value: value);
-      return (_pendingDone ??= Completer<void>()).future;
-    }
-    return _run(value);
-  }
-
-  Future<void> _run(T first) async {
-    _busy = true;
-    try {
-      await _write(first);
-    } finally {
-      final next = _pending;
-      final done = _pendingDone;
-      _pending = null;
-      _pendingDone = null;
-      if (next == null) {
-        _busy = false;
-      } else {
-        // Chaîne : la suivante part tout de suite, son résultat va à `done`.
-        unawaited(
-          _run(next.value).then(
-            (_) => done?.complete(),
-            onError: (Object e, StackTrace st) => done?.completeError(e, st),
-          ),
-        );
-      }
-    }
-  }
-}
+import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
 class LinuxQuickSettings implements QuickSettingsPort {
   LinuxQuickSettings({
     this.steamos,
     this.logind,
     BacklightReader? backlight,
-    QuickProcessRunner? runner,
+    CommandRunner? runner,
   }) : _backlight = backlight ?? SysfsBacklightReader(),
        _run = runner ?? Process.run;
 
   final SteamOsManagerSource? steamos;
   final LogindBrightnessSink? logind;
   final BacklightReader _backlight;
-  final QuickProcessRunner _run;
+  final CommandRunner _run;
 
-  late final _brightnessWrites = _LatestWins<double>(_writeBrightness);
-  late final _volumeWrites = _LatestWins<double>(_writeVolume);
-  late final _tdpWrites = _LatestWins<int>(_writeTdp);
+  late final _brightnessWrites = LatestWins<double>(_writeBrightness);
+  late final _volumeWrites = LatestWins<double>(_writeVolume);
+  late final _tdpWrites = LatestWins<int>(_writeTdp);
 
   /// argv fixes de `wpctl` (aucune valeur d'utilisateur concaténée).
   static const sink = '@DEFAULT_AUDIO_SINK@';
@@ -207,8 +85,7 @@ class LinuxQuickSettings implements QuickSettingsPort {
 
   Future<double?> _readVolume() async {
     try {
-      final r = await _run('wpctl', volumeGetArgv().sublist(1));
-      return r.exitCode == 0 ? parseWpctlVolume('${r.stdout}') : null;
+      return parseWpctlVolume(await _run.checked(volumeGetArgv()));
     } on Object {
       return null;
     }
@@ -251,6 +128,20 @@ class LinuxQuickSettings implements QuickSettingsPort {
   }
 
   @override
+  Future<void> dispose() => Future.wait([
+    if (steamos case final source?) _close('steamos-manager', source.close),
+    if (logind case final sink?) _close('logind', sink.close),
+  ]);
+
+  Future<void> _close(String name, Future<void> Function() close) async {
+    try {
+      await close();
+    } on Object catch (e) {
+      Log.quickMenu.warning('$name: close failed', e);
+    }
+  }
+
+  @override
   Future<void> setBrightness(double value) => _brightnessWrites(value);
 
   Future<void> _writeBrightness(double value) async {
@@ -289,22 +180,11 @@ class LinuxQuickSettings implements QuickSettingsPort {
 
   Future<void> _writeVolume(double value) async {
     final argv = volumeSetArgv(value);
-    final ProcessResult r;
     try {
-      r = await _run(argv.first, argv.sublist(1));
-    } on ProcessException catch (e) {
-      Log.quickMenu.warning('volume: ${argv.first} failed', e);
+      await _run.checked(argv);
+    } on CommandException catch (e) {
+      Log.quickMenu.warning('volume: ${argv.join(' ')} failed', e);
       throw QuickSettingsException(QuickSetting.volume, e.message);
-    }
-    if (r.exitCode != 0) {
-      final reason = '${r.stderr}'.trim();
-      Log.quickMenu.warning(
-        'volume: ${argv.join(' ')} exit ${r.exitCode}: $reason',
-      );
-      throw QuickSettingsException(
-        QuickSetting.volume,
-        reason.isEmpty ? 'exit code ${r.exitCode}' : reason,
-      );
     }
   }
 

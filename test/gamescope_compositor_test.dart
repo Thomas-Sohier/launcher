@@ -1,10 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
+import 'package:switch_launcher/src/gamescope/gamescope_app_ids.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_compositor.dart';
+import 'package:switch_launcher/src/gamescope/gamescope_connector.dart';
+import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/sway/sway_connector.dart';
 
 const _root = 1;
 const _launcherPid = 100;
@@ -466,25 +471,63 @@ void main() {
   });
 
   test('sélection du compositeur par variables d\'environnement', () {
+    CompositorConnector select(Map<String, String> environment) {
+      final container = ProviderContainer(
+        overrides: [
+          compositorEnvironmentProvider.overrideWithValue(environment),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container.read(compositorConnectorProvider);
+    }
+
     expect(
-      selectCompositorKind({'GAMESCOPE_WAYLAND_DISPLAY': 'gamescope-0'}),
-      CompositorKind.gamescope,
-    );
-    expect(
-      selectCompositorKind({
+      select({
         'GAMESCOPE_WAYLAND_DISPLAY': 'gamescope-0',
         'SWAYSOCK': '/run/sway.sock',
       }),
-      CompositorKind.gamescope,
+      isA<GamescopeConnector>(),
     );
-    expect(
-      selectCompositorKind({'SWAYSOCK': '/run/sway.sock'}),
-      CompositorKind.sway,
+    expect(select({'SWAYSOCK': '/run/sway.sock'}), isA<SwayConnector>());
+    expect(select({'GAMESCOPE_WAYLAND_DISPLAY': ''}), isA<SwayConnector>());
+    expect(select(const {}), isA<SwayConnector>());
+  });
+
+  group('GamescopeConnector', () {
+    GamescopeConnector connector(X11SessionOpener open) => GamescopeConnector(
+      environment: const {'DISPLAY': ':0', 'STEAM_MULTIPLE_XWAYLANDS': '1'},
+      openSession: open,
+      launcherPid: _launcherPid,
+      socketExists: (_) => true,
     );
-    expect(
-      selectCompositorKind({'GAMESCOPE_WAYLAND_DISPLAY': ''}),
-      CompositorKind.sway,
-    );
-    expect(selectCompositorKind(const {}), CompositorKind.sway);
+
+    test('opens both Xwaylands and closes them together', () async {
+      final sessions = <String?, _FakeX11>{};
+      final compositor = await connector(
+        ({display}) async => sessions[display] = _FakeX11(),
+      ).connect();
+      expect(sessions.keys, [null, ':1']);
+      await compositor.close();
+      expect(sessions.values.every((session) => session.closed), isTrue);
+    });
+
+    test('works without the second Xwayland', () async {
+      final primary = _FakeX11();
+      final compositor = await connector(
+        ({display}) async =>
+            display == null ? primary : throw const X11Exception('refused'),
+      ).connect();
+      await compositor.close();
+      expect(primary.closed, isTrue);
+    });
+
+    test('a refused primary session is a CompositorException', () {
+      expect(
+        connector(
+          ({display}) async => throw const X11Exception('no server'),
+        ).connect(),
+        throwsA(isA<CompositorException>()),
+      );
+    });
   });
 }

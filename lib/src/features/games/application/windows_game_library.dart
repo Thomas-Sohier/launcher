@@ -10,8 +10,8 @@ import 'package:switch_launcher/src/features/games/application/game_scanner.dart
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 
 class WindowsGameLibrary extends FileSystemGameLibrary {
-  WindowsGameLibrary({Map<String, String>? environment})
-    : _environment = environment ?? Platform.environment;
+  WindowsGameLibrary({required Map<String, String> environment})
+    : _environment = environment;
 
   final Map<String, String> _environment;
 

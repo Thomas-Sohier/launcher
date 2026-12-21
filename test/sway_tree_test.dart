@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
+import 'package:switch_launcher/src/sway/sway_tree.dart';
 
 // A trimmed Sway `get_tree` shape: root → output → workspace → app window.
 Map<String, dynamic> _tree() => {
@@ -34,20 +35,16 @@ Map<String, dynamic> _tree() => {
 };
 
 void main() {
-  group('SwayTree', () {
-    test('findByPids locates the container by pid', () {
-      final node = SwayTree.findByPids(_tree(), {999, 12345});
+  group('findSwayWindow', () {
+    test('locates the container by pid', () {
+      final node = findSwayWindow(_tree(), {999, 12345});
       expect(node, isNotNull);
       expect(node!['id'], 42);
       expect(node['app_id'], 'streamer');
     });
 
-    test('findByPids returns null when no pid matches', () {
-      expect(SwayTree.findByPids(_tree(), {1, 2, 3}), isNull);
-    });
-
-    test('allConIds collects window containers only', () {
-      expect(SwayTree.allConIds(_tree()), {42});
+    test('returns null when no pid matches', () {
+      expect(findSwayWindow(_tree(), {1, 2, 3}), isNull);
     });
   });
 

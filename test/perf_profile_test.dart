@@ -39,6 +39,9 @@ class _Display implements DisplayPerfPort {
   Future<void> setAllowTearing(bool a) async => log.add('tear:$a');
   @override
   Future<void> setVrs(VrsMode m) async => log.add('vrs:$m');
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _Quick implements QuickSettingsPort {
@@ -60,6 +63,9 @@ class _Quick implements QuickSettingsPort {
   Future<void> setTdp(int w) async => log.add('tdp:$w');
   @override
   Future<void> setGpuClock(int? mhz) async => log.add('gpu:$mhz');
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _Overlay implements PerfOverlayPort {

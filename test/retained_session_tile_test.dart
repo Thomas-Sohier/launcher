@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +11,8 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+
+import 'support/lifecycle_fakes.dart';
 
 void main() {
   const one = MenuEntry(id: 'one', title: 'One', exec: 'one');
@@ -116,7 +116,9 @@ void main() {
 class _SessionController extends AppController {
   _SessionController(this.session)
     : super(
-        compositor: _NoopSway(),
+        compositor: NoopCompositor(),
+        process: NoProcessPort(),
+        pausedStore: MemoryPausedSessionStore(),
         options: const LifecycleOptions(
           launchTimeout: Duration(milliseconds: 10),
           closeTimeout: Duration(milliseconds: 10),
@@ -126,48 +128,5 @@ class _SessionController extends AppController {
   final CatalogApplication session;
 
   @override
-  AppInstance? get active => AppInstance(
-    entry: session,
-    process: _NoProcess(),
-    pid: 4242,
-    pgid: 4242,
-    state: LifecycleState.paused,
-  );
-}
-
-class _NoProcess implements ProcessHandle {
-  @override
-  int get pid => 4242;
-
-  @override
-  Future<int> get exitCode => Completer<int>().future;
-}
-
-class _NoopSway implements CompositorPort {
-  @override
-  Stream<CompositorWindowEvent> get onWindow => const Stream.empty();
-
-  @override
-  Future<CompositorWindow?> findWindow(Set<int> pids) async => null;
-
-  @override
-  Future<void> presentApplication(
-    int windowId, {
-    required bool fullscreen,
-  }) async {}
-
-  @override
-  Future<void> adoptApplicationWindow(int windowId) async {}
-
-  @override
-  Future<void> showApplication(int? windowId) async {}
-
-  @override
-  Future<void> showLauncher() async {}
-
-  @override
-  Future<void> wakeDisplay() async {}
-
-  @override
-  Future<void> close() async {}
+  AppInstance? get active => pausedInstance(session);
 }

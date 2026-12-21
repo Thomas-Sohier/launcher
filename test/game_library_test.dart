@@ -143,11 +143,10 @@ void main() {
       }
       _touch(root, 'file.exe');
 
-      expect(await WindowsGameLibrary().subfolders(root.path), [
-        '${root.path}/A',
-        '${root.path}/b',
-        '${root.path}/c',
-      ]);
+      expect(
+        await WindowsGameLibrary(environment: const {}).subfolders(root.path),
+        ['${root.path}/A', '${root.path}/b', '${root.path}/c'],
+      );
     });
 
     test('hidden: true lists dot-folders too (Y in the browser)', () async {
@@ -155,15 +154,19 @@ void main() {
         Directory('${root.path}/$name').createSync();
       }
 
-      expect(await WindowsGameLibrary().subfolders(root.path, hidden: true), [
-        '${root.path}/.local',
-        '${root.path}/a',
-      ]);
+      expect(
+        await WindowsGameLibrary(
+          environment: const {},
+        ).subfolders(root.path, hidden: true),
+        ['${root.path}/.local', '${root.path}/a'],
+      );
     });
 
     test('an unreadable folder is reported in the contract type', () {
       expect(
-        WindowsGameLibrary().subfolders('${root.path}/gone'),
+        WindowsGameLibrary(
+          environment: const {},
+        ).subfolders('${root.path}/gone'),
         throwsA(isA<GameLibraryException>()),
       );
     });
@@ -192,9 +195,13 @@ void main() {
       _touch(root, 'Celeste/cover.jpg', 'not an image'.codeUnits);
       _touch(root, 'Celeste/cover.png', _image(2));
       _touch(root, 'Celeste/folder.png', _image(3));
-      final game = (await WindowsGameLibrary().scan([root.path])).single;
+      final game = (await WindowsGameLibrary(
+        environment: const {},
+      ).scan([root.path])).single;
 
-      final artwork = await WindowsGameLibrary().artwork(game);
+      final artwork = await WindowsGameLibrary(
+        environment: const {},
+      ).artwork(game);
 
       expect(artwork?.bytes, _image(2));
     });
@@ -202,16 +209,26 @@ void main() {
     test('a game lying directly in a folder is pictured from there', () async {
       _touch(root, 'Doom.exe', 'MZ'.codeUnits);
       _touch(root, 'Doom.png', _image(1));
-      final game = (await WindowsGameLibrary().scan([root.path])).single;
+      final game = (await WindowsGameLibrary(
+        environment: const {},
+      ).scan([root.path])).single;
 
-      expect((await WindowsGameLibrary().artwork(game))?.bytes, _image(1));
+      expect(
+        (await WindowsGameLibrary(environment: const {}).artwork(game))?.bytes,
+        _image(1),
+      );
     });
 
     test('no image means no artwork', () async {
       _touch(root, 'Doom/doom.exe', 'MZ'.codeUnits);
-      final game = (await WindowsGameLibrary().scan([root.path])).single;
+      final game = (await WindowsGameLibrary(
+        environment: const {},
+      ).scan([root.path])).single;
 
-      expect(await WindowsGameLibrary().artwork(game), isNull);
+      expect(
+        await WindowsGameLibrary(environment: const {}).artwork(game),
+        isNull,
+      );
     });
 
     test('Linux falls back on the icons GOG and Unity ship', () async {
@@ -222,7 +239,7 @@ void main() {
       _executable(root, 'Covered/start.sh', '#!/bin/bash\n'.codeUnits);
       _touch(root, 'Covered/support/icon.png', _image(3));
       _touch(root, 'Covered/cover.png', _image(4));
-      final library = LinuxGameLibrary();
+      final library = LinuxGameLibrary(environment: const {});
       final games = await library.scan([root.path]);
 
       expect(
@@ -283,7 +300,7 @@ void main() {
         'Hades.app/Contents/Resources/Hades.icns',
         _icns([('ic08', _image(3))]),
       );
-      final library = MacOsGameLibrary();
+      final library = MacOsGameLibrary(environment: const {});
       final games = await library.scan([root.path]);
 
       expect(
@@ -319,7 +336,9 @@ void main() {
       // Windows games need a runner.
       _touch(root, 'Doom/doom.exe', 'MZ'.codeUnits);
 
-      final games = await LinuxGameLibrary().scan([root.path]);
+      final games = await LinuxGameLibrary(
+        environment: const {},
+      ).scan([root.path]);
 
       expect(games.map((game) => game.title), [
         'Celeste',
@@ -334,6 +353,7 @@ void main() {
 
       final games = await LinuxGameLibrary(
         windowsRunner: 'wine',
+        environment: const {},
       ).scan([root.path]);
 
       expect(games.single.title, 'Doom');
@@ -348,7 +368,7 @@ void main() {
         _executable(root, 'Deep/1/2/3/4/5/6/7/too_deep', _elf);
         Link('${root.path}/Celeste/loop').createSync(root.path);
 
-        final games = await LinuxGameLibrary().scan([
+        final games = await LinuxGameLibrary(environment: const {}).scan([
           root.path,
           // Listed twice, through a nested folder: still one tile.
           '${root.path}/Celeste',
@@ -374,11 +394,12 @@ void main() {
         _executable(root, '.hidden.sh', '#!/bin/sh\n'.codeUnits);
         _executable(root, 'sub/inner.sh', '#!/bin/sh\n'.codeUnits);
 
-        final names = (await LinuxGameLibrary().applications(
-          root.path,
-        )).map((path) => path.split('/').last);
+        final names = (await LinuxGameLibrary(
+          environment: const {},
+        ).applications(root.path)).map((path) => path.split('/').last);
         final withRunner = (await LinuxGameLibrary(
           windowsRunner: 'wine',
+          environment: const {},
         ).applications(root.path)).map((path) => path.split('/').last);
 
         expect(names, ['App.AppImage', 'Menu.DESKTOP', 'native', 'tool.sh']);
@@ -388,7 +409,7 @@ void main() {
     );
 
     test('a native game runs itself, from its folder', () {
-      final spec = LinuxGameLibrary().launchSpec(
+      final spec = LinuxGameLibrary(environment: const {}).launchSpec(
         const GameExecutable(path: '/games/Celeste/Celeste', title: 'C'),
       );
 
@@ -400,7 +421,10 @@ void main() {
     });
 
     test('a Windows game runs through the runner, from its folder', () {
-      final library = LinuxGameLibrary(windowsRunner: 'umu-run');
+      final library = LinuxGameLibrary(
+        windowsRunner: 'umu-run',
+        environment: const {},
+      );
       final spec = library.launchSpec(
         const GameExecutable(path: '/games/Doom/doom.exe', title: 'D'),
       );
@@ -411,7 +435,10 @@ void main() {
       expect(spec.type, EntryType.x11);
       expect(spec.processTree, isTrue);
       expect(library.windowsGamesLabel, 'umu-run');
-      expect(LinuxGameLibrary().windowsGamesLabel, 'Disabled');
+      expect(
+        LinuxGameLibrary(environment: const {}).windowsGamesLabel,
+        'Disabled',
+      );
     });
 
     test('umu-run gets a prefix per game, GE-Proton and FSR 4 on demand', () {
@@ -443,7 +470,10 @@ void main() {
       );
       // Plain wine is left alone.
       expect(
-        LinuxGameLibrary(windowsRunner: 'wine').launchSpec(game).environment,
+        LinuxGameLibrary(
+          windowsRunner: 'wine',
+          environment: const {},
+        ).launchSpec(game).environment,
         isEmpty,
       );
     });
@@ -480,7 +510,9 @@ void main() {
       _touch(root, 'Celeste/_CommonRedist/vcredist/vc_x64.exe');
       _touch(root, 'Celeste/Celeste.dll');
 
-      final games = await WindowsGameLibrary().scan([root.path]);
+      final games = await WindowsGameLibrary(
+        environment: const {},
+      ).scan([root.path]);
 
       expect(games.map((game) => game.title), ['Celeste', 'Hollow Knight']);
     });
@@ -506,7 +538,9 @@ void main() {
       _touch(root, 'Hades/Uninstall.app/Contents/MacOS/x');
       _touch(root, 'Doom/doom.exe');
 
-      final games = await MacOsGameLibrary().scan([root.path]);
+      final games = await MacOsGameLibrary(
+        environment: const {},
+      ).scan([root.path]);
 
       expect(games, [
         GameExecutable(path: '${root.path}/Celeste.app', title: 'Celeste'),
@@ -519,7 +553,7 @@ void main() {
     });
 
     test('opens the bundle and waits for it to quit', () {
-      final spec = MacOsGameLibrary().launchSpec(
+      final spec = MacOsGameLibrary(environment: const {}).launchSpec(
         const GameExecutable(path: '/Applications/Celeste.app', title: 'C'),
       );
 

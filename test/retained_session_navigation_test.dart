@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -21,6 +19,8 @@ import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+import 'support/lifecycle_fakes.dart';
 
 const _kodi = CatalogApplicationAdapter(
   namespace: 'local',
@@ -254,7 +254,9 @@ void main() {
 class _RetainedController extends AppController {
   _RetainedController({this.session, this.closeFails = false})
     : super(
-        compositor: _NoopSway(),
+        compositor: NoopCompositor(),
+        process: NoProcessPort(),
+        pausedStore: MemoryPausedSessionStore(),
         options: const LifecycleOptions(
           launchTimeout: Duration(milliseconds: 10),
           closeTimeout: Duration(milliseconds: 10),
@@ -276,13 +278,7 @@ class _RetainedController extends AppController {
   AppInstance? get active {
     final session = this.session;
     if (session == null || _closed) return null;
-    return AppInstance(
-      entry: session,
-      process: _NoProcess(),
-      pid: 4242,
-      pgid: 4242,
-      state: LifecycleState.paused,
-    );
+    return pausedInstance(session);
   }
 
   @override
@@ -327,41 +323,4 @@ class _StartingController extends _RetainedController {
 
   @override
   GuideSessionState get guideState => GuideSessionState.closed;
-}
-
-class _NoProcess implements ProcessHandle {
-  @override
-  int get pid => 4242;
-
-  @override
-  Future<int> get exitCode => Completer<int>().future;
-}
-
-class _NoopSway implements CompositorPort {
-  @override
-  Stream<CompositorWindowEvent> get onWindow => const Stream.empty();
-
-  @override
-  Future<CompositorWindow?> findWindow(Set<int> pids) async => null;
-
-  @override
-  Future<void> presentApplication(
-    int windowId, {
-    required bool fullscreen,
-  }) async {}
-
-  @override
-  Future<void> adoptApplicationWindow(int windowId) async {}
-
-  @override
-  Future<void> showApplication(int? windowId) async {}
-
-  @override
-  Future<void> showLauncher() async {}
-
-  @override
-  Future<void> wakeDisplay() async {}
-
-  @override
-  Future<void> close() async {}
 }

@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/steamos_manager_source.dart';
 
 class _Steamos implements SteamOsManagerSource {
   String current = 'balanced';
@@ -32,6 +34,15 @@ class _Steamos implements SteamOsManagerSource {
   Future<void> setGpuClock(int mhz) async {}
   @override
   Future<void> resetGpuClock() async {}
+
+  bool closed = false;
+  bool failClose = false;
+
+  @override
+  Future<void> close() async {
+    if (failClose) throw StateError('close');
+    closed = true;
+  }
 }
 
 class _Logind implements LogindBrightnessSink {
@@ -39,6 +50,15 @@ class _Logind implements LogindBrightnessSink {
   @override
   Future<void> set(String subsystem, String device, int value) async =>
       calls.add((subsystem, device, value));
+
+  bool closed = false;
+  bool failClose = false;
+
+  @override
+  Future<void> close() async {
+    if (failClose) throw StateError('close');
+    closed = true;
+  }
 }
 
 class _Backlight implements BacklightReader {
@@ -115,6 +135,16 @@ void main() {
     final read = await settings.read();
     expect(read.tdp, isNull);
     expect(read.volume, isNull);
+  });
+
+  test('dispose closes both sources even when one fails', () async {
+    for (final failing in ['steamos', 'logind']) {
+      final steamos = _Steamos()..failClose = failing == 'steamos';
+      final logind = _Logind()..failClose = failing == 'logind';
+      await LinuxQuickSettings(steamos: steamos, logind: logind).dispose();
+      expect(steamos.closed, failing != 'steamos');
+      expect(logind.closed, failing != 'logind');
+    }
   });
 
   test('failures become typed exceptions', () async {

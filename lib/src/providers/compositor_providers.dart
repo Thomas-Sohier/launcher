@@ -1,6 +1,6 @@
 // Compositor + lifecycle layer, Riverpod-wrapped (§6).
 //
-// Selects the [CompositorPort] implementation and boots the [AppController] that owns the
+// Selects the [CompositorConnector] and boots the [AppController] that owns the
 // launch→pause→close FSM. Fails soft: if no compositor is available the controller is
 // null and a warning is surfaced, so the menu stays navigable (launching is
 // just disabled) — the launcher runs under a supervisor that would otherwise
@@ -15,16 +15,18 @@ import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
-import 'package:switch_launcher/src/gamescope/gamescope_compositor.dart';
+import 'package:switch_launcher/src/gamescope/gamescope_connector.dart';
+import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
-import 'package:switch_launcher/src/lifecycle/unsupported_compositor.dart';
+import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/sway/sway_compositor.dart';
-import 'package:switch_launcher/src/sway/sway_ipc.dart';
+import 'package:switch_launcher/src/sway/sway_connector.dart';
 
 /// Résultat scellé de la tentative de connexion au compositeur (Dart 3 Sealed Class).
 @immutable
@@ -54,126 +56,98 @@ class CompositorBootFailure extends CompositorBoot {
   final String warning;
 }
 
-/// Choisit le compositeur (seul endroit qui lit l'environnement) et démarre
-/// le contrôleur de cycle de vie. Fail soft : sans compositeur supporté, le
-/// contrôleur reste null.
+/// Environnement de la session (surchargeable en test).
+final compositorEnvironmentProvider = Provider<Map<String, String>>(
+  (_) => io.Platform.environment,
+);
+
+/// Ouverture d'une session X11 (faux injectable en test).
+final x11SessionOpenerProvider = Provider<X11SessionOpener>(
+  (_) => LinuxX11Session.open,
+);
+
+/// Seul endroit qui choisit le compositeur. Gamescope est prioritaire ; sinon
+/// Sway, dont le connecteur échoue proprement s'il est absent.
+final compositorConnectorProvider = Provider<CompositorConnector>((ref) {
+  final environment = ref.watch(compositorEnvironmentProvider);
+  if (isGamescopeSession(environment)) {
+    return GamescopeConnector(
+      environment: environment,
+      openSession: ref.watch(x11SessionOpenerProvider),
+      launcherPid: io.pid,
+    );
+  }
+  return SwayConnector(
+    environment: environment,
+    layout: () => _swayLayout(ref.read(settingsProvider)),
+  );
+});
+
+/// Lancement et contrôle des applications. Le cycle de vie n'existe que sous
+/// Linux ; ailleurs, aucun compositeur ne se connecte et rien n'est lancé.
+final processPortProvider = Provider<ProcessPort>(
+  (ref) => LinuxProcess(environment: ref.watch(compositorEnvironmentProvider)),
+);
+
+final pausedSessionStoreProvider = Provider<PausedSessionStore>(
+  (ref) => FilePausedSessionStore.forEnvironment(
+    ref.watch(compositorEnvironmentProvider),
+  ),
+);
+
+/// Se connecte au compositeur et démarre le contrôleur de cycle de vie. Fail
+/// soft : sans compositeur joignable, le contrôleur reste null.
 final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
-  SwayCommandClient? cmd;
-  SwayEventClient? evt;
-  final x11Sessions = <X11Session>[];
+  CompositorPort? compositor;
   AppController? controller;
 
-  // The provider owns both sockets for the whole attempt, including failures
+  // The provider owns the compositor for the whole attempt, including failures
   // before AppController exists. Both disposal and bootstrap cancellation are
   // abort hooks.
   Future<void>? closing;
-  Future<void> closeResources() => closing ??= () async {
+  Future<void> close() => closing ??= () async {
     try {
-      if (controller != null) {
-        await controller.dispose();
-      } else {
-        await evt?.close();
-        await cmd?.close();
-        for (final session in x11Sessions) {
-          await session.close();
-        }
-      }
-    } catch (_) {}
+      await (controller?.dispose() ?? compositor?.close());
+    } catch (e) {
+      Log.app.warning('compositor: close failed', e);
+    }
   }();
 
-  ref.onDispose(() => unawaited(closeResources()));
-  ref.read(bootstrapCancellationProvider).register(closeResources);
+  ref.onDispose(() => unawaited(close()));
+  ref.read(bootstrapCancellationProvider).register(close);
 
   try {
-    final CompositorPort compositor;
-    if (selectCompositorKind(ref.read(compositorEnvironmentProvider)) ==
-        CompositorKind.gamescope) {
-      // Session gamescope : fenêtres pilotées par propriétés X11 (XWayland).
-      final open = ref.read(x11SessionOpenerProvider);
-      Log.gamescope.info('compositor: gamescope (X11 sessions)');
-      x11Sessions.add(await open());
-      Log.gamescope.info('primary X11 session open');
-      final secondary = nextXwaylandDisplay(
-        ref.read(compositorEnvironmentProvider),
-        (path) =>
-            io.FileSystemEntity.typeSync(path) !=
-            io.FileSystemEntityType.notFound,
-      );
-      if (secondary != null) {
-        try {
-          x11Sessions.add(await open(display: secondary));
-          Log.gamescope.info('secondary Xwayland open: $secondary');
-        } catch (e, st) {
-          // Le launcher fonctionne sans le second Xwayland.
-          Log.gamescope.warning(
-            'Secondary Xwayland $secondary unavailable.',
-            e,
-            st,
-          );
-        }
-      }
-      compositor = GamescopeCompositor(
-        x11: x11Sessions.first,
-        applicationSessions: x11Sessions.skip(1).toList(),
-        launcherPid: ref.read(launcherPidProvider),
-      );
-    } else {
-      final swaySocket = resolveSwaySocketPath();
-      Log.sway.info('compositor: sway (socket ${swaySocket ?? 'none'})');
-      if (swaySocket == null) {
-        Log.app.warning('SWAYSOCK not set: launching apps is disabled');
-        const fallback = UnsupportedCompositor('SWAYSOCK not set');
-        return CompositorBootFailure(
-          'Compositor unavailable: ${fallback.reason}\n'
-          'Launching apps is disabled; the menu is still navigable.',
-        );
-      }
-
-      // 1. Établissement des deux canaux de communication Unix Socket
-      cmd = await SwayCommandClient.connect();
-      evt = await SwayEventClient.subscribe(const ['window']);
-      compositor = SwayCompositor(
-        ipc: IpcSwayPort(commands: cmd, events: evt),
-        layout: () => _swayLayout(ref.read(settingsProvider)),
-      );
+    final connected = await ref.read(compositorConnectorProvider).connect();
+    if (closing != null) {
+      // Aborted while connecting: close() had nothing to release yet.
+      await connected.close();
+      throw const CompositorException('connection cancelled');
     }
-
-    // 2. Instanciation du contrôleur de cycle de vie
-    controller = AppController(
-      compositor: compositor,
+    compositor = connected;
+    final started = controller = AppController(
+      compositor: connected,
+      process: ref.read(processPortProvider),
+      pausedStore: ref.read(pausedSessionStoreProvider),
       options: _lifecycleOptions(ref.read(settingsProvider)),
       inputIsolation: ref.read(inputServiceProvider),
       guideWindow: ref.read(guideWindowPortProvider),
     );
-
-    // 3. Répercussion dynamique des seuls réglages du cycle de vie.
-    ref.listen(settingsProvider, (_, nextSettings) {
-      controller?.updateOptions(_lifecycleOptions(nextSettings));
-    });
-
-    // 4. Le hook de propriété ci-dessus ferme aussi les sockets en cas
-    // d'échec de souscription ou d'annulation pendant le démarrage.
-
-    // 5. Récupération des conteneurs/jeux orphelins (§6.13)
-    await controller.recoverOrphans();
-
-    // 6. Gamescope n'affiche rien tant qu'aucun client ne le demande : le
-    // launcher se présente lui-même dès que sa fenêtre existe.
-    unawaited(controller.presentLauncher());
-
-    Log.app.info('compositor boot done');
-    return CompositorBootSuccess(controller);
-  } catch (e, st) {
-    Log.app.severe(
-      'Compositor connection failed. Operating in degraded fallback mode.',
-      e,
-      st,
+    ref.listen(
+      settingsProvider,
+      (_, next) => started.updateOptions(_lifecycleOptions(next)),
     );
-
-    await closeResources();
-
+    await started.recoverOrphans();
+    // Gamescope n'affiche rien tant qu'aucun client ne le demande : le
+    // launcher se présente lui-même dès que sa fenêtre existe.
+    unawaited(started.presentLauncher());
+    Log.app.info('compositor boot done');
+    return CompositorBootSuccess(started);
+  } catch (e, st) {
+    final reason = e is CompositorException ? e.message : '$e';
+    Log.app.severe('compositor unavailable, launching disabled', e, st);
+    await close();
     return CompositorBootFailure(
-      'Compositor unavailable: $e\n'
+      'Compositor unavailable: $reason\n'
       'Launching apps is disabled; the menu is still navigable.',
     );
   }
@@ -230,42 +204,3 @@ final compositorWarningProvider = Provider<String?>((ref) {
     compositorBootProvider.select((async) => async.value?.warning),
   );
 });
-
-enum CompositorKind { gamescope, sway }
-
-/// Gamescope est prioritaire : `GAMESCOPE_WAYLAND_DISPLAY` n'existe que dans
-/// ses sessions. Sinon Sway (qui échoue proprement s'il est absent).
-CompositorKind selectCompositorKind(Map<String, String> environment) {
-  final gamescope = environment['GAMESCOPE_WAYLAND_DISPLAY'];
-  return gamescope != null && gamescope.isNotEmpty
-      ? CompositorKind.gamescope
-      : CompositorKind.sway;
-}
-
-/// Environnement lu pour choisir le compositeur (surchargeable en test).
-final compositorEnvironmentProvider = Provider<Map<String, String>>(
-  (_) => io.Platform.environment,
-);
-
-/// Second Xwayland où Steam ouvre les jeux (`STEAM_MULTIPLE_XWAYLANDS=1`) :
-/// `:N+1` si `$DISPLAY` vaut `:N` et que son socket existe.
-String? nextXwaylandDisplay(
-  Map<String, String> environment,
-  bool Function(String socketPath) socketExists,
-) {
-  if (environment['STEAM_MULTIPLE_XWAYLANDS'] != '1') return null;
-  final current = RegExp(r'^:(\d+)').firstMatch(environment['DISPLAY'] ?? '');
-  if (current == null) return null;
-  final next = int.parse(current.group(1)!) + 1;
-  return socketExists('/tmp/.X11-unix/X$next') ? ':$next' : null;
-}
-
-/// Ouverture de la session X11 de gamescope (faux injectable en test).
-typedef X11SessionOpener = Future<X11Session> Function({String? display});
-
-final x11SessionOpenerProvider = Provider<X11SessionOpener>(
-  (_) => LinuxX11Session.open,
-);
-
-/// PID du launcher, pour retrouver sa propre fenêtre X11.
-final launcherPidProvider = Provider<int>((_) => io.pid);

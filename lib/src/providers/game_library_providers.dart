@@ -25,10 +25,15 @@ final gameLibraryPortProvider = Provider<GameLibraryPort>((ref) {
     return LinuxGameLibrary(
       windowsRunner: ref.watch(settingsProvider.select((s) => s.exeRunner)),
       fsr4Upgrade: ref.watch(settingsProvider.select((s) => s.fsr4Upgrade)),
+      environment: Platform.environment,
     );
   }
-  if (Platform.isWindows) return WindowsGameLibrary();
-  if (Platform.isMacOS) return MacOsGameLibrary();
+  if (Platform.isWindows) {
+    return WindowsGameLibrary(environment: Platform.environment);
+  }
+  if (Platform.isMacOS) {
+    return MacOsGameLibrary(environment: Platform.environment);
+  }
   // Unknown platform: Settings still opens, browsing reports why it cannot.
   return const UnsupportedGameLibrary();
 });

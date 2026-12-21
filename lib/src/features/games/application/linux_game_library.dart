@@ -17,9 +17,9 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
   LinuxGameLibrary({
     this.windowsRunner = '',
     this.fsr4Upgrade = false,
-    Map<String, String>? environment,
+    required Map<String, String> environment,
     List<String>? mountBases,
-  }) : _environment = environment ?? Platform.environment,
+  }) : _environment = environment,
        _mountBases = mountBases;
 
   /// Runs a `.exe` (`wine`, `umu-run`…); argv is `[runner, game]`, never a

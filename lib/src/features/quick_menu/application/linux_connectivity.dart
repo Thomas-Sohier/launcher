@@ -17,15 +17,12 @@ import 'dart:io';
 
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-
-typedef RadioProcessRunner =
-    Future<ProcessResult> Function(String executable, List<String> arguments);
+import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
 class LinuxConnectivity implements ConnectivityPort {
-  LinuxConnectivity({RadioProcessRunner? runner})
-    : _run = runner ?? Process.run;
+  LinuxConnectivity({CommandRunner? runner}) : _run = runner ?? Process.run;
 
-  final RadioProcessRunner _run;
+  final CommandRunner _run;
 
   static List<String> wifiSetArgv(bool on) => [
     'nmcli',
@@ -73,11 +70,9 @@ class LinuxConnectivity implements ConnectivityPort {
   /// Standard output, or null when the command cannot run or fails.
   Future<String?> _output(List<String> argv) async {
     try {
-      final result = await _run(argv.first, argv.sublist(1));
-      if (result.exitCode != 0) return null;
-      return '${result.stdout}';
-    } on ProcessException catch (error) {
-      Log.quickMenu.fine('${argv.first} unavailable: ${error.message}');
+      return await _run.checked(argv);
+    } on CommandException catch (error) {
+      Log.quickMenu.fine('${argv.join(' ')} failed: $error');
       return null;
     }
   }
@@ -102,20 +97,10 @@ class LinuxConnectivity implements ConnectivityPort {
 
   Future<void> _set(RadioKind radio, List<String> argv, String message) async {
     Log.quickMenu.info('radio ${radio.name}: ${argv.join(' ')}');
-    final ProcessResult result;
     try {
-      result = await _run(argv.first, argv.sublist(1));
-    } on ProcessException catch (error) {
-      Log.quickMenu.warning(
-        'radio ${radio.name}: cannot run ${argv.first}',
-        error,
-      );
-      throw ConnectivityException(radio, message);
-    }
-    if (result.exitCode != 0) {
-      Log.quickMenu.warning(
-        'radio ${radio.name}: exit ${result.exitCode}: ${'${result.stderr}'.trim()}',
-      );
+      await _run.checked(argv);
+    } on CommandException catch (error) {
+      Log.quickMenu.warning('radio ${radio.name}: failed', error);
       throw ConnectivityException(radio, message);
     }
   }

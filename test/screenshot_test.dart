@@ -1403,6 +1403,9 @@ class _FixedBattery implements BatteryPort {
   final BatteryStatus? value;
   @override
   Stream<BatteryStatus?> watch() => Stream.value(value);
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _FixedBatteries implements ControllerBatteryPort {

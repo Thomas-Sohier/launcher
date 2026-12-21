@@ -12,7 +12,6 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
-import 'package:switch_launcher/src/lifecycle/unsupported_compositor.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -20,6 +19,8 @@ import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+import 'support/lifecycle_fakes.dart';
 
 class _Port implements QuickSettingsPort {
   _Port({this.tdp = const TdpRange(min: 4, max: 30, current: 15), this.gpu});
@@ -59,6 +60,9 @@ class _Port implements QuickSettingsPort {
 
   @override
   Future<void> setTdp(int w) async => calls.add('t:$w');
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _Display implements DisplayPerfPort {
@@ -85,6 +89,9 @@ class _Display implements DisplayPerfPort {
   Future<void> setAllowTearing(bool a) async {}
   @override
   Future<void> setVrs(VrsMode m) async {}
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _FailingDisplay extends _Display {
@@ -106,7 +113,9 @@ class _Overlay implements PerfOverlayPort {
 class _Running extends AppController {
   _Running()
     : super(
-        compositor: const UnsupportedCompositor(),
+        compositor: NoopCompositor(),
+        process: NoProcessPort(),
+        pausedStore: MemoryPausedSessionStore(),
         options: const LifecycleOptions(
           launchTimeout: Duration(milliseconds: 10),
           closeTimeout: Duration(milliseconds: 10),

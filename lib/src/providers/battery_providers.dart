@@ -19,7 +19,11 @@ BatteryPort platformBattery() {
 /// Factory of the default backend; `test/flutter_test_config.dart` swaps it.
 BatteryPort Function() createBatteryPort = platformBattery;
 
-final batteryPortProvider = Provider<BatteryPort>((_) => createBatteryPort());
+final batteryPortProvider = Provider<BatteryPort>((ref) {
+  final port = createBatteryPort();
+  ref.onDispose(port.dispose);
+  return port;
+});
 
 final batteryStatusProvider =
     NotifierProvider.autoDispose<BatteryStatusNotifier, BatteryStatus?>(

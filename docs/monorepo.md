@@ -1,6 +1,6 @@
 # Workspace Flutter et packages d'entrée
 
-Le dépôt utilise les [Pub workspaces](https://dart.dev/tools/pub/workspaces), disponibles depuis Dart 3.6. Une seule résolution de dépendances et un seul `pubspec.lock` à la racine couvrent l'application et les quatre packages Dart locaux. Les versions déclarées dans les dépendances sont résolues vers les membres du workspace, sans `dependency_overrides` ni outil de bootstrap supplémentaire.
+Le dépôt utilise les [Pub workspaces](https://dart.dev/tools/pub/workspaces), disponibles depuis Dart 3.6. Une seule résolution de dépendances et un seul `pubspec.lock` à la racine couvrent l'application et les packages Dart locaux. Les versions déclarées dans les dépendances sont résolues vers les membres du workspace, sans `dependency_overrides` ni outil de bootstrap supplémentaire.
 
 L'application reste à la racine : `flutter run`, les runners natifs, les assets et les scripts de déploiement gardent leurs chemins. Les packages extraits sont en Dart pur et ne dépendent ni de Flutter ni de Riverpod.
 
@@ -84,4 +84,18 @@ await input.dispose();
 
 Les abonnements de périphériques reçoivent le snapshot actuel avant les changements suivants : une UI montée après le démarrage ne perd plus la liste initiale broadcast. Les snapshots exposés par les backends ne sont pas modifiables par les consommateurs. Les modèles partagés suivent la même convention : champs `final`, listes/ensembles/maps encapsulés à la construction, égalité par valeur lorsque le snapshot traverse une frontière Riverpod. Les états runtime explicitement mutables (`AppInstance`) restent l'exception documentée. Un service est à démarrage unique ; créer une nouvelle instance après sa destruction.
 
-- **`launcher_gamescope`** : contrat Dart pur `X11Session` (propriétés CARDINAL de la racine et d'une fenêtre, liste des fenêtres avec `_NET_WM_PID`, flux `X11Event` création/destruction/propriété) et son implémentation `LinuxX11Session` en FFI `libX11.so.6` (chargée à l'ouverture, Linux seulement ; ailleurs `X11Exception`). Deux connexions X : l'isolate courant fait les requêtes, un isolate dédié lit les événements (`XSelectInput` SubstructureNotify|PropertyChange sur la racine, PropertyChange sur chaque fenêtre) via `poll()` sur le descripteur de connexion. Seul package hors `launcher_linux_ffi` à importer `dart:ffi` ; l'application ne le touche que par `X11Session` (`GamescopeCompositor`) et le provider de sélection. Les tests passent par un faux : aucun test n'ouvre de socket ni ne charge libX11.
+- **`launcher_gamescope`** : contrat Dart pur `X11Session` (propriétés CARDINAL de la racine et d'une fenêtre, liste des fenêtres avec `_NET_WM_PID`, flux `X11Event` création/destruction/propriété) et son implémentation `LinuxX11Session` en FFI `libX11.so.6` (chargée à l'ouverture, Linux seulement ; ailleurs `X11Exception`). Deux connexions X : l'isolate courant fait les requêtes, un isolate dédié lit les événements (`XSelectInput` SubstructureNotify|PropertyChange sur la racine, PropertyChange sur chaque fenêtre) via `poll()` sur le descripteur de connexion. `open(watchEvents: false)` se passe du second : à utiliser quand on ne fait que lire et écrire des propriétés (`LinuxDisplayPerf`). Après `close()`, toute opération lève `X11Exception`. Fichiers : `xlib.dart` (liaisons), `x_connection.dart` (opérations), `x11_event_reader.dart` (isolate), `linux_x11_session.dart` (contrat). Seul package hors `launcher_linux_ffi` à importer `dart:ffi` ; l'application ne le touche que par `X11Session` (`GamescopeCompositor`) et le provider de sélection. Les tests passent par un faux ; seul `test/live_x11_session_test.dart` parle à un vrai serveur, et uniquement si `X11_TEST_DISPLAY` le désigne.
+
+### Vérifier contre un vrai Sway, sans écran
+
+`deploy/sway/headless.conf` démarre Sway et son Xwayland sans GPU ni moniteur. Le `XDG_RUNTIME_DIR` dédié l'isole de la session en cours :
+
+```sh
+mkdir -p -m 700 /tmp/sway-test
+env -u DISPLAY -u WAYLAND_DISPLAY XDG_RUNTIME_DIR=/tmp/sway-test \
+  WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+  sway -c "$PWD/deploy/sway/headless.conf" &
+# $DISPLAY du Xwayland : swaymsg exec 'sh -c "echo $DISPLAY > /tmp/sway-test/x"'
+cd packages/launcher_gamescope
+X11_TEST_DISPLAY=:0 dart test test/live_x11_session_test.dart
+```

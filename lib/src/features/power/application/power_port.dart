@@ -10,10 +10,7 @@ import 'dart:io';
 
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-
-/// Signature of the process runner, injectable so tests never touch the system.
-typedef PowerProcessRunner =
-    Future<ProcessResult> Function(String executable, List<String> arguments);
+import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
 /// A power command that could not be run or was refused by the system.
 class PowerExecutionException implements Exception {
@@ -38,9 +35,9 @@ abstract interface class PowerPort {
 /// the same way (non-zero exit, reason from stderr) and the shell can show one
 /// translated toast.
 abstract class CommandPower implements PowerPort {
-  CommandPower({PowerProcessRunner? runner}) : _run = runner ?? Process.run;
+  CommandPower({CommandRunner? runner}) : _run = runner ?? Process.run;
 
-  final PowerProcessRunner _run;
+  final CommandRunner _run;
 
   /// argv for [action]; the first element is the executable. Fixed literals
   /// only — no shell, no user input concatenated.
@@ -50,25 +47,11 @@ abstract class CommandPower implements PowerPort {
   Future<void> execute(PowerAction action) async {
     final command = commandFor(action);
     Log.power.info('power ${action.name}: ${command.join(' ')}');
-    final ProcessResult result;
     try {
-      result = await _run(command.first, command.sublist(1));
-    } on ProcessException catch (error) {
-      Log.power.warning(
-        'power ${action.name}: cannot run ${command.first}',
-        error,
-      );
+      await _run.checked(command);
+    } on CommandException catch (error) {
+      Log.power.warning('power ${action.name}: failed', error);
       throw PowerExecutionException(action, error.message);
-    }
-    if (result.exitCode != 0) {
-      final reason = '${result.stderr}'.trim();
-      Log.power.warning(
-        'power ${action.name}: exit ${result.exitCode}: $reason',
-      );
-      throw PowerExecutionException(
-        action,
-        reason.isEmpty ? 'exit code ${result.exitCode}' : reason,
-      );
     }
   }
 }

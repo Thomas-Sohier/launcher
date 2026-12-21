@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_linux_ffi/posix_signals.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
-import 'package:switch_launcher/src/lifecycle/process_launcher.dart';
+import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
+import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
+import 'package:switch_launcher/src/lifecycle/linux/steam_game_launcher.dart';
 
 /// Records signals sent to single pids; every pid is alive until killed.
 class _Signals implements PosixSignals {
@@ -46,11 +48,11 @@ void main() {
         env.entries.map((e) => '${e.key}=${e.value}\u0000').join(),
       );
 
-  ProcessLauncher launcher({Duration timeout = const Duration(seconds: 1)}) =>
-      ProcessLauncher(
+  LinuxProcess launcher({Duration timeout = const Duration(seconds: 1)}) =>
+      LinuxProcess(
         environment: const {'DISPLAY': ':2'},
         signals: signals,
-        procRoot: proc.path,
+        proc: ProcFs(root: proc.path),
         startDetached: (executable, arguments, cwd) async =>
             started.add([executable, ...arguments]),
         steamStartTimeout: timeout,
@@ -87,9 +89,8 @@ void main() {
 
     final launch = await pending;
     expect(started.single, ['steam', '-silent', 'steam://rungameid/2868840']);
-    expect(launch.tree, isTrue);
     expect(launch.pid, 600);
-    expect(launch.pgid, 600);
+    expect(launch.scope, const ProcessScope.tree(600));
     expect(launch.startTimeTicks, 1600);
   });
 
@@ -103,7 +104,7 @@ void main() {
       '${proc.path}/701/status',
     ).writeAsStringSync('Name:\tapp\nNSpid:\t701\t2\nPPid:\t700\n');
 
-    expect(launcher().windowPids(700, tree: true), {700, 701, 2});
+    expect(launcher().windowPids(const ProcessScope.tree(700)), {700, 701, 2});
   });
 
   test('pausing and closing the game never signal the Steam client', () async {
@@ -111,15 +112,16 @@ void main() {
     process(601, 600, ['/x/game']);
     final launcher_ = launcher();
 
-    expect(launcher_.groupPids(600, tree: true), {600, 601});
-    expect(launcher_.stopGroup(600, tree: true), isTrue);
-    await launcher_.terminateGroup(600, Duration.zero, tree: true);
+    const scope = ProcessScope.tree(600);
+    expect(launcher_.windowPids(scope), {600, 601});
+    expect(launcher_.pause(scope), isTrue);
+    await launcher_.terminate(scope, Duration.zero);
 
     final targets = signals.sent.map((s) => s.$1).toSet();
     expect(targets, {600, 601});
     expect(signals.sent, contains((601, Signals.sigstop)));
     expect(signals.sent, contains((601, Signals.sigterm)));
-    expect(launcher_.groupAlive(600, tree: true), isFalse);
+    expect(launcher_.isAlive(scope), isFalse);
   });
 
   test('a game Steam never starts fails with a typed error', () async {
@@ -148,7 +150,7 @@ void main() {
         isA<ProcessLaunchException>().having(
           (e) => e.message,
           'message',
-          ProcessLauncher.steamElsewhereMessage,
+          SteamGameLauncher.elsewhereMessage,
         ),
       ),
     );

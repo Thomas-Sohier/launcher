@@ -62,7 +62,7 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   (`steam -silent steam://rungameid/<appid>`, `steamAppId` dans le spec).
 - [ ] **`close_steam_after_game` non appliqué** : le réglage existe (défaut
   `true`) mais le cycle de vie ne ferme pas Steam. Le jeu est désormais suivi
-  par l'arbre de son reaper (`ProcessLauncher`) ; reste, à sa fin,
+  par l'arbre de son reaper (`SteamGameLauncher`) ; reste, à sa fin,
   `steam -shutdown` (seulement si c'est le launcher qui a démarré Steam).
 - [ ] **Jeu Steam suivi par son reaper, à valider sur la cible** : lancement
   pendant une mise à jour du client, pause/reprise (SIGSTOP de l'arbre du
@@ -421,7 +421,7 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   suivant ? Jeux à lanceur (un `.exe` qui en démarre un autre puis quitte) :
   le timeout de démarrage les voit-il comme un échec ?
 - [ ] **Jeux sous Windows** : `WindowsGameLibrary` produit l'argv, mais
-  `ProcessLauncher` lance via `setsid` et les signaux POSIX : le cycle de vie
+  `LinuxProcess` lance via `setsid` et les signaux POSIX : le cycle de vie
   n'a pas encore de backend Windows, donc un jeu ne s'y lance pas réellement.
   Les racines (`USERPROFILE`, lettres de lecteur) n'ont pas été vérifiées sur
   une vraie machine.
@@ -478,19 +478,23 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   d'`origin/main`, qui n'avait pas encore la garde. D'où les garde-fous
   (override `IOOverrides` dans `flutter_test_config.dart` + scan statique
   dans `tool/check.dart`, voir README §Tests).
-- [x] **Tests rouges sous Windows (`PosixSignals`)** : `ProcessLauncher` ne
+- [x] **Tests rouges sous Windows (`PosixSignals`)** : `LinuxProcess` ne
   résout plus `PosixSignals.instance` à la construction mais à l'usage ;
   `retained_session_*`, `options_navigation` et `launch_history` passent sur
   toute machine.
 - [x] **`CompositorPort`** : `AppController` ne construit plus de commande
-  Sway ; `SwayCompositor` (`lib/src/sway/sway_compositor.dart`) et
-  `UnsupportedCompositor` implémentent le contrat, sélection unique dans
-  `lib/src/providers/compositor_providers.dart`. Comportement Sway inchangé,
-  à revérifier sur la cible au prochain déploiement.
+  Sway ; `SwayCompositor` (`lib/src/sway/sway_compositor.dart`) implémente le
+  contrat, sélection unique dans
+  `lib/src/providers/compositor_providers.dart`.
 - [x] **Connexion à Sway refusée** : `SwayEventClient` exigeait une liste en
   réponse à `SUBSCRIBE`, Sway rend un objet (`{"success": true}`) ; depuis
   `e6db416` le lancement d'applications était désactivé sous Sway. Corrigé et
-  vérifié contre un vrai Sway headless.
+  vérifié contre un vrai Sway headless (lancement, pause, reprise,
+  récupération après crash).
+- [ ] **À valider sur la Legion Go après le découpage du cycle de vie** (testé
+  sous gamescope avec des faux seulement) : lancement d'un jeu Steam (second
+  Xwayland), Guide, retour au jeu, fermeture, réglages d'affichage du menu
+  rapide (session X11 désormais sans lecture d'événements).
 
 ## Documentation périmée
 

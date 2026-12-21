@@ -122,7 +122,7 @@ void main() {
       expect((await p.read()).fpsLimit, isNull);
     });
 
-    test('a failed open is retried, close closes the session', () async {
+    test('a failed open is retried, dispose closes the session', () async {
       var attempts = 0;
       final p = LinuxDisplayPerf(
         openSession: () async {
@@ -135,8 +135,14 @@ void main() {
         throwsA(isA<DisplayPerfException>()),
       );
       await p.setFpsLimit(30);
-      await p.close();
+      await p.dispose();
       expect(x11.closed, isTrue);
+    });
+
+    test('dispose without a session opens nothing', () async {
+      await make().dispose();
+      expect(opens, 0);
+      expect(x11.closed, isFalse);
     });
 
     test('fallback fails cleanly', () async {

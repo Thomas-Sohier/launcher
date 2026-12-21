@@ -1,27 +1,33 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
-import 'package:switch_launcher/src/lifecycle/unsupported_compositor.dart';
 import 'package:switch_launcher/src/sway/sway_compositor.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
+import 'package:switch_launcher/src/sway/sway_socket.dart';
 
 /// Faux client IPC : aucun socket.
 class _FakeIpc implements SwayIpc {
   final events = StreamController<SwayWindowEvent>.broadcast();
   final sent = <String>[];
   final results = <bool>[];
+  Exception? failure;
   Map<String, dynamic> tree = const {};
 
   @override
   Stream<SwayWindowEvent> get onWindow => events.stream;
 
   @override
-  Future<Map<String, dynamic>> getTree() async => tree;
+  Future<Map<String, dynamic>> getTree() async {
+    if (failure case final failure?) throw failure;
+    return tree;
+  }
 
   @override
   Future<bool> runCommand(String command) async {
     sent.add(command);
+    if (failure case final failure?) throw failure;
     return results.isEmpty ? true : results.removeAt(0);
   }
 
@@ -112,11 +118,43 @@ void main() {
     expect(e.window.id, 42);
   });
 
-  test('UnsupportedCompositor fails cleanly', () async {
-    const c = UnsupportedCompositor();
-    expect(await c.findWindow({1}), isNull);
-    expect(c.showLauncher(), throwsA(isA<CompositorException>()));
-    expect(c.adoptApplicationWindow(1), throwsA(isA<CompositorException>()));
-    await c.wakeDisplay();
+  test('a lost IPC only surfaces as CompositorException', () async {
+    final c = _make(
+      _FakeIpc()..failure = const SocketException('Sway command socket closed'),
+    );
+    final typed = throwsA(isA<CompositorException>());
+    await expectLater(c.findWindow({9}), typed);
+    await expectLater(c.showLauncher(), typed);
+    await expectLater(c.presentApplication(7, fullscreen: true), typed);
+    await expectLater(c.wakeDisplay(), typed);
+  });
+
+  test('no socket is announced nor found', () {
+    final empty = Directory.systemTemp.createTempSync('no-sway');
+    addTearDown(() => empty.deleteSync());
+    expect(
+      resolveSwaySocketPath({
+        'SWAYSOCK': '${empty.path}/gone.sock',
+        'XDG_RUNTIME_DIR': empty.path,
+      }, runUserRoot: empty.path),
+      isNull,
+    );
+  });
+
+  test('the socket is found from the environment, then by scanning', () {
+    final root = Directory.systemTemp.createTempSync('sway');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final user = Directory('${root.path}/1000')..createSync();
+    final found = File('${user.path}/sway-ipc.1000.42.sock')..createSync();
+    final announced = File('${root.path}/announced.sock')..createSync();
+    expect(
+      resolveSwaySocketPath({
+        'SWAYSOCK': announced.path,
+        'XDG_RUNTIME_DIR': user.path,
+      }),
+      announced.path,
+    );
+    expect(resolveSwaySocketPath({'XDG_RUNTIME_DIR': user.path}), found.path);
+    expect(resolveSwaySocketPath(const {}, runUserRoot: root.path), found.path);
   });
 }

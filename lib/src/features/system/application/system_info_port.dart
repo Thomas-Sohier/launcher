@@ -4,13 +4,7 @@
 // [SystemInfoPort] only, and each platform gets one file next to this one,
 // selected in `providers/system_providers.dart` (AGENTS.md § Portabilité).
 
-import 'dart:io';
-
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
-
-/// Signature of the process runner, injectable so tests never run `df`.
-typedef SystemInfoProcessRunner =
-    Future<ProcessResult> Function(String executable, List<String> arguments);
 
 /// One reading of the host platform.
 abstract interface class SystemInfoPort {

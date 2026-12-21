@@ -2,7 +2,8 @@
 // (socket AF_UNIX réel = écran bleu Windows) : le port reçoit des factices.
 
 import 'package:dbus/dbus.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/steamos_manager_source.dart';
 
 const _manager = 'com.steampowered.SteamOSManager1';
 const _managerPath = '/com/steampowered/SteamOSManager1';
@@ -100,6 +101,13 @@ class DBusSteamOsManager implements SteamOsManagerSource {
     'GpuPerformanceLevel',
     const DBusString('auto'),
   );
+
+  @override
+  Future<void> close() async {
+    final client = _client;
+    _client = null;
+    await client?.close();
+  }
 }
 
 class DBusLogindBrightness implements LogindBrightnessSink {
@@ -117,5 +125,12 @@ class DBusLogindBrightness implements LogindBrightnessSink {
       DBusString(device),
       DBusUint32(value),
     ], replySignature: DBusSignature(''));
+  }
+
+  @override
+  Future<void> close() async {
+    final client = _client;
+    _client = null;
+    await client?.close();
   }
 }

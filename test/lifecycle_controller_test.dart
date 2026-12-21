@@ -41,23 +41,23 @@ class _FakeProcess implements ProcessPort {
   }) async {
     launches++;
     handle = _FakeProcessHandle(101);
-    return ProcessLaunch(process: handle, pid: 101, pgid: 202);
+    return ProcessLaunch(process: handle, scope: const ProcessScope.group(202));
   }
 
   @override
-  bool stopGroup(int pgid, {bool tree = false}) {
+  bool pause(ProcessScope scope) {
     events.add('stop');
     return stopSucceeds;
   }
 
   @override
-  bool continueGroup(int pgid, {bool tree = false}) {
+  bool resume(ProcessScope scope) {
     events.add('continue');
     return continueSucceeds;
   }
 
   @override
-  bool groupAlive(int pgid, {bool tree = false}) {
+  bool isAlive(ProcessScope scope) {
     if (descendantChecksBeforeExit case final limit?) {
       return _aliveChecks++ < limit;
     }
@@ -67,28 +67,21 @@ class _FakeProcess implements ProcessPort {
   void exitLeader() => handle._exit.complete(0);
 
   @override
-  bool pidInGroup(int pid, int pgid, {bool tree = false}) => pid == 101;
+  bool matches(ProcessIdentity identity) => true;
 
   @override
-  Set<int> groupPids(int pgid, {bool tree = false}) => {101};
-  @override
-  Set<int> windowPids(int pgid, {bool tree = false}) => {101};
+  Set<int> windowPids(ProcessScope scope) => {101};
 
   @override
-  Future<void> terminateGroup(
-    int pgid,
-    Duration timeout, {
-    bool tree = false,
-  }) async {
+  Future<void> terminate(ProcessScope scope, Duration timeout) async {
     events.add('terminate');
     alive = false;
   }
 }
 
-class _StaleIdentityProcess extends _FakeProcess
-    implements ProcessIdentityPort {
+class _StaleIdentityProcess extends _FakeProcess {
   @override
-  bool identityMatches(PausedSessionRecord record) => false;
+  bool matches(ProcessIdentity identity) => false;
 }
 
 class _FakeIsolation implements InputIsolationService {
@@ -232,16 +225,16 @@ class _FakeCompositor implements CompositorPort {
 }
 
 class _FakeStore implements PausedSessionStore {
-  PausedSessionRecord? record;
+  ProcessIdentity? record;
   bool failWrite = false;
   int writes = 0;
   int clears = 0;
 
   @override
-  Future<PausedSessionRecord?> read() async => record;
+  Future<ProcessIdentity?> read() async => record;
 
   @override
-  Future<void> write(PausedSessionRecord value) async {
+  Future<void> write(ProcessIdentity value) async {
     writes++;
     if (failWrite) throw StateError('disk full');
     record = value;
@@ -453,9 +446,9 @@ void main() {
     final process = _StaleIdentityProcess();
     final sway = _FakeCompositor();
     final store = _FakeStore()
-      ..record = const PausedSessionRecord(
+      ..record = const ProcessIdentity(
         pid: 101,
-        pgid: 202,
+        scope: ProcessScope.group(202),
         startTimeTicks: 12,
       );
     final controller = _controller(process, sway, store);

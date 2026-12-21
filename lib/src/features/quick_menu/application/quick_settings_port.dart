@@ -152,6 +152,9 @@ abstract interface class QuickSettingsPort {
 
   /// Fréquence GPU fixe en MHz ; null rend la main au pilote (`auto`).
   Future<void> setGpuClock(int? mhz);
+
+  /// Libère les ressources du backend.
+  Future<void> dispose();
 }
 
 /// Repli : le menu s'ouvre, tout est grisé, toute écriture échoue avec un
@@ -163,6 +166,8 @@ class UnsupportedQuickSettings implements QuickSettingsPort {
 
   @override
   Future<QuickSettings> read() async => QuickSettings.unavailable;
+  @override
+  Future<void> dispose() async {}
   @override
   Future<void> setBrightness(double value) async =>
       throw const QuickSettingsException(QuickSetting.brightness, reason);

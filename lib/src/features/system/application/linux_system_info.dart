@@ -13,12 +13,13 @@ import 'dart:io';
 
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
+import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
 class LinuxSystemInfo implements SystemInfoPort {
   LinuxSystemInfo({
     String root = '/',
     this.diskPath = '/',
-    SystemInfoProcessRunner? runner,
+    CommandRunner? runner,
   }) : _root = root,
        _run = runner ?? Process.run;
 
@@ -27,7 +28,7 @@ class LinuxSystemInfo implements SystemInfoPort {
   /// Filesystem whose free space is reported: the one holding the launcher.
   final String diskPath;
 
-  final SystemInfoProcessRunner _run;
+  final CommandRunner _run;
 
   @override
   Future<SystemInfo> read() async {
@@ -78,14 +79,13 @@ class LinuxSystemInfo implements SystemInfoPort {
   /// `df -P -k` output, in bytes. A missing `df` or a refused mount leaves the
   /// row empty rather than showing a wrong figure.
   Future<({int? free, int? total})> _disk() async {
-    final ProcessResult result;
+    final String output;
     try {
-      result = await _run('df', ['-P', '-k', diskPath]);
-    } on ProcessException {
+      output = await _run.checked(['df', '-P', '-k', diskPath]);
+    } on CommandException {
       return (free: null, total: null);
     }
-    if (result.exitCode != 0) return (free: null, total: null);
-    final lines = '${result.stdout}'
+    final lines = output
         .split('\n')
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)

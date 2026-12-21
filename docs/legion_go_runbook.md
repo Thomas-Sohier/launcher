@@ -205,7 +205,7 @@ busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement/
 `--xwayland-count 2` (sockets `/tmp/.X11-unix/X0` et `X1`) et
 `STEAM_MULTIPLE_XWAYLANDS=1` : Steam (sur `:0`) ouvre les jeux sur `:1`, alors
 que `GAMESCOPECTRL_BASELAYER_APPID` reste sur la racine de `:0`. Le launcher
-ouvre donc aussi `:1` (`nextXwaylandDisplay`). Si « Démarrage… » ne finit
+ouvre donc aussi `:1` (`GamescopeConnector`). Si « Démarrage… » ne finit
 jamais, chercher la fenêtre du jeu :
 
 ```bash

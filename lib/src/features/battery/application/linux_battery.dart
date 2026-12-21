@@ -16,12 +16,23 @@ abstract interface class UPowerSource {
 
   /// Fires when any property changed; the caller re-reads.
   Stream<void> get changes;
+
+  Future<void> close();
 }
 
 class LinuxBattery implements BatteryPort {
   LinuxBattery({UPowerSource? source}) : _source = source ?? DBusUPowerSource();
 
   final UPowerSource _source;
+
+  @override
+  Future<void> dispose() async {
+    try {
+      await _source.close();
+    } on Object catch (e) {
+      Log.battery.warning('UPower close failed', e);
+    }
+  }
 
   @override
   Stream<BatteryStatus?> watch() async* {
@@ -97,4 +108,12 @@ class DBusUPowerSource implements UPowerSource {
   @override
   Stream<void> get changes =>
       _obj.propertiesChanged.where((s) => s.propertiesInterface == _iface);
+
+  @override
+  Future<void> close() async {
+    final client = _client;
+    _client = null;
+    _object = null;
+    await client?.close();
+  }
 }

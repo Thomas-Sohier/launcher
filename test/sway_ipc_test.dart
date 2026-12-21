@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
+import 'package:switch_launcher/src/sway/sway_protocol.dart';
 
 Uint8List _frame(int type, String payload) {
   final bytes = utf8.encode(payload);
@@ -91,11 +92,11 @@ void main() {
       });
       addTearDown(server.close);
 
-      final subscribing = SwayEventClient.subscribe(const ['window'], path);
+      final subscribing = SwayEventClient.subscribe(path, const ['window']);
       if (accepted) {
         await (await subscribing).close();
       } else {
-        await expectLater(subscribing, throwsA(isA<StateError>()));
+        await expectLater(subscribing, throwsA(isA<SocketException>()));
       }
     });
   }

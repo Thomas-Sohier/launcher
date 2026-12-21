@@ -331,8 +331,41 @@ ligne affiche le brouillon entre deux chevrons, éteints aux bornes.
 
 L'UI ne connaît pas Sway : elle lit `appControllerProvider` et
 `compositorWarningProvider` (`providers/compositor_providers.dart`), qui choisit
-l'implémentation de `CompositorPort` (gamescope si `GAMESCOPE_WAYLAND_DISPLAY` est défini, sinon Sway si une socket IPC est joignable,
-sinon `UnsupportedCompositor`). Sous gamescope, `GamescopeCompositor` ne parle qu'au contrat `X11Session` (package `launcher_gamescope`).
+le `CompositorConnector` (gamescope si `GAMESCOPE_WAYLAND_DISPLAY` est défini,
+sinon Sway). Son `connect()` rend un `CompositorPort` prêt, ou lève
+`CompositorException` après avoir refermé ce qu'il avait ouvert : le contrôleur
+reste alors null, l'accueil navigable et le lancement désactivé
+(`CompositorBootFailure`). Sous gamescope, `GamescopeCompositor` ne parle qu'au contrat `X11Session` (package `launcher_gamescope`).
+
+```text
+lifecycle/
+  app_controller.dart           machine à états d'une application, sans rien de Linux
+  window_tracker.dart           fenêtre ↔ processus (événements, puis sondage 150 ms)
+  paused_session_recovery.dart  réveil d'une application gelée après un crash
+  guide_input_coordinator.dart  isolation de l'entrée, opérations Guide sérialisées
+  ports/                        un contrat par fichier : compositeur, processus,
+                                fenêtre Guide, session en pause
+  linux/                        linux_process.dart (ProcessPort, setsid),
+                                process_control.dart (signaux), proc_fs.dart (/proc),
+                                steam_game_launcher.dart (client Steam et reaper)
+sway/                           connecteur, compositeur, client IPC, trames, socket, arbre
+gamescope/                      connecteur, compositeur (politique d'affichage), groupe de
+                                sessions X11, attribution des appids, détection de la session
+```
+
+`ProcessScope` dit ce que visent la pause et la fermeture : un groupe de
+processus (`.group`) ou un arbre (`.tree`, jeu Steam qui partage le groupe du
+client). `AppController` reçoit tous ses ports : `processPortProvider` et
+`pausedSessionStoreProvider` les choisissent, à côté du connecteur. Ajouter un
+compositeur : un `CompositorConnector`, un `CompositorPort` et une branche dans
+`compositorConnectorProvider`.
+
+Les commandes système courtes (`systemctl`, `nmcli`, `rfkill`, `wpctl`, `df`)
+passent par `CommandRunner.checked` (`shared/system/command_runner.dart`), qui
+lève `CommandException` ; chaque backend la traduit dans son contrat.
+
+Un port qui garde une ressource ouverte (D-Bus, X11) la libère dans `dispose()`,
+appelé par son provider (`ref.onDispose(port.dispose)`).
 
 **Menu rapide — onglets.** L'onglet courant est souligné d'une barre à
 l'accent (`LauncherSurfaces.tabIndicator`) et les autres sont atténués

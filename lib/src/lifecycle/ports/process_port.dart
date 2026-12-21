@@ -1,0 +1,136 @@
+// Contrat de lancement et de contrôle des applications. Aucun signal, chemin
+// ou binaire ici : l'implémentation Linux est dans `lifecycle/linux/`.
+
+import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+
+/// The set of processes that make up one application: what pausing, resuming
+/// and closing act on.
+@immutable
+class ProcessScope {
+  /// The process group [id].
+  const ProcessScope.group(this.id) : isTree = false;
+
+  /// The process tree rooted at [id]. For an application that shares its
+  /// group with something else (a Steam game inside the Steam client's
+  /// group): only the tree is reached, never the client.
+  const ProcessScope.tree(this.id) : isTree = true;
+
+  final int id;
+  final bool isTree;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProcessScope && id == other.id && isTree == other.isTree;
+
+  @override
+  int get hashCode => Object.hash(id, isTree);
+
+  @override
+  String toString() => '${isTree ? 'process tree' : 'process group'} $id';
+}
+
+/// Handle minimal d'un processus, testable sans créer de processus réel.
+abstract interface class ProcessHandle {
+  int get pid;
+  Future<int> get exitCode;
+}
+
+class ProcessLaunch {
+  const ProcessLaunch({
+    required this.process,
+    required this.scope,
+    this.startTimeTicks,
+  });
+
+  final ProcessHandle process;
+  final ProcessScope scope;
+
+  /// See [ProcessIdentity.startTimeTicks].
+  final int? startTimeTicks;
+
+  int get pid => process.pid;
+
+  ProcessIdentity get identity =>
+      ProcessIdentity(pid: pid, scope: scope, startTimeTicks: startTimeTicks);
+}
+
+/// What identifies an application beyond the life of the launcher: enough to
+/// find it again after a crash without mistaking another process for it.
+@immutable
+class ProcessIdentity {
+  const ProcessIdentity({
+    required this.pid,
+    required this.scope,
+    this.startTimeTicks,
+  });
+
+  final int pid;
+  final ProcessScope scope;
+
+  /// Start time of the process, in a unit of the implementation: it tells the
+  /// application from a newer process that reuses its pid.
+  final int? startTimeTicks;
+}
+
+/// Lance les applications et contrôle leurs processus.
+abstract interface class ProcessPort {
+  /// Starts [application]. For a Steam game it returns once the game itself
+  /// runs, and throws [ProcessLaunchException] if it never does. While it
+  /// waits, [isCancelled] is polled; once true the wait stops with
+  /// [ProcessLaunchCancelledException].
+  Future<ProcessLaunch> launch(
+    CatalogApplication application, {
+    bool Function()? isCancelled,
+  });
+
+  /// Freezes [scope]. False when it could not be reached.
+  bool pause(ProcessScope scope);
+
+  /// Unfreezes [scope]. False when it could not be reached.
+  bool resume(ProcessScope scope);
+
+  bool isAlive(ProcessScope scope);
+
+  /// The pids a window of [scope] may announce: those of its processes, plus
+  /// each one's pid inside its own pid namespace — a Flatpak app sees itself
+  /// as pid 2 in its sandbox and says so.
+  Set<int> windowPids(ProcessScope scope);
+
+  /// Asks [scope] to exit, then forces it after [timeout]. Throws
+  /// [ProcessControlException] if it survives.
+  Future<void> terminate(ProcessScope scope, Duration timeout);
+
+  /// True when the live process still is the one [identity] describes, not a
+  /// newer one that reuses its pid.
+  bool matches(ProcessIdentity identity);
+}
+
+/// The application could not be started (translated by the implementation).
+class ProcessLaunchException implements Exception {
+  const ProcessLaunchException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'ProcessLaunchException: $message';
+}
+
+/// The launch was abandoned through `isCancelled` before the app appeared.
+class ProcessLaunchCancelledException implements Exception {
+  const ProcessLaunchCancelledException();
+
+  @override
+  String toString() => 'ProcessLaunchCancelledException';
+}
+
+/// A running application could not be controlled (translated by the
+/// implementation).
+class ProcessControlException implements Exception {
+  const ProcessControlException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

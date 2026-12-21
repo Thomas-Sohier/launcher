@@ -10,6 +10,9 @@ abstract interface class BatteryPort {
   /// no battery (desktop, UPower missing): the indicator is hidden.
   /// Never fails.
   Stream<BatteryStatus?> watch();
+
+  /// Releases what the backend opened.
+  Future<void> dispose();
 }
 
 /// Platforms without a backend: no battery, indicator hidden.
@@ -18,4 +21,7 @@ class UnsupportedBattery implements BatteryPort {
 
   @override
   Stream<BatteryStatus?> watch() => Stream.value(null);
+
+  @override
+  Future<void> dispose() async {}
 }

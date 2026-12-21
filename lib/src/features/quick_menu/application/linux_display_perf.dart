@@ -37,10 +37,16 @@ class LinuxDisplayPerf implements DisplayPerfPort {
     throw e;
   });
 
-  Future<void> close() async {
+  @override
+  Future<void> dispose() async {
     final s = _session;
     _session = null;
-    if (s != null) await (await s).close();
+    if (s == null) return;
+    try {
+      await (await s).close();
+    } on Object catch (e) {
+      Log.perf.warning('X11 session close failed', e);
+    }
   }
 
   Future<int?> _get(String atom) async {

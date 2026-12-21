@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/lifecycle/process_launcher.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
+import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 
 void main() {
   late Directory root;
@@ -23,26 +25,56 @@ void main() {
     stat(11, line('(foo) (bar)', 42));
     stat(12, '12 (x) S 1');
     stat(13, 'garbage');
-    final l = ProcessLauncher(procRoot: root.path);
-    expect(l.pidInGroup(10, 42), isTrue);
-    expect(l.pidInGroup(11, 42), isTrue);
-    expect(l.pidInGroup(12, 42), isFalse);
-    expect(l.pidInGroup(13, 42), isFalse);
-    expect(l.groupPids(42), {10, 11});
+    final proc = ProcFs(root: root.path);
+    expect(proc.stat(10), (parent: 1, pgid: 42, startTime: 777));
+    expect(proc.stat(11)?.pgid, 42);
+    expect(proc.stat(12), isNull);
+    expect(proc.stat(13), isNull);
+    expect(proc.stat(99), isNull);
+    expect(proc.groupMembers(42), {10, 11});
+  });
+
+  test('a record matches its process, not a newer one with the same pid', () {
+    stat(42, line('foo', 42));
+    final l = LinuxProcess(
+      environment: const {},
+      proc: ProcFs(root: root.path),
+    );
+    ProcessIdentity started(int? ticks) => ProcessIdentity(
+      pid: 42,
+      scope: const ProcessScope.group(42),
+      startTimeTicks: ticks,
+    );
+    expect(l.matches(started(777)), isTrue);
+    expect(l.matches(started(null)), isTrue);
+    expect(l.matches(started(778)), isFalse);
   });
 
   test(
     'a launched process is followed in its own group, not the launcher\'s',
     () async {
-      final l = ProcessLauncher();
+      final l = LinuxProcess(environment: const {});
       final res = await l.launch(
         const MenuEntry(id: 's', title: 'S', exec: 'sleep', args: ['5']),
       );
       addTearDown(() => Process.killPid(res.pid));
-      expect(res.pgid, res.pid);
-      expect(l.groupPids(res.pgid), {res.pid});
-      expect(l.pidInGroup(pid, res.pgid), isFalse);
+      expect(res.scope, ProcessScope.group(res.pid));
+      expect(l.windowPids(res.scope), {res.pid});
     },
     skip: Platform.isLinux ? false : 'setsid is Linux-only',
   );
+
+  test('a real process group is paused, resumed and terminated', () async {
+    final l = LinuxProcess(environment: const {});
+    final res = await l.launch(
+      const MenuEntry(id: 's', title: 'S', exec: 'sleep', args: ['30']),
+    );
+    addTearDown(() => Process.killPid(res.pid, ProcessSignal.sigkill));
+    expect(l.matches(res.identity), isTrue);
+    expect(l.pause(res.scope), isTrue);
+    expect(l.isAlive(res.scope), isTrue);
+    // A frozen process still exits: terminate() wakes it up.
+    await l.terminate(res.scope, const Duration(seconds: 5));
+    expect(l.isAlive(res.scope), isFalse);
+  }, skip: Platform.isLinux ? false : 'setsid is Linux-only');
 }

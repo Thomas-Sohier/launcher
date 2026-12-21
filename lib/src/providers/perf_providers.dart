@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 
 String? _env(String name) {
@@ -20,9 +21,9 @@ String? _env(String name) {
 }
 
 DisplayPerfPort platformDisplayPerf() {
-  if (Platform.isLinux && _env('GAMESCOPE_WAYLAND_DISPLAY') != null) {
+  if (Platform.isLinux && isGamescopeSession(Platform.environment)) {
     return LinuxDisplayPerf(
-      openSession: () => LinuxX11Session.open(),
+      openSession: () => LinuxX11Session.open(watchEvents: false),
       vrsConfigPath: _env('RADV_FORCE_VRS_CONFIG_FILE'),
     );
   }
@@ -42,7 +43,7 @@ PerfOverlayPort Function() createPerfOverlayPort = platformPerfOverlay;
 
 final displayPerfPortProvider = Provider<DisplayPerfPort>((ref) {
   final port = createDisplayPerfPort();
-  if (port is LinuxDisplayPerf) ref.onDispose(port.close);
+  ref.onDispose(port.dispose);
   return port;
 });
 

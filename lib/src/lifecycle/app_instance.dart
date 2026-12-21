@@ -1,110 +1,58 @@
-// Layer 4 — runtime registry entry (§6.3).
-//
-//   { id, entry, pid, pgid, con_id, app_id, class, workspace, state }
-//
-// This is the "runtime truth" of a launched app. It is intentionally separate
-// from config (MenuEntry) and is never persisted to config.toml.
+// Layer 4 — runtime registry entry (§6.3): the "runtime truth" of a launched
+// application. It is intentionally separate from config (MenuEntry) and is
+// never persisted to config.toml.
 
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/lifecycle/ports/compositor_port.dart';
+import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 
-/// Représentation en mémoire du processus et de la surface Wayland d'un jeu actif.
+/// Représentation en mémoire du processus et de la fenêtre d'une application.
 class AppInstance {
   AppInstance({
     required this.entry,
-    required this.process,
-    required this.pid,
-    required this.pgid,
-    this.startTimeTicks,
-    this.tree = false,
+    required ProcessLaunch launch,
     LifecycleState state = LifecycleState.starting,
-    DateTime? startedAt,
-  }) : _state = state,
-       startedAt = startedAt ?? DateTime.now();
+  }) : _launch = launch,
+       _state = state;
+
+  /// Définition de l'application lancée.
+  final CatalogApplication entry;
+  final ProcessLaunch _launch;
 
   /// Identifiant stable issu de config.toml (§6.3 `id`).
   String get id => entry.id;
 
-  /// Définition de configuration du jeu lancé.
-  final CatalogApplication entry;
+  /// Handle du processus leader (surveillance de terminaison/crash).
+  ProcessHandle get process => _launch.process;
+  int get pid => _launch.pid;
 
-  /// Handle du processus système Dart (surveillance de terminaison/crash).
-  final ProcessHandle process;
+  /// Processus visés par la pause, la reprise et la fermeture.
+  ProcessScope get scope => _launch.scope;
 
-  /// PID du processus leader.
-  final int pid;
-
-  /// PGID (Process Group ID) ciblé par les signaux POSIX kill(-pgid).
-  final int pgid;
-
-  /// [pgid] is the root of a process tree, not a group (Steam game).
-  final bool tree;
-
-  /// Start time used to reject a stale PID during crash recovery.
-  final int? startTimeTicks;
-
-  /// Horodatage de lancement pour le calcul du temps de jeu.
-  final DateTime startedAt;
-
-  // --- Propriétés de surface Wayland / Sway (résolues après corrélation §6.4) ---
-  int? _conId;
-  String? _appId;
-  String? _windowClass;
-
-  int? get conId => _conId;
-  String? get appId => _appId;
-  String? get windowClass => _windowClass;
-
-  bool get hasWindow => _conId != null;
-
-  // --- Machine à états sécurisée (FSM) ---
-  LifecycleState _state;
-  LifecycleState get state => _state;
-
-  /// Valide automatiquement la conformité de la transition.
-  set state(LifecycleState nextState) {
-    _state = assertTransition(_state, nextState);
-  }
-
-  void transitionTo(LifecycleState nextState) {
-    _state = assertTransition(_state, nextState);
-  }
-
-  /// Associe atomiquement la fenêtre Sway dès que la corrélation PID est établie.
-  void attachWindow({required int conId, String? appId, String? windowClass}) {
-    _conId = conId;
-    _appId = appId;
-    _windowClass = windowClass;
-  }
-
-  /// Invalide la référence de conteneur lorsque Sway émet un événement de fermeture.
-  void detachWindow() {
-    _conId = null;
-  }
-
-  // --- Helpers de comportement et de diagnostic ---
+  /// Ce qui permet de la retrouver après un crash du launcher.
+  ProcessIdentity get identity => _launch.identity;
 
   bool get isPausable => entry.launchSpec.profile == AppProfile.pausable;
-  bool get isRunning => _state == LifecycleState.running;
-  bool get isPaused => _state == LifecycleState.paused;
-  bool get isTransitioning => _state.isTransitioning;
 
-  /// Durée de la session de jeu actuelle.
-  Duration get sessionDuration => DateTime.now().difference(startedAt);
+  /// Fenêtre affichée, null avant la corrélation (§6.4) ou après sa fermeture.
+  CompositorWindow? get window => _window;
+  int? get windowId => _window?.id;
+  CompositorWindow? _window;
 
-  /// Sérialisation pour le fichier d'état de crash recovery (`active.json`, §6.13).
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'pgid': pgid,
-    'pid': pid,
-    'con_id': _conId,
-    'state': _state.name,
-    'started_at': startedAt.toIso8601String(),
-  };
+  void attachWindow(CompositorWindow window) => _window = window;
+  void detachWindow() => _window = null;
+
+  LifecycleState get state => _state;
+  LifecycleState _state;
+
+  /// Lève si la transition n'est pas permise par la machine à états.
+  void transitionTo(LifecycleState next) {
+    _state = assertTransition(_state, next);
+  }
 
   @override
   String toString() =>
-      'AppInstance(id:$id pid:$pid pgid:$pgid con:$_conId '
-      'state:${_state.name} duration:${sessionDuration.inMinutes}m)';
+      'AppInstance(id:$id pid:$pid scope:$scope window:$windowId '
+      'state:${_state.name})';
 }

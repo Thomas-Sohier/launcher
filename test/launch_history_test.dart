@@ -25,6 +25,8 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:toml/toml.dart';
 
+import 'support/lifecycle_fakes.dart';
+
 CatalogApplication _app(String id) => CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: id,
@@ -400,7 +402,9 @@ void main() {
 class _Controller extends AppController {
   _Controller()
     : super(
-        compositor: _NoopSway(),
+        compositor: NoopCompositor(),
+        process: NoProcessPort(),
+        pausedStore: MemoryPausedSessionStore(),
         options: const LifecycleOptions(
           launchTimeout: Duration(milliseconds: 10),
           closeTimeout: Duration(milliseconds: 10),
@@ -430,33 +434,4 @@ class _Controller extends AppController {
     await _states.close();
     await super.dispose();
   }
-}
-
-class _NoopSway implements CompositorPort {
-  @override
-  Stream<CompositorWindowEvent> get onWindow => const Stream.empty();
-
-  @override
-  Future<CompositorWindow?> findWindow(Set<int> pids) async => null;
-
-  @override
-  Future<void> presentApplication(
-    int windowId, {
-    required bool fullscreen,
-  }) async {}
-
-  @override
-  Future<void> adoptApplicationWindow(int windowId) async {}
-
-  @override
-  Future<void> showApplication(int? windowId) async {}
-
-  @override
-  Future<void> showLauncher() async {}
-
-  @override
-  Future<void> wakeDisplay() async {}
-
-  @override
-  Future<void> close() async {}
 }

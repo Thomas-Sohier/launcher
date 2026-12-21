@@ -15,8 +15,8 @@ import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
 
 class MacOsGameLibrary extends FileSystemGameLibrary {
-  MacOsGameLibrary({Map<String, String>? environment})
-    : _environment = environment ?? Platform.environment;
+  MacOsGameLibrary({required Map<String, String> environment})
+    : _environment = environment;
 
   final Map<String, String> _environment;
 
