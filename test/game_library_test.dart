@@ -138,6 +138,17 @@ void main() {
       ]);
     });
 
+    test('hidden: true lists dot-folders too (Y in the browser)', () async {
+      for (final name in ['a', '.local']) {
+        Directory('${root.path}/$name').createSync();
+      }
+
+      expect(await WindowsGameLibrary().subfolders(root.path, hidden: true), [
+        '${root.path}/.local',
+        '${root.path}/a',
+      ]);
+    });
+
     test('an unreadable folder is reported in the contract type', () {
       expect(
         WindowsGameLibrary().subfolders('${root.path}/gone'),

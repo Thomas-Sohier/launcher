@@ -135,6 +135,8 @@ class AppStrings {
 }
 
 const _fr = <String, String>{
+  'Show hidden folders': 'Afficher les dossiers cachés',
+  'Hide hidden folders': 'Masquer les dossiers cachés',
   'This controller cannot reassign the Guide button.':
       'Le bouton Guide ne peut pas être réassigné sur cette manette.',
   'Steam is open on the desktop: close it to launch this game.':

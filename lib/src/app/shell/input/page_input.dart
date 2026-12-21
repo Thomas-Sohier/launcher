@@ -138,6 +138,9 @@ class GameFoldersInput extends ShellInput {
       case NavKey.b:
         sfx(SoundEffect.back);
         notifier.back();
+      case NavKey.y when panel is GameFolderBrowser:
+        sfx(SoundEffect.select);
+        notifier.toggleHidden();
       default:
         break;
     }

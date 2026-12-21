@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/game_scanner.dart';
@@ -61,6 +62,12 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
       '/',
     ];
   }
+
+  @override
+  Future<List<String>> applicationRoots() async => [
+    for (final dir in SourceEnvironment.fromMap(_environment).applicationDirs)
+      if (await Directory(dir).exists()) dir,
+  ];
 
   @override
   Future<bool> isGame(File file) async {

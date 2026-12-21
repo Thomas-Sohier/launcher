@@ -23,6 +23,9 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 
 /// In-memory file system: each folder maps to its subfolders.
 class _FakeLibrary implements GameLibraryPort {
+  @override
+  Future<List<String>> applicationRoots() async => const [];
+
   _FakeLibrary({
     this.games = const [],
     Map<String, List<int>>? artwork,
@@ -50,7 +53,7 @@ class _FakeLibrary implements GameLibraryPort {
   Future<List<String>> roots() async => ['/home/kiosk', '/media/kiosk/USB'];
 
   @override
-  Future<List<String>> subfolders(String folder) async {
+  Future<List<String>> subfolders(String folder, {bool hidden = false}) async {
     final children = _tree[folder];
     if (children == null) throw const GameLibraryException('Permission denied');
     return children;

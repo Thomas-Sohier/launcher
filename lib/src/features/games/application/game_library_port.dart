@@ -30,8 +30,12 @@ abstract interface class GameLibraryPort {
   /// Where the folder browser starts: the home folder, mounted drives…
   Future<List<String>> roots();
 
-  /// Visible subfolders of [folder], sorted by name.
-  Future<List<String>> subfolders(String folder);
+  /// Extra starting points of the application picker: the folders that
+  /// hold `.desktop` files, hidden ones included (`~/.local/share/…`).
+  Future<List<String>> applicationRoots();
+
+  /// Subfolders of [folder], sorted by name; dot-folders only with [hidden].
+  Future<List<String>> subfolders(String folder, {bool hidden = false});
 
   /// Pictures directly inside [folder], sorted by name: the profile picture
   /// picker (Settings › Profile) browses the same places as the game folders,
@@ -92,12 +96,17 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
   /// checked when it is displayed.
   static const imageExtensions = {'.png', '.jpg', '.jpeg', '.webp'};
 
+  /// None by default: only platforms with `.desktop` files have some.
   @override
-  Future<List<String>> subfolders(String folder) async {
+  Future<List<String>> applicationRoots() async => const [];
+
+  @override
+  Future<List<String>> subfolders(String folder, {bool hidden = false}) async {
     try {
       final folders = <String>[
         await for (final entity in Directory(folder).list(followLinks: false))
-          if (entity is Directory && !isHidden(entity.path)) entity.path,
+          if (entity is Directory && (hidden || !isHidden(entity.path)))
+            entity.path,
       ];
       return folders..sort(_byName);
     } on FileSystemException catch (error) {
@@ -240,7 +249,11 @@ class UnsupportedGameLibrary implements GameLibraryPort {
   Future<List<String>> roots() async => throw _unsupported;
 
   @override
-  Future<List<String>> subfolders(String folder) async => throw _unsupported;
+  Future<List<String>> applicationRoots() async => throw _unsupported;
+
+  @override
+  Future<List<String>> subfolders(String folder, {bool hidden = false}) async =>
+      throw _unsupported;
 
   @override
   Future<List<String>> images(String folder) async => throw _unsupported;

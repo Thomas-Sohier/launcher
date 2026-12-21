@@ -31,6 +31,9 @@ class _FixedBatteries implements ControllerBatteryPort {
 
 /// In-memory file system: folders and the pictures they hold.
 class _FakeLibrary implements GameLibraryPort {
+  @override
+  Future<List<String>> applicationRoots() async => const [];
+
   _FakeLibrary({this.pictures = const {}});
 
   final Map<String, List<String>> pictures;
@@ -44,7 +47,8 @@ class _FakeLibrary implements GameLibraryPort {
   Future<List<String>> roots() async => ['/home/kiosk'];
 
   @override
-  Future<List<String>> subfolders(String folder) async => _tree[folder] ?? [];
+  Future<List<String>> subfolders(String folder, {bool hidden = false}) async =>
+      _tree[folder] ?? [];
 
   @override
   Future<List<String>> images(String folder) async =>

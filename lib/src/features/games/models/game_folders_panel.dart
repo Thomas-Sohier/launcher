@@ -70,6 +70,7 @@ class GameFolderBrowser extends GameFoldersPanel {
     this.picker = FolderPicker.gameFolder,
     this.selected = 0,
     this.loading = false,
+    this.showHidden = false,
   }) : roots = List.unmodifiable(roots),
        folders = List.unmodifiable(folders),
        files = List.unmodifiable(files);
@@ -89,6 +90,9 @@ class GameFolderBrowser extends GameFoldersPanel {
 
   /// A listing is being read; the browser ignores A until it lands.
   final bool loading;
+
+  /// Dot-folders are listed too (toggled with Y).
+  final bool showHidden;
 
   bool get atRoots => path == null;
 
@@ -122,6 +126,7 @@ class GameFolderBrowser extends GameFoldersPanel {
         picker: picker,
         selected: selected ?? this.selected,
         loading: loading ?? this.loading,
+        showHidden: showHidden,
       );
 
   @override
@@ -131,6 +136,7 @@ class GameFolderBrowser extends GameFoldersPanel {
       picker == other.picker &&
       selected == other.selected &&
       loading == other.loading &&
+      showHidden == other.showHidden &&
       listEquals(roots, other.roots) &&
       listEquals(folders, other.folders) &&
       listEquals(files, other.files);
@@ -141,6 +147,7 @@ class GameFolderBrowser extends GameFoldersPanel {
     picker,
     selected,
     loading,
+    showHidden,
     Object.hashAll(roots),
     Object.hashAll(folders),
     Object.hashAll(files),

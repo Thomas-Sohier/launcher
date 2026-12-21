@@ -54,6 +54,24 @@ class SourceEnvironment {
     p.posix.join(dataHome, 'flatpak/exports/share'),
   ];
 
+  /// `.desktop` folders of the system and the user, Flatpak exports aside.
+  List<String> get desktopApplicationDirs => [
+    p.posix.join(dataHome, 'applications'),
+    for (final dir in dataDirs)
+      if (!dir.contains('flatpak/exports')) p.posix.join(dir, 'applications'),
+  ];
+
+  /// `.desktop` files exported by Flatpak: system, then user.
+  List<String> get flatpakApplicationDirs => [
+    for (final dir in flatpakExports) p.posix.join(dir, 'applications'),
+  ];
+
+  /// Every folder holding `.desktop` files.
+  List<String> get applicationDirs => [
+    ...desktopApplicationDirs,
+    ...flatpakApplicationDirs,
+  ];
+
   /// Every data directory an icon theme may live in.
   List<String> get iconDataDirs => [dataHome, ...dataDirs, ...flatpakExports];
 }

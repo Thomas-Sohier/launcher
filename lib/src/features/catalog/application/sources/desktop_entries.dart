@@ -105,11 +105,7 @@ class DesktopEntries extends DesktopFileSource {
   CatalogSourceKind get kind => CatalogSourceKind.desktop;
 
   @override
-  List<String> get directories => [
-    p.join(environment.dataHome, 'applications'),
-    for (final dir in environment.dataDirs)
-      if (!dir.contains('flatpak/exports')) p.join(dir, 'applications'),
-  ];
+  List<String> get directories => environment.desktopApplicationDirs;
 
   @override
   bool accepts(String fileId, DesktopEntry entry) {

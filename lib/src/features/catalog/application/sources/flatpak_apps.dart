@@ -3,7 +3,6 @@
 // and `~/.local/share/flatpak/exports/share/applications`. Started with
 // `flatpak run <appid>`; the appid is the exported file's name.
 
-import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entries.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -18,9 +17,7 @@ class FlatpakApps extends DesktopFileSource {
   CatalogSourceKind get kind => CatalogSourceKind.flatpak;
 
   @override
-  List<String> get directories => [
-    for (final dir in environment.flatpakExports) p.join(dir, 'applications'),
-  ];
+  List<String> get directories => environment.flatpakApplicationDirs;
 
   @override
   String sourceIdFor(String fileId) =>

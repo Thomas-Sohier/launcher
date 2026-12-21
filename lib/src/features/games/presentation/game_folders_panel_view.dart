@@ -171,6 +171,18 @@ class GameFoldersPanelView extends StatelessWidget {
                     label: strings.text(aLabel),
                     unit: unit,
                   ),
+                  if (panel case GameFolderBrowser(:final showHidden)) ...[
+                    SizedBox(width: tokens.footerHintGap * unit),
+                    ControllerHint(
+                      button: 'Y',
+                      label: strings.text(
+                        showHidden
+                            ? 'Hide hidden folders'
+                            : 'Show hidden folders',
+                      ),
+                      unit: unit,
+                    ),
+                  ],
                   SizedBox(width: tokens.footerHintGap * unit),
                   ControllerHint(
                     button: 'B',

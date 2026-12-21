@@ -43,6 +43,7 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
 
   /// What the browser is picking; irrelevant to [GameFoldersList].
   FolderPicker _picker = FolderPicker.gameFolder;
+  bool _showHidden = false;
 
   @override
   GameFoldersPanel? build() => null;
@@ -79,6 +80,15 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
     return true;
   }
 
+  /// Y in the browser: lists dot-folders too, or hides them again; the
+  /// cursor stays on the folder it was on.
+  void toggleHidden() {
+    final panel = state;
+    if (panel is! GameFolderBrowser || panel.loading) return;
+    _showHidden = !_showHidden;
+    unawaited(browse(panel.path, focus: panel.selectedFolder));
+  }
+
   /// Lists [folder] in the browser, or the roots when it is `null`. The
   /// cursor lands on [focus] when it is listed: the folder just left.
   Future<void> browse(String? folder, {String? focus}) async {
@@ -88,10 +98,14 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
     try {
       final roots = current is GameFolderBrowser
           ? current.roots
-          : await _library.roots();
+          : [
+              if (_picker == FolderPicker.application)
+                ...await _library.applicationRoots(),
+              ...await _library.roots(),
+            ];
       final folders = folder == null
           ? roots
-          : await _library.subfolders(folder);
+          : await _library.subfolders(folder, hidden: _showHidden);
       // The game-folder picker never reads files: a deep folder full of
       // images must not slow down adding a game folder.
       final files = folder == null
@@ -109,6 +123,7 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
         folders: folders,
         files: files,
         picker: _picker,
+        showHidden: _showHidden,
         selected: index < 0
             ? 0
             : folder == null

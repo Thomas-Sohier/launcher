@@ -149,7 +149,9 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   script), `.sh`, `.AppImage`, `.desktop` et, si `exe_runner` est réglé, les
   `.exe`. La tuile apparaît sans redémarrage (filtre *Mes ajouts*). Le titre est
   le `Name=` d'un `.desktop`, sinon le nom du fichier sans extension ; pas de
-  saisie de texte (clavier virtuel au `TODO.md`).
+  saisie de texte (clavier virtuel au `TODO.md`). Le navigateur commence par
+  les dossiers de `.desktop` qui existent (`~/.local/share/applications`,
+  exports Flatpak système et utilisateur, `XDG_DATA_DIRS`).
 - **Applications installées** (Linux) : trois sources lues **hors ligne**,
   chacune activable dans *Paramètres › Jeux › Applications installées* et
   regroupable en dossier (`folder_sources`) comme *PC local*.
@@ -612,6 +614,7 @@ lanceur configuré ou `Désactivés`) sont informatifs.
 fichiers lançables du dossier d'abord, puis ses sous-dossiers, sans ligne
 *Utiliser ce dossier*) ; **A** sur un fichier l'ajoute et revient à la liste,
 **A** sur une application la retire ; **B** remonte, puis ferme le panneau.
+Dans tout navigateur de fichiers, **Y** affiche ou masque les dossiers cachés.
 
 Le binding Guide est **configurable et appris** depuis l'app (mode
 apprentissage : « appuyez sur le bouton à assigner »). Préférer un **combo**
