@@ -709,7 +709,7 @@ bindings evdev (`test/value_collections_test.dart`).
 
 **Manette « morte » sous gamescope après l'arrêt du launcher** (Legion Go,
 InputPlumber) : le launcher remet le mode d'interception initial à l'arrêt, y
-compris sur SIGTERM/SIGINT ; seul un `kill -9` ou un plantage le laisse en
+compris sur SIGTERM/SIGINT/SIGHUP ; seul un `kill -9` ou un plantage le laisse en
 mode 2. Pour rendre la main à Steam :
 
 ```bash

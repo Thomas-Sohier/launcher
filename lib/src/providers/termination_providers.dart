@@ -1,5 +1,7 @@
-// Orderly shutdown on SIGTERM / SIGINT (end of the gamescope session, `kill`,
-// systemd stop).
+// Orderly shutdown on SIGTERM / SIGINT / SIGHUP (end of the gamescope
+// session, `kill`, systemd stop). systemd sends SIGTERM *and* SIGHUP when it
+// stops a login session scope (Bazzite sets KillUserProcesses=true): an
+// unhandled SIGHUP killed the launcher before the SIGTERM handler could run.
 //
 // Without it the Dart VM dies with the process and nothing is restored: on the
 // Legion Go, InputPlumber stayed in intercept mode 2 after a `kill`, so the
@@ -39,6 +41,7 @@ final terminationHandlerProvider = Provider<void>((ref) {
   final subscriptions = [
     ProcessSignal.sigterm.watch().listen(stop),
     ProcessSignal.sigint.watch().listen(stop),
+    ProcessSignal.sighup.watch().listen(stop),
   ];
   ref.onDispose(() {
     for (final subscription in subscriptions) {
