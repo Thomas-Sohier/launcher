@@ -1,0 +1,189 @@
+// Styles of the home screen: tiles, dock, status bar, footer.
+//
+// The geometry of the home (tile size, gaps, rows) is layout and stays in
+// ResponsiveMetrics; what is styling — text, badges, avatar, dock discs — is
+// here. Home fonts keep a legibility floor (`max(floor, size × unit)`), which
+// is why they are not simple multiples of the shared text roles.
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
+
+@immutable
+class HomeStyle {
+  const HomeStyle(this.unit, this.colors);
+
+  final double unit;
+  final LauncherColors colors;
+
+  // --- Sizes (also the unit of the icons laid out next to the text) --------
+
+  /// Selected tile's name.
+  double get titleSize => math.max(18, 36 * unit);
+
+  /// Detail after the selected tile's name.
+  double get subtitleSize => math.max(15, 26 * unit);
+
+  /// Status bar, footer and last-launch line.
+  double get statusSize => math.max(16, 33 * unit);
+
+  /// Pills on the tiles.
+  double get badgeSize => math.max(12, 20 * unit);
+  double get dockLabelSize => math.max(15, 28 * unit);
+
+  // --- Text -----------------------------------------------------------------
+
+  /// Name of the selected tile, above the row.
+  TextStyle get selectedTitle => TextStyle(
+    color: colors.accent,
+    fontSize: titleSize,
+    fontWeight: FontWeight.w700,
+    height: 1.1,
+  );
+
+  /// Detail (subtitle, application count) after [selectedTitle].
+  TextStyle get selectedSubtitle => TextStyle(
+    color: colors.muted,
+    fontSize: subtitleSize,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// "No apps configured".
+  TextStyle get emptyRow => TextStyle(color: colors.muted, fontSize: titleSize);
+
+  /// Clock, date: tabular figures, so the text does not shift every minute.
+  TextStyle get status => TextStyle(
+    color: colors.onSurface,
+    fontSize: statusSize,
+    fontWeight: FontWeight.w700,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
+  /// Name of the open folder in the status bar.
+  TextStyle get folderHeading => TextStyle(
+    color: colors.onSurface,
+    fontSize: statusSize,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// Name of the focused dock button.
+  TextStyle get dockLabel => TextStyle(
+    color: colors.accent,
+    fontSize: dockLabelSize,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// Initial letter of a generated tile cover, [tileHeight] tall.
+  TextStyle tileMonogram(double tileHeight) => TextStyle(
+    color: colors.onArtwork.withValues(alpha: .95),
+    fontSize: tileHeight * .44,
+    fontWeight: FontWeight.w800,
+    height: 1,
+  );
+
+  /// Title printed on a generated tile cover.
+  TextStyle tileCaption(double tileHeight) => TextStyle(
+    color: colors.onArtwork.withValues(alpha: .85),
+    fontSize: tileHeight * .075,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// Child count in the fourth cell of a folder tile.
+  TextStyle folderCount(double tileHeight) => TextStyle(
+    color: colors.onSurface,
+    fontSize: tileHeight * .12,
+    fontWeight: FontWeight.w800,
+    height: 1,
+  );
+
+  /// Text of a pill ([TileBadge], session indicator) at [fontSize].
+  TextStyle pillText(double fontSize, {double letterSpacing = 0}) => TextStyle(
+    color: colors.onArtwork,
+    fontSize: fontSize,
+    fontWeight: FontWeight.w800,
+    letterSpacing: letterSpacing,
+    height: 1,
+  );
+
+  /// Initial inside the profile picture, [size] wide.
+  TextStyle avatarInitial(double size) => TextStyle(
+    color: colors.onArtwork,
+    fontSize: size * .5,
+    fontWeight: FontWeight.w800,
+    height: 1,
+  );
+
+  // --- Surfaces -------------------------------------------------------------
+
+  /// Rounded clip of a tile of corner [radius] (layout: from the tile size).
+  BorderRadius tileBorder(double radius) => BorderRadius.circular(radius);
+
+  /// Rounded clip of a thumbnail inside a folder tile.
+  BorderRadius folderCellBorder(double tileHeight) =>
+      BorderRadius.circular(tileHeight * .02);
+
+  /// Empty cell of a folder tile.
+  BoxDecoration folderCell(double tileHeight) => BoxDecoration(
+    color: colors.surface,
+    borderRadius: folderCellBorder(tileHeight),
+  );
+
+  /// Generated cover of an application without artwork.
+  BoxDecoration placeholderCover(Color top, Color bottom) => BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [top, bottom],
+    ),
+  );
+
+  /// Pill showing a badge ("Steam", count…) over artwork.
+  BoxDecoration badge(double fontSize) => BoxDecoration(
+    color: colors.shadow.withValues(alpha: .62),
+    borderRadius: BorderRadius.circular(fontSize * .35),
+  );
+
+  /// Pill saying the retained session is paused.
+  BoxDecoration sessionIndicator(double fontSize) => BoxDecoration(
+    color: colors.shadow.withValues(alpha: .72),
+    borderRadius: BorderRadius.circular(fontSize),
+    border: Border.all(color: colors.accent.withValues(alpha: .8)),
+  );
+
+  /// Disc behind the favourites star.
+  BoxDecoration get favoriteStar => BoxDecoration(
+    color: colors.shadow.withValues(alpha: .62),
+    shape: BoxShape.circle,
+  );
+
+  /// Round profile picture on the colour [base], [size] wide: light gradient
+  /// and a white ring.
+  BoxDecoration avatar(Color base, double size) => BoxDecoration(
+    shape: BoxShape.circle,
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color.lerp(base, colors.onArtwork, .18)!, base],
+    ),
+    border: Border.all(
+      color: colors.onArtwork.withValues(alpha: .9),
+      width: size * .045,
+    ),
+  );
+
+  // --- Dock -----------------------------------------------------------------
+
+  final double dockIconFraction = .46;
+  double get dockLabelGap => 16 * unit;
+  final Duration dockAnimation = const Duration(milliseconds: 160);
+
+  /// Round dock button.
+  BoxDecoration get dockDisc =>
+      BoxDecoration(shape: BoxShape.circle, color: colors.dockFill);
+
+  // --- Footer ---------------------------------------------------------------
+
+  /// Rule above the footer hints.
+  double get footerRule => (unit * 1.5).clamp(1.0, 3.0);
+}

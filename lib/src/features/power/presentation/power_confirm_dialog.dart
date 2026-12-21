@@ -9,11 +9,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
-import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
+import 'package:switch_launcher/src/shared/widgets/rule.dart';
 
 class PowerConfirmDialog extends ConsumerWidget {
   const PowerConfirmDialog({super.key});
@@ -29,87 +30,59 @@ class PowerConfirmDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(powerConfirmProvider);
     if (state == null) return const SizedBox.shrink();
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final strings = scope.strings;
-    final tokens = theme.overlay;
-    final scale =
-        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
+    return LauncherStyleScope.modal(
+      child: Builder(builder: (context) => _panel(context, state)),
+    );
+  }
+
+  Widget _panel(BuildContext context, PowerConfirmState state) {
+    final strings = context.launcher.strings;
+    final style = context.style;
+    final modal = style.modal;
     final action = strings.text(state.isPowerOff ? 'Power off' : 'Restart');
 
     return ColoredBox(
-      color: theme.overlayScrim,
+      color: style.colors.scrim,
       child: Center(
         child: Container(
           key: const ValueKey('power-confirm-dialog'),
-          width: tokens.panelWidth * scale,
-          decoration: BoxDecoration(
-            color: tokens.panel,
-            borderRadius: BorderRadius.circular(tokens.panelRadius * scale),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .45),
-                blurRadius: 40 * scale,
-                offset: Offset(0, 12 * scale),
-              ),
-            ],
-          ),
+          width: modal.panelWidth,
+          decoration: style.surfaces.panel,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.headerHorizontalPadding * scale,
-                  vertical: tokens.headerVerticalPadding * scale,
-                ),
+                padding: modal.headerPadding,
                 child: Row(
                   children: [
                     Icon(
                       Icons.warning_amber_rounded,
-                      color: PowerMenu.dangerColour,
-                      size: tokens.itemIconSize * scale * 1.6,
+                      color: style.colors.danger,
+                      size: modal.headerIconSize,
                     ),
-                    SizedBox(width: tokens.itemHorizontalPadding * scale * .6),
+                    SizedBox(width: modal.headerIconGap),
                     Expanded(
                       child: Text(
                         strings.labelled('Confirm', action),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.scaledTextStyle(
-                          theme.material.textTheme.headlineSmall,
-                          scale,
-                          theme.onSurface,
-                          weight: FontWeight.w700,
-                        ),
+                        style: style.text.dialogTitle,
                       ),
                     ),
                   ],
                 ),
               ),
-              ColoredBox(
-                color: theme.divider,
-                child: SizedBox(
-                  height: scale.clamp(1.0, 2.0),
-                  width: double.infinity,
-                ),
-              ),
+              const Rule(),
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.headerHorizontalPadding * scale,
-                  vertical: tokens.headerVerticalPadding * scale * .8,
-                ),
+                padding: modal.messagePadding,
                 child: Text(
                   strings.text(
                     state.isPowerOff
                         ? 'The machine will shut down. The launcher follows.'
                         : 'The machine will restart. The launcher follows.',
                   ),
-                  style: theme.scaledTextStyle(
-                    theme.material.textTheme.bodyLarge,
-                    scale,
-                    theme.muted,
-                  ),
+                  style: style.text.bodyMuted,
                 ),
               ),
               for (final choice in PowerConfirmChoice.values)
@@ -127,23 +100,13 @@ class PowerConfirmDialog extends ConsumerWidget {
                           : _cancelLabel,
                     ),
                     icon: _icons[choice] ?? Icons.circle_outlined,
-                    scale: scale,
                   ),
                 ),
-              SizedBox(height: tokens.itemInset * scale),
+              SizedBox(height: modal.itemInset),
               ModalHintFooter(
-                unit: scale,
                 hints: [
-                  ControllerHint(
-                    button: 'B',
-                    label: strings.text('Cancel'),
-                    unit: scale,
-                  ),
-                  ControllerHint(
-                    button: 'A',
-                    label: strings.text('OK'),
-                    unit: scale,
-                  ),
+                  ControllerHint(button: 'B', label: strings.text('Cancel')),
+                  ControllerHint(button: 'A', label: strings.text('OK')),
                 ],
               ),
             ],
@@ -159,61 +122,47 @@ class _PowerConfirmItem extends ConsumerWidget {
     required this.choice,
     required this.label,
     required this.icon,
-    required this.scale,
   });
 
   final PowerConfirmChoice choice;
   final String label;
   final IconData icon;
-  final double scale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final highlighted = ref.watch(
       powerConfirmProvider.select((state) => state?.selected == choice),
     );
-    final theme = context.launcher.theme;
-    final tokens = theme.overlay;
+    final style = context.style;
+    final modal = style.modal;
     final destructive = choice == PowerConfirmChoice.confirm;
 
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.itemInset * scale,
-        vertical: tokens.itemInset * scale * .3,
-      ),
+      padding: modal.itemMargin,
       child: FocusFrame(
         active: highlighted,
-        unit: scale,
-        radius: 4 * scale,
+        radius: style.radii.small,
         child: AnimatedContainer(
-          duration: tokens.animation,
+          duration: modal.animation,
           curve: Curves.easeOutCubic,
-          height: tokens.itemHeight * scale,
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.itemHorizontalPadding * scale,
-          ),
-          decoration: BoxDecoration(
-            color: highlighted ? tokens.focusedFill : Colors.transparent,
-            borderRadius: BorderRadius.circular(4 * scale),
-          ),
+          height: modal.itemHeight,
+          padding: modal.itemPadding,
+          decoration: style.surfaces.menuRow(focused: highlighted),
           child: Row(
             children: [
               Icon(
                 icon,
-                color: destructive ? PowerMenu.dangerColour : theme.onSurface,
-                size: tokens.itemIconSize * scale,
+                color: destructive
+                    ? style.colors.danger
+                    : style.colors.onSurface,
+                size: modal.itemIconSize,
               ),
-              SizedBox(width: tokens.itemHorizontalPadding * scale * .7),
+              SizedBox(width: modal.itemIconGap),
               Expanded(
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.scaledTextStyle(
-                    theme.material.textTheme.titleLarge,
-                    scale,
-                    theme.onSurface,
-                    weight: FontWeight.w700,
-                  ),
+                  style: style.text.menuItem,
                 ),
               ),
             ],

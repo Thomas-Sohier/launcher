@@ -64,6 +64,7 @@ import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/theme/modal_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// Where generated test art is written; entries point their `icon` here.
@@ -302,11 +303,13 @@ void main() {
           // Both the row and the open-folder grid decode at their own width:
           // warm each cache entry, or the golden catches a half-loaded tile.
           // The Guide header shows the same cover as a small thumbnail.
-          final overlayScale = theme.overlay.scaleFor(h);
+          final overlayStyle = theme.at(
+            ModalStyle.unitFor(h, config.settings.uiScale),
+          );
           for (final width in {
             metrics.tileSize.round(),
             metrics.gridTileSize.round(),
-            (theme.overlay.itemIconSize * 1.6 * overlayScale).round(),
+            (overlayStyle.modal.itemIconSize * 1.6).round(),
           }) {
             await precacheImage(
               ResizeImage(FileImage(file), width: width),
@@ -321,7 +324,7 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: theme.material,
-        home: Scaffold(backgroundColor: theme.background, body: child),
+        home: Scaffold(backgroundColor: theme.colors.background, body: child),
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));

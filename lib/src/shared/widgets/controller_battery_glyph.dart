@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 
 /// Just the battery: outline, charge, bolt. The caller adds its own gamepad
 /// glyph, so the status bar and the footer stay free to draw theirs.
@@ -23,7 +24,7 @@ class ControllerBatteryGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final colors = context.launcher.theme.colors;
     final low = battery.isLow && !battery.charging;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -34,12 +35,12 @@ class ControllerBatteryGlyph extends StatelessWidget {
             fill: battery.fill,
             // An almost empty battery still reads as "low" through its
             // outline, not only through the two-pixel charge left in it.
-            outline: low ? theme.danger : theme.muted,
-            color: low ? theme.danger : theme.onSurface,
+            outline: low ? colors.danger : colors.muted,
+            color: low ? colors.danger : colors.onSurface,
           ),
         ),
         if (battery.charging)
-          Icon(Icons.bolt_rounded, size: size * .7, color: theme.accent),
+          Icon(Icons.bolt_rounded, size: size * .7, color: colors.accent),
       ],
     );
   }
@@ -48,26 +49,20 @@ class ControllerBatteryGlyph extends StatelessWidget {
 /// A controller's charge as a pill: gamepad glyph, battery, percentage. Meant
 /// for a row list where the controllers themselves are listed.
 class ControllerBatteryBadge extends StatelessWidget {
-  const ControllerBatteryBadge({
-    super.key,
-    required this.battery,
-    required this.unit,
-  });
+  const ControllerBatteryBadge({super.key, required this.battery});
 
   final ControllerBattery? battery;
 
-  /// Scale of the surrounding page.
-  final double unit;
-
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final style = context.style;
+    final controllers = style.controllers;
     final strings = context.launcher.strings;
     final reading = battery;
     if (reading == null) return const SizedBox.shrink();
     final percent = reading.percent;
     final low = reading.isLow && !reading.charging;
-    final color = low ? theme.danger : theme.muted;
+    final tone = low ? style.colors.danger : style.colors.muted;
     final label = percent == null
         ? strings.text(switch (reading.level) {
             BatteryLevel.critical => 'Critical',
@@ -79,27 +74,21 @@ class ControllerBatteryBadge extends StatelessWidget {
           })
         : '$percent %';
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(color: color.withValues(alpha: .45)),
-      ),
+      decoration: controllers.batteryBadge(tone),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: 12 * unit,
-          vertical: 8 * unit,
-        ),
+        padding: controllers.batteryPadding,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ControllerBatteryGlyph(battery: reading, size: 18 * unit),
-            SizedBox(width: 10 * unit),
+            ControllerBatteryGlyph(
+              battery: reading,
+              size: controllers.batteryGlyphSize,
+            ),
+            SizedBox(width: controllers.batteryGap),
             Text(
               label,
-              style: TextStyle(
-                color: low ? const Color(0xFFFF8A96) : theme.onSurface,
-                fontSize: 17 * unit,
-                fontWeight: FontWeight.w700,
+              style: style.text.badge.copyWith(
+                color: low ? style.colors.dangerSoft : style.colors.onSurface,
               ),
             ),
           ],

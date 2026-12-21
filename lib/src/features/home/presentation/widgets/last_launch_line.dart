@@ -8,20 +8,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
-import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class LastLaunchLine extends ConsumerWidget {
-  const LastLaunchLine({super.key, required this.metrics});
-
-  final ResponsiveMetrics metrics;
+  const LastLaunchLine({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final last = ref.watch(lastLaunchProvider);
     if (last == null) return const SizedBox.shrink();
-    final theme = context.launcher.theme;
+    final style = context.style;
     final strings = context.launcher.strings;
     final name = last.title ?? last.id;
     // An entry written before the history kept its time only has a name.
@@ -29,11 +27,15 @@ class LastLaunchLine extends ConsumerWidget {
     final when = at == null
         ? null
         : strings.ago(at, ref.watch(clockProvider)());
-    final size = metrics.statusFontSize;
+    final size = style.home.statusSize;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.history_rounded, color: theme.muted, size: size * 1.1),
+        Icon(
+          Icons.history_rounded,
+          color: style.colors.muted,
+          size: size * 1.1,
+        ),
         SizedBox(width: size * .45),
         Flexible(
           child: Text(
@@ -43,11 +45,7 @@ class LastLaunchLine extends ConsumerWidget {
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.scaledTextStyle(
-              theme.material.textTheme.titleLarge,
-              metrics.scale,
-              theme.muted,
-            ),
+            style: style.text.listItemMuted,
           ),
         ),
       ],

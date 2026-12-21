@@ -11,15 +11,14 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
+import 'package:switch_launcher/src/shared/widgets/rule.dart';
 
 class OptionsMenu extends ConsumerWidget {
   const OptionsMenu({super.key});
-
-  /// Destructive entry: the only row whose glyph is coloured.
-  static const dangerColour = Color(0xFFFF6B6B);
 
   static const _icons = <OptionsRow, IconData>{
     OptionsRow.details: Icons.info_outline_rounded,
@@ -37,43 +36,32 @@ class OptionsMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(optionsMenuProvider);
     if (state == null) return const SizedBox.shrink();
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final strings = scope.strings;
-    final tokens = theme.overlay;
-    final scale =
-        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
+    return LauncherStyleScope.modal(
+      child: Builder(builder: (context) => _panel(context, state)),
+    );
+  }
+
+  Widget _panel(BuildContext context, OptionsMenuState state) {
+    final strings = context.launcher.strings;
+    final style = context.style;
+    final modal = style.modal;
     final details = state.detailsVisible;
 
     Widget line(String label, String value) => Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.itemHorizontalPadding * scale,
-        vertical: tokens.itemInset * scale * .35,
-      ),
+      padding: modal.detailLinePadding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: tokens.panelWidth * scale * .3,
-            child: Text(
-              strings.text(label),
-              style: theme.scaledTextStyle(
-                theme.material.textTheme.bodyLarge,
-                scale,
-                theme.muted,
-              ),
-            ),
+            width: modal.detailLabelWidth,
+            child: Text(strings.text(label), style: style.text.bodyMuted),
           ),
           Expanded(
             child: Text(
               value,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: theme.scaledTextStyle(
-                theme.material.textTheme.bodyLarge,
-                scale,
-                theme.onSurface,
-              ),
+              style: style.text.body,
             ),
           ),
         ],
@@ -83,44 +71,29 @@ class OptionsMenu extends ConsumerWidget {
     final node = state.node;
 
     return ColoredBox(
-      color: theme.overlayScrim,
+      color: style.colors.scrim,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: tokens.panelWidth * scale,
-              decoration: BoxDecoration(
-                color: tokens.panel,
-                borderRadius: BorderRadius.circular(tokens.panelRadius * scale),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .45),
-                    blurRadius: 40 * scale,
-                    offset: Offset(0, 12 * scale),
-                  ),
-                ],
-              ),
+              width: modal.panelWidth,
+              decoration: style.surfaces.panel,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.headerHorizontalPadding * scale,
-                      vertical: tokens.headerVerticalPadding * scale,
-                    ),
+                    padding: modal.headerPadding,
                     child: Row(
                       children: [
                         Icon(
                           details
                               ? Icons.info_outline_rounded
                               : Icons.tune_rounded,
-                          color: theme.accent,
-                          size: tokens.itemIconSize * scale * 1.6,
+                          color: style.colors.accent,
+                          size: modal.headerIconSize,
                         ),
-                        SizedBox(
-                          width: tokens.itemHorizontalPadding * scale * .6,
-                        ),
+                        SizedBox(width: modal.headerIconGap),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,23 +104,14 @@ class OptionsMenu extends ConsumerWidget {
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.scaledTextStyle(
-                                  theme.material.textTheme.headlineSmall,
-                                  scale,
-                                  theme.onSurface,
-                                  weight: FontWeight.w700,
-                                ),
+                                style: style.text.dialogTitle,
                               ),
-                              SizedBox(height: tokens.titleGap * scale),
+                              SizedBox(height: modal.titleGap),
                               Text(
                                 node.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.scaledTextStyle(
-                                  theme.material.textTheme.bodyLarge,
-                                  scale,
-                                  theme.muted,
-                                ),
+                                style: style.text.bodyMuted,
                               ),
                             ],
                           ),
@@ -155,14 +119,8 @@ class OptionsMenu extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  ColoredBox(
-                    color: theme.divider,
-                    child: SizedBox(
-                      height: scale.clamp(1.0, 2.0),
-                      width: double.infinity,
-                    ),
-                  ),
-                  SizedBox(height: tokens.itemInset * scale),
+                  const Rule(),
+                  SizedBox(height: modal.itemInset),
                   if (details) ...[
                     line('Source', switch (node.source.kind) {
                       CatalogSourceKind.local => strings.text('Local'),
@@ -199,31 +157,22 @@ class OptionsMenu extends ConsumerWidget {
                           row: row,
                           icon: _icons[row] ?? Icons.circle_outlined,
                           label: strings.text(_labels[row] ?? ''),
-                          scale: scale,
                         ),
                       ),
-                  SizedBox(height: tokens.itemInset * scale),
+                  SizedBox(height: modal.itemInset),
                 ],
               ),
             ),
-            SizedBox(height: tokens.headerVerticalPadding * scale),
+            SizedBox(height: modal.hintsGap),
             SizedBox(
-              width: tokens.panelWidth * scale,
+              width: modal.panelWidth,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  ControllerHint(
-                    button: 'B',
-                    label: strings.text('Back'),
-                    unit: scale,
-                  ),
+                  ControllerHint(button: 'B', label: strings.text('Back')),
                   if (!details) ...[
-                    SizedBox(width: tokens.itemHorizontalPadding * scale),
-                    ControllerHint(
-                      button: 'A',
-                      label: strings.text('OK'),
-                      unit: scale,
-                    ),
+                    SizedBox(width: modal.hintGap),
+                    ControllerHint(button: 'A', label: strings.text('OK')),
                   ],
                 ],
               ),
@@ -240,61 +189,47 @@ class _OptionsItem extends ConsumerWidget {
     required this.row,
     required this.icon,
     required this.label,
-    required this.scale,
   });
 
   final OptionsRow row;
   final IconData icon;
   final String label;
-  final double scale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final highlighted = ref.watch(
       optionsMenuProvider.select((state) => state?.selected == row),
     );
-    final theme = context.launcher.theme;
-    final tokens = theme.overlay;
+    final style = context.style;
+    final modal = style.modal;
     final destructive = row == OptionsRow.close;
 
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.itemInset * scale,
-        vertical: tokens.itemInset * scale * .3,
-      ),
+      padding: modal.itemMargin,
       child: FocusFrame(
         active: highlighted,
-        unit: scale,
-        radius: 4 * scale,
+        radius: style.radii.small,
         child: AnimatedContainer(
-          duration: tokens.animation,
+          duration: modal.animation,
           curve: Curves.easeOutCubic,
-          height: tokens.itemHeight * scale,
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.itemHorizontalPadding * scale,
-          ),
-          decoration: BoxDecoration(
-            color: highlighted ? tokens.focusedFill : Colors.transparent,
-            borderRadius: BorderRadius.circular(4 * scale),
-          ),
+          height: modal.itemHeight,
+          padding: modal.itemPadding,
+          decoration: style.surfaces.menuRow(focused: highlighted),
           child: Row(
             children: [
               Icon(
                 icon,
-                color: destructive ? OptionsMenu.dangerColour : theme.onSurface,
-                size: tokens.itemIconSize * scale,
+                color: destructive
+                    ? style.colors.danger
+                    : style.colors.onSurface,
+                size: modal.itemIconSize,
               ),
-              SizedBox(width: tokens.itemHorizontalPadding * scale * .7),
+              SizedBox(width: modal.itemIconGap),
               Expanded(
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.scaledTextStyle(
-                    theme.material.textTheme.titleLarge,
-                    scale,
-                    theme.onSurface,
-                    weight: FontWeight.w700,
-                  ),
+                  style: style.text.menuItem,
                 ),
               ),
             ],

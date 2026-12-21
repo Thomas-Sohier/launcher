@@ -327,7 +327,7 @@ flowchart TD
 | **2 — Compositeur** | Contrat `CompositorPort` (intentions : `findWindow`, `presentApplication`, `showApplication`, `showLauncher`, `wakeDisplay`, événements `onWindow`), implémenté par `SwayCompositor` (client IPC i3/sway, workspaces et syntaxe `[con_id=…]` confinés ici) ; `GamescopeCompositor` (session gamescope, Bazzite/Legion Go : appid `STEAM_GAME` par fenêtre + `GAMESCOPECTRL_BASELAYER_APPID`, plage `0x7F000000–0x7FFFFFFF` hors des appids Steam, via `launcher_gamescope` ; avec `STEAM_MULTIPLE_XWAYLANDS=1`, les fenêtres d'application sont aussi cherchées sur le second Xwayland `:N+1`, ids de fenêtre qualifiés par session) choisi quand `GAMESCOPE_WAYLAND_DISPLAY` est défini ; `UnsupportedCompositor` en repli (le lancement échoue avec un message, l'accueil reste navigable). Sélection unique dans `providers/compositor_providers.dart`. | `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/sway/sway_compositor.dart`, `lib/src/sway/sway_ipc.dart`, `lib/src/gamescope/gamescope_compositor.dart`, `packages/launcher_gamescope/`, `lib/src/lifecycle/unsupported_compositor.dart` |
 | **3 — Config** | Modèle immuable + chargeur TOML (`~/.config/switch-launcher/config.toml`), persistance du binding appris. | `config/config_model.dart`, `config_loader.dart` |
 | **4 — Cycle de vie** | **Source de vérité** : FSM `stopped→starting→running→pausing→paused→resuming`, registre runtime, spawn en groupe (`setsid`), corrélation fenêtre↔PID, pause/resume/close, récupération après crash. | `lifecycle/lifecycle_state.dart`, `app_instance.dart`, `process_launcher.dart`, `app_controller.dart` |
-| **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope`. | `lib/src/features/*`, `lib/src/shared/` |
+| **5 — UI** | Réplica Switch responsive, navigation, overlay pause, modales (Power, Options, fermeture de session) dans un emplacement unique ; thème, traductions et assets par `LauncherScope` ; styles centralisés dans `shared/theme/` (rôles de texte, surfaces, palette `ThemeExtension`, métriques par écran résolues une fois par `LauncherStyleScope`), aucun style composé dans les widgets (garde-fou `test/theme_debt_test.dart`). | `lib/src/features/*`, `lib/src/shared/` |
 | **Jeux** | Contrat `GameLibraryPort` (racines du navigateur, sous-dossiers, scan des jeux, argv de lancement) ; base `FileSystemGameLibrary` (parcours `dart:io`, la plateforme déclare ce qu'est un jeu via `isGame`/`isGameDirectory`), `LinuxGameLibrary` (ELF/scripts +x, `.exe` via `exe_runner`), `WindowsGameLibrary` (`.exe`), `MacOsGameLibrary` (`.app`) et repli `UnsupportedGameLibrary`. Règles communes (programmes écartés, dossiers ignorés, titres) dans `game_scanner.dart`. Sélection unique dans `gameLibraryPortProvider`. | `lib/src/features/games/`, `lib/src/providers/game_library_providers.dart` |
 | **Sources d'applications** | Contrat `AppSourcePort` (scan hors ligne, argv de lancement, jaquette), `SteamLibrary` (parseur VDF/ACF, outils exclus, cache `librarycache`), `FlatpakApps`, `DesktopEntries`, `EmulatorLibrary` (systèmes et émulateurs en données : `EmulatedSystem`), (base commune `DesktopFileSource`, `Exec` freedesktop sans shell), repli `UnsupportedAppSource`. Environnement (`HOME`, `XDG_*`) injecté via `SourceEnvironment`. Sélection unique dans `appSourcePortsProvider`. | `lib/src/features/catalog/application/app_source_port.dart`, `…/sources/`, `lib/src/providers/app_source_providers.dart` |
 | **Barre d'état** | Contrat `BatteryPort` (`BatteryStatus`) : `LinuxBattery` (UPower `DisplayDevice` via `dbus`, source injectée `UPowerSource`), repli `UnsupportedBattery` (`lib/src/features/battery/`, `lib/src/providers/battery_providers.dart`). Contrats `NetworkPort` (`NetworkStatus` : filaire, Wi-Fi + qualité, hors ligne, inconnu) et `ControllerBatteryPort` (`ControllerBattery`) ; implémentations Linux `LinuxNetwork` (route par défaut, `/sys/class/net`, `/proc/net/wireless`) et `LinuxControllerBattery` (`/sys/class/power_supply`, portée `Device`, manettes reconnues à `BTN_GAMEPAD`/`BTN_JOYSTICK`), replis `UnsupportedNetwork`/`UnsupportedControllerBattery`. Interrogés à intervalle fixe tant que la barre est affichée ; horloge injectée par `clockProvider`. | `lib/src/features/network/`, `lib/src/features/controllers/`, `lib/src/providers/network_providers.dart`, `lib/src/providers/controller_battery_providers.dart` |
@@ -828,6 +828,11 @@ l'accueil et les Paramètres
 à 150 % sur un écran 720p, et *Paramètres › Jeux*
 (catégorie, liste des dossiers, navigateur).
 
+`test/theme_debt_test.dart` (sans capture) fait échouer la suite si un widget
+compose un style à la main (taille de police, couleur, opacité, décoration,
+rayon, ombre, `* unit`) : tout passe par `context.style`, voir
+`docs/ui-architecture.md` § Thème.
+
 Les providers dérivés d'un réglage ensemble/liste (`hiddenEntryIdsProvider`,
 `favoriteEntriesProvider`, `folderSourcesProvider`, `gameFoldersProvider`,
 `inputBindingsProvider`)
@@ -930,7 +935,7 @@ switch_launcher/
 │       ├── features/                   # home, catalog, audio, settings, controllers, overlay,
 │       │                               # power, options, session_switch, games, profile, network
 │       ├── providers/                  # injection et sélection des backends par plateforme
-│       └── shared/                     # thème, scope, modales, layout, assets, notifications
+│       └── shared/                     # thème (shared/theme : palette, texte, surfaces, métriques par écran), scope, modales, layout, assets, notifications
 ├── assets/
 │   ├── icons/                    # visuels par défaut
 │   └── fonts/                    # Nunito (OFL), police de l'interface

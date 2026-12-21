@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -67,13 +68,13 @@ class _TileGridState extends State<TileGrid> {
   Widget build(BuildContext context) {
     final m = widget.metrics;
     final scope = context.launcher;
-    final theme = scope.theme;
+    final home = context.style.home;
     final entries = widget.entries;
     if (entries.isEmpty) {
       return Center(
         child: Text(
           scope.strings.text('No apps configured'),
-          style: TextStyle(color: theme.muted, fontSize: m.titleFontSize),
+          style: home.emptyRow,
         ),
       );
     }
@@ -115,8 +116,8 @@ class _TileGridState extends State<TileGrid> {
                 height: m.titleBandHeight,
                 child: AnimatedOpacity(
                   opacity: widget.focused ? 1 : 0,
-                  duration: theme.dock.animation,
-                  child: SelectedTitle(node: entries[selected], metrics: m),
+                  duration: home.dockAnimation,
+                  child: SelectedTitle(node: entries[selected]),
                 ),
               ),
             ],
@@ -189,14 +190,12 @@ class _TileGridState extends State<TileGrid> {
       height: m.gridTileHeight,
       child: FocusFrame(
         active: selected && widget.focused,
-        unit: m.scale,
         radius: m.tileRadius,
         child: CatalogTile(
           entry: entry,
           width: tileWidth,
           height: m.gridTileHeight,
           radius: m.tileRadius,
-          badgeFontSize: m.badgeFontSize,
           favorite: widget.favorites.contains(entry.id),
           session: entry.id == widget.sessionId,
         ),

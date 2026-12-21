@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
+import 'package:switch_launcher/src/shared/widgets/rule.dart';
 
 /// A controller glyph used by the footer and modal hints: a filled disc with
 /// the button letter cut out, or a rounded pill for shoulder buttons.
 class ControllerButtonGlyph extends StatelessWidget {
-  const ControllerButtonGlyph({
-    super.key,
-    required this.label,
-    required this.unit,
-  });
+  const ControllerButtonGlyph({super.key, required this.label});
 
   final String label;
-  final double unit;
 
   static const _shoulders = {'L', 'R', 'ZL', 'ZR'};
 
@@ -23,30 +19,26 @@ class ControllerButtonGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
-    final size = theme.settings.hintButtonSize * unit;
+    final style = context.style;
+    final size = style.settings.hintButtonSize;
     final shoulder = _shoulders.contains(label) || label == leftRight;
     return Container(
       width: shoulder ? size * 1.45 : size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: theme.onSurface,
-        borderRadius: BorderRadius.circular(shoulder ? size * .32 : size / 2),
-      ),
+      decoration: style.surfaces.hintGlyph(size: size, wide: shoulder),
       child: label == leftRight
-          ? Icon(Icons.code_rounded, size: size * .8, color: theme.background)
+          ? Icon(
+              Icons.code_rounded,
+              size: size * .8,
+              color: style.colors.background,
+            )
           : Text(
               label,
               textAlign: TextAlign.center,
-              style: theme
-                  .scaledTextStyle(
-                    theme.material.textTheme.bodyMedium,
-                    unit * (label.length > 1 ? .78 : .92),
-                    theme.background,
-                    weight: FontWeight.w800,
-                  )
-                  .copyWith(height: 1),
+              style: label.length > 1
+                  ? style.text.hintGlyphWide
+                  : style.text.hintGlyph,
             ),
     );
   }
@@ -54,33 +46,20 @@ class ControllerButtonGlyph extends StatelessWidget {
 
 /// A label pairing a controller glyph with its translated action.
 class ControllerHint extends StatelessWidget {
-  const ControllerHint({
-    super.key,
-    required this.button,
-    required this.label,
-    required this.unit,
-  });
+  const ControllerHint({super.key, required this.button, required this.label});
 
   final String button;
   final String label;
-  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final style = context.style;
     final hint = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ControllerButtonGlyph(label: button, unit: unit),
-        SizedBox(width: theme.settings.hintGap * unit),
-        Text(
-          label,
-          style: theme.scaledTextStyle(
-            theme.material.textTheme.bodyLarge,
-            unit,
-            theme.onSurface,
-          ),
-        ),
+        ControllerButtonGlyph(label: button),
+        SizedBox(width: style.settings.hintGap),
+        Text(label, style: style.text.body),
       ],
     );
     // A drawn button is pressed by touching it: B is the way back on a touch
@@ -97,33 +76,24 @@ class ControllerHint extends StatelessWidget {
 /// fallback composition (no gtk-layer-shell) the home, its dock included, is
 /// still behind the modal, and floating hints crossed the dock pills.
 class ModalHintFooter extends StatelessWidget {
-  const ModalHintFooter({super.key, required this.unit, required this.hints});
+  const ModalHintFooter({super.key, required this.hints});
 
-  final double unit;
   final List<ControllerHint> hints;
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
-    final tokens = theme.overlay;
+    final modal = context.style.modal;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ColoredBox(
-          color: theme.divider,
-          child: SizedBox(height: unit.clamp(1.0, 2.0), width: double.infinity),
-        ),
+        const Rule(),
         Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.headerHorizontalPadding * unit,
-            vertical: tokens.headerVerticalPadding * unit * .7,
-          ),
+          padding: modal.footerPadding,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               for (final (index, hint) in hints.indexed) ...[
-                if (index > 0)
-                  SizedBox(width: tokens.itemHorizontalPadding * unit),
+                if (index > 0) SizedBox(width: modal.hintGap),
                 hint,
               ],
             ],
@@ -137,30 +107,19 @@ class ModalHintFooter extends StatelessWidget {
 /// Shared footer shell. Settings and Controllers use the same dimensions,
 /// alignment, background and divider so the action hints do not drift apart.
 class ControllerHintBar extends StatelessWidget {
-  const ControllerHintBar({
-    super.key,
-    required this.unit,
-    required this.children,
-  });
+  const ControllerHintBar({super.key, required this.children});
 
-  final double unit;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final style = context.style;
+    final margin = style.settings.footerHorizontalPadding * .5;
     return Container(
-      height: theme.settings.footerHeight * unit,
-      margin: EdgeInsets.symmetric(
-        horizontal: theme.settings.footerHorizontalPadding * unit * .5,
-      ),
-      padding: EdgeInsets.symmetric(
-        horizontal: theme.settings.footerHorizontalPadding * unit * .5,
-      ),
-      decoration: BoxDecoration(
-        color: theme.settings.footer,
-        border: Border(top: BorderSide(color: theme.settings.divider)),
-      ),
+      height: style.settings.footerHeight,
+      margin: EdgeInsets.symmetric(horizontal: margin),
+      padding: EdgeInsets.symmetric(horizontal: margin),
+      decoration: style.surfaces.footerBar,
       child: Row(mainAxisAlignment: MainAxisAlignment.end, children: children),
     );
   }

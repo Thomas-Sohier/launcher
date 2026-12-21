@@ -44,7 +44,7 @@ class HomeContainer extends ConsumerWidget {
     );
     return LauncherScopeHost(
       child: Scaffold(
-        backgroundColor: ref.watch(themeProvider).background,
+        backgroundColor: ref.watch(themeProvider).colors.background,
         body: Stack(
           children: [
             const _HomeContent(),
@@ -79,7 +79,7 @@ class _HomeContent extends ConsumerWidget {
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
       tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
       dockBuilder: (metrics) => Dock(actions: dock, metrics: metrics),
-      bandBuilder: (metrics) => LastLaunchLine(metrics: metrics),
+      bandBuilder: (metrics) => const LastLaunchLine(),
       footerBuilder: (metrics) => _HomeFooterHost(metrics: metrics),
       statusBuilder: (metrics, heading) =>
           _StatusBarHost(metrics: metrics, heading: heading),

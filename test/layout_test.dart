@@ -1,7 +1,10 @@
 import 'dart:ui';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 ResponsiveMetrics metricsFor(double w, double h) => ResponsiveMetrics.of(
   Size(w, h),
@@ -9,6 +12,9 @@ ResponsiveMetrics metricsFor(double w, double h) => ResponsiveMetrics.of(
   tileAspectRatio: 1.0,
   cornerRadiusFraction: 0.14,
 );
+
+LauncherStyle styleFor(ResponsiveMetrics m) =>
+    LauncherTheme(accent: const Color(0xFF00E5FF)).at(m.scale);
 
 void main() {
   group('ResponsiveMetrics', () {
@@ -48,7 +54,7 @@ void main() {
         for (final uiScale in const [.75, 1.0, 1.25, 1.5]) {
           final m = ResponsiveMetrics.of(size, uiScale: uiScale);
           expect(m.scale, closeTo(normal.scale * uiScale, 1e-9));
-          expect(m.statusFontSize, greaterThanOrEqualTo(16));
+          expect(styleFor(m).home.statusSize, greaterThanOrEqualTo(16));
           // Room for the focus frame between the row and the dock.
           expect(
             m.titleBandHeight + m.tileHeight + 20 * m.scale,
@@ -76,8 +82,9 @@ void main() {
 
     test('typography respects the 10-foot legibility floor', () {
       final m = metricsFor(800, 480);
-      expect(m.titleFontSize, greaterThanOrEqualTo(16));
-      expect(m.statusFontSize, greaterThanOrEqualTo(14));
+      final home = styleFor(m).home;
+      expect(home.titleSize, greaterThanOrEqualTo(16));
+      expect(home.statusSize, greaterThanOrEqualTo(14));
     });
   });
 }

@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/home/application/focus_provider.dar
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -89,9 +90,9 @@ class _DockButton extends ConsumerWidget {
         (s) => s.region == FocusRegion.dock && s.dockIndex == index,
       ),
     );
-    final theme = context.launcher.theme;
+    final style = context.style;
+    final home = style.home;
     final size = metrics.dockButtonSize;
-    final tokens = theme.dock;
 
     return SizedBox.square(
       dimension: size,
@@ -103,17 +104,13 @@ class _DockButton extends ConsumerWidget {
               target: TouchItem(TouchArea.dock, index),
               child: FocusFrame(
                 active: isHighlighted,
-                unit: metrics.scale,
                 circle: true,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: tokens.fill,
-                  ),
+                  decoration: home.dockDisc,
                   child: Icon(
                     icon,
-                    size: size * tokens.iconFraction,
-                    color: tokens.icon,
+                    size: size * home.dockIconFraction,
+                    color: style.colors.dockIcon,
                   ),
                 ),
               ),
@@ -121,22 +118,18 @@ class _DockButton extends ConsumerWidget {
           ),
           // The name hangs under the disc without widening the dock row.
           Positioned(
-            top: size + tokens.labelGap * metrics.scale,
+            top: size + home.dockLabelGap,
             left: -size * 1.5,
             right: -size * 1.5,
             child: AnimatedOpacity(
               opacity: isHighlighted ? 1 : 0,
-              duration: tokens.animation,
+              duration: home.dockAnimation,
               child: Text(
                 label,
                 maxLines: 1,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: theme.accent,
-                  fontSize: metrics.dockLabelFontSize,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: home.dockLabel,
               ),
             ),
           ),

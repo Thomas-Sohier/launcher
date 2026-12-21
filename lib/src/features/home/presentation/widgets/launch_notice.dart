@@ -7,18 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 
 class LaunchNotice extends ConsumerWidget {
   const LaunchNotice({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final strings = scope.strings;
-    final tokens = theme.overlay;
-    final scale =
-        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
     // From the A press until the player is back at the launcher: a Steam
     // game has no process to follow for a while, and its window is found
     // before it draws. Behind a drawing game the veil is not seen.
@@ -27,14 +22,23 @@ class LaunchNotice extends ConsumerWidget {
         (async) => async.value?.launching == true ? async.value?.title : null,
       ),
     );
+    return LauncherStyleScope.modal(
+      child: Builder(builder: (context) => _notice(context, snapshot)),
+    );
+  }
+
+  Widget _notice(BuildContext context, String? snapshot) {
+    final strings = context.launcher.strings;
+    final style = context.style;
+    final modal = style.modal;
 
     return AnimatedSwitcher(
-      duration: tokens.animation,
+      duration: modal.animation,
       child: snapshot == null
           ? const SizedBox.shrink()
           : ColoredBox(
               key: const ValueKey('launch-notice'),
-              color: theme.launchScrim,
+              color: style.colors.scrimLaunch,
               child: Center(
                 // One announcement for the whole card: the label names the
                 // application, the card below is its visual form.
@@ -43,55 +47,29 @@ class LaunchNotice extends ConsumerWidget {
                   excludeSemantics: true,
                   label: strings.labelled('Launching', snapshot),
                   child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.headerHorizontalPadding * scale,
-                      vertical: tokens.headerVerticalPadding * scale,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.panel,
-                      borderRadius: BorderRadius.circular(
-                        tokens.panelRadius * scale,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: .45),
-                          blurRadius: 40 * scale,
-                          offset: Offset(0, 12 * scale),
-                        ),
-                      ],
-                    ),
+                    padding: modal.headerPadding,
+                    decoration: style.surfaces.panel,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SizedBox.square(
-                          dimension: 54 * scale,
+                          dimension: modal.spinnerSize,
                           child: CircularProgressIndicator(
-                            strokeWidth: 5,
+                            strokeWidth: modal.spinnerStroke,
                             strokeCap: StrokeCap.round,
-                            color: theme.accent,
-                            backgroundColor: theme.divider,
+                            color: style.colors.accent,
+                            backgroundColor: style.colors.divider,
                           ),
                         ),
-                        SizedBox(width: tokens.itemHorizontalPadding * scale),
+                        SizedBox(width: modal.noticeGap),
                         Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              snapshot,
-                              style: theme.scaledTextStyle(
-                                theme.material.textTheme.titleLarge,
-                                scale,
-                                theme.onSurface,
-                              ),
-                            ),
+                            Text(snapshot, style: style.text.listItem),
                             Text(
                               strings.text('Starting…'),
-                              style: theme.scaledTextStyle(
-                                theme.material.textTheme.bodyLarge,
-                                scale,
-                                theme.muted,
-                              ),
+                              style: style.text.bodyMuted,
                             ),
                           ],
                         ),

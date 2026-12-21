@@ -14,6 +14,7 @@ import 'package:switch_launcher/src/features/settings/models/settings_schema.dar
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 /// A fake `/` in a temp directory.
@@ -405,14 +406,17 @@ void main() {
           theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
           strings: AppStrings(language),
           assetsRoot: '',
-          child: Scaffold(
-            body: StatusBar(
-              settings: settings,
-              metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
-              network: network,
-              batteries: batteries,
-              battery: battery,
-              now: () => DateTime(2026, 10, 22, 15, 7),
+          child: LauncherStyleScope(
+            unit: ResponsiveMetrics.of(const Size(1920, 1080)).scale,
+            child: Scaffold(
+              body: StatusBar(
+                settings: settings,
+                metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
+                network: network,
+                batteries: batteries,
+                battery: battery,
+                now: () => DateTime(2026, 10, 22, 15, 7),
+              ),
             ),
           ),
         ),

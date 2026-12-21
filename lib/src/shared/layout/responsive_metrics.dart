@@ -38,11 +38,6 @@ class ResponsiveMetrics {
     required this.gridRowInset,
     required this.dockButtonSize,
     required this.dockGap,
-    required this.titleFontSize,
-    required this.subtitleFontSize,
-    required this.statusFontSize,
-    required this.badgeFontSize,
-    required this.dockLabelFontSize,
     required this.centerHeight,
   });
 
@@ -84,11 +79,6 @@ class ResponsiveMetrics {
   final double gridRowInset;
   final double dockButtonSize;
   final double dockGap;
-  final double titleFontSize;
-  final double subtitleFontSize;
-  final double statusFontSize;
-  final double badgeFontSize;
-  final double dockLabelFontSize;
 
   /// Number of tiles fully visible before the row scrolls.
   int get visibleTiles => math.max(
@@ -226,11 +216,6 @@ class ResponsiveMetrics {
       gridRowInset: gridRowInset,
       dockButtonSize: _refDockButton * scale,
       dockGap: _refDockGap * scale,
-      titleFontSize: math.max(18, 36 * scale),
-      subtitleFontSize: math.max(15, 26 * scale),
-      statusFontSize: math.max(16, 33 * scale),
-      badgeFontSize: math.max(12, 20 * scale),
-      dockLabelFontSize: math.max(15, 28 * scale),
     );
   }
 

@@ -122,6 +122,10 @@ Pas de « je documenterai après » : une doc périmée est un bug.
   les laisser uniquement dans la conversation.
 - **Autres docs** : `docs/SPEC.md` (spécification), `docs/ui-architecture.md`,
   `docs/monorepo.md`, `docs/*_PLAN.md` quand le périmètre concerné bouge.
+- **Aucun style à la main dans un widget** : texte, couleur, décoration, rayon,
+  ombre et espacement viennent de `context.style` (`lib/src/shared/theme/`,
+  détail dans `docs/ui-architecture.md` § Thème). Un besoin non couvert = un
+  nouveau rôle dans le thème ; `test/theme_debt_test.dart` le vérifie.
 - **Renommages / chemins / commandes** : chercher toutes les mentions
   (`rg 'ancien-nom'`) et les corriger partout, y compris dans ce fichier.
 - Une commande, un chemin de fichier ou un chiffre cité dans la doc doit être

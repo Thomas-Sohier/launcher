@@ -57,7 +57,7 @@ lib/src/
     layout/                       ResponsiveMetrics
     modal/                        modalProvider : l'emplacement unique des modales
     scope/                        LauncherScope : thème, traductions, dossier d'assets, taille de l'interface
-    theme/                        LauncherTheme
+    theme/                        identité visuelle : LauncherTheme, LauncherStyle et ses rôles (voir « Thème »)
     notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart
     widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
   providers/                      injection : services et sélection des backends
@@ -174,13 +174,64 @@ vues : `launchOrderProvider` (les ids, pour l'ordre des rangées) et
 bande vide sous la rangée). La bande n'existe que si `HomeScreen` lui laisse
 trois lignes de texte : `bandBuilder` est un emplacement, pas un drawer.
 
+## Thème
+
+Règle : **aucun style à la main dans un widget**. Tailles de police, couleurs,
+opacités, décorations, rayons, ombres, espacements et multiplications par
+l'unité responsive vivent dans `lib/src/shared/theme/` ; un widget lit un rôle
+nommé et ne change au plus que la couleur d'un rôle de texte
+(`style.text.listItem.copyWith(color: style.colors.accent)`). Le garde-fou
+`test/theme_debt_test.dart` fait échouer la suite sur `fontSize:`, `TextStyle(`,
+`Colors.*` / `Color(0x…)`, `.withValues(` / `withOpacity`, `BoxDecoration(`,
+`BoxShadow(`, `BorderRadius.circular(` et `* unit` / `* scale` hors du dossier
+thème. Ses exceptions sont listées avec leur raison (`_exceptions`) : la
+géométrie de mise en page de `ResponsiveMetrics`, l'écran de secours de
+`main.dart` (affiché avant tout thème), et les palettes qui sont des données
+choisies par l'utilisateur (accents, images de profil, accent par défaut).
+
+Deux niveaux, comme `UiTokens` / `AppTheme` du dépôt *kontrole* :
+
+- **`LauncherTheme`** (`launcher_theme.dart`) : l'identité non mise à l'échelle,
+  recréée quand l'accent change. Elle fabrique le `ThemeData` Material
+  (`ColorScheme.fromSeed`, `TextTheme` de référence 1080p) et y enregistre
+  `LauncherColors` en `ThemeExtension` (`Theme.of(context).extension`). Elle est
+  portée par `LauncherScope` (`context.launcher.theme`).
+- **`LauncherStyle`** (`launcher_style.dart`) : ce thème résolu à **une** unité
+  (1 = référence 1080p). C'est là, et seulement là, que l'unité multiplie : les
+  valeurs livrées aux widgets sont finies. Un `LauncherStyleScope` à la racine
+  de chaque écran le fournit ; un widget lit `context.style`.
+
+| Fichier | Contenu |
+|---|---|
+| `launcher_colors.dart` | `LauncherColors` (`ThemeExtension`) : palette par rôle — `background`, `surface`, `tile`, `onSurface`, `muted`, `divider`, `accent` / `accentGlow`, `danger`, `success`, `scrim*`, `dock*`… |
+| `launcher_text.dart` | `LauncherText` : styles de texte nommés par rôle et déjà à l'échelle — `screenTitle`, `categoryTitle`, `dialogTitle`, `menuItem`, `listItem`, `value`, `sectionLabel`, `body`, `bodyMuted`, `toast`, `hintGlyph`… La taille vient du `TextTheme`, jamais d'un littéral. |
+| `launcher_surfaces.dart` | `LauncherSurfaces` : décorations partagées — `panel` (carte modale avec ombre), `menuRow` / `listRow` (ligne focalisée), `rowRule`, `headerBar` / `footerBar`, `learningCard`, `toast`. |
+| `launcher_radii.dart` | `LauncherRadii` : rayons partagés (`small`, `row`, `panel`, `toast`, `pill`). |
+| `launcher_focus.dart` | `LauncherFocusStyle` : géométrie, couleurs et mouvement du cadre de focus. |
+| `settings_style.dart`, `controllers_style.dart`, `modal_style.dart`, `home_style.dart` | Métriques et décorations propres à un écran (hauteur de ligne, marges, pastille, jaquette…), en getters déjà multipliés ; aussi la formule de l'unité de l'écran (`SettingsStyle.unitFor`, `ModalStyle.unitFor`). |
+
+Les trois façons de monter l'unité : `LauncherStyleScope(unit: metrics.scale)`
+pour l'accueil, `LauncherStyleScope.modal` (hauteur de l'écran × `uiScale`)
+pour le Guide, les menus, les dialogues, le toast et l'écran de lancement,
+`LauncherStyleScope.settings` (hauteur disponible × `uiScale`) pour Paramètres
+et Manettes. Les widgets de modale se montent eux-mêmes dans leur scope, ce qui
+laisse les tests et les captures les poser sous un simple `LauncherScope`.
+
+Ajouter un style : le rôle d'abord, dans le fichier thème qui lui correspond
+(partagé → `launcher_text` / `launcher_surfaces` / `launcher_colors` ; propre à
+un écran → son `*_style.dart`), nommé par ce que l'élément est et non par sa
+valeur ; le widget ne fait que le lire. La géométrie de mise en page de
+l'accueil (tailles de tuile, positions) reste dans `ResponsiveMetrics` ; ce qui
+est du style (polices, pastilles, disque du dock) est dans `HomeStyle`.
+
 ## Où ajouter du code
 
 - **Une enum ou une valeur d'état** : `models/` de sa fonctionnalité. Un fichier dédié pour chaque enum. Les modèles n'importent pas les widgets. Le schéma des réglages contient les libellés et icônes d'affichage ; il dépend donc de Flutter mais ne contient aucun widget.
 - **Une intention de navigation ou une action métier** : `application/` de la fonctionnalité. Les abonnements aux services passent par les providers d'injection existants.
 - **Une touche sur une surface** : la classe de cette surface dans `app/shell/input/` (`HomeInput`, `OverlayInput`, `PowerMenuInput`…), qui traduit la touche en intentions et joue le son. `ShellController.navigate` ne fait que choisir la surface — modale de l'emplacement, puis Guide, puis route courante — et une nouvelle modale ajoute une classe et un `case` dans ce `switch`.
+- **Un style (texte, couleur, décoration, espacement)** : le thème, pas le widget — voir « Thème ».
 - **Un écran ou un composant** : `presentation/`. Les composants de l'accueil sont dans `widgets/` ; un petit helper privé utilisé par un seul composant peut rester dans le même fichier pour éviter une dispersion inutile.
-- **Une adaptation Riverpod de route** : le fichier `*_container.dart`. Les abonnements fréquents restent proches des zones qui changent, pour préserver les optimisations de rebuild. Le container monte aussi `LauncherScopeHost` : sous lui, thème, traductions, dossier d'assets et taille de l'interface (`uiScale`) se lisent par `context.launcher` (`shared/scope/launcher_scope.dart`) au lieu de descendre de constructeur en constructeur. Chaque écran calcule son unité d'après la hauteur disponible (`ResponsiveMetrics.scale`, `settings.scaleForHeight`, `overlay.scaleFor`) puis la multiplie par `uiScale` : aucune taille en pixels fixes, la police vient de `LauncherTheme.fontFamily` (Nunito embarquée). La vue Guide (`GuideWindowContent`) monte le même hôte. Les tests d'un widget isolé l'entourent d'un `LauncherScope`.
+- **Une adaptation Riverpod de route** : le fichier `*_container.dart`. Les abonnements fréquents restent proches des zones qui changent, pour préserver les optimisations de rebuild. Le container monte aussi `LauncherScopeHost` : sous lui, thème, traductions, dossier d'assets et taille de l'interface (`uiScale`) se lisent par `context.launcher` (`shared/scope/launcher_scope.dart`) au lieu de descendre de constructeur en constructeur. Chaque écran monte un `LauncherStyleScope` qui calcule son unité d'après la hauteur disponible, multipliée par `uiScale` (voir « Thème ») : aucune taille en pixels fixes, la police vient de `LauncherTheme.fontFamily` (Nunito embarquée). La vue Guide (`GuideWindowContent`) monte le même hôte. Les tests d'un widget isolé l'entourent d'un `LauncherScope` et, si le widget lit `context.style`, d'un `LauncherStyleScope`.
 - **Une ressource réellement partagée** : `shared/`, avec un dossier nommé d'après sa responsabilité. Ne pas y déplacer un composant utilisé par un seul écran.
 
 Le fichier `settings_model.dart` est un point d'entrée des modèles des réglages : il exporte `settings_nav_state.dart`, `settings_view.dart`, `settings_row_action.dart` et `settings_schema.dart`. Les définitions sont dans ces fichiers dédiés. `focus_state.dart` exporte les deux enums nécessaires à ses consommateurs. Les exports sont réservés aux APIs de modèles et au point d'entrée du routeur, pas aux vues.
@@ -222,7 +273,7 @@ son enfant tel quel : les tests de widgets et les goldens ne changent pas.
 
 ## Focus et sons
 
-Tout élément sélectionnable porte `FocusFrame` (`shared/widgets/focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `FocusFrameTokens.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour. La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
+Tout élément sélectionnable porte `FocusFrame` (`shared/widgets/focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `LauncherFocusStyle.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour. La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
 
 Les sons sont déclenchés par les classes de surface (`app/shell/input/`) selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker et surcharge le provider. Les tests restent ainsi silencieux sans configuration. Le worker écrit dans un `SoundOutputPort` (ALSA sur Linux via `LinuxSoundOutput`, repli muet ailleurs), choisi par `platformSoundOutput()` dans `providers/audio_providers.dart`.
 

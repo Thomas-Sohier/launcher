@@ -16,11 +16,12 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
+import 'package:switch_launcher/src/shared/widgets/rule.dart';
 
 class OverlayMenu extends ConsumerStatefulWidget {
   const OverlayMenu({
@@ -74,56 +75,37 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LauncherStyleScope.modal(child: Builder(builder: _panel));
+
+  Widget _panel(BuildContext context) {
     final scope = context.launcher;
-    final theme = scope.theme;
     final strings = scope.strings;
-    final tokens = theme.overlay;
-    final scale =
-        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
-    final divider = ColoredBox(
-      color: theme.divider,
-      child: SizedBox(height: scale.clamp(1.0, 2.0), width: double.infinity),
-    );
+    final style = context.style;
+    final modal = style.modal;
 
     return ColoredBox(
-      color: theme.overlayScrim,
+      color: style.colors.scrim,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               key: const ValueKey('overlay-panel'),
-              width: tokens.panelWidth * scale,
-              decoration: BoxDecoration(
-                color: tokens.panel,
-                borderRadius: BorderRadius.circular(tokens.panelRadius * scale),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .45),
-                    blurRadius: 40 * scale,
-                    offset: Offset(0, 12 * scale),
-                  ),
-                ],
-              ),
+              width: modal.panelWidth,
+              decoration: style.surfaces.panel,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.headerHorizontalPadding * scale,
-                      vertical: tokens.headerVerticalPadding * scale,
-                    ),
+                    padding: modal.headerPadding,
                     child: Row(
                       children: [
                         _OverlayThumbnail(
                           artwork: widget.artwork,
-                          scale: scale,
                           assetsRoot: scope.assetsRoot,
                         ),
-                        SizedBox(
-                          width: tokens.itemHorizontalPadding * scale * .6,
-                        ),
+                        SizedBox(width: modal.headerIconGap),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,21 +114,12 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
                                 widget.appTitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.scaledTextStyle(
-                                  theme.material.textTheme.headlineSmall,
-                                  scale,
-                                  theme.onSurface,
-                                  weight: FontWeight.w700,
-                                ),
+                                style: style.text.dialogTitle,
                               ),
-                              SizedBox(height: tokens.titleGap * scale),
+                              SizedBox(height: modal.titleGap),
                               Text(
                                 _status(strings),
-                                style: theme.scaledTextStyle(
-                                  theme.material.textTheme.bodyLarge,
-                                  scale,
-                                  theme.muted,
-                                ),
+                                style: style.text.bodyMuted,
                               ),
                             ],
                           ),
@@ -154,27 +127,18 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
                       ],
                     ),
                   ),
-                  divider,
-                  SizedBox(height: tokens.itemInset * scale),
+                  const Rule(),
+                  SizedBox(height: modal.itemInset),
                   for (final choice in OverlayMenu.order)
                     Touchable(
                       target: TouchItem(TouchArea.choice, choice),
-                      child: _OverlayItem(choice: choice, scale: scale),
+                      child: _OverlayItem(choice: choice),
                     ),
-                  SizedBox(height: tokens.itemInset * scale),
+                  SizedBox(height: modal.itemInset),
                   ModalHintFooter(
-                    unit: scale,
                     hints: [
-                      ControllerHint(
-                        button: 'B',
-                        label: strings.text('Back'),
-                        unit: scale,
-                      ),
-                      ControllerHint(
-                        button: 'A',
-                        label: strings.text('OK'),
-                        unit: scale,
-                      ),
+                      ControllerHint(button: 'B', label: strings.text('Back')),
+                      ControllerHint(button: 'A', label: strings.text('OK')),
                     ],
                   ),
                 ],
@@ -203,34 +167,28 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
 /// Cover of the paused application, or the state icon when it has none (or
 /// the file went away): the header never shows a broken image.
 class _OverlayThumbnail extends StatelessWidget {
-  const _OverlayThumbnail({
-    required this.artwork,
-    required this.scale,
-    required this.assetsRoot,
-  });
+  const _OverlayThumbnail({required this.artwork, required this.assetsRoot});
 
   final Uri? artwork;
-  final double scale;
   final String assetsRoot;
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
-    final tokens = theme.overlay;
-    final size = tokens.itemIconSize * scale * 1.6;
+    final style = context.style;
+    final size = style.modal.thumbnailSize;
     final path = _path;
     return SizedBox.square(
       dimension: size,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(4 * scale),
+        borderRadius: style.radii.borderSmall,
         child: path == null
-            ? _icon(theme)
+            ? _icon(style)
             : Image.file(
                 File(path),
                 fit: BoxFit.cover,
                 cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
                     .round(),
-                errorBuilder: (_, __, ___) => _icon(theme),
+                errorBuilder: (_, __, ___) => _icon(style),
               ),
       ),
     );
@@ -244,21 +202,20 @@ class _OverlayThumbnail extends StatelessWidget {
         : resolveAssetPath(assetsRoot, artwork.toString());
   }
 
-  Widget _icon(LauncherTheme theme) => Padding(
-    padding: EdgeInsets.all(4 * scale),
+  Widget _icon(LauncherStyle style) => Padding(
+    padding: EdgeInsets.all(style.modal.thumbnailPadding),
     child: Icon(
       Icons.pause_circle_filled_rounded,
-      color: theme.accent,
-      size: theme.overlay.itemIconSize * scale * 1.2,
+      color: style.colors.accent,
+      size: style.modal.thumbnailIconSize,
     ),
   );
 }
 
 class _OverlayItem extends ConsumerWidget {
-  const _OverlayItem({required this.choice, required this.scale});
+  const _OverlayItem({required this.choice});
 
   final OverlayChoice choice;
-  final double scale;
   String _label(AppStrings strings) => switch (choice) {
     OverlayChoice.resume => strings.text('Resume'),
     OverlayChoice.home => strings.text('Return to home'),
@@ -279,49 +236,34 @@ class _OverlayItem extends ConsumerWidget {
     final highlighted = ref.watch(
       overlayProvider.select((current) => current == choice),
     );
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final tokens = theme.overlay;
+    final style = context.style;
+    final modal = style.modal;
     final quit = choice == OverlayChoice.quit;
 
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.itemInset * scale,
-        vertical: tokens.itemInset * scale * .3,
-      ),
+      padding: modal.itemMargin,
       child: FocusFrame(
         active: highlighted,
-        unit: scale,
-        radius: 4 * scale,
+        radius: style.radii.small,
         child: AnimatedContainer(
-          duration: tokens.animation,
+          duration: modal.animation,
           curve: Curves.easeOutCubic,
-          height: tokens.itemHeight * scale,
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.itemHorizontalPadding * scale,
-          ),
-          decoration: BoxDecoration(
-            color: highlighted ? tokens.focusedFill : Colors.transparent,
-            borderRadius: BorderRadius.circular(4 * scale),
-          ),
+          height: modal.itemHeight,
+          padding: modal.itemPadding,
+          decoration: style.surfaces.menuRow(focused: highlighted),
           child: Row(
             children: [
               Icon(
                 _icons[choice],
-                color: quit ? const Color(0xFFFF6B6B) : theme.onSurface,
-                size: tokens.itemIconSize * scale,
+                color: quit ? style.colors.danger : style.colors.onSurface,
+                size: modal.itemIconSize,
               ),
-              SizedBox(width: tokens.itemHorizontalPadding * scale * .7),
+              SizedBox(width: modal.itemIconGap),
               Expanded(
                 child: Text(
-                  _label(scope.strings),
+                  _label(context.launcher.strings),
                   overflow: TextOverflow.ellipsis,
-                  style: theme.scaledTextStyle(
-                    theme.material.textTheme.titleLarge,
-                    scale,
-                    theme.onSurface,
-                    weight: FontWeight.w700,
-                  ),
+                  style: style.text.menuItem,
                 ),
               ),
             ],

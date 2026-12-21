@@ -31,7 +31,7 @@ class ControllersContainer extends ConsumerWidget {
     final batteries = ref.watch(controllerBatteriesByDeviceProvider);
     return LauncherScopeHost(
       child: Scaffold(
-        backgroundColor: ref.watch(themeProvider).background,
+        backgroundColor: ref.watch(themeProvider).colors.background,
         body: ControllersPage(
           devices: devices,
           selectedIndex: navigation.selectedIndex,

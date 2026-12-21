@@ -1,0 +1,131 @@
+// Surfaces: the decorations shared by every screen.
+//
+// Fills, borders, radii and shadows are composed here once, at the screen's
+// unit; a widget hands one of these to `Container(decoration: …)` or
+// `DecoratedBox`. A one-off look belongs in the style of its own screen, not
+// in the widget.
+
+import 'package:flutter/material.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_radii.dart';
+
+@immutable
+class LauncherSurfaces {
+  const LauncherSurfaces(this.unit, this.colors);
+
+  final double unit;
+  final LauncherColors colors;
+
+  LauncherRadii get _radii => LauncherRadii(unit);
+
+  /// Thickness of the rules between header, list and footer: one physical
+  /// pixel at the reference, at most two when scaled up.
+  double get rule => unit.clamp(1.0, 2.0);
+
+  // --- Panels ---------------------------------------------------------------
+
+  /// Shadow under a modal panel.
+  List<BoxShadow> get panelShadow => [
+    BoxShadow(
+      color: colors.shadow.withValues(alpha: .45),
+      blurRadius: 40 * unit,
+      offset: Offset(0, 12 * unit),
+    ),
+  ];
+
+  /// Modal panel: Guide, Power, Options, quick menu, launch notice.
+  BoxDecoration get panel => BoxDecoration(
+    color: colors.surface,
+    borderRadius: _radii.borderPanel,
+    boxShadow: panelShadow,
+  );
+
+  /// Panel docked to a screen edge (quick menu): square, shadow without
+  /// offset.
+  BoxDecoration get sidePanel => BoxDecoration(
+    color: colors.surface,
+    boxShadow: [
+      BoxShadow(
+        color: colors.shadow.withValues(alpha: .45),
+        blurRadius: 40 * unit,
+      ),
+    ],
+  );
+
+  // --- Rows -----------------------------------------------------------------
+
+  /// Row of a modal menu: lit when it holds the focus.
+  BoxDecoration menuRow({required bool focused}) => BoxDecoration(
+    color: focused ? colors.focusedFill : Colors.transparent,
+    borderRadius: _radii.borderSmall,
+  );
+
+  /// Row of a Settings list or sidebar: lit when it holds the focus.
+  BoxDecoration listRow({required bool focused}) => BoxDecoration(
+    color: focused ? colors.focusedFill : Colors.transparent,
+    borderRadius: _radii.borderRow,
+  );
+
+  /// Hairline under a Settings row.
+  BoxDecoration get rowRule => BoxDecoration(
+    border: Border(bottom: BorderSide(color: colors.dividerSoft)),
+  );
+
+  // --- Bars -----------------------------------------------------------------
+
+  /// Header of Settings and Controllers: rule underneath.
+  BoxDecoration get headerBar => BoxDecoration(
+    color: colors.background,
+    border: Border(bottom: BorderSide(color: colors.divider)),
+  );
+
+  /// Footer holding the controller hints: rule above.
+  BoxDecoration get footerBar => BoxDecoration(
+    color: colors.background,
+    border: Border(top: BorderSide(color: colors.divider)),
+  );
+
+  /// Controller glyph: a disc, or a rounded pill for shoulder buttons and the
+  /// D-pad pair, [size] tall.
+  BoxDecoration hintGlyph({required double size, required bool wide}) =>
+      BoxDecoration(
+        color: colors.onSurface,
+        borderRadius: BorderRadius.circular(wide ? size * .32 : size / 2),
+      );
+
+  // --- Cards ----------------------------------------------------------------
+
+  /// The card that asks for a gesture ("press a button or combo"): accent
+  /// outline with a soft glow.
+  BoxDecoration get learningCard => BoxDecoration(
+    color: colors.tile,
+    borderRadius: BorderRadius.circular(4 * unit),
+    border: Border.all(color: colors.accent, width: 3 * unit),
+    boxShadow: [
+      BoxShadow(
+        color: colors.accent.withValues(alpha: .18),
+        blurRadius: 22 * unit,
+      ),
+    ],
+  );
+
+  // --- Toast ----------------------------------------------------------------
+
+  /// The toast pill, in the colour of its severity.
+  BoxDecoration toast({required Color tone, required bool error}) =>
+      BoxDecoration(
+        color: colors.toastFill,
+        borderRadius: BorderRadius.circular(_radii.toast),
+        border: Border.all(
+          color: tone.withValues(alpha: error ? .85 : .5),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: .4),
+            blurRadius: 16 * unit,
+            offset: Offset(0, 4 * unit),
+          ),
+        ],
+      );
+}

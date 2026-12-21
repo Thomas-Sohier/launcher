@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 const _screen = Size(1920, 1080);
@@ -40,11 +41,14 @@ Widget _row(List<CatalogNode> entries) => MaterialApp(
       theme: LauncherTheme(accent: Colors.cyan),
       strings: const AppStrings('en'),
       assetsRoot: '/unused',
-      child: TileRow(
-        entries: entries,
-        selectedIndex: 0,
-        metrics: ResponsiveMetrics.of(_screen),
-        focused: true,
+      child: LauncherStyleScope(
+        unit: ResponsiveMetrics.of(_screen).scale,
+        child: TileRow(
+          entries: entries,
+          selectedIndex: 0,
+          metrics: ResponsiveMetrics.of(_screen),
+          focused: true,
+        ),
       ),
     ),
   ),

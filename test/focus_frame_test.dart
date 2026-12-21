@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -16,11 +17,13 @@ void main() {
           theme: theme,
           strings: const AppStrings('fr'),
           assetsRoot: '',
-          child: const Center(
-            child: FocusFrame(
-              active: true,
-              unit: 1,
-              child: SizedBox.square(dimension: 100),
+          child: const LauncherStyleScope(
+            unit: 1,
+            child: Center(
+              child: FocusFrame(
+                active: true,
+                child: SizedBox.square(dimension: 100),
+              ),
             ),
           ),
         ),
@@ -29,7 +32,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.binding.hasScheduledFrame, isTrue, reason: 'pulsing');
 
-    await tester.pump(theme.focus.pulse * theme.focus.pulsePasses);
+    final focus = theme.at(1).focus;
+    await tester.pump(focus.pulse * focus.pulsePasses);
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
   });

@@ -9,15 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
+import 'package:switch_launcher/src/shared/widgets/rule.dart';
 
 class PowerMenu extends ConsumerWidget {
   const PowerMenu({super.key});
-
-  /// Destructive entry: the only row whose glyph is coloured.
-  static const dangerColour = Color(0xFFFF6B6B);
 
   static const _icons = <PowerAction, IconData>{
     PowerAction.sleep: Icons.bedtime_rounded,
@@ -34,74 +33,49 @@ class PowerMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(powerMenuProvider) == null) return const SizedBox.shrink();
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final strings = scope.strings;
-    final tokens = theme.overlay;
-    final scale =
-        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
+    return LauncherStyleScope.modal(child: Builder(builder: _panel));
+  }
+
+  Widget _panel(BuildContext context) {
+    final strings = context.launcher.strings;
+    final style = context.style;
+    final modal = style.modal;
 
     return ColoredBox(
-      color: theme.overlayScrim,
+      color: style.colors.scrim,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: tokens.panelWidth * scale,
-              decoration: BoxDecoration(
-                color: tokens.panel,
-                borderRadius: BorderRadius.circular(tokens.panelRadius * scale),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .45),
-                    blurRadius: 40 * scale,
-                    offset: Offset(0, 12 * scale),
-                  ),
-                ],
-              ),
+              width: modal.panelWidth,
+              decoration: style.surfaces.panel,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.headerHorizontalPadding * scale,
-                      vertical: tokens.headerVerticalPadding * scale,
-                    ),
+                    padding: modal.headerPadding,
                     child: Row(
                       children: [
                         Icon(
                           Icons.power_settings_new_rounded,
-                          color: theme.accent,
-                          size: tokens.itemIconSize * scale * 1.6,
+                          color: style.colors.accent,
+                          size: modal.headerIconSize,
                         ),
-                        SizedBox(
-                          width: tokens.itemHorizontalPadding * scale * .6,
-                        ),
+                        SizedBox(width: modal.headerIconGap),
                         Expanded(
                           child: Text(
                             strings.text('Power options'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.scaledTextStyle(
-                              theme.material.textTheme.headlineSmall,
-                              scale,
-                              theme.onSurface,
-                              weight: FontWeight.w700,
-                            ),
+                            style: style.text.dialogTitle,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  ColoredBox(
-                    color: theme.divider,
-                    child: SizedBox(
-                      height: scale.clamp(1.0, 2.0),
-                      width: double.infinity,
-                    ),
-                  ),
-                  SizedBox(height: tokens.itemInset * scale),
+                  const Rule(),
+                  SizedBox(height: modal.itemInset),
                   for (final action in PowerAction.values)
                     Touchable(
                       target: TouchItem(TouchArea.choice, action),
@@ -109,23 +83,13 @@ class PowerMenu extends ConsumerWidget {
                         action: action,
                         icon: _icons[action] ?? Icons.circle_outlined,
                         label: strings.text(_labels[action] ?? ''),
-                        scale: scale,
                       ),
                     ),
-                  SizedBox(height: tokens.itemInset * scale),
+                  SizedBox(height: modal.itemInset),
                   ModalHintFooter(
-                    unit: scale,
                     hints: [
-                      ControllerHint(
-                        button: 'B',
-                        label: strings.text('Back'),
-                        unit: scale,
-                      ),
-                      ControllerHint(
-                        button: 'A',
-                        label: strings.text('OK'),
-                        unit: scale,
-                      ),
+                      ControllerHint(button: 'B', label: strings.text('Back')),
+                      ControllerHint(button: 'A', label: strings.text('OK')),
                     ],
                   ),
                 ],
@@ -143,61 +107,47 @@ class _PowerItem extends ConsumerWidget {
     required this.action,
     required this.icon,
     required this.label,
-    required this.scale,
   });
 
   final PowerAction action;
   final IconData icon;
   final String label;
-  final double scale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final highlighted = ref.watch(
       powerMenuProvider.select((current) => current == action),
     );
-    final theme = context.launcher.theme;
-    final tokens = theme.overlay;
+    final style = context.style;
+    final modal = style.modal;
     final destructive = action == PowerAction.powerOff;
 
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.itemInset * scale,
-        vertical: tokens.itemInset * scale * .3,
-      ),
+      padding: modal.itemMargin,
       child: FocusFrame(
         active: highlighted,
-        unit: scale,
-        radius: 4 * scale,
+        radius: style.radii.small,
         child: AnimatedContainer(
-          duration: tokens.animation,
+          duration: modal.animation,
           curve: Curves.easeOutCubic,
-          height: tokens.itemHeight * scale,
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.itemHorizontalPadding * scale,
-          ),
-          decoration: BoxDecoration(
-            color: highlighted ? tokens.focusedFill : Colors.transparent,
-            borderRadius: BorderRadius.circular(4 * scale),
-          ),
+          height: modal.itemHeight,
+          padding: modal.itemPadding,
+          decoration: style.surfaces.menuRow(focused: highlighted),
           child: Row(
             children: [
               Icon(
                 icon,
-                color: destructive ? PowerMenu.dangerColour : theme.onSurface,
-                size: tokens.itemIconSize * scale,
+                color: destructive
+                    ? style.colors.danger
+                    : style.colors.onSurface,
+                size: modal.itemIconSize,
               ),
-              SizedBox(width: tokens.itemHorizontalPadding * scale * .7),
+              SizedBox(width: modal.itemIconGap),
               Expanded(
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.scaledTextStyle(
-                    theme.material.textTheme.titleLarge,
-                    scale,
-                    theme.onSurface,
-                    weight: FontWeight.w700,
-                  ),
+                  style: style.text.menuItem,
                 ),
               ),
             ],

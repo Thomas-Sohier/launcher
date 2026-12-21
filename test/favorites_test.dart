@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:toml/toml.dart';
 
@@ -281,12 +282,15 @@ favorite_entries = ["local:two", "other:host:3"]
             theme: LauncherTheme(accent: Colors.cyan),
             strings: const AppStrings('en'),
             assetsRoot: '/unused',
-            child: TileRow(
-              entries: entries,
-              selectedIndex: 1,
-              metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
-              focused: true,
-              favorites: const {'one'},
+            child: LauncherStyleScope(
+              unit: ResponsiveMetrics.of(const Size(1920, 1080)).scale,
+              child: TileRow(
+                entries: entries,
+                selectedIndex: 1,
+                metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
+                focused: true,
+                favorites: const {'one'},
+              ),
             ),
           ),
         ),

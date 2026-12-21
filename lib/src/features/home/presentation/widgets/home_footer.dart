@@ -6,6 +6,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
@@ -39,10 +40,10 @@ class HomeFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.launcher;
-    final theme = scope.theme;
+    final style = context.style;
     final strings = scope.strings;
     final m = metrics;
-    final unit = m.scale;
+    final statusSize = style.home.statusSize;
     final gap = m.safeInset * .5;
     final section = sectionName;
     final filter = filterLabel;
@@ -54,8 +55,8 @@ class HomeFooter extends StatelessWidget {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: m.safeInset * .55),
             child: ColoredBox(
-              color: theme.divider,
-              child: SizedBox(height: (unit * 1.5).clamp(1.0, 3.0)),
+              color: style.colors.divider,
+              child: SizedBox(height: style.home.footerRule),
             ),
           ),
           Expanded(
@@ -68,8 +69,8 @@ class HomeFooter extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.sports_esports_rounded,
-                          color: theme.onSurface,
-                          size: m.statusFontSize * 1.15,
+                          color: style.colors.onSurface,
+                          size: statusSize * 1.15,
                         ),
                         if (battery case final reading?) ...[
                           SizedBox(width: gap * .4),
@@ -82,19 +83,16 @@ class HomeFooter extends StatelessWidget {
                             ),
                             child: ControllerBatteryGlyph(
                               battery: reading,
-                              size: m.statusFontSize,
+                              size: statusSize,
                             ),
                           ),
                         ],
                         if (section != null) ...[
                           SizedBox(width: gap),
                           if (canSwitchSection)
-                            Touchable(
-                              target: const TouchKey(NavKey.l),
-                              child: ControllerButtonGlyph(
-                                label: 'L',
-                                unit: unit,
-                              ),
+                            const Touchable(
+                              target: TouchKey(NavKey.l),
+                              child: ControllerButtonGlyph(label: 'L'),
                             ),
                           SizedBox(width: gap * .4),
                           Flexible(
@@ -102,39 +100,31 @@ class HomeFooter extends StatelessWidget {
                               section,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.scaledTextStyle(
-                                theme.material.textTheme.bodyLarge,
-                                unit,
-                                theme.muted,
-                              ),
+                              style: style.text.bodyMuted,
                             ),
                           ),
                           SizedBox(width: gap * .4),
                           if (canSwitchSection)
-                            Touchable(
-                              target: const TouchKey(NavKey.r),
-                              child: ControllerButtonGlyph(
-                                label: 'R',
-                                unit: unit,
-                              ),
+                            const Touchable(
+                              target: TouchKey(NavKey.r),
+                              child: ControllerButtonGlyph(label: 'R'),
                             ),
                         ],
                       ],
                     ),
                   ),
                   if (filter != null) ...[
-                    ControllerHint(button: 'R', label: filter, unit: unit),
+                    ControllerHint(button: 'R', label: filter),
                     SizedBox(width: gap * 1.2),
                   ],
                   if (canGoBack) ...[
                     ControllerHint(
                       button: 'B',
                       label: scope.strings.text('Back'),
-                      unit: unit,
                     ),
                     SizedBox(width: gap * 1.2),
                   ],
-                  ControllerHint(button: 'A', label: confirmLabel, unit: unit),
+                  ControllerHint(button: 'A', label: confirmLabel),
                 ],
               ),
             ),

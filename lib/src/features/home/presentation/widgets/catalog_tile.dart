@@ -13,20 +13,18 @@ import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
-import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 
 class SelectedTitle extends StatelessWidget {
-  const SelectedTitle({super.key, required this.node, required this.metrics});
+  const SelectedTitle({super.key, required this.node});
 
   final CatalogNode node;
-  final ResponsiveMetrics metrics;
 
   @override
   Widget build(BuildContext context) {
     final scope = context.launcher;
-    final theme = scope.theme;
+    final home = context.style.home;
     final node = this.node;
     final detail = node is CatalogFolder
         ? scope.strings.applicationCount(node.children.length)
@@ -38,25 +36,13 @@ class SelectedTitle extends StatelessWidget {
           text: node.title,
           children: [
             if (detail != null && detail.isNotEmpty)
-              TextSpan(
-                text: '  $detail',
-                style: TextStyle(
-                  color: theme.muted,
-                  fontSize: metrics.subtitleFontSize,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              TextSpan(text: '  $detail', style: home.selectedSubtitle),
           ],
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
-        style: TextStyle(
-          color: theme.accent,
-          fontSize: metrics.titleFontSize,
-          fontWeight: FontWeight.w700,
-          height: 1.1,
-        ),
+        style: home.selectedTitle,
       ),
     );
   }
@@ -69,7 +55,6 @@ class CatalogTile extends StatelessWidget {
     required this.width,
     required this.height,
     required this.radius,
-    required this.badgeFontSize,
     required this.favorite,
     this.session = false,
   });
@@ -78,7 +63,6 @@ class CatalogTile extends StatelessWidget {
   final double width;
   final double height;
   final double radius;
-  final double badgeFontSize;
   final bool favorite;
 
   /// The application kept alive at the launcher (Guide › Home): its tile
@@ -88,20 +72,23 @@ class CatalogTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.launcher;
-    final theme = scope.theme;
+    final style = context.style;
+    final colors = style.colors;
+    final home = style.home;
+    final badgeFontSize = home.badgeSize;
     final iconPath = _resolvePath(scope.assetsRoot);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final entry = this.entry;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: home.tileBorder(radius),
       child: ColoredBox(
-        color: theme.tilePlaceholder,
+        color: colors.tilePlaceholder,
         child: Stack(
           fit: StackFit.expand,
           children: [
             if (entry is CatalogFolder)
-              _folderPreview(entry, dpr, theme, scope.assetsRoot)
+              _folderPreview(context, entry, dpr, scope.assetsRoot)
             else if (iconPath != null)
               Image.file(
                 File(iconPath),
@@ -110,10 +97,10 @@ class CatalogTile extends StatelessWidget {
                 cacheWidth: (width * dpr).round(),
                 // Zéro appel à existsSync() : si le fichier n'existe pas,
                 // le framework bascule de façon asynchrone sur errorBuilder.
-                errorBuilder: (_, __, ___) => _placeholder(),
+                errorBuilder: (_, __, ___) => _placeholder(context),
               )
             else
-              _placeholder(),
+              _placeholder(context),
             // Folder tiles count their children inside the preview grid: a
             // pill laid over the artwork would hide the fourth thumbnail and
             // its caption.
@@ -121,7 +108,7 @@ class CatalogTile extends StatelessWidget {
               Positioned(
                 right: height * .045,
                 bottom: height * .045,
-                child: TileBadge(text: entry.badge!, fontSize: badgeFontSize),
+                child: TileBadge(text: entry.badge!, size: badgeFontSize),
               ),
             // Y pins a tile into the favourites row; the star is the only
             // trace on the tile itself (the row is duplicated above the
@@ -136,7 +123,7 @@ class CatalogTile extends StatelessWidget {
               Positioned(
                 left: height * .045,
                 top: height * .045,
-                child: SessionIndicator(fontSize: badgeFontSize),
+                child: SessionIndicator(size: badgeFontSize),
               ),
           ],
         ),
@@ -145,11 +132,15 @@ class CatalogTile extends StatelessWidget {
   }
 
   Widget _folderPreview(
+    BuildContext context,
     CatalogFolder folder,
     double dpr,
-    LauncherTheme theme,
     String assetsRoot,
   ) {
+    final style = context.style;
+    final colors = style.colors;
+    final home = style.home;
+    final badgeFontSize = home.badgeSize;
     final badge = folder.badge;
     // Max three artworks: the last cell is reserved for the application count.
     final artworks = folder.children
@@ -169,11 +160,11 @@ class CatalogTile extends StatelessWidget {
                 ? Icons.apps_rounded
                 : Icons.folder_rounded,
             size: height * .36,
-            color: theme.muted,
+            color: colors.muted,
           ),
           if (badge != null) ...[
             SizedBox(height: height * .05),
-            TileBadge(text: badge, fontSize: badgeFontSize),
+            TileBadge(text: badge, size: badgeFontSize),
           ],
         ],
       );
@@ -183,27 +174,25 @@ class CatalogTile extends StatelessWidget {
           ? artwork.toFilePath()
           : resolveAssetPath(assetsRoot, artwork.toString());
       return ClipRRect(
-        borderRadius: BorderRadius.circular(height * .02),
+        borderRadius: home.folderCellBorder(height),
         child: Image.file(
           File(path),
           fit: BoxFit.cover,
           // Same decode size as the tile itself: one cache entry per artwork.
           cacheWidth: (width * dpr).round(),
           errorBuilder: (_, __, ___) => ColoredBox(
-            color: theme.surface,
-            child: Icon(Icons.image_not_supported_outlined, color: theme.muted),
+            color: colors.surface,
+            child: Icon(
+              Icons.image_not_supported_outlined,
+              color: colors.muted,
+            ),
           ),
         ),
       );
     }
 
-    Widget surface([Widget? child]) => DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: BorderRadius.circular(height * .02),
-      ),
-      child: child,
-    );
+    Widget surface([Widget? child]) =>
+        DecoratedBox(decoration: home.folderCell(height), child: child);
 
     // Folders read as a 2×2 grid of their content, like a console group. The
     // bottom-right cell holds the child count instead of a fourth artwork.
@@ -211,17 +200,7 @@ class CatalogTile extends StatelessWidget {
       if (i < artworks.length) return image(artworks[i]);
       if (i == 3 && badge != null) {
         return surface(
-          Center(
-            child: Text(
-              badge,
-              style: TextStyle(
-                color: theme.onSurface,
-                fontSize: height * .12,
-                fontWeight: FontWeight.w800,
-                height: 1,
-              ),
-            ),
-          ),
+          Center(child: Text(badge, style: home.folderCount(height))),
         );
       }
       return surface();
@@ -257,7 +236,7 @@ class CatalogTile extends StatelessWidget {
     return resolveAssetPath(assetsRoot, raw);
   }
 
-  Widget _placeholder() {
+  Widget _placeholder(BuildContext context) {
     final hash = entry.title.codeUnits.fold<int>(0, (a, c) => a + c);
     final hue = ((hash * 37) % 360).toDouble();
     final top = HSVColor.fromAHSV(1, hue, .55, .62).toColor();
@@ -266,28 +245,15 @@ class CatalogTile extends StatelessWidget {
         ? '?'
         : entry.title.characters.first.toUpperCase();
 
+    final home = context.style.home;
+    final badgeFontSize = home.badgeSize;
+
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [top, bottom],
-        ),
-      ),
+      decoration: home.placeholderCover(top, bottom),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Center(
-            child: Text(
-              initial,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: .95),
-                fontSize: height * .44,
-                fontWeight: FontWeight.w800,
-                height: 1,
-              ),
-            ),
-          ),
+          Center(child: Text(initial, style: home.tileMonogram(height))),
           Positioned(
             left: height * .06,
             right: height * .06,
@@ -302,11 +268,7 @@ class CatalogTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: .85),
-                fontSize: height * .075,
-                fontWeight: FontWeight.w700,
-              ),
+              style: home.tileCaption(height),
             ),
           ),
         ],
@@ -316,32 +278,24 @@ class CatalogTile extends StatelessWidget {
 }
 
 class TileBadge extends StatelessWidget {
-  const TileBadge({super.key, required this.text, required this.fontSize});
+  const TileBadge({super.key, required this.text, required this.size});
 
   final String text;
-  final double fontSize;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
+    final home = context.style.home;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .62),
-        borderRadius: BorderRadius.circular(fontSize * .35),
-      ),
+      decoration: home.badge(size),
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: fontSize * .5,
-          vertical: fontSize * .25,
+          horizontal: size * .5,
+          vertical: size * .25,
         ),
         child: Text(
           text,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: fontSize,
-            fontWeight: FontWeight.w800,
-            letterSpacing: fontSize * .04,
-            height: 1,
-          ),
+          style: home.pillText(size, letterSpacing: size * .04),
         ),
       ),
     );
@@ -350,43 +304,33 @@ class TileBadge extends StatelessWidget {
 
 /// Pill on the retained session's tile: the local application is paused.
 class SessionIndicator extends StatelessWidget {
-  const SessionIndicator({super.key, required this.fontSize});
+  const SessionIndicator({super.key, required this.size});
 
-  final double fontSize;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final scope = context.launcher;
-    final theme = scope.theme;
+    final style = context.style;
     return DecoratedBox(
       key: const ValueKey('retained-session-indicator'),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .72),
-        borderRadius: BorderRadius.circular(fontSize),
-        border: Border.all(color: theme.accent.withValues(alpha: .8)),
-      ),
+      decoration: style.home.sessionIndicator(size),
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: fontSize * .6,
-          vertical: fontSize * .35,
+          horizontal: size * .6,
+          vertical: size * .35,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               Icons.pause_rounded,
-              color: theme.accent,
-              size: fontSize * 1.3,
+              color: style.colors.accent,
+              size: size * 1.3,
             ),
-            SizedBox(width: fontSize * .35),
+            SizedBox(width: size * .35),
             Text(
-              scope.strings.text('Paused'),
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: fontSize,
-                fontWeight: FontWeight.w800,
-                height: 1,
-              ),
+              context.launcher.strings.text('Paused'),
+              style: style.home.pillText(size),
             ),
           ],
         ),
@@ -402,15 +346,12 @@ class FavoriteStar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final style = context.style;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .62),
-        shape: BoxShape.circle,
-      ),
+      decoration: style.home.favoriteStar,
       child: Padding(
         padding: EdgeInsets.all(size * .22),
-        child: Icon(Icons.star_rounded, color: theme.accent, size: size),
+        child: Icon(Icons.star_rounded, color: style.colors.accent, size: size),
       ),
     );
   }

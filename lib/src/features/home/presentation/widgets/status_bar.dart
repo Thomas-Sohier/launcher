@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart'
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 
 class StatusBar extends StatelessWidget {
@@ -53,7 +54,8 @@ class StatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = metrics;
     final s = settings;
-    final t = context.launcher.theme;
+    final home = context.style.home;
+    final statusSize = home.statusSize;
     final gap = SizedBox(width: m.safeInset * .45);
 
     // RepaintBoundary isole le raster de la barre d'état
@@ -75,7 +77,7 @@ class StatusBar extends StatelessWidget {
                 now: now,
                 builder: (time) => Text(
                   context.launcher.strings.shortDate(time),
-                  style: _statusText(m, t.onSurface),
+                  style: home.status,
                 ),
               ),
               SizedBox(width: m.safeInset * .5),
@@ -89,29 +91,24 @@ class StatusBar extends StatelessWidget {
             // --- Section Droite: Batteries, Horloge & Réseau ---
             if (s.showControllerBattery && batteries.isNotEmpty) ...[
               for (final (i, battery) in batteries.indexed) ...[
-                if (i > 0) SizedBox(width: m.statusFontSize * .6),
-                _ControllerBatteryIndicator(
-                  battery: battery,
-                  size: m.statusFontSize,
-                ),
+                if (i > 0) SizedBox(width: statusSize * .6),
+                _ControllerBatteryIndicator(battery: battery, size: statusSize),
               ],
               gap,
             ],
             if (s.showClock) ...[
               _MinuteTicker(
                 now: now,
-                builder: (time) => Text(
-                  formatClock(time, s.clockFormat),
-                  style: _statusText(m, t.onSurface),
-                ),
+                builder: (time) =>
+                    Text(formatClock(time, s.clockFormat), style: home.status),
               ),
               gap,
             ],
             if (s.showNetwork)
-              _NetworkIcon(status: network, size: m.statusFontSize * 1.15),
+              _NetworkIcon(status: network, size: statusSize * 1.15),
             if (s.showBattery && battery != null) ...[
               gap,
-              _OwnBatteryIndicator(status: battery!, size: m.statusFontSize),
+              _OwnBatteryIndicator(status: battery!, size: statusSize),
             ],
           ],
         ),
@@ -119,14 +116,6 @@ class StatusBar extends StatelessWidget {
     );
   }
 }
-
-/// Clock and date: tabular figures, so the text does not shift every minute.
-TextStyle _statusText(ResponsiveMetrics m, Color color) => TextStyle(
-  color: color,
-  fontSize: m.statusFontSize,
-  fontWeight: FontWeight.w700,
-  fontFeatures: const [FontFeature.tabularFigures()],
-);
 
 String formatClock(DateTime n, ClockFormat format) {
   final mm = n.minute.toString().padLeft(2, '0');
@@ -175,46 +164,35 @@ class _UserAvatar extends StatelessWidget {
             cacheWidth: (size * 3).round(),
             // A picture that moved away leaves the initial: never an error
             // box in the corner of a kiosk.
-            errorBuilder: (_, __, ___) => _initial(name),
+            errorBuilder: (_, __, ___) => _initial(context, name),
           ),
         );
       case ColourAvatar(:final color):
-        return _initial(name, color: color);
+        return _initial(context, name, color: color);
       case AutomaticAvatar():
-        return _initial(name);
+        return _initial(context, name);
     }
   }
 
-  Widget _initial(String name, {Color? color}) {
+  Widget _initial(BuildContext context, String name, {Color? color}) {
     final hash = name.codeUnits.fold<int>(0, (a, c) => a + c);
     // The name's colour is one of the presets Settings offers, so switching to
     // "automatic" gives the same picture back.
     final base =
         color ?? profileAvatarPresets[hash % profileAvatarPresets.length].color;
+    final style = context.style;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.lerp(base, Colors.white, .18)!, base],
-        ),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: .9),
-          width: size * .045,
-        ),
-      ),
+      decoration: style.home.avatar(base, size),
       child: Center(
         child: name.isEmpty
-            ? Icon(Icons.person, size: size * .62, color: Colors.white)
+            ? Icon(
+                Icons.person,
+                size: size * .62,
+                color: style.colors.onArtwork,
+              )
             : Text(
                 name.characters.first.toUpperCase(),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: size * .5,
-                  fontWeight: FontWeight.w800,
-                  height: 1,
-                ),
+                style: style.home.avatarInitial(size),
               ),
       ),
     );
@@ -229,7 +207,7 @@ class _NetworkIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final colors = context.style.colors;
     final strings = context.launcher.strings;
     final (icon, label) = switch (status) {
       NetworkUnknown() => (null, ''),
@@ -253,7 +231,7 @@ class _NetworkIcon extends StatelessWidget {
     final glyph = Icon(
       icon,
       size: size,
-      color: offline ? theme.muted : theme.onSurface,
+      color: offline ? colors.muted : colors.onSurface,
     );
     return Semantics(
       label: strings.text(label),
@@ -269,7 +247,7 @@ class _NetworkIcon extends StatelessWidget {
                   child: Icon(
                     Icons.close_rounded,
                     size: size * .5,
-                    color: theme.danger,
+                    color: colors.danger,
                   ),
                 ),
               ],
@@ -288,9 +266,9 @@ class _OwnBatteryIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final colors = context.style.colors;
     final strings = context.launcher.strings;
-    final color = status.low ? theme.danger : theme.onSurface;
+    final color = status.low ? colors.danger : colors.onSurface;
     final level = (status.percent * 7 / 100).round().clamp(0, 6);
     final icon = status.charge == BatteryCharge.full
         ? Icons.battery_full
@@ -312,16 +290,11 @@ class _OwnBatteryIndicator extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (status.charging)
-            Icon(Icons.bolt, size: size, color: theme.onSurface),
+            Icon(Icons.bolt, size: size, color: colors.onSurface),
           Icon(icon, size: size * 1.3, color: color),
           Text(
             '${status.percent}%',
-            style: TextStyle(
-              color: color,
-              fontSize: size,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            style: context.style.home.status.copyWith(color: color),
           ),
         ],
       ),
@@ -341,7 +314,7 @@ class _ControllerBatteryIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final colors = context.style.colors;
     final strings = context.launcher.strings;
     final percent = battery.percent;
     return Semantics(
@@ -356,7 +329,7 @@ class _ControllerBatteryIndicator extends StatelessWidget {
           Icon(
             Icons.sports_esports_rounded,
             size: size * .95,
-            color: theme.onSurface,
+            color: colors.onSurface,
           ),
           SizedBox(width: size * .2),
           ControllerBatteryGlyph(battery: battery, size: size),

@@ -1,0 +1,53 @@
+// The pulsing selection frame, expressed at the screen's unit.
+
+import 'package:flutter/material.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
+
+@immutable
+class LauncherFocusStyle {
+  const LauncherFocusStyle(this.unit, this.colors);
+
+  final double unit;
+  final LauncherColors colors;
+
+  // Geometry.
+  double get gap => 4 * unit;
+  double get thickness => 5 * unit;
+  double get popOutset => 7 * unit;
+  double get glowWidth => thickness * 1.6;
+  double get glowBlur => 14 * unit * .5;
+  double get coreWidth => (thickness * .28).clamp(1.0, 3.0);
+
+  // Motion.
+  final Duration pulse = const Duration(milliseconds: 900);
+
+  /// Half-breaths (accent → glow or back) before the pulse rests on the
+  /// accent. Even, so it ends where it started. Bounded: an endless pulse
+  /// keeps the engine drawing every frame at idle (~57 % of a core).
+  final int pulsePasses = 6;
+  final Duration pop = const Duration(milliseconds: 220);
+
+  // Colour at pulse position [t] (0 accent … 1 glow) and entry opacity
+  // [opacity] (0 … 1).
+  Color pulseColor(double t) =>
+      Color.lerp(colors.accent, colors.accentGlow, t)!;
+
+  Color glow(double t, double opacity) =>
+      pulseColor(t).withValues(alpha: .45 * (.55 + .45 * t) * opacity);
+
+  Color line(double t, double opacity) =>
+      pulseColor(t).withValues(alpha: opacity);
+
+  /// A thin bright core gives the frame its lit, two-tone look.
+  Color core(double t, double opacity) =>
+      colors.onSurface.withValues(alpha: .55 * (.4 + .6 * t) * opacity);
+
+  @override
+  bool operator ==(Object other) =>
+      other is LauncherFocusStyle &&
+      other.unit == unit &&
+      other.colors == colors;
+
+  @override
+  int get hashCode => Object.hash(unit, colors);
+}

@@ -7,11 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
+import 'package:switch_launcher/src/shared/widgets/rule.dart';
 
 class QuickMenu extends ConsumerWidget {
   const QuickMenu({super.key});
@@ -40,13 +43,16 @@ class QuickMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(quickMenuProvider) == null) return const SizedBox.shrink();
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final strings = scope.strings;
-    final tokens = theme.overlay;
-    final scale =
-        tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
     final settings = ref.watch(quickSettingsProvider);
+    return LauncherStyleScope.modal(
+      child: Builder(builder: (context) => _panel(context, settings)),
+    );
+  }
+
+  Widget _panel(BuildContext context, QuickSettings settings) {
+    final strings = context.launcher.strings;
+    final style = context.style;
+    final modal = style.modal;
 
     String valueOf(QuickRow row) => switch (row) {
       QuickRow.brightness => '${((settings.brightness ?? 0) * 100).round()} %',
@@ -69,60 +75,38 @@ class QuickMenu extends ConsumerWidget {
     };
 
     return ColoredBox(
-      color: theme.overlayScrim,
+      color: style.colors.scrim,
       child: Align(
         alignment: Alignment.centerRight,
         child: Container(
-          width: tokens.panelWidth * scale * 1.15,
+          width: modal.sidePanelWidth,
           height: double.infinity,
-          decoration: BoxDecoration(
-            color: tokens.panel,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .45),
-                blurRadius: 40 * scale,
-              ),
-            ],
-          ),
+          decoration: style.surfaces.sidePanel,
           child: Column(
             children: [
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.headerHorizontalPadding * scale,
-                  vertical: tokens.headerVerticalPadding * scale,
-                ),
+                padding: modal.headerPadding,
                 child: Row(
                   children: [
                     Icon(
                       Icons.tune_rounded,
-                      color: theme.accent,
-                      size: tokens.itemIconSize * scale * 1.6,
+                      color: style.colors.accent,
+                      size: modal.headerIconSize,
                     ),
-                    SizedBox(width: tokens.itemHorizontalPadding * scale * .6),
+                    SizedBox(width: modal.headerIconGap),
                     Expanded(
                       child: Text(
                         strings.text('Quick settings'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.scaledTextStyle(
-                          theme.material.textTheme.headlineSmall,
-                          scale,
-                          theme.onSurface,
-                          weight: FontWeight.w700,
-                        ),
+                        style: style.text.dialogTitle,
                       ),
                     ),
                   ],
                 ),
               ),
-              ColoredBox(
-                color: theme.divider,
-                child: SizedBox(
-                  height: scale.clamp(1.0, 2.0),
-                  width: double.infinity,
-                ),
-              ),
-              SizedBox(height: tokens.itemInset * scale),
+              const Rule(),
+              SizedBox(height: modal.itemInset),
               for (final row in QuickRow.values)
                 _QuickItem(
                   row: row,
@@ -133,25 +117,15 @@ class QuickMenu extends ConsumerWidget {
                       : strings.text('Unavailable'),
                   fraction: fractionOf(row),
                   enabled: rowEnabled(row, settings),
-                  scale: scale,
                 ),
               const Spacer(),
               ModalHintFooter(
-                unit: scale,
                 hints: [
-                  ControllerHint(
-                    button: 'B',
-                    label: strings.text('Back'),
-                    unit: scale,
-                  ),
-                  ControllerHint(
-                    button: '◀ ▶',
-                    label: strings.text('Adjust'),
-                    unit: scale,
-                  ),
+                  ControllerHint(button: 'B', label: strings.text('Back')),
+                  ControllerHint(button: '◀ ▶', label: strings.text('Adjust')),
                 ],
               ),
-              SizedBox(height: tokens.itemInset * scale),
+              SizedBox(height: modal.itemInset),
             ],
           ),
         ),
@@ -168,7 +142,6 @@ class _QuickItem extends ConsumerWidget {
     required this.value,
     required this.fraction,
     required this.enabled,
-    required this.scale,
   });
 
   final QuickRow row;
@@ -177,79 +150,57 @@ class _QuickItem extends ConsumerWidget {
   final String value;
   final double? fraction;
   final bool enabled;
-  final double scale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final highlighted = ref.watch(
       quickMenuProvider.select((current) => current == row),
     );
-    final theme = context.launcher.theme;
-    final tokens = theme.overlay;
+    final style = context.style;
+    final modal = style.modal;
     final base = enabled
-        ? theme.onSurface
-        : theme.onSurface.withValues(alpha: .35);
+        ? style.colors.onSurface
+        : style.colors.onSurfaceDisabled;
 
     final item = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.itemInset * scale,
-        vertical: tokens.itemInset * scale * .3,
-      ),
+      padding: modal.itemMargin,
       child: FocusFrame(
         active: highlighted && enabled,
-        unit: scale,
-        radius: 4 * scale,
+        radius: style.radii.small,
         child: AnimatedContainer(
-          duration: tokens.animation,
+          duration: modal.animation,
           curve: Curves.easeOutCubic,
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.itemHorizontalPadding * scale,
-            vertical: tokens.itemInset * scale,
-          ),
-          decoration: BoxDecoration(
-            color: highlighted && enabled
-                ? tokens.focusedFill
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(4 * scale),
-          ),
+          padding: modal.itemPaddingTall,
+          decoration: style.surfaces.menuRow(focused: highlighted && enabled),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(icon, color: base, size: tokens.itemIconSize * scale),
-                  SizedBox(width: tokens.itemHorizontalPadding * scale * .7),
+                  Icon(icon, color: base, size: modal.itemIconSize),
+                  SizedBox(width: modal.itemIconGap),
                   Expanded(
                     child: Text(
                       label,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.scaledTextStyle(
-                        theme.material.textTheme.titleLarge,
-                        scale,
-                        base,
-                        weight: FontWeight.w700,
-                      ),
+                      style: style.text.menuItem.copyWith(color: base),
                     ),
                   ),
                   Text(
                     value,
-                    style: theme.scaledTextStyle(
-                      theme.material.textTheme.titleMedium,
-                      scale,
-                      base,
-                    ),
+                    style: style.text.menuItemValue.copyWith(color: base),
                   ),
                 ],
               ),
               if (fraction != null && enabled) ...[
-                SizedBox(height: 10 * scale),
+                SizedBox(height: modal.sliderGap),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(4 * scale),
+                  borderRadius: style.radii.borderSmall,
                   child: LinearProgressIndicator(
                     value: fraction!.clamp(0.0, 1.0),
-                    minHeight: 8 * scale,
-                    color: theme.accent,
-                    backgroundColor: theme.divider,
+                    minHeight: modal.sliderHeight,
+                    color: style.colors.accent,
+                    backgroundColor: style.colors.divider,
                   ),
                 ),
               ],

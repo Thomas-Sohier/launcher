@@ -2,8 +2,11 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
@@ -76,7 +79,15 @@ void main() {
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,
-            child: ToastPill(toast: toast, theme: theme, unit: 1),
+            child: LauncherScope(
+              theme: theme,
+              strings: const AppStrings('en'),
+              assetsRoot: '',
+              child: LauncherStyleScope(
+                unit: 1,
+                child: ToastPill(toast: toast),
+              ),
+            ),
           ),
         ),
       ),
@@ -98,7 +109,7 @@ void main() {
       final icon = tester.widget<Icon>(
         find.byIcon(Icons.error_outline_rounded),
       );
-      expect(icon.color, theme.danger);
+      expect(icon.color, theme.colors.danger);
     });
   });
 }

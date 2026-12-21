@@ -21,7 +21,7 @@ class SettingsContainer extends ConsumerWidget {
     buildCounter?.markBuild();
     return LauncherScopeHost(
       child: Scaffold(
-        backgroundColor: ref.watch(themeProvider).background,
+        backgroundColor: ref.watch(themeProvider).colors.background,
         body: SettingsPage(
           // Navigation is subscribed to by the sidebar/content/footer hosts,
           // not here: moving the cursor must not rebuild the page composition.

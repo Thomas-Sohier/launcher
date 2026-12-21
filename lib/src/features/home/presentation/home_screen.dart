@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -54,73 +55,77 @@ class HomeScreen extends StatelessWidget {
         );
         final folder = selectedFolder;
 
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            _background(context.launcher),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: metrics.safeInset),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: metrics.safeInset),
-                  child: statusBuilder(
-                    metrics,
-                    folder == null
-                        ? null
-                        : _FolderHeading(folder: folder, metrics: metrics),
-                  ),
-                ),
-                // The row spans the full width so tiles bleed off the edge. An
-                // open folder is a grid instead: it fills the centre band.
-                if (folder == null)
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        // The row keeps its place at the top; what is left
-                        // under it is the band, on a screen tall enough for a
-                        // caption.
-                        final rowHeight =
-                            metrics.titleBandHeight + metrics.tileHeight;
-                        final room = constraints.maxHeight - rowHeight;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Align(
-                              alignment: Alignment.topLeft,
-                              child: SizedBox(
-                                height: rowHeight,
-                                child: tilesBuilder(metrics),
-                              ),
-                            ),
-                            if (room >= metrics.statusFontSize * 3)
-                              Padding(
-                                padding: EdgeInsets.only(
-                                  left: metrics.safeInset,
-                                  top: metrics.statusFontSize * 1.4,
-                                ),
-                                child: bandBuilder(metrics),
-                              ),
-                          ],
-                        );
-                      },
+        return LauncherStyleScope(
+          unit: metrics.scale,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _background(context.launcher),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(height: metrics.safeInset),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: metrics.safeInset,
                     ),
-                  )
-                else
-                  Expanded(child: tilesBuilder(metrics)),
-                // An open folder is all grid: its tiles take the dock's place.
-                if (folder == null) dockBuilder(metrics),
-                footerBuilder(metrics),
-              ],
-            ),
-          ],
+                    child: statusBuilder(
+                      metrics,
+                      folder == null ? null : _FolderHeading(folder: folder),
+                    ),
+                  ),
+                  // The row spans the full width so tiles bleed off the edge. An
+                  // open folder is a grid instead: it fills the centre band.
+                  if (folder == null)
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          // The row keeps its place at the top; what is left
+                          // under it is the band, on a screen tall enough for a
+                          // caption.
+                          final statusSize = context.style.home.statusSize;
+                          final rowHeight =
+                              metrics.titleBandHeight + metrics.tileHeight;
+                          final room = constraints.maxHeight - rowHeight;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Align(
+                                alignment: Alignment.topLeft,
+                                child: SizedBox(
+                                  height: rowHeight,
+                                  child: tilesBuilder(metrics),
+                                ),
+                              ),
+                              if (room >= statusSize * 3)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    left: metrics.safeInset,
+                                    top: statusSize * 1.4,
+                                  ),
+                                  child: bandBuilder(metrics),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    )
+                  else
+                    Expanded(child: tilesBuilder(metrics)),
+                  // An open folder is all grid: its tiles take the dock's place.
+                  if (folder == null) dockBuilder(metrics),
+                  footerBuilder(metrics),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
   Widget _background(LauncherScope scope) {
-    final theme = scope.theme;
+    final colors = scope.theme.colors;
     final bg = settings.background;
     if (bg != null && bg.isNotEmpty) {
       final path = resolveAssetPath(scope.assetsRoot, bg);
@@ -128,41 +133,36 @@ class HomeScreen extends StatelessWidget {
       return Image.file(
         f,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => ColoredBox(color: theme.background),
+        errorBuilder: (_, __, ___) => ColoredBox(color: colors.background),
       );
     }
-    return ColoredBox(color: theme.background);
+    return ColoredBox(color: colors.background);
   }
 }
 
 class _FolderHeading extends StatelessWidget {
-  const _FolderHeading({required this.folder, required this.metrics});
+  const _FolderHeading({required this.folder});
 
   final CatalogFolder folder;
-  final ResponsiveMetrics metrics;
-
   @override
   Widget build(BuildContext context) {
-    final theme = context.launcher.theme;
+    final style = context.style;
+    final statusSize = style.home.statusSize;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
           Icons.folder_rounded,
-          color: theme.accent,
-          size: metrics.statusFontSize * 1.2,
+          color: style.colors.accent,
+          size: statusSize * 1.2,
         ),
-        SizedBox(width: metrics.statusFontSize * .45),
+        SizedBox(width: statusSize * .45),
         Flexible(
           child: Text(
             folder.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: theme.onSurface,
-              fontSize: metrics.statusFontSize,
-              fontWeight: FontWeight.w700,
-            ),
+            style: style.home.folderHeading,
           ),
         ),
       ],

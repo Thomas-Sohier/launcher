@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/last_laun
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -34,8 +35,11 @@ void main() {
             theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
             strings: AppStrings(language),
             assetsRoot: '',
-            child: Scaffold(
-              body: Align(alignment: Alignment.topLeft, child: child),
+            child: LauncherStyleScope(
+              unit: ResponsiveMetrics.of(const Size(1920, 1080)).scale,
+              child: Scaffold(
+                body: Align(alignment: Alignment.topLeft, child: child),
+              ),
             ),
           ),
         ),
@@ -43,8 +47,7 @@ void main() {
     );
   }
 
-  Widget line() =>
-      LastLaunchLine(metrics: ResponsiveMetrics.of(const Size(1920, 1080)));
+  Widget line() => const LastLaunchLine();
 
   group('Last launch line', () {
     testWidgets('says nothing until an application has been launched', (

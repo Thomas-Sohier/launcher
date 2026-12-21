@@ -6,23 +6,19 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_focus.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 
 class FocusFrame extends StatefulWidget {
   const FocusFrame({
     super.key,
     required this.active,
-    required this.unit,
     required this.child,
     this.radius = 0,
     this.circle = false,
   });
 
   final bool active;
-
-  /// Responsive multiplier applied to the 1080p frame tokens.
-  final double unit;
 
   /// Corner radius of [child]; the frame follows it at a constant distance.
   final double radius;
@@ -47,10 +43,10 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final tokens = context.launcher.theme.focus;
-    _pulse.duration = tokens.pulse;
-    _pulsePasses = tokens.pulsePasses;
-    _pop.duration = tokens.pop;
+    final focus = context.style.focus;
+    _pulse.duration = focus.pulse;
+    _pulsePasses = focus.pulsePasses;
+    _pop.duration = focus.pop;
     // Accessibility setting, also used by widget tests to settle frames.
     _animate = !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     _sync(popIn: false);
@@ -93,8 +89,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
       child: CustomPaint(
         foregroundPainter: _FramePainter(
           active: widget.active,
-          theme: context.launcher.theme,
-          unit: widget.unit,
+          focus: context.style.focus,
           radius: widget.radius,
           circle: widget.circle,
           pulse: _pulse,
@@ -109,8 +104,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
 class _FramePainter extends CustomPainter {
   _FramePainter({
     required this.active,
-    required this.theme,
-    required this.unit,
+    required this.focus,
     required this.radius,
     required this.circle,
     required this.pulse,
@@ -118,8 +112,7 @@ class _FramePainter extends CustomPainter {
   }) : super(repaint: Listenable.merge([pulse, pop]));
 
   final bool active;
-  final LauncherTheme theme;
-  final double unit;
+  final LauncherFocusStyle focus;
   final double radius;
   final bool circle;
   final Animation<double> pulse;
@@ -128,58 +121,44 @@ class _FramePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (!active) return;
-    final tokens = theme.focus;
     final t = Curves.easeInOut.transform(pulse.value);
     final popped = Curves.easeOutBack.transform(pop.value);
-    final thickness = tokens.thickness * unit;
     final outset =
-        tokens.gap * unit +
-        thickness / 2 +
-        tokens.popOutset * unit * (1 - popped);
+        focus.gap + focus.thickness / 2 + focus.popOutset * (1 - popped);
     final rect = (Offset.zero & size).inflate(outset);
     final rrect = circle
         ? RRect.fromRectAndRadius(rect, Radius.circular(rect.shortestSide / 2))
         : RRect.fromRectAndRadius(rect, Radius.circular(radius + outset));
-    final color = Color.lerp(theme.accent, theme.accentGlow, t)!;
     final opacity = pop.value.clamp(0.0, 1.0);
 
     canvas.drawRRect(
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = thickness * 1.6
-        ..color = color.withValues(
-          alpha: tokens.glowOpacity * (.55 + .45 * t) * opacity,
-        )
-        ..maskFilter = MaskFilter.blur(
-          BlurStyle.normal,
-          tokens.glowRadius * unit * .5,
-        ),
+        ..strokeWidth = focus.glowWidth
+        ..color = focus.glow(t, opacity)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, focus.glowBlur),
     );
     canvas.drawRRect(
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = thickness
-        ..color = color.withValues(alpha: opacity),
+        ..strokeWidth = focus.thickness
+        ..color = focus.line(t, opacity),
     );
-    // A thin bright core gives the frame its lit, two-tone look.
     canvas.drawRRect(
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = (thickness * .28).clamp(1.0, 3.0)
-        ..color = Colors.white.withValues(
-          alpha: tokens.innerLineOpacity * (.4 + .6 * t) * opacity,
-        ),
+        ..strokeWidth = focus.coreWidth
+        ..color = focus.core(t, opacity),
     );
   }
 
   @override
   bool shouldRepaint(_FramePainter old) =>
       old.active != active ||
-      old.theme != theme ||
-      old.unit != unit ||
+      old.focus != focus ||
       old.radius != radius ||
       old.circle != circle;
 }

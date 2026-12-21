@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
@@ -19,7 +20,6 @@ class GameFoldersPanelView extends StatelessWidget {
     super.key,
     required this.panel,
     required this.items,
-    required this.unit,
     this.editing,
   });
 
@@ -31,14 +31,12 @@ class GameFoldersPanelView extends StatelessWidget {
   /// What the list shows under its "Add…" row, in order: the configured game
   /// folders, or the titles of the applications added.
   final List<String> items;
-  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final strings = scope.strings;
-    final tokens = theme.settings;
+    final style = context.style;
+    final strings = context.launcher.strings;
+    final tokens = style.settings;
     final rows = _rows(panel, items, strings, editing);
     final count = rows.length;
     final visible = tokens.folderVisibleRows;
@@ -100,21 +98,12 @@ class GameFoldersPanelView extends StatelessWidget {
     };
 
     return ColoredBox(
-      color: tokens.learningScrim,
+      color: style.colors.scrimLearning,
       child: Center(
         child: Container(
-          width: tokens.folderPanelWidth * unit,
-          padding: EdgeInsets.all(tokens.learningPadding * unit),
-          decoration: BoxDecoration(
-            color: tokens.tile,
-            borderRadius: BorderRadius.circular(
-              tokens.learningCornerRadius * unit,
-            ),
-            border: Border.all(
-              color: theme.accent,
-              width: tokens.focusBorderWidth * unit,
-            ),
-          ),
+          width: tokens.folderPanelWidth,
+          padding: tokens.learningCardPadding,
+          decoration: tokens.folderPanel,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,44 +112,30 @@ class GameFoldersPanelView extends StatelessWidget {
                 children: [
                   Icon(
                     Icons.folder_open,
-                    color: theme.accent,
-                    size: tokens.headingIconSize * unit,
+                    color: style.colors.accent,
+                    size: tokens.headingIconSize,
                   ),
-                  SizedBox(width: tokens.headingGap * unit),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: theme.scaledTextStyle(
-                        theme.material.textTheme.headlineSmall,
-                        unit,
-                        theme.onSurface,
-                        weight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  SizedBox(width: tokens.headingGap),
+                  Expanded(child: Text(title, style: style.text.dialogTitle)),
                 ],
               ),
-              SizedBox(height: tokens.learningBodyGap * unit),
+              SizedBox(height: tokens.learningBodyGap),
               Text(
                 subtitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.scaledTextStyle(
-                  theme.material.textTheme.bodyLarge,
-                  unit,
-                  theme.muted,
-                ),
+                style: style.text.bodyMuted,
               ),
-              SizedBox(height: tokens.learningTitleGap * unit),
+              SizedBox(height: tokens.learningTitleGap),
               for (var i = first; i < count && i < first + visible; i++)
-                _FolderRow(row: rows[i], selected: i == selected, unit: unit),
+                _FolderRow(row: rows[i], selected: i == selected),
               if (browser != null &&
                   (browser.loading ||
                       (!browser.atRoots &&
                           browser.folders.isEmpty &&
                           browser.files.isEmpty)))
                 Padding(
-                  padding: EdgeInsets.all(tokens.rowHorizontalPadding * unit),
+                  padding: EdgeInsets.all(tokens.rowHorizontalPadding),
                   child: Text(
                     strings.text(
                       browser.loading
@@ -173,34 +148,25 @@ class GameFoldersPanelView extends StatelessWidget {
                               FolderPicker.gameFolder => 'No subfolders',
                             },
                     ),
-                    style: theme.scaledTextStyle(
-                      theme.material.textTheme.bodyLarge,
-                      unit,
-                      theme.muted,
-                    ),
+                    style: style.text.bodyMuted,
                   ),
                 ),
-              SizedBox(height: tokens.learningHintGap * unit),
+              SizedBox(height: tokens.learningHintGap),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  ControllerHint(
-                    button: 'A',
-                    label: strings.text(aLabel),
-                    unit: unit,
-                  ),
+                  ControllerHint(button: 'A', label: strings.text(aLabel)),
                   if (panel case ApplicationEditor(
                     field: ApplicationField.image,
                   ) when editing?.icon != null) ...[
-                    SizedBox(width: tokens.footerHintGap * unit),
+                    SizedBox(width: tokens.footerHintGap),
                     ControllerHint(
                       button: 'Y',
                       label: strings.text('No image'),
-                      unit: unit,
                     ),
                   ],
                   if (panel case GameFolderBrowser(:final showHidden)) ...[
-                    SizedBox(width: tokens.footerHintGap * unit),
+                    SizedBox(width: tokens.footerHintGap),
                     ControllerHint(
                       button: 'Y',
                       label: strings.text(
@@ -208,16 +174,14 @@ class GameFoldersPanelView extends StatelessWidget {
                             ? 'Hide hidden folders'
                             : 'Show hidden folders',
                       ),
-                      unit: unit,
                     ),
                   ],
-                  SizedBox(width: tokens.footerHintGap * unit),
+                  SizedBox(width: tokens.footerHintGap),
                   ControllerHint(
                     button: 'B',
                     label: strings.text(
                       panel is GameFoldersList ? 'Close' : 'Back',
                     ),
-                    unit: unit,
                   ),
                 ],
               ),
@@ -333,55 +297,38 @@ class GameFoldersPanelView extends StatelessWidget {
 }
 
 class _FolderRow extends StatelessWidget {
-  const _FolderRow({
-    required this.row,
-    required this.selected,
-    required this.unit,
-  });
+  const _FolderRow({required this.row, required this.selected});
 
   final ({IconData icon, String label}) row;
   final bool selected;
-  final double unit;
 
   @override
   Widget build(BuildContext context) {
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final tokens = theme.settings;
+    final style = context.style;
+    final tokens = style.settings;
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: tokens.hairline * 2 * unit),
+      padding: EdgeInsets.symmetric(vertical: tokens.folderRowGap),
       child: FocusFrame(
         active: selected,
-        unit: unit,
-        radius: tokens.cornerRadius * unit,
+        radius: style.radii.row,
         child: Container(
-          height: tokens.folderRowHeight * unit,
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.rowHorizontalPadding * unit,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? tokens.focusedFill : tokens.transparent,
-            borderRadius: BorderRadius.circular(tokens.cornerRadius * unit),
-          ),
+          height: tokens.folderRowHeight,
+          padding: tokens.folderRowPadding,
+          decoration: style.surfaces.listRow(focused: selected),
           child: Row(
             children: [
               Icon(
                 row.icon,
-                color: selected ? theme.accent : theme.muted,
-                size: tokens.sidebarIconSize * unit,
+                color: selected ? style.colors.accent : style.colors.muted,
+                size: tokens.sidebarIconSize,
               ),
-              SizedBox(width: tokens.sidebarGap * unit),
+              SizedBox(width: tokens.sidebarGap),
               Expanded(
                 child: Text(
                   row.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.scaledTextStyle(
-                    theme.material.textTheme.titleLarge,
-                    unit,
-                    theme.onSurface,
-                    weight: FontWeight.w600,
-                  ),
+                  style: style.text.listItem,
                 ),
               ),
             ],
