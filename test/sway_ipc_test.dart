@@ -29,6 +29,19 @@ Future<(ServerSocket, String)> _server(void Function(Socket) onClient) async {
 }
 
 void main() {
+  // Real AF_UNIX sockets. On Windows 11 24H2 (build 26100) these tests crash
+  // the kernel: afunix.sys calls a null pointer (bugcheck 0xD1, return address
+  // afunix.sys+0xb1fe, process flutter_tester), four times in a row in
+  // December 2026. Sway only exists on Linux: return before any socket exists.
+  if (Platform.isWindows) {
+    test(
+      'Sway IPC over AF_UNIX',
+      () {},
+      skip: 'afunix.sys bugchecks on Windows (see TODO.md)',
+    );
+    return;
+  }
+
   test('command replies are paired and report Sway failures', () async {
     final (server, path) = await _server((socket) {
       socket.listen((_) {

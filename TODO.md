@@ -253,6 +253,22 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   `ValueSet` / `ValueList` (`lib/src/shared/collections/`), filtrés par
   l'égalité de contenu de Riverpod.
 
+## Environnement de dev Windows
+
+- [ ] **Écran bleu `afunix.sys` pendant les tests** : sous Windows 11 24H2
+  (build 26100.9974), `test/sway_ipc_test.dart` faisait planter le noyau
+  (`0xD1 DRIVER_IRQL_NOT_LESS_OR_EQUAL`, appel d'un pointeur nul depuis
+  `afunix.sys+0xb1fe`, processus `flutter_tester`, 4 fois les 20–21/12/2026).
+  Le test est ignoré sous Windows. À réactiver après une mise à jour
+  cumulative de Windows qui change `afunix.sys`, en le lançant seul.
+- [ ] **13 tests rouges sous Windows** (`retained_session_navigation_test`,
+  `retained_session_tile_test`, `options_navigation_test` › *X follows the
+  cursor while a session is retained*) : `AppController` construit un
+  `ProcessLauncher` qui appelle `PosixSignals.instance`
+  (`lib/src/lifecycle/process_launcher.dart:34`), Linux uniquement. Les
+  signaux doivent être injectés (règle « effets de bord injectés »
+  d'`AGENTS.md`) pour que ces tests passent sur toute machine.
+
 ## Documentation périmée
 
 - [x] `README.md` (table des couches) pointait l'UI vers `lib/src/ui/*`, qui

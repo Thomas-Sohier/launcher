@@ -672,6 +672,10 @@ rendent des `ValueSet` / `ValueList` (`lib/src/shared/collections/`), comparés
 par contenu : un réglage sans rapport ne reconstruit ni le catalogue ni les
 bindings evdev (`test/value_collections_test.dart`).
 
+> ⚠️ **Windows** : `test/sway_ipc_test.dart` (vrais sockets AF_UNIX) est
+> ignoré sous Windows : sur Windows 11 24H2 (build 26100), il provoque un
+> écran bleu `0xD1` dans `afunix.sys`. Il tourne normalement sous Linux.
+
 ---
 
 ## 🩺 Dépannage (SSH)
