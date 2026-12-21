@@ -6,6 +6,8 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## Fonctionnalités manquantes
 
+- [x] **Batterie dans la barre d'état** : `BatteryPort`, `LinuxBattery` (UPower), réglage `show_battery`.
+
 - [x] **Pastille « Power » du dock** : menu modal *Veille / Redémarrer /
   Éteindre* (`features/power/`), routé par `PowerMenuInput`
   (`app/shell/input/modal_input.dart`), B annule ; les actions passent par
@@ -135,6 +137,8 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   sortie HDMI débranchée puis rebranchée est bien rouverte.
 
 ## À valider sur la cible (*roadmap*)
+
+- [ ] **Batterie système** : mise à jour en direct au branchement/débranchement du chargeur (UPower `DisplayDevice` via D-Bus), sur la Legion Go.
 
 - [ ] Corrélation PID ↔ fenêtre Sway avec RetroArch
   (Wayland/XWayland).

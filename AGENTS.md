@@ -63,6 +63,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_all_software_grid_1920x1080.png` | grille « Tous les logiciels » triée par titre, rappel « R Tri » |
 | `home_folders_before_click_1920x1080.png` | accueil, tuiles dossier |
 | `home_folder_local_after_click_1920x1080.png` | dossier « PC local » ouvert en grille |
+| `status_battery_charging_2560x1600.png`, `status_battery_low_2560x1600.png` | barre d'état avec la batterie de la machine : 64 % en charge (éclair), 11 % en rouge |
 | `home_status_bar_1920x1080.png` | barre d'état complète : trois manettes (pleine, en charge, critique), date, horloge, filaire ; batterie la plus basse rappelée dans le pied de page |
 | `overlay_1920x1080.png` | overlay pause (bouton Guide) : vignette de la jaquette, « En pause depuis 12 min », rappels B/A dans le panneau |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |

@@ -99,7 +99,8 @@ void main() {
         (11, SettingsRowAction.cycleClock),
         (12, SettingsRowAction.toggleDate),
         (13, SettingsRowAction.toggleNetwork),
-        (14, SettingsRowAction.toggleControllerBattery),
+        (14, SettingsRowAction.toggleBattery),
+        (15, SettingsRowAction.toggleControllerBattery),
       ]) {
         expect(navigation.down(), isTrue);
         expect(container.read(settingsNavProvider).rowIndex, row);

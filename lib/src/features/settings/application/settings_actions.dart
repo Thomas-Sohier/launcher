@@ -125,6 +125,15 @@ class SettingsActions {
             _strings.text(settings.showNetwork ? 'Off' : 'On'),
           ),
         );
+      case SettingsRowAction.toggleBattery:
+        final settings = ref.read(settingsProvider);
+        await _save(
+          settings.copyWith(showBattery: !settings.showBattery),
+          _strings.labelled(
+            'Battery',
+            _strings.text(settings.showBattery ? 'Off' : 'On'),
+          ),
+        );
       case SettingsRowAction.toggleControllerBattery:
         final settings = ref.read(settingsProvider);
         final shown = !settings.showControllerBattery;

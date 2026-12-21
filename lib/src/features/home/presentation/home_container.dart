@@ -21,6 +21,7 @@ import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/features/session_switch/presentation/session_switch_dialog.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
@@ -99,6 +100,7 @@ class _StatusBarHost extends ConsumerWidget {
       network: settings.showNetwork
           ? ref.watch(networkStatusProvider)
           : const NetworkUnknown(),
+      battery: settings.showBattery ? ref.watch(batteryStatusProvider) : null,
       batteries: settings.showControllerBattery
           ? ref.watch(controllerBatteriesProvider)
           : const [],

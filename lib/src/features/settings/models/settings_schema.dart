@@ -300,6 +300,11 @@ final List<CatDef> kSettingsSchema = [
       toggle: (v, s) => s.showNetwork,
     ),
     RowDef(
+      'Battery',
+      action: SettingsRowAction.toggleBattery,
+      toggle: (v, s) => s.showBattery,
+    ),
+    RowDef(
       'Controller battery',
       action: SettingsRowAction.toggleControllerBattery,
       toggle: (v, s) => s.showControllerBattery,
