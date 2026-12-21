@@ -40,6 +40,8 @@ ssh thomas@10.0.0.3 'cd ~/projets/switch_launcher-legion \
   && flutter build linux --release'
 ```
 
+Le Flutter du serveur (3.47.3) réécrit `pubspec.lock` au build. Si le `git pull` refuse à cause de ce fichier, lancer d'abord `git checkout -- pubspec.lock` (vu le 21/12/2026).
+
 Le bundle (26 Mo) exige au plus GLIBC_2.34 et tourne tel quel sur Bazzite.
 Pour vérifier les bibliothèques : `ldd switch_launcher | grep "not found"`.
 
