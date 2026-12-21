@@ -79,17 +79,24 @@ void main() {
     },
   );
 
-  test('event subscription acknowledgement is validated', () async {
-    final (server, path) = await _server((socket) {
-      socket.listen((_) {
-        socket.add(_frame(SwayMsgType.subscribe, '[]'));
+  // What Sway answers: an object, unlike the list of RUN_COMMAND.
+  for (final (reply, accepted) in [
+    ('{"success": true}', true),
+    ('{"success": false}', false),
+    ('[]', false),
+  ]) {
+    test('event subscription reply $reply: accepted=$accepted', () async {
+      final (server, path) = await _server((socket) {
+        socket.listen((_) => socket.add(_frame(SwayMsgType.subscribe, reply)));
       });
-    });
-    addTearDown(server.close);
+      addTearDown(server.close);
 
-    await expectLater(
-      SwayEventClient.subscribe(const ['window'], path),
-      throwsA(isA<StateError>()),
-    );
-  });
+      final subscribing = SwayEventClient.subscribe(const ['window'], path);
+      if (accepted) {
+        await (await subscribing).close();
+      } else {
+        await expectLater(subscribing, throwsA(isA<StateError>()));
+      }
+    });
+  }
 }

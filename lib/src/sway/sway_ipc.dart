@@ -430,11 +430,9 @@ class SwayEventClient {
     if (!f.isEvent) {
       if (!_subscriptionAck.isCompleted) {
         try {
-          final value = jsonDecode(f.payload);
-          final ok =
-              value is List &&
-              value.isNotEmpty &&
-              value.every((item) => item is Map && item['success'] == true);
+          // Un objet ici, là où `RUN_COMMAND` rend une liste.
+          final reply = jsonDecode(f.payload);
+          final ok = reply is Map && reply['success'] == true;
           _subscriptionAck.complete(ok);
         } catch (e) {
           _subscriptionAck.completeError(e);

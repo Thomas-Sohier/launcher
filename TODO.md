@@ -487,6 +487,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `UnsupportedCompositor` implémentent le contrat, sélection unique dans
   `lib/src/providers/compositor_providers.dart`. Comportement Sway inchangé,
   à revérifier sur la cible au prochain déploiement.
+- [x] **Connexion à Sway refusée** : `SwayEventClient` exigeait une liste en
+  réponse à `SUBSCRIBE`, Sway rend un objet (`{"success": true}`) ; depuis
+  `e6db416` le lancement d'applications était désactivé sous Sway. Corrigé et
+  vérifié contre un vrai Sway headless.
 
 ## Documentation périmée
 
