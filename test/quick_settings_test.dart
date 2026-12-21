@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,29 @@ void main() {
       settings.setBrightness(0.5),
       throwsA(isA<QuickSettingsException>()),
     );
+  });
+
+  test('rapid volume writes: one in flight, last value wins', () async {
+    final gate = Completer<void>();
+    final argvs = <List<String>>[];
+    final settings = LinuxQuickSettings(
+      backlight: _Backlight(),
+      runner: (exe, args) async {
+        argvs.add(args);
+        if (argvs.length == 1) await gate.future;
+        return ProcessResult(0, 0, '', '');
+      },
+    );
+    final all = Future.wait([
+      settings.setVolume(0.1),
+      settings.setVolume(0.2),
+      settings.setVolume(0.3),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+    expect(argvs, hasLength(1));
+    gate.complete();
+    await all;
+    expect(argvs.map((a) => a.last), ['0.10', '0.30']);
   });
 
   test('the fallback reads nothing and refuses writes', () async {

@@ -80,9 +80,12 @@ class SwayCompositor implements CompositorPort {
   @override
   Future<void> showLauncher() {
     final layout = _layout();
+    final appId = layout.launcherAppId
+        .replaceAll(r'\', r'\\')
+        .replaceAll('"', r'\"');
     return _run([
       'workspace number ${layout.launcherWorkspace}',
-      '[app_id=${layout.launcherAppId}] focus',
+      '[app_id="$appId"] focus',
     ]);
   }
 

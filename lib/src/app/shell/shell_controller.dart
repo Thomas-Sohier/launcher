@@ -90,11 +90,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       // it must not trigger the global lifecycle action behind that page.
       input.onGuide.listen((_) {
         if (ref.read(modalProvider) != null) {
-          if (ref.read(modalProvider) is QuickMenuState) {
-            unawaited(_quickMenu.close());
-          } else {
-            _modal.hide();
-          }
+          _dismissModal();
           return;
         }
         if (state != ShellMode.controllers) _lifecycle?.handleGuide();
@@ -167,6 +163,26 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     navigate(e.key);
   }
 
+  bool _isLifecycleTransitioning(AppController? lifecycle) =>
+      lifecycle?.guideState == GuideSessionState.acquiring ||
+      lifecycle?.guideState == GuideSessionState.returning;
+
+  /// An active application (not a retained session) owns the screen: the home
+  /// view must not react behind it.
+  bool _isHomeBlockedByActiveApp(AppController? lifecycle, Object? overlay) =>
+      state == ShellMode.home &&
+      overlay == null &&
+      lifecycle?.guideState != GuideSessionState.retained &&
+      lifecycle?.state.isActive == true;
+
+  void _dismissModal() {
+    if (ref.read(modalProvider) is QuickMenuState) {
+      unawaited(_quickMenu.close());
+    } else {
+      _modal.hide();
+    }
+  }
+
   /// Shared entry point for gamepad events and foreground keyboard shortcuts.
   void navigate(NavKey key) {
     // Volume keys work everywhere, above a running application too.
@@ -175,8 +191,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       return;
     }
     final lifecycle = _lifecycle;
-    if (lifecycle?.guideState == GuideSessionState.acquiring ||
-        lifecycle?.guideState == GuideSessionState.returning) {
+    if (_isLifecycleTransitioning(lifecycle)) {
       return;
     }
     // A modal is above everything else, retained sessions included.
@@ -216,10 +231,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     // A on it resumes, while A on another application asks before closing it.
     // Any other active application is in the foreground and the home view
     // must not react behind it.
-    if (state == ShellMode.home &&
-        overlay == null &&
-        lifecycle?.guideState != GuideSessionState.retained &&
-        lifecycle?.state.isActive == true) {
+    if (_isHomeBlockedByActiveApp(lifecycle, overlay)) {
       return;
     }
     // Hiérarchie modale stricte
@@ -261,8 +273,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   /// selection. Null: nothing on screen owns it (stale frame, busy surface).
   bool? _select(TouchItem item) {
     final lifecycle = _lifecycle;
-    if (lifecycle?.guideState == GuideSessionState.acquiring ||
-        lifecycle?.guideState == GuideSessionState.returning) {
+    if (_isLifecycleTransitioning(lifecycle)) {
       return null;
     }
     final value = item.value;
@@ -293,9 +304,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       ref.read(overlayProvider.notifier).show(value);
       return true;
     }
-    if (state == ShellMode.home &&
-        lifecycle?.guideState != GuideSessionState.retained &&
-        lifecycle?.state.isActive == true) {
+    if (_isHomeBlockedByActiveApp(lifecycle, null)) {
       return null;
     }
     if (value is! int) return null;
@@ -405,7 +414,6 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   Future<void> _onLearned(Binding learned) {
     if (state == ShellMode.controllers) {
       ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
-      _feedback.say('Guide button reassigned.');
       return ref.read(settingsActionsProvider).learnGuide(learned);
     }
     return ref.read(settingsActionsProvider).learned(learned);

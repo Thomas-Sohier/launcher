@@ -334,6 +334,35 @@ void main() {
       await sub.cancel();
     });
 
+    test(
+      'focus sur un xid inconnu ignoré, flux unique fermé par close',
+      () async {
+        expect(
+          identical(compositor.onWindow.isBroadcast, true) ||
+              compositor.onWindow.isBroadcast,
+          isTrue,
+        );
+        final events = <CompositorWindowEvent>[];
+        final sub = compositor.onWindow.listen(events.add);
+        x11.properties[(_root, 'GAMESCOPE_FOCUSED_WINDOW')] = [999];
+        x11.controller.add(
+          const X11Event(
+            X11EventKind.propertyChanged,
+            _root,
+            property: 'GAMESCOPE_FOCUSED_WINDOW',
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(events, isEmpty);
+        final done = Completer<void>();
+        final sub2 = compositor.onWindow.listen(null, onDone: done.complete);
+        await compositor.close();
+        await done.future;
+        await sub.cancel();
+        await sub2.cancel();
+      },
+    );
+
     test('close ferme toutes les sessions', () async {
       await compositor.close();
       expect(x11.closed && second.closed, isTrue);

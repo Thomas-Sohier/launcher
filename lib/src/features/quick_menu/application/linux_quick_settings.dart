@@ -2,6 +2,7 @@
 // (luminosité), wpctl (volume). Les accès D-Bus et disque sont injectés ;
 // la traduction vers le contrat est pure.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
@@ -65,6 +66,48 @@ class SysfsBacklightReader implements BacklightReader {
   }
 }
 
+/// Une écriture en vol au plus ; pendant ce temps seule la dernière valeur
+/// demandée est gardée. Les appelants superseded reçoivent le résultat de
+/// l'écriture qui les remplace.
+class _LatestWins<T> {
+  _LatestWins(this._write);
+  final Future<void> Function(T value) _write;
+  bool _busy = false;
+  ({T value})? _pending;
+  Completer<void>? _pendingDone;
+
+  Future<void> call(T value) {
+    if (_busy) {
+      _pending = (value: value);
+      return (_pendingDone ??= Completer<void>()).future;
+    }
+    return _run(value);
+  }
+
+  Future<void> _run(T first) async {
+    _busy = true;
+    try {
+      await _write(first);
+    } finally {
+      final next = _pending;
+      final done = _pendingDone;
+      _pending = null;
+      _pendingDone = null;
+      if (next == null) {
+        _busy = false;
+      } else {
+        // Chaîne : la suivante part tout de suite, son résultat va à `done`.
+        unawaited(
+          _run(next.value).then(
+            (_) => done?.complete(),
+            onError: (Object e, StackTrace st) => done?.completeError(e, st),
+          ),
+        );
+      }
+    }
+  }
+}
+
 class LinuxQuickSettings implements QuickSettingsPort {
   LinuxQuickSettings({
     this.steamos,
@@ -79,6 +122,10 @@ class LinuxQuickSettings implements QuickSettingsPort {
   final BacklightReader _backlight;
   final QuickProcessRunner _run;
 
+  late final _brightnessWrites = _LatestWins<double>(_writeBrightness);
+  late final _volumeWrites = _LatestWins<double>(_writeVolume);
+  late final _tdpWrites = _LatestWins<int>(_writeTdp);
+
   /// argv fixes de `wpctl` (aucune valeur d'utilisateur concaténée).
   static const sink = '@DEFAULT_AUDIO_SINK@';
   static List<String> volumeGetArgv() => ['wpctl', 'get-volume', sink];
@@ -91,53 +138,79 @@ class LinuxQuickSettings implements QuickSettingsPort {
 
   @override
   Future<QuickSettings> read() async {
-    double? volume;
-    try {
-      final r = await _run('wpctl', volumeGetArgv().sublist(1));
-      if (r.exitCode == 0) volume = parseWpctlVolume('${r.stdout}');
-    } on Object {
-      volume = null;
-    }
-
-    double? brightness;
-    try {
-      final b = await _backlight.read();
-      if (b != null) brightness = b.current / b.max;
-    } on Object {
-      brightness = null;
-    }
-
-    var profiles = const <String>[];
-    String? profile;
-    ({int min, int max, int current})? tdp;
     final manager = steamos;
-    if (manager != null) {
-      try {
-        profiles = await manager.availableProfiles();
-        profile = await manager.profile();
-      } on Object {
-        profiles = const [];
-        profile = null;
-      }
-      try {
-        tdp = await manager.tdp();
-      } on Object {
-        tdp = null;
-      }
-    }
+    final results = await Future.wait<Object?>([
+      _readVolume(),
+      _readBrightness(),
+      if (manager != null) _readProfiles(manager),
+      if (manager != null) _readTdp(manager),
+    ]);
+    final profiles = manager == null
+        ? (profiles: const <String>[], profile: null as String?)
+        : results[2]! as ({List<String> profiles, String? profile});
+    final tdp = manager == null
+        ? null
+        : results[3] as ({int min, int max, int current})?;
     return QuickSettings(
-      brightness: brightness,
-      volume: volume,
-      profiles: profiles,
-      profile: profile,
+      brightness: results[1] as double?,
+      volume: results[0] as double?,
+      profiles: profiles.profiles,
+      profile: profiles.profile,
       tdp: tdp == null
           ? null
           : TdpRange(min: tdp.min, max: tdp.max, current: tdp.current),
     );
   }
 
+  Future<double?> _readVolume() async {
+    try {
+      final r = await _run('wpctl', volumeGetArgv().sublist(1));
+      return r.exitCode == 0 ? parseWpctlVolume('${r.stdout}') : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<double?> _readBrightness() async {
+    try {
+      final b = await _backlight.read();
+      return b == null ? null : b.current / b.max;
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<({List<String> profiles, String? profile})> _readProfiles(
+    SteamOsManagerSource manager,
+  ) async {
+    try {
+      final results = await Future.wait<Object?>([
+        manager.availableProfiles(),
+        manager.profile(),
+      ]);
+      return (
+        profiles: results[0]! as List<String>,
+        profile: results[1] as String?,
+      );
+    } on Object {
+      return (profiles: const <String>[], profile: null);
+    }
+  }
+
+  Future<({int min, int max, int current})?> _readTdp(
+    SteamOsManagerSource manager,
+  ) async {
+    try {
+      return await manager.tdp();
+    } on Object {
+      return null;
+    }
+  }
+
   @override
-  Future<void> setBrightness(double value) async {
+  Future<void> setBrightness(double value) => _brightnessWrites(value);
+
+  Future<void> _writeBrightness(double value) async {
     final sink = logind;
     if (sink == null) {
       throw const QuickSettingsException(
@@ -167,7 +240,9 @@ class LinuxQuickSettings implements QuickSettingsPort {
   }
 
   @override
-  Future<void> setVolume(double value) async {
+  Future<void> setVolume(double value) => _volumeWrites(value);
+
+  Future<void> _writeVolume(double value) async {
     final argv = volumeSetArgv(value);
     final ProcessResult r;
     try {
@@ -189,7 +264,9 @@ class LinuxQuickSettings implements QuickSettingsPort {
       _manager(QuickSetting.performanceProfile, (m) => m.setProfile(id));
 
   @override
-  Future<void> setTdp(int watts) =>
+  Future<void> setTdp(int watts) => _tdpWrites(watts);
+
+  Future<void> _writeTdp(int watts) =>
       _manager(QuickSetting.tdp, (m) => m.setTdp(watts));
 
   Future<void> _manager(

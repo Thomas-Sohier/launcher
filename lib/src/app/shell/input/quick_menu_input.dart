@@ -26,14 +26,18 @@ class QuickMenuInput extends ShellInput {
 
   Future<void> _open() async {
     final ctrl = lifecycle;
+    // Read in parallel with the window opening; the last known values are
+    // already in the notifier, so the first frame is not blank.
+    Future<void>? loading;
     if (ctrl != null && ctrl.hasActive) {
       // Above a running application only; the Guide owns the other states.
       if (ctrl.guideState != GuideSessionState.closed) return;
+      loading = ref.read(quickSettingsProvider.notifier).load();
       if (!await ctrl.openQuickMenu()) return;
     }
     sfx(SoundEffect.menuOpen);
     modal.show(const QuickMenuState());
-    await ref.read(quickSettingsProvider.notifier).load();
+    await (loading ?? ref.read(quickSettingsProvider.notifier).load());
     final settings = ref.read(quickSettingsProvider);
     final current = ref.read(modalProvider);
     if (current is QuickMenuState && !rowEnabled(current.selected, settings)) {

@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
@@ -42,6 +43,11 @@ class HomeContainer extends ConsumerWidget {
     final overlayVisible = ref.watch(
       overlayProvider.select((choice) => choice != null),
     );
+    // The native Guide window renders its own modals: mounting them here too
+    // would animate a hidden duplicate.
+    final nativeGuideVisible = ref.watch(
+      launcherViewsProvider.select((views) => views.nativeGuideVisible),
+    );
     return LauncherScopeHost(
       child: Scaffold(
         backgroundColor: ref.watch(themeProvider).colors.background,
@@ -55,7 +61,7 @@ class HomeContainer extends ConsumerWidget {
             // Modals over the home surface: the dock's Power menu, the tile
             // Options and the close-session prompt. The pause surface draws
             // the Power menu itself while it is up.
-            if (!overlayVisible) ...[
+            if (!overlayVisible && !nativeGuideVisible) ...[
               const Positioned.fill(child: PowerMenu()),
               const Positioned.fill(child: QuickMenu()),
               const Positioned.fill(child: PowerConfirmDialog()),

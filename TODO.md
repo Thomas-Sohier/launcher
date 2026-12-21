@@ -52,7 +52,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **« Une application est déjà active » non traduit** : un second A
   pendant un démarrage affiche ce message anglais brut ; dire « Démarrage en
   cours » ou l'ignorer en silence.
-- [ ] **Fermeture des ressources du compositeur dupliquée** dans
+- [x] **Fermeture des ressources du compositeur dupliquée** dans
   `compositor_providers.dart` (`closeResources` et le `catch`).
 - [ ] **Échec d'ouverture du second Xwayland silencieux** (`developer.log`
   seulement) : les jeux Steam resteraient alors introuvables sans message.

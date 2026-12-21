@@ -81,24 +81,31 @@ class GamescopeCompositor implements CompositorPort {
     return session.writeCardinals(xid, property, values);
   }
 
+  StreamController<(int, X11Event)>? _merged;
+  final List<StreamSubscription<X11Event>> _subscriptions = [];
+
+  /// Flux fusionné des sessions, créé une seule fois (fermé par [close]).
   Stream<(int, X11Event)> get _events {
+    final existing = _merged;
+    if (existing != null) return existing.stream;
     late StreamController<(int, X11Event)> merged;
-    final subscriptions = <StreamSubscription<X11Event>>[];
     merged = StreamController<(int, X11Event)>.broadcast(
       onListen: () {
         for (var i = 0; i < _sessions.length; i++) {
-          subscriptions.add(
+          _subscriptions.add(
             _sessions[i].events.listen((e) => merged.add((i, e))),
           );
         }
       },
       onCancel: () async {
-        for (final subscription in subscriptions) {
+        final pending = List.of(_subscriptions);
+        _subscriptions.clear();
+        for (final subscription in pending) {
           await subscription.cancel();
         }
-        subscriptions.clear();
       },
     );
+    _merged = merged;
     return merged.stream;
   }
 
@@ -137,11 +144,17 @@ class GamescopeCompositor implements CompositorPort {
           }
           final focused = await _read(id, _focusedWindowProperty);
           if (focused == null || focused.isEmpty) return null;
-          // L'id X focalisé peut appartenir à n'importe quel serveur.
-          final window = _knownPids.keys.firstWhere(
-            (known) => known & _xidMask == focused.first,
-            orElse: () => focused.first,
-          );
+          // L'id X focalisé peut appartenir à n'importe quel serveur : on ne
+          // retient que les fenêtres connues. Un xid inconnu est ignoré (pas
+          // de faux id de session 0) ; en cas de collision entre serveurs, la
+          // session principale l'emporte.
+          final matches =
+              _knownPids.keys
+                  .where((known) => known & _xidMask == focused.first)
+                  .toList()
+                ..sort();
+          if (matches.isEmpty) return null;
+          final window = matches.first;
           return CompositorWindowEvent(
             CompositorWindowChange.focused,
             CompositorWindow(id: window, pid: _knownPids[window]),
@@ -241,6 +254,14 @@ class GamescopeCompositor implements CompositorPort {
 
   @override
   Future<void> close() async {
+    final merged = _merged;
+    _merged = null;
+    final pending = List.of(_subscriptions);
+    _subscriptions.clear();
+    for (final subscription in pending) {
+      await subscription.cancel();
+    }
+    if (merged != null && !merged.isClosed) await merged.close();
     for (final session in _sessions) {
       await session.close();
     }

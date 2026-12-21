@@ -98,8 +98,8 @@ valider un changement d'UI sans la cible.
 ## Lancer sur la cible (résumé)
 
 Déploiement via `./deploy/install.sh {build|binary|system|user|all}`. Détails,
-manette xpadneo, session kiosk et dépannage SSH : voir `README.md` §Build et
-§Dépannage.
+manette xpadneo, session kiosk et dépannage SSH : voir `README.md` §Installation et
+§Dépannage rapide.
 
 **Legion Go (Bazzite / gamescope)** : build sur le serveur, déploiement,
 lancement d'un essai, contrôle et restauration de l'état de la console →
@@ -113,9 +113,9 @@ constatés et pas encore corrigés vont dans **`BUGS.md`**.
 Pas de « je documenterai après » : une doc périmée est un bug.
 
 - **`README.md` toujours à jour** : répercuter le changement dans les sections
-  concernées (`Fonctionnalités`, `Architecture`, `Build & installation`,
-  `Utilisation & contrôles`, `Configuration`, `Tests`, `État & roadmap`,
-  `Structure du dépôt`). Si le comportement change, la ligne du README change.
+  concernées (`Ce que vous pouvez faire`, `Contrôles`, `Installation`,
+  `Configuration`, `Dépannage rapide`, `Développement & tests`,
+  `Documentation`). Si le comportement change, la ligne du README change.
 - **`TODO.md` si la tâche y figure** : cocher la case (`- [x]`) ou mettre
   l'entrée à jour quand la tâche est traitée. Ajouter au `TODO.md` les points
   relevés en passant (incohérences, dette, à-valider-sur-la-cible) au lieu de

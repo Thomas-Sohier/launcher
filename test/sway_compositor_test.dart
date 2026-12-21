@@ -29,14 +29,15 @@ class _FakeIpc implements SwayIpc {
   Future<void> close() async {}
 }
 
-SwayCompositor _make(_FakeIpc ipc) => SwayCompositor(
-  ipc: ipc,
-  layout: () => const SwayLayout(
-    launcherWorkspace: 1,
-    appWorkspace: 2,
-    launcherAppId: 'fl_launcher',
-  ),
-);
+SwayCompositor _make(_FakeIpc ipc, {String appId = 'fl_launcher'}) =>
+    SwayCompositor(
+      ipc: ipc,
+      layout: () => SwayLayout(
+        launcherWorkspace: 1,
+        appWorkspace: 2,
+        launcherAppId: appId,
+      ),
+    );
 
 void main() {
   test('presentApplication emits the historical batch', () async {
@@ -60,8 +61,14 @@ void main() {
     expect(ipc.sent, [
       'workspace number 2; [con_id=7] focus',
       'workspace number 2',
-      'workspace number 1; [app_id=fl_launcher] focus',
+      'workspace number 1; [app_id="fl_launcher"] focus',
     ]);
+  });
+
+  test('showLauncher quotes and escapes the app_id', () async {
+    final ipc = _FakeIpc();
+    await _make(ipc, appId: r'my "app" \ x').showLauncher();
+    expect(ipc.sent, [r'workspace number 1; [app_id="my \"app\" \\ x"] focus']);
   });
 
   test('a rejected command raises CompositorException', () async {

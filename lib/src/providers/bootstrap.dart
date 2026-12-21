@@ -70,7 +70,7 @@ Future<void> _bootSequence(Ref ref) async {
   // Étape 2 : Lancement simultané des sous-systèmes indépendants
   // L'Isolate evdev et les sockets Sway IPC s'initialisent en parallèle.
   await Future.wait([
-    ref.watch(inputReadyProvider.future),
-    ref.watch(compositorBootProvider.future),
+    ref.read(inputReadyProvider.future),
+    ref.read(compositorBootProvider.future),
   ]);
 }

@@ -72,11 +72,12 @@ class AppController {
     final showing =
         inst.state == LifecycleState.starting ||
         inst.state == LifecycleState.running;
-    // Once the player is back at the launcher the veil never returns.
-    if (!showing || _guideState != GuideSessionState.closed || _quickMenuOpen) {
-      _veil = false;
-    }
-    return _veil;
+    // Pure: the veil is cleared explicitly when the Guide or quick menu opens
+    // (it never returns once the player is back at the launcher).
+    return _veil &&
+        showing &&
+        _guideState == GuideSessionState.closed &&
+        !_quickMenuOpen;
   }
 
   LifecycleSnapshot get snapshot {
@@ -340,6 +341,7 @@ class AppController {
   }
 
   Future<void> _openGuideMenu(AppInstance inst) async {
+    _veil = false;
     _guideState = GuideSessionState.acquiring;
     _publishGuideState(inst);
     if (!await _acquireInputIsolation()) {
@@ -492,6 +494,7 @@ class AppController {
       return false;
     }
     _quickMenuOpen = true;
+    _veil = false;
     _stateCtrl.add(inst.state);
     return true;
   }
@@ -774,7 +777,6 @@ class AppController {
       } catch (e) {
         _errorCtrl.add('Could not release input after exit: $e');
       }
-      _guideState = GuideSessionState.closed;
       _finalize(inst);
       _signalCtrl.add(ControllerSignal.home);
     } catch (error, stackTrace) {
@@ -852,11 +854,12 @@ class AppController {
     Duration retryEvery = const Duration(milliseconds: 250),
   }) async {
     final elapsed = Stopwatch()..start();
-    while (_active == null) {
+    while (!_disposed && _active == null) {
       try {
         await _returnToLauncher();
         return;
       } on CompositorException catch (error) {
+        if (_disposed) return;
         if (elapsed.elapsed >= timeout) {
           _errorCtrl.add('Could not show the launcher at startup: $error');
           return;
@@ -1051,6 +1054,7 @@ class AppController {
       }
     }
     _guideState = GuideSessionState.error;
+    _publishGuideState(inst);
     _signalCtrl.add(ControllerSignal.error);
   }
 

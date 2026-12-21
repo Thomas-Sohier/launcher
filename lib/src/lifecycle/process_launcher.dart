@@ -100,8 +100,9 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     );
 
     final pid = process.pid;
-    final pgid = await _readPgid(pid) ?? pid;
-    final startTimeTicks = await _readStartTime(pid);
+    final stat = _stat(pid);
+    final pgid = stat?.pgid ?? pid;
+    final startTimeTicks = stat?.startTime;
 
     return ProcessLaunch(
       process: _DartProcessHandle(process),
@@ -110,39 +111,6 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
       startTimeTicks: startTimeTicks,
       tree: spec.processTree,
     );
-  }
-
-  /// Extrait le champ 5 (pgrp) depuis /proc/<pid>/stat de manière asynchrone.
-  static Future<int?> _readStartTime(int pid) async {
-    try {
-      final stat = await File('/proc/$pid/stat').readAsString();
-      final closeIndex = stat.lastIndexOf(')');
-      if (closeIndex < 0) return null;
-      final fields = stat.substring(closeIndex + 2).split(' ');
-      // The suffix starts at field 3 (state), so field 22 is index 19.
-      return fields.length > 19 ? int.tryParse(fields[19]) : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<int?> _readPgid(int pid) async {
-    try {
-      final file = File('/proc/$pid/stat');
-      if (!await file.exists()) return null;
-
-      final stat = await file.readAsString();
-      final closeIndex = stat.lastIndexOf(')');
-      if (closeIndex < 0) return null;
-
-      final fields = stat.substring(closeIndex + 2).split(' ');
-      if (fields.length > 2) {
-        return int.tryParse(fields[2]);
-      }
-      return null;
-    } catch (_) {
-      return null;
-    }
   }
 
   // --- Primitives de signaux déléguées à PosixSignals ---
@@ -171,41 +139,21 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     if (!pidInGroup(record.pid, record.pgid, tree: record.tree)) return false;
     final expected = record.startTimeTicks;
     if (expected == null) return true;
-    try {
-      final stat = File('/proc/${record.pid}/stat').readAsStringSync();
-      final closeIndex = stat.lastIndexOf(')');
-      if (closeIndex < 0) return false;
-      final fields = stat.substring(closeIndex + 2).split(' ');
-      return fields.length > 19 && int.tryParse(fields[19]) == expected;
-    } catch (_) {
-      return false;
-    }
+    return _stat(record.pid)?.startTime == expected;
   }
 
   @override
   bool pidInGroup(int pid, int pgid, {bool tree = false}) {
     if (tree) return _treePids(pgid).contains(pid);
-    try {
-      final stat = File('/proc/$pid/stat').readAsStringSync();
-      final closeIndex = stat.lastIndexOf(')');
-      if (closeIndex < 0) return false;
-      final fields = stat.substring(closeIndex + 2).split(' ');
-      return int.tryParse(fields[2]) == pgid;
-    } catch (_) {
-      return false;
-    }
+    return _stat(pid)?.pgid == pgid;
   }
 
   @override
   Set<int> groupPids(int pgid, {bool tree = false}) {
     if (tree) return _treePids(pgid);
     final pids = <int>{};
-    final proc = Directory('/proc');
-    if (!proc.existsSync()) return pids;
-
-    for (final ent in proc.listSync()) {
-      final pid = int.tryParse(ent.path.split('/').last);
-      if (pid != null && pidInGroup(pid, pgid)) pids.add(pid);
+    for (final pid in _pids()) {
+      if (pidInGroup(pid, pgid)) pids.add(pid);
     }
     return pids;
   }
@@ -417,20 +365,31 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     }
   }
 
-  ({int parent, int? startTime})? _stat(int pid) {
+  ({int parent, int pgid, int? startTime})? _stat(int pid) {
     try {
-      final stat = File('$_procRoot/$pid/stat').readAsStringSync();
-      final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
-      final parent = int.tryParse(fields[1]);
-      if (parent == null) return null;
-      return (
-        parent: parent,
-        startTime: fields.length > 19 ? int.tryParse(fields[19]) : null,
-      );
+      return _parseStat(File('$_procRoot/$pid/stat').readAsStringSync());
     } catch (_) {
       return null;
     }
   }
+}
+
+/// Parse `/proc/<pid>/stat`. Le nom de commande peut contenir espaces et
+/// parenthèses : on repart de la dernière `)`. Le suffixe commence au champ 3
+/// (état) : ppid = index 1, pgrp = index 2, starttime (champ 22) = index 19.
+({int parent, int pgid, int? startTime})? _parseStat(String content) {
+  final closeIndex = content.lastIndexOf(')');
+  if (closeIndex < 0 || closeIndex + 2 > content.length) return null;
+  final fields = content.substring(closeIndex + 2).trim().split(' ');
+  if (fields.length < 3) return null;
+  final parent = int.tryParse(fields[1]);
+  final pgid = int.tryParse(fields[2]);
+  if (parent == null || pgid == null) return null;
+  return (
+    parent: parent,
+    pgid: pgid,
+    startTime: fields.length > 19 ? int.tryParse(fields[19]) : null,
+  );
 }
 
 /// Exit of a process tree the launcher did not spawn: polled, since only

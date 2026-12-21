@@ -66,7 +66,8 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
   // The provider owns both sockets for the whole attempt, including failures
   // before AppController exists. Both disposal and bootstrap cancellation are
   // abort hooks.
-  Future<void> closeResources() async {
+  Future<void>? closing;
+  Future<void> closeResources() => closing ??= () async {
     try {
       if (controller != null) {
         await controller.dispose();
@@ -78,7 +79,7 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
         }
       }
     } catch (_) {}
-  }
+  }();
 
   ref.onDispose(() => unawaited(closeResources()));
   ref.read(bootstrapCancellationProvider).register(closeResources);
@@ -164,17 +165,7 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
       stackTrace: st,
     );
 
-    try {
-      if (controller != null) {
-        await controller.dispose();
-      } else {
-        await evt?.close();
-        await cmd?.close();
-        for (final session in x11Sessions) {
-          await session.close();
-        }
-      }
-    } catch (_) {}
+    await closeResources();
 
     return CompositorBootFailure(
       'Compositor unavailable: $e\n'
