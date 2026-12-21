@@ -717,8 +717,10 @@ bindings evdev (`test/value_collections_test.dart`).
 
 **Manette « morte » sous gamescope après l'arrêt du launcher** (Legion Go,
 InputPlumber) : le launcher remet le mode d'interception initial à l'arrêt, y
-compris sur SIGTERM/SIGINT/SIGHUP ; seul un `kill -9` ou un plantage le laisse en
-mode 2. Pour rendre la main à Steam :
+compris sur SIGTERM/SIGINT/SIGHUP (vérifié sur la Legion Go). Un `kill -9`, un
+plantage, ou la mort de gamescope lui-même (son `gamescopereaper` tue alors
+le launcher sans lui laisser le temps de ranger) le laissent en mode 2 ; le
+passage en mode Bureau de Bazzite remet ensuite le mode 0. Pour rendre la main à Steam :
 
 ```bash
 busctl --system set-property org.shadowblip.InputPlumber \

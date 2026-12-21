@@ -158,7 +158,9 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   SIGTERM/SIGINT/SIGHUP — systemd envoie aussi SIGHUP en fermant une session,
   `KillUserProcesses=true` sur Bazzite). Le focus gamescope est **validé** :
   `Window focus changed … to: 58720259` (fenêtre du launcher) dans le journal
-  de la session.
+  de la session. SIGTERM vérifié : mode d'interception rendu (2 → 0). Limite
+  connue : si gamescope meurt d'abord, `gamescopereaper` tue le launcher sans
+  arrêt propre.
 - [x] **Veille sous KDE (21/12/2026)** : lancé dans un gamescope imbriqué
   depuis le Bureau, l'écran s'éteignait après 60 s alors qu'on naviguait
   (manette invisible pour KDE). Corrigé par `ScreenIdlePort` (inhibition
