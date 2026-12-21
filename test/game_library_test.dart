@@ -88,6 +88,18 @@ void main() {
       expect(isHelper('/g/Celeste.exe'), isFalse);
       expect(isHelper('/g/hollow_knight.x86_64'), isFalse);
       expect(isHelper('/g/start.sh'), isFalse);
+      expect(isHelper('/g/Prey/Restarter.exe'), isTrue);
+    });
+
+    test('a Wine prefix is scanned for its games only', () {
+      expect(isSkippedFolder('/g/Zelda/drive_c/windows'), isTrue);
+      expect(
+        isSkippedFolder('/g/Zelda/drive_c/Program Files/Windows NT'),
+        isTrue,
+      );
+      expect(isSkippedFolder('/g/Zelda/drive_c/Program Files'), isFalse);
+      // A game's own folder named "windows" stays scanned.
+      expect(isSkippedFolder('/g/Game/bin/windows'), isFalse);
     });
 
     test('a game with one executable is named after its folder', () {

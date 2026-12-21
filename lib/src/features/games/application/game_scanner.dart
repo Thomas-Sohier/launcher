@@ -14,7 +14,7 @@ final _helper = RegExp(
   r'dxwebsetup|dotnetfx.*|ndp\d+.*|oalinst|physx.*|.*crashhandler.*|'
   r'.*crashreport.*|.*crashpad_handler|.*prereqsetup.*|easyanticheat.*|'
   r'beservice.*|battleye.*|.*_be|unitycrashhandler.*|notification_helper|'
-  r'vc_?runtime.*|quicksfv|7z.*|chrome-sandbox)$',
+  r'vc_?runtime.*|quicksfv|7z.*|chrome-sandbox|restarter)$',
 );
 
 /// Folders holding only runtimes, libraries and installers; the scan does not
@@ -41,6 +41,10 @@ const _skippedFolders = {
   'lib64',
   // GOG's Linux installers keep their own scripts there, next to start.sh.
   'support',
+  // Programs Wine puts in every prefix's Program Files.
+  'internet explorer',
+  'windows media player',
+  'windows nt',
 };
 
 /// Dot-files and dot-folders stay out of both the scan and the browser.
@@ -51,7 +55,11 @@ bool isHelper(String path) =>
     _helper.hasMatch(p.basenameWithoutExtension(path).toLowerCase());
 
 bool isSkippedFolder(String path) =>
-    _skippedFolders.contains(p.basename(path).toLowerCase());
+    _skippedFolders.contains(p.basename(path).toLowerCase()) ||
+    // A Wine prefix's system folder; games installed in the prefix live in
+    // its Program Files, which stays scanned.
+    (p.basename(path).toLowerCase() == 'windows' &&
+        p.basename(p.dirname(path)).toLowerCase() == 'drive_c');
 
 /// A Windows executable, by its name.
 bool isWindowsExecutable(String path) =>
