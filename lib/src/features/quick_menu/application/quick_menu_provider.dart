@@ -76,6 +76,20 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           final next = t.withCurrent(t.current + direction);
           state = s.copyWith(tdp: next);
           await _port.setTdp(next.current);
+        case QuickRow.gpuClock:
+          final g = s.gpuClock;
+          if (g == null) return;
+          final next = g.stepped(direction);
+          if (next == g) return;
+          state = s.copyWith(gpuClock: next);
+          await _port.setGpuClock(next.target);
+        case QuickRow.scope ||
+            QuickRow.overlay ||
+            QuickRow.fpsLimit ||
+            QuickRow.scalingFilter ||
+            QuickRow.sharpness:
+          // Display rows belong to PerfMenuNotifier.
+          return;
       }
     } on QuickSettingsException {
       await load();

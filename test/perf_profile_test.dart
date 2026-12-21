@@ -192,6 +192,24 @@ void main() {
       expect(log, isEmpty);
     });
 
+    test('begin + markTouched: a hand-set field is restored on exit', () async {
+      profiles = PerfProfiles.empty;
+      final fresh = PerfProfileApplier(
+        profiles: () async => profiles,
+        display: display,
+        quick: _Quick(log),
+        overlay: _Overlay(log),
+      );
+      await fresh.begin('g');
+      await fresh.begin('g'); // idempotent
+      expect(fresh.appliedId, 'g');
+      expect(log, isEmpty);
+      fresh.markTouched(PerfField.fpsLimit);
+      await fresh.restore();
+      expect(log, ['fps:0']);
+      expect(fresh.appliedId, isNull);
+    });
+
     test(
       'only the global applies to an unknown game; nothing if empty',
       () async {

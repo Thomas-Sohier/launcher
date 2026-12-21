@@ -1,13 +1,18 @@
-// Quick menu: a console-style panel on the right edge. Same language as the
-// Guide dialogs (graphite panel, shared focus frame, button hints); the rows
-// are sliders (brightness, volume, TDP) and a profile picker. A row the
+// Quick menu: a console-style panel on the right edge, two tabs (Quick,
+// Performance; L / R). Same language as the Guide dialogs (graphite panel,
+// shared focus frame, button hints); the rows are sliders (brightness,
+// volume, TDP, GPU, sharpness) and pickers (scope, HUD, FPS, profile, filter). A row the
 // system cannot drive is greyed out and says so.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
@@ -22,15 +27,27 @@ class QuickMenu extends ConsumerWidget {
   static const _icons = <QuickRow, IconData>{
     QuickRow.brightness: Icons.light_mode_rounded,
     QuickRow.volume: Icons.volume_up_rounded,
+    QuickRow.scope: Icons.sports_esports_rounded,
+    QuickRow.overlay: Icons.monitor_heart_rounded,
+    QuickRow.fpsLimit: Icons.timer_rounded,
     QuickRow.performance: Icons.speed_rounded,
     QuickRow.tdp: Icons.memory_rounded,
+    QuickRow.gpuClock: Icons.developer_board_rounded,
+    QuickRow.scalingFilter: Icons.aspect_ratio_rounded,
+    QuickRow.sharpness: Icons.deblur_rounded,
   };
 
   static const _labels = <QuickRow, String>{
     QuickRow.brightness: 'Brightness',
     QuickRow.volume: 'Volume',
+    QuickRow.scope: 'Scope',
+    QuickRow.overlay: 'Performance HUD',
+    QuickRow.fpsLimit: 'FPS limit',
     QuickRow.performance: 'Performance profile',
     QuickRow.tdp: 'Power limit (TDP)',
+    QuickRow.gpuClock: 'GPU clock',
+    QuickRow.scalingFilter: 'Upscaling',
+    QuickRow.sharpness: 'Sharpness',
   };
 
   static const _profileLabels = <String, String>{
@@ -40,25 +57,70 @@ class QuickMenu extends ConsumerWidget {
     'custom': 'Custom',
   };
 
+  static const _overlayLabels = <PerfOverlayLevel, String>{
+    PerfOverlayLevel.off: 'HUD hidden',
+    PerfOverlayLevel.fps: 'FPS',
+    PerfOverlayLevel.compact: 'Compact',
+    PerfOverlayLevel.detail: 'Detailed',
+  };
+
+  static const _filterLabels = <ScalingFilter, String>{
+    ScalingFilter.linear: 'Linear',
+    ScalingFilter.nearest: 'Nearest',
+    ScalingFilter.fsr: 'FSR',
+    ScalingFilter.nis: 'NIS',
+    ScalingFilter.pixel: 'Pixel',
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(quickMenuProvider) == null) return const SizedBox.shrink();
+    final selected = ref.watch(quickMenuProvider);
+    if (selected == null) return const SizedBox.shrink();
     final settings = ref.watch(quickSettingsProvider);
-    return ModalScope(builder: (context) => _panel(context, settings));
+    final perf = ref.watch(perfMenuProvider);
+    return ModalScope(
+      builder: (context) => _panel(context, selected, settings, perf),
+    );
   }
 
-  Widget _panel(BuildContext context, QuickSettings settings) {
+  Widget _panel(
+    BuildContext context,
+    QuickRow selected,
+    QuickSettings settings,
+    PerfMenuState perf,
+  ) {
     final strings = context.launcher.strings;
     final style = context.style;
     final modal = style.modal;
 
+    String percent(double? v) => '${((v ?? 0) * 100).round()} %';
+
     String valueOf(QuickRow row) => switch (row) {
-      QuickRow.brightness => '${((settings.brightness ?? 0) * 100).round()} %',
-      QuickRow.volume => '${((settings.volume ?? 0) * 100).round()} %',
+      QuickRow.brightness => percent(settings.brightness),
+      QuickRow.volume => percent(settings.volume),
+      QuickRow.scope =>
+        perf.perGame
+            ? (perf.appTitle ?? strings.text('This game'))
+            : strings.text('Global'),
+      QuickRow.overlay => strings.text(
+        _overlayLabels[perf.overlay] ?? 'HUD hidden',
+      ),
+      QuickRow.fpsLimit =>
+        (perf.display.fpsLimit ?? 0) == 0
+            ? strings.text('No limit')
+            : '${perf.display.fpsLimit} FPS',
       QuickRow.performance => strings.text(
         _profileLabels[settings.profile] ?? settings.profile ?? '',
       ),
       QuickRow.tdp => '${settings.tdp?.current ?? 0} W',
+      QuickRow.gpuClock =>
+        settings.gpuClock?.manual ?? false
+            ? '${settings.gpuClock!.current} MHz'
+            : strings.text('Automatic'),
+      QuickRow.scalingFilter => strings.text(
+        _filterLabels[perf.display.scalingFilter] ?? '',
+      ),
+      QuickRow.sharpness => '${perf.display.sharpness ?? 0}',
     };
 
     double? fractionOf(QuickRow row) => switch (row) {
@@ -69,33 +131,96 @@ class QuickMenu extends ConsumerWidget {
             ? null
             : (settings.tdp!.current - settings.tdp!.min) /
                   (settings.tdp!.max - settings.tdp!.min),
-      QuickRow.performance => null,
+      QuickRow.gpuClock =>
+        settings.gpuClock == null ||
+                !settings.gpuClock!.manual ||
+                settings.gpuClock!.max == settings.gpuClock!.min
+            ? null
+            : (settings.gpuClock!.current - settings.gpuClock!.min) /
+                  (settings.gpuClock!.max - settings.gpuClock!.min),
+      QuickRow.sharpness =>
+        perf.display.sharpness == null
+            ? null
+            : perf.display.sharpness! / DisplayPerfPort.maxSharpness,
+      _ => null,
     };
 
+    final tab = selected.tab;
     return ModalPanel(
       side: true,
       header: ModalHeader(
         icon: Icons.tune_rounded,
-        title: strings.text('Quick settings'),
+        content: Row(
+          children: [
+            _TabTitle(
+              label: strings.text('Quick'),
+              active: tab == QuickTab.quick,
+              tab: QuickTab.quick,
+            ),
+            SizedBox(width: modal.headerIconGap),
+            _TabTitle(
+              label: strings.text('Performance'),
+              active: tab == QuickTab.performance,
+              tab: QuickTab.performance,
+            ),
+          ],
+        ),
       ),
       body: [
         SizedBox(height: modal.itemInset),
         for (final row in QuickRow.values)
-          _QuickItem(
-            row: row,
-            icon: _icons[row]!,
-            label: strings.text(_labels[row]!),
-            value: rowEnabled(row, settings)
-                ? valueOf(row)
-                : strings.text('Unavailable'),
-            fraction: fractionOf(row),
-            enabled: rowEnabled(row, settings),
-          ),
+          if (row.tab == tab)
+            _QuickItem(
+              row: row,
+              icon: _icons[row]!,
+              label: strings.text(_labels[row]!),
+              value: rowEnabled(row, settings, perf)
+                  ? valueOf(row)
+                  : strings.text('Unavailable'),
+              fraction: fractionOf(row),
+              enabled: rowEnabled(row, settings, perf),
+            ),
       ],
       hints: [
         ControllerHint(button: 'B', label: strings.text('Back')),
+        ControllerHint(button: 'L R', label: strings.text('Tabs')),
         ControllerHint(button: '◀ ▶', label: strings.text('Adjust')),
+        if (selected == QuickRow.scope && perf.hasOverride)
+          ControllerHint(button: 'A', label: strings.text('Reset to global')),
       ],
+    );
+  }
+}
+
+/// A tab title in the header: the current one in the title role, the other
+/// muted. A tap on touch screens switches to it.
+class _TabTitle extends StatelessWidget {
+  const _TabTitle({
+    required this.label,
+    required this.active,
+    required this.tab,
+  });
+
+  final String label;
+  final bool active;
+  final QuickTab tab;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final title = Text(
+      label,
+      maxLines: 1,
+      style: active
+          ? style.text.dialogTitle
+          : style.text.dialogTitle.copyWith(color: style.colors.muted),
+    );
+    final onTouch = TouchInput.maybeOf(context);
+    if (onTouch == null) return title;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onTouch(TouchItem(TouchArea.choice, tab)),
+      child: title,
     );
   }
 }

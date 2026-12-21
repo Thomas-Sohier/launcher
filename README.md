@@ -44,11 +44,16 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   confirmation pour les deux dernières).
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
-- **Menu rapide (Legion Go)** : panneau latéral pour régler luminosité, volume,
-  profil de performance et limite de puissance (TDP). Un profil de
-  performance global et par jeu (`perf_profiles.json`, FPS, Hz, scaling, TDP,
-  fréquence GPU, HUD) s'applique au lancement et se restaure au retour à
-  l'accueil ; son éditeur arrive avec le menu rapide à onglets.
+- **Menu rapide (Legion Go)** : panneau latéral à deux onglets (**L / R**).
+  *Rapide* : luminosité, volume. *Performance* : portée *Global / Ce jeu*
+  (**A** sur la ligne = réinitialiser le jeu sur le global), affichage des
+  performances (mangoapp : masqué, FPS, compact, détaillé), limite d'images par
+  seconde, profil de performance, limite de puissance (TDP), fréquence GPU,
+  filtre de mise à l'échelle (linéaire, FSR, NIS…) et netteté. Chaque réglage
+  s'applique tout de suite et s'enregistre dans le profil de la portée choisie
+  (`perf_profiles.json`) ; le profil du jeu s'applique au lancement et se
+  restaure au retour à l'accueil. Une ligne que la session ne sait pas piloter
+  est grisée. Fréquence d'écran et VRS : pas encore dans le menu.
 
 ### Bibliothèque & sources
 - **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›
@@ -91,7 +96,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 | **B** | Retour / fermer un menu |
 | **X** | Menu *Options* de la tuile (*Informations*, *Retirer*, *Fermer*) |
 | **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) |
-| **L / R** ou **+ / −** | Changer de section (ou de filtre dans *Tous les logiciels* ; pas de ±10 / ±25 % sur les réglages numériques) |
+| **L / R** ou **+ / −** | Changer de section (ou d'onglet dans le menu rapide, ou de filtre dans *Tous les logiciels* ; pas de ±10 / ±25 % sur les réglages numériques) |
 | **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
 | **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
 | **Volume + / −** | ±5 % du volume système (`wpctl`) |

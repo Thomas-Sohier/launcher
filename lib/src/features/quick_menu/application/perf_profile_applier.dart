@@ -44,6 +44,22 @@ class PerfProfileApplier {
   /// Remet le global (ou l'état initial pour les champs qu'il ne fixe pas).
   Future<List<PerfField>> restore() => _serial(_restore);
 
+  /// Le menu rapide va modifier des réglages pendant [appId] : retient l'état
+  /// d'avant pour que la fermeture du jeu le rétablisse. Sans effet si le
+  /// profil du jeu est déjà en place.
+  Future<void> begin(String appId) => _serial(() async {
+    if (_appliedId == null) {
+      _appliedId = appId;
+      _baseline = await _readBaseline();
+      _touched = const {};
+    }
+    return const <PerfField>[];
+  });
+
+  /// Un réglage de [field] vient d'être écrit à la main : il sera rétabli à la
+  /// fermeture du jeu.
+  void markTouched(PerfField field) => _touched = {..._touched, field};
+
   Future<List<PerfField>> _apply(String appId) async {
     if (_appliedId == appId) return const [];
     final all = await profiles();

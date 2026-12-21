@@ -28,6 +28,59 @@ class TdpRange {
   int get hashCode => Object.hash(min, max, current);
 }
 
+/// Fréquence GPU manuelle, en MHz. [current] n'a de sens que si [manual] ;
+/// sinon le pilote gère la fréquence (« auto »).
+@immutable
+class GpuClockRange {
+  const GpuClockRange({
+    required this.min,
+    required this.max,
+    required this.current,
+    required this.manual,
+  });
+
+  static const step = 100;
+
+  final int min;
+  final int max;
+  final int current;
+  final bool manual;
+
+  /// Un cran dans [direction] : auto, [min], [min]+[step]… [max]. Pas de
+  /// retour de [max] vers auto.
+  GpuClockRange stepped(int direction) {
+    if (!manual) {
+      return direction > 0
+          ? GpuClockRange(min: min, max: max, current: min, manual: true)
+          : this;
+    }
+    final next = current + direction * step;
+    if (next < min) {
+      return GpuClockRange(min: min, max: max, current: current, manual: false);
+    }
+    return GpuClockRange(
+      min: min,
+      max: max,
+      current: next.clamp(min, max),
+      manual: true,
+    );
+  }
+
+  /// MHz à écrire ; null = rendre la main au pilote.
+  int? get target => manual ? current : null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GpuClockRange &&
+      other.min == min &&
+      other.max == max &&
+      other.current == current &&
+      other.manual == manual;
+
+  @override
+  int get hashCode => Object.hash(min, max, current, manual);
+}
+
 /// État lu au moment d'ouvrir le menu. Une valeur nulle signifie « non
 /// disponible » : la ligne est grisée.
 @immutable
@@ -38,6 +91,7 @@ class QuickSettings {
     this.profiles = const [],
     this.profile,
     this.tdp,
+    this.gpuClock,
   });
 
   static const unavailable = QuickSettings();
@@ -55,6 +109,9 @@ class QuickSettings {
   /// Null quand l'interface TDP n'est pas exposée (profil non `custom`).
   final TdpRange? tdp;
 
+  /// Null quand l'interface GPU n'est pas exposée.
+  final GpuClockRange? gpuClock;
+
   bool get hasProfiles => profiles.isNotEmpty && profile != null;
 
   QuickSettings copyWith({
@@ -62,12 +119,14 @@ class QuickSettings {
     double? volume,
     String? profile,
     TdpRange? tdp,
+    GpuClockRange? gpuClock,
   }) => QuickSettings(
     brightness: brightness ?? this.brightness,
     volume: volume ?? this.volume,
     profiles: profiles,
     profile: profile ?? this.profile,
     tdp: tdp ?? this.tdp,
+    gpuClock: gpuClock ?? this.gpuClock,
   );
 }
 

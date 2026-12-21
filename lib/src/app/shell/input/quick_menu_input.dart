@@ -1,12 +1,17 @@
-// Keys of the quick menu (brightness, volume, performance profile, TDP).
+// Keys of the quick menu: a Quick tab (brightness, volume) and a Performance
+// tab (scope, HUD, FPS limit, profile, TDP, GPU, scaling), L / R to switch.
 // Opened by the quick-menu key from the home and above a running
 // application, where it never pauses it.
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -37,11 +42,19 @@ class QuickMenuInput extends ShellInput {
     }
     sfx(SoundEffect.menuOpen);
     modal.show(const QuickMenuState());
-    await (loading ?? ref.read(quickSettingsProvider.notifier).load());
+    final game = ctrl != null && ctrl.hasActive ? ctrl.snapshot : null;
+    await Future.wait([
+      loading ?? ref.read(quickSettingsProvider.notifier).load(),
+      ref
+          .read(perfMenuProvider.notifier)
+          .load(appId: game?.applicationId, appTitle: game?.title),
+    ]);
     final settings = ref.read(quickSettingsProvider);
+    final perf = ref.read(perfMenuProvider);
     final current = ref.read(modalProvider);
-    if (current is QuickMenuState && !rowEnabled(current.selected, settings)) {
-      modal.show(const QuickMenuState().moved(1, settings));
+    if (current is QuickMenuState &&
+        !rowEnabled(current.selected, settings, perf)) {
+      modal.show(const QuickMenuState().moved(1, settings, perf));
     }
   }
 
@@ -53,13 +66,20 @@ class QuickMenuInput extends ShellInput {
 
   void handle(NavKey key, QuickMenuState menu) {
     final settings = ref.read(quickSettingsProvider);
+    final perf = ref.read(perfMenuProvider);
     switch (key) {
       case NavKey.up:
-        modal.show(menu.moved(-1, settings));
+        modal.show(menu.moved(-1, settings, perf));
         sfx(SoundEffect.move);
       case NavKey.down:
-        modal.show(menu.moved(1, settings));
+        modal.show(menu.moved(1, settings, perf));
         sfx(SoundEffect.move);
+      case NavKey.l:
+        _tab(menu, QuickTab.quick);
+      case NavKey.r:
+        _tab(menu, QuickTab.performance);
+      case NavKey.a:
+        if (menu.selected == QuickRow.scope) run(_reset());
       case NavKey.left:
         run(_adjust(menu, -1));
       case NavKey.right:
@@ -69,6 +89,37 @@ class QuickMenuInput extends ShellInput {
         run(close());
       default:
         break;
+    }
+  }
+
+  void _tab(QuickMenuState menu, QuickTab target) {
+    if (menu.tab == target) {
+      sfx(SoundEffect.boundary);
+      return;
+    }
+    final next = menu.withTab(
+      target,
+      ref.read(quickSettingsProvider),
+      ref.read(perfMenuProvider),
+    );
+    if (next == menu) {
+      sfx(SoundEffect.boundary);
+      return;
+    }
+    moveModal(next);
+  }
+
+  Future<void> _reset() async {
+    if (!ref.read(perfMenuProvider).hasOverride) {
+      sfx(SoundEffect.boundary);
+      return;
+    }
+    sfx(SoundEffect.move);
+    try {
+      await ref.read(perfMenuProvider.notifier).resetGame();
+      await ref.read(quickSettingsProvider.notifier).load();
+    } on Object catch (error) {
+      this.error(strings.labelled('Could not change the setting', error));
     }
   }
 
@@ -89,22 +140,52 @@ class QuickMenuInput extends ShellInput {
   }
 
   Future<void> _adjust(QuickMenuState menu, int direction) async {
-    if (!rowEnabled(menu.selected, ref.read(quickSettingsProvider))) {
+    final row = menu.selected;
+    final perf = ref.read(perfMenuProvider.notifier);
+    if (!rowEnabled(
+      row,
+      ref.read(quickSettingsProvider),
+      ref.read(perfMenuProvider),
+    )) {
       sfx(SoundEffect.boundary);
       return;
     }
     sfx(SoundEffect.move);
     try {
-      await ref
-          .read(quickSettingsProvider.notifier)
-          .adjust(menu.selected, direction);
+      switch (row) {
+        case QuickRow.scope:
+          perf.toggleScope();
+        case QuickRow.overlay ||
+            QuickRow.fpsLimit ||
+            QuickRow.scalingFilter ||
+            QuickRow.sharpness:
+          await perf.adjust(row, direction);
+        case QuickRow.performance || QuickRow.tdp || QuickRow.gpuClock:
+          await perf.prepare();
+          final quick = ref.read(quickSettingsProvider.notifier);
+          await quick.adjust(row, direction);
+          final s = ref.read(quickSettingsProvider);
+          switch (row) {
+            case QuickRow.performance:
+              await perf.record(PerfField.performanceProfile, s.profile);
+            case QuickRow.tdp:
+              await perf.record(PerfField.tdpWatts, s.tdp?.current);
+            default:
+              await perf.record(PerfField.gpuClockMhz, s.gpuClock?.target);
+          }
+        case QuickRow.brightness || QuickRow.volume:
+          await ref.read(quickSettingsProvider.notifier).adjust(row, direction);
+      }
     } on QuickSettingsException catch (error) {
-      this.error(
-        strings.labelled(
-          'Could not change the setting',
-          strings.text(error.message),
-        ),
-      );
+      _failed(error.message);
+    } on DisplayPerfException catch (error) {
+      _failed(error.message);
+    } on PerfOverlayException catch (error) {
+      _failed(error.message);
     }
   }
+
+  void _failed(String message) => error(
+    strings.labelled('Could not change the setting', strings.text(message)),
+  );
 }

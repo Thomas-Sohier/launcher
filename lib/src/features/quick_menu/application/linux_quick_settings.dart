@@ -168,6 +168,7 @@ class LinuxQuickSettings implements QuickSettingsPort {
       _readBrightness(),
       if (manager != null) _readProfiles(manager),
       if (manager != null) _readTdp(manager),
+      if (manager != null) _readGpuClock(manager),
     ]);
     final profiles = manager == null
         ? (profiles: const <String>[], profile: null as String?)
@@ -175,6 +176,7 @@ class LinuxQuickSettings implements QuickSettingsPort {
     final tdp = manager == null
         ? null
         : results[3] as ({int min, int max, int current})?;
+    final gpu = manager == null ? null : results[4] as GpuClockInfo?;
     return QuickSettings(
       brightness: results[1] as double?,
       volume: results[0] as double?,
@@ -183,7 +185,23 @@ class LinuxQuickSettings implements QuickSettingsPort {
       tdp: tdp == null
           ? null
           : TdpRange(min: tdp.min, max: tdp.max, current: tdp.current),
+      gpuClock: gpu == null
+          ? null
+          : GpuClockRange(
+              min: gpu.min,
+              max: gpu.max,
+              current: gpu.current,
+              manual: gpu.manual,
+            ),
     );
+  }
+
+  Future<GpuClockInfo?> _readGpuClock(SteamOsManagerSource manager) async {
+    try {
+      return await manager.gpuClock();
+    } on Object {
+      return null;
+    }
   }
 
   Future<double?> _readVolume() async {

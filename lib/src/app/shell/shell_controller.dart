@@ -30,6 +30,8 @@ import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart'
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
@@ -294,6 +296,11 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       if (item.area != TouchArea.choice) return null;
       final LauncherModal? next = switch ((modal, value)) {
         (QuickMenuState(), final QuickRow row) => QuickMenuState(row),
+        (final QuickMenuState m, final QuickTab tab) => m.withTab(
+          tab,
+          ref.read(quickSettingsProvider),
+          ref.read(perfMenuProvider),
+        ),
         (PowerMenuState(), final PowerAction action) => PowerMenuState(action),
         (final PowerConfirmState c, final PowerConfirmChoice choice) =>
           PowerConfirmState(c.action, selected: choice),

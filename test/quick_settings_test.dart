@@ -173,4 +173,16 @@ void main() {
       throwsA(isA<QuickSettingsException>()),
     );
   });
+
+  test('GPU clock steps: auto, min..max by 100, back to auto under min', () {
+    const auto = GpuClockRange(min: 800, max: 900, current: 800, manual: false);
+    expect(auto.stepped(-1), auto);
+    final first = auto.stepped(1);
+    expect((first.manual, first.current), (true, 800));
+    expect(first.target, 800);
+    final top = first.stepped(1).stepped(1);
+    expect(top.current, 900);
+    expect(top.stepped(-1).stepped(-1).manual, isFalse);
+    expect(top.stepped(-1).stepped(-1).target, isNull);
+  });
 }
