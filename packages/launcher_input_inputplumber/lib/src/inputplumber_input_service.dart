@@ -16,6 +16,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       ['Gamepad:Button:Guide'],
       'Gamepad:Button:Guide',
     ),
+    this.targetDevices = const ['xb360', 'keyboard', 'mouse'],
   })  : _source = source,
         _passive = passiveKeys;
 
@@ -34,6 +35,12 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   /// (`SetInterceptActivation` remplace la précédente) : c'est le Guide, qui
   /// ouvre le menu de pause.
   final InterceptActivation passActivation;
+
+  /// Périphériques virtuels posés au démarrage. Sans le client Steam, la
+  /// manette `deck-uhid` (choisie par OpenGamepadUI) n'est lisible par
+  /// aucune application : une manette Xbox 360 l'est par toutes. C'est aussi
+  /// elle qui traduit le bouton Legion droit en Guide + A ([PassiveKeySource]).
+  final List<String> targetDevices;
 
   final _guide = StreamController<Binding>.broadcast();
   final _learned = StreamController<Binding>.broadcast();
@@ -112,6 +119,11 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         ),
       ];
       _devices.add(_currentDevices);
+    }
+    try {
+      await _source.setTargetDevices(targetDevices);
+    } on Object catch (e) {
+      _errors.add('InputPlumber: $e');
     }
     _sub = _source.events.listen(_onEvent, onError: _onSourceError);
     _passiveSub = _passive?.events.listen(_onPassive, onError: _onSourceError);

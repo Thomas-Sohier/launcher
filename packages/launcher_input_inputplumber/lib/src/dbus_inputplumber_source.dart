@@ -85,6 +85,16 @@ class DBusInputPlumberSource implements InputPlumberSource {
       });
 
   @override
+  Future<void> setTargetDevices(List<String> types) => _guard(() async {
+        await _obj.callMethod(
+          _compositeIface,
+          'SetTargetDevices',
+          [DBusArray.string(types)],
+          replySignature: DBusSignature(''),
+        );
+      });
+
+  @override
   Stream<InputPlumberEvent> get events {
     _signals ??= _openSignals();
     return _events.stream;

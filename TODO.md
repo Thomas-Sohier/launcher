@@ -420,6 +420,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   manette virtuelle Xbox 360 d'InputPlumber (Guide + A ; le vrai Guide est
   capté en amont). À valider sur la cible : nom du nœud, et effet du Guide + A
   reçu par le jeu.
+- [ ] **Manette Xbox 360 posée au démarrage** (`SetTargetDevices xb360
+  keyboard mouse`, vérifié à la main le 21/12/2026 : sans Steam, `deck-uhid`
+  ne crée aucun nœud et les applis non-Steam, Nightjar ou Ryujinx, n'ont pas
+  de manette) : vérifier qu'un jeu Steam ne voit pas deux manettes (la nôtre
+  et celle de Steam Input).
 - [ ] **Bascule de volume** : lue sur *AT Translated Set 2 keyboard* (déduit
   des capacités evdev, pas encore observé à l'appui) ; à confirmer sur la
   Legion Go, et aucun double pas si InputPlumber l'envoie aussi par D-Bus.

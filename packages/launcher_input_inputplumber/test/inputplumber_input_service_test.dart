@@ -25,6 +25,9 @@ class FakeSource implements InputPlumberSource {
   @override
   Future<void> setInterceptActivation(InterceptActivation a) async =>
       activations.add(a);
+  final targets = <List<String>>[];
+  @override
+  Future<void> setTargetDevices(List<String> types) async => targets.add(types);
   @override
   Stream<InputPlumberEvent> get events => controller.stream;
   @override
@@ -86,6 +89,10 @@ void main() {
     ]);
     expect(guides, [Binding.defaultGuide]);
     expect(svc.currentDevices.single.name, 'Lenovo Legion Go');
+    // Manette lisible sans Steam, posée une fois au démarrage.
+    expect(src.targets, [
+      ['xb360', 'keyboard', 'mouse'],
+    ]);
     await svc.dispose();
   });
 

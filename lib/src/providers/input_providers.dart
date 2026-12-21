@@ -64,7 +64,7 @@ final inputServiceProvider = Provider<InputService>((ref) {
           keyVolumeDown: NavKey.volumeDown,
         }),
         // Manette virtuelle d'InputPlumber : son Guide est le bouton droit.
-        PassiveKeyRule(r'^Microsoft X-Box 360 pad', {
+        PassiveKeyRule(r'^Microsoft X-Box 360 pad$', {
           GamepadCode.btnMode: NavKey.quickMenu,
         }),
       ]),

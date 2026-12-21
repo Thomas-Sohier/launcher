@@ -43,6 +43,10 @@ abstract interface class InputPlumberSource {
   Future<void> setInterceptMode(int mode);
   Future<void> setInterceptActivation(InterceptActivation activation);
 
+  /// `SetTargetDevices` : types des périphériques virtuels (`xb360`,
+  /// `keyboard`, `mouse`…) que voient les applications.
+  Future<void> setTargetDevices(List<String> types);
+
   /// Signaux `InputEvent` de la cible D-Bus.
   Stream<InputPlumberEvent> get events;
 
