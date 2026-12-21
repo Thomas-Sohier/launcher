@@ -165,6 +165,9 @@ class OptionsMenu extends ConsumerWidget {
                   if (details) ...[
                     line('Source', switch (node.source.kind) {
                       CatalogSourceKind.local => strings.text('Local'),
+                      CatalogSourceKind.steam => 'Steam',
+                      CatalogSourceKind.flatpak => 'Flatpak',
+                      CatalogSourceKind.desktop => strings.text('Applications'),
                       CatalogSourceKind.other => strings.text('Other'),
                     }),
                     line(

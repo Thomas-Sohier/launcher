@@ -10,7 +10,10 @@ enum GuideAction { pauseMenu, openMenu, background, disconnect, close }
 
 enum EntryType { native, x11 }
 
-enum CatalogSourceKind { local, other }
+/// Where a tile comes from. `steam`, `flatpak` and `desktop` are the
+/// installed-application sources (`AppSourcePort`); each can be grouped into
+/// a folder through `folder_sources`, like `local`.
+enum CatalogSourceKind { local, steam, flatpak, desktop, other }
 
 /// Order of the "All software" grid, picked there with L/R as on the console:
 /// last launched first, by title, or grouped by source.
@@ -46,6 +49,7 @@ class ApplicationLaunchSpec {
     this.type = EntryType.native,
     this.profile = AppProfile.pausable,
     this.guideAction = GuideAction.pauseMenu,
+    this.steamAppId,
   }) : _arguments = arguments;
   final String executable;
   final List<String> _arguments;
@@ -56,6 +60,12 @@ class ApplicationLaunchSpec {
   final AppProfile profile;
   final GuideAction guideAction;
 
+  /// Steam appid when the application is a Steam game. The spec still starts
+  /// the Steam client (`steam -silent steam://rungameid/<id>`); the id lets a
+  /// compositor backend recognise the game's window (`STEAM_GAME`) instead of
+  /// following the client's.
+  final int? steamAppId;
+
   @override
   bool operator ==(Object other) =>
       other is ApplicationLaunchSpec &&
@@ -65,7 +75,8 @@ class ApplicationLaunchSpec {
       fullscreen == other.fullscreen &&
       type == other.type &&
       profile == other.profile &&
-      guideAction == other.guideAction;
+      guideAction == other.guideAction &&
+      steamAppId == other.steamAppId;
 
   @override
   int get hashCode => Object.hash(
@@ -76,6 +87,7 @@ class ApplicationLaunchSpec {
     type,
     profile,
     guideAction,
+    steamAppId,
   );
 }
 

@@ -206,6 +206,18 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     exeRunner: next.exeRunner != base.exeRunner
         ? next.exeRunner
         : current.exeRunner,
+    steamSource: next.steamSource != base.steamSource
+        ? next.steamSource
+        : current.steamSource,
+    flatpakSource: next.flatpakSource != base.flatpakSource
+        ? next.flatpakSource
+        : current.flatpakSource,
+    desktopSource: next.desktopSource != base.desktopSource
+        ? next.desktopSource
+        : current.desktopSource,
+    closeSteamAfterGame: next.closeSteamAfterGame != base.closeSteamAfterGame
+        ? next.closeSteamAfterGame
+        : current.closeSteamAfterGame,
     language: next.language != base.language ? next.language : current.language,
     soundEffects: next.soundEffects != base.soundEffects
         ? next.soundEffects

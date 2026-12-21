@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 
@@ -155,6 +156,11 @@ double nextVolumeChoice(double current) => settingsVolumeChoices.firstWhere(
 );
 
 String folderSourcesLabel(Set<String> sources, AppStrings strings) {
+  if (CatalogOrganizer.folderTitles.keys.every(
+    (kind) => sources.contains(kind.name),
+  )) {
+    return strings.text('All sources');
+  }
   if (sources.contains('local')) return strings.text('Local PC');
   return strings.text('None');
 }
@@ -325,6 +331,32 @@ final List<CatDef> kSettingsSchema = [
     RowDef(
       'Windows games (.exe)',
       value: (v, s, strings) => strings.text(v.windowsGames),
+    ),
+    const RowDef('Installed applications', isSectionHeading: true),
+    RowDef(
+      'Steam games',
+      action: SettingsRowAction.toggleSteamSource,
+      toggle: (v, s) => s.steamSource,
+    ),
+    RowDef(
+      'Close Steam after the game',
+      action: SettingsRowAction.toggleCloseSteam,
+      toggle: (v, s) => s.closeSteamAfterGame,
+    ),
+    RowDef(
+      'Flatpak applications',
+      action: SettingsRowAction.toggleFlatpakSource,
+      toggle: (v, s) => s.flatpakSource,
+    ),
+    RowDef(
+      'Desktop entries',
+      action: SettingsRowAction.toggleDesktopSource,
+      toggle: (v, s) => s.desktopSource,
+    ),
+    RowDef(
+      'Refresh applications',
+      value: (v, s, strings) => strings.text('Refresh now'),
+      action: SettingsRowAction.refreshAppSources,
     ),
   ]),
   CatDef('About', Icons.info_outline, [

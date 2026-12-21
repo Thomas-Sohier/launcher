@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
@@ -164,6 +167,36 @@ class SettingsActions {
         ref.read(gameFoldersPanelProvider.notifier).show();
       case SettingsRowAction.rescanGameFolders:
         await _rescanGameFolders();
+      case SettingsRowAction.toggleSteamSource:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Steam games',
+          settings.steamSource,
+          settings.copyWith(steamSource: !settings.steamSource),
+        );
+      case SettingsRowAction.toggleFlatpakSource:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Flatpak applications',
+          settings.flatpakSource,
+          settings.copyWith(flatpakSource: !settings.flatpakSource),
+        );
+      case SettingsRowAction.toggleDesktopSource:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Desktop entries',
+          settings.desktopSource,
+          settings.copyWith(desktopSource: !settings.desktopSource),
+        );
+      case SettingsRowAction.toggleCloseSteam:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Close Steam after the game',
+          settings.closeSteamAfterGame,
+          settings.copyWith(closeSteamAfterGame: !settings.closeSteamAfterGame),
+        );
+      case SettingsRowAction.refreshAppSources:
+        _refreshAppSources();
     }
   }
 
@@ -304,6 +337,22 @@ class SettingsActions {
     );
   }
 
+  Future<void> _toggled(String label, bool wasOn, Settings next) => _save(
+    next,
+    _strings.labelled(label, _strings.text(wasOn ? 'Off' : 'On')),
+  );
+
+  void _refreshAppSources() {
+    for (final kind in const [
+      CatalogSourceKind.steam,
+      CatalogSourceKind.flatpak,
+      CatalogSourceKind.desktop,
+    ]) {
+      ref.invalidate(appSourceTilesProvider(kind));
+    }
+    _toast(_strings.text('Applications refreshed'));
+  }
+
   Future<void> _rescanGameFolders() async {
     if (ref.read(settingsProvider).gameFolders.isEmpty) {
       _say('Add a game folder first');
@@ -329,16 +378,16 @@ class SettingsActions {
 
   Future<void> _cycleFolderSources() async {
     final settings = ref.read(settingsProvider);
-    const choices = <Set<String>>[
+    final all = CatalogOrganizer.folderTitles.keys.map((kind) => kind.name);
+    final choices = <Set<String>>[
       {},
       {'local'},
+      all.toSet(),
     ];
-    final known = settings.folderSources
-        .where((source) => source == 'local')
-        .toSet();
+    final known = settings.folderSources.where(all.contains).toSet();
     final current = choices.indexWhere((choice) => setEquals(choice, known));
     final nextIndex = (current + 1) % choices.length;
-    final unknown = settings.folderSources.where((source) => source != 'local');
+    final unknown = settings.folderSources.where((s) => !all.contains(s));
     final folderSources = {...unknown, ...choices[nextIndex]};
     await _save(
       settings.copyWith(folderSources: folderSources),

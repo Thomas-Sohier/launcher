@@ -1,0 +1,51 @@
+import 'package:path/path.dart' as p;
+
+/// Where the sources look, derived from the process environment. Injected so
+/// a test points every path at a temporary tree instead of the real `$HOME`.
+class SourceEnvironment {
+  const SourceEnvironment({
+    required this.home,
+    required this.dataHome,
+    required this.dataDirs,
+    this.currentDesktops = const [],
+  });
+
+  factory SourceEnvironment.fromMap(Map<String, String> env) {
+    final home = env['HOME'] ?? '';
+    String nonEmpty(String? value, String fallback) =>
+        value == null || value.isEmpty ? fallback : value;
+    return SourceEnvironment(
+      home: home,
+      dataHome: nonEmpty(
+        env['XDG_DATA_HOME'],
+        p.posix.join(home, '.local/share'),
+      ),
+      dataDirs: nonEmpty(
+        env['XDG_DATA_DIRS'],
+        '/usr/local/share:/usr/share',
+      ).split(':').where((dir) => dir.isNotEmpty).toList(growable: false),
+      currentDesktops: (env['XDG_CURRENT_DESKTOP'] ?? '')
+          .split(':')
+          .where((name) => name.isNotEmpty)
+          .toList(growable: false),
+    );
+  }
+
+  final String home;
+  final String dataHome;
+
+  /// `XDG_DATA_DIRS`, most important first.
+  final List<String> dataDirs;
+
+  /// `XDG_CURRENT_DESKTOP`, for `OnlyShowIn` / `NotShowIn`.
+  final List<String> currentDesktops;
+
+  /// Where Flatpak exports `.desktop` files and icons: system, then user.
+  List<String> get flatpakExports => [
+    '/var/lib/flatpak/exports/share',
+    p.posix.join(dataHome, 'flatpak/exports/share'),
+  ];
+
+  /// Every data directory an icon theme may live in.
+  List<String> get iconDataDirs => [dataHome, ...dataDirs, ...flatpakExports];
+}

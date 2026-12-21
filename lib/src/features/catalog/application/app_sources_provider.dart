@@ -1,0 +1,100 @@
+// Installed applications (Steam, Flatpak, `.desktop`) as catalogue tiles.
+//
+// Each source is scanned on its own and only when enabled in Settings › Games
+// (`source_*`); a failing source gives an empty list and never hides the
+// others. Covers are cached by content, like the local games'.
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/providers/app_source_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/assets/artwork_cache.dart';
+import 'package:switch_launcher/src/shared/assets/cache_root.dart';
+
+final appSourceCacheRootProvider = Provider<String>(
+  (_) => '${launcherCacheRoot()}/apps/artwork',
+);
+
+/// Whether Settings turns [kind] on.
+bool appSourceEnabled(Settings settings, CatalogSourceKind kind) =>
+    switch (kind) {
+      CatalogSourceKind.steam => settings.steamSource,
+      CatalogSourceKind.flatpak => settings.flatpakSource,
+      CatalogSourceKind.desktop => settings.desktopSource,
+      _ => false,
+    };
+
+/// An installed application with the file of its cover, when it has one.
+typedef SourceTile = ({SourceApplication application, String? artwork});
+
+/// What one source found. Invalidate to rescan (Settings › Games › Refresh).
+final appSourceTilesProvider =
+    FutureProvider.family<List<SourceTile>, CatalogSourceKind>((
+      ref,
+      kind,
+    ) async {
+      final enabled = ref.watch(
+        settingsProvider.select((settings) => appSourceEnabled(settings, kind)),
+      );
+      if (!enabled) return const [];
+      final ports = ref.watch(appSourcePortsProvider);
+      final port = ports.where((port) => port.kind == kind).firstOrNull;
+      if (port == null) return const [];
+      final cache = '${ref.read(appSourceCacheRootProvider)}/${kind.name}';
+      final List<SourceApplication> applications;
+      try {
+        applications = await port.scan();
+      } on AppSourceException {
+        return const [];
+      } on Exception {
+        return const [];
+      }
+      final tiles = await Future.wait(
+        applications.map((application) async {
+          String? file;
+          try {
+            final artwork = await port.artwork(application);
+            if (artwork != null) {
+              file = await cacheArtworkBytes(cache, artwork.bytes);
+            }
+          } on Exception {
+            file = null; // a missing cover is local to one tile
+          }
+          return (application: application, artwork: file);
+        }),
+      );
+      await pruneArtworkCache(cache, {
+        for (final tile in tiles)
+          if (tile.artwork != null) tile.artwork!,
+      });
+      return tiles;
+    });
+
+/// The tiles of every enabled source, in catalogue order: Steam, Flatpak,
+/// then `.desktop`. Ids are `steam:<appid>`, `flatpak:<appid>` and
+/// `desktop:<file>`.
+final appSourcesCatalogProvider = Provider<List<CatalogApplication>>((ref) {
+  return [
+    for (final kind in const [
+      CatalogSourceKind.steam,
+      CatalogSourceKind.flatpak,
+      CatalogSourceKind.desktop,
+    ])
+      for (final tile
+          in ref.watch(appSourceTilesProvider(kind)).value ??
+              const <SourceTile>[])
+        CatalogApplicationAdapter(
+          namespace: kind.name,
+          sourceId: tile.application.sourceId,
+          source: CatalogSource(kind: kind),
+          title: tile.application.title,
+          artwork: switch (tile.artwork) {
+            final path? => Uri.file(path),
+            null => null,
+          },
+          launchSpec: tile.application.launchSpec,
+        ),
+  ];
+});

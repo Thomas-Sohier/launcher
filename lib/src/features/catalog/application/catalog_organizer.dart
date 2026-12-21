@@ -7,35 +7,43 @@ class CatalogOrganizer {
 
   final Set<String> folderSources;
 
-  List<CatalogNode> organize(Iterable<CatalogApplication> applications) {
-    final local = <CatalogApplication>[];
-    final other = <CatalogApplication>[];
+  /// Sources that can become a folder, in display order, with the folder's
+  /// title. A kind outside this list (`other`) is never grouped.
+  static const folderTitles = {
+    CatalogSourceKind.local: 'PC local',
+    CatalogSourceKind.steam: 'Steam',
+    CatalogSourceKind.flatpak: 'Flatpak',
+    CatalogSourceKind.desktop: 'Applications',
+  };
 
+  /// Whether [folderSources] groups at least one known source.
+  static bool groupsAny(Set<String> folderSources) =>
+      folderTitles.keys.any((kind) => folderSources.contains(kind.name));
+
+  List<CatalogNode> organize(Iterable<CatalogApplication> applications) {
+    final byKind = <CatalogSourceKind, List<CatalogApplication>>{};
     for (final app in applications) {
-      switch (app.source.kind) {
-        case CatalogSourceKind.local:
-          local.add(app);
-        case CatalogSourceKind.other:
-          other.add(app);
-      }
+      byKind.putIfAbsent(app.source.kind, () => []).add(app);
     }
 
     final result = <CatalogNode>[];
-    if (local.isNotEmpty) {
-      if (folderSources.contains('local')) {
+    for (final MapEntry(key: kind, value: title) in folderTitles.entries) {
+      final group = byKind[kind];
+      if (group == null || group.isEmpty) continue;
+      if (folderSources.contains(kind.name)) {
         result.add(
           CatalogFolderNode(
-            id: 'folder:local',
-            title: 'PC local',
-            badge: '${local.length}',
-            children: local,
+            id: 'folder:${kind.name}',
+            title: title,
+            badge: '${group.length}',
+            children: group,
           ),
         );
       } else {
-        result.addAll(local);
+        result.addAll(group);
       }
     }
-    result.addAll(other);
+    result.addAll(byKind[CatalogSourceKind.other] ?? const []);
     return List.unmodifiable(result);
   }
 }
