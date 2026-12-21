@@ -8,6 +8,7 @@ class SettingsView {
     required this.gamepadCount,
     this.detectedGames = '',
     this.windowsGames = 'Disabled',
+    this.applications = const [],
     this.system = const SystemInfo(),
     this.address,
     this.screenSize,
@@ -22,6 +23,9 @@ class SettingsView {
   /// What runs Windows executables (`Native`, `wine`, `Disabled`),
   /// untranslated.
   final String windowsGames;
+
+  /// Titles of the applications added by hand, in config order.
+  final List<String> applications;
 
   /// What the About page reports about the machine; empty fields are null.
   final SystemInfo system;
@@ -39,6 +43,7 @@ class SettingsView {
     gamepadCount: gamepadCount,
     detectedGames: detectedGames,
     windowsGames: windowsGames,
+    applications: applications,
     system: system,
     address: address,
     screenSize: size,

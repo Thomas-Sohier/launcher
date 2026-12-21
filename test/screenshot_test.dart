@@ -988,7 +988,7 @@ void main() {
           roots: const ['/home/thomas'],
           path: '/home/thomas/Photos',
           folders: const ['/home/thomas/Photos/Vacances'],
-          images: const [
+          files: const [
             '/home/thomas/Photos/me.png',
             '/home/thomas/Photos/avatar.jpg',
           ],

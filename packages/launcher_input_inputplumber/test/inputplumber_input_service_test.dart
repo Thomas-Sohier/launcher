@@ -88,9 +88,9 @@ void main() {
 
     await svc.setApplicationForeground(true);
     expect(src.modes.last, InterceptMode.pass);
+    // InputPlumber keeps a single activation: the Guide, never overwritten.
     expect(src.activations.map((a) => a.target), [
       'Gamepad:Button:Guide',
-      'Gamepad:Button:QuickAccess',
     ]);
 
     final acquired = await svc.acquireIsolation();

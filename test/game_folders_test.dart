@@ -64,6 +64,9 @@ class _FakeLibrary implements GameLibraryPort {
   }
 
   @override
+  Future<List<String>> applications(String folder) async => const [];
+
+  @override
   Future<List<GameExecutable>> scan(List<String> folders) async {
     scanned.add(folders);
     return games;

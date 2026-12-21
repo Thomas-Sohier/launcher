@@ -9,15 +9,17 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
+import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
@@ -174,6 +176,10 @@ class SettingsActions {
         ref.read(gameFoldersPanelProvider.notifier).pickPicture();
       case SettingsRowAction.manageGameFolders:
         ref.read(gameFoldersPanelProvider.notifier).show();
+      case SettingsRowAction.manageApplications:
+        ref
+            .read(gameFoldersPanelProvider.notifier)
+            .show(0, FolderPicker.application);
       case SettingsRowAction.rescanGameFolders:
         await _rescanGameFolders();
       case SettingsRowAction.toggleSteamSource:
@@ -326,6 +332,54 @@ class SettingsActions {
     );
   }
 
+  /// Adds the file picked in the browser as an application of the first menu
+  /// section (created when the configuration has none). Its tile appears at
+  /// once: the catalogue follows the configuration.
+  Future<void> addApplication(String path) async {
+    final MenuEntry entry;
+    try {
+      entry = await manualEntry(path, ref.read(gameLibraryPortProvider));
+    } catch (error) {
+      _fail(_strings.labelled('Could not add the application', error));
+      return;
+    }
+    if (ref.read(configProvider).value?.entryById(entry.id) != null) {
+      _fail(_strings.labelled('Application already added', entry.title));
+      return;
+    }
+    await _saveSections(
+      (sections) => [
+        if (sections.isEmpty)
+          MenuSection(name: 'Apps', entries: [entry])
+        else
+          MenuSection(
+            name: sections.first.name,
+            entries: [...sections.first.entries, entry],
+          ),
+        ...sections.skip(1),
+      ],
+      _strings.labelled('Application added', entry.title),
+    );
+  }
+
+  /// Forgets the application [id]; the file itself is left alone.
+  Future<void> removeApplication(String id) async {
+    final title = ref.read(configProvider).value?.entryById(id)?.title ?? id;
+    await _saveSections(
+      (sections) => [
+        for (final section in sections)
+          MenuSection(
+            name: section.name,
+            entries: [
+              for (final entry in section.entries)
+                if (entry.id != id) entry,
+            ],
+          ),
+      ],
+      _strings.labelled('Application removed', title),
+    );
+  }
+
   /// Stores [picture] as the profile picture, picked in the browser of
   /// Settings › Profile. The path is kept as picked, so a picture under the
   /// config folder stays readable in `config.toml`.
@@ -366,6 +420,18 @@ class SettingsActions {
   Future<void> _save(Settings settings, String confirmation) async {
     try {
       await ref.read(configProvider.notifier).saveSettings(settings);
+      _toast(confirmation);
+    } catch (error) {
+      _fail(_strings.labelled('Could not save setting', error));
+    }
+  }
+
+  Future<void> _saveSections(
+    List<MenuSection> Function(List<MenuSection> sections) change,
+    String confirmation,
+  ) async {
+    try {
+      await ref.read(configProvider.notifier).saveSections(change);
       _toast(confirmation);
     } catch (error) {
       _fail(_strings.labelled('Could not save setting', error));

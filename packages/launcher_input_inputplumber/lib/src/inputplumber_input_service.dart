@@ -11,20 +11,19 @@ import 'inputplumber_source.dart';
 class InputPlumberInputService implements InputService, InputForegroundAware {
   InputPlumberInputService({
     required InputPlumberSource source,
-    this.passActivations = const [
-      InterceptActivation(['Gamepad:Button:Guide'], 'Gamepad:Button:Guide'),
-      InterceptActivation(
-        ['Gamepad:Button:QuickAccess'],
-        'Gamepad:Button:QuickAccess',
-      ),
-    ],
+    this.passActivation = const InterceptActivation(
+      ['Gamepad:Button:Guide'],
+      'Gamepad:Button:Guide',
+    ),
   }) : _source = source;
 
   final InputPlumberSource _source;
 
-  /// Activations posées en mode `pass` (pendant une application) : seules ces
-  /// pressions sont captées, le reste va au jeu.
-  final List<InterceptActivation> passActivations;
+  /// Activation posée en mode `pass` (pendant une application) : seule cette
+  /// pression est captée, le reste va au jeu. InputPlumber n'en garde qu'une
+  /// (`SetInterceptActivation` remplace la précédente) : c'est le Guide, qui
+  /// ouvre le menu de pause.
+  final InterceptActivation passActivation;
 
   final _guide = StreamController<Binding>.broadcast();
   final _learned = StreamController<Binding>.broadcast();
@@ -155,9 +154,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     final mode = _wantedMode;
     try {
       if (mode == InterceptMode.pass) {
-        for (final activation in passActivations) {
-          await _source.setInterceptActivation(activation);
-        }
+        await _source.setInterceptActivation(passActivation);
       }
       if (_appliedMode != mode) await _source.setInterceptMode(mode);
       _appliedMode = mode;

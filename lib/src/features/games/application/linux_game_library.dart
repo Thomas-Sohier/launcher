@@ -80,6 +80,12 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
     }
   }
 
+  /// A `.desktop` launcher is an application on top of the games: its `Exec`
+  /// is run, whatever the file's mode.
+  @override
+  Future<bool> isApplication(File file) async =>
+      p.extension(file.path).toLowerCase() == '.desktop' || await isGame(file);
+
   static bool _isElf(List<int> head) =>
       head.length == 4 &&
       head[0] == 0x7f &&

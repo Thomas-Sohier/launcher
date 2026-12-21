@@ -338,6 +338,32 @@ void main() {
       skip: _posix,
     );
 
+    test(
+      'the application picker lists launchers and executables only',
+      () async {
+        _executable(root, 'tool.sh', '#!/bin/sh\n'.codeUnits);
+        _executable(root, 'App.AppImage', _elf);
+        _executable(root, 'native', _elf);
+        _touch(root, 'Menu.DESKTOP', '[Desktop Entry]'.codeUnits);
+        _touch(root, 'notes.txt', 'hi'.codeUnits);
+        _touch(root, 'plain.sh', 'not executable'.codeUnits);
+        _touch(root, 'Doom.exe', 'MZ'.codeUnits);
+        _executable(root, '.hidden.sh', '#!/bin/sh\n'.codeUnits);
+        _executable(root, 'sub/inner.sh', '#!/bin/sh\n'.codeUnits);
+
+        final names = (await LinuxGameLibrary().applications(
+          root.path,
+        )).map((path) => path.split('/').last);
+        final withRunner = (await LinuxGameLibrary(
+          windowsRunner: 'wine',
+        ).applications(root.path)).map((path) => path.split('/').last);
+
+        expect(names, ['App.AppImage', 'Menu.DESKTOP', 'native', 'tool.sh']);
+        expect(withRunner, contains('Doom.exe'));
+      },
+      skip: _posix,
+    );
+
     test('a native game runs itself, from its folder', () {
       final spec = LinuxGameLibrary().launchSpec(
         const GameExecutable(path: '/games/Celeste/Celeste', title: 'C'),
@@ -447,6 +473,10 @@ void main() {
 
     expect(library.roots(), throwsA(isA<GameLibraryException>()));
     expect(library.scan(['/games']), throwsA(isA<GameLibraryException>()));
+    expect(
+      library.applications('/games'),
+      throwsA(isA<GameLibraryException>()),
+    );
     expect(library.windowsGamesLabel, 'Unavailable');
   });
 }

@@ -410,7 +410,11 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
         if (widget.gameFolders case final panel?)
           GameFoldersPanelView(
             panel: panel,
-            folders: widget.settings.gameFolders,
+            items: switch (panel) {
+              GameFoldersList(picker: FolderPicker.application) =>
+                widget.view.applications,
+              _ => widget.settings.gameFolders,
+            },
             unit: widget.unit,
           ),
       ],

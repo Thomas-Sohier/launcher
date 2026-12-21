@@ -10,6 +10,7 @@ import 'dart:developer' as developer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
@@ -188,6 +189,14 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
       _ => strings.gameCount(games.value?.length ?? 0),
     },
     windowsGames: ref.watch(gameLibraryPortProvider).windowsGamesLabel,
+    applications: [
+      for (final entry in ref.watch(
+        configProvider.select(
+          (c) => c.value?.allEntries ?? const <MenuEntry>[],
+        ),
+      ))
+        entry.title,
+    ],
     // Loading and failure both leave the machine's rows empty, never wrong.
     system: system.value ?? const SystemInfo(),
     address: switch (network) {

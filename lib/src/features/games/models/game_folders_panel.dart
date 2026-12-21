@@ -1,11 +1,19 @@
 import 'package:flutter/foundation.dart';
 
-/// What A picks in the browser: a folder to scan for games, or a picture for
-/// the profile (Settings › Profile).
-enum FolderPicker { gameFolder, avatar }
+/// What A picks in the browser: a folder to scan for games, a picture for the
+/// profile (Settings › Profile) or an application to add (Settings ›
+/// Applications).
+enum FolderPicker {
+  gameFolder,
+  avatar,
+  application;
 
-/// The game-folders panel of Settings while it is up: either the list of the
-/// configured folders or the folder browser opened from it.
+  /// Picks a file listed in the folder rather than the folder itself.
+  bool get picksFile => this != gameFolder;
+}
+
+/// The panel of Settings while it is up: either the list of the configured
+/// folders (or added applications) or the browser opened from it.
 sealed class GameFoldersPanel {
   const GameFoldersPanel();
 
@@ -15,13 +23,18 @@ sealed class GameFoldersPanel {
   int rowCount(List<String> folders);
 }
 
-/// Row 0 is "Add a folder…"; the configured folders follow, in their order.
+/// Row 0 is "Add a folder…" (or "Add an application…" for [picker]
+/// [FolderPicker.application]); the configured items follow, in their order.
 @immutable
 class GameFoldersList extends GameFoldersPanel {
-  const GameFoldersList([this.selected = 0]);
+  const GameFoldersList([
+    this.selected = 0,
+    this.picker = FolderPicker.gameFolder,
+  ]);
 
   @override
   final int selected;
+  final FolderPicker picker;
 
   @override
   int rowCount(List<String> folders) => folders.length + 1;
@@ -32,10 +45,12 @@ class GameFoldersList extends GameFoldersPanel {
 
   @override
   bool operator ==(Object other) =>
-      other is GameFoldersList && selected == other.selected;
+      other is GameFoldersList &&
+      selected == other.selected &&
+      picker == other.picker;
 
   @override
-  int get hashCode => selected.hashCode;
+  int get hashCode => Object.hash(selected, picker);
 }
 
 /// Browses the file system, from the platform's [roots] down.
@@ -43,20 +58,21 @@ class GameFoldersList extends GameFoldersPanel {
 /// At the top ([path] is `null`) the rows are the roots themselves. Inside a
 /// folder, row 0 is "Use this folder" and its subfolders follow — except in
 /// [FolderPicker.avatar], where the pictures come first and there is no "Use
-/// this folder" row: the picture itself is what A picks.
+/// this folder" row: the picture itself is what A picks. [FolderPicker.application]
+/// works the same with the launchable files.
 @immutable
 class GameFolderBrowser extends GameFoldersPanel {
   GameFolderBrowser({
     required List<String> roots,
     this.path,
     required List<String> folders,
-    List<String> images = const [],
+    List<String> files = const [],
     this.picker = FolderPicker.gameFolder,
     this.selected = 0,
     this.loading = false,
   }) : roots = List.unmodifiable(roots),
        folders = List.unmodifiable(folders),
-       images = List.unmodifiable(images);
+       files = List.unmodifiable(files);
 
   final List<String> roots;
   final String? path;
@@ -64,9 +80,9 @@ class GameFolderBrowser extends GameFoldersPanel {
   /// Subfolders of [path], or the roots when [path] is `null`.
   final List<String> folders;
 
-  /// Pictures of [path], listed first in [FolderPicker.avatar]; empty in
-  /// [FolderPicker.gameFolder], which never reads them.
-  final List<String> images;
+  /// Pictures or launchable files of [path], listed first when [picker]
+  /// picks a file; empty in [FolderPicker.gameFolder], which never reads them.
+  final List<String> files;
   final FolderPicker picker;
   @override
   final int selected;
@@ -76,22 +92,22 @@ class GameFolderBrowser extends GameFoldersPanel {
 
   bool get atRoots => path == null;
 
-  /// The rows above the subfolders: the pictures, then the "Use this folder"
+  /// The rows above the subfolders: the files, then the "Use this folder"
   /// row of the game-folder mode.
-  int get _leading => images.length + (atRoots || picksPicture ? 0 : 1);
+  int get _leading => files.length + (atRoots || picksFile ? 0 : 1);
 
-  bool get picksPicture => picker == FolderPicker.avatar;
+  bool get picksFile => picker.picksFile;
 
   @override
   int rowCount(List<String> _) => _leading + folders.length;
 
-  /// The picture A would pick, or null when the row is not one.
-  String? get selectedImage =>
-      picksPicture ? images.elementAtOrNull(selected) : null;
+  /// The file A would pick, or null when the row is not one.
+  String? get selectedFile =>
+      picksFile ? files.elementAtOrNull(selected) : null;
 
   /// The folder A would open; `null` on "Use this folder" and on a picture.
   String? get selectedFolder {
-    if (selectedImage != null) return null;
+    if (selectedFile != null) return null;
     if (atRoots) return folders.elementAtOrNull(selected);
     final index = selected - _leading;
     return index < 0 ? null : folders.elementAtOrNull(index);
@@ -102,7 +118,7 @@ class GameFolderBrowser extends GameFoldersPanel {
         roots: roots,
         path: path,
         folders: folders,
-        images: images,
+        files: files,
         picker: picker,
         selected: selected ?? this.selected,
         loading: loading ?? this.loading,
@@ -117,7 +133,7 @@ class GameFolderBrowser extends GameFoldersPanel {
       loading == other.loading &&
       listEquals(roots, other.roots) &&
       listEquals(folders, other.folders) &&
-      listEquals(images, other.images);
+      listEquals(files, other.files);
 
   @override
   int get hashCode => Object.hash(
@@ -127,6 +143,6 @@ class GameFolderBrowser extends GameFoldersPanel {
     loading,
     Object.hashAll(roots),
     Object.hashAll(folders),
-    Object.hashAll(images),
+    Object.hashAll(files),
   );
 }

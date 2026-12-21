@@ -17,14 +17,15 @@ class GameFoldersPanelView extends StatelessWidget {
   const GameFoldersPanelView({
     super.key,
     required this.panel,
-    required this.folders,
+    required this.items,
     required this.unit,
   });
 
   final GameFoldersPanel panel;
 
-  /// The configured game folders, in their order.
-  final List<String> folders;
+  /// What the list shows under its "Add…" row, in order: the configured game
+  /// folders, or the titles of the applications added.
+  final List<String> items;
   final double unit;
 
   @override
@@ -33,7 +34,7 @@ class GameFoldersPanelView extends StatelessWidget {
     final theme = scope.theme;
     final strings = scope.strings;
     final tokens = theme.settings;
-    final rows = _rows(panel, folders, strings);
+    final rows = _rows(panel, items, strings);
     final count = rows.length;
     final visible = tokens.folderVisibleRows;
     final selected = panel.selected.clamp(0, count == 0 ? 0 : count - 1);
@@ -45,28 +46,39 @@ class GameFoldersPanelView extends StatelessWidget {
       final GameFolderBrowser browser => browser,
       GameFoldersList() => null,
     };
-    final pickingPicture = browser?.picksPicture ?? false;
+    final picker = switch (panel) {
+      GameFoldersList(:final picker) ||
+      GameFolderBrowser(:final picker) => picker,
+    };
 
     final (title, subtitle) = switch (panel) {
-      GameFoldersList() => (
-        strings.text('Game folders'),
-        strings.text(
-          'Every game found in these folders gets a tile on the home screen.',
+      GameFoldersList() => switch (picker) {
+        FolderPicker.application => (
+          strings.text('Added applications'),
+          strings.text(
+            'Every application added here gets a tile on the home screen.',
+          ),
         ),
-      ),
+        _ => (
+          strings.text('Game folders'),
+          strings.text(
+            'Every game found in these folders gets a tile on the home screen.',
+          ),
+        ),
+      },
       GameFolderBrowser(:final path?) => (
-        strings.text(pickingPicture ? 'Choose a picture' : 'Choose a folder'),
+        strings.text(_browserTitle(picker)),
         path,
       ),
       GameFolderBrowser() => (
-        strings.text(pickingPicture ? 'Choose a picture' : 'Choose a folder'),
+        strings.text(_browserTitle(picker)),
         strings.text('Locations'),
       ),
     };
 
     final aLabel = switch (panel) {
       GameFoldersList() when selected > 0 => 'Remove',
-      GameFolderBrowser(selectedImage: _?) => 'Choose',
+      GameFolderBrowser(selectedFile: _?) => 'Choose',
       GameFolderBrowser(selectedFolder: _?) => 'Open',
       _ => 'Select',
     };
@@ -130,16 +142,18 @@ class GameFoldersPanelView extends StatelessWidget {
                   (browser.loading ||
                       (!browser.atRoots &&
                           browser.folders.isEmpty &&
-                          browser.images.isEmpty)))
+                          browser.files.isEmpty)))
                 Padding(
                   padding: EdgeInsets.all(tokens.rowHorizontalPadding * unit),
                   child: Text(
                     strings.text(
                       browser.loading
                           ? 'Loading…'
-                          : pickingPicture
-                          ? 'No pictures'
-                          : 'No subfolders',
+                          : switch (picker) {
+                              FolderPicker.avatar => 'No pictures',
+                              FolderPicker.application => 'No applications',
+                              FolderPicker.gameFolder => 'No subfolders',
+                            },
                     ),
                     style: theme.scaledTextStyle(
                       theme.material.textTheme.bodyLarge,
@@ -174,32 +188,53 @@ class GameFoldersPanelView extends StatelessWidget {
     );
   }
 
+  static String _browserTitle(FolderPicker picker) => switch (picker) {
+    FolderPicker.avatar => 'Choose a picture',
+    FolderPicker.application => 'Choose an application',
+    FolderPicker.gameFolder => 'Choose a folder',
+  };
+
   /// One entry per selectable row, in the order the cursor walks them.
   List<({IconData icon, String label})> _rows(
     GameFoldersPanel panel,
-    List<String> folders,
+    List<String> items,
     AppStrings strings,
   ) => switch (panel) {
+    GameFoldersList(picker: FolderPicker.application) => [
+      (icon: Icons.add, label: strings.text('Add an application…')),
+      for (final title in items) (icon: Icons.apps, label: title),
+    ],
     GameFoldersList() => [
       (icon: Icons.add, label: strings.text('Add a folder…')),
-      for (final folder in folders) (icon: Icons.folder, label: folder),
+      for (final folder in items) (icon: Icons.folder, label: folder),
     ],
     GameFolderBrowser(atRoots: true, :final folders) => [
       for (final root in folders) (icon: Icons.storage, label: root),
     ],
-    GameFolderBrowser(:final images, :final folders, :final picksPicture) => [
-      // Pictures first: the player rarely needs to go deeper than the folder
-      // holding them.
-      for (final image in images)
-        (icon: Icons.image_outlined, label: p.basename(image)),
-      if (!picksPicture)
-        (
-          icon: Icons.check_circle_outline,
-          label: strings.text('Use this folder'),
-        ),
-      for (final folder in folders)
-        (icon: Icons.folder_outlined, label: p.basename(folder)),
-    ],
+    GameFolderBrowser(
+      :final files,
+      :final folders,
+      :final picksFile,
+      :final picker,
+    ) =>
+      [
+        // Files first: the player rarely needs to go deeper than the folder
+        // holding them.
+        for (final file in files)
+          (
+            icon: picker == FolderPicker.avatar
+                ? Icons.image_outlined
+                : Icons.apps,
+            label: p.basename(file),
+          ),
+        if (!picksFile)
+          (
+            icon: Icons.check_circle_outline,
+            label: strings.text('Use this folder'),
+          ),
+        for (final folder in folders)
+          (icon: Icons.folder_outlined, label: p.basename(folder)),
+      ],
   };
 }
 

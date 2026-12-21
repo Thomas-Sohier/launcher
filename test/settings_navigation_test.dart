@@ -44,6 +44,23 @@ void main() {
     expect(nextVolumeChoice(1), .2);
   });
 
+  test('applications open the manager of the applications added by hand', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    for (var i = 0; i < 4; i++) {
+      navigation.down();
+    }
+    expect(container.read(settingsNavProvider).category.title, 'Applications');
+    expect(navigation.intoContent(), isTrue);
+    expect(
+      container.read(settingsNavProvider).row.action,
+      SettingsRowAction.manageApplications,
+    );
+    expect(navigation.down(), isFalse);
+  });
+
   test('about rows take the focus so the page can be scrolled', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);

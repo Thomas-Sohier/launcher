@@ -326,6 +326,17 @@ const _fr = <String, String>{
   'Locations': 'Emplacements',
   'No subfolders': 'Aucun sous-dossier',
   'Remove': 'Retirer',
+  'Added applications': 'Applications ajoutées',
+  'Add an application…': 'Ajouter une application…',
+  'Choose an application': 'Choisir une application',
+  'No applications': 'Aucune application',
+  'Every application added here gets a tile on the home screen.':
+      'Chaque application ajoutée ici a sa tuile sur l’accueil.',
+  'Application added': 'Application ajoutée',
+  'Application removed': 'Application retirée',
+  'Application already added': 'Application déjà ajoutée',
+  'Could not add the application': 'Impossible d’ajouter l’application',
+  'Not a launchable desktop entry': 'Entrée .desktop non lançable',
   'Every game found in these folders gets a tile on the home screen.':
       'Chaque jeu trouvé dans ces dossiers a sa tuile sur l’accueil.',
   'Game folders are not supported on this platform':

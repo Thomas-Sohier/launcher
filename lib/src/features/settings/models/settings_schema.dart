@@ -375,6 +375,13 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.refreshAppSources,
     ),
   ]),
+  CatDef('Applications', Icons.apps, [
+    RowDef(
+      'Added applications',
+      value: (v, s, strings) => strings.applicationCount(v.applications.length),
+      action: SettingsRowAction.manageApplications,
+    ),
+  ]),
   CatDef('About', Icons.info_outline, browsable: true, [
     RowDef('Version', value: (v, s, strings) => kAppVersion),
     RowDef(

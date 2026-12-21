@@ -38,6 +38,11 @@ abstract interface class GameLibraryPort {
   /// because a kiosk has no other file dialog.
   Future<List<String>> images(String folder);
 
+  /// Files directly inside [folder] the launcher can start, sorted by name:
+  /// the application picker (Settings › Applications). A `.exe` only counts
+  /// when this platform runs them.
+  Future<List<String>> applications(String folder);
+
   /// Every game found under [folders], sorted by title. What counts as a
   /// game is the platform's business: an `.exe`, a native binary, an `.app`.
   Future<List<GameExecutable>> scan(List<String> folders);
@@ -65,6 +70,10 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
   /// Whether [file] is a game this platform can start. Installers and other
   /// helpers are already filtered out by name.
   Future<bool> isGame(File file);
+
+  /// Whether [file] can be added by hand as an application: by default what
+  /// is a game here; a platform adds its own launcher files.
+  Future<bool> isApplication(File file) => isGame(file);
 
   /// Whether [directory] is a game on its own, like a macOS `.app` bundle:
   /// it is listed and never entered.
@@ -97,16 +106,28 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
   }
 
   @override
-  Future<List<String>> images(String folder) async {
+  Future<List<String>> images(String folder) => _files(
+    folder,
+    (file) async =>
+        imageExtensions.contains(p.extension(file.path).toLowerCase()),
+  );
+
+  @override
+  Future<List<String>> applications(String folder) =>
+      _files(folder, isApplication);
+
+  /// The visible files of [folder] that satisfy [keep], sorted by name.
+  Future<List<String>> _files(
+    String folder,
+    Future<bool> Function(File file) keep,
+  ) async {
     try {
-      final images = <String>[
+      final files = <String>[
         await for (final entity in Directory(folder).list(followLinks: false))
-          if (entity is File &&
-              !isHidden(entity.path) &&
-              imageExtensions.contains(p.extension(entity.path).toLowerCase()))
+          if (entity is File && !isHidden(entity.path) && await keep(entity))
             entity.path,
       ];
-      return images..sort(_byName);
+      return files..sort(_byName);
     } on FileSystemException catch (error) {
       throw GameLibraryException(error.osError?.message ?? error.message);
     }
@@ -223,6 +244,9 @@ class UnsupportedGameLibrary implements GameLibraryPort {
 
   @override
   Future<List<String>> images(String folder) async => throw _unsupported;
+
+  @override
+  Future<List<String>> applications(String folder) async => throw _unsupported;
 
   @override
   Future<List<GameExecutable>> scan(List<String> folders) async =>

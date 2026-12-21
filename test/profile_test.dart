@@ -51,6 +51,9 @@ class _FakeLibrary implements GameLibraryPort {
       pictures[folder] ?? const [];
 
   @override
+  Future<List<String>> applications(String folder) async => const [];
+
+  @override
   Future<List<GameExecutable>> scan(List<String> folders) async => const [];
 
   @override
@@ -280,15 +283,15 @@ void main() {
       await panel.browse('/home/kiosk');
       final home =
           container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
-      expect(home.picksPicture, isTrue);
-      expect(home.images, isEmpty);
+      expect(home.picksFile, isTrue);
+      expect(home.files, isEmpty);
       expect(home.selectedFolder, '/home/kiosk/Photos');
 
       await panel.browse('/home/kiosk/Photos');
       final photos =
           container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
-      expect(photos.images, ['/home/kiosk/Photos/me.png']);
-      expect(photos.selectedImage, '/home/kiosk/Photos/me.png');
+      expect(photos.files, ['/home/kiosk/Photos/me.png']);
+      expect(photos.selectedFile, '/home/kiosk/Photos/me.png');
       // No "Use this folder" row in picture mode.
       expect(photos.selectedFolder, isNull);
       expect(photos.rowCount(const []), 1);

@@ -4,6 +4,7 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
@@ -120,7 +121,8 @@ class SettingsInput extends ShellInput {
   }
 }
 
-/// Settings → Games → Game folders: the list of folders and its browser.
+/// Settings → Games → Game folders and Settings → Applications: the list and
+/// its browser.
 class GameFoldersInput extends ShellInput {
   GameFoldersInput(super.ref);
 
@@ -143,48 +145,56 @@ class GameFoldersInput extends ShellInput {
 
   void _activate(GameFoldersPanel panel) {
     final notifier = ref.read(gameFoldersPanelProvider.notifier);
-    final folders = ref.read(settingsProvider).gameFolders;
+    final items = notifier.items;
     switch (panel) {
-      case GameFoldersList():
+      case GameFoldersList(:final picker):
         sfx(SoundEffect.select);
-        switch (panel.selectedFolder(folders)) {
-          case final folder?:
+        switch (panel.selectedFolder(items)) {
+          case final item?:
             // The cursor stays on the row that slides up into the gap.
-            notifier.show(panel.selected.clamp(0, folders.length - 1));
-            run(ref.read(settingsActionsProvider).removeGameFolder(folder));
+            notifier.show(panel.selected.clamp(0, items.length - 1), picker);
+            final actions = ref.read(settingsActionsProvider);
+            run(
+              picker == FolderPicker.application
+                  ? actions.removeApplication(item)
+                  : actions.removeGameFolder(item),
+            );
           case null:
             run(notifier.browse(null));
         }
       case GameFolderBrowser(loading: true):
         sfx(SoundEffect.boundary);
-      case GameFolderBrowser(:final selectedImage?):
+      case GameFolderBrowser(:final selectedFile?, :final picker):
         sfx(SoundEffect.select);
-        run(_pickPicture(selectedImage));
+        run(_pick(selectedFile, picker));
       case GameFolderBrowser(:final selectedFolder?):
         sfx(SoundEffect.select);
         run(notifier.browse(selectedFolder));
-      case GameFolderBrowser(:final path?):
+      case GameFolderBrowser(:final path?, :final picker):
         sfx(SoundEffect.select);
-        run(_add(path));
+        run(_pick(path, picker));
       case GameFolderBrowser():
         sfx(SoundEffect.boundary);
     }
   }
 
-  /// Saves [folder], then goes back to the list with the cursor on it.
-  Future<void> _add(String folder) async {
-    await ref.read(settingsActionsProvider).addGameFolder(folder);
-    final folders = ref.read(settingsProvider).gameFolders;
-    ref
-        .read(gameFoldersPanelProvider.notifier)
-        .show(folders.indexOf(folder) + 1);
-  }
-
-  /// Saves the picture picked in Settings › Profile, then closes the browser:
-  /// the row behind it now shows its name.
-  Future<void> _pickPicture(String picture) async {
-    await ref.read(settingsActionsProvider).setAvatarPicture(picture);
-    ref.read(gameFoldersPanelProvider.notifier).hide();
+  /// Saves what the browser picked: a game folder or an application, then
+  /// back to its list with the cursor on it; a profile picture, then closes
+  /// the browser — the row behind it now shows its name.
+  Future<void> _pick(String path, FolderPicker picker) async {
+    final actions = ref.read(settingsActionsProvider);
+    final notifier = ref.read(gameFoldersPanelProvider.notifier);
+    switch (picker) {
+      case FolderPicker.gameFolder:
+        await actions.addGameFolder(path);
+        notifier.show(notifier.items.indexOf(path) + 1);
+      case FolderPicker.application:
+        await actions.addApplication(path);
+        notifier.show(notifier.items.indexOf(manualEntryId(path)) + 1, picker);
+      case FolderPicker.avatar:
+        await actions.setAvatarPicture(path);
+        notifier.hide();
+    }
   }
 }
 

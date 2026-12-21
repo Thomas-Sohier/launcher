@@ -1,0 +1,56 @@
+// Applications added by hand from Settings › Applications: what a picked file
+// becomes in `config.toml` (a `[[menu.entry]]`), without a shell.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
+import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
+import 'package:switch_launcher/src/features/games/models/game_executable.dart';
+
+/// Stable id of the entry added for [path]: its readable name, then the
+/// FNV-1a hash of the whole path so two files with the same name stay apart.
+String manualEntryId(String path) {
+  var hash = 0x811c9dc5;
+  for (final byte in utf8.encode(path)) {
+    hash = ((hash ^ byte) * 0x01000193) & 0xffffffff;
+  }
+  final name = p
+      .basenameWithoutExtension(path)
+      .toLowerCase()
+      .replaceAll(RegExp('[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  return 'manual-${name.isEmpty ? '' : '$name-'}${hash.toRadixString(16).padLeft(8, '0')}';
+}
+
+/// The entry that starts the file at [path]: a `.desktop` runs its `Exec`
+/// and takes its `Name`; anything else is started the way [library] starts a
+/// game (`[exe_runner, path]` for a `.exe`) and is named after the file.
+Future<MenuEntry> manualEntry(String path, GameLibraryPort library) async {
+  final id = manualEntryId(path);
+  if (p.extension(path).toLowerCase() == '.desktop') {
+    final desktop = DesktopEntry.parse(await File(path).readAsString());
+    if (desktop == null) {
+      throw const GameLibraryException('Not a launchable desktop entry');
+    }
+    return MenuEntry(
+      id: id,
+      title: desktop.name,
+      exec: desktop.argv.first,
+      args: desktop.argv.skip(1).toList(growable: false),
+      cwd: desktop.path,
+    );
+  }
+  final title = p.basenameWithoutExtension(path);
+  final spec = library.launchSpec(GameExecutable(path: path, title: title));
+  return MenuEntry(
+    id: id,
+    title: title,
+    exec: spec.executable,
+    args: spec.arguments,
+    cwd: spec.cwd,
+    type: spec.type,
+  );
+}

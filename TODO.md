@@ -37,6 +37,15 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **Doublon possible Ryujinx** : un `.desktop` Ryujinx/EmuDeck apparaîtrait
   aussi dans « Applications » ; filtrer les lanceurs d'émulateurs côté
   `DesktopEntries`/`FlatpakApps`.
+- [ ] **Retrait d'une application manuelle** : son id reste dans
+  `favorite_entries`/`hidden_entries` (`SettingsActions.removeApplication`),
+  contrairement à `removeFromList`.
+- [ ] **Message de `GameLibraryException` non traduit** à l'ajout d'une
+  application (`SettingsActions.addApplication`).
+- [ ] **`manualEntry` lit le `.desktop` par `File`** direct, sans lecture
+  injectable (`manual_application.dart`).
+- [ ] **Nom trompeur `GameFoldersPanel*`** : le panneau sert aussi à l'image
+  de profil et aux applications ; renommer en navigateur de fichiers.
 - [ ] **Messages d'échec de lancement non traduits** : hors échecs Steam
   (`ProcessLaunchException`, traduits), `AppController` publie des chaînes
   anglaises brutes (`Failed to spawn …`) affichées en toast.
@@ -388,7 +397,15 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## Menu rapide & InputPlumber (C2) — à valider sur la cible
 
-- [ ] **`InterceptMode` réel** : la table (0 none, 1 pass, 2 always, 3 gamepad-only) vient de `composite_device.rs`, la sémantique de `pass` + `SetInterceptActivation` n'est pas vérifiée ; plusieurs appels successifs (Guide puis QuickAccess) écrasent-ils l'activation ? Sinon Legion R ne répond pas pendant une appli.
+- [x] **`InterceptMode` réel** : vérifié sur la Legion Go (21/12/2026),
+  `SetInterceptActivation` remplace l'activation précédente. Le launcher ne
+  pose plus que le Guide (Legion L ouvre le menu de pause en jeu).
+- [ ] **Legion R (menu rapide) pendant une appli** : plus intercepté depuis
+  que l'activation est le Guide ; proposer le menu rapide depuis le Guide, ou
+  une activation par accord.
+- [ ] **Apprentissage du bouton Guide sous InputPlumber** : non supporté
+  (`learnNext` renvoie une erreur), l'écran d'apprentissage attend sans
+  réagir ; masquer la ligne ou afficher le message.
 - [ ] **Aucun double événement vers le jeu** : en mode `pass`, Legion L/R ne doivent pas atteindre le jeu ; en mode `always`, rien ne doit fuiter.
 - [ ] **Luminosité via logind** : `Session.SetBrightness("backlight", <nom>, n)` sur `/org/freedesktop/login1/session/auto` sans polkit sous Bazzite ; lecture dans `/sys/class/backlight`.
 - [ ] **TDP hors profil `custom`** : noms `com.steampowered.SteamOSManager1.TdpLimit1` / `TdpLimit`, `TdpLimitMin`, `TdpLimitMax` écrits de mémoire (non vérifiés) ; ligne masquée si l'interface est absente.

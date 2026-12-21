@@ -102,6 +102,23 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
     });
   }
 
+  /// Réécrit les sections de menu (entrées ajoutées ou retirées à la main) en
+  /// gardant les paramètres tels qu'ils sont sur le disque.
+  Future<void> saveSections(
+    List<MenuSection> Function(List<MenuSection> sections) change,
+  ) {
+    return _enqueue(() async {
+      final current = state.value;
+      if (current == null) return;
+      final next = LauncherConfig(
+        settings: current.settings,
+        sections: change(current.sections),
+      );
+      await _loader.save(next);
+      state = AsyncData(next);
+    });
+  }
+
   /// Met à jour uniquement les paramètres globaux (Settings) et persiste sur le disque.
   Future<void> saveSettings(Settings newSettings) {
     final base = state.value?.settings;

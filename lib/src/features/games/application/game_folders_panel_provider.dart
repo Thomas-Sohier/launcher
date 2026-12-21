@@ -3,13 +3,15 @@
 // the keys here; adding or removing a folder is persisted by SettingsActions.
 //
 // The same browser also picks the profile picture (Settings › Profile ›
-// Image…), in [FolderPicker.avatar] mode: the panel only lists, the caller
-// persists what was picked.
+// Image…) and the applications to add (Settings › Applications), in the file
+// modes of [FolderPicker]: the panel only lists, the caller persists what was
+// picked.
 
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -23,7 +25,17 @@ final gameFoldersPanelProvider =
 
 class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
   GameLibraryPort get _library => ref.read(gameLibraryPortProvider);
-  List<String> get _folders => ref.read(settingsProvider).gameFolders;
+
+  /// The rows of the list under the "Add…" row, as persisted: the game
+  /// folders, or the ids of the applications added.
+  List<String> get items => _picker == FolderPicker.application
+      ? [
+          for (final entry
+              in ref.read(configProvider).value?.allEntries ??
+                  const <MenuEntry>[])
+            entry.id,
+        ]
+      : ref.read(settingsProvider).gameFolders;
 
   /// Bumped by every navigation, so a slow listing that lands after the
   /// player moved on is dropped instead of yanking the panel back.
@@ -35,11 +47,12 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
   @override
   GameFoldersPanel? build() => null;
 
-  /// The list of configured folders, cursor on [selected].
-  void show([int selected = 0]) {
+  /// The list of configured folders (or of added applications), cursor on
+  /// [selected].
+  void show([int selected = 0, FolderPicker picker = FolderPicker.gameFolder]) {
     _request++;
-    _picker = FolderPicker.gameFolder;
-    state = GameFoldersList(selected.clamp(0, _folders.length));
+    _picker = picker;
+    state = GameFoldersList(selected.clamp(0, items.length), picker);
   }
 
   /// Opens the browser in picture mode, for Settings › Profile.
@@ -58,9 +71,9 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
     final panel = state;
     if (panel == null) return false;
     final next = panel.selected + delta;
-    if (next < 0 || next >= panel.rowCount(_folders)) return false;
+    if (next < 0 || next >= panel.rowCount(items)) return false;
     state = switch (panel) {
-      GameFoldersList() => GameFoldersList(next),
+      GameFoldersList(:final picker) => GameFoldersList(next, picker),
       GameFolderBrowser() => panel.copyWith(selected: next),
     };
     return true;
@@ -79,24 +92,28 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
       final folders = folder == null
           ? roots
           : await _library.subfolders(folder);
-      // The game-folder picker never reads pictures: a deep folder full of
+      // The game-folder picker never reads files: a deep folder full of
       // images must not slow down adding a game folder.
-      final images = folder == null || _picker != FolderPicker.avatar
+      final files = folder == null
           ? const <String>[]
-          : await _library.images(folder);
+          : switch (_picker) {
+              FolderPicker.gameFolder => const <String>[],
+              FolderPicker.avatar => await _library.images(folder),
+              FolderPicker.application => await _library.applications(folder),
+            };
       if (request != _request) return;
       final index = focus == null ? -1 : folders.indexOf(focus);
       state = GameFolderBrowser(
         roots: roots,
         path: folder,
         folders: folders,
-        images: images,
+        files: files,
         picker: _picker,
         selected: index < 0
             ? 0
             : folder == null
             ? index
-            : index + images.length + (_picker == FolderPicker.avatar ? 0 : 1),
+            : index + files.length + (_picker.picksFile ? 0 : 1),
       );
     } catch (error) {
       if (request != _request) return;
@@ -119,7 +136,7 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
         if (_picker == FolderPicker.avatar) {
           hide();
         } else {
-          show();
+          show(0, _picker);
         }
       case GameFoldersList():
         hide();

@@ -18,6 +18,7 @@ enum SettingsRowAction {
   openControllers,
   manageGameFolders,
   rescanGameFolders,
+  manageApplications,
   toggleSteamSource,
   toggleFlatpakSource,
   toggleDesktopSource,

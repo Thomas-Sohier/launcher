@@ -142,6 +142,14 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   masquent ou s'épinglent comme les autres tuiles. Le tout passe par le port
   `GameLibraryPort`, avec un repli qui explique pourquoi rien n'est trouvé
   ailleurs.
+- **Applications ajoutées à la main** : *Paramètres › Applications › Applications
+  ajoutées* liste les entrées de `config.toml` (**A** sur l'une d'elles la
+  retire, le fichier n'est pas touché) et *Ajouter une application…* ouvre le
+  même navigateur en mode fichier : sont listés les exécutables (+x, ELF ou
+  script), `.sh`, `.AppImage`, `.desktop` et, si `exe_runner` est réglé, les
+  `.exe`. La tuile apparaît sans redémarrage (filtre *Mes ajouts*). Le titre est
+  le `Name=` d'un `.desktop`, sinon le nom du fichier sans extension ; pas de
+  saisie de texte (clavier virtuel au `TODO.md`).
 - **Applications installées** (Linux) : trois sources lues **hors ligne**,
   chacune activable dans *Paramètres › Jeux › Applications installées* et
   regroupable en dossier (`folder_sources`) comme *PC local*.
@@ -222,7 +230,7 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   changent le filtre au lieu de la section : *Tout* (au départ), *Jeux* (Steam,
   émulation et jeux PC), *Steam*, *Émulation*, *Jeux PC* (dossiers de jeux),
   *Applications* (Flatpak et lanceurs du bureau) ou *Mes ajouts* (entrées de
-  `config.toml`). Les filtres vides sont sautés ; le cycle boucle. Le pied de
+  `config.toml`, dont celles ajoutées dans Paramètres › Applications). Les filtres vides sont sautés ; le cycle boucle. Le pied de
   page affiche le filtre en cours et son nombre (« ‹ Steam · 7 › ») ; le
   filtre n'est pas gardé : il revient à *Tout* à chaque ouverture de la grille.
   Le nombre de la tuile reste le total. La rangée *Favoris* n'est jamais
@@ -499,7 +507,7 @@ installer les deux fichiers de `deploy/bazzite/`, remettre `config.toml`, puis
 | **Y** | Épingler / détacher la tuile des favoris (rangée *Favoris*) |
 | **L/R** ou **+/−** | Changer de section (rappel en bas à gauche) ; dans *Tous les logiciels* : changer le filtre de la grille |
 | **Guide** (configurable) | Overlay pause / retour menu |
-| **Legion L** (`ui_guide`) / **Legion R** (`ui_quick`, touche *menu rapide*, `F1` au clavier) | Legion Go sous InputPlumber : L ouvre le Guide, R ouvre le **menu rapide** (accueil ou pendant une appli, sans la mettre en pause) |
+| **Legion L** (`ui_guide`) / **Legion R** (`ui_quick`, touche *menu rapide*, `F1` au clavier) | Legion Go sous InputPlumber : L ouvre le Guide, R ouvre le **menu rapide** à l'accueil (pas pendant une appli : InputPlumber n'intercepte qu'un bouton en jeu, le Guide) |
 | **Écran tactile** (ou souris) | Comme sur la console : un appui sélectionne une tuile, un bouton du dock, une catégorie, une ligne ou une entrée de menu, un second appui sur l'élément sélectionné vaut **A**. Les rappels de boutons dessinés (**B** Retour, **A**, **L**/**R**…) sont touchables, ce qui donne le retour arrière ; un balayage fait défiler la rangée (horizontal) ou la grille d'un dossier (vertical). Menu rapide : sur la ligne sélectionnée, moitié gauche = ←, moitié droite = →. Chevrons d'un réglage numérique en cours = ←/→. |
 
 **Menu rapide** (`features/quick_menu/`) : panneau à droite avec *Luminosité*,
@@ -599,6 +607,12 @@ relance le scan (après avoir copié un jeu, par exemple) et annonce le nombre d
 jeux trouvés ; *Jeux détectés* et *Jeux Windows (.exe)* (`Natif`, le
 lanceur configuré ou `Désactivés`) sont informatifs.
 
+*Paramètres › Applications* : **A** sur *Applications ajoutées* ouvre le panneau.
+**A** sur *Ajouter une application…* ouvre le navigateur en mode fichier (les
+fichiers lançables du dossier d'abord, puis ses sous-dossiers, sans ligne
+*Utiliser ce dossier*) ; **A** sur un fichier l'ajoute et revient à la liste,
+**A** sur une application la retire ; **B** remonte, puis ferme le panneau.
+
 Le binding Guide est **configurable et appris** depuis l'app (mode
 apprentissage : « appuyez sur le bouton à assigner »). Préférer un **combo**
 (ex. View+Menu) ou un **appui long** si l'appli lancée lit elle-même le bouton
@@ -634,6 +648,11 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
   sons sans l'interface : `dart run tool/play_sounds.dart [move|boundary|select|back|launch|menuOpen|menuClose|section]`
   (`--wav <dossier>` les exporte en WAV, `--device <pcm>` choisit la sortie
   ALSA).
+- Les applications ajoutées dans Paramètres › Applications s'écrivent comme
+  des `[[menu.entry]]` dans la première section `[[menu]]` (créée, `Apps`, si
+  aucune). Leur `id` (`manual-<nom>-<hash du chemin>`) est dérivé du fichier ;
+  argv fixe : le fichier lui-même, `[exe_runner, fichier]` pour un `.exe`, le
+  `Exec` pour un `.desktop`.
 - `id` est **stable et unique** ; `pid/pgid/con_id/state` sont uniquement du
   runtime, jamais persistés.
 - `folder_sources` (`["local"]`) regroupe les applis en tuiles
