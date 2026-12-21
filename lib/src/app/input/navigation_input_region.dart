@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Adapte les événements clavier Flutter vers le contrat de navigation partagé.
 ///

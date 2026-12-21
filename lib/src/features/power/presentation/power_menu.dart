@@ -4,8 +4,8 @@
 // a ruled list whose focused row wears the shared pulsing focus frame, and the
 // button hints underneath. Only the entries differ: sleep, restart, power off.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';

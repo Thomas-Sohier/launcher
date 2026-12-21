@@ -2,7 +2,7 @@
 // footer and the Controllers page: a horizontal battery, red when low, with a
 // bolt while charging.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';

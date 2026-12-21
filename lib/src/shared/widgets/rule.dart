@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 
 /// Full-width horizontal rule between the header, the list and the footer of

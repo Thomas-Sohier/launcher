@@ -8,8 +8,8 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';

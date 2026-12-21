@@ -1,7 +1,7 @@
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';

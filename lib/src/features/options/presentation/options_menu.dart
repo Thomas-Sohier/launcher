@@ -5,8 +5,8 @@
 // frame, and the button hints underneath. The Informations row swaps the list
 // for a read-only view inside the same panel, so nothing appears or disappears.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';

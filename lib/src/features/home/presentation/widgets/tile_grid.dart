@@ -8,7 +8,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_cache.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart';

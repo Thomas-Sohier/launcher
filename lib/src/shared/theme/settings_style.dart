@@ -2,7 +2,7 @@
 // its frame), expressed at the 1080p reference and resolved at the screen's
 // unit: every getter below is already multiplied.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
 
 @immutable

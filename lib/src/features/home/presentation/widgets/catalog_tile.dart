@@ -4,7 +4,7 @@
 // cover) -> positioned overlays. Nothing here knows where an application
 // comes from: the folder case is driven by the `CatalogFolder` type alone.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/folder_tile_preview.dart';

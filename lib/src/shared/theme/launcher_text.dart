@@ -6,7 +6,7 @@
 // changes only its colour for a state (`copyWith(color: colors.accent)`):
 // no `fontSize`, `fontWeight` or `TextStyle(` outside the theme layer.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 

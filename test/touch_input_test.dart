@@ -1,10 +1,10 @@
 // Touch screen: a first tap selects, a tap on the selection is A, drawn
 // buttons are their key, a swipe walks the D-pad.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';

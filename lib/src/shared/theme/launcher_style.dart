@@ -18,7 +18,7 @@
 //   home        home_style.dart        home screen, dock, tiles
 //   controllers controllers_style.dart Controllers screen
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/controllers_style.dart';
 import 'package:switch_launcher/src/shared/theme/home_style.dart';

@@ -4,7 +4,7 @@
 // Shared by the home tiles, the dock, the Guide menu and the settings lists so
 // every screen speaks the same focus language.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:switch_launcher/src/shared/theme/launcher_focus.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';

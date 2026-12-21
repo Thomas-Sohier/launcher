@@ -5,8 +5,8 @@
 // frame, and the button hints inside the panel. Cancel is the default row, so
 // a double press of A cannot take the machine down.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';

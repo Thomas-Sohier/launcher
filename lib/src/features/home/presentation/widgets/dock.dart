@@ -4,8 +4,8 @@
 // focused disc wears the shared focus frame and its name appears beneath it
 // in the accent colour.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';

@@ -5,8 +5,8 @@
 // frame, and the button hints underneath. The message names both the session
 // that will be closed and the application that will start.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';

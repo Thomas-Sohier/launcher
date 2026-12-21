@@ -12,7 +12,7 @@
 //     per-screen metrics. Widgets read it with `context.style`; the
 //     multiplication by the unit happens there, once, never in a widget.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 

@@ -39,6 +39,7 @@ dependencies:
   # State management + dependency injection (services as providers).
   flutter_riverpod: ^3.0.0
   dbus: ^0.7.12
+  material_ui: ^1.2.0
 
 dev_dependencies:
   flutter_test:

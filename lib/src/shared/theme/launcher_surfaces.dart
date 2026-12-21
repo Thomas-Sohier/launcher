@@ -5,7 +5,7 @@
 // `DecoratedBox`. A one-off look belongs in the style of its own screen, not
 // in the widget.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_radii.dart';
 

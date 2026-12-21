@@ -1,11 +1,10 @@
 // Riverpod adapters subscribe close to the UI that changes. Services stay in providers.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
-import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';

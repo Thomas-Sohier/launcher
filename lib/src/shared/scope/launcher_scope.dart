@@ -6,9 +6,9 @@
 // stops at [LauncherScopeHost], mounted by the route containers and the Guide
 // view; below it, widgets read `context.launcher`.
 
-import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';

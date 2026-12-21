@@ -8,7 +8,7 @@
 // Opacities of a colour are derived here (getters below), never in a widget:
 // widgets read an opaque or already-translucent role and apply nothing.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @immutable
 class LauncherColors extends ThemeExtension<LauncherColors> {

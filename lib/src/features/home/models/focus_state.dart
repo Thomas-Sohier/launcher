@@ -8,8 +8,8 @@
 // plain, trivially testable value type.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 
 import 'dock_action.dart';

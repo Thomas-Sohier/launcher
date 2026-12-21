@@ -5,7 +5,7 @@
 // button hints inside the panel. Each modal only supplies its own header, body
 // and hints; the choice rows are `ModalMenuItem`.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';

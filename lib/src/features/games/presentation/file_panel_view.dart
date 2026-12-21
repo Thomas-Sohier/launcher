@@ -5,7 +5,7 @@
 // folder browser used to add one. Only a window of rows around the cursor is
 // built, so a folder with hundreds of subfolders stays cheap.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
