@@ -96,6 +96,7 @@ Périmètre :
 - **Vérification** : tous les tests `folder_tile_test`, `retained_session_*` et goldens accueil/grille passent sans casser les clés/exports attendus (ré-exporter si nécessaire pour minimiser le churn d'imports).
 
 ### [ ] U6 *(optionnel)* — Extraire `AppIdentityHeader` pour les modales
+- **Décision (non fait)** : examiné, pas extrait. `OverlayMenu` (titre `dialogTitle`, `titleGap`, vignette dans un `ModalCard` avec `header`) et `LaunchNotice` (titre `listItem`, `noticeGap`, deux lignes muted, `Row` `min`) ne partagent que `Row[leading | Column]` ; un widget paramétré par leading/titre/lignes/gaps/styles serait un simple wrapper sans réduction réelle de duplication.
 - **Fichiers** : nouveau `lib/src/shared/widgets/app_identity_header.dart`, `lib/src/features/overlay/presentation/overlay_menu.dart` (lignes 100–129), `lib/src/features/home/presentation/widgets/launch_notice.dart` (lignes 49–78).
 - **Problème** : les cartes d'état d'application (`OverlayMenu`, `LaunchNotice`) recomposent chacune à la main `[leading (artwork/spinner) | titre + sous-titre]`.
 - **Action** : extraire un petit widget réutilisable `AppIdentityHeader(leading, title, subtitle)` basé sur `style.modal` et `style.text`, puis l'utiliser dans `OverlayMenu` et `LaunchNotice`.

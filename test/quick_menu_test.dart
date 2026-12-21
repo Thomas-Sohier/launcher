@@ -30,6 +30,8 @@ class _Port implements QuickSettingsPort {
     tdp: tdp,
   );
   @override
+  Future<void> setGpuClock(int? mhz) async => calls.add('g:$mhz');
+  @override
   Future<void> setBrightness(double v) async => calls.add('b:$v');
   @override
   Future<void> setVolume(double v) async {

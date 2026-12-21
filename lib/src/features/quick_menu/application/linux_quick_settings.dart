@@ -293,6 +293,12 @@ class LinuxQuickSettings implements QuickSettingsPort {
   Future<void> _writeTdp(int watts) =>
       _manager(QuickSetting.tdp, (m) => m.setTdp(watts));
 
+  @override
+  Future<void> setGpuClock(int? mhz) => _manager(
+    QuickSetting.gpuClock,
+    (m) => mhz == null ? m.resetGpuClock() : m.setGpuClock(mhz),
+  );
+
   Future<void> _manager(
     QuickSetting setting,
     Future<void> Function(SteamOsManagerSource) call,

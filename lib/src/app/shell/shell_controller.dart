@@ -40,6 +40,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
@@ -126,7 +127,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
           ),
         )
         // Orders the home rows by last launch.
-        ..add(ctrl.onState.listen((_) => history.observe(ctrl.snapshot)));
+        ..add(ctrl.onState.listen((_) => history.observe(ctrl.snapshot)))
+        // Applies the game's performance profile while it runs.
+        ..add(ctrl.onState.listen((_) => _applyPerfProfile(ctrl.snapshot)));
     }
 
     ref.onDispose(() {
@@ -401,10 +404,23 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
       case ControllerSignal.home:
       case ControllerSignal.error:
+        unawaited(ref.read(perfProfileApplierProvider).restore());
         _leavePage();
         ref.read(overlayProvider.notifier).hide();
       case ControllerSignal.launching:
         break;
+    }
+  }
+
+  /// `running`/`resuming` apply the game's profile; the end of the session
+  /// or the way back to the home restores the global one. Best effort.
+  void _applyPerfProfile(LifecycleSnapshot snapshot) {
+    final applier = ref.read(perfProfileApplierProvider);
+    if (snapshot.state.isTerminal) {
+      unawaited(applier.restore());
+    } else if (snapshot.state == LifecycleState.running ||
+        snapshot.state == LifecycleState.resuming) {
+      unawaited(applier.apply(snapshot.applicationId));
     }
   }
 

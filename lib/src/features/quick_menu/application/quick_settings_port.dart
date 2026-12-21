@@ -71,7 +71,7 @@ class QuickSettings {
   );
 }
 
-enum QuickSetting { brightness, volume, performanceProfile, tdp }
+enum QuickSetting { brightness, volume, performanceProfile, tdp, gpuClock }
 
 /// Un réglage refusé ou impossible.
 class QuickSettingsException implements Exception {
@@ -90,6 +90,9 @@ abstract interface class QuickSettingsPort {
   Future<void> setVolume(double value);
   Future<void> setPerformanceProfile(String id);
   Future<void> setTdp(int watts);
+
+  /// Fréquence GPU fixe en MHz ; null rend la main au pilote (`auto`).
+  Future<void> setGpuClock(int? mhz);
 }
 
 /// Repli : le menu s'ouvre, tout est grisé, toute écriture échoue avec un
@@ -116,4 +119,7 @@ class UnsupportedQuickSettings implements QuickSettingsPort {
   @override
   Future<void> setTdp(int watts) async =>
       throw const QuickSettingsException(QuickSetting.tdp, reason);
+  @override
+  Future<void> setGpuClock(int? mhz) async =>
+      throw const QuickSettingsException(QuickSetting.gpuClock, reason);
 }

@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/idle/application/screen_idle_port.d
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
@@ -44,6 +45,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // ...nor opens an X11 session or writes the mangoapp file.
   createDisplayPerfPort = () => const UnsupportedDisplayPerf();
   createPerfOverlayPort = () => const UnsupportedPerfOverlay();
+  // ...nor reads the developer's perf_profiles.json.
+  PerfProfileStore.createDefault = MemoryPerfProfileStore.new;
   // ...nor holds an idle inhibition on the session bus.
   createScreenIdlePort = () => const UnsupportedScreenIdle();
   // ...nor asks steamos-manager whether a desktop session exists.

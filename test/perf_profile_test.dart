@@ -1,0 +1,229 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+
+class _Display implements DisplayPerfPort {
+  _Display(this.log);
+  final List<String> log;
+  bool failFps = false;
+  @override
+  Future<DisplayPerfState> read() async => const DisplayPerfState(
+    fpsLimit: 0,
+    refreshRate: 60,
+    sharpness: 5,
+    allowTearing: false,
+  );
+  @override
+  Future<void> setFpsLimit(int fps) async {
+    if (failFps) {
+      throw const DisplayPerfException(DisplayPerfSetting.fpsLimit, 'x');
+    }
+    log.add('fps:$fps');
+  }
+
+  @override
+  Future<void> setRefreshRate(int hz) async => log.add('hz:$hz');
+  @override
+  Future<void> setScalingFilter(ScalingFilter f) async => log.add('filter:$f');
+  @override
+  Future<void> setScalingMode(ScalingMode m) async => log.add('mode:$m');
+  @override
+  Future<void> setSharpness(int l) async => log.add('sharp:$l');
+  @override
+  Future<void> setAllowTearing(bool a) async => log.add('tear:$a');
+  @override
+  Future<void> setVrs(VrsMode m) async => log.add('vrs:$m');
+}
+
+class _Quick implements QuickSettingsPort {
+  _Quick(this.log);
+  final List<String> log;
+  @override
+  Future<QuickSettings> read() async => const QuickSettings(
+    profiles: ['balanced', 'custom'],
+    profile: 'balanced',
+    tdp: TdpRange(min: 4, max: 30, current: 15),
+  );
+  @override
+  Future<void> setBrightness(double v) async {}
+  @override
+  Future<void> setVolume(double v) async {}
+  @override
+  Future<void> setPerformanceProfile(String id) async => log.add('prof:$id');
+  @override
+  Future<void> setTdp(int w) async => log.add('tdp:$w');
+  @override
+  Future<void> setGpuClock(int? mhz) async => log.add('gpu:$mhz');
+}
+
+class _Overlay implements PerfOverlayPort {
+  _Overlay(this.log);
+  final List<String> log;
+  @override
+  bool get isAvailable => true;
+  @override
+  Future<PerfOverlayLevel?> read() async => PerfOverlayLevel.off;
+  @override
+  Future<void> set(PerfOverlayLevel l) async => log.add('hud:${l.name}');
+}
+
+void main() {
+  group('PerfProfiles', () {
+    test('effective = global + override, nulls inherit', () {
+      const p = PerfProfiles(
+        global: GamePerfProfile(fpsLimit: 60, tdpWatts: 15),
+        apps: {'steam:1': GamePerfProfile(fpsLimit: 30)},
+      );
+      final e = p.effectiveFor('steam:1');
+      expect(e.fpsLimit, 30);
+      expect(e.tdpWatts, 15);
+      expect(p.effectiveFor('other').fpsLimit, 60);
+    });
+
+    test('disabled override and disabled global are ignored', () {
+      final p = PerfProfiles(
+        global: const GamePerfProfile(fpsLimit: 60),
+        apps: {'a': const GamePerfProfile(fpsLimit: 30).withEnabled(false)},
+      );
+      expect(p.effectiveFor('a').fpsLimit, 60);
+      final off = p.withGlobal(p.global.withEnabled(false));
+      expect(off.effectiveFor('a').isEmpty, isTrue);
+    });
+  });
+
+  group('FilePerfProfileStore', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('perf'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('round trip, default path under XDG_STATE_HOME', () async {
+      final store = FilePerfProfileStore(
+        environment: {'XDG_STATE_HOME': dir.path, 'HOME': '/nope'},
+      );
+      expect(store.path, '${dir.path}/switch-launcher/perf_profiles.json');
+      const profiles = PerfProfiles(
+        global: GamePerfProfile(fpsLimit: 60, scalingFilter: ScalingFilter.fsr),
+        apps: {
+          'games:/x': GamePerfProfile(
+            vrs: VrsMode.x2,
+            perfOverlayLevel: PerfOverlayLevel.fps,
+            gpuClockMhz: 1200,
+          ),
+        },
+      );
+      await store.write(profiles);
+      final back = await store.read();
+      expect(back.global, profiles.global);
+      expect(back.apps['games:/x'], profiles.apps['games:/x']);
+    });
+
+    test('missing or damaged file gives empty profiles', () async {
+      final store = FilePerfProfileStore(path: '${dir.path}/p.json');
+      expect((await store.read()).global.isEmpty, isTrue);
+      File('${dir.path}/p.json').writeAsStringSync('{nope');
+      expect((await store.read()).apps, isEmpty);
+    });
+  });
+
+  group('PerfProfileApplier', () {
+    late List<String> log;
+    late _Display display;
+    late PerfProfiles profiles;
+    late PerfProfileApplier applier;
+
+    setUp(() {
+      log = [];
+      display = _Display(log);
+      profiles = const PerfProfiles(
+        global: GamePerfProfile(refreshRate: 90),
+        apps: {
+          'g': GamePerfProfile(
+            fpsLimit: 40,
+            tdpWatts: 10,
+            performanceProfile: 'custom',
+            gpuClockMhz: 1000,
+            perfOverlayLevel: PerfOverlayLevel.fps,
+          ),
+        },
+      );
+      applier = PerfProfileApplier(
+        profiles: () async => profiles,
+        display: display,
+        quick: _Quick(log),
+        overlay: _Overlay(log),
+      );
+    });
+
+    test('applies effective profile once, profile before TDP', () async {
+      await applier.apply('g');
+      await applier.apply('g');
+      expect(log, [
+        'prof:custom',
+        'tdp:10',
+        'gpu:1000',
+        'fps:40',
+        'hz:90',
+        'hud:fps',
+      ]);
+      expect(applier.appliedId, 'g');
+    });
+
+    test('restore: global where set, baseline elsewhere', () async {
+      await applier.apply('g');
+      log.clear();
+      await applier.restore();
+      expect(log, [
+        'prof:balanced',
+        'tdp:15',
+        'gpu:null',
+        'fps:0',
+        'hz:90',
+        'hud:off',
+      ]);
+      expect(applier.appliedId, isNull);
+      log.clear();
+      await applier.restore();
+      expect(log, isEmpty);
+    });
+
+    test(
+      'only the global applies to an unknown game; nothing if empty',
+      () async {
+        await applier.apply('unknown_game');
+        expect(log, ['hz:90']);
+        profiles = PerfProfiles.empty;
+        final fresh = PerfProfileApplier(
+          profiles: () async => profiles,
+          display: display,
+          quick: _Quick(log),
+          overlay: _Overlay(log),
+        );
+        log.clear();
+        await fresh.apply('x');
+        await fresh.restore();
+        expect(log, isEmpty);
+      },
+    );
+
+    test('a failing setting does not stop the others', () async {
+      display.failFps = true;
+      final failed = await applier.apply('g');
+      expect(failed, [PerfField.fpsLimit]);
+      expect(log, contains('hud:fps'));
+    });
+
+    test('switching game restores before applying', () async {
+      await applier.apply('g');
+      log.clear();
+      await applier.apply('h');
+      expect(log.first, 'prof:balanced');
+      expect(applier.appliedId, 'h');
+    });
+  });
+}

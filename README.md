@@ -45,7 +45,10 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
 - **Menu rapide (Legion Go)** : panneau latéral pour régler luminosité, volume,
-  profil de performance et limite de puissance (TDP).
+  profil de performance et limite de puissance (TDP). Un profil de
+  performance global et par jeu (`perf_profiles.json`, FPS, Hz, scaling, TDP,
+  fréquence GPU, HUD) s'applique au lancement et se restaure au retour à
+  l'accueil ; son éditeur arrive avec le menu rapide à onglets.
 
 ### Bibliothèque & sources
 - **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›

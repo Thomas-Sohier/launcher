@@ -9,6 +9,10 @@ import 'package:switch_launcher/src/features/quick_menu/application/display_perf
 import 'package:switch_launcher/src/features/quick_menu/application/linux_display_perf.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_perf_overlay.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 
 String? _env(String name) {
   final v = Platform.environment[name];
@@ -44,4 +48,47 @@ final displayPerfPortProvider = Provider<DisplayPerfPort>((ref) {
 
 final perfOverlayPortProvider = Provider<PerfOverlayPort>(
   (_) => createPerfOverlayPort(),
+);
+
+final perfProfileStoreProvider = Provider<PerfProfileStore>(
+  (_) => PerfProfileStore.createDefault(),
+);
+
+/// Profils global et par jeu ; chaque modification est enregistrée.
+final perfProfilesProvider =
+    AsyncNotifierProvider<PerfProfilesNotifier, PerfProfiles>(
+      PerfProfilesNotifier.new,
+    );
+
+class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
+  @override
+  Future<PerfProfiles> build() => ref.read(perfProfileStoreProvider).read();
+
+  Future<void> setGlobal(GamePerfProfile profile) async =>
+      _save((await future).withGlobal(profile));
+
+  Future<void> setApp(String appId, GamePerfProfile profile) async =>
+      _save((await future).withApp(appId, profile));
+
+  /// « Réinitialiser sur le global ».
+  Future<void> resetApp(String appId) async =>
+      _save((await future).withoutApp(appId));
+
+  Future<void> _save(PerfProfiles next) async {
+    state = AsyncData(next);
+    try {
+      await ref.read(perfProfileStoreProvider).write(next);
+    } on FileSystemException {
+      // Valable pour cette exécution ; la prochaine modification réessaie.
+    }
+  }
+}
+
+final perfProfileApplierProvider = Provider<PerfProfileApplier>(
+  (ref) => PerfProfileApplier(
+    profiles: () => ref.read(perfProfilesProvider.future),
+    display: ref.read(displayPerfPortProvider),
+    quick: ref.read(quickSettingsPortProvider),
+    overlay: ref.read(perfOverlayPortProvider),
+  ),
 );
