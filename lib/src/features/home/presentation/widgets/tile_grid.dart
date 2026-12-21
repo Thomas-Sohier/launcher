@@ -1,8 +1,8 @@
 // Layer 5 — the open-folder grid (§5.1).
 //
 // Entering a folder switches the home tiles from the console row to a grid of
-// smaller tiles: three rows give a group its own shape, stretched between the
-// row's margins (the dock is hidden). The selected title stays in the band above,
+// smaller tiles: `grid_columns` columns between the row's margins, as many rows
+// as fit the height (the dock is hidden). The selected title stays in the band above,
 // centred on the selected column, and the grid scrolls by whole rows when the
 // selection leaves the visible ones.
 
@@ -87,7 +87,7 @@ class _TileGridState extends State<TileGrid> {
 
     final columns = m.gridColumns;
     final rowCount = (entries.length + columns - 1) ~/ columns;
-    final visibleRows = math.min(ResponsiveMetrics.gridRows, rowCount);
+    final visibleRows = math.min(m.gridVisibleRows, rowCount);
     final selected = widget.selectedIndex.clamp(0, entries.length - 1);
     _firstRow = _firstVisibleRow(selected ~/ columns, rowCount, visibleRows);
 
@@ -105,17 +105,18 @@ class _TileGridState extends State<TileGrid> {
       children: [
         TileTitleBand(
           node: entries[selected],
-          anchorX: m.rowStart + column * stepX + tileWidth / 2,
+          anchorX: m.gridStart + column * stepX + tileWidth / 2,
           tileWidth: tileWidth,
           safeInset: m.safeInset,
           height: m.titleBandHeight,
+          gap: m.titleGap,
           visible: widget.focused,
         ),
         Expanded(
           // Touch: rows move under a transform, so the grid finds the tile
           // under the finger itself; a vertical swipe walks it row by row.
           child: _GridTouch(
-            originX: m.rowStart,
+            originX: m.gridStart,
             originY: top,
             stepX: stepX,
             stepY: stepY,
@@ -172,7 +173,7 @@ class _TileGridState extends State<TileGrid> {
     final entry = widget.entries[index];
     return Positioned(
       key: ValueKey(entry.id),
-      left: m.rowStart + column * stepX,
+      left: m.gridStart + column * stepX,
       top: row * stepY,
       width: tileWidth,
       height: m.gridTileHeight,

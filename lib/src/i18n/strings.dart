@@ -424,6 +424,9 @@ const _fr = <String, String>{
   'Blue': 'Bleu',
   'Purple': 'Violet',
   'White': 'Blanc',
+  'Grid columns': 'Colonnes de la grille',
+  'Tiles per row in a folder and in All software':
+      'Tuiles par rangée dans un dossier et dans Tous les logiciels',
   'Green': 'Vert',
   'Red': 'Rouge',
   'Paused': 'En pause',

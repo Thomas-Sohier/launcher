@@ -157,74 +157,58 @@ void main() {
     expect(container.read(focusProvider).region, FocusRegion.dock);
   });
 
-  test('grid columns fill the row at any width', () {
-    for (final width in [1074.0, 1612.0, 2400.0, 3000.0, 80.0]) {
-      final grid = ResponsiveMetrics.fitGrid(
-        available: width,
-        tile: 250,
-        gap: 16,
-      );
-      expect(grid.columns, greaterThanOrEqualTo(1));
-      expect(
-        grid.columns * grid.width + (grid.columns - 1) * 16,
-        closeTo(width, 1e-9),
-      );
-      // Never wider than the target (the height follows the width and must
-      // keep three rows in the band), and at most one column's worth smaller.
-      expect(grid.width, lessThanOrEqualTo(250 + 1e-9));
-      // The fewest such columns: one less would need wider tiles.
-      if (grid.columns > 1) {
-        expect((grid.columns - 1) * (250 + 16) - 16, lessThan(width));
-      }
-    }
-    expect(
-      ResponsiveMetrics.fitGrid(available: 1612, tile: 250, gap: 16).columns,
-      7,
-    );
-    expect(
-      ResponsiveMetrics.fitGrid(available: 3000, tile: 250, gap: 16).columns,
-      12,
-    );
-    expect(
-      ResponsiveMetrics.fitGrid(available: 80, tile: 250, gap: 16).columns,
-      1,
-    );
-  });
-
-  test(
-    'the grid fills the row from 1280x720 to 3440x1440, at any ui scale',
-    () {
-      for (final size in const [
-        Size(1280, 720),
-        Size(1920, 1080),
-        Size(2560, 1600),
-        Size(3440, 1440),
-      ]) {
-        for (final uiScale in [.75, 1.0, 1.5]) {
-          final m = ResponsiveMetrics.of(size, uiScale: uiScale);
-          expect(
-            m.gridColumns * m.gridTileWidth + (m.gridColumns - 1) * m.gridGap,
-            closeTo(size.width - 2 * m.rowStart, 1e-6),
-            reason: '$size × $uiScale',
-          );
-          // The grid tiles keep the configured aspect ratio.
+  test('grid_columns tiles fill the row, at the tile ratio, from 1280x720 to '
+      '3440x1440, at any ui scale', () {
+    for (final size in const [
+      Size(1280, 720),
+      Size(1920, 1080),
+      Size(2560, 1600),
+      Size(3440, 1440),
+    ]) {
+      for (final uiScale in [.75, 1.0, 1.5]) {
+        for (final columns in [3, 5, 10]) {
           for (final ratio in [1.0, 16 / 9, 4 / 3]) {
-            final r = ResponsiveMetrics.of(
+            final m = ResponsiveMetrics.of(
               size,
               uiScale: uiScale,
               tileAspectRatio: ratio,
+              gridColumns: columns,
             );
+            final reason = '$size × $uiScale, $columns @ $ratio';
+            expect(m.gridColumns, columns, reason: reason);
+            // The tiles keep the configured aspect ratio.
             expect(
-              r.gridTileWidth / r.gridTileHeight,
+              m.gridTileWidth / m.gridTileHeight,
               closeTo(ratio, 1e-9),
-              reason: '$size × $uiScale @ $ratio',
+              reason: reason,
             );
-            expect(r.gridTileWidth, lessThanOrEqualTo(r.gridTileSize + 1e-9));
+            final width =
+                m.gridColumns * m.gridTileWidth +
+                (m.gridColumns - 1) * m.gridGap;
+            final available = size.width - 2 * m.rowStart;
+            // Margin to margin, or centred when the height caps the tiles.
+            expect(width, lessThanOrEqualTo(available + 1e-6));
+            expect(
+              m.gridStart - m.rowStart,
+              closeTo((available - width) / 2, 1e-6),
+              reason: reason,
+            );
+            expect(m.gridVisibleRows, greaterThanOrEqualTo(1));
           }
         }
       }
-    },
-  );
+    }
+  });
+
+  test('five columns by default, filling the row at 1080p', () {
+    final m = ResponsiveMetrics.of(_screen);
+    expect(m.gridColumns, 5);
+    expect(m.gridStart, m.rowStart);
+    expect(
+      m.gridColumns * m.gridTileWidth + (m.gridColumns - 1) * m.gridGap,
+      closeTo(_screen.width - 2 * m.rowStart, 1e-6),
+    );
+  });
 
   group('home', () {
     Future<ProviderContainer> pumpHome(
@@ -307,13 +291,11 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      final columns = geometry.gridColumns;
-      expect(columns * 3, lessThan(25));
+      expect(geometry.gridColumns * geometry.gridVisibleRows, lessThan(25));
       expect(find.byKey(const ValueKey('local:app-24')), findsOneWidget);
-      // More tiles than three rows hold: the viewport keeps the selection's
-      // row in view, so the first row scrolled out of the tree.
+      // More tiles than the visible rows hold: the viewport keeps the
+      // selection's row in view, so the first row scrolled out of the tree.
       expect(find.byKey(const ValueKey('local:app-0')), findsNothing);
-      expect(find.byKey(ValueKey('local:app-$columns')), findsOneWidget);
 
       // B goes back to the root and the row returns.
       focus.back();

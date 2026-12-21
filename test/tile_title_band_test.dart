@@ -79,10 +79,33 @@ void main() {
       testWidgets('very long title is ellipsised without overflow', (
         tester,
       ) async {
+        final short = await titleRect(tester, [_app('0', 'Kodi')], 0);
         final entries = [_app('0', 'Very long title ' * 20)];
         final rect = await titleRect(tester, entries, 0);
-        expect(rect.width, lessThanOrEqualTo(metrics.tileSize * 2.6 + .5));
+        // Never wider than its tile, two lines at most.
+        expect(rect.width, lessThanOrEqualTo(metrics.tileSize + .5));
         expect(rect.left, greaterThanOrEqualTo(metrics.safeInset));
+        expect(rect.height, closeTo(2 * short.height, 1));
+        final text = tester.widget<Text>(
+          find.descendant(
+            of: find.byType(SelectedTitle),
+            matching: find.byType(Text),
+          ),
+        );
+        expect(text.maxLines, 2);
+        expect(text.overflow, TextOverflow.ellipsis);
+      });
+
+      testWidgets('one line or two, the title ends the same gap above the '
+          'tile', (tester) async {
+        final short = await titleRect(tester, [_app('0', 'Kodi')], 0);
+        final long = await titleRect(tester, [
+          _app('0', 'Very long title ' * 20),
+        ], 0);
+        final bottom = metrics.titleBandHeight - metrics.titleGap;
+        expect(short.bottom, closeTo(bottom, 1));
+        expect(long.bottom, closeTo(bottom, 1));
+        expect(metrics.titleGap, greaterThan(0));
       });
     });
   }

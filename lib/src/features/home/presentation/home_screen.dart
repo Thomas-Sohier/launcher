@@ -50,6 +50,7 @@ class HomeScreen extends StatelessWidget {
           tileAspectRatio: settings.tileAspectRatio,
           cornerRadiusFraction: settings.cornerRadiusFraction,
           uiScale: settings.uiScale,
+          gridColumns: settings.gridColumns,
         );
         final folder = selectedFolder;
 

@@ -96,6 +96,29 @@ void main() {
     expect(reloaded.settings.homeRowLimit, 42);
   });
 
+  test('grid_columns parses within 3..10, else 5, and round-trips', () {
+    Settings parse(String value) => LauncherConfig.fromMap(
+      TomlDocument.parse('[settings]\ngrid_columns = $value').toMap(),
+    ).settings;
+
+    expect(const Settings().gridColumns, 5);
+    expect(parse('7').gridColumns, 7);
+    expect(parse('1').gridColumns, Settings.minGridColumns);
+    expect(parse('40').gridColumns, Settings.maxGridColumns);
+    expect(parse('"five"').gridColumns, Settings.defaultGridColumns);
+    final reloaded = LauncherConfig.fromMap(
+      TomlDocument.parse(
+        TomlDocument.fromMap(
+          LauncherConfig(
+            settings: const Settings(gridColumns: 8),
+            sections: const [],
+          ).toMap(),
+        ).toString(),
+      ).toMap(),
+    );
+    expect(reloaded.settings.gridColumns, 8);
+  });
+
   test('a row is cut at the limit, plus the All software tile', () async {
     final (short, _) = await _setUp(const Settings(homeRowLimit: 6));
     expect(_rowLength(short), 7);

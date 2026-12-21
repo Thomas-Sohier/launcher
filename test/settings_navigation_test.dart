@@ -122,16 +122,18 @@ void main() {
       // The "Grid" heading (0) is skipped.
       expect(container.read(settingsNavProvider).rowIndex, 1);
       expect(home.rows[3].stepper, isNotNull);
-      // The "Status bar" heading (4) and the "Dock" heading (10) are skipped.
+      expect(home.rows[4].stepper, isNotNull);
+      // The "Status bar" heading (5) and the "Dock" heading (11) are skipped.
       for (final (row, action) in [
         (2, SettingsRowAction.toggleHomeOrder),
         (3, null),
-        (5, SettingsRowAction.cycleClock),
-        (6, SettingsRowAction.toggleDate),
-        (7, SettingsRowAction.toggleNetwork),
-        (8, SettingsRowAction.toggleBattery),
-        (9, SettingsRowAction.toggleControllerBattery),
-        (11, SettingsRowAction.toggleDesktopButton),
+        (4, null),
+        (6, SettingsRowAction.cycleClock),
+        (7, SettingsRowAction.toggleDate),
+        (8, SettingsRowAction.toggleNetwork),
+        (9, SettingsRowAction.toggleBattery),
+        (10, SettingsRowAction.toggleControllerBattery),
+        (12, SettingsRowAction.toggleDesktopButton),
       ]) {
         expect(navigation.down(), isTrue);
         expect(container.read(settingsNavProvider).rowIndex, row);

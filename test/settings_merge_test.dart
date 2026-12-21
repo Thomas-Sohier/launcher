@@ -36,6 +36,7 @@ void main() {
     gameFolders: ['/g'],
     homeOrder: HomeOrder.values.firstWhere((o) => o != base.homeOrder),
     homeRowLimit: base.homeRowLimit + 1,
+    gridColumns: base.gridColumns + 1,
     exeRunner: 'runner',
     steamSource: !base.steamSource,
     flatpakSource: !base.flatpakSource,

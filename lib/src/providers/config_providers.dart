@@ -254,6 +254,7 @@ final homeLayoutSettingsProvider = Provider<Settings>((ref) {
         s.overscanSafeAreaFraction,
         s.tileAspectRatio,
         s.uiScale,
+        s.gridColumns,
       ),
     ),
   );
@@ -263,6 +264,7 @@ final homeLayoutSettingsProvider = Provider<Settings>((ref) {
     overscanSafeAreaFraction: layout.$3,
     tileAspectRatio: layout.$4,
     uiScale: layout.$5,
+    gridColumns: layout.$6,
   );
 });
 

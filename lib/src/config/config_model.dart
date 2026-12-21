@@ -316,6 +316,7 @@ class Settings {
     List<String> gameFolders = const [],
     this.homeOrder = HomeOrder.recent,
     this.homeRowLimit = defaultHomeRowLimit,
+    this.gridColumns = defaultGridColumns,
     this.exeRunner = '',
     this.steamSource = true,
     this.flatpakSource = true,
@@ -408,6 +409,13 @@ class Settings {
   static const defaultHomeRowLimit = 12;
   static const minHomeRowLimit = 6;
   static const maxHomeRowLimit = 100;
+
+  /// Columns of the open-folder grid (and of "All software"), between
+  /// [minGridColumns] and [maxGridColumns]. Set in Settings with the arrows.
+  final int gridColumns;
+  static const defaultGridColumns = 5;
+  static const minGridColumns = 3;
+  static const maxGridColumns = 10;
 
   /// What runs a Windows executable on Linux (`wine`, `umu-run`…). Empty:
   /// `.exe` files are not games there. Ignored on other platforms.
@@ -503,6 +511,10 @@ class Settings {
         final int limit => limit.clamp(minHomeRowLimit, maxHomeRowLimit),
         _ => defaultHomeRowLimit,
       },
+      gridColumns: switch (m['grid_columns']) {
+        final int columns => columns.clamp(minGridColumns, maxGridColumns),
+        _ => defaultGridColumns,
+      },
       exeRunner: switch (m['exe_runner']) {
         final String runner => runner.trim(),
         _ => '',
@@ -560,6 +572,7 @@ class Settings {
     List<String>? gameFolders,
     HomeOrder? homeOrder,
     int? homeRowLimit,
+    int? gridColumns,
     String? exeRunner,
     bool? steamSource,
     bool? flatpakSource,
@@ -603,6 +616,7 @@ class Settings {
       gameFolders: gameFolders ?? this.gameFolders,
       homeOrder: homeOrder ?? this.homeOrder,
       homeRowLimit: homeRowLimit ?? this.homeRowLimit,
+      gridColumns: gridColumns ?? this.gridColumns,
       exeRunner: exeRunner ?? this.exeRunner,
       steamSource: steamSource ?? this.steamSource,
       flatpakSource: flatpakSource ?? this.flatpakSource,
@@ -660,6 +674,7 @@ class Settings {
       gameFolders: pick((s) => s.gameFolders),
       homeOrder: pick((s) => s.homeOrder),
       homeRowLimit: pick((s) => s.homeRowLimit),
+      gridColumns: pick((s) => s.gridColumns),
       exeRunner: pick((s) => s.exeRunner),
       steamSource: pick((s) => s.steamSource),
       flatpakSource: pick((s) => s.flatpakSource),
@@ -707,6 +722,7 @@ class Settings {
       'game_folders': gameFolders,
       'home_order': homeOrder.name,
       'home_row_limit': homeRowLimit,
+      'grid_columns': gridColumns,
       'exe_runner': exeRunner,
       'source_steam': steamSource,
       'source_flatpak': flatpakSource,
@@ -759,6 +775,7 @@ class Settings {
           listEquals(gameFolders, other.gameFolders) &&
           homeOrder == other.homeOrder &&
           homeRowLimit == other.homeRowLimit &&
+          gridColumns == other.gridColumns &&
           exeRunner == other.exeRunner &&
           steamSource == other.steamSource &&
           flatpakSource == other.flatpakSource &&
@@ -801,6 +818,7 @@ class Settings {
     Object.hashAll(gameFolders),
     homeOrder,
     homeRowLimit,
+    gridColumns,
     exeRunner,
     steamSource,
     flatpakSource,

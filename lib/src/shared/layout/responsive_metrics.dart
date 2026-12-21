@@ -32,14 +32,18 @@ class ResponsiveMetrics {
     required this.tileGap,
     required this.tileRadius,
     required this.rowStart,
-    required this.gridTileSize,
-    required double gridTargetHeight,
+    required this.gridColumns,
+    required this.gridTileWidth,
+    required this.gridTileHeight,
+    required this.gridStart,
+    required this.gridVisibleRows,
+    required this.titleGap,
     required this.gridGap,
     required this.gridRowInset,
     required this.dockButtonSize,
     required this.dockGap,
     required this.centerHeight,
-  }) : _gridTargetHeight = gridTargetHeight;
+  });
 
   final Size screen;
 
@@ -66,15 +70,25 @@ class ResponsiveMetrics {
   /// Distance from the left edge to the first tile, kept on the right too.
   final double rowStart;
 
-  /// Open-folder grid: [gridRows] rows of smaller tiles share the centre band
-  /// and the dock's place (the dock is hidden there). [gridTileSize] is the
-  /// largest width that keeps three rows in that band; [gridTileWidth] is what
-  /// the tiles really get, shrunk so a whole number of columns fills the width
-  /// between the margins, and [gridTileHeight] follows it so the tiles keep
-  /// the configured aspect ratio (the artwork is never cropped more than in
-  /// the row).
-  final double gridTileSize;
-  final double _gridTargetHeight;
+  /// Open-folder grid: [gridColumns] columns (`grid_columns`) between the
+  /// row's margins, in the centre band plus the dock's place (the dock is
+  /// hidden there). Tiles keep the configured aspect ratio: [gridTileHeight]
+  /// follows [gridTileWidth]. When a tile would be taller than the band (few
+  /// columns on a wide screen) it shrinks to fit and the grid is centred
+  /// from [gridStart].
+  final int gridColumns;
+  final double gridTileWidth;
+  final double gridTileHeight;
+
+  /// Left edge of the first grid column.
+  final double gridStart;
+
+  /// Rows of the grid fully visible at once; the grid scrolls by rows past
+  /// them. At least one.
+  final int gridVisibleRows;
+
+  /// Space between the selected title and the top of its tile.
+  final double titleGap;
   final double gridGap;
 
   /// Breathing room around the grid so the focus frame is not clipped by the
@@ -90,54 +104,14 @@ class ResponsiveMetrics {
         .floor(),
   );
 
-  /// Columns of the open-folder grid and the width of its tiles for a row of
-  /// [available] width: the fewest columns whose tiles are at most [tile]
-  /// wide (never zero), shrunk so the row ends exactly at the right margin.
-  /// A tile is thus between `tile × columns / (columns + 1)` and [tile] wide,
-  /// or the whole row when [tile] is wider than it. Shrinking, not stretching:
-  /// the height follows the width, and a taller tile would push the third row
-  /// out of the band.
-  static ({int columns, double width}) fitGrid({
-    required double available,
-    required double tile,
-    required double gap,
-  }) {
-    final columns = math.max(
-      1,
-      ((available + gap) / (tile + gap) - 1e-6).ceil(),
-    );
-    return (
-      columns: columns,
-      width: (available - gap * (columns - 1)) / columns,
-    );
-  }
-
-  ({int columns, double width}) get _grid => fitGrid(
-    available: screen.width - 2 * rowStart,
-    tile: gridTileSize,
-    gap: gridGap,
-  );
-
-  /// Columns of the open-folder grid, published to the focus by the layout.
-  int get gridColumns => _grid.columns;
-
-  /// Width of a grid tile: [gridTileSize] shrunk to fill the row.
-  double get gridTileWidth => _grid.width;
-
-  /// Height of a grid tile: [gridTileWidth] over the tile aspect ratio.
-  double get gridTileHeight => gridTileSize <= 0
-      ? _gridTargetHeight
-      : gridTileWidth * _gridTargetHeight / gridTileSize;
-
-  /// Rows of a full folder grid; a smaller folder shows fewer, from the top.
-  static const int gridRows = 3;
-
   // --- Constantes de référence 1080p -----------------------------------------
   static const double _refUsableH = 1080 - 2 * 54; // 972
   static const double _refStatusBar = 96;
   static const double _refAvatar = 64;
-  static const double _refTitleBand = 58;
-  static const double _refTile = 384;
+  // Two lines of the selected title (36 px × 1.1) plus [_refTitleGap].
+  static const double _refTitleBand = 100;
+  static const double _refTitleGap = 20;
+  static const double _refTile = 320;
   static const double _refRowStart = 154;
   static const double _refDock = 176;
   static const double _refDockButton = 112;
@@ -155,6 +129,7 @@ class ResponsiveMetrics {
     double tileAspectRatio = _defaultTileAspectRatio,
     double cornerRadiusFraction = _defaultCornerRadius,
     double uiScale = 1.0,
+    int gridColumns = 5,
   }) {
     final w = size.width;
     final h = size.height;
@@ -188,22 +163,34 @@ class ResponsiveMetrics {
       tileHeight = tileWidth / tileAspectRatio;
     }
 
-    // The grid divides the centre band, plus the dock's place, into rows; the
-    // inset keeps the focus frame off the clip edge.
+    // The grid spreads [gridColumns] tiles between the row's margins, in the
+    // centre band plus the dock's place; the inset keeps the focus frame off
+    // the clip edge.
+    final rowStart = math.max(safeInset, _refRowStart * scale);
+    final columns = math.max(1, gridColumns);
     final gridGap = tileHeight * _tileGapFraction;
     final gridRowInset = gridGap * .5;
-    final gridRoom =
-        centerHeight +
-        dockHeight -
-        titleBandHeight -
-        2 * gridRowInset -
-        gridGap * (gridRows - 1);
-    var gridTileHeight = math.max(gridRoom / gridRows, 0.0);
-    var gridTileWidth = gridTileHeight * tileAspectRatio;
-    if (gridTileWidth > maxTileWidth) {
-      gridTileWidth = maxTileWidth;
-      gridTileHeight = gridTileWidth / tileAspectRatio;
+    final gridAvailable = math.max(0.0, w - 2 * rowStart);
+    final gridRoom = math.max(
+      0.0,
+      centerHeight + dockHeight - titleBandHeight - 2 * gridRowInset,
+    );
+    var gridTileWidth = math.max(
+      0.0,
+      (gridAvailable - gridGap * (columns - 1)) / columns,
+    );
+    var gridTileHeight = gridTileWidth / tileAspectRatio;
+    if (gridTileHeight > gridRoom) {
+      gridTileHeight = gridRoom;
+      gridTileWidth = gridTileHeight * tileAspectRatio;
     }
+    final gridWidth = columns * gridTileWidth + (columns - 1) * gridGap;
+    final gridVisibleRows = gridTileHeight <= 0
+        ? 1
+        : math.max(
+            1,
+            ((gridRoom + gridGap) / (gridTileHeight + gridGap) + 1e-6).floor(),
+          );
 
     return ResponsiveMetrics._(
       screen: size,
@@ -219,9 +206,13 @@ class ResponsiveMetrics {
       tileHeight: tileHeight,
       tileGap: tileHeight * _tileGapFraction,
       tileRadius: tileHeight * cornerRadiusFraction,
-      rowStart: math.max(safeInset, _refRowStart * scale),
-      gridTileSize: gridTileWidth,
-      gridTargetHeight: gridTileHeight,
+      rowStart: rowStart,
+      gridColumns: columns,
+      gridTileWidth: gridTileWidth,
+      gridTileHeight: gridTileHeight,
+      gridStart: rowStart + (gridAvailable - gridWidth) / 2,
+      gridVisibleRows: gridVisibleRows,
+      titleGap: _refTitleGap * scale,
       gridGap: gridGap,
       gridRowInset: gridRowInset,
       dockButtonSize: _refDockButton * scale,
@@ -242,8 +233,9 @@ class ResponsiveMetrics {
           tileSize == other.tileSize &&
           tileHeight == other.tileHeight &&
           tileRadius == other.tileRadius &&
-          gridTileSize == other.gridTileSize &&
-          _gridTargetHeight == other._gridTargetHeight;
+          gridColumns == other.gridColumns &&
+          gridTileWidth == other.gridTileWidth &&
+          gridTileHeight == other.gridTileHeight;
 
   @override
   int get hashCode => Object.hash(
@@ -255,7 +247,8 @@ class ResponsiveMetrics {
     tileSize,
     tileHeight,
     tileRadius,
-    gridTileSize,
-    _gridTargetHeight,
+    gridColumns,
+    gridTileWidth,
+    gridTileHeight,
   );
 }

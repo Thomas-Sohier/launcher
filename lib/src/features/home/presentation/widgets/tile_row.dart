@@ -144,6 +144,7 @@ class _TileRowState extends State<TileRow> {
                     tileWidth: m.tileSize,
                     safeInset: m.safeInset,
                     height: m.titleBandHeight,
+                    gap: m.titleGap,
                     visible: widget.focused,
                   ),
                 ),

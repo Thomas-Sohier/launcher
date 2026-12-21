@@ -123,6 +123,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   relative (largeur étirée, hauteur fixe), rognant les jaquettes ; les tuiles
   rétrécissent désormais à ratio constant.
 - [x] **Couleur d'accent blanche** dans les choix prédéfinis.
+- [x] **Accueil plus aéré** : tuiles de rangée réduites (384 → 320 px de
+  référence), titre sélectionné sur 2 lignes au plus, borné à la largeur de la
+  carte et décollé de 20 px ; grille à `grid_columns` colonnes (5 par défaut,
+  réglable dans *Paramètres › Accueil*).
 
 ## Partiellement faits / incohérences
 

@@ -1,8 +1,9 @@
 // Layer 5 — the selected tile's title, shared by the row and the folder grid.
 //
 // The band is fixed (it never rides the scroll transform): the title is
-// centred on its tile and only shifted as far as needed to stay inside the
-// safe area.
+// centred on its tile, never wider than it (two lines at most, then an
+// ellipsis), sits [TileTitleBand.gap] above it, and is only shifted as far as
+// needed to stay inside the safe area.
 
 import 'dart:math' as math;
 
@@ -20,6 +21,7 @@ class TileTitleBand extends StatelessWidget {
     required this.tileWidth,
     required this.safeInset,
     required this.height,
+    required this.gap,
     required this.visible,
   });
 
@@ -30,6 +32,9 @@ class TileTitleBand extends StatelessWidget {
   final double tileWidth;
   final double safeInset;
   final double height;
+
+  /// Space between the title's last line and the tile.
+  final double gap;
   final bool visible;
 
   @override
@@ -45,6 +50,7 @@ class TileTitleBand extends StatelessWidget {
             anchorX: anchorX,
             tileWidth: tileWidth,
             safeInset: safeInset,
+            gap: gap,
           ),
           child: SelectedTitle(node: node),
         ),
@@ -58,19 +64,24 @@ class _TitleLayout extends SingleChildLayoutDelegate {
     required this.anchorX,
     required this.tileWidth,
     required this.safeInset,
+    required this.gap,
   });
 
   final double anchorX;
   final double tileWidth;
   final double safeInset;
+  final double gap;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final max = math.max(
       0.0,
-      math.min(tileWidth * 2.6, constraints.maxWidth - 2 * safeInset),
+      math.min(tileWidth, constraints.maxWidth - 2 * safeInset),
     );
-    return BoxConstraints(maxWidth: max, maxHeight: constraints.maxHeight);
+    return BoxConstraints(
+      maxWidth: max,
+      maxHeight: math.max(0.0, constraints.maxHeight - gap),
+    );
   }
 
   @override
@@ -78,8 +89,8 @@ class _TitleLayout extends SingleChildLayoutDelegate {
     final lo = safeInset;
     final hi = math.max(lo, size.width - safeInset - childSize.width);
     final x = (anchorX - childSize.width / 2).clamp(lo, hi).toDouble();
-    // Same vertical bias as the former Alignment(0, .1).
-    final y = (size.height - childSize.height) * .55;
+    // Bottom-anchored: one line or two, the title ends [gap] above the tile.
+    final y = math.max(0.0, size.height - gap - childSize.height);
     return Offset(x, y);
   }
 
@@ -87,7 +98,8 @@ class _TitleLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(covariant _TitleLayout old) =>
       old.anchorX != anchorX ||
       old.tileWidth != tileWidth ||
-      old.safeInset != safeInset;
+      old.safeInset != safeInset ||
+      old.gap != gap;
 }
 
 class SelectedTitle extends StatelessWidget {
@@ -111,7 +123,7 @@ class SelectedTitle extends StatelessWidget {
             TextSpan(text: '  $detail', style: home.selectedSubtitle),
         ],
       ),
-      maxLines: 1,
+      maxLines: 2,
       overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
       style: home.selectedTitle,

@@ -300,6 +300,7 @@ void main() {
             tileAspectRatio: config.settings.tileAspectRatio,
             cornerRadiusFraction: config.settings.cornerRadiusFraction,
             uiScale: config.settings.uiScale,
+            gridColumns: config.settings.gridColumns,
           );
           // Both the row and the open-folder grid decode at their own width:
           // warm each cache entry, or the golden catches a half-loaded tile.
@@ -309,7 +310,6 @@ void main() {
           );
           for (final width in {
             metrics.tileSize.round(),
-            metrics.gridTileSize.round(),
             metrics.gridTileWidth.round(),
             (overlayStyle.modal.itemIconSize * 1.6).round(),
           }) {

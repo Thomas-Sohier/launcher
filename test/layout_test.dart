@@ -68,10 +68,11 @@ void main() {
     test('square tiles leave the next one bleeding off a 16:9 screen', () {
       final m = metricsFor(1920, 1080);
       expect(m.tileSize, m.tileHeight);
+      // Four between the margins, a fifth past the right one, a sixth cut.
       expect(m.visibleTiles, 4);
-      final fifth = m.rowStart + 4 * (m.tileSize + m.tileGap);
-      expect(fifth, lessThan(1920));
-      expect(fifth + m.tileSize, greaterThan(1920));
+      final sixth = m.rowStart + 5 * (m.tileSize + m.tileGap);
+      expect(sixth, lessThan(1920));
+      expect(sixth + m.tileSize, greaterThan(1920));
     });
 
     test('ultrawide fits more tiles than a narrow 16:9', () {

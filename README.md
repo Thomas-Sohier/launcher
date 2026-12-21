@@ -33,6 +33,9 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 - **Tous les logiciels** : au-delà de la limite de rangée (**12** par défaut,
   réglable de 6 à 100), la tuile *Tous les logiciels* (ou la pastille
   *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**.
+  Dossiers et *Tous les logiciels* s'affichent en grille de **5** colonnes
+  (*Colonnes de la grille*, de 3 à 10). Le titre de la tuile sélectionnée
+  tient sur la largeur de la carte, en 2 lignes au plus.
 - **Retour visuel & sonore** : voile « Démarrage… » pendant le lancement
   (**B** l'abandonne, y compris pendant l'attente du client Steam),
   notifications claires en bas d'écran (succès / erreur, 4 s) et effets sonores
@@ -236,6 +239,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
 | `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
 | `home_row_limit` | `12` | Tuiles avant *Tous les logiciels* (`6` à `100`) |
+| `grid_columns` | `5` | Colonnes de la grille d'un dossier ouvert et de *Tous les logiciels* (`3` à `10`, *Paramètres › Accueil › Colonnes de la grille*) |
 | `folder_sources` | `[]` | Dossiers activés (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
 | `game_folders` | `[]` | Dossiers scannés pour les jeux PC |
 | `exe_runner` | `""` | Lanceur `.exe` sous Linux (ex. `"wine"`, `"umu-run"`) |

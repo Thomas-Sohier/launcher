@@ -141,16 +141,17 @@ couleur du liseré et le glyphe, jamais le texte.
 L'accueil a deux vues qui partagent la même tuile (`widgets/catalog_tile.dart`,
 `CatalogTile` : `AppArtwork` / `AppPlaceholderCover` / `FolderTilePreview` +
 pastilles de `shared/widgets/tile_overlays.dart` ; titre sélectionné via
-`TileTitleBand`, bandeau fixe hors du scroll, centré sur sa tuile et borné à la
-zone sûre) : `tile_row.dart` pour la rangée console (les tuiles sont mises en cache par `tile_cache.dart` : un déplacement du curseur ne les reconstruit pas), et
-`tile_grid.dart` pour un dossier ouvert — trois rangées de tuiles plus petites,
-sans dock (`HomeScreen` le retire, `FocusNotifier.down` s'arrête à la dernière
-rangée), dont le nombre de colonnes vient de la largeur utile
-(`ResponsiveMetrics.fitGrid`) : le moins de colonnes possible dont les tuiles
-ne dépassent pas `gridTileSize`, réduites pour remplir exactement la rangée
-(`gridTileWidth`) ; la hauteur suit (`gridTileHeight`), donc les tuiles gardent
-le format d'image réglé et les trois rangées tiennent toujours. Défilement par
-rangées. Le basculement se fait dans
+`TileTitleBand`, bandeau fixe hors du scroll, centré sur sa tuile, jamais plus
+large qu'elle (2 lignes au plus, puis « … »), ancré `ResponsiveMetrics.titleGap`
+au-dessus de la tuile et borné à la zone sûre) : `tile_row.dart` pour la rangée console (les tuiles sont mises en cache par `tile_cache.dart` : un déplacement du curseur ne les reconstruit pas), et
+`tile_grid.dart` pour un dossier ouvert — une grille sans dock (`HomeScreen`
+le retire, `FocusNotifier.down` s'arrête à la dernière rangée) de
+`Settings.gridColumns` colonnes (`grid_columns`, 5 par défaut) qui remplissent
+la largeur entre les marges (`gridTileWidth`) ; la hauteur suit
+(`gridTileHeight`), donc les tuiles gardent le format d'image réglé. Si une
+tuile serait plus haute que la zone, elle rétrécit et la grille se centre
+(`gridStart`). Autant de rangées visibles que la hauteur en tient
+(`gridVisibleRows`, au moins une), défilement par rangées. Le basculement se fait dans
 `HomeContainer._FocusedTiles` d'après `FocusState.isFolderOpen` ; la grille
 publie sa longueur de rangée (`ResponsiveMetrics.gridColumns`) au notifier via
 `FocusNotifier.setTilesPerRow` après la frame, pour que `↑`/`↓` déplacent d'une

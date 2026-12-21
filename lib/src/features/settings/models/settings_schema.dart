@@ -370,6 +370,17 @@ final List<CatDef> kSettingsSchema = [
         write: (s, limit) => s.copyWith(homeRowLimit: limit),
       ),
     ),
+    RowDef(
+      'Grid columns',
+      value: (v, s, strings) => '${s.gridColumns}',
+      description: 'Tiles per row in a folder and in All software',
+      stepper: RowStepper(
+        min: Settings.minGridColumns,
+        max: Settings.maxGridColumns,
+        read: (s) => s.gridColumns,
+        write: (s, columns) => s.copyWith(gridColumns: columns),
+      ),
+    ),
     const RowDef('Status bar', isSectionHeading: true),
     RowDef(
       'Clock',
