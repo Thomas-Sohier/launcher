@@ -3,6 +3,8 @@
 import 'dart:ffi' as ffi;
 import 'dart:io';
 
+import 'libc.dart';
+
 class Signals {
   static const int sigkill = 9;
   static const int sigterm = 15;
@@ -22,16 +24,6 @@ typedef _KillpgDart = int Function(int pgrp, int sig);
 
 typedef _ErrnoLocationNative = ffi.Pointer<ffi.Int32> Function();
 typedef _ErrnoLocationDart = ffi.Pointer<ffi.Int32> Function();
-
-ffi.DynamicLibrary _openLibc() {
-  const candidates = ['libc.so.6', 'libc.so'];
-  for (final name in candidates) {
-    try {
-      return ffi.DynamicLibrary.open(name);
-    } catch (_) {}
-  }
-  return ffi.DynamicLibrary.process();
-}
 
 class PosixSignals {
   PosixSignals._(
@@ -57,7 +49,7 @@ class PosixSignals {
       throw UnsupportedError('PosixSignals is only supported on Linux.');
     }
 
-    final libc = _openLibc();
+    final libc = openLibc();
 
     final kill = libc.lookupFunction<_KillNative, _KillDart>(
       'kill',

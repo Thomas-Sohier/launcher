@@ -25,13 +25,13 @@ class SteamGameLauncher {
   const SteamGameLauncher({
     required ProcFs proc,
     required DetachedStarter startDetached,
-    required bool Function(ProcessScope scope) isAlive,
+    required Future<void> Function(ProcessScope scope) exited,
     required String? display,
     this.startTimeout = const Duration(minutes: 3),
     this.pollInterval = const Duration(milliseconds: 250),
   }) : _proc = proc,
        _startDetached = startDetached,
-       _isAlive = isAlive,
+       _exited = exited,
        _display = display;
 
   /// English, translated by the UI (`AppStrings`).
@@ -41,7 +41,7 @@ class SteamGameLauncher {
 
   final ProcFs _proc;
   final DetachedStarter _startDetached;
-  final bool Function(ProcessScope scope) _isAlive;
+  final Future<void> Function(ProcessScope scope) _exited;
 
   /// `$DISPLAY` of the launcher.
   final String? _display;
@@ -77,7 +77,7 @@ class SteamGameLauncher {
     final root = await _awaitReaper(appId, isCancelled);
     final scope = ProcessScope.tree(root);
     return ProcessLaunch(
-      process: _PolledProcess(root, () => _isAlive(scope), pollInterval),
+      process: _FollowedProcess(root, () => _exited(scope)),
       scope: scope,
       startTimeTicks: _proc.stat(root)?.startTime,
     );
@@ -138,23 +138,15 @@ class SteamGameLauncher {
   }
 }
 
-/// Exit of a process the launcher did not spawn: polled, since only its
-/// parent can wait for it.
-class _PolledProcess implements ProcessHandle {
-  _PolledProcess(this.pid, this._isAlive, this._interval);
+/// A process the launcher did not spawn: its exit code is unknown, only its
+/// parent can read it.
+class _FollowedProcess implements ProcessHandle {
+  _FollowedProcess(this.pid, this._exited);
 
   @override
   final int pid;
-  final bool Function() _isAlive;
-  final Duration _interval;
+  final Future<void> Function() _exited;
 
   @override
-  late final Future<int> exitCode = _wait();
-
-  Future<int> _wait() async {
-    while (_isAlive()) {
-      await Future<void>.delayed(_interval);
-    }
-    return 0;
-  }
+  late final Future<int> exitCode = _exited().then((_) => 0);
 }

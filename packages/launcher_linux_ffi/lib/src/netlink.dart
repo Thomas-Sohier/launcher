@@ -19,7 +19,8 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import 'evdev.dart' show PollFd, pollin;
+import 'fd_wait.dart';
+import 'libc.dart';
 
 const int _afNetlink = 16;
 const int _sockRaw = 3;
@@ -32,13 +33,9 @@ const int _rtmgrpIpv4Route = 0x40;
 const int _rtmgrpIpv6Route = 0x400;
 const int _ueventKernelGroup = 0x1;
 const int _msgDontwait = 0x40;
-const int _efdNonblock = 0x800;
-const int _efdCloexec = 0x80000;
 const int _eIntr = 4;
 const int _eAgain = 11;
 const int _eNobufs = 105;
-const int _pollerr = 0x8;
-const int _pollhup = 0x10;
 // A uevent is at most 2 KiB of environment; route notifications are smaller
 // than a page. Dumps are never requested.
 const int _bufferSize = 32 * 1024;
@@ -104,8 +101,7 @@ class NetlinkSocket {
   NetlinkSocket._(this._ffi, this.channel, this._fd)
       : _buffer = malloc<ffi.Uint8>(_bufferSize),
         _sender = malloc<_SockaddrNl>(),
-        _senderLength = malloc<ffi.Uint32>(),
-        _pollFds = malloc<PollFd>(2);
+        _senderLength = malloc<ffi.Uint32>();
 
   final _NetlinkFfi _ffi;
   final NetlinkChannel channel;
@@ -113,7 +109,7 @@ class NetlinkSocket {
   final ffi.Pointer<ffi.Uint8> _buffer;
   final ffi.Pointer<_SockaddrNl> _sender;
   final ffi.Pointer<ffi.Uint32> _senderLength;
-  final ffi.Pointer<PollFd> _pollFds;
+  final FdPoller _poller = FdPoller();
 
   bool get isOpen => _fd >= 0;
 
@@ -151,43 +147,31 @@ class NetlinkSocket {
   }
 
   /// Waits up to [timeout] for a message; whether one is ready.
-  bool wait(Duration timeout) {
-    if (timeout.isNegative) throw ArgumentError.value(timeout, 'timeout');
-    return _poll(null, timeout.inMilliseconds);
-  }
+  bool wait(Duration timeout) => _isReady(_poll([_fd], timeout));
 
-  /// Waits without timeout for a message, or for [wakeFd] (an eventfd) to be
-  /// signalled. False once woken.
-  bool _waitOrWake(int wakeFd) => _poll(wakeFd, -1);
-
-  bool _poll(int? wakeFd, int timeoutMs) {
-    if (!isOpen) throw StateError('Cannot poll a closed netlink socket.');
-    final count = wakeFd == null ? 1 : 2;
-    _pollFds[0]
-      ..fd = _fd
-      ..events = pollin
-      ..revents = 0;
-    if (wakeFd != null) {
-      _pollFds[1]
-        ..fd = wakeFd
-        ..events = pollin
-        ..revents = 0;
-    }
+  /// Sleeps until a message arrives, or until [wake] is signalled. False once
+  /// woken.
+  bool _waitOrWake(WakeSignal wake) {
     while (true) {
-      final ready = _ffi.poll(_pollFds, count, timeoutMs);
-      if (ready >= 0) break;
-      final errno = _ffi.errno;
-      if (errno != _eIntr) {
-        throw NetlinkException('Cannot poll the netlink socket', errno: errno);
-      }
+      final ready = _poll([_fd, wake.fd], null);
+      if (ready.readable.contains(wake.fd)) return false;
+      if (_isReady(ready)) return true;
     }
-    if (wakeFd != null &&
-        _pollFds[1].revents & (pollin | _pollerr | _pollhup) != 0) {
-      return false;
-    }
-    // POLLERR alone means an overrun: receive() reports it.
-    return _pollFds[0].revents & (pollin | _pollerr) != 0;
   }
+
+  FdReadiness _poll(List<int> fds, Duration? timeout) {
+    if (!isOpen) throw StateError('Cannot poll a closed netlink socket.');
+    try {
+      return _poller.wait(fds, timeout: timeout);
+    } on FdException catch (error) {
+      throw NetlinkException('Cannot poll the netlink socket',
+          errno: error.errno);
+    }
+  }
+
+  /// An error alone means an overrun: [receive] reports it.
+  bool _isReady(FdReadiness ready) =>
+      ready.readable.contains(_fd) || ready.failed.contains(_fd);
 
   /// Every message queued, without blocking. [overflowed] when the kernel
   /// dropped some because the socket buffer was full: whatever they described
@@ -225,8 +209,8 @@ class NetlinkSocket {
     malloc
       ..free(_buffer)
       ..free(_sender)
-      ..free(_senderLength)
-      ..free(_pollFds);
+      ..free(_senderLength);
+    _poller.dispose();
   }
 }
 
@@ -256,11 +240,11 @@ Stream<void> _watch(NetlinkChannel channel, String? subsystem) {
 }
 
 class _NetlinkWorker {
-  _NetlinkWorker._(this._wakeFd, this._messages, this._exit);
+  _NetlinkWorker._(this._wake, this._messages, this._exit);
 
   static const _stopTimeout = Duration(seconds: 2);
 
-  final int _wakeFd;
+  final WakeSignal _wake;
   final ReceivePort _messages;
   final ReceivePort _exit;
   final _exited = Completer<void>();
@@ -271,16 +255,16 @@ class _NetlinkWorker {
     String? subsystem,
     StreamController<void> out,
   ) {
-    final int wakeFd;
+    final WakeSignal wake;
     try {
-      wakeFd = _NetlinkFfi.instance.newEventFd();
+      wake = WakeSignal();
     } catch (error, stack) {
       out
         ..addError(error, stack)
         ..close();
       return null;
     }
-    final worker = _NetlinkWorker._(wakeFd, ReceivePort(), ReceivePort());
+    final worker = _NetlinkWorker._(wake, ReceivePort(), ReceivePort());
     worker._messages.listen((message) {
       if (message is NetlinkException) {
         out.addError(message);
@@ -294,7 +278,7 @@ class _NetlinkWorker {
     });
     worker._spawned = Isolate.spawn(
       _netlinkWorkerMain,
-      (worker._messages.sendPort, channel, subsystem, wakeFd),
+      (worker._messages.sendPort, channel, subsystem, wake.fd),
       onExit: worker._exit.sendPort,
       debugName: 'netlink-${channel.name}',
     ).then<void>((_) {}, onError: (Object error, StackTrace stack) {
@@ -309,7 +293,7 @@ class _NetlinkWorker {
   Future<void> stop() async {
     await _spawned;
     if (_exited.isCompleted) return;
-    _NetlinkFfi.instance.signalEventFd(_wakeFd);
+    _wake.signal();
     // A worker that never wakes keeps its descriptor: closing it under a
     // running poll() could hand the number to another file.
     await _exited.future.timeout(_stopTimeout, onTimeout: () {});
@@ -320,7 +304,7 @@ class _NetlinkWorker {
     _exited.complete();
     _messages.close();
     _exit.close();
-    _NetlinkFfi.instance.close(_wakeFd);
+    _wake.close();
   }
 }
 
@@ -328,6 +312,7 @@ class _NetlinkWorker {
 /// [NetlinkException] that ended it.
 void _netlinkWorkerMain((SendPort, NetlinkChannel, String?, int) args) {
   final (port, channel, subsystem, wakeFd) = args;
+  final wake = WakeSignal.attach(wakeFd);
   final NetlinkSocket socket;
   try {
     socket = NetlinkSocket.open(channel);
@@ -336,7 +321,7 @@ void _netlinkWorkerMain((SendPort, NetlinkChannel, String?, int) args) {
     return;
   }
   try {
-    while (socket._waitOrWake(wakeFd)) {
+    while (socket._waitOrWake(wake)) {
       final (:messages, :overflowed) = socket.receive();
       final relevant = overflowed ||
           (subsystem == null
@@ -375,17 +360,6 @@ typedef _RecvfromNative = ffi.IntPtr Function(ffi.Int32, ffi.Pointer<ffi.Void>,
 typedef _RecvfromDart = int Function(int, ffi.Pointer<ffi.Void>, int, int,
     ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint32>);
 
-typedef _PollNative = ffi.Int32 Function(
-    ffi.Pointer<PollFd>, ffi.UnsignedLong, ffi.Int32);
-typedef _PollDart = int Function(ffi.Pointer<PollFd>, int, int);
-
-typedef _EventfdNative = ffi.Int32 Function(ffi.Uint32, ffi.Int32);
-typedef _EventfdDart = int Function(int, int);
-
-typedef _WriteNative = ffi.IntPtr Function(
-    ffi.Int32, ffi.Pointer<ffi.Void>, ffi.Size);
-typedef _WriteDart = int Function(int, ffi.Pointer<ffi.Void>, int);
-
 typedef _CloseNative = ffi.Int32 Function(ffi.Int32);
 typedef _CloseDart = int Function(int);
 
@@ -393,36 +367,16 @@ typedef _ErrnoLocationNative = ffi.Pointer<ffi.Int32> Function();
 typedef _ErrnoLocationDart = ffi.Pointer<ffi.Int32> Function();
 
 class _NetlinkFfi {
-  _NetlinkFfi._(this.socket, this.bind, this.recvfrom, this.poll, this.eventfd,
-      this.write, this.close, this._errnoLocation);
+  _NetlinkFfi._(
+      this.socket, this.bind, this.recvfrom, this.close, this._errnoLocation);
 
   final _SocketDart socket;
   final _BindDart bind;
   final _RecvfromDart recvfrom;
-  final _PollDart poll;
-  final _EventfdDart eventfd;
-  final _WriteDart write;
   final _CloseDart close;
   final _ErrnoLocationDart _errnoLocation;
 
   int get errno => _errnoLocation().value;
-
-  int newEventFd() {
-    final fd = eventfd(0, _efdNonblock | _efdCloexec);
-    if (fd < 0) {
-      throw NetlinkException('Cannot create the wake-up eventfd', errno: errno);
-    }
-    return fd;
-  }
-
-  void signalEventFd(int fd) {
-    final one = malloc<ffi.Uint64>()..value = 1;
-    try {
-      write(fd, one.cast(), ffi.sizeOf<ffi.Uint64>());
-    } finally {
-      malloc.free(one);
-    }
-  }
 
   static _NetlinkFfi? _cached;
   static _NetlinkFfi get instance {
@@ -431,32 +385,18 @@ class _NetlinkFfi {
     if (!Platform.isLinux) {
       throw UnsupportedError('Netlink is only supported on Linux.');
     }
-    final libc = _openLibc();
+    final libc = openLibc();
     // recvfrom never blocks (MSG_DONTWAIT): as a leaf call, errno is read
-    // right after it. poll() blocks and must not be a leaf.
+    // right after it.
     return _cached = _NetlinkFfi._(
       libc.lookupFunction<_SocketNative, _SocketDart>('socket', isLeaf: true),
       libc.lookupFunction<_BindNative, _BindDart>('bind', isLeaf: true),
       libc.lookupFunction<_RecvfromNative, _RecvfromDart>('recvfrom',
           isLeaf: true),
-      libc.lookupFunction<_PollNative, _PollDart>('poll'),
-      libc.lookupFunction<_EventfdNative, _EventfdDart>('eventfd',
-          isLeaf: true),
-      libc.lookupFunction<_WriteNative, _WriteDart>('write', isLeaf: true),
       libc.lookupFunction<_CloseNative, _CloseDart>('close', isLeaf: true),
       libc.lookupFunction<_ErrnoLocationNative, _ErrnoLocationDart>(
           '__errno_location',
           isLeaf: true),
     );
   }
-}
-
-ffi.DynamicLibrary _openLibc() {
-  const candidates = ['libc.so.6', 'libc.so'];
-  for (final name in candidates) {
-    try {
-      return ffi.DynamicLibrary.open(name);
-    } catch (_) {}
-  }
-  return ffi.DynamicLibrary.process();
 }

@@ -32,7 +32,8 @@ final networkStatusProvider =
 /// detected is the backend's business.
 class NetworkStatusNotifier extends StreamFollowingNotifier<NetworkStatus> {
   @override
-  Stream<NetworkStatus> watchSource() => ref.watch(networkPortProvider).watch();
+  Stream<NetworkStatus> Function() get source =>
+      ref.watch(networkPortProvider).watch;
 
   @override
   NetworkStatus get initial => const NetworkUnknown();

@@ -347,6 +347,7 @@ lifecycle/
                                 fenêtre Guide, session en pause
   linux/                        linux_process.dart (ProcessPort, setsid),
                                 process_control.dart (signaux), proc_fs.dart (/proc),
+                                exit_watcher.dart (fin des processus, pidfd),
                                 steam_game_launcher.dart (client Steam et reaper)
 sway/                           connecteur, compositeur, client IPC, trames, socket, arbre
 gamescope/                      connecteur, compositeur (politique d'affichage), groupe de
@@ -366,6 +367,27 @@ lève `CommandException` ; chaque backend la traduit dans son contrat.
 
 Un port qui garde une ressource ouverte (D-Bus, X11) la libère dans `dispose()`,
 appelé par son provider (`ref.onDispose(port.dispose)`).
+
+**Rien ne tourne au repos.** Sur batterie, chaque réveil du processeur compte :
+un backend attend un événement du noyau, il ne vérifie pas à intervalle fixe.
+
+| Quoi | Événement | Repli |
+|---|---|---|
+| Manettes, touches Legion Go | `poll()` sans délai sur les nœuds evdev | — |
+| Branchements (`/dev/input`) | inotify, relu 250 ms après le dernier changement | relecture toutes les 3 s |
+| Fenêtres X11 (gamescope) | connexion X lisible | — |
+| Fin d'un jeu Steam, d'enfants orphelins | `pidfd` (`ProcessPort.exited`) | 250 ms |
+| Réseau, batteries des manettes | netlink | 5 s, 15 s |
+| Wi-Fi, Bluetooth, mode avion | uevent `rfkill`, menu ouvert seulement | 3 s |
+| Batterie de la machine | signal D-Bus UPower | — |
+
+Restent sondés, faute d'événement fiable : le signal Wi-Fi et la charge des manettes (30 s),
+la fenêtre d'une application et le reaper de Steam pendant un lancement.
+
+`StreamFollowingNotifier` coupe les flux de la barre d'état tant qu'une
+application occupe l'écran (`applicationOnScreenProvider`) et relit l'état au
+retour. Les événements bruts d'une manette (`InputService.onInput`) ne
+traversent les isolates que si la page Manettes les écoute.
 
 **Menu rapide — onglets.** L'onglet courant est souligné d'une barre à
 l'accent (`LauncherSurfaces.tabIndicator`) et les autres sont atténués
@@ -395,13 +417,15 @@ l'appui qui réveille la machine ne la rendort pas. Backend evdev (Sway) : pas
 de règle, le compositeur garde la main.
 
 **Menu rapide — radios.** `ConnectivityPort` (`quick_menu/application/connectivity_port.dart`)
-expose `read()` / `setWifi` / `setBluetooth` / `setAirplaneMode` et ses propres
+expose `read()` / `watch()` / `setWifi` / `setBluetooth` / `setAirplaneMode` et ses propres
 types (`ConnectivityStatus`, `ConnectivityException`). Linux
 (`linux_connectivity.dart`, argv fixes, pas de shell, runner injecté) :
 `nmcli radio wifi on|off` (polkit NetworkManager, utilisateur de la session
 locale), `rfkill block|unblock bluetooth` et `rfkill block|unblock all` pour
 le mode avion (`/dev/rfkill` ouvert à la session par uaccess) — rien de root,
-pas de D-Bus. Lecture : `nmcli radio wifi`, `rfkill list bluetooth` ; le mode
+pas de D-Bus. Lecture : `/sys/class/rfkill/*`, sans lancer de commande, relue à
+chaque uevent du noyau tant que le menu est affiché
+(`connectivityFollowerProvider`) ; le mode
 avion est dérivé (toutes les radios connues coupées). `UnsupportedConnectivity`
 grise les lignes et explique l'échec. Sélection dans
 `providers/connectivity_providers.dart` ; état optimiste puis relu dans

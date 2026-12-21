@@ -86,6 +86,7 @@ class QuickMenu extends ConsumerWidget {
     if (selected == null) return const SizedBox.shrink();
     final settings = ref.watch(quickSettingsProvider);
     final perf = ref.watch(perfMenuProvider);
+    ref.watch(connectivityFollowerProvider);
     final radios = ref.watch(connectivityProvider);
     return ModalScope(
       builder: (context) => _panel(context, selected, settings, perf, radios),

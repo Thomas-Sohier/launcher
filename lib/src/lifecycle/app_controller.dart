@@ -699,9 +699,7 @@ class AppController {
       if (_disposed) return;
       // Le leader peut disparaître avant ses descendants : on conserve le
       // suivi jusqu'à disparition réelle du groupe, sans timeout arbitraire.
-      while (!_disposed && _process.isAlive(inst.scope)) {
-        await Future<void>.delayed(const Duration(milliseconds: 150));
-      }
+      await _process.exited(inst.scope);
 
       if (_disposed || _active != inst) return;
       if (inst.state != LifecycleState.running &&

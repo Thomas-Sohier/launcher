@@ -80,8 +80,8 @@ final weakestControllerBatteryProvider = Provider<ControllerBattery?>((ref) {
 class ControllerBatteriesNotifier
     extends StreamFollowingNotifier<List<ControllerBattery>> {
   @override
-  Stream<List<ControllerBattery>> watchSource() =>
-      ref.watch(controllerBatteryPortProvider).watch();
+  Stream<List<ControllerBattery>> Function() get source =>
+      ref.watch(controllerBatteryPortProvider).watch;
 
   @override
   List<ControllerBattery> get initial => const [];

@@ -92,6 +92,10 @@ abstract interface class ProcessPort {
 
   bool isAlive(ProcessScope scope);
 
+  /// Completes once every process of [scope] is gone. Never completes after
+  /// [dispose]: the application may well still run.
+  Future<void> exited(ProcessScope scope);
+
   /// The pids a window of [scope] may announce: those of its processes, plus
   /// each one's pid inside its own pid namespace — a Flatpak app sees itself
   /// as pid 2 in its sandbox and says so.
@@ -104,6 +108,9 @@ abstract interface class ProcessPort {
   /// True when the live process still is the one [identity] describes, not a
   /// newer one that reuses its pid.
   bool matches(ProcessIdentity identity);
+
+  /// Stops following processes, without touching them.
+  Future<void> dispose();
 }
 
 /// The application could not be started (translated by the implementation).

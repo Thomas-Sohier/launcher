@@ -94,4 +94,24 @@ void main() {
       expect(b!.kind, BindingKind.longPress);
     });
   });
+
+  test('the time left before a long press lets the event loop sleep', () {
+    var now = 0;
+    final binding = Binding(
+      kind: BindingKind.longPress,
+      codes: const [GamepadCode.btnMode],
+      longPress: const Duration(milliseconds: 600),
+    );
+    final detector = BindingDetector([binding], nowMs: () => now);
+    expect(detector.untilTick, isNull);
+    detector.feed(const InputEvent(1, GamepadCode.btnSouth, 1));
+    expect(detector.untilTick, isNull, reason: 'not a long-press key');
+    detector.feed(const InputEvent(1, GamepadCode.btnMode, 1));
+    now = 200;
+    expect(detector.untilTick, const Duration(milliseconds: 400));
+    now = 700;
+    expect(detector.untilTick, Duration.zero);
+    expect(detector.feedTick(), binding);
+    expect(detector.untilTick, isNull, reason: 'fires once per hold');
+  });
 }

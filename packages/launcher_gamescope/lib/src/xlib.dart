@@ -89,8 +89,6 @@ typedef QueryTreeD = int Function(
   Pointer<Pointer<Uint64>>,
   Pointer<Uint32>,
 );
-typedef _PollC = Int32 Function(Pointer<Uint8>, Uint64, Int32);
-typedef PollD = int Function(Pointer<Uint8>, int, int);
 typedef ErrorHandlerC = Void Function(Pointer<Void>, Pointer<Void>);
 typedef _SetErrorHandlerC = Pointer<Void> Function(Pointer<Void>);
 typedef SetErrorHandlerD = Pointer<Void> Function(Pointer<Void>);
@@ -147,8 +145,7 @@ class Xlib {
         setErrorHandler =
             lib.lookupFunction<_SetErrorHandlerC, SetErrorHandlerD>(
           'XSetErrorHandler',
-        ),
-        poll = DynamicLibrary.process().lookupFunction<_PollC, PollD>('poll');
+        );
 
   static Xlib load() {
     if (!Platform.isLinux) {
@@ -176,5 +173,4 @@ class Xlib {
   final GetPropertyD getProperty;
   final QueryTreeD queryTree;
   final SetErrorHandlerD setErrorHandler;
-  final PollD poll;
 }

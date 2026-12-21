@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +39,11 @@ class _FakePort implements ConnectivityPort {
 
   @override
   Future<ConnectivityStatus> read() async => status;
+
+  final changes = StreamController<ConnectivityStatus>.broadcast();
+
+  @override
+  Stream<ConnectivityStatus> watch() => changes.stream;
 
   void _apply(String name, bool on, RadioKind radio) {
     if (fail) throw ConnectivityException(radio, 'Wi-Fi could not be switched');
@@ -127,32 +133,71 @@ void main() {
       }
     });
 
-    ProcessResult out(String stdout) => ProcessResult(0, 0, stdout, '');
+    group('reading', () {
+      late Directory root;
 
-    test('reads the radios', () async {
-      final runner = _Runner()
-        ..outputs['nmcli radio wifi'] = out('enabled\n')
-        ..outputs['rfkill list bluetooth'] = out(
-          '0: hci0: Bluetooth\n\tSoft blocked: no\n\tHard blocked: no\n',
+      void radio(String id, String type, {int soft = 0, int hard = 0}) {
+        final dir = Directory('${root.path}/sys/class/rfkill/$id')
+          ..createSync(recursive: true);
+        File('${dir.path}/type').writeAsStringSync('$type\n');
+        File('${dir.path}/soft').writeAsStringSync('$soft\n');
+        File('${dir.path}/hard').writeAsStringSync('$hard\n');
+      }
+
+      setUp(() => root = Directory.systemTemp.createTempSync('rfkill'));
+      tearDown(() => root.deleteSync(recursive: true));
+
+      test('reads the radios without running a command', () async {
+        final runner = _Runner();
+        final port = LinuxConnectivity(runner: runner.call, root: root.path);
+        radio('rfkill0', 'bluetooth');
+        radio('rfkill1', 'wlan');
+        radio('rfkill2', 'nfc', soft: 1);
+        final status = await port.read();
+        expect(status, const ConnectivityStatus(wifi: true, bluetooth: true));
+        expect(status.airplane, isFalse);
+
+        radio('rfkill0', 'bluetooth', soft: 1);
+        radio('rfkill1', 'wlan', hard: 1);
+        final off = await port.read();
+        expect(off, const ConnectivityStatus(wifi: false, bluetooth: false));
+        expect(off.airplane, isTrue);
+        expect(runner.calls, isEmpty);
+      });
+
+      test('one blocked switch out of two turns the radio off', () async {
+        radio('rfkill0', 'wlan', soft: 1);
+        radio('rfkill1', 'wlan');
+        expect(
+          await LinuxConnectivity(root: root.path).read(),
+          const ConnectivityStatus(wifi: false),
         );
-      final status = await LinuxConnectivity(runner: runner.call).read();
-      expect(status, const ConnectivityStatus(wifi: true, bluetooth: true));
-      expect(status.airplane, isFalse);
+      });
 
-      runner.outputs['nmcli radio wifi'] = out('disabled\n');
-      runner.outputs['rfkill list bluetooth'] = out(
-        '0: hci0: Bluetooth\n\tSoft blocked: yes\n\tHard blocked: no\n',
-      );
-      final off = await LinuxConnectivity(runner: runner.call).read();
-      expect(off, const ConnectivityStatus(wifi: false, bluetooth: false));
-      expect(off.airplane, isTrue);
-    });
+      test('no radio is null, never an exception', () async {
+        final status = await LinuxConnectivity(root: root.path).read();
+        expect(status, ConnectivityStatus.unavailable);
+        expect(status.airplane, isNull);
+      });
 
-    test('unreadable radios are null, never an exception', () async {
-      final runner = _Runner()..throwing = const ProcessException('nmcli', []);
-      final status = await LinuxConnectivity(runner: runner.call).read();
-      expect(status, ConnectivityStatus.unavailable);
-      expect(status.airplane, isNull);
+      test('a change announced by the kernel is read again', () async {
+        final changes = StreamController<void>();
+        addTearDown(changes.close);
+        radio('rfkill0', 'wlan');
+        final seen = StreamIterator(
+          LinuxConnectivity(
+            root: root.path,
+            changes: () => changes.stream,
+          ).watch(),
+        );
+        await seen.moveNext();
+        expect(seen.current.wifi, isTrue);
+        radio('rfkill0', 'wlan', soft: 1);
+        changes.add(null);
+        await seen.moveNext();
+        expect(seen.current.wifi, isFalse);
+        await seen.cancel();
+      });
     });
   });
 
@@ -218,6 +263,17 @@ void main() {
       expect(c.read(quickMenuProvider), QuickRow.airplane);
       expect(port.calls.last, 'air:true');
       expect(c.read(connectivityProvider).airplane, isTrue);
+    });
+
+    test('a radio switched elsewhere shows while the menu is up', () async {
+      final (c, port, _) = await open();
+      final menu = c.listen(connectivityFollowerProvider, (_, _) {});
+      port.changes.add(const ConnectivityStatus(wifi: false, bluetooth: true));
+      await pumpEventQueue();
+      expect(c.read(connectivityProvider).wifi, isFalse);
+      menu.close();
+      await pumpEventQueue();
+      expect(port.changes.hasListener, isFalse);
     });
 
     test('a failure shows a translated toast and re-reads the state', () async {

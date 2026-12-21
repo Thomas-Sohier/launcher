@@ -57,6 +57,8 @@ void main() {
             started.add([executable, ...arguments]),
         steamStartTimeout: timeout,
         pollInterval: const Duration(milliseconds: 5),
+        // The pids are made up: the kernel must not be asked about them.
+        waitExit: (_) async => false,
       );
 
   const game = CatalogApplicationAdapter(

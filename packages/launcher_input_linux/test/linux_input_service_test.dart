@@ -69,4 +69,39 @@ void main() {
     await expectLater(service.start([]), throwsUnsupportedError);
     await service.dispose();
   }, skip: Platform.isLinux ? 'Unsupported-platform contract' : false);
+
+  group('on Linux', () {
+    test('a sleeping worker obeys a command and stops at once', () async {
+      final service = LinuxInputService();
+      final devices = service.onDevices.first;
+      await service.start([]);
+      await devices.timeout(const Duration(seconds: 2));
+      // Let it fall asleep: only the wake-up signal can reach it.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      final clock = Stopwatch()..start();
+      final result =
+          await service.acquireIsolation(timeout: const Duration(seconds: 1));
+      if (result.acquired) await service.releaseIsolation();
+      expect(result.code, isNot(InputIsolationResultCode.notStarted));
+      await service.dispose();
+      expect(clock.elapsedMilliseconds, lessThan(3500));
+    });
+
+    test('disposing during start does not leave a sleeping worker', () async {
+      final service = LinuxInputService();
+      final starting = service.start([]);
+      final failed = expectLater(starting, throwsA(anything));
+      await service.dispose().timeout(const Duration(seconds: 3));
+      await failed;
+    });
+
+    test('the passive reader stops while asleep', () async {
+      final source =
+          EvdevPassiveKeySource([const PassiveKeyRule(r'^no such$', {})]);
+      final done = source.events.drain<void>();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await source.close().timeout(const Duration(seconds: 2));
+      await done;
+    });
+  }, skip: Platform.isLinux ? false : 'Requires Linux');
 }

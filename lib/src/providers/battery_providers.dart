@@ -32,8 +32,8 @@ final batteryStatusProvider =
 
 class BatteryStatusNotifier extends StreamFollowingNotifier<BatteryStatus?> {
   @override
-  Stream<BatteryStatus?> watchSource() =>
-      ref.watch(batteryPortProvider).watch();
+  Stream<BatteryStatus?> Function() get source =>
+      ref.watch(batteryPortProvider).watch;
 
   @override
   BatteryStatus? get initial => null;

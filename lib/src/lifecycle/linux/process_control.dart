@@ -27,6 +27,8 @@ class ProcessControl {
       ? _signals.pidAlive(scope.id)
       : _signals.groupAlive(scope.id);
 
+  bool exists(int pid) => _signals.pidAlive(pid);
+
   Set<int> members(ProcessScope scope) =>
       scope.isTree ? _proc.treeMembers(scope.id) : _proc.groupMembers(scope.id);
 

@@ -85,9 +85,13 @@ final compositorConnectorProvider = Provider<CompositorConnector>((ref) {
 
 /// Lancement et contrôle des applications. Le cycle de vie n'existe que sous
 /// Linux ; ailleurs, aucun compositeur ne se connecte et rien n'est lancé.
-final processPortProvider = Provider<ProcessPort>(
-  (ref) => LinuxProcess(environment: ref.watch(compositorEnvironmentProvider)),
-);
+final processPortProvider = Provider<ProcessPort>((ref) {
+  final port = LinuxProcess(
+    environment: ref.watch(compositorEnvironmentProvider),
+  );
+  ref.onDispose(port.dispose);
+  return port;
+});
 
 final pausedSessionStoreProvider = Provider<PausedSessionStore>(
   (ref) => FilePausedSessionStore.forEnvironment(
@@ -185,6 +189,16 @@ final lifecycleSnapshotProvider = StreamProvider<LifecycleSnapshot?>((ref) {
     events.onCancel = subscription.cancel;
   });
 });
+
+/// Vrai tant qu'une application occupe l'écran : ce qui n'alimente que
+/// l'interface du launcher peut s'arrêter.
+final applicationOnScreenProvider = Provider<bool>(
+  (ref) => ref.watch(
+    lifecycleSnapshotProvider.select(
+      (snapshot) => snapshot.value?.applicationOnScreen ?? false,
+    ),
+  ),
+);
 
 /// Application kept alive at the launcher by the Guide menu (Home), or null.
 /// The home row shows it as its first tile while the session is retained.

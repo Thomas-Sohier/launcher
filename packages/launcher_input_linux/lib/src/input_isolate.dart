@@ -3,6 +3,10 @@
 // Owns the multiplexed, non-blocking evdev poll loop on a dedicated isolate
 // so the Flutter UI thread never stalls.
 // Communicates with the main isolate over SendPorts using small tagged maps.
+//
+// The loop sleeps in poll() without timeout between two events. It wakes for a
+// device, for a change in /dev/input, for a command (the service signals the
+// eventfd after each message) or when a long press is due.
 
 import 'dart:async';
 
@@ -10,7 +14,10 @@ import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
+import 'package:launcher_linux_ffi/fd_wait.dart';
+
 import 'input_discovery.dart';
+import 'input_hotplug.dart';
 
 /// Message tags (isolate -> main).
 class InputMsg {
@@ -35,6 +42,9 @@ class InputCmd {
   static const String cancelLearn = 'cancelLearn';
   static const String rescan = 'rescan';
   static const String shutdown = 'shutdown';
+
+  /// Whether raw events (`InputMsg.input`) are wanted.
+  static const String rawInput = 'rawInput';
   static const String acquireIsolation = 'acquireIsolation';
   static const String releaseIsolation = 'releaseIsolation';
   static const String cancelIsolation = 'cancelIsolation';
@@ -67,15 +77,18 @@ const int _absHat0y = 0x11; // D-pad Hat vertical
 
 const int _stickDeadzone = 16000;
 
-void inputIsolateMain(SendPort mainSend) {
-  final loop = _InputLoop(mainSend);
-  loop.start();
+/// [args]: port of the service, descriptor of the [WakeSignal] it signals
+/// after each command.
+void inputIsolateMain((SendPort, int) args) {
+  final (mainSend, wakeFd) = args;
+  _InputLoop(mainSend, WakeSignal.attach(wakeFd)).start();
 }
 
 class _InputLoop {
-  _InputLoop(this._out);
+  _InputLoop(this._out, this._wake);
 
   final SendPort _out;
+  final WakeSignal _wake;
   final ReceivePort _in = ReceivePort();
 
   final Map<String, EvdevDevice> _devices = {};
@@ -85,7 +98,11 @@ class _InputLoop {
 
   final Set<int> _bindingCodes = {};
 
-  final EvdevPoller _poller = EvdevPoller();
+  final FdPoller _poller = FdPoller();
+  final InputHotplug _hotplug = InputHotplug();
+
+  /// Raw events are diagnostics: a stick sends hundreds of them per second.
+  bool _rawInput = false;
 
   InputIsolationState _isolationState = InputIsolationState.released;
   int _isolationGeneration = 0;
@@ -102,8 +119,11 @@ class _InputLoop {
   int _lastActivitySent = 0;
   static const int _activityThrottleMs = 2000;
 
-  int _lastRescanTime = 0;
-  static const int _rescanIntervalMs = 3000;
+  /// Last device list sent, to tell only about actual changes.
+  String? _sentDevices;
+
+  /// Pace of an isolation hand-off, which checks the devices on timers.
+  static const _transitionTick = Duration(milliseconds: 20);
 
   void start() {
     _out.send({'tag': InputMsg.ready, 'port': _in.sendPort});
@@ -145,6 +165,9 @@ class _InputLoop {
         break;
       case InputCmd.cancelIsolation:
         _cancelIsolation(raw);
+        break;
+      case InputCmd.rawInput:
+        _rawInput = raw['enabled'] as bool;
         break;
       case InputCmd.shutdown:
         _running = false;
@@ -415,6 +438,7 @@ class _InputLoop {
   }
 
   void _openDevices() {
+    _hotplug.rearm();
     final previouslyOpen = _devices.keys.toSet();
     final infos = InputDiscovery.scan();
     final targets = infos.map((device) => device.eventPath).toList();
@@ -438,13 +462,16 @@ class _InputLoop {
       } catch (e) {
         final message = 'Cannot read input device $path: $e';
         unavailable[path] = message;
-        _out.send({'tag': InputMsg.error, 'message': message});
+        if (!_unavailablePaths.contains(path)) {
+          _out.send({'tag': InputMsg.error, 'message': message});
+        }
       }
     }
 
+    final newDiscoveryError = discoveryError != _discoveryError;
     _unavailablePaths = unavailable.keys.toSet();
     _discoveryError = discoveryError;
-    if (discoveryError != null) {
+    if (discoveryError != null && newDiscoveryError) {
       _out.send({'tag': InputMsg.error, 'message': discoveryError});
     }
 
@@ -475,21 +502,22 @@ class _InputLoop {
         }
       }
     }
-    _out.send({
-      'tag': InputMsg.devices,
-      'list': [
-        for (final d in infos)
-          {
-            'path': d.eventPath,
-            'name': d.name,
-            'pad': d.isGamepad,
-            'status': unavailable.containsKey(d.eventPath)
-                ? InputDeviceStatus.unavailable.name
-                : InputDeviceStatus.connected.name,
-            'error': unavailable[d.eventPath],
-          }
-      ],
-    });
+    final list = [
+      for (final d in infos)
+        {
+          'path': d.eventPath,
+          'name': d.name,
+          'pad': d.isGamepad,
+          'status': unavailable.containsKey(d.eventPath)
+              ? InputDeviceStatus.unavailable.name
+              : InputDeviceStatus.connected.name,
+          'error': unavailable[d.eventPath],
+        }
+    ];
+    final described = '$list';
+    if (described == _sentDevices) return;
+    _sentDevices = described;
+    _out.send({'tag': InputMsg.devices, 'list': list});
   }
 
   void _pump() {
@@ -498,34 +526,46 @@ class _InputLoop {
       return;
     }
 
-    final ready = _poller.wait(_devices.values.toList(growable: false),
-        timeout: const Duration(milliseconds: 50));
-    if (ready.isNotEmpty) {
-      _notifyActivity();
-      for (final device in ready) {
+    final ready = _poller.wait([
+      _wake.fd,
+      if (_hotplug.fd case final fd?) fd,
+      for (final device in _devices.values) device.fd,
+    ], timeout: _nextDeadline());
+    if (ready.readable.contains(_wake.fd)) _wake.clear();
+    if (ready.readable.contains(_hotplug.fd)) _hotplug.changed();
+    for (final device in _devices.values.toList(growable: false)) {
+      if (ready.readable.contains(device.fd)) {
+        _notifyActivity();
         for (final event in device.drainAvailable()) {
           _handleEvent(device.path, event);
         }
       }
+      // Unplugged: poll() would report it for ever.
+      if (ready.failed.contains(device.fd)) _dropDevice(device.path);
     }
     final long = _detector.feedTick();
     if (long != null) {
       _out.send({'tag': InputMsg.guide, 'binding': long.encode()});
     }
+    if (_hotplug.isDue) _openDevices();
 
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _lastRescanTime >= _rescanIntervalMs) {
-      _lastRescanTime = now;
-      final targets = InputDiscovery.listenTargets().toSet();
-      final current = _devices.keys.toSet();
-      if (targets.length != current.length || !targets.containsAll(current)) {
-        _openDevices();
-      }
-    }
+    // Commands and hand-off timers run before the next wait.
+    Timer.run(_pump);
+  }
 
-    // With no devices there is no blocking poll to pace the loop.
-    Timer(_devices.isEmpty ? const Duration(milliseconds: 50) : Duration.zero,
-        _pump);
+  /// How long nothing may happen before the loop has work; null: for ever.
+  Duration? _nextDeadline() {
+    final deadline = shortestWait(_detector.untilTick, _hotplug.untilDue);
+    return _isolationOperation
+        ? shortestWait(deadline, _transitionTick)
+        : deadline;
+  }
+
+  void _dropDevice(String path) {
+    _devices.remove(path)?.close();
+    _grabbedPaths.remove(path);
+    // The list is read again even if /dev/input says nothing.
+    _hotplug.changed();
   }
 
   void _notifyActivity() {
@@ -537,14 +577,16 @@ class _InputLoop {
   }
 
   void _handleEvent(String path, InputEvent e) {
-    _out.send({
-      'tag': InputMsg.input,
-      'path': path,
-      'type': e.type,
-      'code': e.code,
-      'value': e.value,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
-    });
+    if (_rawInput) {
+      _out.send({
+        'tag': InputMsg.input,
+        'path': path,
+        'type': e.type,
+        'code': e.code,
+        'value': e.value,
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
+      });
+    }
 
     // During hand-off/release, raw diagnostics remain observable but no local
     // navigation or Guide action can race the acknowledgement.
@@ -649,6 +691,7 @@ class _InputLoop {
       d.close();
     }
     _devices.clear();
+    _hotplug.close();
     _poller.dispose();
     _in.close();
   }

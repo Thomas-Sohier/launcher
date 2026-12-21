@@ -1,6 +1,9 @@
 // Touches lues sans grab : un isolate ouvre les nœuds evdev dont le nom
 // correspond à une règle et traduit leurs EV_KEY en NavEvent. Les autres
 // lecteurs (compositeur, jeu) reçoivent toujours ces touches.
+//
+// L'isolate dort tant qu'aucune de ces touches ne bouge : le noyau filtre le
+// reste (sticks et gâchettes d'une manette en jeu, autres touches).
 
 import 'dart:async';
 import 'dart:io';
@@ -8,6 +11,9 @@ import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
+import 'package:launcher_linux_ffi/fd_wait.dart';
+
+import 'input_hotplug.dart';
 
 /// Les périphériques dont le nom correspond à l'expression [name] traduisent
 /// [keys] (code EV_KEY → touche).
@@ -26,8 +32,7 @@ class EvdevPassiveKeySource implements PassiveKeySource {
 
   final List<PassiveKeyRule> rules;
   final _events = StreamController<NavEvent>.broadcast();
-  ReceivePort? _port;
-  SendPort? _stop;
+  WakeSignal? _stop;
   bool _started = false;
 
   @override
@@ -40,14 +45,22 @@ class EvdevPassiveKeySource implements PassiveKeySource {
   }
 
   Future<void> _spawn() async {
-    final port = ReceivePort();
-    _port = port;
-    port.listen((message) {
-      if (message is SendPort) {
-        _stop = message;
-      } else if (message is List && !_events.isClosed) {
-        _events
-            .add(NavEvent(NavKey.values[message[0] as int], message[1] == 1));
+    final inbox = ReceivePort();
+    WakeSignal? stop;
+    // L'isolate envoie [touche, appui], puis `null` (onExit) à son arrêt :
+    // plus personne n'attend alors sur le signal.
+    void finish() {
+      inbox.close();
+      _stop = null;
+      stop?.close();
+    }
+
+    inbox.listen((message) {
+      switch (message) {
+        case [final int key, final int value] when !_events.isClosed:
+          _events.add(NavEvent(NavKey.values[key], value == 1));
+        case null:
+          finish();
       }
     });
     final table = <(String, Map<int, int>)>[
@@ -55,37 +68,83 @@ class EvdevPassiveKeySource implements PassiveKeySource {
         (r.name, {for (final e in r.keys.entries) e.key: e.value.index}),
     ];
     try {
-      await Isolate.spawn(_main, (port.sendPort, table));
+      stop = _stop = WakeSignal();
+      await Isolate.spawn(
+        _main,
+        (inbox.sendPort, table, stop.fd),
+        onExit: inbox.sendPort,
+        debugName: 'evdev-passive-keys',
+      );
     } on Object catch (e) {
+      finish();
       if (!_events.isClosed) _events.addError(e);
     }
   }
 
   @override
   Future<void> close() async {
-    _stop?.send(null);
-    _port?.close();
+    _stop?.signal();
     await _events.close();
   }
 }
 
-void _main((SendPort, List<(String, Map<int, int>)>) args) {
-  final (out, raw) = args;
-  final rules = [for (final (n, k) in raw) (RegExp(n), k)];
-  final control = ReceivePort();
-  out.send(control.sendPort);
-  var running = true;
-  control.listen((_) {
-    running = false;
-    control.close();
-  });
+void _main((SendPort, List<(String, Map<int, int>)>, int) args) {
+  final (out, raw, stopFd) = args;
+  final reader = _PassiveReader(
+    [for (final (name, keys) in raw) (RegExp(name), keys)],
+    (key, value) => out.send([key, value]),
+  );
+  try {
+    reader.run(stopFd);
+  } finally {
+    reader.close();
+  }
+}
 
-  final open = <String, (EvdevDevice, Map<int, int>)>{};
-  final poller = EvdevPoller();
-  var lastScan = DateTime.fromMillisecondsSinceEpoch(0);
+class _PassiveReader {
+  _PassiveReader(this._rules, this._onKey);
 
-  void scan() {
-    lastScan = DateTime.now();
+  final List<(RegExp, Map<int, int>)> _rules;
+  final void Function(int key, int value) _onKey;
+
+  final _open = <String, (EvdevDevice, Map<int, int>)>{};
+  final _poller = FdPoller();
+  final _hotplug = InputHotplug();
+
+  void run(int stopFd) {
+    _scan();
+    while (true) {
+      final ready = _poller.wait([
+        stopFd,
+        if (_hotplug.fd case final fd?) fd,
+        for (final (device, _) in _open.values) device.fd,
+      ], timeout: _hotplug.untilDue);
+      if (ready.readable.contains(stopFd)) return;
+      if (ready.readable.contains(_hotplug.fd)) _hotplug.changed();
+      for (final (device, keys) in _open.values.toList()) {
+        if (ready.readable.contains(device.fd)) _forward(device, keys);
+        // Débranché : poll() le signalerait sans fin.
+        if (ready.failed.contains(device.fd)) _drop(device);
+      }
+      if (_hotplug.isDue) _scan();
+    }
+  }
+
+  void _forward(EvdevDevice device, Map<int, int> keys) {
+    for (final e in device.drainAvailable()) {
+      final key = keys[e.code];
+      // Appui ou relâchement : les répétitions sont ignorées.
+      if (e.isKey && key != null && !e.isRepeat) _onKey(key, e.value);
+    }
+  }
+
+  void _drop(EvdevDevice device) {
+    _open.remove(device.path);
+    device.close();
+  }
+
+  void _scan() {
+    _hotplug.rearm();
     final Iterable<FileSystemEntity> nodes;
     try {
       nodes = Directory('/sys/class/input').listSync();
@@ -94,67 +153,41 @@ void _main((SendPort, List<(String, Map<int, int>)>) args) {
     }
     for (final node in nodes) {
       final id = node.path.split('/').last;
-      if (!id.startsWith('event')) continue;
       final path = '/dev/input/$id';
-      if (open.containsKey(path)) continue;
-      String name;
+      if (!id.startsWith('event') || _open.containsKey(path)) continue;
+      final keys = _keysFor(node.path);
+      if (keys == null) continue;
       try {
-        name = File('${node.path}/device/name').readAsStringSync().trim();
+        final device = EvdevDevice.open(path);
+        _open[path] = (device, keys);
+        device.listenOnlyToKeys(keys.keys);
       } on FileSystemException {
-        continue;
-      }
-      for (final (pattern, keys) in rules) {
-        if (!pattern.hasMatch(name)) continue;
-        try {
-          open[path] = (EvdevDevice.open(path), keys);
-        } on FileSystemException {
-          // Pas le droit de lire ce nœud : il est ignoré.
-        }
-        break;
+        // Pas (encore) le droit de lire ce nœud : le changement de droits
+        // provoquera une nouvelle lecture.
       }
     }
   }
 
-  Future<void> loop() async {
-    while (running) {
-      if (DateTime.now().difference(lastScan).inSeconds >= 3) scan();
-      final devices = [for (final (d, _) in open.values) d];
-      if (devices.isEmpty) {
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-        continue;
-      }
-      for (final device
-          in poller.wait(devices, timeout: const Duration(milliseconds: 200))) {
-        final keys = open[device.path]!.$2;
-        var events = const <InputEvent>[];
-        try {
-          events = device.drainAvailable();
-        } on Object {
-          // Nœud parti entre poll et read : refermé plus bas.
-        }
-        for (final e in events) {
-          final key = keys[e.code];
-          // EV_KEY, appui ou relâchement (les répétitions sont ignorées).
-          if (e.type == 1 && key != null && e.value != 2) {
-            out.send([key, e.value]);
-          }
-        }
-      }
-      // Un nœud disparu (manette virtuelle recréée) est refermé puis
-      // rouvert au prochain scan.
-      open.removeWhere((path, entry) {
-        if (File(path).existsSync()) return false;
-        entry.$1.close();
-        return true;
-      });
-      // Laisse passer le message d'arrêt.
-      await Future<void>.delayed(Duration.zero);
+  /// Touches à traduire pour ce périphérique, null si aucune règle ne le vise.
+  Map<int, int>? _keysFor(String sysPath) {
+    final String name;
+    try {
+      name = File('$sysPath/device/name').readAsStringSync().trim();
+    } on FileSystemException {
+      return null;
     }
-    for (final (d, _) in open.values) {
-      d.close();
+    for (final (pattern, keys) in _rules) {
+      if (pattern.hasMatch(name)) return keys;
     }
-    poller.dispose();
+    return null;
   }
 
-  unawaited(loop());
+  void close() {
+    for (final (device, _) in _open.values) {
+      device.close();
+    }
+    _open.clear();
+    _hotplug.close();
+    _poller.dispose();
+  }
 }

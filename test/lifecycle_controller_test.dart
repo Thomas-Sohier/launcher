@@ -27,8 +27,9 @@ class _FakeProcessHandle implements ProcessHandle {
 class _FakeProcess implements ProcessPort {
   int launches = 0;
   bool alive = true;
-  int? descendantChecksBeforeExit;
-  int _aliveChecks = 0;
+
+  /// Completed when the last process of the group is gone.
+  final groupGone = Completer<void>();
   bool stopSucceeds = true;
   bool continueSucceeds = true;
   late final _FakeProcessHandle handle;
@@ -57,12 +58,15 @@ class _FakeProcess implements ProcessPort {
   }
 
   @override
-  bool isAlive(ProcessScope scope) {
-    if (descendantChecksBeforeExit case final limit?) {
-      return _aliveChecks++ < limit;
-    }
-    return alive;
+  bool isAlive(ProcessScope scope) => alive;
+
+  @override
+  Future<void> exited(ProcessScope scope) async {
+    if (alive) await groupGone.future;
   }
+
+  @override
+  Future<void> dispose() async {}
 
   void exitLeader() => handle._exit.complete(0);
 
@@ -429,15 +433,18 @@ void main() {
   });
 
   test('leader exit keeps tracking live descendants', () async {
-    final process = _FakeProcess()..descendantChecksBeforeExit = 3;
+    final process = _FakeProcess();
     final controller = _controller(process, _FakeCompositor(), _FakeStore());
     addTearDown(controller.dispose);
     await controller.launch(_entry);
 
     process.exitLeader();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await pumpEventQueue();
     expect(controller.active, isNotNull);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    process
+      ..alive = false
+      ..groupGone.complete();
+    await pumpEventQueue();
     expect(controller.state, LifecycleState.stopped);
     expect(controller.active, isNull);
   });

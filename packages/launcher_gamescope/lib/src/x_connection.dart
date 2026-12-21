@@ -144,18 +144,9 @@ class XConnection {
     _x.sync(_display, 0);
   }
 
-  /// Bloque au plus [timeoutMs] ms jusqu'à ce que des événements soient lisibles.
-  bool waitForEvents(int timeoutMs) {
-    if (_x.pending(_display) > 0) return true;
-    return using((arena) {
-      // struct pollfd { int fd; short events; short revents; } = 8 octets.
-      final pfd = arena<Uint8>(8);
-      pfd.cast<Int32>().value = _x.connectionNumber(_display);
-      pfd.elementAt16(4).value = 1; // POLLIN
-      pfd.elementAt16(6).value = 0;
-      return _x.poll(pfd, 1, timeoutMs) > 0 || _x.pending(_display) > 0;
-    });
-  }
+  /// Lisible quand le serveur a envoyé quelque chose ; [drainEvents] doit
+  /// avoir vidé la file avant d'attendre dessus.
+  int get fd => _x.connectionNumber(_display);
 
   /// Vide la file d'événements et appelle [onEvent] pour ceux qui nous
   /// intéressent (type, fenêtre concernée, atome éventuel).
@@ -189,9 +180,6 @@ class XConnection {
 }
 
 extension on Pointer<Uint8> {
-  Pointer<Uint16> elementAt16(int byteOffset) =>
-      Pointer<Uint16>.fromAddress(address + byteOffset);
-
   Pointer<Uint64> elementAt64(int byteOffset) =>
       Pointer<Uint64>.fromAddress(address + byteOffset);
 }

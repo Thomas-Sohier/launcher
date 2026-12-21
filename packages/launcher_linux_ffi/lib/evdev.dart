@@ -1,3 +1,3 @@
 library;
 
-export 'src/evdev.dart' show EvdevDevice, EvdevDeviceState, EvdevPoller;
+export 'src/evdev.dart' show EvdevDevice, EvdevDeviceState;

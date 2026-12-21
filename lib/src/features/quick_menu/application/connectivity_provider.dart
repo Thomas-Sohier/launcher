@@ -9,6 +9,17 @@ final connectivityProvider =
       ConnectivityNotifier.new,
     );
 
+/// Keeps [connectivityProvider] in step with the system while watched, that is
+/// while the menu is on screen: a radio switched elsewhere shows at once.
+final connectivityFollowerProvider = Provider.autoDispose<void>((ref) {
+  final radios = ref.watch(connectivityProvider.notifier);
+  final subscription = ref
+      .watch(connectivityPortProvider)
+      .watch()
+      .listen(radios.observed);
+  ref.onDispose(subscription.cancel);
+});
+
 /// Radios shown by the menu: read when it opens, updated optimistically on a
 /// change, re-read after a failure (then the error is rethrown).
 class ConnectivityNotifier extends Notifier<ConnectivityStatus> {
@@ -16,6 +27,9 @@ class ConnectivityNotifier extends Notifier<ConnectivityStatus> {
   ConnectivityStatus build() => ConnectivityStatus.unavailable;
 
   ConnectivityPort get _port => ref.read(connectivityPortProvider);
+
+  /// A state announced by the system.
+  void observed(ConnectivityStatus status) => state = status;
 
   Future<void> load() async {
     try {

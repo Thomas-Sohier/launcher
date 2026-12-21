@@ -5,16 +5,6 @@ import 'package:launcher_linux_ffi/posix_signals.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('empty polling avoids loading libc and has a bounded lifecycle', () {
-    final poller = EvdevPoller();
-    expect(poller.wait([], timeout: Duration.zero), isEmpty);
-    expect(() => poller.wait([], timeout: const Duration(milliseconds: -1)),
-        throwsArgumentError);
-    poller.dispose();
-    poller.dispose();
-    expect(() => poller.wait([], timeout: Duration.zero), throwsStateError);
-  });
-
   test('device state makes held buttons and axes non-neutral', () {
     expect(
       const EvdevDeviceState(pressedKeys: {}, nonNeutralAxes: {}).isNeutral,

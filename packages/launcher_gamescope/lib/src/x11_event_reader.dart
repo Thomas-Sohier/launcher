@@ -3,25 +3,33 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:launcher_linux_ffi/fd_wait.dart';
+
 import 'x11_session.dart';
 import 'x_connection.dart';
 
 /// Messages de l'isolate vers la session. L'arrêt de l'isolate, voulu ou non,
 /// est annoncé par `null` (`onExit`).
-typedef _Ready = ({SendPort commands});
+typedef _Ready = ({bool ready});
 typedef _Failure = ({String error});
 
-const String _cmdStop = 'stop';
-
 class X11EventReader {
-  X11EventReader._(SendPort commands, this._events) : _commands = commands;
+  X11EventReader._(this._stop, this._events);
 
   /// Démarre la lecture de [display] ; lève [X11Exception] si l'isolate ne
   /// peut pas s'y connecter.
   static Future<X11EventReader> start(String? display) async {
     final inbox = ReceivePort();
     final events = StreamController<X11Event>.broadcast();
-    final ready = Completer<SendPort>();
+    final ready = Completer<void>();
+    final WakeSignal stop;
+    try {
+      stop = WakeSignal();
+    } on FdException catch (e) {
+      inbox.close();
+      throw X11Exception('$e');
+    }
+    final reader = X11EventReader._(stop, events);
 
     void fail(String reason) {
       if (!ready.isCompleted) ready.completeError(X11Exception(reason));
@@ -32,12 +40,14 @@ class X11EventReader {
         // Les derniers événements peuvent arriver après close().
         case final X11Event event when !events.isClosed:
           events.add(event);
-        case (:final SendPort commands):
-          ready.complete(commands);
+        case (ready: true):
+          ready.complete();
         case (:final String error):
           fail(error);
         case null:
           inbox.close();
+          reader._stopped = true;
+          stop.close();
           fail('X11 event isolate stopped');
           unawaited(events.close());
       }
@@ -45,30 +55,35 @@ class X11EventReader {
     try {
       await Isolate.spawn(
         _main,
-        (inbox.sendPort, display),
+        (inbox.sendPort, display, stop.fd),
         onExit: inbox.sendPort,
+        debugName: 'x11-events',
       );
     } catch (_) {
       inbox.close();
+      stop.close();
       rethrow;
     }
-    return X11EventReader._(await ready.future, events);
+    await ready.future;
+    return reader;
   }
 
-  final SendPort _commands;
+  final WakeSignal _stop;
+  bool _stopped = false;
   final StreamController<X11Event> _events;
 
   Stream<X11Event> get events => _events.stream;
 
-  /// L'isolate ferme sa connexion et s'arrête à son prochain tour.
+  /// L'isolate, endormi entre deux événements, est réveillé pour fermer sa
+  /// connexion et s'arrêter.
   Future<void> close() async {
-    _commands.send(_cmdStop);
+    if (!_stopped) _stop.signal();
     await _events.close();
   }
 }
 
-Future<void> _main((SendPort, String?) args) async {
-  final (out, display) = args;
+void _main((SendPort, String?, int) args) {
+  final (out, display, stopFd) = args;
   final XConnection connection;
   try {
     connection = XConnection.open(display);
@@ -77,21 +92,22 @@ Future<void> _main((SendPort, String?) args) async {
     out.send(failure);
     return;
   }
-  var stopped = false;
-  final commands = ReceivePort()..listen((_) => stopped = true);
-  final _Ready ready = (commands: commands.sendPort);
+  final poller = FdPoller();
+  const _Ready ready = (ready: true);
   out.send(ready);
 
   try {
     _watchExistingWindows(connection);
-    while (!stopped) {
-      if (connection.waitForEvents(100)) _forwardEvents(connection, out);
-      // Rend la main pour traiter la commande d'arrêt.
-      await Future<void>.delayed(const Duration(milliseconds: 1));
+    while (true) {
+      // Xlib lit parfois des événements en avance (pendant une requête) : ils
+      // ne rendraient plus la connexion lisible.
+      _forwardEvents(connection, out);
+      final woken = poller.wait([connection.fd, stopFd]).readable;
+      if (woken.contains(stopFd)) return;
     }
   } finally {
+    poller.dispose();
     connection.close();
-    commands.close();
   }
 }
 

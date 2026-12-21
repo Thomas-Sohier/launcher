@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:launcher_linux_ffi/posix_signals.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/lifecycle/linux/exit_watcher.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 import 'package:switch_launcher/src/lifecycle/linux/process_control.dart';
 import 'package:switch_launcher/src/lifecycle/linux/steam_game_launcher.dart';
@@ -20,6 +21,7 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class LinuxProcess implements ProcessPort {
   /// [environment] : celui du launcher (`DISPLAY` pour les jeux Steam).
+  /// [waitExit] remplace l'attente du noyau dans les tests.
   factory LinuxProcess({
     required Map<String, String> environment,
     ProcFs proc = const ProcFs(),
@@ -27,15 +29,22 @@ class LinuxProcess implements ProcessPort {
     DetachedStarter startDetached = _startDetached,
     Duration steamStartTimeout = const Duration(minutes: 3),
     Duration pollInterval = const Duration(milliseconds: 250),
+    ExitWait? waitExit,
   }) {
     final control = ProcessControl(proc: proc, signals: signals);
+    final exits = ExitWatcher(
+      control: control,
+      pollInterval: pollInterval,
+      wait: waitExit,
+    );
     return LinuxProcess._(
       proc,
       control,
+      exits,
       SteamGameLauncher(
         proc: proc,
         startDetached: startDetached,
-        isAlive: control.isAlive,
+        exited: exits.exited,
         display: environment['DISPLAY'],
         startTimeout: steamStartTimeout,
         pollInterval: pollInterval,
@@ -43,10 +52,11 @@ class LinuxProcess implements ProcessPort {
     );
   }
 
-  const LinuxProcess._(this._proc, this._control, this._steam);
+  const LinuxProcess._(this._proc, this._control, this._exits, this._steam);
 
   final ProcFs _proc;
   final ProcessControl _control;
+  final ExitWatcher _exits;
   final SteamGameLauncher _steam;
 
   @override
@@ -121,6 +131,12 @@ class LinuxProcess implements ProcessPort {
 
   @override
   bool isAlive(ProcessScope scope) => _control.isAlive(scope);
+
+  @override
+  Future<void> exited(ProcessScope scope) => _exits.exited(scope);
+
+  @override
+  Future<void> dispose() => _exits.dispose();
 
   @override
   Set<int> windowPids(ProcessScope scope) {

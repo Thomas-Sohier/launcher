@@ -56,6 +56,9 @@ abstract interface class ConnectivityPort {
   /// Ne lève jamais : une radio illisible est null.
   Future<ConnectivityStatus> read();
 
+  /// The current state, then each change, whoever made it. Never fails.
+  Stream<ConnectivityStatus> watch();
+
   /// Lèvent [ConnectivityException].
   Future<void> setWifi(bool on);
   Future<void> setBluetooth(bool on);
@@ -72,6 +75,9 @@ class UnsupportedConnectivity implements ConnectivityPort {
 
   @override
   Future<ConnectivityStatus> read() async => ConnectivityStatus.unavailable;
+
+  @override
+  Stream<ConnectivityStatus> watch() => const Stream.empty();
 
   @override
   Future<void> setWifi(bool on) async =>

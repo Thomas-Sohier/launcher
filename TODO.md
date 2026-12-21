@@ -327,6 +327,17 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [ ] **CPU au repos** : ~57 % d'un cœur à l'accueil, causé par la pulsation
   infinie du cadre de focus. Pulsation bornée à ~5 s après chaque arrivée du
   focus, **à mesurer sur la cible** (`top`, accueil sans entrée).
+- [x] **Réveils au repos** : isolates d'entrée et X11, fin des processus et
+  radios passés du sondage aux événements du noyau. Accueil au repos sous un
+  Sway headless, build release, backend evdev, 20 s : 39,8 réveils/s avant,
+  0,1 après.
+- [ ] **Réveils au repos, à valider sur la Legion Go** : volume, bouton power et
+  bouton Legion droit répondent toujours, y compris après une veille et quand
+  InputPlumber recrée sa manette ; stick bougé en jeu sans réveil de l'isolate
+  `evdev-passive-keys` ; retour à l'accueil dès qu'un jeu Steam se ferme ; Wi-Fi
+  et Bluetooth à jour dans le menu quand on les change ailleurs.
+- [ ] **Volume et luminosité dans le menu rapide** : lus à l'ouverture, pas
+  suivis. La luminosité a un uevent (`backlight`) ; `wpctl` n'a pas d'abonnement.
 - [ ] **Mesurer le gain mémoire/CPU** face à la session Steam d'origine
   (référence dans `BUGS.md`).
 - [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne

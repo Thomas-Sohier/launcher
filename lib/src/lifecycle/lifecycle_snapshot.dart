@@ -32,6 +32,11 @@ class LifecycleSnapshot {
   /// screen yet.
   final bool launching;
 
+  /// The application owns the screen: nothing of the launcher is visible,
+  /// except a quick menu opened above it.
+  bool get applicationOnScreen =>
+      state == LifecycleState.running && guideState == GuideSessionState.closed;
+
   @override
   bool operator ==(Object other) =>
       other is LifecycleSnapshot &&

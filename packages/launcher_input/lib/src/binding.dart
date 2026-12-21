@@ -235,7 +235,24 @@ class BindingDetector {
     return null;
   }
 
-  /// Appelé périodiquement par la boucle d'événements pour les appuis longs.
+  /// Temps restant avant que [feedTick] puisse valider un appui long, null si
+  /// aucun n'est en cours : la boucle d'événements peut dormir jusque-là.
+  Duration? get untilTick {
+    int? remaining;
+    for (final b in bindings) {
+      if (b.kind != BindingKind.longPress || _firedThisHold.contains(b)) {
+        continue;
+      }
+      final since = _pressedAt[b.codes[0]];
+      if (since == null) continue;
+      final left = since + b.longPress.inMilliseconds - _now();
+      if (remaining == null || left < remaining) remaining = left;
+    }
+    if (remaining == null) return null;
+    return Duration(milliseconds: remaining < 0 ? 0 : remaining);
+  }
+
+  /// À appeler quand [untilTick] est écoulé : valide les appuis longs.
   Binding? feedTick() {
     if (_pressedAt.isEmpty) return null;
     final now = _now();

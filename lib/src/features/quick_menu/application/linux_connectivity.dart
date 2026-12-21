@@ -9,20 +9,37 @@
 // - Mode avion : `rfkill block|unblock all`, qui coupe aussi le Wi-Fi côté
 //   noyau ; NetworkManager le voit comme `radio wifi` désactivée.
 //
-// argv fixes (aucune valeur d'utilisateur), pas de shell. Lecture :
-// `nmcli radio wifi` (« enabled » / « disabled ») et `rfkill list bluetooth`
-// (lignes « Soft blocked » / « Hard blocked »).
+// argv fixes (aucune valeur d'utilisateur), pas de shell.
+//
+// Lecture : `/sys/class/rfkill/*`, sans lancer de commande ; le noyau y tient
+// à jour les blocages logiciels et matériels, NetworkManager compris. Il émet
+// un uevent à chaque changement : rien n'est sondé.
 
 import 'dart:io';
 
+import 'package:launcher_linux_ffi/netlink.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/shared/async/state_watch.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
+/// Polling when uevents are unavailable, while the menu is open.
+const connectivityFallbackPollInterval = Duration(seconds: 3);
+
 class LinuxConnectivity implements ConnectivityPort {
-  LinuxConnectivity({CommandRunner? runner}) : _run = runner ?? Process.run;
+  /// [root] replaces `/` and [changes] the kernel notifications, so tests
+  /// read a fake tree.
+  LinuxConnectivity({
+    CommandRunner? runner,
+    String root = '',
+    Stream<void> Function()? changes,
+  }) : _run = runner ?? Process.run,
+       _root = root,
+       _changes = changes ?? (() => KernelEvents.deviceChanges('rfkill'));
 
   final CommandRunner _run;
+  final String _root;
+  final Stream<void> Function() _changes;
 
   static List<String> wifiSetArgv(bool on) => [
     'nmcli',
@@ -40,39 +57,55 @@ class LinuxConnectivity implements ConnectivityPort {
     if (on) 'block' else 'unblock',
     'all',
   ];
-  static const wifiGetArgv = ['nmcli', 'radio', 'wifi'];
-  static const bluetoothGetArgv = ['rfkill', 'list', 'bluetooth'];
+
+  @override
+  Stream<ConnectivityStatus> watch() => watchState(
+    read: read,
+    changes: _changes(),
+    pollEvery: (_) => null,
+    fallback: connectivityFallbackPollInterval,
+    settle: const Duration(milliseconds: 100),
+    name: 'LinuxConnectivity',
+    logger: Log.quickMenu,
+  );
 
   @override
   Future<ConnectivityStatus> read() async {
-    final results = await Future.wait([_wifi(), _bluetooth()]);
-    return ConnectivityStatus(wifi: results[0], bluetooth: results[1]);
-  }
-
-  Future<bool?> _wifi() async {
-    final out = await _output(wifiGetArgv);
-    return switch (out?.trim()) {
-      'enabled' => true,
-      'disabled' => false,
-      _ => null,
-    };
-  }
-
-  Future<bool?> _bluetooth() async {
-    final out = await _output(bluetoothGetArgv);
-    if (out == null) return null;
-    final soft = RegExp(r'Soft blocked:\s*(yes|no)').allMatches(out).toList();
-    if (soft.isEmpty) return null;
-    // On when no adapter is blocked, in software or in hardware.
-    return !out.contains(RegExp(r'(Soft|Hard) blocked:\s*yes'));
-  }
-
-  /// Standard output, or null when the command cannot run or fails.
-  Future<String?> _output(List<String> argv) async {
+    bool? wifi;
+    bool? bluetooth;
     try {
-      return await _run.checked(argv);
-    } on CommandException catch (error) {
-      Log.quickMenu.fine('${argv.join(' ')} failed: $error');
+      final switches = Directory('$_root/sys/class/rfkill').list();
+      await for (final entry in switches) {
+        final blocked = await _blocked(entry.path);
+        if (blocked == null) continue;
+        // A radio may have several switches (adapter, laptop key): it is on
+        // when none of them blocks it.
+        switch (await _read('${entry.path}/type')) {
+          case 'wlan':
+            wifi = (wifi ?? true) && !blocked;
+          case 'bluetooth':
+            bluetooth = (bluetooth ?? true) && !blocked;
+        }
+      }
+    } on FileSystemException catch (error) {
+      Log.quickMenu.fine('rfkill unreadable: $error');
+    }
+    return ConnectivityStatus(wifi: wifi, bluetooth: bluetooth);
+  }
+
+  /// In software or in hardware; null when the switch cannot be read, such as
+  /// one unplugged meanwhile.
+  Future<bool?> _blocked(String path) async {
+    final soft = await _read('$path/soft');
+    final hard = await _read('$path/hard');
+    if (soft == null || hard == null) return null;
+    return soft == '1' || hard == '1';
+  }
+
+  Future<String?> _read(String path) async {
+    try {
+      return (await File(path).readAsString()).trim();
+    } on FileSystemException {
       return null;
     }
   }

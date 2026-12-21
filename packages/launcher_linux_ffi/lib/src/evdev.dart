@@ -6,13 +6,14 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:launcher_input/launcher_input.dart';
 
+import 'libc.dart';
+
 const int kInputEventSize = 24;
 const int _kEventsBatchCount = 64;
 const int _kReadBufferSize = kInputEventSize * _kEventsBatchCount;
 
 const int _oRdonly = 0x0000;
 const int _oNonblock = 0x0800;
-const int pollin = 0x0001;
 
 // Linux input-event ioctl numbers for the 64-bit ABI targeted by the
 // application. EVIOCGRAB is _IOW('E', 0x90, int), while EVIOCGKEY(96) is
@@ -24,6 +25,10 @@ const int _evIoGrab = 0x40044590;
 // every key-state query fail with ENOTTY on Linux.
 const int _evIoCKey = 0x80604518;
 const int _evIoCAbsBase = 0x80184540;
+// EVIOCSMASK: _IOW('E', 0x93, struct input_mask), 16 bytes.
+const int _evIoCSMask = 0x40104593;
+const int _evSyn = 0x00;
+const int _evKey = 0x01;
 const int _keyBitmapBytes = 96;
 const int _maxAbsCode = 0x40;
 
@@ -41,21 +46,8 @@ typedef _IoctlNative = ffi.IntPtr Function(
     ffi.Int32, ffi.Uint64, ffi.Pointer<ffi.Void>);
 typedef _IoctlDart = int Function(int, int, ffi.Pointer<ffi.Void>);
 
-typedef _PollNative = ffi.Int32 Function(
-    ffi.Pointer<PollFd>, ffi.Uint64, ffi.Int32);
-typedef _PollDart = int Function(ffi.Pointer<PollFd>, int, int);
-
 typedef _ErrnoLocationNative = ffi.Pointer<ffi.Int32> Function();
 typedef _ErrnoLocationDart = ffi.Pointer<ffi.Int32> Function();
-
-final class PollFd extends ffi.Struct {
-  @ffi.Int32()
-  external int fd;
-  @ffi.Int16()
-  external int events;
-  @ffi.Int16()
-  external int revents;
-}
 
 final class NativeInputEvent extends ffi.Struct {
   @ffi.Int64()
@@ -88,6 +80,16 @@ final class NativeInputAbsInfo extends ffi.Struct {
   external int resolution;
 }
 
+/// `struct input_mask` (linux/input.h).
+final class _NativeInputMask extends ffi.Struct {
+  @ffi.Uint32()
+  external int type;
+  @ffi.Uint32()
+  external int codesSize;
+  @ffi.Uint64()
+  external int codes;
+}
+
 class EvdevDeviceState {
   const EvdevDeviceState({
     required this.pressedKeys,
@@ -102,20 +104,13 @@ class EvdevDeviceState {
 
 class EvdevDevice {
   EvdevDevice._(this._ffi, this.path, this._fd)
-      : _pollFd = malloc<PollFd>(),
-        _readBuffer = malloc<ffi.Uint8>(_kReadBufferSize) {
-    _pollFd.ref
-      ..fd = _fd
-      ..events = pollin
-      ..revents = 0;
-  }
+      : _readBuffer = malloc<ffi.Uint8>(_kReadBufferSize);
 
   final _EvdevFfi _ffi;
   final String path;
   int _fd;
   bool _grabbed = false;
 
-  final ffi.Pointer<PollFd> _pollFd;
   final ffi.Pointer<ffi.Uint8> _readBuffer;
 
   int get fd => _fd;
@@ -163,6 +158,32 @@ class EvdevDevice {
       malloc.free(flag);
     }
   }
+
+  /// Asks the kernel to deliver only the keys [codes] to this reader (Linux
+  /// 4.4): sticks, motion sensors and other keys no longer wake it up. Other
+  /// readers of the device are not affected. False when refused; every event
+  /// then keeps coming.
+  bool listenOnlyToKeys(Iterable<int> codes) {
+    if (!isOpen) throw StateError('Cannot filter a closed evdev device.');
+    // Under EV_SYN the mask selects event types, not codes.
+    return _setMask(_evKey, codes, _keyBitmapBytes) &&
+        _setMask(_evSyn, const [_evKey], 4);
+  }
+
+  bool _setMask(int type, Iterable<int> codes, int bytes) => using((arena) {
+        final bitmap = arena<ffi.Uint8>(bytes);
+        bitmap.asTypedList(bytes).fillRange(0, bytes, 0);
+        for (final code in codes) {
+          RangeError.checkValueInInterval(code, 0, bytes * 8 - 1, 'code');
+          bitmap[code >> 3] |= 1 << (code & 7);
+        }
+        final mask = arena<_NativeInputMask>();
+        mask.ref
+          ..type = type
+          ..codesSize = bytes
+          ..codes = bitmap.address;
+        return _ffi.ioctl(_fd, _evIoCSMask, mask.cast()) >= 0;
+      });
 
   /// Reads the kernel state before/after a hand-off. This is deliberately
   /// queried rather than inferred only from events, because a button may have
@@ -222,11 +243,6 @@ class EvdevDevice {
     }
   }
 
-  /// Helper statique pour exécuter un poll() multiplexé depuis l'Isolate.
-  static int _poll(ffi.Pointer<PollFd> fds, int count, int timeoutMs) {
-    return _EvdevFfi.instance.poll(fds, count, timeoutMs);
-  }
-
   static EvdevDevice open(String path) {
     final lib = _EvdevFfi.instance;
     final cPath = path.toNativeUtf8();
@@ -245,17 +261,6 @@ class EvdevDevice {
     } finally {
       malloc.free(cPath);
     }
-  }
-
-  List<InputEvent> readAvailable(Duration timeout) {
-    if (!isOpen) return const [];
-
-    _pollFd.ref.revents = 0;
-    final ready = _ffi.poll(_pollFd, 1, timeout.inMilliseconds);
-    if (ready <= 0) return const [];
-    if ((_pollFd.ref.revents & pollin) == 0) return const [];
-
-    return drainAvailable();
   }
 
   List<InputEvent> drainAvailable() {
@@ -293,66 +298,9 @@ class EvdevDevice {
       }
       _ffi.close(_fd);
       _fd = -1;
-      malloc.free(_pollFd);
       malloc.free(_readBuffer);
     }
   }
-}
-
-/// Owns the reusable poll buffer. No native pointers cross this API boundary.
-/// Call only from a worker isolate: waiting here blocks the current isolate.
-class EvdevPoller {
-  ffi.Pointer<PollFd>? _buffer;
-  int _capacity = 0;
-  bool _disposed = false;
-
-  List<EvdevDevice> wait(List<EvdevDevice> devices,
-      {required Duration timeout}) {
-    if (_disposed) throw StateError('EvdevPoller is disposed.');
-    if (timeout.isNegative) throw ArgumentError.value(timeout, 'timeout');
-    if (devices.isEmpty) return const [];
-    if (devices.any((device) => !device.isOpen)) {
-      throw StateError('Cannot poll a closed device.');
-    }
-    if (devices.length > _capacity) {
-      final next = malloc<PollFd>(devices.length + 4);
-      if (_buffer != null) malloc.free(_buffer!);
-      _buffer = next;
-      _capacity = devices.length + 4;
-    }
-    final buffer = _buffer!;
-    for (var i = 0; i < devices.length; i++) {
-      buffer[i]
-        ..fd = devices[i].fd
-        ..events = pollin
-        ..revents = 0;
-    }
-    final count =
-        EvdevDevice._poll(buffer, devices.length, timeout.inMilliseconds);
-    if (count <= 0) return const [];
-    return [
-      for (var i = 0; i < devices.length; i++)
-        if ((buffer[i].revents & pollin) != 0) devices[i],
-    ];
-  }
-
-  void dispose() {
-    if (_disposed) return;
-    _disposed = true;
-    if (_buffer != null) malloc.free(_buffer!);
-    _buffer = null;
-    _capacity = 0;
-  }
-}
-
-ffi.DynamicLibrary _openLibc() {
-  const candidates = ['libc.so.6', 'libc.so'];
-  for (final name in candidates) {
-    try {
-      return ffi.DynamicLibrary.open(name);
-    } catch (_) {}
-  }
-  return ffi.DynamicLibrary.process();
 }
 
 class _EvdevFfi {
@@ -361,7 +309,6 @@ class _EvdevFfi {
     this.read,
     this.close,
     this.ioctl,
-    this.poll,
     this._errnoLocation,
   );
 
@@ -369,7 +316,6 @@ class _EvdevFfi {
   final _ReadDart read;
   final _CloseDart close;
   final _IoctlDart ioctl;
-  final _PollDart poll;
   bool get hasIoctl => true;
   final _ErrnoLocationDart? _errnoLocation;
 
@@ -387,7 +333,7 @@ class _EvdevFfi {
           'The evdev input_event ABI requires 64-bit Linux.');
     }
 
-    final libc = _openLibc();
+    final libc = openLibc();
 
     _ErrnoLocationDart? errnoFunc;
     try {
@@ -406,7 +352,6 @@ class _EvdevFfi {
       libc.lookupFunction<_ReadNative, _ReadDart>('read'),
       libc.lookupFunction<_CloseNative, _CloseDart>('close'),
       libc.lookupFunction<_IoctlNative, _IoctlDart>('ioctl'),
-      libc.lookupFunction<_PollNative, _PollDart>('poll'),
       errnoFunc,
     );
   }

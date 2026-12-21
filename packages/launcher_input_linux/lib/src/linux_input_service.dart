@@ -11,6 +11,7 @@ import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
+import 'package:launcher_linux_ffi/fd_wait.dart';
 import 'package:logging/logging.dart';
 
 import 'input_isolate.dart';
@@ -22,6 +23,9 @@ class LinuxInputService implements InputService {
 
   Isolate? _isolate;
   SendPort? _cmd;
+
+  /// Wakes the isolate after each command; closed once it has exited.
+  WakeSignal? _wake;
   ReceivePort? _recv;
   ReceivePort? _errorPort;
   ReceivePort? _exitPort;
@@ -34,7 +38,12 @@ class LinuxInputService implements InputService {
   final _guide = StreamController<Binding>.broadcast();
   final _learned = StreamController<Binding>.broadcast();
   final _devices = StreamController<List<InputDeviceInfo>>.broadcast();
-  final _inputs = StreamController<DeviceInputEvent>.broadcast();
+
+  /// Raw events cross the isolates only while someone listens.
+  late final _inputs = StreamController<DeviceInputEvent>.broadcast(
+    onListen: () => _sendRawInput(true),
+    onCancel: () => _sendRawInput(false),
+  );
   final _nav = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
   final _errors = StreamController<String>.broadcast();
@@ -94,7 +103,7 @@ class LinuxInputService implements InputService {
       limitation:
           'Only discovered /dev/input/event* nodes are covered. SDL, hidraw, '
           'network or compositor paths are not controlled; hotplug coverage '
-          'is best effort between scans.',
+          'is best effort right after a device appears.',
     );
   }
 
@@ -144,7 +153,7 @@ class LinuxInputService implements InputService {
     final request = ++_nextIsolationRequest;
     _isolationPending = completer;
     _isolationPendingRequest = request;
-    _cmd?.send({
+    _send({
       'tag': InputCmd.acquireIsolation,
       'request': request,
       'timeoutMs': timeout.inMilliseconds,
@@ -176,7 +185,7 @@ class LinuxInputService implements InputService {
           // it could acquire EVIOCGRAB after this future has failed and leak
           // the grab without an owner.
           try {
-            _cmd?.send({
+            _send({
               'tag': InputCmd.cancelIsolation,
               'request': request,
             });
@@ -224,7 +233,7 @@ class LinuxInputService implements InputService {
     final request = ++_nextIsolationRequest;
     _isolationPending = completer;
     _isolationPendingRequest = request;
-    _cmd?.send({
+    _send({
       'tag': InputCmd.releaseIsolation,
       'request': request,
       'timeoutMs': timeout.inMilliseconds,
@@ -237,6 +246,16 @@ class LinuxInputService implements InputService {
       cancelAcquireOnTimeout: false,
     );
   }
+
+  void _send(Map<String, Object?> command) {
+    final port = _cmd;
+    if (port == null) return;
+    port.send(command);
+    _wake?.signal();
+  }
+
+  void _sendRawInput(bool enabled) =>
+      _send({'tag': InputCmd.rawInput, 'enabled': enabled});
 
   final Completer<void> _started = Completer<void>();
 
@@ -270,6 +289,8 @@ class LinuxInputService implements InputService {
     final exitPort = ReceivePort();
     _exitPort = exitPort;
     exitPort.listen((_) {
+      _wake?.close();
+      _wake = null;
       if (!_exited.isCompleted) _exited.complete();
       if (!_started.isCompleted) {
         _started.completeError(
@@ -281,16 +302,18 @@ class LinuxInputService implements InputService {
     });
 
     try {
+      final wake = _wake = WakeSignal();
       await Future.wait<void>([
         Isolate.spawn(
           inputIsolateMain,
-          recv.sendPort,
+          (recv.sendPort, wake.fd),
           onError: errorPort.sendPort,
           onExit: exitPort.sendPort,
           debugName: 'evdev-input',
         ).then((isolate) {
           if (_isDisposed) {
             isolate.kill(priority: Isolate.immediate);
+            _wake?.signal();
           } else {
             _isolate = isolate;
           }
@@ -299,6 +322,7 @@ class LinuxInputService implements InputService {
       ], eagerError: true);
       if (_isDisposed) throw StateError('Input service disposed during start.');
       setBindings(bindings);
+      if (_inputs.hasListener) _sendRawInput(true);
     } catch (e) {
       await dispose();
       rethrow;
@@ -482,7 +506,7 @@ class LinuxInputService implements InputService {
 
   @override
   void setBindings(List<Binding> bindings) {
-    _cmd?.send({
+    _send({
       'tag': InputCmd.setBindings,
       'bindings': bindings.map((b) => b.encode()).toList(growable: false),
     });
@@ -492,13 +516,13 @@ class LinuxInputService implements InputService {
   @override
   bool get canLearn => true;
   @override
-  void learnNext() => _cmd?.send({'tag': InputCmd.learn});
+  void learnNext() => _send({'tag': InputCmd.learn});
   @override
-  void cancelLearn() => _cmd?.send({'tag': InputCmd.cancelLearn});
+  void cancelLearn() => _send({'tag': InputCmd.cancelLearn});
 
   /// Force un rafraîchissement immédiat des périphériques.
   @override
-  void rescan() => _cmd?.send({'tag': InputCmd.rescan});
+  void rescan() => _send({'tag': InputCmd.rescan});
 
   /// Ferme proprement l'isolate et libère tous les StreamControllers.
   @override
@@ -522,7 +546,7 @@ class LinuxInputService implements InputService {
     ));
 
     try {
-      _cmd?.send({'tag': InputCmd.shutdown});
+      _send({'tag': InputCmd.shutdown});
     } catch (_) {}
 
     // Let the worker release its evdev descriptors and malloc buffers first.
@@ -531,6 +555,8 @@ class LinuxInputService implements InputService {
           .timeout(const Duration(seconds: 1), onTimeout: () {});
     }
     _isolate?.kill(priority: Isolate.immediate);
+    // A kill only takes effect once the isolate is awake.
+    _wake?.signal();
     _isolate = null;
     _recv?.close();
     _errorPort?.close();
