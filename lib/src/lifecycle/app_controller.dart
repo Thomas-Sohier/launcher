@@ -294,7 +294,8 @@ class AppController {
   void _clearPending() {
     _pending = null;
     _veil = false;
-    _stateCtrl.add(LifecycleState.stopped);
+    // A launch cancelled by dispose() unwinds after the streams are closed.
+    if (!_disposed) _stateCtrl.add(LifecycleState.stopped);
   }
 
   // --- Guide button dispatch (§6.11, §6.12) --------------------------------

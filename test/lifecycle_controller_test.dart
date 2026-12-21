@@ -250,6 +250,43 @@ class _FakeStore implements PausedSessionStore {
   }
 }
 
+/// A Steam-like launch that waits until [isCancelled] turns true, polling every
+/// [pollEvery], then abandons with [ProcessLaunchCancelledException].
+class _WaitingProcess extends _FakeProcess {
+  _WaitingProcess({this.pollEvery = const Duration(milliseconds: 5)});
+
+  final Duration pollEvery;
+  final started = Completer<void>();
+  bool? cancelledSeen;
+
+  @override
+  Future<ProcessLaunch> launch(
+    CatalogApplication application, {
+    bool Function()? isCancelled,
+  }) async {
+    launches++;
+    started.complete();
+    while (!(isCancelled?.call() ?? false)) {
+      await Future<void>.delayed(pollEvery);
+    }
+    cancelledSeen = true;
+    throw const ProcessLaunchCancelledException();
+  }
+}
+
+/// `showLauncher()` fails with a [CompositorException] once [gate] completes.
+class _GatedFailingCompositor extends _FakeCompositor {
+  final gate = Completer<void>();
+  int attempts = 0;
+
+  @override
+  Future<void> showLauncher() async {
+    attempts++;
+    await gate.future;
+    throw const CompositorException('launcher window not found');
+  }
+}
+
 AppController _controller(
   _FakeProcess process,
   _FakeCompositor sway,
@@ -738,6 +775,129 @@ void main() {
     expect(sw.elapsedMilliseconds, lessThan(140));
   });
 
+  test('dispose during a failing showLauncher() ends presentLauncher() '
+      'without emitting on the closed error stream (A1)', () async {
+    final sway = _GatedFailingCompositor();
+    final controller = _controller(_FakeProcess(), sway, _FakeStore());
+    final errors = <String>[];
+    controller.onError.listen(errors.add);
+
+    final present = controller.presentLauncher(
+      retryEvery: const Duration(milliseconds: 1),
+    );
+    await pumpEventQueue();
+    expect(sway.attempts, 1);
+
+    final disposing = controller.dispose();
+    sway.gate.complete();
+    await Future.wait([present, disposing]).timeout(const Duration(seconds: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(sway.attempts, 1, reason: 'the loop must not retry after dispose');
+    expect(errors, isEmpty);
+  });
+
+  test('presentLauncher() stops polling once disposed (A1)', () async {
+    final sway = _FakeCompositor()..launcherWindowMissing = 1 << 30;
+    final controller = _controller(_FakeProcess(), sway, _FakeStore());
+    final present = controller.presentLauncher(
+      retryEvery: const Duration(milliseconds: 1),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await controller.dispose();
+    await present.timeout(const Duration(seconds: 2));
+
+    final left = sway.launcherWindowMissing;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(sway.launcherWindowMissing, left);
+  });
+
+  test('a failed Guide opening publishes the error state and drops the '
+      'launch veil (A2)', () async {
+    final window = _FakeWindow()..failShow = true;
+    final controller = _guided(
+      _FakeProcess(),
+      _FakeStore(),
+      _FakeIsolation(),
+      window,
+    );
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+    final seen = <GuideSessionState>[];
+    controller.onState.listen((_) => seen.add(controller.snapshot.guideState));
+
+    await controller.openGuideMenu();
+    await pumpEventQueue();
+
+    expect(seen, contains(GuideSessionState.error));
+    expect(controller.snapshot.guideState, GuideSessionState.error);
+    expect(controller.snapshot.launching, isFalse);
+    expect(controller.state, LifecycleState.running);
+  });
+
+  test('reading the snapshot never changes the veil (A2)', () async {
+    final controller = _controller(
+      _FakeProcess(),
+      _FakeCompositor(),
+      _FakeStore(),
+    );
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+
+    expect(controller.snapshot.launching, isTrue);
+    expect(controller.snapshot.launching, isTrue);
+  });
+
+  test('dispose cancels a Steam launch that is still waiting (B5)', () async {
+    final process = _WaitingProcess();
+    final controller = _controller(process, _FakeCompositor(), _FakeStore());
+    final errors = <String>[];
+    controller.onError.listen(errors.add);
+
+    final launch = controller.launch(_entry);
+    await process.started.future;
+    expect(controller.snapshot.launching, isTrue);
+    expect(controller.snapshot.applicationId, _entry.id);
+
+    await controller.dispose();
+    await launch.timeout(const Duration(seconds: 2));
+
+    expect(process.cancelledSeen, isTrue);
+    expect(controller.hasActive, isFalse);
+    expect(controller.snapshot.launching, isFalse);
+    expect(errors, isEmpty, reason: 'a cancellation is not a failure');
+  });
+
+  test('a cancelled launch only noticed after dispose finished stays quiet '
+      '(B5)', () async {
+    final process = _WaitingProcess(
+      pollEvery: const Duration(milliseconds: 60),
+    );
+    final controller = _controller(process, _FakeCompositor(), _FakeStore());
+
+    final launch = controller.launch(_entry);
+    await process.started.future;
+    await controller.dispose();
+
+    await launch.timeout(const Duration(seconds: 2));
+    expect(process.cancelledSeen, isTrue);
+  });
+
+  test(
+    'the controller hands a live isCancelled to the process port (B5)',
+    () async {
+      bool Function()? probe;
+      final process = _ProbeProcess((cancelled) => probe = cancelled);
+      final controller = _controller(process, _FakeCompositor(), _FakeStore());
+      await controller.launch(_entry);
+
+      expect(probe, isNotNull);
+      expect(probe!(), isFalse);
+      await controller.dispose();
+      expect(probe!(), isTrue);
+    },
+  );
+
   test('the quick menu needs a running application', () async {
     final isolation = _ForegroundIsolation();
     final controller = AppController(
@@ -761,4 +921,19 @@ class _ForegroundIsolation extends _FakeIsolation
   @override
   Future<void> setApplicationForeground(bool value) async =>
       foreground.add(value);
+}
+
+class _ProbeProcess extends _FakeProcess {
+  _ProbeProcess(this.onLaunch);
+
+  final void Function(bool Function() isCancelled) onLaunch;
+
+  @override
+  Future<ProcessLaunch> launch(
+    CatalogApplication application, {
+    bool Function()? isCancelled,
+  }) {
+    onLaunch(isCancelled!);
+    return super.launch(application, isCancelled: isCancelled);
+  }
 }

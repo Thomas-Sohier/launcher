@@ -363,6 +363,54 @@ void main() {
       },
     );
 
+    test('focus : un xid du serveur secondaire n\'est pas pris pour la '
+        'session 0 (A3)', () async {
+      final events = <CompositorWindowEvent>[];
+      final sub = compositor.onWindow.listen(events.add);
+      Future<void> focus(int xid) async {
+        x11.properties[(_root, 'GAMESCOPE_FOCUSED_WINDOW')] = [xid];
+        x11.controller.add(
+          const X11Event(
+            X11EventKind.propertyChanged,
+            _root,
+            property: 'GAMESCOPE_FOCUSED_WINDOW',
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      // Une fenêtre connue sur chaque serveur, xids différents.
+      x11.properties[(10, '_NET_WM_PID')] = [1];
+      x11.controller.add(const X11Event(X11EventKind.windowCreated, 10));
+      second.properties[(20, '_NET_WM_PID')] = [2];
+      second.controller.add(const X11Event(X11EventKind.windowCreated, 20));
+      await Future<void>.delayed(Duration.zero);
+      events.clear();
+
+      await focus(20);
+      expect(events.single.change, CompositorWindowChange.focused);
+      expect(events.single.window.id, secondShift | 20);
+      expect(events.single.window.pid, 2);
+      expect(events.single.window.id, isNot(20));
+
+      await focus(10);
+      expect(events.last.window.id, 10);
+      expect(events.last.window.pid, 1);
+
+      // Xid connu d'aucun serveur : aucun faux id de session 0.
+      final count = events.length;
+      await focus(30);
+      expect(events, hasLength(count));
+
+      // Fenêtre secondaire détruite : son xid n'est plus résolu.
+      second.controller.add(const X11Event(X11EventKind.windowDestroyed, 20));
+      await Future<void>.delayed(Duration.zero);
+      final afterClose = events.length;
+      await focus(20);
+      expect(events, hasLength(afterClose));
+      await sub.cancel();
+    });
+
     test('close ferme toutes les sessions', () async {
       await compositor.close();
       expect(x11.closed && second.closed, isTrue);
