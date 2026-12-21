@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/features/catalog/application/launch_history.
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
+import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
@@ -26,5 +27,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createControllerBatteryPort = () => const UnsupportedControllerBattery();
   // ...nor reads its `/proc` or runs `df` for the About page.
   createSystemInfoPort = () => const UnsupportedSystemInfo();
+  // ...nor lists the Steam games, Flatpaks and .desktop entries installed
+  // on the developer's machine.
+  createAppSourcePorts = unsupportedAppSources;
   await testMain();
 }

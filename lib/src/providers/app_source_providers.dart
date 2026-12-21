@@ -15,8 +15,12 @@ import 'package:switch_launcher/src/features/catalog/application/sources/source_
 import 'package:switch_launcher/src/features/catalog/application/sources/steam_library.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
-/// One port per source kind. Overridden in tests.
-final appSourcePortsProvider = Provider<List<AppSourcePort>>((ref) {
+/// Real sources of this platform. Replaced in tests by
+/// `test/flutter_test_config.dart`, so no test reads the developer's `$HOME`.
+List<AppSourcePort> Function() createAppSourcePorts = platformAppSources;
+
+/// Installed-application backends of the running platform.
+List<AppSourcePort> platformAppSources() {
   if (Platform.isLinux) {
     final environment = SourceEnvironment.fromMap(Platform.environment);
     return [
@@ -25,9 +29,17 @@ final appSourcePortsProvider = Provider<List<AppSourcePort>>((ref) {
       DesktopEntries(environment),
     ];
   }
-  return const [
-    UnsupportedAppSource(CatalogSourceKind.steam),
-    UnsupportedAppSource(CatalogSourceKind.flatpak),
-    UnsupportedAppSource(CatalogSourceKind.desktop),
-  ];
-});
+  return unsupportedAppSources();
+}
+
+/// Every source kind, each one empty.
+List<AppSourcePort> unsupportedAppSources() => const [
+  UnsupportedAppSource(CatalogSourceKind.steam),
+  UnsupportedAppSource(CatalogSourceKind.flatpak),
+  UnsupportedAppSource(CatalogSourceKind.desktop),
+];
+
+/// One port per source kind. Overridden in tests.
+final appSourcePortsProvider = Provider<List<AppSourcePort>>(
+  (ref) => createAppSourcePorts(),
+);
