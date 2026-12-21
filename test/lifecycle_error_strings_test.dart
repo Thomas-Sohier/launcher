@@ -32,6 +32,7 @@ const _messages = <String>[
   'Could not restore input after Guide error: boom',
   'Guide operation failed while disposing: boom',
   'could not return to launcher: boom',
+  'could not adopt window of "Demo": boom',
   'could not show Guide menu: boom',
   'application could not be restored safely',
   'could not resume process group for close: boom',

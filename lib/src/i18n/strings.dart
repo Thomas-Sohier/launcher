@@ -85,6 +85,12 @@ class AppStrings {
     if (observe != null) {
       return 'Impossible de suivre le processus ${observe[1]}$tail';
     }
+    final adopt = RegExp(
+      r'^[Cc]ould not adopt window of "(.+)"$',
+    ).firstMatch(s);
+    if (adopt != null) {
+      return 'Impossible de rattacher la fenêtre de « ${adopt[1]} »$tail';
+    }
     final pause = RegExp(
       r'^[Cc]ould not pause application for (.+)$',
     ).firstMatch(s);
