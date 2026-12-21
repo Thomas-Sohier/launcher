@@ -40,6 +40,12 @@ ssh thomas@10.0.0.3 'cd ~/projets/switch_launcher-legion \
   && flutter build linux --release'
 ```
 
+Si l'on travaille directement sur le serveur (clone `~/projets/switch_launcher`,
+`hostname -I` contient `10.0.0.3`), pas de `scp` ni de `ssh` : faire le
+`git pull` du bundle dans `~/projets/switch_launcher-legion` en local, et pour
+le déploiement (§3), lancer le `tar` du serveur sans le préfixe
+`ssh thomas@10.0.0.3` (vu le 21/12/2026).
+
 Le Flutter du serveur (3.47.3) réécrit `pubspec.lock` au build. Si le `git pull` refuse à cause de ce fichier, lancer d'abord `git checkout -- pubspec.lock` (vu le 21/12/2026).
 
 Le bundle (26 Mo) exige au plus GLIBC_2.34 et tourne tel quel sur Bazzite.
