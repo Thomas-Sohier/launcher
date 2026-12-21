@@ -108,6 +108,7 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
       pid: pid,
       pgid: pgid,
       startTimeTicks: startTimeTicks,
+      tree: spec.processTree,
     );
   }
 

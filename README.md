@@ -562,7 +562,9 @@ touches sont ignorées jusqu'à ce que la fenêtre soit prise (ou que le délai
 Tant que la fenêtre n'est pas apparue, **B annule** le démarrage : SIGTERM
 au groupe de processus, puis SIGKILL après `close_timeout_ms`.
 Un jeu Steam ou un `.exe` lancé par `exe_runner` a 3 minutes : Proton peut
-y créer son préfixe ou se télécharger au premier lancement.
+y créer son préfixe ou se télécharger au premier lancement. Un tel `.exe` est
+suivi par son arbre de processus, pas par son groupe : le conteneur de Proton
+(pressure-vessel) démarre le jeu dans sa propre session.
 
 Le dock donne aussi accès à *Bibliothèque* (première pastille : **A** ouvre la
 grille *Tous les logiciels*, filtre *Tout*, comme la tuile en bout de rangée ;

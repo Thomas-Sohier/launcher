@@ -176,9 +176,7 @@ class AppController {
     try {
       final node = await _awaitWindow(
         inst,
-        inst.tree
-            ? _options.steamWindowTimeout
-            : entry.launchSpec.startTimeout ?? _options.launchTimeout,
+        inst.tree ? _options.steamWindowTimeout : _options.launchTimeout,
       );
       // closeActive() may have completed while the compositor was being polled.
       if (!identical(_active, inst)) return;

@@ -51,7 +51,7 @@ class ApplicationLaunchSpec {
     this.guideAction = GuideAction.pauseMenu,
     this.steamAppId,
     this.environment = const {},
-    this.startTimeout,
+    this.processTree = false,
   }) : _arguments = arguments;
   final String executable;
   final List<String> _arguments;
@@ -72,10 +72,10 @@ class ApplicationLaunchSpec {
   /// (`WINEPREFIX`, `PROTONPATH`…).
   final Map<String, String> environment;
 
-  /// How long the window may take to appear, when the program needs longer
-  /// than `launch_timeout_ms` (Wine/Proton creating a prefix). Null: the
-  /// configured timeout.
-  final Duration? startTimeout;
+  /// Follow every descendant of the program rather than its process group:
+  /// Proton's container starts the game in a session of its own. Signals
+  /// then reach the tree, and the window may take as long as a Steam game's.
+  final bool processTree;
 
   @override
   bool operator ==(Object other) =>
@@ -89,7 +89,7 @@ class ApplicationLaunchSpec {
       guideAction == other.guideAction &&
       steamAppId == other.steamAppId &&
       mapEquals(environment, other.environment) &&
-      startTimeout == other.startTimeout;
+      processTree == other.processTree;
 
   @override
   int get hashCode => Object.hash(
@@ -104,7 +104,7 @@ class ApplicationLaunchSpec {
     Object.hashAllUnordered(
       environment.entries.map((e) => Object.hash(e.key, e.value)),
     ),
-    startTimeout,
+    processTree,
   );
 }
 
