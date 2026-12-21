@@ -103,7 +103,8 @@ manette xpadneo, session kiosk et dépannage SSH : voir `README.md` §Build et
 **Legion Go (Bazzite / gamescope)** : build sur le serveur, déploiement,
 lancement d'un essai, contrôle et restauration de l'état de la console →
 **`docs/legion_go_runbook.md`**. Le lire avant toute action sur la console,
-et le compléter dès qu'une commande ou un piège nouveau apparaît.
+et le compléter dès qu'une commande ou un piège nouveau apparaît. Les bugs
+constatés et pas encore corrigés vont dans **`BUGS.md`**.
 
 ## Documentation — règle permanente
 
