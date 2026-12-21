@@ -159,6 +159,11 @@ abstract interface class ProcessPort {
   bool groupAlive(int pgid, {bool tree = false});
   bool pidInGroup(int pid, int pgid, {bool tree = false});
   Set<int> groupPids(int pgid, {bool tree = false});
+
+  /// The pids a window of the group may announce (`_NET_WM_PID`): those of
+  /// [groupPids], plus each one's pid inside its own pid namespace — a
+  /// Flatpak app sees itself as pid 2 in its sandbox and says so.
+  Set<int> windowPids(int pgid, {bool tree = false});
   Future<void> terminateGroup(int pgid, Duration timeout, {bool tree = false});
 }
 

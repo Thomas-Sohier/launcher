@@ -1228,7 +1228,8 @@ void main() {
             title: 'Nightjar',
             exec: 'flatpak',
             args: ['run', 'io.github.ramazankara.nightjar'],
-            icon: '/home/thomas/.local/share/flatpak/exports/share/icons/'
+            icon:
+                '/home/thomas/.local/share/flatpak/exports/share/icons/'
                 'hicolor/256x256/apps/io.github.ramazankara.nightjar.png',
           ),
         ],

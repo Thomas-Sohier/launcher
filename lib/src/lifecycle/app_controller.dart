@@ -208,7 +208,7 @@ class AppController {
 
       await Future<void>.delayed(const Duration(milliseconds: 150));
 
-      final pids = _process.groupPids(inst.pgid, tree: inst.tree)
+      final pids = _process.windowPids(inst.pgid, tree: inst.tree)
         ..add(inst.pid);
       try {
         final node = await _compositor.findWindow(pids);
@@ -771,7 +771,9 @@ class AppController {
       final winPid = window.pid;
       if (winPid != null &&
           (winPid == inst.pid ||
-              _process.pidInGroup(winPid, inst.pgid, tree: inst.tree))) {
+              _process
+                  .windowPids(inst.pgid, tree: inst.tree)
+                  .contains(winPid))) {
         _windowCompleter!.complete(window);
       }
     }

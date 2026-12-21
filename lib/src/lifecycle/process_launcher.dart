@@ -345,6 +345,29 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     return found;
   }
 
+  @override
+  Set<int> windowPids(int pgid, {bool tree = false}) {
+    final host = groupPids(pgid, tree: tree);
+    return {
+      ...host,
+      for (final pid in host)
+        if (_innerPid(pid) case final inner?) inner,
+    };
+  }
+
+  /// Last field of `NSpid:` in `/proc/<pid>/status`: the pid in the innermost
+  /// namespace; null when the process is not in a nested one.
+  int? _innerPid(int pid) {
+    try {
+      for (final line in File('$_procRoot/$pid/status').readAsLinesSync()) {
+        if (!line.startsWith('NSpid:')) continue;
+        final ids = line.substring(6).trim().split(RegExp(r'\s+'));
+        return ids.length > 1 ? int.tryParse(ids.last) : null;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// [root] and all its descendants.
   Set<int> _treePids(int root) {
     final children = <int, List<int>>{};

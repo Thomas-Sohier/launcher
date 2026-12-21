@@ -93,6 +93,19 @@ void main() {
     expect(launch.startTimeTicks, 1600);
   });
 
+  test('window pids add the pid seen inside a sandbox (Flatpak)', () {
+    process(700, 500, ['/usr/bin/bwrap']);
+    process(701, 700, ['/app/bin/app']);
+    File(
+      '${proc.path}/700/status',
+    ).writeAsStringSync('Name:\tbwrap\nNSpid:\t700\n');
+    File(
+      '${proc.path}/701/status',
+    ).writeAsStringSync('Name:\tapp\nNSpid:\t701\t2\nPPid:\t700\n');
+
+    expect(launcher().windowPids(700, tree: true), {700, 701, 2});
+  });
+
   test('pausing and closing the game never signal the Steam client', () async {
     process(600, 500, ['/x/reaper', 'SteamLaunch', 'AppId=2868840', '--', 'g']);
     process(601, 600, ['/x/game']);

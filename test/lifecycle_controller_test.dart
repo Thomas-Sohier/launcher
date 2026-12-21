@@ -68,6 +68,8 @@ class _FakeProcess implements ProcessPort {
 
   @override
   Set<int> groupPids(int pgid, {bool tree = false}) => {101};
+  @override
+  Set<int> windowPids(int pgid, {bool tree = false}) => {101};
 
   @override
   Future<void> terminateGroup(

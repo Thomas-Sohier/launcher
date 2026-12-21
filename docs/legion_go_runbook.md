@@ -167,6 +167,11 @@ DISPLAY=:1 xwininfo -root -children
 DISPLAY=:1 xprop -id <fenêtre> _NET_WM_PID STEAM_GAME
 ```
 
+Une appli Flatpak annonce le PID vu dans son bac à sable (souvent `2`), pas
+celui de l'hôte : le launcher le retrouve par la ligne `NSpid:` de
+`/proc/<pid>/status` (`ProcessPort.windowPids`). Pour le vérifier :
+`grep NSpid /proc/$(pgrep -f /app/)/status`.
+
 ## 6. À ne pas faire
 
 - Ne pas créer l'override de session
