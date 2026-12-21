@@ -37,6 +37,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
@@ -93,7 +94,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         }
         if (state != ShellMode.controllers) _lifecycle?.handleGuide();
       }),
-      input.onActivity.listen((_) => _lifecycle?.wakeDisplay()),
+      input.onActivity.listen((_) {
+        _lifecycle?.wakeDisplay();
+        ref.read(screenIdlePortProvider).reportActivity();
+      }),
       input.onLearned.listen(_onLearned),
       input.onError.listen(_feedback.toast),
     ];

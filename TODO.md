@@ -159,6 +159,16 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   `KillUserProcesses=true` sur Bazzite). Le focus gamescope est **validé** :
   `Window focus changed … to: 58720259` (fenêtre du launcher) dans le journal
   de la session.
+- [x] **Veille sous KDE (21/12/2026)** : lancé dans un gamescope imbriqué
+  depuis le Bureau, l'écran s'éteignait après 60 s alors qu'on naviguait
+  (manette invisible pour KDE). Corrigé par `ScreenIdlePort` (inhibition
+  `org.freedesktop.ScreenSaver` tenue 60 s après le dernier appui) ;
+  `SimulateUserActivity` essayé d'abord : ignoré par KDE Wayland. À valider :
+  l'inhibition ne rallume pas un écran déjà éteint.
+- [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne
+  n'assombrit ni n'éteint l'écran (ni gamescope ni steamos-manager). Le
+  launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`
+  du compositeur gamescope aujourd'hui vide).
 - [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib (`Pointer.fromFunction`) appelé depuis les deux isolates ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
 - [ ] **Catalogue Steam / Flatpak / .desktop** sur la Legion Go : vrais
   `libraryfolders.vdf` et `appmanifest_*.acf` (jeux sur carte SD, outils

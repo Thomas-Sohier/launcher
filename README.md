@@ -431,6 +431,14 @@ implémentation Linux : steamos-manager (D-Bus session) pour profil/TDP, logind
 n'émet jamais la touche menu rapide ; un binding configurable reste à écrire
 (voir `TODO.md`). Dépendances système : `wpctl` (PipeWire), steamos-manager.
 
+**Veille de l'écran** (`features/idle/`) : les bureaux ne comptent pas la
+manette comme une activité, et InputPlumber en mode d'interception ne la
+montre même plus au compositeur. Chaque appui est signalé au contrat
+`ScreenIdlePort` ; sous Linux, `LinuxScreenIdle` tient une inhibition
+`org.freedesktop.ScreenSaver` (D-Bus session : KDE, GNOME…) et la rend 60 s
+après le dernier appui, pour que les délais de veille du bureau reprennent.
+Sans ce service (session gamescope), rien n'est fait.
+
 Pendant le démarrage, un voile nomme l'application et l'accueil est gelé : les
 touches sont ignorées jusqu'à ce que la fenêtre soit prise (ou que le délai
 `launch_timeout_ms` expire, la session repassant alors la main à l'accueil).
