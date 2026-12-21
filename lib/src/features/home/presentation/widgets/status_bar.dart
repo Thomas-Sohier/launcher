@@ -6,7 +6,6 @@
 // toggleable in Settings › Appearance › Status bar.
 
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -14,10 +13,10 @@ import 'package:switch_launcher/src/features/battery/models/battery_status.dart'
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
-import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 
 class StatusBar extends StatelessWidget {
@@ -156,15 +155,13 @@ class _UserAvatar extends StatelessWidget {
   Widget _face(BuildContext context, String name) {
     switch (avatar) {
       case ImageAvatar(:final path):
-        final file = File(resolveAssetPath(context.launcher.assetsRoot, path));
+        // A picture that moved away leaves the initial: never an error
+        // box in the corner of a kiosk.
         return ClipOval(
-          child: Image.file(
-            file,
-            fit: BoxFit.cover,
-            cacheWidth: (size * 3).round(),
-            // A picture that moved away leaves the initial: never an error
-            // box in the corner of a kiosk.
-            errorBuilder: (_, __, ___) => _initial(context, name),
+          child: AppArtwork.path(
+            path: path,
+            width: size,
+            fallback: _initial(context, name),
           ),
         );
       case ColourAvatar(:final color):

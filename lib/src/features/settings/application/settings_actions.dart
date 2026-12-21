@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_organiz
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
@@ -37,6 +38,10 @@ class SettingsActions {
   void _toast(String text) => ref.read(toastProvider.notifier).show(text);
 
   /// A failure: the pill wears the danger colour instead of the accent.
+  /// Translated message of a [GameLibraryException], else the raw error.
+  Object _detail(Object error) =>
+      error is GameLibraryException ? _strings.text(error.message) : error;
+
   void _fail(String text) => ref.read(toastProvider.notifier).error(text);
 
   /// Shows an English message, translated when the UI is in French.
@@ -351,7 +356,7 @@ class SettingsActions {
         icons: ref.read(iconResolverProvider),
       );
     } catch (error) {
-      _fail(_strings.labelled('Could not add the application', error));
+      _fail(_strings.labelled('Could not add the application', _detail(error)));
       return;
     }
     if (ref.read(configProvider).value?.entryById(entry.id) != null) {
@@ -386,7 +391,7 @@ class SettingsActions {
         id: id,
       );
     } catch (error) {
-      _fail(_strings.labelled('Could not add the application', error));
+      _fail(_strings.labelled('Could not add the application', _detail(error)));
       return;
     }
     await updateApplication(

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/application/linux_battery.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/providers/stream_notifier.dart';
 
 BatteryPort platformBattery() {
   if (Platform.isLinux) return LinuxBattery();
@@ -25,14 +26,11 @@ final batteryStatusProvider =
       BatteryStatusNotifier.new,
     );
 
-class BatteryStatusNotifier extends Notifier<BatteryStatus?> {
+class BatteryStatusNotifier extends StreamFollowingNotifier<BatteryStatus?> {
   @override
-  BatteryStatus? build() {
-    final subscription = ref
-        .watch(batteryPortProvider)
-        .watch()
-        .listen((next) => state = next);
-    ref.onDispose(subscription.cancel);
-    return null;
-  }
+  Stream<BatteryStatus?> watchSource() =>
+      ref.watch(batteryPortProvider).watch();
+
+  @override
+  BatteryStatus? get initial => null;
 }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -46,8 +47,20 @@ void main() {
     );
     final status = tester.widget<StatusBar>(find.byType(StatusBar));
     final focus = container.read(focusProvider.notifier);
+    final rebuilt = <String>[];
+    debugOnRebuildDirtyWidget = (element, _) {
+      final type = element.widget.runtimeType.toString();
+      if (type == 'CatalogTile' || type == 'Dock') {
+        rebuilt.add(type);
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
     focus.right();
     await tester.pumpAndSettle();
+    debugOnRebuildDirtyWidget = null;
+    // Moving the cursor never rebuilds a tile or the dock.
+    expect(rebuilt, isEmpty);
+    expect(find.byType(CatalogTile), findsWidgets);
     expect(tester.widget<TileRow>(find.byType(TileRow)).selectedIndex, 1);
     expect(identical(status, tester.widget(find.byType(StatusBar))), isTrue);
 

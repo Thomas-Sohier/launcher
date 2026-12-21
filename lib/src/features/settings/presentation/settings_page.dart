@@ -9,7 +9,6 @@ import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/presentation/file_panel_view.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
-import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
@@ -74,7 +73,7 @@ class SettingsPage extends StatelessWidget {
                         ],
                       ),
                     ),
-                    _SettingsHintHost(nav: nav),
+                    _SettingsHintHost(nav: nav, settings: settings),
                   ],
                 ),
               ),
@@ -123,11 +122,12 @@ class _SettingsSidebarHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fixed = nav;
-    final current = (fixed ?? ref.watch(settingsNavProvider))!;
-    return _SettingsSidebar(
-      selectedCategory: current.categoryIndex,
-      onContent: current.onContent,
-    );
+    final (category, onContent) = fixed != null
+        ? (fixed.categoryIndex, fixed.onContent)
+        : ref.watch(
+            settingsNavProvider.select((n) => (n.categoryIndex, n.onContent)),
+          );
+    return _SettingsSidebar(selectedCategory: category, onContent: onContent);
   }
 }
 
@@ -144,23 +144,49 @@ class _SettingsContentHost extends ConsumerWidget {
   final Settings settings;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _SettingsContentPane(
-    nav: nav ?? ref.watch(settingsNavProvider),
-    gameFolders: nav == null ? ref.watch(filePanelProvider) : gameFolders,
-    view: view,
-    settings: settings,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fixed = nav;
+    final (category, learning) = fixed != null
+        ? (fixed.categoryIndex, fixed.learning)
+        : ref.watch(
+            settingsNavProvider.select((n) => (n.categoryIndex, n.learning)),
+          );
+    return _SettingsContentPane(
+      fixedNav: fixed,
+      categoryIndex: category,
+      learning: learning,
+      gameFolders: fixed == null ? ref.watch(filePanelProvider) : gameFolders,
+      view: view,
+      settings: fixed == null ? ref.watch(settingsProvider) : settings,
+    );
+  }
 }
 
 class _SettingsHintHost extends ConsumerWidget {
-  const _SettingsHintHost({required this.nav});
+  const _SettingsHintHost({required this.nav, required this.settings});
   final SettingsNavState? nav;
+  final Settings settings;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _SettingsHintBar(
-    nav: nav ?? ref.watch(settingsNavProvider),
-    settings: ref.watch(settingsProvider),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fixed = nav;
+    if (fixed != null) return _SettingsHintBar(nav: fixed, settings: settings);
+    final (onContent, editing, category, row) = ref.watch(
+      settingsNavProvider.select(
+        (n) => (n.onContent, n.editing, n.categoryIndex, n.rowIndex),
+      ),
+    );
+    return _SettingsHintBar(
+      // The hint bar reads whether a value is being edited, never its value.
+      nav: SettingsNavState(
+        categoryIndex: category,
+        rowIndex: row,
+        onContent: onContent,
+        editValue: editing ? 0 : null,
+      ),
+      settings: ref.watch(settingsProvider),
+    );
+  }
 }
 
 class _SettingsSidebar extends StatelessWidget {
@@ -258,33 +284,62 @@ class _SidebarItem extends StatelessWidget {
   }
 }
 
-class _SettingsContentPane extends StatefulWidget {
+class _SettingsContentPane extends ConsumerStatefulWidget {
   const _SettingsContentPane({
-    required this.nav,
+    required this.fixedNav,
+    required this.categoryIndex,
+    required this.learning,
     required this.gameFolders,
     required this.view,
     required this.settings,
   });
-  final SettingsNavState nav;
+
+  /// Navigation frozen for previews; null follows [settingsNavProvider].
+  final SettingsNavState? fixedNav;
+  final int categoryIndex;
+  final bool learning;
   final FilePanel? gameFolders;
   final SettingsView view;
   final Settings settings;
 
   @override
-  State<_SettingsContentPane> createState() => _SettingsContentPaneState();
+  ConsumerState<_SettingsContentPane> createState() =>
+      _SettingsContentPaneState();
 }
 
-class _SettingsContentPaneState extends State<_SettingsContentPane> {
+class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
   final ScrollController _scrollController = ScrollController();
+
+  CatDef get _cat => kSettingsSchema[widget.categoryIndex];
+
+  SettingsNavState get _nav => widget.fixedNav ?? ref.read(settingsNavProvider);
 
   @override
   void initState() {
     super.initState();
     // Opened on a low row: start there instead of off screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.nav.onContent) {
+      if (mounted && _nav.onContent) {
         _scrollToRow(animate: false);
       }
+    });
+    // The pane does not rebuild when the cursor moves between rows (each row
+    // host does), so the scroll follows the cursor through a listener.
+    if (widget.fixedNav == null) {
+      ref.listenManual(
+        settingsNavProvider.select(
+          (n) => (n.onContent, n.rowIndex, n.categoryIndex),
+        ),
+        (previous, next) {
+          if (next.$1 && next != previous) _scrollAfterFrame();
+        },
+      );
+    }
+  }
+
+  void _scrollAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollToRow(animate: true);
     });
   }
 
@@ -295,8 +350,9 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
   /// category heading stays visible.
   void _scrollToRow({required bool animate}) {
     if (!_scrollController.hasClients) return;
-    final cat = widget.nav.category;
-    final rowIndex = widget.nav.rowIndex;
+    final nav = _nav;
+    final cat = _cat;
+    final rowIndex = nav.rowIndex;
     final selectable = cat.selectableRowIndexesFor(widget.settings);
     final duration = animate
         ? context.style.settings.scrollAnimation
@@ -328,12 +384,14 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
   @override
   void didUpdateWidget(covariant _SettingsContentPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.nav.onContent &&
-        (widget.nav.rowIndex != oldWidget.nav.rowIndex ||
-            widget.nav.categoryIndex != oldWidget.nav.categoryIndex)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _scrollToRow(animate: true);
-      });
+    final nav = widget.fixedNav;
+    final old = oldWidget.fixedNav;
+    if (nav != null &&
+        old != null &&
+        nav.onContent &&
+        (nav.rowIndex != old.rowIndex ||
+            nav.categoryIndex != old.categoryIndex)) {
+      _scrollAfterFrame();
     }
   }
 
@@ -343,38 +401,9 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
     super.dispose();
   }
 
-  Widget _buildRow(
-    CatDef cat,
-    int rowIndex,
-    List<int> selectable,
-    AppStrings strings,
-  ) {
-    final def = cat.rows[rowIndex];
-    if (def.isSectionHeading) return _SectionHeading(label: def.label);
-    final isSelected = widget.nav.onContent && rowIndex == widget.nav.rowIndex;
-    final next = rowIndex + 1 < cat.rows.length ? cat.rows[rowIndex + 1] : null;
-    final tile = _SettingRowTile(
-      def: def,
-      isSelected: isSelected,
-      view: widget.view,
-      settings: widget.settings,
-      value: def.value?.call(widget.view, widget.settings, strings) ?? '',
-      editValue: isSelected ? widget.nav.editValue : null,
-      enabled: def.isEnabled(widget.settings),
-      showRule: next != null && !next.isSectionHeading,
-    );
-    return selectable.contains(rowIndex)
-        ? Touchable(
-            target: TouchItem(TouchArea.settingsRow, rowIndex),
-            child: tile,
-          )
-        : tile;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final strings = context.launcher.strings;
-    final cat = widget.nav.category;
+    final cat = _cat;
     final selectable = cat.selectableRowIndexesFor(widget.settings);
     if (_rowKeys.length != cat.rows.length) {
       _rowKeys = List.generate(cat.rows.length, (_) => GlobalKey());
@@ -393,13 +422,20 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
                 for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
                   KeyedSubtree(
                     key: _rowKeys[rowIndex],
-                    child: _buildRow(cat, rowIndex, selectable, strings),
+                    child: _SettingRowHost(
+                      fixedNav: widget.fixedNav,
+                      cat: cat,
+                      rowIndex: rowIndex,
+                      selectable: selectable.contains(rowIndex),
+                      view: widget.view,
+                      settings: widget.settings,
+                    ),
                   ),
               ],
             ),
           ),
         ),
-        if (widget.nav.learning) const _LearningOverlay(),
+        if (widget.learning) const _LearningOverlay(),
         if (widget.gameFolders case final panel?)
           FilePanelView(
             panel: panel,
@@ -417,6 +453,60 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
           ),
       ],
     );
+  }
+}
+
+/// One row: subscribes only to whether it holds the cursor and, then, to the
+/// value being edited, so moving the cursor or adjusting a stepper rebuilds
+/// the rows concerned and nothing else.
+class _SettingRowHost extends ConsumerWidget {
+  const _SettingRowHost({
+    required this.fixedNav,
+    required this.cat,
+    required this.rowIndex,
+    required this.selectable,
+    required this.view,
+    required this.settings,
+  });
+
+  final SettingsNavState? fixedNav;
+  final CatDef cat;
+  final int rowIndex;
+  final bool selectable;
+  final SettingsView view;
+  final Settings settings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final def = cat.rows[rowIndex];
+    if (def.isSectionHeading) return _SectionHeading(label: def.label);
+    final fixed = fixedNav;
+    final (isSelected, editValue) = fixed != null
+        ? (fixed.onContent && fixed.rowIndex == rowIndex, fixed.editValue)
+        : ref.watch(
+            settingsNavProvider.select((n) {
+              final selected = n.onContent && n.rowIndex == rowIndex;
+              return (selected, selected ? n.editValue : null);
+            }),
+          );
+    final strings = context.launcher.strings;
+    final next = rowIndex + 1 < cat.rows.length ? cat.rows[rowIndex + 1] : null;
+    final tile = _SettingRowTile(
+      def: def,
+      isSelected: isSelected,
+      view: view,
+      settings: settings,
+      value: def.value?.call(view, settings, strings) ?? '',
+      editValue: isSelected ? editValue : null,
+      enabled: def.isEnabled(settings),
+      showRule: next != null && !next.isSectionHeading,
+    );
+    return selectable
+        ? Touchable(
+            target: TouchItem(TouchArea.settingsRow, rowIndex),
+            child: tile,
+          )
+        : tile;
   }
 }
 

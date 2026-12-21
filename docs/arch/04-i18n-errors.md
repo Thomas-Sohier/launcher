@@ -15,7 +15,7 @@ Fichiers concernés :
 
 ---
 
-### [ ] C1 — Passer les erreurs et libellés bruts restants par `AppStrings`
+### [x] C1 — Passer les erreurs et libellés bruts restants par `AppStrings`
 - **Références `TODO.md`** : lignes 29–34, 43–44, 52–61, 148–150.
 - **Points à traiter** :
   1. **Erreurs du cycle de vie (`AppController`)** : remplacer les chaînes anglaises brutes (`'An application is already active; ignoring launch.'`, `'Failed to spawn …'`, `'Could not …'`) par des erreurs typées ou codes/clés traduits côté UI (`ShellController` → `AppStrings`), sur le modèle déjà en place pour `ProcessLaunchException`. Pour le second `A` pendant un démarrage, traduire (« Démarrage en cours ») ou ignorer en silence.

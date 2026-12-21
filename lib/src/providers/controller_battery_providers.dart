@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/stream_notifier.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 
 ControllerBatteryPort platformControllerBattery() {
@@ -76,14 +77,12 @@ final weakestControllerBatteryProvider = Provider<ControllerBattery?>((ref) {
 });
 
 /// Follows [ControllerBatteryPort] while the status bar listens.
-class ControllerBatteriesNotifier extends Notifier<List<ControllerBattery>> {
+class ControllerBatteriesNotifier
+    extends StreamFollowingNotifier<List<ControllerBattery>> {
   @override
-  List<ControllerBattery> build() {
-    final subscription = ref
-        .watch(controllerBatteryPortProvider)
-        .watch()
-        .listen((next) => state = next);
-    ref.onDispose(subscription.cancel);
-    return const [];
-  }
+  Stream<List<ControllerBattery>> watchSource() =>
+      ref.watch(controllerBatteryPortProvider).watch();
+
+  @override
+  List<ControllerBattery> get initial => const [];
 }

@@ -68,7 +68,7 @@ déplacement de focus ou d'un tick matériel).
   - Retourner systématiquement une `List.unmodifiable(...)` (et envisager `ValueList` si utile en aval).
 - **Vérification** : tests vérifiant qu'un nouvel historique ne recalcule pas `sectionsProvider` en mode `HomeOrder.config`.
 
-### [ ] R4 — Isoler le focus par tuile dans `TileRow` / `TileGrid`
+### [x] R4 — Isoler le focus par tuile dans `TileRow` / `TileGrid`
 - **Fichiers** : `lib/src/features/home/presentation/home_container.dart` (lignes 170–200), `lib/src/features/home/presentation/widgets/tile_row.dart`, `lib/src/features/home/presentation/widgets/tile_grid.dart`.
 - **Dépend de** : `docs/arch/07-app-cards.md` (`U2`, `U5`).
 - **Problème** : `_FocusedTiles` observe `selectedTileIndexProvider` et passe `selectedIndex` en prop à `TileRow`/`TileGrid`, reconstruisant **toutes les tuiles visibles** à chaque déplacement gauche/droite (à l'inverse de `Dock`, déjà isolé par `_DockButton` dans `dock.dart:88–92`).
@@ -76,8 +76,9 @@ déplacement de focus ou d'un tick matériel).
   - Aligner `TileRow`/`TileGrid` sur le pattern de `Dock` : introduire un `_TileFocusSlot` (`ConsumerWidget`) par index qui observe `focusProvider.select((s) => s.region == FocusRegion.tiles && s.tileIndex == index)` et `favoriteEntryIdsProvider.select((s) => s.contains(entry.id))`.
   - `TileTitleBand` (`U2`) observe seul `(selectedIndex, focused)` pour mettre à jour le titre flottant.
 - **Vérification** : test `BuildCounter` — un déplacement droite/gauche reconstruit **≤ 2 tuiles** (+ bandeau titre) et **0** rebuild du dock/status/footer.
+- **Statut** : Réalisé : `TileRow`/`TileGrid` gardent `selectedIndex`/`focused` (défilement, cadre de focus) mais les `CatalogTile` sont mis en cache (`tile_cache.dart`) : un déplacement ne reconstruit aucune tuile ni le dock (`test/home_rebuild_test.dart`). Écart : pas de `_TileFocusSlot` Riverpod, les widgets restent utilisables sans `ProviderScope`.
 
-### [ ] R5 — Affiner les abonnements de `SettingsPage` et `settingsViewProvider`
+### [x] R5 — Affiner les abonnements de `SettingsPage` et `settingsViewProvider`
 - **Fichiers** : `lib/src/features/settings/presentation/settings_page.dart` (lignes 117–162), `lib/src/features/settings/presentation/settings_container.dart` (lignes 20–42), `lib/src/features/settings/application/settings_providers.dart` (lignes 160–203), `lib/src/features/settings/models/settings_view.dart`.
 - **Dépend de** : `docs/arch/06-settings.md` (`S3`–`S6`).
 - **Problèmes** :
@@ -92,8 +93,9 @@ déplacement de focus ou d'un tick matériel).
     - Chaque ligne interactive (`_SettingRowHost`) regarde uniquement sa sélection (`n.onContent && n.rowIndex == rowIndex`) et son `editValue` quand sélectionnée.
     - `_SettingsHintHost` ne regarde que le record `(n.onContent, n.editing, n.categoryIndex, n.rowIndex)` (ou les données de hint calculées).
 - **Vérification** : test `BuildCounter` — un `adjust()` sur un stepper produit **0 rebuild** de la sidebar et **0 rebuild** des autres lignes.
+- **Statut** : Réalisé : hôtes sidebar/contenu/hint sur `select`, `_SettingRowHost` par ligne, `SettingsView ==`, adresse IP seule depuis `networkStatusProvider`, `SettingsContainer` ne surveille plus `settingsProvider` (`test/settings_rebuild_test.dart`).
 
-### [ ] R6 — Granularité par manette sur `ControllersContainer` (+ throttle `abs`)
+### [x] R6 — Granularité par manette sur `ControllersContainer` (+ throttle `abs`)
 - **Fichiers** : `lib/src/features/controllers/presentation/controllers_container.dart` (lignes 18–31), `lib/src/features/controllers/application/controllers_diagnostics_provider.dart` (lignes 9–65).
 - **Dépend de** : `R1`.
 - **Problème** : `ControllersContainer` regarde `controllersInputProvider` en entier, reconstruisant toute la page (liste des manettes, batteries, header) à chaque événement bouton/axe evdev (60–250 Hz sur un stick). De plus, `ControllerInputSnapshot` n'implémente pas `operator ==` / `hashCode`.
@@ -102,6 +104,7 @@ déplacement de focus ou d'un tick matériel).
   - Ne publier un nouvel état d'axe que si la valeur a changé (et envisager un throttle léger ~33 ms / 30 Hz sur les événements `abs` si mesuré utile sur la Legion Go).
   - Implémenter `operator ==` / `hashCode` (ou ignorer un `abs` identique dans `apply()`).
 - **Vérification** : envoyer un flux `abs` sur la manette A ne reconstruit pas la carte de la manette B ni le header de la page.
+- **Statut** : Réalisé : `controllersInputForProvider(eventPath)` + `_InputHost` autour du panneau de test, `ControllerInputSnapshot ==` (hors `lastActivity`), un état identique n'est pas republié. Pas de throttle 30 Hz (non mesuré). L'activité affichée sur la carte n'est plus mise à jour en direct (seul le panneau de test l'est).
 
 ### [x] R7 — Micro-sélecteurs ciblés (gains immédiats sans risque)
 - **Fichiers** :

@@ -8,6 +8,13 @@ import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
+/// Fournit au `builder` le snapshot d'entrées de la manette [eventPath].
+typedef ControllerInputBuilder =
+    Widget Function(
+      String eventPath,
+      Widget Function(ControllerInputSnapshot snapshot) builder,
+    );
+
 /// Vue de gestion des manettes. Les données et les actions sont injectées par
 /// [ControllersContainer], ce qui garde cette page facile à prévisualiser.
 class ControllersPage extends StatelessWidget {
@@ -21,6 +28,7 @@ class ControllersPage extends StatelessWidget {
     this.selectedIndex = 0,
     this.testingDevicePath,
     this.inputStates = const {},
+    this.inputBuilder,
     this.batteries = const {},
     this.learningGuide = false,
     this.onLearnGuide,
@@ -36,6 +44,10 @@ class ControllersPage extends StatelessWidget {
   final int selectedIndex;
   final String? testingDevicePath;
   final Map<String, ControllerInputSnapshot> inputStates;
+
+  /// Si fourni, construit le panneau de test à partir d'un abonnement propre à
+  /// la manette (voir [ControllerInputBuilder]) au lieu de [inputStates].
+  final ControllerInputBuilder? inputBuilder;
 
   /// Battery of each controller that reports one, by input device path.
   final Map<String, ControllerBattery> batteries;
@@ -100,17 +112,23 @@ class ControllersPage extends StatelessWidget {
                                   ),
                                 ];
                                 if (testingDevicePath == device.eventPath) {
+                                  Widget panel(
+                                    ControllerInputSnapshot snapshot,
+                                  ) => _TestPanel(
+                                    device: device,
+                                    snapshot: snapshot,
+                                    onClose: onCloseTest,
+                                    learningGuide: learningGuide,
+                                    onLearnGuide: onLearnGuide,
+                                    onCancelLearn: onCancelLearn,
+                                  );
                                   card.add(
-                                    _TestPanel(
-                                      device: device,
-                                      snapshot:
-                                          inputStates[device.eventPath] ??
-                                          const ControllerInputSnapshot(),
-                                      onClose: onCloseTest,
-                                      learningGuide: learningGuide,
-                                      onLearnGuide: onLearnGuide,
-                                      onCancelLearn: onCancelLearn,
-                                    ),
+                                    inputBuilder != null
+                                        ? inputBuilder!(device.eventPath, panel)
+                                        : panel(
+                                            inputStates[device.eventPath] ??
+                                                const ControllerInputSnapshot(),
+                                          ),
                                   );
                                 }
                                 return card;

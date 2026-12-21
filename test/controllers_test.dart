@@ -50,6 +50,43 @@ void main() {
   });
 
   test(
+    'per-controller input provider ignores other pads and identical abs',
+    () async {
+      final service = ManualInputService();
+      await service.start([]);
+      final container = ProviderContainer(
+        overrides: [inputServiceProvider.overrideWithValue(service)],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await service.dispose();
+      });
+      var builds = 0;
+      final sub = container.listen(
+        controllersInputForProvider('manual:a'),
+        (_, __) => builds++,
+      );
+      addTearDown(sub.close);
+      DeviceInputEvent abs(String path, int v) =>
+          DeviceInputEvent(eventPath: path, event: InputEvent(evAbs, 0, v));
+
+      service.sendInput(abs('manual:a', 100));
+      await Future<void>.delayed(Duration.zero);
+      await container.pump();
+      expect(builds, 1);
+      service.sendInput(abs('manual:a', 100));
+      service.sendInput(abs('manual:b', 5));
+      await Future<void>.delayed(Duration.zero);
+      await container.pump();
+      expect(builds, 1);
+      service.sendInput(abs('manual:a', 200));
+      await Future<void>.delayed(Duration.zero);
+      await container.pump();
+      expect(builds, 2);
+    },
+  );
+
+  test(
     'controller navigation follows hotplug and closes a removed test',
     () async {
       final service = ManualInputService();

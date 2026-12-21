@@ -17,24 +17,15 @@ class ControllersContainer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detectedDevices = ref.watch(controllersDevicesProvider);
-    final input = ref.watch(controllersInputProvider);
-    final devices = detectedDevices
-        .map(
-          (device) => device.copyWith(
-            lastActivity:
-                input[device.eventPath]?.lastActivity ?? device.lastActivity,
-          ),
-        )
-        .toList(growable: false);
     final navigation = ref.watch(controllersNavigationProvider);
     final error = ref.watch(controllersErrorProvider);
     final batteries = ref.watch(controllerBatteriesByDeviceProvider);
     return LauncherRouteScaffold(
       body: ControllersPage(
-        devices: devices,
+        devices: detectedDevices,
         selectedIndex: navigation.selectedIndex,
         testingDevicePath: navigation.testingDevicePath,
-        inputStates: input,
+        inputBuilder: (path, builder) => _InputHost(path, builder),
         batteries: batteries,
         onSelect: ref.read(controllersNavigationProvider.notifier).select,
         onTestDevice: ref
@@ -61,4 +52,18 @@ class ControllersContainer extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Abonné à une seule manette : les événements des autres ne le reconstruisent pas.
+class _InputHost extends ConsumerWidget {
+  const _InputHost(this.eventPath, this.builder);
+
+  final String eventPath;
+  final Widget Function(ControllerInputSnapshot snapshot) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => builder(
+    ref.watch(controllersInputForProvider(eventPath)) ??
+        const ControllerInputSnapshot(),
+  );
 }

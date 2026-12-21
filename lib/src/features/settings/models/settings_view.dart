@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -37,6 +38,30 @@ class SettingsView {
   /// Display size in physical pixels. Only the screen knows it, so the page
   /// hands it in ([withScreenSize]) instead of the port guessing.
   final Size? screenSize;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SettingsView &&
+      guideBinding == other.guideBinding &&
+      gamepadCount == other.gamepadCount &&
+      detectedGames == other.detectedGames &&
+      windowsGames == other.windowsGames &&
+      listEquals(applications, other.applications) &&
+      system == other.system &&
+      address == other.address &&
+      screenSize == other.screenSize;
+
+  @override
+  int get hashCode => Object.hash(
+    guideBinding,
+    gamepadCount,
+    detectedGames,
+    windowsGames,
+    Object.hashAll(applications),
+    system,
+    address,
+    screenSize,
+  );
 
   /// Same view, told the screen it is drawn on.
   SettingsView withScreenSize(Size? size) => SettingsView(

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/network/application/linux_network.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/providers/stream_notifier.dart';
 
 NetworkPort platformNetwork() {
   if (Platform.isLinux) return LinuxNetwork();
@@ -29,14 +30,10 @@ final networkStatusProvider =
 
 /// Follows [NetworkPort] while the status bar listens; how changes are
 /// detected is the backend's business.
-class NetworkStatusNotifier extends Notifier<NetworkStatus> {
+class NetworkStatusNotifier extends StreamFollowingNotifier<NetworkStatus> {
   @override
-  NetworkStatus build() {
-    final subscription = ref
-        .watch(networkPortProvider)
-        .watch()
-        .listen((next) => state = next);
-    ref.onDispose(subscription.cancel);
-    return const NetworkUnknown();
-  }
+  Stream<NetworkStatus> watchSource() => ref.watch(networkPortProvider).watch();
+
+  @override
+  NetworkStatus get initial => const NetworkUnknown();
 }

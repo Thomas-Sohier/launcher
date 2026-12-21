@@ -26,10 +26,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [x] **Couches : `AllSoftwareFolder` dans la couche application** : le
   modèle `focus_state.dart` importe `catalog_order.dart` pour le tester ;
   déplacer `AllSoftwareFolder` dans les modèles du catalogue.
-- [ ] **Libellé du filtre construit dans la vue** : `‹ nom · N ›` est assemblé
+- [x] **Libellé du filtre construit dans la vue** : `‹ nom · N ›` est assemblé
   dans un `select` de `home_container.dart` ; le porter par un helper
   d'`AppStrings`.
-- [ ] **Titres non traduits** : dossiers de `catalog_organizer.dart`
+- [x] **Titres non traduits** : dossiers de `catalog_organizer.dart`
   (« Applications », « Emulation ») et sources « Steam »/« Flatpak » de
   `options_menu.dart` contournent `strings.text`.
 - [x] **`appSourceEnabled` ignore un kind inconnu** (`_ => false`) en silence

@@ -32,7 +32,9 @@ class SettingsContainer extends ConsumerWidget {
               MediaQuery.sizeOf(context) *
                   MediaQuery.devicePixelRatioOf(context),
             ),
-        settings: ref.watch(settingsProvider),
+        // Read, not watched: the content and hint hosts subscribe to the
+        // settings themselves, so a save does not rebuild the whole page.
+        settings: ref.read(settingsProvider),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
@@ -39,6 +40,22 @@ class ControllerInputSnapshot {
       guideDetected: guideDetected || event.code == GamepadCode.btnMode,
     );
   }
+
+  /// Egalité sur les entrées seules : [lastActivity] est volontairement exclue,
+  /// un `abs` identique ne doit pas reconstruire l'écran de diagnostic.
+  @override
+  bool operator ==(Object other) =>
+      other is ControllerInputSnapshot &&
+      other.guideDetected == guideDetected &&
+      setEquals(other.buttons, buttons) &&
+      mapEquals(other.axes, axes);
+
+  @override
+  int get hashCode => Object.hash(
+    guideDetected,
+    Object.hashAllUnordered(buttons),
+    Object.hashAllUnordered(axes.entries.map((e) => (e.key, e.value))),
+  );
 }
 
 final controllersInputProvider =
@@ -60,9 +77,19 @@ class ControllersInputNotifier
 
   void _onInput(DeviceInputEvent input) {
     final previous = state[input.eventPath] ?? const ControllerInputSnapshot();
-    state = {...state, input.eventPath: previous.apply(input)};
+    final next = previous.apply(input);
+    if (state.containsKey(input.eventPath) && next == previous) return;
+    state = {...state, input.eventPath: next};
   }
 }
+
+/// Snapshot d'une seule manette : seul le widget qui l'observe se reconstruit
+/// quand ses entrées changent (pas la page, ni les autres manettes).
+final controllersInputForProvider = Provider.autoDispose
+    .family<ControllerInputSnapshot?, String>(
+      (ref, eventPath) =>
+          ref.watch(controllersInputProvider.select((m) => m[eventPath])),
+    );
 
 final controllersErrorProvider =
     NotifierProvider<ControllersErrorNotifier, String?>(

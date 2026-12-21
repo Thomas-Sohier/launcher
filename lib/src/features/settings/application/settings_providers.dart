@@ -179,7 +179,16 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
 
   final games = ref.watch(gameExecutablesProvider);
   final system = ref.watch(systemInfoProvider);
-  final network = ref.watch(networkStatusProvider);
+  // Only the address matters here: Wi-Fi signal bars must not rebuild Settings.
+  final address = ref.watch(
+    networkStatusProvider.select(
+      (network) => switch (network) {
+        NetworkWired(:final address) ||
+        NetworkWireless(:final address) => address,
+        _ => null,
+      },
+    ),
+  );
 
   return SettingsView(
     guideBinding: guideBinding,
@@ -198,10 +207,6 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
     ),
     // Loading and failure both leave the machine's rows empty, never wrong.
     system: system.value ?? const SystemInfo(),
-    address: switch (network) {
-      NetworkWired(:final address) ||
-      NetworkWireless(:final address) => address,
-      _ => null,
-    },
+    address: address,
   );
 });

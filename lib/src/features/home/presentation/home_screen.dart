@@ -5,15 +5,13 @@
 // Pure presentation — all input handling and lifecycle live in the shell
 // (main.dart) and AppController.
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
-import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -128,12 +126,9 @@ class HomeScreen extends StatelessWidget {
     final colors = scope.theme.colors;
     final bg = settings.background;
     if (bg != null && bg.isNotEmpty) {
-      final path = resolveAssetPath(scope.assetsRoot, bg);
-      final f = File(path);
-      return Image.file(
-        f,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => ColoredBox(color: colors.background),
+      return AppArtwork.path(
+        path: bg,
+        fallback: ColoredBox(color: colors.background),
       );
     }
     return ColoredBox(color: colors.background);

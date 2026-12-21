@@ -20,9 +20,9 @@ nouvelles features.
 | [x] `D1` | Modales (`ModalPanel`, `ModalHeader`, `ModalMenuItem`, `ModalConfirmDialog`) | Élevé (~250 lignes supprimées) | Faible → Moyen |
 | [x] `D2` | Contenu Guide partagé (`GuideOverlayContent`) | Moyen (cohérence 1 vue / 2 vues) | Faible |
 | [x] `D3` | États modaux, sélection circulaire & navigation `modal_input` | Moyen (sécurité `==` + DRY) | Faible |
-| `D4` | Providers `Stream` (`network`, `battery`, `controller_battery`) | Faible → Moyen | Faible |
+| [x] `D4` | Providers `Stream` (`network`, `battery`, `controller_battery`) | Faible → Moyen | Faible |
 | [x] `D5` | Shell de route commun (`LauncherRouteScaffold`) | Faible | Faible |
-| `D6` | Résolution d'assets & images (`resolveAssetPath` / `AppArtwork`) | Moyen | Faible |
+| [x] `D6` | Résolution d'assets & images (`resolveAssetPath` / `AppArtwork`) | Moyen | Faible |
 | `D7` | Réduction de `_mergeSettings` (`config_providers.dart`) | Élevé (anti-oubli de champ) | Moyen |
 
 ---
@@ -124,7 +124,7 @@ Deux widgets construisent exactement la même pile `OverlayMenu + PowerMenu + Po
 
 ---
 
-## `D4` — Factoriser les `Notifier` abonnés à un `Stream`
+## [x] `D4` — Factoriser les `Notifier` abonnés à un `Stream`
 
 ### Constat vérifié
 Trois providers portent exactement la même implémentation `Notifier` :
@@ -144,6 +144,9 @@ return initialValue;
    - un `StreamProvider.autoDispose` (avec `valueOrNull ?? initial` côté consommateur si API Riverpod 3 adaptée), **ou**
    - un `StreamBinding` / factory partagée `listenToStream<T>` qui garde une valeur synchrone immédiate (plus simple pour les tests actuels qui lisent directement `NetworkStatus`, `BatteryStatus?`, `List<ControllerBattery>` sans `AsyncValue`).
 2. Vérifier la gestion d'erreur de flux (aujourd'hui aucune callback `onError` n'est posée sur `.listen(...)`).
+
+### Réalisé
+Classe de base `StreamFollowingNotifier<T>` (`lib/src/providers/stream_notifier.dart`) : valeur synchrone initiale, annulation à la libération, `onError` posé (l'état précédent est conservé). Les 3 notifiers ne déclarent plus que `watchSource()` et `initial`.
 
 ### Vérification
 - Comportement synchrone initial identique (`NetworkUnknown()`, `null`, `const []`).
@@ -181,7 +184,7 @@ return LauncherScopeHost(
 
 ---
 
-## `D6` — Étendre l'hygiène `resolveAssetPath` / `Image.file` à tous les sites
+## [x] `D6` — Étendre l'hygiène `resolveAssetPath` / `Image.file` à tous les sites
 
 ### Constat vérifié
 `resolveAssetPath` (`lib/src/shared/assets/asset_path.dart`) et le chargement `Image.file` + fallback sont appelés dans **5 endroits** :
@@ -195,6 +198,9 @@ return LauncherScopeHost(
 2. Compléter avec un petit widget réutilisable (ou option d'`AppArtwork`) pour :
    - l'avatar fichier dans `status_bar.dart` (résolution `assetsRoot`, `cacheWidth`, `errorBuilder` silencieux vers l'initiale) ;
    - le fond d'écran fichier dans `home_screen.dart` (résolution `assetsRoot`, `fit: BoxFit.cover`, `errorBuilder` vers le fond uni).
+
+### Réalisé
+`AppArtwork.path(path:, fallback:)` (largeur optionnelle : pleine taille si absente) sert l'avatar (`status_bar.dart`) et le fond d'écran (`home_screen.dart`).
 
 ### Vérification
 - Plus aucun appel dispersé à `Image.file(File(resolveAssetPath(...)))` dans les features.

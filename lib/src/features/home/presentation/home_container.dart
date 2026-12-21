@@ -139,7 +139,10 @@ class _HomeFooterHost extends ConsumerWidget {
     final filter = ref.watch(
       focusProvider.select(
         (s) => s.currentFolder is AllSoftwareFolder
-            ? '‹ ${strings.text(s.libraryFilter.label)} · ${s.currentEntries.length} ›'
+            ? strings.filterLabel(
+                s.libraryFilter.label,
+                s.currentEntries.length,
+              )
             : null,
       ),
     );

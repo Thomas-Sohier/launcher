@@ -142,7 +142,7 @@ L'accueil a deux vues qui partagent la même tuile (`widgets/catalog_tile.dart`,
 `CatalogTile` : `AppArtwork` / `AppPlaceholderCover` / `FolderTilePreview` +
 pastilles de `shared/widgets/tile_overlays.dart` ; titre sélectionné via
 `TileTitleBand`, bandeau fixe hors du scroll, centré sur sa tuile et borné à la
-zone sûre) : `tile_row.dart` pour la rangée console, et
+zone sûre) : `tile_row.dart` pour la rangée console (les tuiles sont mises en cache par `tile_cache.dart` : un déplacement du curseur ne les reconstruit pas), et
 `tile_grid.dart` pour un dossier ouvert — trois rangées de tuiles plus petites,
 sans dock (`HomeScreen` le retire, `FocusNotifier.down` s'arrête à la dernière
 rangée), dont le nombre de colonnes vient de la largeur utile

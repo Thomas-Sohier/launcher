@@ -11,7 +11,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
-import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/tile_cache.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -48,6 +48,8 @@ class TileRow extends StatefulWidget {
 class _TileRowState extends State<TileRow> {
   static const _scroll = Duration(milliseconds: 200);
 
+  final _tiles = TileCache();
+
   /// Index of the first fully visible tile; only moves when the selection
   /// would otherwise leave the screen.
   var _first = 0;
@@ -55,7 +57,10 @@ class _TileRowState extends State<TileRow> {
   @override
   void didUpdateWidget(covariant TileRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.entries, widget.entries)) _first = 0;
+    if (!identical(oldWidget.entries, widget.entries)) {
+      _first = 0;
+      _tiles.clear();
+    }
   }
 
   int _firstVisible(int selected, int visible) {
@@ -162,7 +167,7 @@ class _TileRowState extends State<TileRow> {
       child: FocusFrame(
         active: selected && widget.focused,
         radius: m.tileRadius,
-        child: CatalogTile(
+        child: _tiles.tile(
           entry: entry,
           width: m.tileSize,
           height: m.tileHeight,

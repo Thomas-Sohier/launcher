@@ -119,7 +119,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         // Typed launch failures arrive as fixed English sentences.
         ..add(
           ctrl.onError.listen(
-            (m) => _feedback.say(m, severity: ToastSeverity.error),
+            (m) => _feedback.say(
+              _feedback.strings.lifecycleError(m),
+              severity: ToastSeverity.error,
+            ),
           ),
         )
         // Orders the home rows by last launch.

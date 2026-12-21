@@ -21,6 +21,29 @@ class AppStrings {
   String labelled(String label, Object value) =>
       '${text(label)}${isFrench ? ' :' : ':'} $value';
 
+  /// Lifecycle messages are neutral English (`Head: detail`); the head is
+  /// translated here, the detail (system text, titles) is kept as is.
+  String lifecycleError(String message) {
+    final spawn = RegExp(r'^Failed to spawn "(.*)": (.*)$').firstMatch(message);
+    if (spawn != null) {
+      return labelled(
+        isFrench
+            ? 'Démarrage de « ${spawn[1]} » impossible'
+            : 'Failed to spawn "${spawn[1]}"',
+        spawn[2]!,
+      );
+    }
+    final cut = message.indexOf(': ');
+    if (cut > 0 && _fr.containsKey(message.substring(0, cut))) {
+      return labelled(message.substring(0, cut), message.substring(cut + 2));
+    }
+    return text(message);
+  }
+
+  /// `‹ filter · count ›` in the "All software" grid.
+  String filterLabel(String filter, int count) =>
+      '‹ ${text(filter)} · $count ›';
+
   /// The input backend cannot learn a binding (InputService.canLearn).
   String get cannotLearnGuide =>
       text('This controller cannot reassign the Guide button.');
@@ -231,6 +254,14 @@ const _fr = <String, String>{
   'None': 'Aucun',
   'All sources': 'Toutes les sources',
   'Steam': 'Steam',
+  'Flatpak': 'Flatpak',
+  'An application is already active; ignoring launch.':
+      'Une application est déjà active : lancement ignoré.',
+  'Could not show quick menu': 'Impossible d’afficher le menu rapide',
+  'Could not hide quick menu': 'Impossible de masquer le menu rapide',
+  'Could not return to application': 'Impossible de revenir à l’application',
+  'Could not return to launcher': 'Impossible de revenir au lanceur',
+  'Could not clear paused session': 'Impossible d’effacer la session en pause',
   'Applications': 'Applications',
   'Installed applications': 'Applications installées',
   'Steam games': 'Jeux Steam',
