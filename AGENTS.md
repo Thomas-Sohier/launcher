@@ -67,7 +67,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_status_bar_1920x1080.png` | barre d'état complète : trois manettes (pleine, en charge, critique), date, horloge, filaire ; batterie la plus basse rappelée dans le pied de page |
 | `overlay_1920x1080.png` | overlay pause (bouton Guide) : vignette de la jaquette, « En pause depuis 12 min », rappels B/A dans le panneau |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
-| `quick_menu_2560x1600.png` | menu rapide (bouton Legion droit) : panneau à droite, luminosité, volume (sélectionné), profil de performance, TDP |
+| `quick_menu_2560x1600.png` | menu rapide (bouton Legion droit) : panneau à droite, luminosité, volume, Wi-Fi (sélectionné), Bluetooth, mode avion ; onglet *Rapide* souligné à l'accent |
 | `power_confirm_1920x1080.png` | confirmation « Confirmer : Éteindre » (*Annuler* / *Oui, éteindre*) |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |

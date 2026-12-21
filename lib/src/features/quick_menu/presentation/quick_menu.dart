@@ -7,6 +7,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
@@ -27,6 +29,9 @@ class QuickMenu extends ConsumerWidget {
   static const _icons = <QuickRow, IconData>{
     QuickRow.brightness: Icons.light_mode_rounded,
     QuickRow.volume: Icons.volume_up_rounded,
+    QuickRow.wifi: Icons.wifi_rounded,
+    QuickRow.bluetooth: Icons.bluetooth_rounded,
+    QuickRow.airplane: Icons.airplanemode_active_rounded,
     QuickRow.scope: Icons.sports_esports_rounded,
     QuickRow.overlay: Icons.monitor_heart_rounded,
     QuickRow.fpsLimit: Icons.timer_rounded,
@@ -40,6 +45,9 @@ class QuickMenu extends ConsumerWidget {
   static const _labels = <QuickRow, String>{
     QuickRow.brightness: 'Brightness',
     QuickRow.volume: 'Volume',
+    QuickRow.wifi: 'Wi-Fi',
+    QuickRow.bluetooth: 'Bluetooth',
+    QuickRow.airplane: 'Airplane mode',
     QuickRow.scope: 'Scope',
     QuickRow.overlay: 'Performance HUD',
     QuickRow.fpsLimit: 'FPS limit',
@@ -78,8 +86,9 @@ class QuickMenu extends ConsumerWidget {
     if (selected == null) return const SizedBox.shrink();
     final settings = ref.watch(quickSettingsProvider);
     final perf = ref.watch(perfMenuProvider);
+    final radios = ref.watch(connectivityProvider);
     return ModalScope(
-      builder: (context) => _panel(context, selected, settings, perf),
+      builder: (context) => _panel(context, selected, settings, perf, radios),
     );
   }
 
@@ -88,6 +97,7 @@ class QuickMenu extends ConsumerWidget {
     QuickRow selected,
     QuickSettings settings,
     PerfMenuState perf,
+    ConnectivityStatus radios,
   ) {
     final strings = context.launcher.strings;
     final style = context.style;
@@ -95,9 +105,15 @@ class QuickMenu extends ConsumerWidget {
 
     String percent(double? v) => '${((v ?? 0) * 100).round()} %';
 
+    String onOff(bool? on) =>
+        strings.text(on ?? false ? 'Turned on' : 'Turned off');
+
     String valueOf(QuickRow row) => switch (row) {
       QuickRow.brightness => percent(settings.brightness),
       QuickRow.volume => percent(settings.volume),
+      QuickRow.wifi => onOff(radios.wifi),
+      QuickRow.bluetooth => onOff(radios.bluetooth),
+      QuickRow.airplane => onOff(radios.airplane),
       QuickRow.scope =>
         perf.perGame
             ? (perf.appTitle ?? strings.text('This game'))
@@ -174,17 +190,23 @@ class QuickMenu extends ConsumerWidget {
               row: row,
               icon: _icons[row]!,
               label: strings.text(_labels[row]!),
-              value: rowEnabled(row, settings, perf)
+              value: rowEnabled(row, settings, perf, radios)
                   ? valueOf(row)
                   : strings.text('Unavailable'),
               fraction: fractionOf(row),
-              enabled: rowEnabled(row, settings, perf),
+              enabled: rowEnabled(row, settings, perf, radios),
             ),
       ],
       hints: [
         ControllerHint(button: 'B', label: strings.text('Back')),
         ControllerHint(button: 'L R', label: strings.text('Tabs')),
         ControllerHint(button: '◀ ▶', label: strings.text('Adjust')),
+        if (const {
+          QuickRow.wifi,
+          QuickRow.bluetooth,
+          QuickRow.airplane,
+        }.contains(selected))
+          ControllerHint(button: 'A', label: strings.text('Toggle')),
         if (selected == QuickRow.scope && perf.hasOverride)
           ControllerHint(button: 'A', label: strings.text('Reset to global')),
       ],

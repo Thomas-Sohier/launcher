@@ -13,9 +13,11 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   marteler. Uniquement dans le launcher, jamais vers le jeu. Fait :
   `KeyRepeater` (400 ms puis 90 ms), testé en temps virtuel ; à ressentir sur
   la cible (stick analogique : dépend des fronts émis par le backend).
-- [ ] **Menu rapide : connectivité** : gérer facilement Bluetooth, Wi-Fi, mode
+- [x] **Menu rapide : connectivité** : gérer facilement Bluetooth, Wi-Fi, mode
   avion, etc. depuis le panneau de droite (nouveau port système par capacité,
-  cf. AGENTS.md § Portabilité).
+  cf. AGENTS.md § Portabilité). Fait : `ConnectivityPort` + `LinuxConnectivity`
+  (`nmcli radio wifi`, `rfkill`), lignes Wi-Fi / Bluetooth / mode avion dans
+  l'onglet *Rapide*. Autres radios (NFC, GPS…) non traitées.
 - [x] **Menu rapide : onglet courant plus lisible** : distinguer nettement
   l'onglet actif (atténuer les autres par opacité, ou autre marqueur). Fait :
   barre à l'accent sous l'onglet courant, autres à 40 % d'opacité (thème
@@ -243,6 +245,14 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   sortie HDMI débranchée puis rebranchée est bien rouverte.
 
 ## À valider sur la cible (*roadmap*)
+
+- [ ] **Radios du menu rapide (Wi-Fi, Bluetooth, mode avion)** : sur la Legion
+  Go, vérifier que `nmcli radio wifi on|off` et `rfkill block|unblock
+  bluetooth|all` marchent sans root depuis la session kiosque (polkit
+  NetworkManager, accès à `/dev/rfkill`), que bluez rallume l'adaptateur au
+  déblocage, que `rfkill list bluetooth` reflète l'état lu, et que le Wi-Fi
+  revient après le mode avion. Si `rfkill` est refusé, repli à envisager :
+  `bluetoothctl power on|off`.
 
 - [ ] **Rechargement à chaud de `config.toml`** : valider sur la Legion Go
   (btrfs, `sed -i` en SSH) que la modification est vue, qu'un toast

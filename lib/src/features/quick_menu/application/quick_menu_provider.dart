@@ -86,6 +86,9 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           if (next == g) return;
           state = s.copyWith(gpuClock: next);
           await _port.setGpuClock(next.target);
+        case QuickRow.wifi || QuickRow.bluetooth || QuickRow.airplane:
+          // Radios belong to ConnectivityNotifier.
+          return;
         case QuickRow.scope ||
             QuickRow.overlay ||
             QuickRow.fpsLimit ||

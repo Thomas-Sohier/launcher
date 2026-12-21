@@ -6,6 +6,8 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
@@ -56,16 +58,18 @@ class QuickMenuInput extends ShellInput {
     final game = ctrl != null && ctrl.hasActive ? ctrl.snapshot : null;
     await Future.wait([
       loading ?? ref.read(quickSettingsProvider.notifier).load(),
+      ref.read(connectivityProvider.notifier).load(),
       ref
           .read(perfMenuProvider.notifier)
           .load(appId: game?.applicationId, appTitle: game?.title),
     ]);
     final settings = ref.read(quickSettingsProvider);
     final perf = ref.read(perfMenuProvider);
+    final radios = ref.read(connectivityProvider);
     final current = ref.read(modalProvider);
     if (current is QuickMenuState &&
-        !rowEnabled(current.selected, settings, perf)) {
-      modal.show(const QuickMenuState().moved(1, settings, perf));
+        !rowEnabled(current.selected, settings, perf, radios)) {
+      modal.show(const QuickMenuState().moved(1, settings, perf, radios));
     }
   }
 
@@ -79,12 +83,13 @@ class QuickMenuInput extends ShellInput {
   void handle(NavKey key, QuickMenuState menu) {
     final settings = ref.read(quickSettingsProvider);
     final perf = ref.read(perfMenuProvider);
+    final radios = ref.read(connectivityProvider);
     switch (key) {
       case NavKey.up:
-        modal.show(menu.moved(-1, settings, perf));
+        modal.show(menu.moved(-1, settings, perf, radios));
         sfx(SoundEffect.move);
       case NavKey.down:
-        modal.show(menu.moved(1, settings, perf));
+        modal.show(menu.moved(1, settings, perf, radios));
         sfx(SoundEffect.move);
       case NavKey.l:
         _tab(menu, QuickTab.quick);
@@ -92,6 +97,7 @@ class QuickMenuInput extends ShellInput {
         _tab(menu, QuickTab.performance);
       case NavKey.a:
         if (menu.selected == QuickRow.scope) run(_reset());
+        if (_isRadio(menu.selected)) run(_radio(menu.selected));
       case NavKey.left:
         run(_adjust(menu, -1));
       case NavKey.right:
@@ -113,6 +119,7 @@ class QuickMenuInput extends ShellInput {
       target,
       ref.read(quickSettingsProvider),
       ref.read(perfMenuProvider),
+      ref.read(connectivityProvider),
     );
     if (next == menu) {
       sfx(SoundEffect.boundary);
@@ -158,10 +165,12 @@ class QuickMenuInput extends ShellInput {
       row,
       ref.read(quickSettingsProvider),
       ref.read(perfMenuProvider),
+      ref.read(connectivityProvider),
     )) {
       sfx(SoundEffect.boundary);
       return;
     }
+    if (_isRadio(row)) return _radio(row, on: direction > 0);
     sfx(SoundEffect.move);
     try {
       switch (row) {
@@ -185,6 +194,8 @@ class QuickMenuInput extends ShellInput {
             default:
               await perf.record(PerfField.gpuClockMhz, s.gpuClock?.target);
           }
+        case QuickRow.wifi || QuickRow.bluetooth || QuickRow.airplane:
+          break; // handled above
         case QuickRow.brightness || QuickRow.volume:
           await ref.read(quickSettingsProvider.notifier).adjust(row, direction);
       }
@@ -193,6 +204,30 @@ class QuickMenuInput extends ShellInput {
     } on DisplayPerfException catch (error) {
       _failed(error.message);
     } on PerfOverlayException catch (error) {
+      _failed(error.message);
+    }
+  }
+
+  static bool _isRadio(QuickRow row) =>
+      row == QuickRow.wifi ||
+      row == QuickRow.bluetooth ||
+      row == QuickRow.airplane;
+
+  /// A on a radio flips it; ← switches it off, → on.
+  Future<void> _radio(QuickRow row, {bool? on}) async {
+    if (!rowEnabled(
+      row,
+      ref.read(quickSettingsProvider),
+      ref.read(perfMenuProvider),
+      ref.read(connectivityProvider),
+    )) {
+      sfx(SoundEffect.boundary);
+      return;
+    }
+    sfx(SoundEffect.move);
+    try {
+      await ref.read(connectivityProvider.notifier).set(row, on: on);
+    } on ConnectivityException catch (error) {
       _failed(error.message);
     }
   }

@@ -42,6 +42,8 @@ import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
@@ -1388,6 +1390,12 @@ class _FixedQuickSettings extends QuickSettingsNotifier {
   );
 }
 
+class _FixedConnectivity extends ConnectivityNotifier {
+  @override
+  ConnectivityStatus build() =>
+      const ConnectivityStatus(wifi: true, bluetooth: false);
+}
+
 class _QuickMenuHost extends StatelessWidget {
   const _QuickMenuHost();
 
@@ -1398,8 +1406,9 @@ class _QuickMenuHost extends StatelessWidget {
         themeProvider.overrideWithValue(
           LauncherTheme(accent: const Color(0xFF00E5FF)),
         ),
-        quickMenuProvider.overrideWithValue(QuickRow.volume),
+        quickMenuProvider.overrideWithValue(QuickRow.wifi),
         quickSettingsProvider.overrideWith(_FixedQuickSettings.new),
+        connectivityProvider.overrideWith(_FixedConnectivity.new),
       ],
       child: const LauncherScopeHost(child: QuickMenu()),
     );

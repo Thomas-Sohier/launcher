@@ -56,7 +56,9 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   `steamos-manager` (affichée uniquement si disponible).
 - **Menu rapide (Legion Go)** : panneau latéral à deux onglets (**L / R**) ; l'onglet courant est souligné
   à l'accent, l'autre est atténué.
-  *Rapide* : luminosité, volume. *Performance* : portée *Global / Ce jeu*
+  *Rapide* : luminosité, volume, **Wi-Fi**, **Bluetooth** et **mode avion**
+  (**A** bascule, **←** coupe, **→** active ; mode avion = toutes les radios
+  coupées ; un échec s'affiche en toast). *Performance* : portée *Global / Ce jeu*
   (**A** sur la ligne = réinitialiser le jeu sur le global), affichage des
   performances (mangoapp : masqué, FPS, compact, détaillé), limite d'images par
   seconde, profil de performance, limite de puissance (TDP), fréquence GPU,

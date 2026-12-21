@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
@@ -16,6 +17,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_settin
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
@@ -45,6 +47,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createAppSourcePorts = unsupportedAppSources;
   // The quick menu never opens a D-Bus connection from a test.
   createQuickSettingsPort = () => const UnsupportedQuickSettings();
+  // ...nor runs nmcli or rfkill.
+  createConnectivityPort = () => const UnsupportedConnectivity();
   // ...nor opens an X11 session or writes the mangoapp file.
   createDisplayPerfPort = () => const UnsupportedDisplayPerf();
   createPerfOverlayPort = () => const UnsupportedPerfOverlay();

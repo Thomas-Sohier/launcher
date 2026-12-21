@@ -338,3 +338,17 @@ l'appui d'une autre touche, au changement de surface (mode, modale, Guide) et
 dès qu'un jeu est au premier plan ou qu'une transition tourne (le shell fournit
 le jeton de surface). Le clavier répète déjà via l'OS
 (`NavigationInputRegion`), sans passer par là.
+
+**Menu rapide — radios.** `ConnectivityPort` (`quick_menu/application/connectivity_port.dart`)
+expose `read()` / `setWifi` / `setBluetooth` / `setAirplaneMode` et ses propres
+types (`ConnectivityStatus`, `ConnectivityException`). Linux
+(`linux_connectivity.dart`, argv fixes, pas de shell, runner injecté) :
+`nmcli radio wifi on|off` (polkit NetworkManager, utilisateur de la session
+locale), `rfkill block|unblock bluetooth` et `rfkill block|unblock all` pour
+le mode avion (`/dev/rfkill` ouvert à la session par uaccess) — rien de root,
+pas de D-Bus. Lecture : `nmcli radio wifi`, `rfkill list bluetooth` ; le mode
+avion est dérivé (toutes les radios connues coupées). `UnsupportedConnectivity`
+grise les lignes et explique l'échec. Sélection dans
+`providers/connectivity_providers.dart` ; état optimiste puis relu dans
+`ConnectivityNotifier`. Les trois lignes (`QuickRow.wifi/bluetooth/airplane`)
+sont dans l'onglet *Rapide*.
