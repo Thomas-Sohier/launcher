@@ -225,6 +225,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     final overlay = ref.read(overlayProvider);
     // B gives up a start that takes too long: SIGTERM to the group, then
     // SIGKILL after `close_timeout_ms`.
+    // B during a Steam start (no process followed yet) gives up waiting.
+    if (key == NavKey.b && lifecycle?.hasPendingLaunch == true) {
+      _feedback.sfx(SoundEffect.back);
+      lifecycle!.cancelPendingLaunch();
+      return;
+    }
     if (key == NavKey.b && lifecycle?.state == LifecycleState.starting) {
       _feedback.sfx(SoundEffect.back);
       _feedback.run(lifecycle!.closeActive());

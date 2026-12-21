@@ -898,6 +898,26 @@ void main() {
     },
   );
 
+  test('B cancels a launch still waiting for its process', () async {
+    final process = _WaitingProcess();
+    final controller = _controller(process, _FakeCompositor(), _FakeStore());
+    addTearDown(controller.dispose);
+    final signals = <ControllerSignal>[];
+    controller.onSignal.listen(signals.add);
+    final launch = controller.launch(_entry);
+    await process.started.future;
+
+    expect(controller.hasPendingLaunch, isTrue);
+    controller.cancelPendingLaunch();
+    await launch.timeout(const Duration(seconds: 2));
+
+    expect(process.cancelledSeen, isTrue);
+    expect(controller.hasPendingLaunch, isFalse);
+    expect(controller.snapshot.launching, isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(signals.last, ControllerSignal.home);
+  });
+
   test('the quick menu needs a running application', () async {
     final isolation = _ForegroundIsolation();
     final controller = AppController(

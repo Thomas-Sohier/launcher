@@ -66,6 +66,17 @@ class AppController {
   /// Launch requested, process not followed yet (Steam client starting).
   CatalogApplication? _pending;
 
+  /// B pressed while [_pending]: the process port gives up at its next poll.
+  bool _launchCancelled = false;
+
+  /// A launch waiting for its process (Steam client starting).
+  bool get hasPendingLaunch => _active == null && _pending != null;
+
+  /// Gives up a launch still waiting for its process; no-op otherwise.
+  void cancelPendingLaunch() {
+    if (hasPendingLaunch) _launchCancelled = true;
+  }
+
   /// See [LifecycleSnapshot.launching].
   bool _veil = false;
 
@@ -142,13 +153,17 @@ class AppController {
     // créer deux sessions concurrentes.
     _launchReserved = true;
     _pending = entry;
+    _launchCancelled = false;
     _veil = true;
     _stateCtrl.add(LifecycleState.stopped);
     _signalCtrl.add(ControllerSignal.launching);
 
     late AppInstance inst;
     try {
-      final res = await _process.launch(entry, isCancelled: () => _disposed);
+      final res = await _process.launch(
+        entry,
+        isCancelled: () => _disposed || _launchCancelled,
+      );
       inst = AppInstance(
         entry: entry,
         process: res.process,
@@ -161,6 +176,7 @@ class AppController {
     } on ProcessLaunchCancelledException {
       _launchReserved = false;
       _clearPending();
+      if (!_disposed) _signalCtrl.add(ControllerSignal.home);
       return;
     } on ProcessLaunchException catch (e) {
       _launchReserved = false;

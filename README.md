@@ -29,7 +29,8 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 - **Tous les logiciels** : au-delà de la limite de rangée (**12** par défaut,
   réglable de 6 à 100), la tuile *Tous les logiciels* (ou la pastille
   *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**.
-- **Retour visuel & sonore** : voile « Démarrage… » pendant le lancement,
+- **Retour visuel & sonore** : voile « Démarrage… » pendant le lancement
+  (**B** l'abandonne, y compris pendant l'attente du client Steam),
   notifications claires en bas d'écran (succès / erreur, 4 s) et effets sonores
   synthétisés (désactivables et réglables dans *Paramètres › Audio*).
 
