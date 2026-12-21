@@ -184,7 +184,7 @@ void main() {
             );
             final width =
                 m.gridColumns * m.gridTileWidth +
-                (m.gridColumns - 1) * m.gridGap;
+                (m.gridColumns - 1) * m.gridColumnGap;
             final available = size.width - 2 * m.rowStart;
             // Margin to margin, or centred when the height caps the tiles.
             expect(width, lessThanOrEqualTo(available + 1e-6));
@@ -200,13 +200,20 @@ void main() {
     }
   });
 
-  test('five columns by default, filling the row at 1080p', () {
+  test('five columns by default, two rows, margin to margin at 1080p', () {
     final m = ResponsiveMetrics.of(_screen);
     expect(m.gridColumns, 5);
+    expect(m.gridVisibleRows, 2);
     expect(m.gridStart, m.rowStart);
     expect(
-      m.gridColumns * m.gridTileWidth + (m.gridColumns - 1) * m.gridGap,
+      m.gridColumns * m.gridTileWidth + (m.gridColumns - 1) * m.gridColumnGap,
       closeTo(_screen.width - 2 * m.rowStart, 1e-6),
+    );
+    expect(m.gridColumnGap, greaterThanOrEqualTo(m.gridGap));
+    // Whole rows, clear of the footer.
+    expect(
+      m.gridViewportHeight,
+      lessThan(m.centerHeight + m.dockHeight - m.titleBandHeight),
     );
   });
 
@@ -268,7 +275,7 @@ void main() {
       expect(tile.width, geometry.gridTileWidth);
       expect(
         geometry.gridColumns * geometry.gridTileWidth +
-            (geometry.gridColumns - 1) * geometry.gridGap,
+            (geometry.gridColumns - 1) * geometry.gridColumnGap,
         closeTo(_screen.width - 2 * geometry.rowStart, 1e-6),
       );
       expect(tile.height, geometry.gridTileHeight);

@@ -200,7 +200,10 @@ class QuickMenu extends ConsumerWidget {
       hints: [
         ControllerHint(button: 'B', label: strings.text('Back')),
         ControllerHint(button: 'L R', label: strings.text('Tabs')),
-        ControllerHint(button: '◀ ▶', label: strings.text('Adjust')),
+        ControllerHint(
+          button: ControllerButtonGlyph.leftRight,
+          label: strings.text('Adjust'),
+        ),
         if (const {
           QuickRow.wifi,
           QuickRow.bluetooth,

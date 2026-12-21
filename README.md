@@ -112,7 +112,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 | **L / R** ou **+ / −** | Changer de section (ou d'onglet dans le menu rapide, ou de filtre dans *Tous les logiciels* ; pas de ±10 / ±25 % sur les réglages numériques) |
 | **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
 | **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
-| **Volume + / −** | ±5 % du volume système (`wpctl`) |
+| **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
 | **Tactile / souris** | 1er appui = sélectionner, 2e appui = **A** ; glisser pour défiler ; les rappels **A/B/L/R** sont cliquables |
 
 > 💡 **Astuce** : si une application utilise déjà le bouton Guide, configurez

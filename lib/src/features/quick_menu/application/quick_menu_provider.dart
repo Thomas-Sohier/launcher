@@ -4,6 +4,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
 
 /// Highlighted row, or null while the menu is closed.
 final quickMenuProvider = Provider<QuickRow?>(
@@ -49,6 +50,13 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     await adjust(QuickRow.volume, direction);
   }
 
+  /// The indicator at the top left; not while the quick menu, which already
+  /// shows the level, is open.
+  void _showLevel(LevelKind kind, double value) {
+    if (ref.read(modalProvider) is QuickMenuState) return;
+    ref.read(levelOsdProvider.notifier).show(kind, value);
+  }
+
   /// Moves [row] by [direction] (-1 / +1). Throws [QuickSettingsException].
   Future<void> adjust(QuickRow row, int direction) async {
     final s = state;
@@ -58,10 +66,12 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
         case QuickRow.brightness:
           final v = _step(s.brightness, direction);
           state = s.copyWith(brightness: v);
+          _showLevel(LevelKind.brightness, v);
           await _port.setBrightness(v);
         case QuickRow.volume:
           final v = _step(s.volume, direction);
           state = s.copyWith(volume: v);
+          _showLevel(LevelKind.volume, v);
           await _port.setVolume(v);
         case QuickRow.performance:
           if (!s.hasProfiles) return;

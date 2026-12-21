@@ -56,6 +56,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_3440x1440.png` | accueil, ultrawide |
 | `home_launching_1920x1080.png` | accueil figé pendant un démarrage : voile et carte « RetroArch / Démarrage… » |
 | `toast_info_1920x1080.png`, `toast_error_1920x1080.png` | toast de confirmation (accent) et d'échec (rouge) par-dessus l'accueil |
+| `level_osd_volume_2560x1600.png` | indicateur de volume (OSD) en haut à gauche : icône, barre de niveau, « 45 % » |
 | `home_last_launch_1920x1080.png` | accueil avec historique : « Dernier lancement : RetroArch · il y a 2 h » dans la bande vide sous la rangée |
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
 | `home_favorites_1920x1080.png` | accueil, rangée des favoris (Y) |

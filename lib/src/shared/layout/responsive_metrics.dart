@@ -36,6 +36,7 @@ class ResponsiveMetrics {
     required this.gridTileWidth,
     required this.gridTileHeight,
     required this.gridStart,
+    required this.gridColumnGap,
     required this.gridVisibleRows,
     required this.titleGap,
     required this.gridGap,
@@ -84,9 +85,19 @@ class ResponsiveMetrics {
   /// Left edge of the first grid column.
   final double gridStart;
 
+  /// Horizontal space between grid columns: [gridGap], widened when the tiles
+  /// had to shrink a little (one more row) so the grid still spans the row
+  /// from margin to margin, flush with the bars.
+  final double gridColumnGap;
+
   /// Rows of the grid fully visible at once; the grid scrolls by rows past
   /// them. At least one.
   final int gridVisibleRows;
+
+  /// Height of the grid viewport: [gridVisibleRows] whole rows and the inset
+  /// around them, so no cut row reaches the footer.
+  double get gridViewportHeight =>
+      2 * gridRowInset + gridVisibleRows * (gridTileHeight + gridGap) - gridGap;
 
   /// Space between the selected title and the top of its tile.
   final double titleGap;
@@ -122,6 +133,8 @@ class ResponsiveMetrics {
   static const double _refRowClearance = 28;
   static const double _tileGapFraction = 0.0625;
   static const double _maxTileWidthFraction = 0.62;
+  // Smallest scale a grid tile accepts to fit one more row.
+  static const double _minGridShrink = 0.85;
 
   factory ResponsiveMetrics.of(
     Size size, {
@@ -174,7 +187,11 @@ class ResponsiveMetrics {
     final gridAvailable = math.max(0.0, w - 2 * rowStart);
     final gridRoom = math.max(
       0.0,
-      centerHeight + dockHeight - titleBandHeight - 2 * gridRowInset,
+      centerHeight +
+          dockHeight -
+          titleBandHeight -
+          2 * gridRowInset -
+          _refRowClearance * scale,
     );
     var gridTileWidth = math.max(
       0.0,
@@ -185,13 +202,28 @@ class ResponsiveMetrics {
       gridTileHeight = gridRoom;
       gridTileWidth = gridTileHeight * tileAspectRatio;
     }
-    final gridWidth = columns * gridTileWidth + (columns - 1) * gridGap;
-    final gridVisibleRows = gridTileHeight <= 0
+    var gridVisibleRows = gridTileHeight <= 0
         ? 1
         : math.max(
             1,
             ((gridRoom + gridGap) / (gridTileHeight + gridGap) + 1e-6).floor(),
           );
+    // One more row when it only costs the tiles a little of their size:
+    // better than a band of empty space under the last row.
+    final denser = (gridRoom + gridGap) / (gridVisibleRows + 1) - gridGap;
+    if (gridTileHeight > 0 && denser >= gridTileHeight * _minGridShrink) {
+      gridVisibleRows += 1;
+      gridTileHeight = denser;
+      gridTileWidth = gridTileHeight * tileAspectRatio;
+    }
+    // Margin to margin when the slack is small (wider column gaps), centred
+    // when it is not (few columns capped by the height on a wide screen).
+    final slack = gridAvailable - columns * gridTileWidth;
+    final justified = columns > 1 ? slack / (columns - 1) : gridGap;
+    final gridColumnGap = columns > 1 && justified <= 3 * gridGap
+        ? justified
+        : gridGap;
+    final gridWidth = columns * gridTileWidth + (columns - 1) * gridColumnGap;
 
     return ResponsiveMetrics._(
       screen: size,
@@ -212,6 +244,7 @@ class ResponsiveMetrics {
       gridTileWidth: gridTileWidth,
       gridTileHeight: gridTileHeight,
       gridStart: rowStart + (gridAvailable - gridWidth) / 2,
+      gridColumnGap: gridColumnGap,
       gridVisibleRows: gridVisibleRows,
       titleGap: _refTitleGap * scale,
       gridGap: gridGap,

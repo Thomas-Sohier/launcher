@@ -92,7 +92,7 @@ class _TileGridState extends State<TileGrid> {
     _firstRow = _firstVisibleRow(selected ~/ columns, rowCount, visibleRows);
 
     final tileWidth = m.gridTileWidth;
-    final stepX = tileWidth + m.gridGap;
+    final stepX = tileWidth + m.gridColumnGap;
     final stepY = m.gridTileHeight + m.gridGap;
     final column = selected % columns;
     // Rows are laid out from a small inset so the focus frame of the first and
@@ -113,44 +113,52 @@ class _TileGridState extends State<TileGrid> {
           visible: widget.focused,
         ),
         Expanded(
-          // Touch: rows move under a transform, so the grid finds the tile
-          // under the finger itself; a vertical swipe walks it row by row.
-          child: _GridTouch(
-            originX: m.gridStart,
-            originY: top,
-            stepX: stepX,
-            stepY: stepY,
-            tileWidth: tileWidth,
-            tileHeight: m.gridTileHeight,
-            columns: columns,
-            count: entries.length,
-            child: ClipRect(
-              clipper: const _VerticalGridClip(),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: top, end: top),
-                duration: _scroll,
-                curve: Curves.easeOutCubic,
-                builder: (context, offset, child) => Transform.translate(
-                  offset: Offset(0, offset),
-                  child: child,
-                ),
-                // Prebuilt child: the tiles are not rebuilt on animation ticks.
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    for (var row = _firstRow; row <= lastRow; row++)
-                      for (var col = 0; col < columns; col++)
-                        if (row * columns + col < entries.length)
-                          _positioned(
-                            row * columns + col,
-                            column: col,
-                            row: row,
-                            stepX: stepX,
-                            stepY: stepY,
-                            tileWidth: tileWidth,
-                            selected: row * columns + col == selected,
-                          ),
-                  ],
+          // Whole rows only: the viewport stops below the last visible one,
+          // clear of the footer.
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: m.gridViewportHeight,
+              // Touch: rows move under a transform, so the grid finds the tile
+              // under the finger itself; a vertical swipe walks it row by row.
+              child: _GridTouch(
+                originX: m.gridStart,
+                originY: top,
+                stepX: stepX,
+                stepY: stepY,
+                tileWidth: tileWidth,
+                tileHeight: m.gridTileHeight,
+                columns: columns,
+                count: entries.length,
+                child: ClipRect(
+                  clipper: const _VerticalGridClip(),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: top, end: top),
+                    duration: _scroll,
+                    curve: Curves.easeOutCubic,
+                    builder: (context, offset, child) => Transform.translate(
+                      offset: Offset(0, offset),
+                      child: child,
+                    ),
+                    // Prebuilt child: the tiles are not rebuilt on animation ticks.
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (var row = _firstRow; row <= lastRow; row++)
+                          for (var col = 0; col < columns; col++)
+                            if (row * columns + col < entries.length)
+                              _positioned(
+                                row * columns + col,
+                                column: col,
+                                row: row,
+                                stepX: stepX,
+                                stepY: stepY,
+                                tileWidth: tileWidth,
+                                selected: row * columns + col == selected,
+                              ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

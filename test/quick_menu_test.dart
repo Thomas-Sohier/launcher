@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -17,6 +18,7 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 class _Port implements QuickSettingsPort {
@@ -344,4 +346,37 @@ void main() {
       expect(c.read(modalProvider), isNull);
     },
   );
+
+  test('a volume key shows the level indicator, which hides by itself', () {
+    fakeAsync((async) {
+      late ProviderContainer c;
+      late ShellController shell;
+      setUp().then((r) => (c, _, shell) = r);
+      async.flushMicrotasks();
+
+      shell.navigate(NavKey.volumeUp);
+      async.flushMicrotasks();
+      expect(c.read(levelOsdProvider), const LevelOsd(LevelKind.volume, .45));
+
+      shell.navigate(NavKey.volumeDown);
+      async.flushMicrotasks();
+      expect(c.read(levelOsdProvider), const LevelOsd(LevelKind.volume, .4));
+
+      // Each change restarts the delay; then the box goes away.
+      async.elapse(const Duration(milliseconds: 1400));
+      expect(c.read(levelOsdProvider), isNotNull);
+      async.elapse(const Duration(milliseconds: 200));
+      expect(c.read(levelOsdProvider), isNull);
+    });
+  });
+
+  test('inside the quick menu, which shows the level, no indicator', () async {
+    final (c, _, shell) = await setUp();
+    shell.navigate(NavKey.quickMenu);
+    await pumpEventQueue();
+    shell.navigate(NavKey.right); // brightness
+    shell.navigate(NavKey.volumeUp);
+    await pumpEventQueue();
+    expect(c.read(levelOsdProvider), isNull);
+  });
 }

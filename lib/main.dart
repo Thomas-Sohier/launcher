@@ -27,6 +27,7 @@ import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
@@ -154,6 +155,12 @@ class _ShellHost extends ConsumerWidget {
               right: 0,
               bottom: 0,
               child: RepaintBoundary(child: ToastLayer()),
+            ),
+            // Volume / brightness indicator, top left (the volume keys' side).
+            const Positioned(
+              left: 0,
+              top: 0,
+              child: RepaintBoundary(child: LevelOsdLayer()),
             ),
           ],
         ),

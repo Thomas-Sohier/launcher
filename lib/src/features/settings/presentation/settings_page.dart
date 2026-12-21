@@ -52,7 +52,10 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     const _SettingsHeader(),
                     Expanded(
+                      // Stretched: the content pane fills the height and its
+                      // rows start at the top, however few they are.
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           SizedBox(
                             width: sidebarWidth,

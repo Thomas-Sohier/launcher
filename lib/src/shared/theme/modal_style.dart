@@ -120,6 +120,16 @@ class ModalStyle {
   final Duration toastEnter = const Duration(milliseconds: 200);
   final Duration toastExit = const Duration(milliseconds: 150);
 
+  // --- Level indicator (volume / brightness OSD) ----------------------------
+
+  /// Distance from the top-left corner, where the Legion Go's volume keys are.
+  double get osdMargin => 32 * unit;
+  double get osdWidth => 300 * unit;
+  EdgeInsets get osdPadding =>
+      EdgeInsets.symmetric(horizontal: 20 * unit, vertical: 14 * unit);
+  double get osdIconSize => 26 * unit;
+  double get osdGap => 14 * unit;
+
   // --- Motion ---------------------------------------------------------------
 
   final Duration animation = const Duration(milliseconds: 140);

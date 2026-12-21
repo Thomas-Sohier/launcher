@@ -32,16 +32,29 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   dossier) dans la barre haute : doublon du fil d'Ariane du pied de page.
   Fait : `_FolderHeading`, le paramètre `heading` de la barre d'état et le
   style `folderHeading` sont supprimés.
-- [ ] **Paramètres : options alignées en haut** : dans les Paramètres, les
-  lignes d'une catégorie sont centrées verticalement dans le panneau ; elles
-  doivent commencer en haut (rendu bizarre actuellement).
-- [ ] **Indicateur volume / luminosité (OSD)** : à chaque changement de volume
-  ou de luminosité, afficher en surimpression un petit encadré simple et
-  compact avec l'icône, la valeur et une barre de progression (réutiliser les
-  composants existants : barre de niveau des Paramètres / du menu rapide,
-  `ModalPanel`, toast… plutôt que réinventer). Placé en haut à gauche de
-  l'écran, côté boutons de volume de la Legion Go ; même encadré pour la
-  luminosité (pas de touche physique, mais cohérence avec le volume).
+- [x] **Paramètres : options alignées en haut** : la `Row` sidebar / contenu
+  de `SettingsPage` est étirée (`CrossAxisAlignment.stretch`) : le panneau
+  prend toute la hauteur et une catégorie courte commence en haut.
+- [x] **Indicateur volume / luminosité (OSD)** : `levelOsdProvider`
+  (`shared/notifications/`) alimenté par `QuickSettingsNotifier.adjust`,
+  masqué 1,5 s après le dernier changement ; `LevelOsdLayer` en haut à gauche
+  (surface du toast + barre de niveau du menu rapide). Pas affiché quand le
+  menu rapide, qui montre déjà la valeur, est ouvert. À valider sur la cible :
+  visible seulement quand la fenêtre du launcher est affichée (pas par-dessus
+  un jeu en cours).
+- [ ] **Échelle d'écran par jeu / appli** : changer l'échelle (scale /
+  résolution de rendu gamescope) au lancement d'un jeu ou d'une appli, et la
+  rétablir au retour au launcher (réglage par application, comme le profil de
+  performance).
+- [x] **Grille : marge sous la dernière rangée** : la zone de la grille garde
+  la même marge que la rangée au-dessus du pied de page et n'affiche que des
+  rangées entières (`gridViewportHeight`) ; une rangée de plus quand il suffit
+  de réduire les tuiles de 15 % au plus (`_minGridShrink`), les colonnes
+  restant calées bord à bord par un espacement horizontal élargi
+  (`gridColumnGap`).
+- [x] **Menu rapide : glyphe du rappel *Ajuster*** : `◀ ▶` (absent de la
+  police, carrés vides) remplacé par `ControllerButtonGlyph.leftRight`, comme
+  dans les Paramètres.
 
 - [x] **Catalogue Steam / Flatpak / .desktop** (plan Legion Go, étape 7) :
   `AppSourcePort`, `SteamLibrary`, `FlatpakApps`, `DesktopEntries`, réglages
@@ -167,10 +180,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 
 ## Partiellement faits / incohérences
 
-- [ ] **Goldens périmés** : au 2026-12-21, 41 PNG de `test/goldens/` ne
-  correspondent plus au rendu (bouton *Bibliothèque* du dock, titres, etc.,
-  changements antérieurs non répercutés) ; `flutter test
-  test/screenshot_test.dart` échoue. Les revoir puis `--update-goldens`.
+- [x] **Goldens périmés** : relus et régénérés le 2026-12-21 (Paramètres,
+  Manettes, accueil) ; `flutter test test/screenshot_test.dart` repasse.
 
 - [x] **Menu Power et session conservée** : la ligne *Alimentation* du menu
   Guide ouvre le menu Power au-dessus de l’overlay (`OverlayChoice.power`),

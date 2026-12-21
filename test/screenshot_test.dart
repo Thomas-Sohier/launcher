@@ -63,6 +63,8 @@ import 'package:switch_launcher/src/providers/controller_battery_providers.dart'
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -789,6 +791,22 @@ void main() {
     ),
   );
   testWidgets(
+    'volume indicator 2560x1600',
+    (t) => capture(
+      t,
+      'level_osd_volume_2560x1600',
+      2560,
+      1600,
+      _levelOsdPreview(
+        settings: config.settings,
+        theme: theme,
+        level: const LevelOsd(LevelKind.volume, .45),
+        home: home(),
+      ),
+      settle: const Duration(milliseconds: 250),
+    ),
+  );
+  testWidgets(
     'power confirm 1920x1080',
     (t) => capture(t, 'power_confirm_1920x1080', 1920, 1080, powerConfirm()),
   );
@@ -1338,6 +1356,33 @@ Widget _toastPreview({
     ],
   ),
 );
+
+/// The volume / brightness indicator frozen over the home.
+Widget _levelOsdPreview({
+  required Settings settings,
+  required LauncherTheme theme,
+  required LevelOsd level,
+  required Widget home,
+}) => ProviderScope(
+  overrides: [
+    settingsProvider.overrideWithValue(settings),
+    themeProvider.overrideWithValue(theme),
+    levelOsdProvider.overrideWith(() => _FixedLevel(level)),
+  ],
+  child: Stack(
+    children: [
+      home,
+      const Positioned(left: 0, top: 0, child: LevelOsdLayer()),
+    ],
+  ),
+);
+
+class _FixedLevel extends LevelOsdNotifier {
+  _FixedLevel(this.level);
+  final LevelOsd level;
+  @override
+  LevelOsd? build() => level;
+}
 
 class _FixedToast extends ToastNotifier {
   _FixedToast(this.toast);

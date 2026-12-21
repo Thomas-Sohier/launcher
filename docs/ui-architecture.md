@@ -58,7 +58,8 @@ lib/src/
     modal/                        modalProvider : l'emplacement unique des modales
     scope/                        LauncherScope : thème, traductions, dossier d'assets, taille de l'interface
     theme/                        identité visuelle : LauncherTheme, LauncherStyle et ses rôles (voir « Thème »)
-    notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart
+    notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart,
+                                  level_osd_provider.dart / level_osd_layer.dart (OSD volume / luminosité)
     widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
   providers/                      injection : services et sélection des backends
                                   (input, power, audio, game library,
@@ -135,6 +136,14 @@ pile de `_ShellHost` (`main.dart`), pas dans une route, et regarde
 `toastProvider` (`Toast` = message + `ToastSeverity`). Un message en remplace un
 autre (un seul à la fois) et se retire tout seul ; la sévérité ne change que la
 couleur du liseré et le glyphe, jamais le texte.
+
+L'indicateur de volume / luminosité suit le même modèle : `LevelOsdLayer`
+(`shared/notifications/level_osd_layer.dart`), monté en haut à gauche de la
+même pile, regarde `levelOsdProvider` (`LevelOsd` = `LevelKind` + niveau). Le
+notifier est alimenté par `QuickSettingsNotifier.adjust` (touches de volume,
+lignes du menu rapide) et se vide 1,5 s après le dernier changement ; rien
+n'est affiché pendant que le menu rapide, qui montre déjà la valeur, est
+ouvert.
 
 ## Rendu des tuiles et dossiers
 
