@@ -8,7 +8,6 @@
 import 'dart:developer' as developer;
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
@@ -128,7 +127,7 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
     return _enqueue(() async {
       final current = state.value;
       if (current == null) return;
-      final settings = _mergeSettings(base, current.settings, newSettings);
+      final settings = Settings.merge(base, current.settings, newSettings);
       await _loader.save(
         LauncherConfig(settings: settings, sections: current.sections),
       );
@@ -137,123 +136,6 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
       );
     });
   }
-}
-
-Settings _mergeSettings(Settings base, Settings current, Settings next) {
-  bool listChanged(List<String> a, List<String> b) => !listEquals(a, b);
-  bool setChanged(Set<String> a, Set<String> b) => !setEquals(a, b);
-  return current.copyWith(
-    background: next.background != base.background
-        ? next.background
-        : current.background,
-    guideBinding: next.guideBinding != base.guideBinding
-        ? next.guideBinding
-        : current.guideBinding,
-    fallbackBindings: listChanged(next.fallbackBindings, base.fallbackBindings)
-        ? next.fallbackBindings
-        : current.fallbackBindings,
-    accent: next.accent != base.accent ? next.accent : current.accent,
-    cornerRadiusFraction: next.cornerRadiusFraction != base.cornerRadiusFraction
-        ? next.cornerRadiusFraction
-        : current.cornerRadiusFraction,
-    tileAspectRatio: next.tileAspectRatio != base.tileAspectRatio
-        ? next.tileAspectRatio
-        : current.tileAspectRatio,
-    launchTimeout: next.launchTimeout != base.launchTimeout
-        ? next.launchTimeout
-        : current.launchTimeout,
-    closeTimeout: next.closeTimeout != base.closeTimeout
-        ? next.closeTimeout
-        : current.closeTimeout,
-    launcherWorkspace: next.launcherWorkspace != base.launcherWorkspace
-        ? next.launcherWorkspace
-        : current.launcherWorkspace,
-    appWorkspace: next.appWorkspace != base.appWorkspace
-        ? next.appWorkspace
-        : current.appWorkspace,
-    launcherAppId: next.launcherAppId != base.launcherAppId
-        ? next.launcherAppId
-        : current.launcherAppId,
-    userName: next.userName != base.userName ? next.userName : current.userName,
-    avatar: next.avatar != base.avatar ? next.avatar : current.avatar,
-    // A picture dropped in Settings must leave the configuration: copyWith
-    // would otherwise keep the previous path.
-    clearAvatar: next.avatar != base.avatar && next.avatar == null,
-    showClock: next.showClock != base.showClock
-        ? next.showClock
-        : current.showClock,
-    showNetwork: next.showNetwork != base.showNetwork
-        ? next.showNetwork
-        : current.showNetwork,
-    showBattery: next.showBattery != base.showBattery
-        ? next.showBattery
-        : current.showBattery,
-    showDesktopButton: next.showDesktopButton != base.showDesktopButton
-        ? next.showDesktopButton
-        : current.showDesktopButton,
-    clockFormat: next.clockFormat != base.clockFormat
-        ? next.clockFormat
-        : current.clockFormat,
-    showDate: next.showDate != base.showDate ? next.showDate : current.showDate,
-    showControllerBattery:
-        next.showControllerBattery != base.showControllerBattery
-        ? next.showControllerBattery
-        : current.showControllerBattery,
-    overscanSafeAreaFraction:
-        next.overscanSafeAreaFraction != base.overscanSafeAreaFraction
-        ? next.overscanSafeAreaFraction
-        : current.overscanSafeAreaFraction,
-    uiScale: next.uiScale != base.uiScale ? next.uiScale : current.uiScale,
-    folderSources: setChanged(next.folderSources, base.folderSources)
-        ? next.folderSources
-        : current.folderSources,
-    hiddenEntryIds: setChanged(next.hiddenEntryIds, base.hiddenEntryIds)
-        ? next.hiddenEntryIds
-        : current.hiddenEntryIds,
-    favoriteEntries: listChanged(next.favoriteEntries, base.favoriteEntries)
-        ? next.favoriteEntries
-        : current.favoriteEntries,
-    gameFolders: listChanged(next.gameFolders, base.gameFolders)
-        ? next.gameFolders
-        : current.gameFolders,
-    homeOrder: next.homeOrder != base.homeOrder
-        ? next.homeOrder
-        : current.homeOrder,
-    homeRowLimit: next.homeRowLimit != base.homeRowLimit
-        ? next.homeRowLimit
-        : current.homeRowLimit,
-    exeRunner: next.exeRunner != base.exeRunner
-        ? next.exeRunner
-        : current.exeRunner,
-    steamSource: next.steamSource != base.steamSource
-        ? next.steamSource
-        : current.steamSource,
-    flatpakSource: next.flatpakSource != base.flatpakSource
-        ? next.flatpakSource
-        : current.flatpakSource,
-    desktopSource: next.desktopSource != base.desktopSource
-        ? next.desktopSource
-        : current.desktopSource,
-    emulationSource: next.emulationSource != base.emulationSource
-        ? next.emulationSource
-        : current.emulationSource,
-    closeSteamAfterGame: next.closeSteamAfterGame != base.closeSteamAfterGame
-        ? next.closeSteamAfterGame
-        : current.closeSteamAfterGame,
-    fsr4Upgrade: next.fsr4Upgrade != base.fsr4Upgrade
-        ? next.fsr4Upgrade
-        : current.fsr4Upgrade,
-    language: next.language != base.language ? next.language : current.language,
-    soundEffects: next.soundEffects != base.soundEffects
-        ? next.soundEffects
-        : current.soundEffects,
-    soundVolume: next.soundVolume != base.soundVolume
-        ? next.soundVolume
-        : current.soundVolume,
-    soundDevice: next.soundDevice != base.soundDevice
-        ? next.soundDevice
-        : current.soundDevice,
-  );
 }
 
 // --- Slices synchrones : invalidations limitées aux propriétés observées -----

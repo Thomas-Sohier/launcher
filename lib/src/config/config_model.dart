@@ -619,6 +619,63 @@ class Settings {
     );
   }
 
+  /// Three-way merge: a field [next] changed relative to [base] wins, any other
+  /// keeps the [current] value (e.g. reloaded from disk meanwhile).
+  /// `test/settings_merge_test.dart` fails when a field is missing here.
+  static Settings merge(Settings base, Settings current, Settings next) {
+    bool same(Object? a, Object? b) => switch ((a, b)) {
+      (final List<dynamic> a, final List<dynamic> b) => listEquals(a, b),
+      (final Set<dynamic> a, final Set<dynamic> b) => setEquals(a, b),
+      _ => a == b,
+    };
+    T pick<T>(T Function(Settings s) field) =>
+        same(field(next), field(base)) ? field(current) : field(next);
+    return current.copyWith(
+      background: pick((s) => s.background),
+      guideBinding: pick((s) => s.guideBinding),
+      fallbackBindings: pick((s) => s.fallbackBindings),
+      accent: pick((s) => s.accent),
+      cornerRadiusFraction: pick((s) => s.cornerRadiusFraction),
+      tileAspectRatio: pick((s) => s.tileAspectRatio),
+      launchTimeout: pick((s) => s.launchTimeout),
+      closeTimeout: pick((s) => s.closeTimeout),
+      launcherWorkspace: pick((s) => s.launcherWorkspace),
+      appWorkspace: pick((s) => s.appWorkspace),
+      launcherAppId: pick((s) => s.launcherAppId),
+      userName: pick((s) => s.userName),
+      avatar: pick((s) => s.avatar),
+      // A picture dropped in Settings must leave the configuration: copyWith
+      // would otherwise keep the previous path.
+      clearAvatar: next.avatar != base.avatar && next.avatar == null,
+      showClock: pick((s) => s.showClock),
+      showNetwork: pick((s) => s.showNetwork),
+      showBattery: pick((s) => s.showBattery),
+      showDesktopButton: pick((s) => s.showDesktopButton),
+      clockFormat: pick((s) => s.clockFormat),
+      showDate: pick((s) => s.showDate),
+      showControllerBattery: pick((s) => s.showControllerBattery),
+      overscanSafeAreaFraction: pick((s) => s.overscanSafeAreaFraction),
+      uiScale: pick((s) => s.uiScale),
+      folderSources: pick((s) => s.folderSources),
+      hiddenEntryIds: pick((s) => s.hiddenEntryIds),
+      favoriteEntries: pick((s) => s.favoriteEntries),
+      gameFolders: pick((s) => s.gameFolders),
+      homeOrder: pick((s) => s.homeOrder),
+      homeRowLimit: pick((s) => s.homeRowLimit),
+      exeRunner: pick((s) => s.exeRunner),
+      steamSource: pick((s) => s.steamSource),
+      flatpakSource: pick((s) => s.flatpakSource),
+      desktopSource: pick((s) => s.desktopSource),
+      emulationSource: pick((s) => s.emulationSource),
+      closeSteamAfterGame: pick((s) => s.closeSteamAfterGame),
+      fsr4Upgrade: pick((s) => s.fsr4Upgrade),
+      language: pick((s) => s.language),
+      soundEffects: pick((s) => s.soundEffects),
+      soundVolume: pick((s) => s.soundVolume),
+      soundDevice: pick((s) => s.soundDevice),
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       if (background != null) 'background': background,

@@ -23,7 +23,7 @@ nouvelles features.
 | [x] `D4` | Providers `Stream` (`network`, `battery`, `controller_battery`) | Faible → Moyen | Faible |
 | [x] `D5` | Shell de route commun (`LauncherRouteScaffold`) | Faible | Faible |
 | [x] `D6` | Résolution d'assets & images (`resolveAssetPath` / `AppArtwork`) | Moyen | Faible |
-| `D7` | Réduction de `_mergeSettings` (`config_providers.dart`) | Élevé (anti-oubli de champ) | Moyen |
+| [x] `D7` | Réduction de `_mergeSettings` (`config_providers.dart`) | Élevé (anti-oubli de champ) | Moyen |
 
 ---
 
@@ -208,7 +208,7 @@ return LauncherScopeHost(
 
 ---
 
-## `D7` — Remplacer le merge manuel de 112 lignes (`_mergeSettings`)
+## [x] `D7` — Remplacer le merge manuel de 112 lignes (`_mergeSettings`)
 
 ### Constat vérifié
 Dans `lib/src/providers/config_providers.dart` (lignes 140–252), `_mergeSettings(base, current, next)` liste à la main **chaque champ** de `Settings` (36+ comparaisons ternaires avec `listChanged` / `setChanged`).
