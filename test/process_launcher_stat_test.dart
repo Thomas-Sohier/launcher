@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/process_launcher.dart';
 
 void main() {
@@ -29,4 +30,19 @@ void main() {
     expect(l.pidInGroup(13, 42), isFalse);
     expect(l.groupPids(42), {10, 11});
   });
+
+  test(
+    'a launched process is followed in its own group, not the launcher\'s',
+    () async {
+      final l = ProcessLauncher();
+      final res = await l.launch(
+        const MenuEntry(id: 's', title: 'S', exec: 'sleep', args: ['5']),
+      );
+      addTearDown(() => Process.killPid(res.pid));
+      expect(res.pgid, res.pid);
+      expect(l.groupPids(res.pgid), {res.pid});
+      expect(l.pidInGroup(pid, res.pgid), isFalse);
+    },
+    skip: Platform.isLinux ? false : 'setsid is Linux-only',
+  );
 }

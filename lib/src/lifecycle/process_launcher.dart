@@ -105,8 +105,19 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     );
 
     final pid = process.pid;
-    final stat = _stat(pid);
-    final pgid = stat?.pgid ?? pid;
+    // Right after the fork the child may not have called setsid() yet: its
+    // stat still shows the launcher's group. Wait until it leads its own
+    // group, or the launcher would follow (and later signal) itself.
+    var stat = _stat(pid);
+    final deadline = DateTime.now().add(const Duration(seconds: 1));
+    while (stat != null &&
+        stat.pgid != pid &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      stat = _stat(pid);
+    }
+    // setsid makes the child its own group leader: pgid == pid.
+    final pgid = pid;
     final startTimeTicks = stat?.startTime;
 
     return ProcessLaunch(
