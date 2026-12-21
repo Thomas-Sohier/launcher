@@ -24,9 +24,12 @@ d'émulation ni un media center : c'est un **hub d'applis génériques**.
   batterie machine).
 - **Retour au lancement** : **A** sur une tuile n'est pas silencieux. Un voile
   sombre porte le nom de l'application qui démarre (« RetroArch » /
-  « Démarrage… ») tant que sa fenêtre n'est pas retrouvée sous Sway, c'est-à-dire
-  pendant tout `launch_timeout_ms` au pire. L'accueil est figé derrière, la
-  tuile ne peut plus être pressée deux fois.
+  « Démarrage… ») dès l'appui, avant même que le processus existe (un jeu
+  Steam attend le démarrage du client), et reste sous l'application tant que
+  le joueur ne revient pas au launcher (Guide, menu rapide, fin ou échec) :
+  une fenêtre retrouvée qui ne dessine pas encore ne découvre plus l'accueil.
+  L'accueil est figé derrière, la tuile ne peut plus être pressée deux fois
+  (`LifecycleSnapshot.launching`).
 - **Profil** : l'avatar rond de la barre d'état montre l'initiale du joueur sur
   une couleur dérivée du nom, sur une des six couleurs prédéfinies
   (`avatar = "#RRGGBB"`) ou l'image de son choix (`avatar = "moi.png"`,

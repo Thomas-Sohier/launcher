@@ -60,8 +60,36 @@ class AppController {
   bool get hasActive => _active != null;
   LifecycleState get state => _active?.state ?? LifecycleState.stopped;
 
+  /// Launch requested, process not followed yet (Steam client starting).
+  CatalogApplication? _pending;
+
+  /// See [LifecycleSnapshot.launching].
+  bool _veil = false;
+
+  bool get _veiled {
+    final inst = _active;
+    if (inst == null) return _pending != null;
+    final showing =
+        inst.state == LifecycleState.starting ||
+        inst.state == LifecycleState.running;
+    // Once the player is back at the launcher the veil never returns.
+    if (!showing || _guideState != GuideSessionState.closed || _quickMenuOpen) {
+      _veil = false;
+    }
+    return _veil;
+  }
+
   LifecycleSnapshot get snapshot {
     final instance = _active;
+    final pending = _pending;
+    if (instance == null && pending != null) {
+      return LifecycleSnapshot(
+        state: LifecycleState.stopped,
+        applicationId: pending.id,
+        title: pending.title,
+        launching: true,
+      );
+    }
     return instance == null
         ? const LifecycleSnapshot(
             state: LifecycleState.stopped,
@@ -69,6 +97,7 @@ class AppController {
             title: '',
           )
         : LifecycleSnapshot(
+            launching: _veiled,
             state: instance.state,
             applicationId: instance.id,
             title: instance.entry.title,
@@ -108,6 +137,9 @@ class AppController {
     // Réserver avant le premier await : deux pressions A ne peuvent pas
     // créer deux sessions concurrentes.
     _launchReserved = true;
+    _pending = entry;
+    _veil = true;
+    _stateCtrl.add(LifecycleState.stopped);
     _signalCtrl.add(ControllerSignal.launching);
 
     late AppInstance inst;
@@ -124,17 +156,20 @@ class AppController {
       );
     } on ProcessLaunchException catch (e) {
       _launchReserved = false;
+      _clearPending();
       _errorCtrl.add(e.message);
       _signalCtrl.add(ControllerSignal.home);
       return;
     } catch (e) {
       _launchReserved = false;
+      _clearPending();
       _errorCtrl.add('Failed to spawn "${entry.title}": $e');
       _signalCtrl.add(ControllerSignal.home);
       return;
     }
 
     _active = inst;
+    _pending = null;
     _emit(inst, LifecycleState.starting);
     _watchExit(inst);
 
@@ -247,6 +282,12 @@ class AppController {
     }
     _finalize(inst);
     _signalCtrl.add(ControllerSignal.error);
+  }
+
+  void _clearPending() {
+    _pending = null;
+    _veil = false;
+    _stateCtrl.add(LifecycleState.stopped);
   }
 
   // --- Guide button dispatch (§6.11, §6.12) --------------------------------
@@ -451,6 +492,7 @@ class AppController {
       return false;
     }
     _quickMenuOpen = true;
+    _stateCtrl.add(inst.state);
     return true;
   }
 
@@ -1070,6 +1112,7 @@ class AppController {
     if (identical(_active, inst)) {
       _active = null;
       _quickMenuOpen = false;
+      _veil = false;
       _setForeground(false);
       _windowCompleter = null;
       _guideState = GuideSessionState.closed;

@@ -64,6 +64,7 @@ class LifecycleSnapshot {
     this.guideState = GuideSessionState.closed,
     this.inputIsolationState = InputIsolationState.released,
     this.inputIsolationGeneration = 0,
+    this.launching = false,
   });
 
   final LifecycleState state;
@@ -76,6 +77,13 @@ class LifecycleSnapshot {
   final InputIsolationState inputIsolationState;
   final int inputIsolationGeneration;
 
+  /// The launch veil is up: from the A press (a Steam game may take minutes
+  /// to start, with no process to follow yet) until the player comes back to
+  /// the launcher (Guide, quick menu, exit, failure). Once the game draws it
+  /// hides the launcher, so the veil only shows while the game is not on
+  /// screen yet.
+  final bool launching;
+
   @override
   bool operator ==(Object other) =>
       other is LifecycleSnapshot &&
@@ -87,10 +95,12 @@ class LifecycleSnapshot {
       conId == other.conId &&
       guideState == other.guideState &&
       inputIsolationState == other.inputIsolationState &&
-      inputIsolationGeneration == other.inputIsolationGeneration;
+      inputIsolationGeneration == other.inputIsolationGeneration &&
+      launching == other.launching;
 
   @override
   int get hashCode => Object.hash(
+    launching,
     state,
     applicationId,
     title,

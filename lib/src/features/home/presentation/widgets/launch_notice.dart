@@ -5,7 +5,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -20,14 +19,12 @@ class LaunchNotice extends ConsumerWidget {
     final tokens = theme.overlay;
     final scale =
         tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
-    // The state, not `ControllerSignal.launching`: the signal marks the press,
-    // the FSM holds `starting` until the window is up (or the launch times
-    // out), so the scrim stays for exactly as long as the launcher is frozen.
+    // From the A press until the player is back at the launcher: a Steam
+    // game has no process to follow for a while, and its window is found
+    // before it draws. Behind a drawing game the veil is not seen.
     final snapshot = ref.watch(
       lifecycleSnapshotProvider.select(
-        (async) => async.value?.state == LifecycleState.starting
-            ? async.value?.title
-            : null,
+        (async) => async.value?.launching == true ? async.value?.title : null,
       ),
     );
 

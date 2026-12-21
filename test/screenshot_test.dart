@@ -1300,6 +1300,7 @@ Widget _homePreview({
             ? null
             : LifecycleSnapshot(
                 state: LifecycleState.starting,
+                launching: true,
                 applicationId: 'launching',
                 title: launching,
               ),

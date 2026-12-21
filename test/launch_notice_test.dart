@@ -13,11 +13,13 @@ import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 void main() {
   group('LaunchNotice', () {
-    LifecycleSnapshot snapshot(LifecycleState state) => LifecycleSnapshot(
-      state: state,
-      applicationId: 'retroarch',
-      title: 'RetroArch',
-    );
+    LifecycleSnapshot snapshot(LifecycleState state, {bool launching = true}) =>
+        LifecycleSnapshot(
+          state: state,
+          applicationId: 'retroarch',
+          title: 'RetroArch',
+          launching: launching,
+        );
 
     /// Mounts the notice on a stream the test drives, like the lifecycle
     /// provider does; returns the sink.
@@ -73,15 +75,29 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('leaves as soon as the window is up', (tester) async {
+    testWidgets('shows before the process exists (Steam client starting)', (
+      tester,
+    ) async {
+      await pump(tester, initial: snapshot(LifecycleState.stopped));
+      expect(find.text('RetroArch'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('stays while the game runs, leaves when the veil drops', (
+      tester,
+    ) async {
       final events = await pump(
         tester,
         initial: snapshot(LifecycleState.starting),
       );
+      events.add(snapshot(LifecycleState.running));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      // Window found, game maybe not drawing yet: the veil stays behind it.
       expect(find.text('RetroArch'), findsOneWidget);
 
-      // Running: the application owns the screen again, and the scrim goes.
-      events.add(snapshot(LifecycleState.running));
+      // Back at the launcher (Guide, quick menu, exit): the scrim goes.
+      events.add(snapshot(LifecycleState.running, launching: false));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('RetroArch'), findsNothing);
@@ -103,7 +119,7 @@ void main() {
         tester,
         initial: snapshot(LifecycleState.starting),
       );
-      events.add(snapshot(LifecycleState.stopping));
+      events.add(snapshot(LifecycleState.stopping, launching: false));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Démarrage…'), findsNothing);

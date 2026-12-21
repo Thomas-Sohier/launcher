@@ -273,6 +273,27 @@ void main() {
     expect(sway.commands, hasLength(1));
   });
 
+  test('the launch veil: from the press, kept while running, dropped at '
+      'the launcher', () async {
+    final process = _FakeProcess();
+    final controller = _controller(process, _FakeCompositor(), _FakeStore());
+    addTearDown(controller.dispose);
+    final seen = <bool>[];
+    controller.onState.listen((_) => seen.add(controller.snapshot.launching));
+
+    final launch = controller.launch(_entry);
+    // Spawn not answered yet (a Steam client starting): already veiled.
+    expect(controller.snapshot.launching, isTrue);
+    expect(controller.snapshot.title, _entry.title);
+    await launch;
+    expect(controller.state, LifecycleState.running);
+    expect(controller.snapshot.launching, isTrue);
+    expect(seen.first, isTrue);
+
+    await controller.closeActive();
+    expect(controller.snapshot.launching, isFalse);
+  });
+
   test('startup presents the launcher once its window exists', () async {
     final sway = _FakeCompositor()..launcherWindowMissing = 2;
     final controller = _controller(_FakeProcess(), sway, _FakeStore());
