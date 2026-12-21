@@ -128,12 +128,9 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
       final current = state.value;
       if (current == null) return;
       final settings = Settings.merge(base, current.settings, newSettings);
-      await _loader.save(
-        LauncherConfig(settings: settings, sections: current.sections),
-      );
-      state = AsyncData(
-        LauncherConfig(settings: settings, sections: current.sections),
-      );
+      final next = current.withSettings(settings);
+      await _loader.save(next);
+      state = AsyncData(next);
     });
   }
 }

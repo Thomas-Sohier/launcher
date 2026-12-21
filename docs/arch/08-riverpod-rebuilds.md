@@ -55,6 +55,7 @@ déplacement de focus ou d'un tick matériel).
 - **Vérification** :
   - test : changer `avatar` rebuild bien l'avatar ;
   - test (`BuildCounter`) : basculer `showClock` donne **0 rebuild** sur `HomeScreen`/tuiles/dock.
+- **Statut (sous-éléments)** : Réalisé : `StatusBar` accepte `controllerBatteriesSlot`/`networkSlot`/`batterySlot` ; `home_container.dart` fournit `_ControllerBatteriesSlot`, `_NetworkSlot`, `_OwnBatterySlot` (chacun suit son `show*` et son provider), l'horloge et la date restent dans `_MinuteTicker`. Test : `test/status_bar_rebuild_test.dart` (une variation de batterie/réseau/manettes ne reconstruit que son slot).
 
 ### [x] R3 — Affiner `sectionsProvider` et `favoritesSectionProvider` dans `catalog_provider.dart`
 - **Fichier** : `lib/src/features/catalog/application/catalog_provider.dart` (lignes 26–161).
@@ -67,6 +68,7 @@ déplacement de focus ou d'un tick matériel).
   - Extraire `favoritesSectionProvider` pour ne pas reconstruire les sections non-favorites lors d'un toggle favori (Y).
   - Retourner systématiquement une `List.unmodifiable(...)` (et envisager `ValueList` si utile en aval).
 - **Vérification** : tests vérifiant qu'un nouvel historique ne recalcule pas `sectionsProvider` en mode `HomeOrder.config`.
+- **Statut** : Réalisé : `_baseSectionsProvider` (rangées hors favoris) ; `sectionsProvider` = favoris + base, `List.unmodifiable`. La grille « Tous les logiciels » n'est observée que par une rangée coupée. `LauncherConfig.withSettings` conserve la même liste `sections` (avant, chaque sauvegarde recréait la liste et recalculait le catalogue). Tests : `test/catalog_recompute_test.dart`.
 
 ### [x] R4 — Isoler le focus par tuile dans `TileRow` / `TileGrid`
 - **Fichiers** : `lib/src/features/home/presentation/home_container.dart` (lignes 170–200), `lib/src/features/home/presentation/widgets/tile_row.dart`, `lib/src/features/home/presentation/widgets/tile_grid.dart`.

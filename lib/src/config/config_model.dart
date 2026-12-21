@@ -827,9 +827,18 @@ class LauncherConfig {
           for (final e in s.entries) e.id: e,
       };
 
+  LauncherConfig._share(LauncherConfig other, this.settings)
+    : sections = other.sections,
+      _indexById = other._indexById;
+
   final Settings settings;
   final List<MenuSection> sections;
   final Map<String, MenuEntry> _indexById;
+
+  /// Same sections (the very same list, so a `select` on them sees no
+  /// change), other [settings].
+  LauncherConfig withSettings(Settings settings) =>
+      LauncherConfig._share(this, settings);
 
   /// Flattened list of every entry across sections.
   List<MenuEntry> get allEntries => [for (final s in sections) ...s.entries];

@@ -56,7 +56,7 @@ Duplications précises :
 3. Trancher l'emplacement du footer d'`OptionsMenu` : le passer sur `ModalHintFooter` dans le panneau pour uniformiser toutes les modales (et mettre à jour les goldens `options_*.png` si présents).
 
 ### Réalisé
-`ModalPanel` / `ModalHeader` / `ModalMenuItem` dans `shared/widgets/modal_panel.dart` (le panneau se monte sous `LauncherStyleScope.modal`, posé par chaque modale) ; Power, confirmation, SessionSwitch, Guide et Options migrés, footer d'Options désormais dans le panneau (goldens `options_*` à regénérer après revue). `ModalConfirmDialog` (optionnel) et `QuickMenu`/`launch_notice`/`toast_layer` non migrés.
+`ModalPanel` / `ModalHeader` / `ModalMenuItem` dans `shared/widgets/modal_panel.dart` (le panneau se monte sous `LauncherStyleScope.modal`, posé par chaque modale) ; Power, confirmation, SessionSwitch, Guide et Options migrés, footer d'Options désormais dans le panneau (goldens `options_*` à regénérer après revue). `ModalConfirmDialog<T>` (corps binaire, sélection via `isSelected(ref, choice)`) utilisé par `PowerConfirmDialog` et `SessionSwitchDialog` ; `ModalScope` (scope `modal` + `Builder`) et `ModalScrim` (voile + alignement) ; `ModalPanel(side: true)` pour `QuickMenu` ; `launch_notice` (`ModalScrim` à `scrimLaunch`) et `toast_layer` (`ModalScope`) migrés.
 
 ### Vérification
 - Aucun style hors `context.style` (`test/theme_debt_test.dart`).

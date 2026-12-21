@@ -1,0 +1,95 @@
+// Fine-grained recomputation of `sectionsProvider` (docs/arch/08, R3).
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+
+class _Config extends ConfigNotifier {
+  _Config(this.settings);
+
+  final Settings settings;
+
+  @override
+  Future<LauncherConfig> build() async => LauncherConfig(
+    settings: settings,
+    sections: const [
+      MenuSection(
+        name: 'Apps',
+        entries: [
+          MenuEntry(id: 'one', title: 'One', exec: 'one'),
+          MenuEntry(id: 'two', title: 'Two', exec: 'two'),
+        ],
+      ),
+      MenuSection(
+        name: 'Tools',
+        entries: [MenuEntry(id: 'three', title: 'Three', exec: 'three')],
+      ),
+    ],
+  );
+
+  @override
+  Future<void> saveSettings(Settings newSettings) async {
+    state = AsyncData(state.requireValue.withSettings(newSettings));
+  }
+}
+
+Future<ProviderContainer> _setUp(Settings settings) async {
+  final container = ProviderContainer(
+    overrides: [
+      configProvider.overrideWith(() => _Config(settings)),
+      launchHistoryStoreProvider.overrideWithValue(MemoryLaunchHistoryStore()),
+    ],
+  );
+  addTearDown(container.dispose);
+  await container.read(configProvider.future);
+  await container.read(launchHistoryProvider.future);
+  container.listen(sectionsProvider, (_, _) {});
+  await pumpEventQueue();
+  return container;
+}
+
+void main() {
+  test('a new history does not recompute sections in config order', () async {
+    final container = await _setUp(const Settings(homeOrder: HomeOrder.config));
+    var computed = 0;
+    container.listen(sectionsProvider, (_, _) => computed++);
+    final before = container.read(sectionsProvider);
+
+    await container.read(launchHistoryProvider.notifier).record('local:two');
+
+    expect(computed, 0);
+    expect(identical(container.read(sectionsProvider), before), isTrue);
+  });
+
+  test('a new history recomputes sections in recent order', () async {
+    final container = await _setUp(const Settings(homeOrder: HomeOrder.recent));
+    final before = container.read(sectionsProvider);
+
+    await container.read(launchHistoryProvider.notifier).record('local:two');
+
+    expect(identical(container.read(sectionsProvider), before), isFalse);
+  });
+
+  test('pinning a favourite keeps the other rows as they were', () async {
+    final container = await _setUp(const Settings());
+    final before = container.read(sectionsProvider);
+    expect(before, hasLength(2));
+
+    await container
+        .read(configProvider.notifier)
+        .saveSettings(
+          container
+              .read(settingsProvider)
+              .copyWith(favoriteEntries: ['local:one']),
+        );
+    final after = container.read(sectionsProvider);
+
+    expect(after, hasLength(3));
+    expect(after.first.entries.single.id, 'local:one');
+    expect(identical(after[1], before[0]), isTrue);
+    expect(identical(after[2], before[1]), isTrue);
+    expect(() => after.add(after.first), throwsUnsupportedError);
+  });
+}

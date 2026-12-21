@@ -30,6 +30,9 @@ class StatusBar extends StatelessWidget {
     this.avatar,
     this.now = DateTime.now,
     this.heading,
+    this.controllerBatteriesSlot,
+    this.networkSlot,
+    this.batterySlot,
   });
 
   final Settings settings;
@@ -48,6 +51,14 @@ class StatusBar extends StatelessWidget {
 
   /// Optional title shown after the avatar, e.g. the open folder.
   final Widget? heading;
+
+  /// Self-updating items (e.g. [ControllerBatteriesSlot]): when given they
+  /// replace [batteries], [network] and [battery], so that a change in one
+  /// rebuilds only its own item. Each slot brings its own spacing and
+  /// decides itself whether it is shown.
+  final Widget? controllerBatteriesSlot;
+  final Widget? networkSlot;
+  final Widget? batterySlot;
 
   @override
   Widget build(BuildContext context) {
@@ -88,11 +99,10 @@ class StatusBar extends StatelessWidget {
               ),
             ),
             // --- Section Droite: Batteries, Horloge & Réseau ---
-            if (s.showControllerBattery && batteries.isNotEmpty) ...[
-              for (final (i, battery) in batteries.indexed) ...[
-                if (i > 0) SizedBox(width: statusSize * .6),
-                _ControllerBatteryIndicator(battery: battery, size: statusSize),
-              ],
+            if (controllerBatteriesSlot != null)
+              controllerBatteriesSlot!
+            else if (s.showControllerBattery && batteries.isNotEmpty) ...[
+              ControllerBatteriesRow(batteries: batteries, size: statusSize),
               gap,
             ],
             if (s.showClock) ...[
@@ -103,11 +113,15 @@ class StatusBar extends StatelessWidget {
               ),
               gap,
             ],
-            if (s.showNetwork)
-              _NetworkIcon(status: network, size: statusSize * 1.15),
-            if (s.showBattery && battery != null) ...[
+            if (networkSlot != null)
+              networkSlot!
+            else if (s.showNetwork)
+              NetworkStatusIcon(status: network, size: statusSize * 1.15),
+            if (batterySlot != null)
+              batterySlot!
+            else if (s.showBattery && battery != null) ...[
               gap,
-              _OwnBatteryIndicator(status: battery!, size: statusSize),
+              OwnBatteryIndicator(status: battery!, size: statusSize),
             ],
           ],
         ),
@@ -196,8 +210,12 @@ class _UserAvatar extends StatelessWidget {
   }
 }
 
-class _NetworkIcon extends StatelessWidget {
-  const _NetworkIcon({required this.status, required this.size});
+class NetworkStatusIcon extends StatelessWidget {
+  const NetworkStatusIcon({
+    super.key,
+    required this.status,
+    required this.size,
+  });
 
   final NetworkStatus status;
   final double size;
@@ -255,8 +273,12 @@ class _NetworkIcon extends StatelessWidget {
 }
 
 /// The machine's battery: level icon, bolt when charging, red when low.
-class _OwnBatteryIndicator extends StatelessWidget {
-  const _OwnBatteryIndicator({required this.status, required this.size});
+class OwnBatteryIndicator extends StatelessWidget {
+  const OwnBatteryIndicator({
+    super.key,
+    required this.status,
+    required this.size,
+  });
 
   final BatteryStatus status;
   final double size;
@@ -297,6 +319,29 @@ class _OwnBatteryIndicator extends StatelessWidget {
       ),
     );
   }
+}
+
+/// All the controllers' batteries, separated by a gap.
+class ControllerBatteriesRow extends StatelessWidget {
+  const ControllerBatteriesRow({
+    super.key,
+    required this.batteries,
+    required this.size,
+  });
+
+  final List<ControllerBattery> batteries;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (i, battery) in batteries.indexed) ...[
+        if (i > 0) SizedBox(width: size * .6),
+        _ControllerBatteryIndicator(battery: battery, size: size),
+      ],
+    ],
+  );
 }
 
 /// One wireless controller: a gamepad glyph and its battery.

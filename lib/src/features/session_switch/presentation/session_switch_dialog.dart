@@ -10,9 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
-import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class SessionSwitchDialog extends ConsumerWidget {
@@ -32,69 +29,25 @@ class SessionSwitchDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(sessionSwitchProvider);
     if (state == null) return const SizedBox.shrink();
-    return LauncherStyleScope.modal(
-      child: Builder(builder: (context) => _panel(context, state)),
-    );
+    return ModalScope(builder: (context) => _panel(context, state));
   }
 
   Widget _panel(BuildContext context, SessionSwitchState state) {
     final strings = context.launcher.strings;
-    final style = context.style;
-    final modal = style.modal;
 
-    return ModalPanel(
+    return ModalConfirmDialog<SessionSwitchChoice>(
       panelKey: const ValueKey('session-switch-dialog'),
-      header: ModalHeader(
-        icon: Icons.warning_amber_rounded,
-        title: strings.text('Close software?'),
+      title: strings.text('Close software?'),
+      message: strings.closeToStart(state.running.title, state.target.title),
+      choices: SessionSwitchChoice.values,
+      iconOf: (choice) => _icons[choice] ?? Icons.circle_outlined,
+      labelOf: (choice) => strings.text(_labels[choice] ?? ''),
+      destructive: SessionSwitchChoice.close,
+      isSelected: (ref, choice) => ref.watch(
+        sessionSwitchProvider.select((state) => state?.selected == choice),
       ),
-      body: [
-        Padding(
-          padding: modal.messagePadding,
-          child: Text(
-            strings.closeToStart(state.running.title, state.target.title),
-            style: style.text.bodyMuted,
-          ),
-        ),
-        for (final choice in SessionSwitchChoice.values)
-          Touchable(
-            target: TouchItem(TouchArea.choice, choice),
-            child: _SessionSwitchItem(
-              choice: choice,
-              icon: _icons[choice] ?? Icons.circle_outlined,
-              label: strings.text(_labels[choice] ?? ''),
-            ),
-          ),
-      ],
-      hints: [
-        ControllerHint(button: 'B', label: strings.text('Cancel')),
-        ControllerHint(button: 'A', label: strings.text('OK')),
-      ],
-    );
-  }
-}
-
-class _SessionSwitchItem extends ConsumerWidget {
-  const _SessionSwitchItem({
-    required this.choice,
-    required this.icon,
-    required this.label,
-  });
-
-  final SessionSwitchChoice choice;
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final highlighted = ref.watch(
-      sessionSwitchProvider.select((state) => state?.selected == choice),
-    );
-    return ModalMenuItem(
-      icon: icon,
-      label: label,
-      highlighted: highlighted,
-      destructive: choice == SessionSwitchChoice.close,
+      cancelLabel: strings.text('Cancel'),
+      okLabel: strings.text('OK'),
     );
   }
 }

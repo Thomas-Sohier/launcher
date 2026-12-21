@@ -310,6 +310,7 @@ void main() {
           for (final width in {
             metrics.tileSize.round(),
             metrics.gridTileSize.round(),
+            metrics.gridTileWidth.round(),
             (overlayStyle.modal.itemIconSize * 1.6).round(),
           }) {
             await precacheImage(

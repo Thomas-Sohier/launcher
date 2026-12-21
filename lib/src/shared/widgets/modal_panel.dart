@@ -5,16 +5,52 @@
 // button hints inside the panel. Each modal only supplies its own header, body
 // and hints; the choice rows are `ModalMenuItem`.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 import 'package:switch_launcher/src/shared/widgets/rule.dart';
+
+/// Mounts [LauncherStyleScope.modal] and hands the scoped context to [builder]
+/// (the scope is only readable below itself).
+class ModalScope extends StatelessWidget {
+  const ModalScope({super.key, required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) =>
+      LauncherStyleScope.modal(child: Builder(builder: builder));
+}
+
+/// Veil over the screen with [child] aligned on it.
+class ModalScrim extends StatelessWidget {
+  const ModalScrim({
+    super.key,
+    this.color,
+    this.alignment = Alignment.center,
+    required this.child,
+  });
+
+  /// Defaults to the modal scrim.
+  final Color? color;
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: color ?? context.style.colors.scrim,
+    child: Align(alignment: alignment, child: child),
+  );
+}
 
 class ModalPanel extends StatelessWidget {
   const ModalPanel({
     super.key,
     this.panelKey,
+    this.side = false,
     required this.header,
     required this.body,
     required this.hints,
@@ -22,6 +58,9 @@ class ModalPanel extends StatelessWidget {
 
   /// Key of the panel container itself (tests look it up).
   final Key? panelKey;
+
+  /// Full-height panel on the right edge (quick menu) instead of a centred one.
+  final bool side;
   final Widget header;
   final List<Widget> body;
   final List<ControllerHint> hints;
@@ -30,24 +69,32 @@ class ModalPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final modal = style.modal;
-    return ColoredBox(
-      color: style.colors.scrim,
-      child: Center(
-        child: Container(
-          key: panelKey,
-          width: modal.panelWidth,
-          decoration: style.surfaces.panel,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              header,
-              const Rule(),
-              ...body,
+    final footer = ModalHintFooter(hints: hints);
+    return ModalScrim(
+      alignment: side ? Alignment.centerRight : Alignment.center,
+      child: Container(
+        key: panelKey,
+        width: side ? modal.sidePanelWidth : modal.panelWidth,
+        height: side ? double.infinity : null,
+        decoration: side ? style.surfaces.sidePanel : style.surfaces.panel,
+        child: Column(
+          mainAxisSize: side ? MainAxisSize.max : MainAxisSize.min,
+          crossAxisAlignment: side
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.stretch,
+          children: [
+            header,
+            const Rule(),
+            ...body,
+            if (side) ...[
+              const Spacer(),
+              footer,
               SizedBox(height: modal.itemInset),
-              ModalHintFooter(hints: hints),
+            ] else ...[
+              SizedBox(height: modal.itemInset),
+              footer,
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -155,6 +202,75 @@ class ModalMenuItem extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Binary prompt body shared by the Power and session-switch confirmations:
+/// warning header, [message], then one [ModalMenuItem] per choice. The caller
+/// owns the selection through [isSelected] (a `ref.watch(provider.select(..))`).
+class ModalConfirmDialog<T extends Object> extends StatelessWidget {
+  const ModalConfirmDialog({
+    super.key,
+    required this.panelKey,
+    required this.title,
+    this.titleColor,
+    required this.message,
+    required this.choices,
+    required this.iconOf,
+    required this.labelOf,
+    required this.destructive,
+    required this.isSelected,
+    required this.cancelLabel,
+    required this.okLabel,
+  });
+
+  final Key panelKey;
+  final String title;
+
+  /// Header glyph colour (accent when null).
+  final Color? titleColor;
+  final String message;
+  final List<T> choices;
+  final IconData Function(T choice) iconOf;
+  final String Function(T choice) labelOf;
+  final T destructive;
+  final bool Function(WidgetRef ref, T choice) isSelected;
+  final String cancelLabel;
+  final String okLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    return ModalPanel(
+      panelKey: panelKey,
+      header: ModalHeader(
+        icon: Icons.warning_amber_rounded,
+        iconColor: titleColor,
+        title: title,
+      ),
+      body: [
+        Padding(
+          padding: style.modal.messagePadding,
+          child: Text(message, style: style.text.bodyMuted),
+        ),
+        for (final choice in choices)
+          Touchable(
+            target: TouchItem(TouchArea.choice, choice),
+            child: Consumer(
+              builder: (context, ref, _) => ModalMenuItem(
+                icon: iconOf(choice),
+                label: labelOf(choice),
+                highlighted: isSelected(ref, choice),
+                destructive: choice == destructive,
+              ),
+            ),
+          ),
+      ],
+      hints: [
+        ControllerHint(button: 'B', label: cancelLabel),
+        ControllerHint(button: 'A', label: okLabel),
+      ],
     );
   }
 }

@@ -26,6 +26,12 @@ class _Steamos implements SteamOsManagerSource {
       tdpExposed ? (min: 4, max: 30, current: watts ?? 15) : null;
   @override
   Future<void> setTdp(int w) async => watts = w;
+  @override
+  Future<GpuClockInfo?> gpuClock() async => null;
+  @override
+  Future<void> setGpuClock(int mhz) async {}
+  @override
+  Future<void> resetGpuClock() async {}
 }
 
 class _Logind implements LogindBrightnessSink {

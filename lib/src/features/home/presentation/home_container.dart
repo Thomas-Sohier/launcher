@@ -15,7 +15,6 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/launch_no
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_grid.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
-import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
@@ -29,6 +28,7 @@ import 'package:switch_launcher/src/providers/controller_battery_providers.dart'
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// Home route; navigation subscriptions stay in the changing subtree.
@@ -101,16 +101,78 @@ class _StatusBarHost extends ConsumerWidget {
     return StatusBar(
       settings: settings,
       metrics: metrics,
-      // A hidden item does not keep its poller running.
-      network: settings.showNetwork
-          ? ref.watch(networkStatusProvider)
-          : const NetworkUnknown(),
-      battery: settings.showBattery ? ref.watch(batteryStatusProvider) : null,
-      batteries: settings.showControllerBattery
-          ? ref.watch(controllerBatteriesProvider)
-          : const [],
+      // Each item subscribes on its own: a battery tick rebuilds only it, and
+      // a hidden item does not keep its poller running.
+      controllerBatteriesSlot: _ControllerBatteriesSlot(metrics: metrics),
+      networkSlot: const _NetworkSlot(),
+      batterySlot: _OwnBatterySlot(metrics: metrics),
       now: ref.watch(clockProvider),
       heading: heading,
+    );
+  }
+}
+
+class _NetworkSlot extends ConsumerWidget {
+  const _NetworkSlot();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(statusBarSettingsProvider.select((s) => s.showNetwork))) {
+      return const SizedBox.shrink();
+    }
+    return NetworkStatusIcon(
+      status: ref.watch(networkStatusProvider),
+      size: context.style.home.statusSize * 1.15,
+    );
+  }
+}
+
+class _OwnBatterySlot extends ConsumerWidget {
+  const _OwnBatterySlot({required this.metrics});
+  final ResponsiveMetrics metrics;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(statusBarSettingsProvider.select((s) => s.showBattery))) {
+      return const SizedBox.shrink();
+    }
+    final status = ref.watch(batteryStatusProvider);
+    if (status == null) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: metrics.safeInset * .45),
+        OwnBatteryIndicator(
+          status: status,
+          size: context.style.home.statusSize,
+        ),
+      ],
+    );
+  }
+}
+
+class _ControllerBatteriesSlot extends ConsumerWidget {
+  const _ControllerBatteriesSlot({required this.metrics});
+  final ResponsiveMetrics metrics;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(
+      statusBarSettingsProvider.select((s) => s.showControllerBattery),
+    )) {
+      return const SizedBox.shrink();
+    }
+    final batteries = ref.watch(controllerBatteriesProvider);
+    if (batteries.isEmpty) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ControllerBatteriesRow(
+          batteries: batteries,
+          size: context.style.home.statusSize,
+        ),
+        SizedBox(width: metrics.safeInset * .45),
+      ],
     );
   }
 }

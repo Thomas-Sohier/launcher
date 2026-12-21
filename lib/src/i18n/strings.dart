@@ -21,23 +21,80 @@ class AppStrings {
   String labelled(String label, Object value) =>
       '${text(label)}${isFrench ? ' :' : ':'} $value';
 
-  /// Lifecycle messages are neutral English (`Head: detail`); the head is
-  /// translated here, the detail (system text, titles) is kept as is.
+  /// Lifecycle messages are neutral English (`Head: detail`, built by
+  /// `AppController`); the heads are translated here, the detail (system
+  /// text, titles) is kept as is.
   String lifecycleError(String message) {
+    if (!isFrench) return message;
+    if (message.startsWith('Bad state: ')) {
+      return lifecycleError(message.substring('Bad state: '.length));
+    }
     final spawn = RegExp(r'^Failed to spawn "(.*)": (.*)$').firstMatch(message);
     if (spawn != null) {
+      return labelled('Démarrage de « ${spawn[1]} » impossible', spawn[2]!);
+    }
+    final launch = RegExp(
+      r'^Launch of "(.*)" failed: (.*)$',
+    ).firstMatch(message);
+    if (launch != null) {
       return labelled(
-        isFrench
-            ? 'Démarrage de « ${spawn[1]} » impossible'
-            : 'Failed to spawn "${spawn[1]}"',
-        spawn[2]!,
+        'Lancement de « ${launch[1]} » échoué',
+        lifecycleError(launch[2]!),
       );
     }
+    final whole = _lifecycleHead(message);
+    if (whole != null) return whole;
     final cut = message.indexOf(': ');
-    if (cut > 0 && _fr.containsKey(message.substring(0, cut))) {
-      return labelled(message.substring(0, cut), message.substring(cut + 2));
+    if (cut > 0) {
+      final head = _lifecycleHead(message.substring(0, cut));
+      if (head != null) {
+        return labelled(head, lifecycleError(message.substring(cut + 2)));
+      }
     }
     return text(message);
+  }
+
+  static const _lifecycleSuffixes = {
+    ' after exit': ' après la sortie',
+    ' after lifecycle failure': ' après l’échec',
+    ' after recovery': ' après la récupération',
+  };
+
+  /// Translates a lifecycle head (sentence or `Head`), tolerating a lowercase
+  /// first letter, a known ` after …` suffix, a `(pgid)` and a final period.
+  String? _lifecycleHead(String head) {
+    final direct = _fr[head];
+    if (direct != null) return direct;
+    var s = head;
+    var tail = '';
+    final period = s.endsWith('.');
+    if (period) s = s.substring(0, s.length - 1);
+    final id = RegExp(r'^(.*) \((\d+)\)$').firstMatch(s);
+    if (id != null) {
+      s = id[1]!;
+      tail = ' (${id[2]})';
+    }
+    for (final e in _lifecycleSuffixes.entries) {
+      if (s.endsWith(e.key)) {
+        s = s.substring(0, s.length - e.key.length);
+        tail = e.value + tail;
+        break;
+      }
+    }
+    final observe = RegExp(r'^Could not observe process (\d+)$').firstMatch(s);
+    if (observe != null) {
+      return 'Impossible de suivre le processus ${observe[1]}$tail';
+    }
+    final pause = RegExp(
+      r'^[Cc]ould not pause application for (.+)$',
+    ).firstMatch(s);
+    if (pause != null) {
+      return 'Impossible de mettre l’application en pause (${pause[1]})$tail';
+    }
+    if (s.isEmpty) return null;
+    final base = _fr['${s[0].toUpperCase()}${s.substring(1)}'];
+    if (base == null) return null;
+    return '$base$tail${period ? '.' : ''}';
   }
 
   /// `‹ filter · count ›` in the "All software" grid.
@@ -262,6 +319,65 @@ const _fr = <String, String>{
   'Could not return to application': 'Impossible de revenir à l’application',
   'Could not return to launcher': 'Impossible de revenir au lanceur',
   'Could not clear paused session': 'Impossible d’effacer la session en pause',
+  'Could not hide Guide menu': 'Impossible de masquer le menu Guide',
+  'Could not hide Guide menu before close':
+      'Impossible de masquer le menu Guide avant la fermeture',
+  'Could not release input': 'Impossible de libérer les entrées',
+  'Could not terminate application': 'Impossible de terminer l’application',
+  'Could not terminate failed launch':
+      'Impossible de terminer le lancement échoué',
+  'Window lookup failed during startup':
+      'Recherche de la fenêtre échouée au démarrage',
+  'Could not retain session at launcher':
+      'Impossible de conserver la session au lanceur',
+  'Application closed, but input isolation could not be released.':
+      'Application fermée, mais l’isolation des entrées n’a pas pu être levée.',
+  'Could not show the launcher at startup':
+      'Impossible d’afficher le lanceur au démarrage',
+  'Invalid paused session record':
+      'Enregistrement de session en pause invalide',
+  'Could not inspect paused session group':
+      'Impossible d’inspecter le groupe de la session en pause',
+  'Could not clear stale paused session':
+      'Impossible d’effacer la session en pause périmée',
+  'Paused session identity no longer matches; no signal was sent.':
+      'L’identité de la session en pause ne correspond plus ; aucun signal envoyé.',
+  'Could not resume recovered process group':
+      'Impossible de reprendre le groupe de processus récupéré',
+  'Recovered process but could not clear its record':
+      'Processus récupéré, mais son enregistrement n’a pas pu être effacé',
+  'Recovered and resumed frozen process group':
+      'Groupe de processus gelé récupéré et repris',
+  'Could not restore input after stale Guide operation':
+      'Impossible de rétablir les entrées après une opération Guide périmée',
+  'Could not restore application after Guide error':
+      'Impossible de rétablir l’application après une erreur du Guide',
+  'Could not restore input after Guide error':
+      'Impossible de rétablir les entrées après une erreur du Guide',
+  'Guide operation failed while disposing':
+      'Opération du Guide échouée pendant l’arrêt',
+  'Could not show Guide menu': 'Impossible d’afficher le menu Guide',
+  'Application could not be restored safely':
+      'L’application n’a pas pu être rétablie en sécurité',
+  'Could not resume process group':
+      'Impossible de reprendre le groupe de processus',
+  'Could not resume process group for close':
+      'Impossible de reprendre le groupe de processus avant la fermeture',
+  'Could not close application': 'Impossible de fermer l’application',
+  'Could not stop process group': 'Impossible d’arrêter le groupe de processus',
+  'Application exited while pausing':
+      'L’application s’est arrêtée pendant la mise en pause',
+  'Application exited while resuming':
+      'L’application s’est arrêtée pendant la reprise',
+  'Application exited while returning to session':
+      'L’application s’est arrêtée pendant le retour à la session',
+  'Could not return to launcher after pause':
+      'Impossible de revenir au lanceur après la mise en pause',
+  'Paused session could not be persisted':
+      'La session en pause n’a pas pu être enregistrée',
+  'Lifecycle setup failed': 'Préparation du cycle de vie échouée',
+  'No window appeared within timeout':
+      'Aucune fenêtre n’est apparue dans le délai imparti',
   'Applications': 'Applications',
   'Installed applications': 'Applications installées',
   'Steam games': 'Jeux Steam',

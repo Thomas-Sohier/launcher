@@ -14,7 +14,7 @@ import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/rule.dart';
+import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class QuickMenu extends ConsumerWidget {
   const QuickMenu({super.key});
@@ -44,9 +44,7 @@ class QuickMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(quickMenuProvider) == null) return const SizedBox.shrink();
     final settings = ref.watch(quickSettingsProvider);
-    return LauncherStyleScope.modal(
-      child: Builder(builder: (context) => _panel(context, settings)),
-    );
+    return ModalScope(builder: (context) => _panel(context, settings));
   }
 
   Widget _panel(BuildContext context, QuickSettings settings) {
@@ -74,62 +72,30 @@ class QuickMenu extends ConsumerWidget {
       QuickRow.performance => null,
     };
 
-    return ColoredBox(
-      color: style.colors.scrim,
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: Container(
-          width: modal.sidePanelWidth,
-          height: double.infinity,
-          decoration: style.surfaces.sidePanel,
-          child: Column(
-            children: [
-              Padding(
-                padding: modal.headerPadding,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.tune_rounded,
-                      color: style.colors.accent,
-                      size: modal.headerIconSize,
-                    ),
-                    SizedBox(width: modal.headerIconGap),
-                    Expanded(
-                      child: Text(
-                        strings.text('Quick settings'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.text.dialogTitle,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Rule(),
-              SizedBox(height: modal.itemInset),
-              for (final row in QuickRow.values)
-                _QuickItem(
-                  row: row,
-                  icon: _icons[row]!,
-                  label: strings.text(_labels[row]!),
-                  value: rowEnabled(row, settings)
-                      ? valueOf(row)
-                      : strings.text('Unavailable'),
-                  fraction: fractionOf(row),
-                  enabled: rowEnabled(row, settings),
-                ),
-              const Spacer(),
-              ModalHintFooter(
-                hints: [
-                  ControllerHint(button: 'B', label: strings.text('Back')),
-                  ControllerHint(button: '◀ ▶', label: strings.text('Adjust')),
-                ],
-              ),
-              SizedBox(height: modal.itemInset),
-            ],
-          ),
-        ),
+    return ModalPanel(
+      side: true,
+      header: ModalHeader(
+        icon: Icons.tune_rounded,
+        title: strings.text('Quick settings'),
       ),
+      body: [
+        SizedBox(height: modal.itemInset),
+        for (final row in QuickRow.values)
+          _QuickItem(
+            row: row,
+            icon: _icons[row]!,
+            label: strings.text(_labels[row]!),
+            value: rowEnabled(row, settings)
+                ? valueOf(row)
+                : strings.text('Unavailable'),
+            fraction: fractionOf(row),
+            enabled: rowEnabled(row, settings),
+          ),
+      ],
+      hints: [
+        ControllerHint(button: 'B', label: strings.text('Back')),
+        ControllerHint(button: '◀ ▶', label: strings.text('Adjust')),
+      ],
     );
   }
 }

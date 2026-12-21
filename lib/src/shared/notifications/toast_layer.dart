@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 /// Reactive display layer of [toastProvider], with a Switch-like slide in.
 class ToastLayer extends ConsumerWidget {
@@ -22,35 +23,33 @@ class ToastLayer extends ConsumerWidget {
     // The layer sits above the router, outside any screen: it brings its own
     // scope and the same unit as the other modals.
     return LauncherScopeHost(
-      child: LauncherStyleScope.modal(
-        child: Builder(
-          builder: (context) {
-            final modal = context.style.modal;
-            return AnimatedSwitcher(
-              duration: modal.toastEnter,
-              reverseDuration: modal.toastExit,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position:
-                      Tween<Offset>(
-                        begin: const Offset(0, .25),
-                        end: Offset.zero,
-                      ).animate(
-                        CurvedAnimation(
-                          parent: animation,
-                          curve: Curves.easeOutCubic,
-                        ),
+      child: ModalScope(
+        builder: (context) {
+          final modal = context.style.modal;
+          return AnimatedSwitcher(
+            duration: modal.toastEnter,
+            reverseDuration: modal.toastExit,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position:
+                    Tween<Offset>(
+                      begin: const Offset(0, .25),
+                      end: Offset.zero,
+                    ).animate(
+                      CurvedAnimation(
+                        parent: animation,
+                        curve: Curves.easeOutCubic,
                       ),
-                  child: child,
-                ),
+                    ),
+                child: child,
               ),
-              child: toast == null
-                  ? const SizedBox.shrink()
-                  : ToastPill(key: ValueKey(toast), toast: toast),
-            );
-          },
-        ),
+            ),
+            child: toast == null
+                ? const SizedBox.shrink()
+                : ToastPill(key: ValueKey(toast), toast: toast),
+          );
+        },
       ),
     );
   }

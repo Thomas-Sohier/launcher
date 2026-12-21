@@ -127,7 +127,7 @@ final favoritesSectionProvider = Provider<CatalogApplicationSection?>((ref) {
 
 /// Agrégation du catalogue : la configuration ne connaît plus les sources
 /// distantes. Ajouter une source se fait ici, sans modifier le shell ou Settings.
-final sectionsProvider = Provider<List<CatalogSection>>((ref) {
+final _baseSectionsProvider = Provider<List<CatalogSection>>((ref) {
   final (:local, :games, :installed, :applications) = ref.watch(
     _catalogPartsProvider,
   );
@@ -141,13 +141,18 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     settingsProvider.select((settings) => settings.homeRowLimit),
   );
   final strings = ref.watch(stringsProvider);
-  final all = ref.watch(allSoftwareProvider);
-  CatalogNodeSection row(String name, List<CatalogNode> entries) =>
-      CatalogNodeSection(
-        name: name,
-        entries: withAllSoftware(byRecency(entries, rowRecent), all, limit),
-      );
-  final favoritesSection = ref.watch(favoritesSectionProvider);
+  // The "All software" grid follows the history: only a cut row needs it, so
+  // a launch recomputes nothing while every row fits in config order.
+  CatalogNodeSection row(String name, List<CatalogNode> entries) {
+    final ordered = byRecency(entries, rowRecent);
+    return CatalogNodeSection(
+      name: name,
+      entries: ordered.length <= limit
+          ? ordered
+          : withAllSoftware(ordered, ref.watch(allSoftwareProvider), limit),
+    );
+  }
+
   final installedByCategory = [
     for (final category in LibraryFilter.folders)
       (category, installed.where(category.matches).toList()),
@@ -155,7 +160,6 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   String titleOf(LibraryFilter category) => strings.text(category.label);
   if (CatalogOrganizer.grouped(folderSources).isEmpty) {
     return List.unmodifiable([
-      if (favoritesSection != null) favoritesSection,
       for (final section in local) row(section.name, section.entries),
       if (games.isNotEmpty) row(strings.text('Games'), games),
       for (final (category, applications) in installedByCategory)
@@ -163,7 +167,6 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
     ]);
   }
   return List.unmodifiable([
-    if (favoritesSection != null) favoritesSection,
     row(
       'Accueil',
       CatalogOrganizer(
@@ -171,6 +174,17 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
         titleOf,
       ).organize(byRecency(applications, rowRecent)),
     ),
+  ]);
+});
+
+/// Rows, favourites first. The other rows live in [_baseSectionsProvider],
+/// which does not follow the favourites: pinning a tile (Y) only recomposes
+/// this list, it does not rebuild Steam, Flatpak, Games or Applications.
+final sectionsProvider = Provider<List<CatalogSection>>((ref) {
+  final favorites = ref.watch(favoritesSectionProvider);
+  return List.unmodifiable([
+    if (favorites != null) favorites,
+    ...ref.watch(_baseSectionsProvider),
   ]);
 });
 
