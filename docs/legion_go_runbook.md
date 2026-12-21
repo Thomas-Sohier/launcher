@@ -199,6 +199,16 @@ gamescope reste sur le launcher (`GAMESCOPE_FOCUSED_APP` = `2130706432`). Pour
 débloquer à la main :
 `DISPLAY=:0 xprop -id <fenêtre> -f STEAM_GAME 32c -set STEAM_GAME <BASELAYER>`.
 
+**Piège : AppImage avec frontend (Recompia).** L'AppImage ouvre d'abord sa
+propre fenêtre (`recompia`), puis lance le vrai jeu (`pkp`) dans le même
+groupe de process. Seule la première fenêtre recevait `STEAM_GAME` : gamescope
+continuait d'afficher le frontend vide pendant que le jeu tournait sans focus
+(`unfocused` dans `pkp.log`). Le launcher rattache désormais toute nouvelle
+fenêtre du groupe à l'application (`CompositorPort.adoptApplicationWindow`) :
+elle reçoit le même appid et gamescope affiche la plus récente. Si la fenêtre
+du jeu se ferme, le frontend redevient la fenêtre de l'application. Même
+déblocage manuel que ci-dessus.
+
 Une appli Flatpak annonce le PID vu dans son bac à sable (souvent `2`), pas
 celui de l'hôte : le launcher le retrouve par la ligne `NSpid:` de
 `/proc/<pid>/status` (`ProcessPort.windowPids`). Pour le vérifier :

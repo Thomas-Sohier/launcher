@@ -273,6 +273,9 @@ class _NoopSway implements CompositorPort {
   }) async {}
 
   @override
+  Future<void> adoptApplicationWindow(int windowId) async {}
+
+  @override
   Future<void> showApplication(int? windowId) async {}
 
   @override

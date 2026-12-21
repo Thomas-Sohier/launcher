@@ -208,6 +208,42 @@ void main() {
     await sub.cancel();
   });
 
+  test('une fenêtre adoptée prend l\'appid de l\'application et la relaie '
+      'à sa fermeture', () async {
+    final sub = compositor.onWindow.listen((_) {});
+    Future<void> flush() => Future<void>.delayed(Duration.zero);
+    x11.windows.add(const X11Window(id: 11, pid: 42));
+    final window = await compositor.findWindow({42});
+    await compositor.presentApplication(window!.id, fullscreen: true);
+    final appId = x11.baselayer();
+
+    // Le frontend d'une AppImage (pid 42) lance le jeu (pid 43).
+    x11.properties[(12, '_NET_WM_PID')] = [43];
+    x11.controller.add(const X11Event(X11EventKind.windowCreated, 12));
+    await flush();
+    expect(x11.properties.containsKey((12, 'STEAM_GAME')), isFalse);
+
+    await compositor.adoptApplicationWindow(12);
+    expect(x11.properties[(12, 'STEAM_GAME')], [appId]);
+    // La base layer ne bouge pas : le jeu s'affiche parce qu'il partage
+    // l'appid, pas parce qu'on a basculé.
+    expect(x11.baselayer(), appId);
+
+    // Le jeu se ferme : le frontend redevient la fenêtre de l'application.
+    x11.controller.add(const X11Event(X11EventKind.windowDestroyed, 12));
+    await flush();
+    await compositor.showApplication(null);
+    expect(x11.baselayer(), appId);
+    await sub.cancel();
+  });
+
+  test('adoptApplicationWindow sans application présentée échoue', () {
+    expect(
+      compositor.adoptApplicationWindow(12),
+      throwsA(isA<CompositorException>()),
+    );
+  });
+
   test('les événements X11 sont traduits', () async {
     final events = <CompositorWindowEvent>[];
     final sub = compositor.onWindow.listen(events.add);

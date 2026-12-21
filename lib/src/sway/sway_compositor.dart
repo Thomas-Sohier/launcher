@@ -77,6 +77,13 @@ class SwayCompositor implements CompositorPort {
     ]);
   }
 
+  /// La fenêtre rejoint le workspace de l'application sans changer de
+  /// workspace : si le Guide est ouvert, le launcher reste affiché.
+  @override
+  Future<void> adoptApplicationWindow(int windowId) => _run([
+    '[con_id=$windowId] move to workspace number ${_layout().appWorkspace}',
+  ]);
+
   @override
   Future<void> showApplication(int? windowId) => _run([
     'workspace number ${_layout().appWorkspace}',

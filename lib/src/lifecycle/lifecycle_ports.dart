@@ -219,6 +219,13 @@ abstract interface class CompositorPort {
   /// Place une fenêtre d'application nouvellement apparue et l'affiche.
   Future<void> presentApplication(int windowId, {required bool fullscreen});
 
+  /// Rattache à l'application en cours une autre de ses fenêtres, ouverte
+  /// après coup par un process de son groupe (frontend qui lance le vrai
+  /// jeu, splash puis fenêtre de jeu). Elle devient la fenêtre affichée quand
+  /// l'application est au premier plan ; ne change pas ce qui est à l'écran
+  /// sinon.
+  Future<void> adoptApplicationWindow(int windowId);
+
   /// Réaffiche l'application ([windowId] null si sa fenêtre est inconnue).
   Future<void> showApplication(int? windowId);
 

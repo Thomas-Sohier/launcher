@@ -252,6 +252,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`
   du compositeur gamescope aujourd'hui vide).
 - [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib appelé depuis les deux isolates (plantage confirmé, corrigé par `NativeCallable.listener`, à revalider) ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
+- [ ] **gamescope, fenêtres adoptées** : valider sur la Legion Go qu'une
+  AppImage à frontend (Recompia → `pkp`) s'affiche seule au lancement, que le
+  Guide puis *Retour* réaffichent le jeu et non le frontend, et que quitter le
+  jeu en gardant le frontend ouvert laisse un écran utilisable. Correctif
+  validé à la main uniquement (`STEAM_GAME` posé par `xprop`, 21/12/2026).
 - [ ] **Catalogue Steam / Flatpak / .desktop** sur la Legion Go : vrais
   `libraryfolders.vdf` et `appmanifest_*.acf` (jeux sur carte SD, outils
   Proton bien écartés), disposition réelle de `appcache/librarycache/`

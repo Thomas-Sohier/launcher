@@ -65,6 +65,12 @@ void main() {
     ]);
   });
 
+  test('adoptApplicationWindow moves without switching workspace', () async {
+    final ipc = _FakeIpc();
+    await _make(ipc).adoptApplicationWindow(9);
+    expect(ipc.sent, ['[con_id=9] move to workspace number 2']);
+  });
+
   test('showLauncher quotes and escapes the app_id', () async {
     final ipc = _FakeIpc();
     await _make(ipc, appId: r'my "app" \ x').showLauncher();
@@ -110,6 +116,7 @@ void main() {
     const c = UnsupportedCompositor();
     expect(await c.findWindow({1}), isNull);
     expect(c.showLauncher(), throwsA(isA<CompositorException>()));
+    expect(c.adoptApplicationWindow(1), throwsA(isA<CompositorException>()));
     await c.wakeDisplay();
   });
 }

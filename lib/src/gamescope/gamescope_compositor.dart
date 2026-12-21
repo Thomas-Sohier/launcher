@@ -136,7 +136,17 @@ class GamescopeCompositor implements CompositorPort {
         if (!_announced.remove(id)) return null;
         _appIds.remove(id);
         final pid = _knownPids.remove(id);
-        if (_currentAppWindow == id) _currentAppWindow = null;
+        if (_currentAppWindow == id) {
+          // Une autre fenêtre de l'application (même appid) prend le relais :
+          // le frontend qui reste quand le jeu se ferme, par exemple.
+          final appId = _currentAppId;
+          _currentAppWindow = appId == null
+              ? null
+              : _appIds.entries
+                    .where((e) => e.value == appId)
+                    .map((e) => e.key)
+                    .lastOrNull;
+        }
         Log.gamescope.info('window closed: id=$id pid=$pid');
         return CompositorWindowEvent(
           CompositorWindowChange.closed,
@@ -235,6 +245,23 @@ class GamescopeCompositor implements CompositorPort {
         _currentAppId = appId;
         await _setBaseLayer(appId);
       });
+
+  /// Gamescope affiche, parmi les fenêtres de l'appid de la base layer, la
+  /// plus récemment affichée : donner l'appid de l'application suffit, sans
+  /// toucher à la base layer (le Guide reste affiché s'il est ouvert).
+  @override
+  Future<void> adoptApplicationWindow(int windowId) => _guard(() async {
+    final appId = _currentAppId;
+    if (appId == null) {
+      throw const CompositorException('gamescope: no application presented');
+    }
+    if (_appIds[windowId] != appId) {
+      await _write(windowId, _appIdProperty, [appId]);
+      _appIds[windowId] = appId;
+    }
+    _currentAppWindow = windowId;
+    Log.gamescope.info('window adopted: id=$windowId appid=$appId');
+  });
 
   @override
   Future<void> showApplication(int? windowId) => _guard(() async {

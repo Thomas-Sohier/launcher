@@ -18,6 +18,9 @@ class UnsupportedCompositor implements CompositorPort {
       _fail();
 
   @override
+  Future<void> adoptApplicationWindow(int windowId) => _fail();
+
+  @override
   Future<void> showApplication(int? windowId) => _fail();
 
   @override

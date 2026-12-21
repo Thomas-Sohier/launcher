@@ -201,6 +201,10 @@ class _FakeCompositor implements CompositorPort {
   }) async => commands.add('present $windowId fullscreen=$fullscreen');
 
   @override
+  Future<void> adoptApplicationWindow(int windowId) async =>
+      commands.add('adoptApplicationWindow $windowId');
+
+  @override
   Future<void> showApplication(int? windowId) async =>
       commands.add('showApplication $windowId');
 
@@ -749,6 +753,44 @@ void main() {
 
     expect(isolation.releaseCalls, 1);
     expect(controller.hasActive, isFalse);
+  });
+
+  test('a later window of the application group is adopted, a foreign one '
+      'is not', () async {
+    final process = _FakeProcess();
+    final compositor = _FakeCompositor();
+    final controller = AppController(
+      compositor: compositor,
+      options: _options,
+      process: process,
+      pausedStore: _FakeStore(),
+      inputIsolation: _FakeIsolation(),
+    );
+    addTearDown(controller.dispose);
+    await controller.launch(_entry);
+
+    // An AppImage frontend (window 303) starts the real game (window 404).
+    compositor._windows
+      ..add(
+        const CompositorWindowEvent(
+          CompositorWindowChange.opened,
+          CompositorWindow(id: 404, pid: 101),
+        ),
+      )
+      ..add(
+        const CompositorWindowEvent(
+          CompositorWindowChange.opened,
+          CompositorWindow(id: 505, pid: 7),
+        ),
+      );
+    await Future<void>.delayed(Duration.zero);
+    expect(compositor.commands, contains('adoptApplicationWindow 404'));
+    expect(compositor.commands, isNot(contains('adoptApplicationWindow 505')));
+
+    // Returning from the Guide shows the adopted window.
+    await controller.openGuideMenu();
+    await controller.returnToSession();
+    expect(compositor.commands.last, 'showApplication 404');
   });
 
   test('a window event resolves startup without the 150 ms poll', () async {

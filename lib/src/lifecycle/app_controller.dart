@@ -829,15 +829,7 @@ class AppController {
         identical(_windowCompleterOwner, inst) &&
         (e.change == CompositorWindowChange.opened ||
             e.change == CompositorWindowChange.focused)) {
-      final window = e.window;
-      final winPid = window.pid;
-      if (winPid != null &&
-          (winPid == inst.pid ||
-              _process
-                  .windowPids(inst.pgid, tree: inst.tree)
-                  .contains(winPid))) {
-        _windowCompleter!.complete(window);
-      }
+      if (_ownsWindow(inst, e.window)) _windowCompleter!.complete(e.window);
     }
 
     if (inst == null || inst.conId == null) return;
@@ -845,6 +837,39 @@ class AppController {
         e.window.id == inst.conId) {
       Log.lifecycle.info('window ${inst.conId} of "${inst.id}" closed');
       inst.detachWindow();
+    }
+    if (e.change == CompositorWindowChange.opened &&
+        e.window.id != inst.conId &&
+        _ownsWindow(inst, e.window)) {
+      unawaited(_adoptWindow(inst, e.window));
+    }
+  }
+
+  bool _ownsWindow(AppInstance inst, CompositorWindow window) {
+    final pid = window.pid;
+    return pid != null &&
+        (pid == inst.pid ||
+            _process.windowPids(inst.pgid, tree: inst.tree).contains(pid));
+  }
+
+  /// A process of the application opened another window after the first one
+  /// (an AppImage frontend that starts the real game, for instance). The
+  /// newest window becomes the application's: under gamescope, the first one
+  /// alone would stay on screen while the game renders unseen.
+  Future<void> _adoptWindow(AppInstance inst, CompositorWindow window) async {
+    try {
+      await _compositor.adoptApplicationWindow(window.id);
+      if (!identical(_active, inst)) return;
+      inst.attachWindow(
+        conId: window.id,
+        appId: window.appId,
+        windowClass: window.windowClass,
+      );
+      Log.lifecycle.info(
+        'adopted window ${window.id} (pid ${window.pid}) of "${inst.id}"',
+      );
+    } catch (e) {
+      _reportError('could not adopt window of "${inst.entry.title}": $e');
     }
   }
 
