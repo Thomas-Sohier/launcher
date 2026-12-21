@@ -51,6 +51,7 @@ class ApplicationLaunchSpec {
     this.guideAction = GuideAction.pauseMenu,
     this.steamAppId,
     this.environment = const {},
+    this.startTimeout,
   }) : _arguments = arguments;
   final String executable;
   final List<String> _arguments;
@@ -71,6 +72,11 @@ class ApplicationLaunchSpec {
   /// (`WINEPREFIX`, `PROTONPATH`…).
   final Map<String, String> environment;
 
+  /// How long the window may take to appear, when the program needs longer
+  /// than `launch_timeout_ms` (Wine/Proton creating a prefix). Null: the
+  /// configured timeout.
+  final Duration? startTimeout;
+
   @override
   bool operator ==(Object other) =>
       other is ApplicationLaunchSpec &&
@@ -82,7 +88,8 @@ class ApplicationLaunchSpec {
       profile == other.profile &&
       guideAction == other.guideAction &&
       steamAppId == other.steamAppId &&
-      mapEquals(environment, other.environment);
+      mapEquals(environment, other.environment) &&
+      startTimeout == other.startTimeout;
 
   @override
   int get hashCode => Object.hash(
@@ -97,6 +104,7 @@ class ApplicationLaunchSpec {
     Object.hashAllUnordered(
       environment.entries.map((e) => Object.hash(e.key, e.value)),
     ),
+    startTimeout,
   );
 }
 

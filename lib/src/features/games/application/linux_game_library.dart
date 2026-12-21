@@ -28,6 +28,8 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
 
   /// Asks Proton for FSR 4 in place of FSR 3.1 (`umu-run` only).
   final bool fsr4Upgrade;
+
+  static const windowsStartTimeout = Duration(minutes: 3);
   final Map<String, String> _environment;
   final List<String>? _mountBases;
 
@@ -134,6 +136,9 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
           // Wine draws through XWayland under Sway.
           type: EntryType.x11,
           environment: _umuEnvironment(game),
+          // A first start creates the Wine prefix (and umu may download
+          // Proton): far longer than a native program.
+          startTimeout: windowsStartTimeout,
         )
       : ApplicationLaunchSpec(executable: game.path, cwd: p.dirname(game.path));
 

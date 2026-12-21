@@ -559,6 +559,8 @@ Sans ce service (session gamescope), rien n'est fait.
 Pendant le démarrage, un voile nomme l'application et l'accueil est gelé : les
 touches sont ignorées jusqu'à ce que la fenêtre soit prise (ou que le délai
 `launch_timeout_ms` expire, la session repassant alors la main à l'accueil).
+Un jeu Steam ou un `.exe` lancé par `exe_runner` a 3 minutes : Proton peut
+y créer son préfixe ou se télécharger au premier lancement.
 
 Le dock donne aussi accès à *Bibliothèque* (première pastille : **A** ouvre la
 grille *Tous les logiciels*, filtre *Tout*, comme la tuile en bout de rangée ;

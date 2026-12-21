@@ -409,6 +409,7 @@ void main() {
       expect(spec.arguments, ['/games/Doom/doom.exe']);
       expect(spec.cwd, '/games/Doom');
       expect(spec.type, EntryType.x11);
+      expect(spec.startTimeout, const Duration(minutes: 3));
       expect(library.windowsGamesLabel, 'umu-run');
       expect(LinuxGameLibrary().windowsGamesLabel, 'Disabled');
     });
