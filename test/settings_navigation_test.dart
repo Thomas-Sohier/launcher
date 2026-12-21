@@ -154,6 +154,11 @@ void main() {
       container.read(settingsNavProvider).row.action,
       SettingsRowAction.rescanGameFolders,
     );
+    expect(navigation.down(), isTrue);
+    expect(
+      container.read(settingsNavProvider).row.action,
+      SettingsRowAction.toggleFsr4Upgrade,
+    );
     // The installed-application sources follow, the heading being skipped.
     expect(navigation.down(), isTrue);
     expect(
