@@ -5,8 +5,6 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
-import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
-import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
@@ -186,68 +184,6 @@ void main() {
     shell.navigate(NavKey.a);
     expect(container.read(powerMenuProvider), PowerAction.sleep);
     expect(controller.resumeCalls, 0);
-  });
-
-  test(
-    'the Guide menu reaches the Power menu while a session is retained',
-    () async {
-      final input = ManualInputService();
-      await input.start([]);
-      final controller = _RetainedController();
-      final container = ProviderContainer(
-        overrides: [
-          inputServiceProvider.overrideWithValue(input),
-          appControllerProvider.overrideWithValue(controller),
-          compositorWarningProvider.overrideWithValue(null),
-        ],
-      );
-      addTearDown(container.dispose);
-      addTearDown(controller.dispose);
-      addTearDown(input.dispose);
-      final shell = container.read(shellControllerProvider.notifier);
-
-      // The retained session shows the Guide surface.
-      container.read(overlayProvider.notifier).show();
-      // Power is the last row: one Up wraps from Resume onto it.
-      shell.navigate(NavKey.up);
-      expect(container.read(overlayProvider), OverlayChoice.power);
-
-      shell.navigate(NavKey.a);
-      expect(container.read(powerMenuProvider), PowerAction.sleep);
-      expect(controller.resumeCalls, 0);
-
-      // B closes the modal and lands back on the same row, session untouched.
-      shell.navigate(NavKey.b);
-      expect(container.read(powerMenuProvider), isNull);
-      expect(container.read(overlayProvider), OverlayChoice.power);
-      expect(controller.resumeCalls, 0);
-    },
-  );
-
-  test('Settings returns to its entry context', () async {
-    final input = ManualInputService();
-    await input.start([]);
-    final controller = _RetainedController();
-    final container = ProviderContainer(
-      overrides: [
-        inputServiceProvider.overrideWithValue(input),
-        appControllerProvider.overrideWithValue(controller),
-        compositorWarningProvider.overrideWithValue(null),
-      ],
-    );
-    addTearDown(container.dispose);
-    addTearDown(controller.dispose);
-    addTearDown(input.dispose);
-    final shell = container.read(shellControllerProvider.notifier);
-
-    shell.openSettings(fromGuide: true);
-    shell.leaveSettings();
-    expect(container.read(overlayProvider), OverlayChoice.resume);
-
-    container.read(overlayProvider.notifier).hide();
-    shell.openSettings();
-    shell.leaveSettings();
-    expect(container.read(overlayProvider), isNull);
   });
 }
 

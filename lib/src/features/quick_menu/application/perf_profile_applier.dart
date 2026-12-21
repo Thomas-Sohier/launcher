@@ -15,12 +15,14 @@ class PerfProfileApplier {
     required this.display,
     required this.quick,
     required this.overlay,
+    this.delay = Future<void>.delayed,
   });
 
   final Future<PerfProfiles> Function() profiles;
   final DisplayPerfPort display;
   final QuickSettingsPort quick;
   final PerfOverlayPort overlay;
+  final Delay delay;
 
   String? _appliedId;
   GamePerfProfile? _baseline;
@@ -133,6 +135,15 @@ class PerfProfileApplier {
     );
   }
 
+  Future<String?> _currentProfile() async {
+    try {
+      return (await quick.read()).profile;
+    } on Object catch (e) {
+      Log.perf.warning('performance profile unreadable', e);
+      return null;
+    }
+  }
+
   /// Écrit les champs de [fields] présents dans [profile], le profil de
   /// puissance avant le TDP (qui n'existe qu'en `custom`).
   Future<List<PerfField>> _write(
@@ -156,7 +167,21 @@ class PerfProfileApplier {
       PerfField.performanceProfile,
       (v) => quick.setPerformanceProfile(v as String),
     );
-    await set(PerfField.tdpWatts, (v) => quick.setTdp(v as int));
+    // Le TDP ne s'écrit que dans le profil `custom`, où son interface peut
+    // arriver un peu en retard.
+    if (fields.contains(PerfField.tdpWatts) && profile.tdpWatts != null) {
+      final wanted =
+          fields.contains(PerfField.performanceProfile) &&
+              !failed.contains(PerfField.performanceProfile)
+          ? profile.performanceProfile
+          : null;
+      if ((wanted ?? await _currentProfile()) == customProfile) {
+        await set(PerfField.tdpWatts, (v) async {
+          await waitForTdp(quick, delay);
+          await quick.setTdp(v as int);
+        });
+      }
+    }
     if (fields.contains(PerfField.gpuClockMhz) && profile.gpuClockMhz == null) {
       // Restauration : le global ne fixe rien, le pilote reprend la main.
       try {

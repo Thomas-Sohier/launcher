@@ -6,12 +6,12 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
 
+/// The menu, or null while it is closed.
+final quickMenuStateProvider = modalSliceProvider<QuickMenuState>();
+
 /// Highlighted row, or null while the menu is closed.
 final quickMenuProvider = Provider<QuickRow?>(
-  (ref) => switch (ref.watch(modalProvider)) {
-    QuickMenuState(:final selected) => selected,
-    _ => null,
-  },
+  (ref) => ref.watch(quickMenuStateProvider)?.selected,
 );
 
 final quickSettingsProvider =
@@ -57,6 +57,42 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     ref.read(levelOsdProvider.notifier).show(kind, value);
   }
 
+  /// Switches to the custom profile, the only one exposing the TDP, and waits
+  /// for it. Null when the console has no such profile. Throws
+  /// [QuickSettingsException], the previous profile put back.
+  Future<TdpRange?> _enableTdp(QuickSettings s) async {
+    if (!s.profiles.contains(customProfile)) return null;
+    await _port.setPerformanceProfile(customProfile);
+    final tdp = await waitForTdp(_port, ref.read(quickDelayProvider));
+    final previous = s.profile;
+    if (tdp == null && previous != null && previous != customProfile) {
+      await _port.setPerformanceProfile(previous);
+    }
+    await load();
+    if (tdp == null) {
+      throw const QuickSettingsException(
+        QuickSetting.tdp,
+        QuickSettingsNotifier.tdpMissing,
+      );
+    }
+    return tdp;
+  }
+
+  static const tdpMissing = 'The power limit control did not appear';
+
+  /// Switches to the performance profile [id] (a segment hit by a finger).
+  /// Throws [QuickSettingsException].
+  Future<void> selectProfile(String id) async {
+    try {
+      state = state.copyWith(profile: id);
+      await _port.setPerformanceProfile(id);
+      await load();
+    } on QuickSettingsException {
+      await load();
+      rethrow;
+    }
+  }
+
   /// Moves [row] by [direction] (-1 / +1). Throws [QuickSettingsException].
   Future<void> adjust(QuickRow row, int direction) async {
     final s = state;
@@ -84,10 +120,10 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           // The TDP interface appears or disappears with the profile.
           await load();
         case QuickRow.tdp:
-          final t = s.tdp;
+          final t = s.tdp ?? await _enableTdp(s);
           if (t == null) return;
           final next = t.withCurrent(t.current + direction);
-          state = s.copyWith(tdp: next);
+          state = state.copyWith(tdp: next);
           await _port.setTdp(next.current);
         case QuickRow.gpuClock:
           final g = s.gpuClock;
@@ -99,8 +135,9 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
         case QuickRow.wifi || QuickRow.bluetooth || QuickRow.airplane:
           // Radios belong to ConnectivityNotifier.
           return;
-        case QuickRow.scope ||
-            QuickRow.overlay ||
+        case QuickRow.advanced:
+          return;
+        case QuickRow.overlay ||
             QuickRow.fpsLimit ||
             QuickRow.scalingFilter ||
             QuickRow.sharpness:

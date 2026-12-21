@@ -1,5 +1,5 @@
 // État de l'onglet Performance : valeurs d'affichage et d'overlay lues à
-// l'ouverture, jeu en cours et portée des modifications.
+// l'ouverture et jeu en cours, dont le profil reçoit les modifications.
 
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -13,7 +13,6 @@ class PerfMenuState {
     this.overlayAvailable = false,
     this.appId,
     this.appTitle,
-    this.perGame = false,
     this.hasOverride = false,
   });
 
@@ -23,12 +22,10 @@ class PerfMenuState {
   final PerfOverlayLevel? overlay;
   final bool overlayAvailable;
 
-  /// Jeu au premier plan ; nul depuis l'accueil (portée globale seule).
+  /// Jeu au premier plan, qui reçoit les réglages ; nul depuis l'accueil, où
+  /// ils vont au global.
   final String? appId;
   final String? appTitle;
-
-  /// Portée « Ce jeu » : les modifications vont au profil du jeu.
-  final bool perGame;
 
   /// Le jeu a un profil propre actif.
   final bool hasOverride;
@@ -38,7 +35,6 @@ class PerfMenuState {
   PerfMenuState copyWith({
     DisplayPerfState? display,
     PerfOverlayLevel? overlay,
-    bool? perGame,
     bool? hasOverride,
   }) => PerfMenuState(
     display: display ?? this.display,
@@ -46,7 +42,6 @@ class PerfMenuState {
     overlayAvailable: overlayAvailable,
     appId: appId,
     appTitle: appTitle,
-    perGame: perGame ?? this.perGame,
     hasOverride: hasOverride ?? this.hasOverride,
   );
 }

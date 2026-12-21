@@ -73,24 +73,45 @@ void main() {
         'GAMESCOPE_DYNAMIC_REFRESH=[144]',
         'GAMESCOPE_NEW_SCALING_FILTER=[2]',
         'GAMESCOPE_NEW_SCALING_SCALER=[1]',
-        'GAMESCOPE_SHARPNESS=[20]',
+        'GAMESCOPE_SHARPNESS=[0]',
         'GAMESCOPE_ALLOW_TEARING=[1]',
       ]);
       expect(opens, 1, reason: 'one lazy session shared by all writes');
     });
 
-    test('reads back the state, absent atoms are null', () async {
-      x11.props['GAMESCOPE_FPS_LIMIT'] = [60];
-      x11.props['GAMESCOPE_ALLOW_TEARING'] = [0];
-      x11.props['GAMESCOPE_NEW_SCALING_FILTER'] = [1];
-      files['/tmp/vrs'] = '2x2\n';
-      final s = await make().read();
-      expect(s.fpsLimit, 60);
-      expect(s.allowTearing, false);
-      expect(s.scalingFilter, ScalingFilter.nearest);
-      expect(s.refreshRate, isNull);
-      expect(s.scalingMode, isNull);
-      expect(s.vrs, VrsMode.x2);
+    test(
+      'reads back the state, absent atoms give gamescope defaults',
+      () async {
+        x11.props['GAMESCOPE_FPS_LIMIT'] = [60];
+        x11.props['GAMESCOPE_ALLOW_TEARING'] = [0];
+        x11.props['GAMESCOPE_NEW_SCALING_FILTER'] = [1];
+        files['/tmp/vrs'] = '2x2\n';
+        final s = await make().read();
+        expect(s.fpsLimit, 60);
+        expect(s.allowTearing, false);
+        expect(s.scalingFilter, ScalingFilter.nearest);
+        expect(s.refreshRate, 0);
+        expect(s.scalingMode, ScalingMode.auto);
+        expect(s.sharpness, 18);
+        expect(s.vrs, VrsMode.x2);
+      },
+    );
+
+    test('sharpness is flipped both ways: 20 is the sharpest', () async {
+      final p = make();
+      await p.setSharpness(15);
+      expect(x11.props['GAMESCOPE_SHARPNESS'], [5]);
+      expect((await p.read()).sharpness, 15);
+      x11.props['GAMESCOPE_SHARPNESS'] = [0];
+      expect((await p.read()).sharpness, 20);
+    });
+
+    test('an unreachable session reads as nothing', () async {
+      final s = await LinuxDisplayPerf(
+        openSession: () async => throw const X11Exception('no display'),
+      ).read();
+      expect(s.fpsLimit, isNull);
+      expect(s.sharpness, isNull);
     });
 
     test('VRS goes through the file, null path means unsupported', () async {

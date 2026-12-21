@@ -28,6 +28,12 @@ int64_t guide_window_view_id(GuideWindow* window);
 /** Requests visibility. The window is only shown after an explicit request. */
 void guide_window_show(GuideWindow* window);
 
+/**
+ * Like guide_window_show, but takes no keyboard focus and lets pointer and
+ * touch through: a toast above a running game.
+ */
+void guide_window_show_notice(GuideWindow* window);
+
 /** Hides the window without destroying its Flutter view. */
 void guide_window_hide(GuideWindow* window);
 

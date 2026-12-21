@@ -89,14 +89,22 @@ class ModalHintFooter extends StatelessWidget {
         const Rule(),
         Padding(
           padding: modal.footerPadding,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              for (final (index, hint) in hints.indexed) ...[
-                if (index > 0) SizedBox(width: modal.hintGap),
-                hint,
-              ],
-            ],
+          // Shrinks rather than overflows when a panel has many hints.
+          child: SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (index, hint) in hints.indexed) ...[
+                    if (index > 0) SizedBox(width: modal.hintGap),
+                    hint,
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ],

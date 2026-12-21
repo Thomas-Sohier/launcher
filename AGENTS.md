@@ -55,6 +55,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_1920x1080.png` | accueil, 1080p |
 | `home_3440x1440.png` | accueil, ultrawide |
 | `home_launching_1920x1080.png` | accueil figé pendant un démarrage : voile et carte « RetroArch / Démarrage… » |
+| `home_launching_profile_1920x1080.png` | même carte avec le profil du jeu : « 60 FPS · 15 W · FSR », rappel **Y** |
 | `toast_info_1920x1080.png`, `toast_error_1920x1080.png` | toast de confirmation (accent) et d'échec (rouge) par-dessus l'accueil |
 | `level_osd_volume_2560x1600.png` | indicateur de volume (OSD) en haut à gauche : icône, barre de niveau, « 45 % » |
 | `home_last_launch_1920x1080.png` | accueil avec historique : « Dernier lancement : RetroArch · il y a 2 h » dans la bande vide sous la rangée |
@@ -66,9 +67,13 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_folder_local_after_click_1920x1080.png` | dossier « PC local » ouvert en grille |
 | `status_battery_charging_2560x1600.png`, `status_battery_low_2560x1600.png` | barre d'état avec la batterie de la machine : 64 % en charge (éclair), 11 % en rouge |
 | `home_status_bar_1920x1080.png` | barre d'état complète : trois manettes (pleine, en charge, critique), date, horloge, filaire ; batterie la plus basse rappelée dans le pied de page |
-| `overlay_1920x1080.png` | overlay pause (bouton Guide) : vignette de la jaquette, « En pause depuis 12 min », rappels B/A dans le panneau |
+| `overlay_1920x1080.png`, `overlay_2560x1600.png` | menu Guide, panneau à gauche : heure et batteries, jaquette, « En pause depuis 12 min · session de 1 h 12 », six actions, rappels B/Y/A |
+| `switch_game_1920x1080.png`, `close_game_confirm_1920x1080.png` | depuis le menu Guide : liste des 3 derniers jeux, confirmation « Fermer le jeu » |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
-| `quick_menu_2560x1600.png` | menu rapide (bouton Legion droit) : panneau à droite, luminosité, volume, Wi-Fi (sélectionné), Bluetooth, mode avion ; onglet *Rapide* souligné à l'accent |
+| `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, luminosité, volume, tuiles radio, profil de Prey « Modifié », *Images/s* sélectionnée |
+| `quick_menu_advanced_2560x1600.png` | même menu, *Avancé* déplié (TDP sélectionné, GPU, netteté), bloc du haut résumé en une ligne |
+| `quick_menu_home_1280x720.png` | menu rapide depuis l'accueil, petit écran : *Profil par défaut*, tuile Wi-Fi sélectionnée |
+| `system_status_strip_1920x1080.png` | bandeau heure, deux manettes et batterie « 64 % · 2 h 10 » seul sur un panneau |
 | `power_confirm_1920x1080.png` | confirmation « Confirmer : Éteindre » (*Annuler* / *Oui, éteindre*) |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |

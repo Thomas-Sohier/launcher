@@ -28,6 +28,8 @@ struct _GuideWindow {
   GuideMode mode;
   gboolean visible_requested;
   gboolean first_frame_received;
+  // Passive notice: visible above the game without taking any input from it.
+  gboolean notice;
 };
 
 #ifdef GDK_WINDOWING_X11
@@ -43,11 +45,27 @@ static void set_steam_overlay(GuideWindow* guide, gulong value) {
 #endif
 
 static void guide_present(GuideWindow* guide) {
-  gtk_widget_show(GTK_WIDGET(guide->window));
+  const gboolean notice = guide->notice;
+#ifdef HAVE_GTK_LAYER_SHELL
+  if (guide->mode == GUIDE_MODE_LAYER_SHELL) {
+    gtk_layer_set_keyboard_mode(
+        guide->window, notice ? GTK_LAYER_SHELL_KEYBOARD_MODE_NONE
+                              : GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE);
+  }
+#endif
+  gtk_window_set_accept_focus(guide->window, !notice);
+  gtk_window_set_focus_on_map(guide->window, !notice);
+  // An empty input region lets pointer and touch through to what is below;
+  // NULL restores the whole surface.
+  cairo_region_t* region = notice ? cairo_region_create() : nullptr;
+  gtk_widget_input_shape_combine_region(GTK_WIDGET(guide->window), region);
+  if (region != nullptr) cairo_region_destroy(region);
 #ifdef GDK_WINDOWING_X11
+  // Flagged before mapping, so gamescope never sees it as an ordinary window.
   if (guide->mode == GUIDE_MODE_GAMESCOPE) set_steam_overlay(guide, 1);
 #endif
-  gtk_widget_grab_focus(GTK_WIDGET(guide->view));
+  gtk_widget_show(GTK_WIDGET(guide->window));
+  if (!notice) gtk_widget_grab_focus(GTK_WIDGET(guide->view));
 }
 
 static void guide_first_frame_cb(FlView* view, GuideWindow* guide) {
@@ -167,8 +185,9 @@ int64_t guide_window_view_id(GuideWindow* window) {
   return window == nullptr ? -1 : fl_view_get_id(window->view);
 }
 
-void guide_window_show(GuideWindow* window) {
+static void guide_request(GuideWindow* window, gboolean notice) {
   if (window == nullptr) return;
+  window->notice = notice;
   window->visible_requested = TRUE;
   if (window->first_frame_received) {
     guide_present(window);
@@ -176,6 +195,12 @@ void guide_window_show(GuideWindow* window) {
   // Do not call gtk_window_present(): it maps the toplevel immediately and
   // can expose a blank secondary surface before Flutter has attached the
   // shared-engine view. The first-frame callback performs the actual map.
+}
+
+void guide_window_show(GuideWindow* window) { guide_request(window, FALSE); }
+
+void guide_window_show_notice(GuideWindow* window) {
+  guide_request(window, TRUE);
 }
 
 void guide_window_hide(GuideWindow* window) {

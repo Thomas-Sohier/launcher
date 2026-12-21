@@ -1,18 +1,24 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
@@ -23,9 +29,12 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'support/lifecycle_fakes.dart';
 
 class _Port implements QuickSettingsPort {
-  _Port({this.tdp = const TdpRange(min: 4, max: 30, current: 15), this.gpu});
+  _Port({this.gpu, this.custom = false, this.tdpNeverAppears = false});
 
-  final TdpRange? tdp;
+  /// With [custom], the TDP only exists in the custom profile.
+  TdpRange? tdp = const TdpRange(min: 4, max: 30, current: 15);
+  final bool custom;
+  final bool tdpNeverAppears;
   final GpuClockRange? gpu;
   String profile = 'balanced';
   final calls = <String>[];
@@ -35,9 +44,9 @@ class _Port implements QuickSettingsPort {
   Future<QuickSettings> read() async => QuickSettings(
     brightness: 0.5,
     volume: 0.4,
-    profiles: const ['low-power', 'balanced', 'performance'],
+    profiles: ['low-power', 'balanced', 'performance', if (custom) 'custom'],
     profile: profile,
-    tdp: tdp,
+    tdp: await readTdp(),
     gpuClock: gpu,
   );
   @override
@@ -59,21 +68,27 @@ class _Port implements QuickSettingsPort {
   }
 
   @override
-  Future<void> setTdp(int w) async => calls.add('t:$w');
+  Future<void> setTdp(int w) async {
+    calls.add('t:$w');
+    tdp = tdp?.withCurrent(w);
+  }
+
+  @override
+  Future<TdpRange?> readTdp() async =>
+      custom && (profile != 'custom' || tdpNeverAppears) ? null : tdp;
 
   @override
   Future<void> dispose() async {}
 }
 
 class _Display implements DisplayPerfPort {
+  _Display([this.filter = ScalingFilter.linear]);
+  final ScalingFilter filter;
   final calls = <String>[];
 
   @override
-  Future<DisplayPerfState> read() async => const DisplayPerfState(
-    fpsLimit: 0,
-    scalingFilter: ScalingFilter.linear,
-    sharpness: 5,
-  );
+  Future<DisplayPerfState> read() async =>
+      DisplayPerfState(fpsLimit: 0, scalingFilter: filter, sharpness: 5);
   @override
   Future<void> setFpsLimit(int fps) async => calls.add('fps:$fps');
   @override
@@ -111,7 +126,7 @@ class _Overlay implements PerfOverlayPort {
 }
 
 class _Running extends AppController {
-  _Running()
+  _Running({this.retained = false})
     : super(
         compositor: NoopCompositor(),
         process: NoProcessPort(),
@@ -122,6 +137,15 @@ class _Running extends AppController {
         ),
       );
 
+  final bool retained;
+  LifecycleState _state = LifecycleState.running;
+  final _states = StreamController<LifecycleState>.broadcast();
+
+  void to(LifecycleState next) {
+    _state = next;
+    _states.add(next);
+  }
+
   int opens = 0;
   int closes = 0;
   bool _open = false;
@@ -129,8 +153,15 @@ class _Running extends AppController {
   @override
   bool get hasActive => true;
   @override
-  LifecycleSnapshot get snapshot => const LifecycleSnapshot(
-    state: LifecycleState.running,
+  LifecycleState get state => _state;
+  @override
+  Stream<LifecycleState> get onState => _states.stream;
+  @override
+  GuideSessionState get guideState =>
+      retained ? GuideSessionState.retained : GuideSessionState.closed;
+  @override
+  LifecycleSnapshot get snapshot => LifecycleSnapshot(
+    state: _state,
     applicationId: 'steam:1',
     title: 'Hades',
   );
@@ -149,12 +180,37 @@ class _Running extends AppController {
   }
 }
 
+class _Radios implements ConnectivityPort {
+  var status = const ConnectivityStatus(wifi: true, bluetooth: true);
+  final calls = <String>[];
+
+  @override
+  Future<ConnectivityStatus> read() async => status;
+  @override
+  Stream<ConnectivityStatus> watch() => const Stream.empty();
+  @override
+  Future<void> setWifi(bool on) async {
+    calls.add('wifi:$on');
+    status = status.copyWith(wifi: on);
+  }
+
+  @override
+  Future<void> setBluetooth(bool on) async {
+    calls.add('bt:$on');
+    status = status.copyWith(bluetooth: on);
+  }
+
+  @override
+  Future<void> setAirplaneMode(bool on) async => calls.add('air:$on');
+}
+
 void main() {
   Future<(ProviderContainer, _Port, ShellController)> setUp({
     AppController? controller,
     _Port? port,
     _Display? display,
     _Overlay? overlay,
+    _Radios? radios,
   }) async {
     final input = ManualInputService();
     await input.start([]);
@@ -167,6 +223,8 @@ void main() {
         quickSettingsPortProvider.overrideWithValue(p),
         displayPerfPortProvider.overrideWithValue(display ?? _Display()),
         perfOverlayPortProvider.overrideWithValue(overlay ?? _Overlay()),
+        quickDelayProvider.overrideWithValue((_) async {}),
+        if (radios != null) connectivityPortProvider.overrideWithValue(radios),
       ],
     );
     addTearDown(() async {
@@ -192,38 +250,177 @@ void main() {
     expect(c.read(modalProvider), isNull);
   });
 
-  test('quick tab rows move, left/right call the port', () async {
+  Future<void> press(ShellController shell, List<NavKey> keys) async {
+    for (final key in keys) {
+      shell.navigate(key);
+      await pumpEventQueue();
+    }
+  }
+
+  // volume, brightness above the profile: Y then down.
+  const toFps = [NavKey.y, NavKey.down];
+
+  test('rows move, left/right call the port, up wraps', () async {
     final (c, port, shell) = await setUp();
-    shell.navigate(NavKey.quickMenu);
-    await pumpEventQueue();
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
-    shell.navigate(NavKey.down);
-    shell.navigate(NavKey.left);
-    await pumpEventQueue();
+    await press(shell, [NavKey.quickMenu, NavKey.right, NavKey.down]);
+    await press(shell, [NavKey.left]);
     expect(c.read(quickMenuProvider), QuickRow.volume);
     expect(port.calls, ['b:0.55', 'v:0.35']);
-    shell.navigate(NavKey.down); // wraps inside the tab
-    expect(c.read(quickMenuProvider), QuickRow.brightness);
+    await press(shell, [NavKey.up, NavKey.up]);
+    expect(c.read(quickMenuProvider), QuickRow.advanced);
   });
 
-  test('L/R switch tabs; rows stay inside their tab', () async {
+  test('Y jumps to the profile, L and R between the two blocks', () async {
     final (c, _, shell) = await setUp();
-    shell.navigate(NavKey.quickMenu);
-    await pumpEventQueue();
-    shell.navigate(NavKey.r);
-    // No game: the scope row is greyed out, the HUD comes first.
-    expect(c.read(quickMenuProvider), QuickRow.overlay);
-    shell.navigate(NavKey.r); // already there
-    expect(c.read(quickMenuProvider), QuickRow.overlay);
-    shell.navigate(NavKey.up); // wraps past the missing scope/GPU rows
-    expect(c.read(quickMenuProvider), QuickRow.sharpness);
-    shell.navigate(NavKey.l);
+    await press(shell, [NavKey.quickMenu, NavKey.y]);
+    expect(c.read(quickMenuProvider), QuickRow.performance);
+    await press(shell, [NavKey.l]);
     expect(c.read(quickMenuProvider), QuickRow.brightness);
+    await press(shell, [NavKey.r]);
+    expect(c.read(quickMenuProvider), QuickRow.performance);
+    await press(shell, [NavKey.down, NavKey.down, NavKey.y]);
+    expect(c.read(quickMenuProvider), QuickRow.performance);
   });
 
-  test('performance tab adjusts and records the global profile', () async {
+  test('advanced expands and collapses; its rows are hidden closed', () async {
+    final (c, port, shell) = await setUp();
+    await press(shell, [NavKey.quickMenu, NavKey.up]);
+    expect(c.read(quickMenuProvider), QuickRow.advanced);
+    await press(shell, [NavKey.a]);
+    expect(c.read(quickMenuStateProvider)!.advancedOpen, isTrue);
+    await press(shell, [NavKey.down]);
+    expect(c.read(quickMenuProvider), QuickRow.tdp);
+    await press(shell, [NavKey.up, NavKey.left]);
+    expect(c.read(quickMenuStateProvider)!.advancedOpen, isFalse);
+    await press(shell, [NavKey.right]);
+    expect(c.read(quickMenuStateProvider)!.advancedOpen, isTrue);
+    await press(shell, [NavKey.a]);
+    expect(c.read(quickMenuStateProvider)!.advancedOpen, isFalse);
+    expect(port.calls, isEmpty);
+  });
+
+  test('hidden rows are absent, blocked rows stay with a reason', () {
+    const radios = ConnectivityStatus(wifi: true);
+    const settings = QuickSettings(volume: .4, profiles: ['balanced']);
+    const perf = PerfMenuState(overlayAvailable: true);
+    final lines = quickLines(settings, perf, radios, advancedOpen: true);
+    expect(lines, [
+      [QuickRow.volume],
+      [QuickRow.wifi, QuickRow.airplane],
+      [QuickRow.performance],
+      [QuickRow.overlay],
+    ]);
+    // Present, but unreadable for now.
+    for (final row in [QuickRow.performance, QuickRow.overlay]) {
+      expect(rowBlockedReason(row, settings, perf), isNotNull);
+      expect(rowEnabled(row, settings, perf, radios), isFalse);
+    }
+    expect(
+      quickLines(
+        QuickSettings.unavailable,
+        PerfMenuState.unavailable,
+        ConnectivityStatus.unavailable,
+        advancedOpen: false,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('sharpness only exists with FSR or NIS', () {
+    for (final filter in ScalingFilter.values) {
+      expect(
+        rowAvailable(
+          QuickRow.sharpness,
+          QuickSettings.unavailable,
+          PerfMenuState(
+            display: DisplayPerfState(scalingFilter: filter, sharpness: 3),
+          ),
+        ),
+        filter == ScalingFilter.fsr || filter == ScalingFilter.nis,
+      );
+    }
+  });
+
+  test('the radio line: left/right move between tiles, A toggles', () async {
+    final radios = _Radios();
+    final (c, _, shell) = await setUp(radios: radios);
+    await press(shell, [NavKey.quickMenu, NavKey.down, NavKey.down]);
+    expect(c.read(quickMenuProvider), QuickRow.wifi);
+    await press(shell, [NavKey.right, NavKey.a]);
+    expect(c.read(quickMenuProvider), QuickRow.bluetooth);
+    expect(radios.calls, ['bt:false']);
+    await press(shell, [NavKey.right, NavKey.right]);
+    expect(c.read(quickMenuProvider), QuickRow.airplane);
+    expect(radios.calls, ['bt:false']);
+    await press(shell, [NavKey.down]);
+    expect(c.read(quickMenuProvider), QuickRow.performance);
+  });
+
+  test('reopening lands on the last row, if it is still there', () async {
+    final (c, _, shell) = await setUp();
+    await press(shell, [NavKey.quickMenu, NavKey.up, NavKey.a, NavKey.down]);
+    await press(shell, [NavKey.b, NavKey.quickMenu]);
+    expect(c.read(quickMenuProvider), QuickRow.tdp);
+    expect(c.read(quickMenuStateProvider)!.advancedOpen, isTrue);
+  });
+
+  test('over a retained session: the default profile, no window', () async {
+    final ctrl = _Running(retained: true);
+    final (c, _, shell) = await setUp(controller: ctrl);
+    addTearDown(ctrl.dispose);
+    await press(shell, [NavKey.quickMenu, ...toFps, NavKey.right]);
+    expect(ctrl.opens, 0);
+    expect(c.read(perfMenuProvider).hasGame, isFalse);
+    final profiles = await c.read(perfProfilesProvider.future);
+    expect(profiles.global.fpsLimit, 30);
+    expect(profiles.apps, isEmpty);
+  });
+
+  test('Y during a launch opens the profile once the game runs', () async {
+    final ctrl = _Running()..to(LifecycleState.starting);
+    final (c, _, shell) = await setUp(controller: ctrl);
+    addTearDown(ctrl.dispose);
+    await press(shell, [NavKey.y]);
+    expect(c.read(launchProfileLatchProvider), 'steam:1');
+    expect(c.read(modalProvider), isNull);
+    ctrl.to(LifecycleState.running);
+    await pumpEventQueue();
+    expect(c.read(launchProfileLatchProvider), isNull);
+    expect(c.read(quickMenuProvider), QuickRow.performance);
+    expect(ctrl.opens, 1);
+  });
+
+  for (final end in [
+    LifecycleState.failed,
+    LifecycleState.stopping,
+    LifecycleState.stopped,
+  ]) {
+    test('the Y request is dropped when the launch ends ${end.name}', () async {
+      final ctrl = _Running()..to(LifecycleState.starting);
+      final (c, _, shell) = await setUp(controller: ctrl);
+      addTearDown(ctrl.dispose);
+      await press(shell, [NavKey.y]);
+      ctrl.to(end);
+      await pumpEventQueue();
+      expect(c.read(launchProfileLatchProvider), isNull);
+      ctrl.to(LifecycleState.running);
+      await pumpEventQueue();
+      expect(ctrl.opens, 0);
+    });
+  }
+
+  test('Y over a running game is left to the game', () async {
+    final ctrl = _Running();
+    final (c, _, shell) = await setUp(controller: ctrl);
+    addTearDown(ctrl.dispose);
+    await press(shell, [NavKey.y]);
+    expect(c.read(launchProfileLatchProvider), isNull);
+    expect(c.read(modalProvider), isNull);
+  });
+
+  test('the profile section adjusts and records the default profile', () async {
     final (c, port, shell) = await setUp(
+      display: _Display(ScalingFilter.nearest),
       port: _Port(
         gpu: const GpuClockRange(
           min: 800,
@@ -235,71 +432,104 @@ void main() {
     );
     final display = c.read(displayPerfPortProvider) as _Display;
     final overlay = c.read(perfOverlayPortProvider) as _Overlay;
-    shell.navigate(NavKey.quickMenu);
-    await pumpEventQueue();
-    shell.navigate(NavKey.r);
-    // scope is greyed out: overlay, fps, profile, tdp, gpu, filter, sharpness.
-    expect(c.read(quickMenuProvider), QuickRow.overlay);
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
-    shell.navigate(NavKey.down);
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
-    shell.navigate(NavKey.down);
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
-    shell.navigate(NavKey.down);
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
-    shell.navigate(NavKey.down);
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
-    shell.navigate(NavKey.down);
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
-    shell.navigate(NavKey.down);
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
+    // mode, fps, filter, stats, advanced, tdp, gpu, sharpness.
+    await press(shell, [NavKey.quickMenu, NavKey.y, NavKey.right]);
+    await press(shell, [NavKey.down, NavKey.right]);
+    await press(shell, [NavKey.down, NavKey.right]);
+    await press(shell, [NavKey.down, NavKey.right]);
+    await press(shell, [NavKey.down, NavKey.a]);
+    await press(shell, [NavKey.down, NavKey.right]);
+    await press(shell, [NavKey.down, NavKey.right]);
+    await press(shell, [NavKey.down, NavKey.right]);
     expect(overlay.calls, ['fps']);
-    expect(display.calls, ['fps:30', 'filter:nearest', 'sharp:6']);
+    expect(display.calls, ['fps:30', 'filter:fsr', 'sharp:6']);
     expect(port.calls, ['p:performance', 't:16', 'g:800']);
     final global = (await c.read(perfProfilesProvider.future)).global;
     expect(global.fpsLimit, 30);
     expect(global.performanceProfile, 'performance');
     expect(global.tdpWatts, 16);
     expect(global.gpuClockMhz, 800);
-    expect(global.scalingFilter, ScalingFilter.nearest);
+    expect(global.scalingFilter, ScalingFilter.fsr);
     expect(global.sharpness, 6);
     expect(global.perfOverlayLevel, PerfOverlayLevel.fps);
   });
 
-  test('on a game, scope "This game" records in its own profile', () async {
-    final ctrl = _Running();
-    final (c, _, shell) = await setUp(controller: ctrl);
-    addTearDown(ctrl.dispose);
+  test(
+    'on a game, settings go to its profile; X resets to the global',
+    () async {
+      final ctrl = _Running();
+      final (c, _, shell) = await setUp(controller: ctrl);
+      addTearDown(ctrl.dispose);
+      shell.navigate(NavKey.quickMenu);
+      await pumpEventQueue();
+      shell.navigate(NavKey.y);
+      shell.navigate(NavKey.down); // FPS limit
+      shell.navigate(NavKey.right);
+      await pumpEventQueue();
+      var profiles = await c.read(perfProfilesProvider.future);
+      expect(profiles.apps['steam:1']?.fpsLimit, 30);
+      expect(profiles.global.fpsLimit, isNull);
+      expect(c.read(perfMenuProvider).hasOverride, isTrue);
+      shell.navigate(NavKey.x);
+      await pumpEventQueue();
+      profiles = await c.read(perfProfilesProvider.future);
+      expect(profiles.apps, isEmpty);
+      expect(c.read(perfMenuProvider).hasOverride, isFalse);
+    },
+  );
+
+  test('rapid presses lose no step and record the last value', () async {
+    final (c, port, shell) = await setUp(display: _Display());
+    final display = c.read(displayPerfPortProvider) as _Display;
     shell.navigate(NavKey.quickMenu);
     await pumpEventQueue();
-    shell.navigate(NavKey.r);
-    expect(c.read(quickMenuProvider), QuickRow.scope);
-    expect(c.read(perfMenuProvider).perGame, isFalse);
-    shell.navigate(NavKey.right);
-    await pumpEventQueue();
-    expect(c.read(perfMenuProvider).perGame, isTrue);
-    shell.navigate(NavKey.down); // HUD
+    shell.navigate(NavKey.y);
     shell.navigate(NavKey.down); // FPS limit
+    for (var i = 0; i < 3; i++) {
+      shell.navigate(NavKey.right);
+    }
+    shell.navigate(NavKey.down); // filter
+    shell.navigate(NavKey.down); // stats
+    shell.navigate(NavKey.down); // advanced
+    shell.navigate(NavKey.a);
+    shell.navigate(NavKey.down); // TDP
+    for (var i = 0; i < 3; i++) {
+      shell.navigate(NavKey.right);
+    }
+    await pumpEventQueue();
+    expect(display.calls, ['fps:30', 'fps:40', 'fps:45']);
+    expect(port.calls, ['t:16', 't:17', 't:18']);
+    final global = (await c.read(perfProfilesProvider.future)).global;
+    expect(global.fpsLimit, 45);
+    expect(global.tdpWatts, 18);
+  });
+
+  test('adjusting the TDP switches to the custom profile first', () async {
+    final (c, port, shell) = await setUp(port: _Port(custom: true));
+    shell.navigate(NavKey.quickMenu);
+    await pumpEventQueue();
+    await press(shell, [NavKey.up, NavKey.a, NavKey.down]);
+    expect(c.read(quickMenuProvider), QuickRow.tdp);
     shell.navigate(NavKey.right);
     await pumpEventQueue();
-    var profiles = await c.read(perfProfilesProvider.future);
-    expect(profiles.apps['steam:1']?.fpsLimit, 30);
-    expect(profiles.global.fpsLimit, isNull);
-    expect(c.read(perfMenuProvider).hasOverride, isTrue);
-    shell.navigate(NavKey.up);
-    shell.navigate(NavKey.up); // back on scope
-    shell.navigate(NavKey.a); // reset to global
+    expect(port.calls, ['p:custom', 't:16']);
+    final global = (await c.read(perfProfilesProvider.future)).global;
+    expect(global.performanceProfile, 'custom');
+    expect(global.tdpWatts, 16);
+  });
+
+  test('a TDP that never appears: toast, previous profile back', () async {
+    final (c, port, shell) = await setUp(
+      port: _Port(custom: true, tdpNeverAppears: true),
+    );
+    shell.navigate(NavKey.quickMenu);
     await pumpEventQueue();
-    profiles = await c.read(perfProfilesProvider.future);
-    expect(profiles.apps, isEmpty);
-    expect(c.read(perfMenuProvider).perGame, isFalse);
+    await press(shell, [NavKey.up, NavKey.a, NavKey.down]);
+    shell.navigate(NavKey.right);
+    await pumpEventQueue();
+    expect(port.calls, ['p:custom', 'p:balanced']);
+    expect(c.read(toastProvider)?.severity, ToastSeverity.error);
+    expect((await c.read(perfProfilesProvider.future)).global.isEmpty, isTrue);
   });
 
   test('a failing display write becomes a toast', () async {
@@ -307,23 +537,12 @@ void main() {
     final (c, _, shell) = await setUp(display: display);
     shell.navigate(NavKey.quickMenu);
     await pumpEventQueue();
-    shell.navigate(NavKey.r);
+    shell.navigate(NavKey.y);
     shell.navigate(NavKey.down); // FPS limit
     shell.navigate(NavKey.right);
     await pumpEventQueue();
     expect(c.read(toastProvider)?.severity, ToastSeverity.error);
     expect(c.read(toastProvider)?.message, contains('no x11'));
-  });
-
-  test('an unavailable TDP row is skipped', () async {
-    final (c, _, shell) = await setUp(port: _Port(tdp: null));
-    shell.navigate(NavKey.quickMenu);
-    await pumpEventQueue();
-    shell.navigate(NavKey.r);
-    shell.navigate(NavKey.down); // fps
-    shell.navigate(NavKey.down); // profile
-    shell.navigate(NavKey.down); // skips TDP and GPU
-    expect(c.read(quickMenuProvider), QuickRow.scalingFilter);
   });
 
   test('a failed write becomes a translated toast', () async {

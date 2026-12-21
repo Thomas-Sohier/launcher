@@ -10,20 +10,22 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// Moves between the shell's pages. Implemented by the shell, handed to the
 /// surfaces that lead to another page.
 abstract interface class ShellRoutes {
-  void openSettings({bool fromGuide = false});
-  void leaveSettings({bool showOverlay = true});
+  void openSettings();
+  void leaveSettings();
   void openControllers();
   void leaveControllers();
 }
@@ -72,6 +74,15 @@ class ShellInput {
   /// Shows an English message, translated when the UI is in French.
   void say(String english, {ToastSeverity severity = ToastSeverity.info}) =>
       toast(strings.text(english), severity: severity);
+
+  /// Puts the machine to sleep (power button, Guide menu).
+  Future<void> sleep() async {
+    try {
+      await ref.read(powerPortProvider).execute(PowerAction.sleep);
+    } catch (error) {
+      this.error(strings.labelled('Could not run the power action', error));
+    }
+  }
 
   void run(Future<void>? operation) {
     if (operation != null) unawaited(operation);

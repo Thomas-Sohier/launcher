@@ -1,6 +1,6 @@
-/// Actions exposed by the Guide surface. The presentation can choose which
-/// entries to render without changing lifecycle semantics.
+/// Rows of the Guide menu, in display order. The widget and the notifier both
+/// read the visible ones from `overlayChoicesProvider`.
 ///
-/// [power] is a gateway, like [settings]: it opens the dock's modal Power menu
-/// above the Guide surface and does not touch the session itself.
-enum OverlayChoice { resume, home, quit, settings, power }
+/// [switchGame] and [gameProfile] are gateways: they open a modal above the
+/// Guide surface and do not touch the session by themselves.
+enum OverlayChoice { resume, home, switchGame, gameProfile, sleep, quit }

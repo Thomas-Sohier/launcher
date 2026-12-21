@@ -48,17 +48,39 @@ class _Quick implements QuickSettingsPort {
   _Quick(this.log);
   final List<String> log;
   @override
-  Future<QuickSettings> read() async => const QuickSettings(
-    profiles: ['balanced', 'custom'],
-    profile: 'balanced',
-    tdp: TdpRange(min: 4, max: 30, current: 15),
+  Future<QuickSettings> read() async => QuickSettings(
+    profiles: const ['balanced', 'custom'],
+    profile: profile,
+    tdp: await _peek(),
   );
+  String profile = 'balanced';
+
+  /// Relectures pendant lesquelles l'interface TDP n'est pas encore là.
+  int late = 0;
+
+  Future<TdpRange?> _peek() async => profile == 'custom' && late == 0
+      ? const TdpRange(min: 4, max: 30, current: 15)
+      : null;
+
+  @override
+  Future<TdpRange?> readTdp() async {
+    if (late > 0) {
+      late--;
+      return null;
+    }
+    return _peek();
+  }
+
   @override
   Future<void> setBrightness(double v) async {}
   @override
   Future<void> setVolume(double v) async {}
   @override
-  Future<void> setPerformanceProfile(String id) async => log.add('prof:$id');
+  Future<void> setPerformanceProfile(String id) async {
+    profile = id;
+    log.add('prof:$id');
+  }
+
   @override
   Future<void> setTdp(int w) async => log.add('tdp:$w');
   @override
@@ -184,14 +206,7 @@ void main() {
       await applier.apply('g');
       log.clear();
       await applier.restore();
-      expect(log, [
-        'prof:balanced',
-        'tdp:15',
-        'gpu:null',
-        'fps:0',
-        'hz:90',
-        'hud:off',
-      ]);
+      expect(log, ['prof:balanced', 'gpu:null', 'fps:0', 'hz:90', 'hud:off']);
       expect(applier.appliedId, isNull);
       log.clear();
       await applier.restore();
@@ -240,6 +255,37 @@ void main() {
       final failed = await applier.apply('g');
       expect(failed, [PerfField.fpsLimit]);
       expect(log, contains('hud:fps'));
+    });
+
+    test('TDP waits for the interface after switching to custom, on the '
+        'way in and out', () async {
+      final quick = _Quick(log)..late = 3;
+      var waits = 0;
+      final slow = PerfProfileApplier(
+        profiles: () async => profiles,
+        display: display,
+        quick: quick,
+        overlay: _Overlay(log),
+        delay: (_) async => waits++,
+      );
+      await slow.apply('g');
+      expect(log.take(2), ['prof:custom', 'tdp:10']);
+      expect(waits, 3);
+
+      // Back to a custom baseline: the TDP is restored too.
+      await slow.restore();
+      quick.profile = 'custom';
+      await slow.apply('g');
+      log.clear();
+      quick.late = 2;
+      await slow.restore();
+      expect(log.take(2), ['prof:custom', 'tdp:15']);
+    });
+
+    test('a TDP outside the custom profile is not written', () async {
+      profiles = const PerfProfiles(global: GamePerfProfile(tdpWatts: 12));
+      await applier.apply('g');
+      expect(log, isEmpty);
     });
 
     test('switching game restores before applying', () async {

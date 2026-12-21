@@ -69,6 +69,9 @@ class LauncherText {
     weight: FontWeight.w700,
   );
 
+  /// Secondary line of a modal menu item.
+  late final TextStyle itemDetail = role(textTheme.bodyMedium, colors.muted);
+
   /// Row of a Settings list, sidebar entry, folder row.
   late final TextStyle listItem = role(
     textTheme.titleLarge,
@@ -86,10 +89,17 @@ class LauncherText {
     weight: FontWeight.w700,
   );
 
-  /// Value shown at the end of a modal menu row (quick menu).
+  /// Compact value beside a level (volume / brightness indicator).
   late final TextStyle menuItemValue = role(
     textTheme.titleMedium,
     colors.onSurface,
+  );
+
+  /// Value at the end of a quick menu row, read at a glance.
+  late final TextStyle quickValue = role(
+    textTheme.titleLarge,
+    colors.onSurface,
+    weight: FontWeight.w600,
   );
 
   // --- Running text --------------------------------------------------------

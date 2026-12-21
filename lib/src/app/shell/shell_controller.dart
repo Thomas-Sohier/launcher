@@ -26,17 +26,17 @@ import 'package:switch_launcher/src/features/catalog/application/launch_history.
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -46,7 +46,6 @@ import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
-import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -70,24 +69,24 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final OptionsMenuInput _options;
   late final SessionSwitchInput _sessionSwitch;
   late final QuickMenuInput _quickMenu;
+  late final SwitchGameInput _switchGame;
+  late final CloseGameInput _closeGame;
   late final KeyRepeater _repeater;
   late final PowerButton _powerButton;
-
-  // Settings opened from the Guide must return to the Guide, while Settings
-  // opened from the dock/home returns to the plain home surface.
-  bool _settingsFromGuide = false;
 
   @override
   ShellMode build() {
     _feedback = ShellInput(ref);
     _home = HomeInput(ref, this);
-    _overlay = OverlayInput(ref, this);
     _settings = SettingsInput(ref, this);
     _controllers = ControllersInput(ref, this);
     _power = PowerMenuInput(ref);
     _options = OptionsMenuInput(ref);
     _sessionSwitch = SessionSwitchInput(ref);
     _quickMenu = QuickMenuInput(ref);
+    _overlay = OverlayInput(ref, _quickMenu);
+    _switchGame = SwitchGameInput(ref);
+    _closeGame = CloseGameInput(ref);
     _repeater = KeyRepeater(onRepeat: navigate, surface: _repeatSurface);
     ref.onDispose(_repeater.cancel);
     _powerButton = PowerButton(onPress: _sleepFromPowerButton);
@@ -106,7 +105,15 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
           'Guide event (mode=${state.name}, modal=${ref.read(modalProvider)?.runtimeType}, '
           'lifecycle=${_lifecycle == null ? 'none' : _lifecycle!.state.name})',
         );
-        if (ref.read(modalProvider) != null) {
+        final modal = ref.read(modalProvider);
+        // Over a running game, Guide goes from the quick menu straight to the
+        // Guide menu: the lifecycle takes the window and the input over.
+        if (modal is QuickMenuState && _lifecycle?.quickMenuOpen == true) {
+          _modal.hide();
+          _lifecycle?.handleGuide();
+          return;
+        }
+        if (modal != null) {
           _dismissModal();
           return;
         }
@@ -123,10 +130,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       }),
     ];
 
-    // The Guide surface replaces whichever modal was up on the home. The
-    // Power menu never closes the Guide surface: its `Power` row opens the
-    // modal *above* the Guide (`OverlayChoice.power`), so a retained or paused
-    // session keeps its overlay while the menu is up.
+    // The Guide surface replaces whichever modal was up on the home. Its own
+    // modals are opened while it keeps its selection, so they survive.
     ref.listen(overlayProvider, (_, next) {
       if (next != null) _modal.hide();
     });
@@ -148,7 +153,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         // Orders the home rows by last launch.
         ..add(ctrl.onState.listen((_) => history.observe(ctrl.snapshot)))
         // Applies the game's performance profile while it runs.
-        ..add(ctrl.onState.listen((_) => _applyPerfProfile(ctrl.snapshot)));
+        ..add(ctrl.onState.listen((_) => _applyPerfProfile(ctrl.snapshot)))
+        // Opens the game profile asked for during the launch.
+        ..add(ctrl.onState.listen((_) => _followProfileLatch(ctrl.snapshot)));
     }
 
     ref.onDispose(() {
@@ -197,18 +204,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   /// Press of the power button: sleep, as on a console.
   void _sleepFromPowerButton() {
     Log.app.info('power button: sleep');
-    _feedback.run(_sleep());
-  }
-
-  Future<void> _sleep() async {
-    try {
-      await ref.read(powerPortProvider).execute(PowerAction.sleep);
-    } catch (error) {
-      _feedback.toast(
-        _feedback.strings.labelled('Could not run the power action', error),
-        severity: ToastSeverity.error,
-      );
-    }
+    _feedback.run(_feedback.sleep());
   }
 
   /// Token of the surface a repeated direction would act on; null when the
@@ -263,7 +259,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     }
     if (key == NavKey.quickMenu && state == ShellMode.home) {
       final guide = lifecycle?.guideState ?? GuideSessionState.closed;
-      if (ref.read(overlayProvider) == null &&
+      if (ref.read(overlayProvider) != null ||
           guide != GuideSessionState.open) {
         _quickMenu.toggle();
       } else if (ref.read(modalProvider) is QuickMenuState) {
@@ -282,6 +278,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         return _options.handle(key, menu);
       case final SessionSwitchState prompt:
         return _sessionSwitch.handle(key, prompt);
+      case final SwitchGameState list:
+        return _switchGame.handle(key, list);
+      case final CloseGameState prompt:
+        return _closeGame.handle(key, prompt);
       case _:
         break;
     }
@@ -297,6 +297,19 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     if (key == NavKey.b && lifecycle?.state == LifecycleState.starting) {
       _feedback.sfx(SoundEffect.back);
       _feedback.run(lifecycle!.closeActive());
+      return;
+    }
+    // Y while a game starts asks for its profile once it runs. Only before it
+    // runs: afterwards the button belongs to the game.
+    if (key == NavKey.y &&
+        state == ShellMode.home &&
+        lifecycle != null &&
+        (lifecycle.hasPendingLaunch ||
+            lifecycle.state == LifecycleState.starting)) {
+      final latch = ref.read(launchProfileLatchProvider.notifier);
+      if (latch.request(lifecycle.snapshot.applicationId)) {
+        _feedback.sfx(SoundEffect.select);
+      }
       return;
     }
     // A retained session leaves the home navigable: its tile leads the row and
@@ -352,14 +365,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     final modal = ref.read(modalProvider);
     if (modal != null) {
       if (item.area != TouchArea.choice) return null;
+      if (value is QuickSegment) {
+        _quickMenu.selectProfile(value.profile);
+        return null;
+      }
       final LauncherModal? next = switch ((modal, value)) {
-        (QuickMenuState(), final QuickRow row) => QuickMenuState(row),
-        (final QuickMenuState m, final QuickTab tab) => m.withTab(
-          tab,
-          ref.read(quickSettingsProvider),
-          ref.read(perfMenuProvider),
-          ref.read(connectivityProvider),
-        ),
+        (final QuickMenuState m, final QuickRow row) => m.at(row),
         (PowerMenuState(), final PowerAction action) => PowerMenuState(action),
         (final PowerConfirmState c, final PowerConfirmChoice choice) =>
           PowerConfirmState(c.action, selected: choice),
@@ -368,6 +379,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
           m.copyWith(selected: row),
         (final SessionSwitchState s, final SessionSwitchChoice choice) =>
           s.copyWith(selected: choice),
+        (final SwitchGameState s, final int index)
+            when index < s.candidates.length =>
+          s.at(index),
+        (CloseGameState(), final CloseGameChoice choice) => CloseGameState(
+          choice,
+        ),
         _ => null,
       };
       if (next == null) return null;
@@ -432,32 +449,24 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   }
 
   @override
-  void openSettings({bool fromGuide = false}) {
-    _settingsFromGuide = fromGuide;
+  void openSettings() {
     ref.read(settingsNavProvider.notifier).enter();
     ref.read(filePanelProvider.notifier).hide();
     ref.read(overlayProvider.notifier).hide();
-    Log.app.info('route: settings (fromGuide=$fromGuide)');
+    Log.app.info('route: settings');
     state = ShellMode.settings;
     _input.rescan();
     _router.go('/settings');
   }
 
   @override
-  void leaveSettings({bool showOverlay = true}) {
+  void leaveSettings() {
     final nav = ref.read(settingsNavProvider);
-    final fromGuide = _settingsFromGuide;
-    _settingsFromGuide = false;
     if (nav.learning) _input.cancelLearn();
     ref.read(settingsNavProvider.notifier).setLearning(false);
     ref.read(filePanelProvider.notifier).hide();
     state = ShellMode.home;
     _router.go('/');
-
-    // Si une application est en pause à l'arrière-plan, restaurer l'overlay
-    if (showOverlay && fromGuide && _lifecycle?.guideSessionActive == true) {
-      ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
-    }
   }
 
   void _onControllerSignal(ControllerSignal s) {
@@ -473,12 +482,22 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
       case ControllerSignal.home:
       case ControllerSignal.error:
-        unawaited(ref.read(perfProfileApplierProvider).restore());
+        // `home` also ends a return to the game, which keeps its profile.
+        if (!_applicationOnScreen) {
+          unawaited(ref.read(perfProfileApplierProvider).restore());
+        }
         _leavePage();
         ref.read(overlayProvider.notifier).hide();
       case ControllerSignal.launching:
         break;
     }
+  }
+
+  bool get _applicationOnScreen {
+    final ctrl = _lifecycle;
+    return ctrl != null &&
+        ctrl.hasActive &&
+        ctrl.guideState != GuideSessionState.retained;
   }
 
   /// `running`/`resuming` apply the game's profile; the end of the session
@@ -487,17 +506,34 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     final applier = ref.read(perfProfileApplierProvider);
     if (snapshot.state.isTerminal) {
       unawaited(applier.restore());
-    } else if (snapshot.state == LifecycleState.running ||
-        snapshot.state == LifecycleState.resuming) {
+    } else if (_lifecycle?.guideState != GuideSessionState.retained &&
+        (snapshot.state == LifecycleState.running ||
+            snapshot.state == LifecycleState.resuming)) {
       unawaited(applier.apply(snapshot.applicationId));
     }
   }
 
-  /// Back to the home route without restoring the Guide: the signal decides.
+  /// Keeps the latched request while its game is starting, honours it once it
+  /// runs, and drops it when the launch ends any other way.
+  void _followProfileLatch(LifecycleSnapshot snapshot) {
+    final latched = ref.read(launchProfileLatchProvider);
+    if (latched == null) return;
+    final same = snapshot.applicationId == latched;
+    final starting =
+        snapshot.state == LifecycleState.starting ||
+        (snapshot.state == LifecycleState.stopped && snapshot.launching);
+    if (same && starting) return;
+    ref.read(launchProfileLatchProvider.notifier).drop();
+    if (same && snapshot.state == LifecycleState.running) {
+      _quickMenu.openOnProfile();
+    }
+  }
+
+  /// Back to the home route: the signal decides about the Guide.
   void _leavePage() {
     switch (state) {
       case ShellMode.settings:
-        leaveSettings(showOverlay: false);
+        leaveSettings();
       case ShellMode.controllers:
         leaveControllers();
       case ShellMode.home:

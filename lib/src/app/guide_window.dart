@@ -16,6 +16,10 @@ const _guideWindowChannelName = 'switch_launcher/guide_window';
 
 abstract interface class GuideWindowPlatform implements GuideWindowPort {
   Future<int> create();
+
+  /// Shows the window as a passive notice: it takes neither keyboard, pointer
+  /// nor touch from what is underneath. [show] turns it back into a menu.
+  Future<void> showNotice();
 }
 
 class MethodChannelGuideWindowPlatform implements GuideWindowPlatform {
@@ -36,6 +40,9 @@ class MethodChannelGuideWindowPlatform implements GuideWindowPlatform {
   Future<void> show() => _channel.invokeMethod<void>('show');
 
   @override
+  Future<void> showNotice() => _channel.invokeMethod<void>('showNotice');
+
+  @override
   Future<void> hide() => _channel.invokeMethod<void>('hide');
 }
 
@@ -48,22 +55,28 @@ class LauncherViewsState {
   const LauncherViewsState({
     this.guideViewId,
     this.guideVisible = false,
+    this.notice = false,
     this.error,
   });
 
   final int? guideViewId;
   final bool guideVisible;
+
+  /// The window is up only to carry a passive notice.
+  final bool notice;
   final Object? error;
 
-  bool get nativeGuideVisible => guideViewId != null && guideVisible;
+  bool get nativeGuideVisible => guideViewId != null && guideVisible && !notice;
 
   LauncherViewsState copyWith({
     int? guideViewId,
     bool? guideVisible,
+    bool? notice,
     Object? error,
   }) => LauncherViewsState(
     guideViewId: guideViewId ?? this.guideViewId,
     guideVisible: guideVisible ?? this.guideVisible,
+    notice: notice ?? this.notice,
     error: error,
   );
 }
@@ -76,8 +89,19 @@ final launcherViewsProvider =
 /// Owns the one optional secondary view and serializes native calls.
 class LauncherViewsNotifier extends Notifier<LauncherViewsState>
     implements GuideWindowPort {
-  Future<void>? _showOperation;
-  Future<void>? _hideOperation;
+  /// The last native operation asked for; each one waits for the previous.
+  Future<void>? _tail;
+
+  Future<void> _serial(Future<void> Function() operation) {
+    final previous = _tail;
+    final next = previous == null
+        ? operation()
+        : previous.then((_) => operation());
+    _tail = next;
+    return next.whenComplete(() {
+      if (identical(_tail, next)) _tail = null;
+    });
+  }
 
   @override
   LauncherViewsState build() => const LauncherViewsState();
@@ -85,24 +109,18 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
   @override
   Future<void> show() => showGuide();
 
-  Future<void> showGuide() async {
-    final current = _showOperation;
-    if (current != null) {
-      await current;
-      return;
-    }
-    late final Future<void> operation;
-    operation = _showGuide();
-    _showOperation = operation;
-    try {
-      await operation;
-    } finally {
-      if (identical(_showOperation, operation)) _showOperation = null;
-    }
-  }
+  Future<void> showGuide() => _serial(() => _showGuide(notice: false));
 
-  Future<void> _showGuide() async {
-    if (state.nativeGuideVisible) return;
+  /// Shows the window for a passive notice. No-op while a menu is in it.
+  Future<void> showNotice() => _serial(() => _showGuide(notice: true));
+
+  /// Hides the window unless a menu has taken it since [showNotice].
+  Future<void> hideNotice() => _serial(() async {
+    if (state.notice) await _hideGuide();
+  });
+
+  Future<void> _showGuide({required bool notice}) async {
+    if (state.guideVisible && (notice || !state.notice)) return;
     final platform = ref.read(guideWindowPlatformProvider);
     var viewId = state.guideViewId;
     final showing = Stopwatch()..start();
@@ -113,10 +131,11 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
         // Let LauncherViewsRoot attach View(view: ...) before showing GTK.
         await Future<void>.delayed(Duration.zero);
       }
-      await platform.show();
-      state = state.copyWith(guideVisible: true);
+      await (notice ? platform.showNotice() : platform.show());
+      state = state.copyWith(guideVisible: true, notice: notice);
       Log.guide.info(
-        'Guide window shown (view $viewId, ${showing.elapsedMilliseconds} ms)',
+        'Guide window shown (view $viewId${notice ? ', notice' : ''}, '
+        '${showing.elapsedMilliseconds} ms)',
       );
     } catch (error, stack) {
       Log.guide.warning(
@@ -126,34 +145,20 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
       );
       // The lifecycle still receives a usable presentation: the main-view
       // overlay is the deliberate fallback when layer-shell is unavailable.
-      state = state.copyWith(error: error, guideVisible: false);
+      state = state.copyWith(error: error, guideVisible: false, notice: false);
     }
   }
 
   @override
   Future<void> hide() => hideGuide();
 
-  Future<void> hideGuide() async {
-    final current = _hideOperation;
-    if (current != null) {
-      await current;
-      return;
-    }
-    late final Future<void> operation;
-    operation = _hideGuide();
-    _hideOperation = operation;
-    try {
-      await operation;
-    } finally {
-      if (identical(_hideOperation, operation)) _hideOperation = null;
-    }
-  }
+  Future<void> hideGuide() => _serial(_hideGuide);
 
   Future<void> _hideGuide() async {
     if (state.guideViewId == null) return;
     try {
       await ref.read(guideWindowPlatformProvider).hide();
-      state = state.copyWith(guideVisible: false);
+      state = state.copyWith(guideVisible: false, notice: false);
       Log.guide.info('Guide window hidden');
     } catch (error, stack) {
       Log.guide.warning('Guide window hide failed', error, stack);

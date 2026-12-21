@@ -21,6 +21,9 @@ QuickSettingsPort platformQuickSettings() {
 /// Fabrique du backend par défaut ; `test/flutter_test_config.dart` la remplace.
 QuickSettingsPort Function() createQuickSettingsPort = platformQuickSettings;
 
+/// Attentes du menu rapide ; les tests la remplacent.
+final quickDelayProvider = Provider<Delay>((_) => Future<void>.delayed);
+
 final quickSettingsPortProvider = Provider<QuickSettingsPort>((ref) {
   final port = createQuickSettingsPort();
   ref.onDispose(port.dispose);

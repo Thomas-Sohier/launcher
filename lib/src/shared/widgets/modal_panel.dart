@@ -46,11 +46,16 @@ class ModalScrim extends StatelessWidget {
   );
 }
 
+/// Where a panel sits: a centred dialog, or full height against an edge (the
+/// Guide on the left, the quick menu on the right).
+enum ModalPlacement { center, left, right }
+
 class ModalPanel extends StatelessWidget {
   const ModalPanel({
     super.key,
     this.panelKey,
-    this.side = false,
+    this.placement = ModalPlacement.center,
+    this.statusStrip,
     required this.header,
     required this.body,
     required this.hints,
@@ -59,8 +64,12 @@ class ModalPanel extends StatelessWidget {
   /// Key of the panel container itself (tests look it up).
   final Key? panelKey;
 
-  /// Full-height panel on the right edge (quick menu) instead of a centred one.
-  final bool side;
+  /// On a side placement the body scrolls when it is taller than the screen
+  /// (large interface size on a small one).
+  final ModalPlacement placement;
+
+  /// Slot above the header of a side panel, for a status strip.
+  final Widget? statusStrip;
   final Widget header;
   final List<Widget> body;
   final List<ControllerHint> hints;
@@ -70,8 +79,13 @@ class ModalPanel extends StatelessWidget {
     final style = context.style;
     final modal = style.modal;
     final footer = ModalHintFooter(hints: hints);
+    final side = placement != ModalPlacement.center;
     return ModalScrim(
-      alignment: side ? Alignment.centerRight : Alignment.center,
+      alignment: switch (placement) {
+        ModalPlacement.center => Alignment.center,
+        ModalPlacement.left => Alignment.centerLeft,
+        ModalPlacement.right => Alignment.centerRight,
+      },
       child: Container(
         key: panelKey,
         width: side ? modal.sidePanelWidth : modal.panelWidth,
@@ -83,11 +97,21 @@ class ModalPanel extends StatelessWidget {
               ? CrossAxisAlignment.center
               : CrossAxisAlignment.stretch,
           children: [
+            ?statusStrip,
             header,
             const Rule(),
-            ...body,
+            if (side)
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: body,
+                  ),
+                ),
+              )
+            else
+              ...body,
             if (side) ...[
-              const Spacer(),
               footer,
               SizedBox(height: modal.itemInset),
             ] else ...[
@@ -110,6 +134,7 @@ class ModalHeader extends StatelessWidget {
     this.leading,
     this.title,
     this.content,
+    this.padding,
   }) : assert(icon != null || leading != null),
        assert(title != null || content != null);
 
@@ -119,12 +144,15 @@ class ModalHeader extends StatelessWidget {
   final String? title;
   final Widget? content;
 
+  /// [ModalStyle.headerPadding] when null.
+  final EdgeInsets? padding;
+
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final modal = style.modal;
     return Padding(
-      padding: modal.headerPadding,
+      padding: padding ?? modal.headerPadding,
       child: Row(
         children: [
           leading ??
@@ -155,14 +183,26 @@ class ModalHeader extends StatelessWidget {
 class ModalMenuItem extends StatelessWidget {
   const ModalMenuItem({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.label,
+    this.detail,
+    this.height,
     required this.highlighted,
     this.destructive = false,
-  });
+  }) : assert(icon != null || leading != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Replaces the icon (an application cover).
+  final Widget? leading;
   final String label;
+
+  /// Secondary line under the label.
+  final String? detail;
+
+  /// Row height; [ModalStyle.itemHeight] when null.
+  final double? height;
   final bool highlighted;
   final bool destructive;
 
@@ -178,24 +218,39 @@ class ModalMenuItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: modal.animation,
           curve: Curves.easeOutCubic,
-          height: modal.itemHeight,
+          height: height ?? modal.itemHeight,
           padding: modal.itemPadding,
           decoration: style.surfaces.menuRow(focused: highlighted),
           child: Row(
             children: [
-              Icon(
-                icon,
-                color: destructive
-                    ? style.colors.danger
-                    : style.colors.onSurface,
-                size: modal.itemIconSize,
-              ),
+              leading ??
+                  Icon(
+                    icon,
+                    color: destructive
+                        ? style.colors.danger
+                        : style.colors.onSurface,
+                    size: modal.itemIconSize,
+                  ),
               SizedBox(width: modal.itemIconGap),
               Expanded(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.menuItem,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.text.menuItem,
+                    ),
+                    if (detail case final detail?)
+                      Text(
+                        detail,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: style.text.itemDetail,
+                      ),
+                  ],
                 ),
               ),
             ],

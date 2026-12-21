@@ -77,10 +77,11 @@ regarde son widget, monté en `Positioned.fill` au-dessus de l'accueil. Ouvrir
 une modale remplace la précédente : « une seule modale à la fois » est garanti
 par construction, sans liste de `hide()` à tenir à jour. Le menu Guide n'est
 pas dans cet emplacement : c'est la surface sous laquelle une modale peut
-s'ouvrir. Ouvrir le Guide referme la modale, alors que la ligne *Alimentation*
-du Guide ouvre le menu Power **au-dessus** du Guide (la même composition
-`PauseOverlay` / surface Guide porte les deux widgets), pour qu'une session
-pausée garde son overlay. Le menu Options
+s'ouvrir. Ouvrir le Guide referme la modale ; celles qu'il ouvre lui-même
+(menu rapide sur le profil du jeu, `SwitchGameState`, `SessionSwitchState`,
+`CloseGameState`) se posent **au-dessus** et lui rendent la même ligne en se
+fermant. `GuideOverlayContent` les compose, pour la fenêtre Guide comme pour le
+repli dans la vue principale. Le menu Options
 n'agit jamais sur le cycle de vie par lui-même : le retrait d'une tuile passe
 par `SettingsActions` (persistance `hidden_entries`), la fermeture par
 `AppController.closeActive()`. Les effets système
@@ -384,15 +385,30 @@ un backend attend un événement du noyau, il ne vérifie pas à intervalle fixe
 Restent sondés, faute d'événement fiable : le signal Wi-Fi et la charge des manettes (30 s),
 la fenêtre d'une application et le reaper de Steam pendant un lancement.
 
-`StreamFollowingNotifier` coupe les flux de la barre d'état tant qu'une
-application occupe l'écran (`applicationOnScreenProvider`) et relit l'état au
-retour. Les événements bruts d'une manette (`InputService.onInput`) ne
-traversent les isolates que si la page Manettes les écoute.
+`StreamFollowingNotifier` coupe les flux de la barre d'état tant que rien du
+launcher n'est visible (`launcherUiHiddenProvider` : une application occupe
+l'écran et aucun menu rapide n'est ouvert) et relit l'état au retour. Les
+événements bruts d'une manette (`InputService.onInput`) ne traversent les
+isolates que si la page Manettes les écoute.
 
-**Menu rapide — onglets.** L'onglet courant est souligné d'une barre à
-l'accent (`LauncherSurfaces.tabIndicator`) et les autres sont atténués
-(`ModalStyle.tabTitle`, `inactiveTabOpacity`) ; la barre garde sa place sur les
-onglets inactifs pour que l'en-tête ne saute pas.
+**Alertes de batterie.** `lowBatteryAlertsProvider` (`app/low_battery_alerts.dart`)
+suit UPower et, en jeu, les seuls uevents du noyau pour les manettes
+(`watch(periodic: false)`, aucun minuteur ; ~0,3 Mo pour l'isolate endormi,
+mesuré sur PC). Au-dessus d'un jeu, la fenêtre Guide s'affiche en mode avis
+(`showNotice` : ni clavier, ni pointeur, ni tactile), et n'est créée qu'à ce
+moment. Un menu ouvert entre-temps garde la fenêtre.
+
+**Panneaux latéraux.** `ModalPanel` prend un `ModalPlacement` (`center`,
+`left` pour le Guide, `right` pour le menu rapide) et un `statusStrip`
+(`SystemStatusStrip`, heure et batteries). Le corps d'un panneau latéral défile
+jusqu'à la ligne sélectionnée quand l'interface est agrandie ; à 100 % tout
+tient sans défiler, de 1280x720 à 2560x1600.
+
+**Menu rapide — lignes.** `quickLines(...)` (`models/quick_menu_state.dart`)
+est la seule source des lignes visibles, pour le widget comme pour les touches :
+capacité absente = ligne masquée, blocage passager = raison sous la ligne
+(`rowBlockedReason`). *Avancé* déplié replie le bloc du haut en un résumé. Les
+écritures de profil se suivent dans `PerfMenuNotifier.serialize`.
 
 **Répétition des directions maintenues.** Les backends manette ne donnent que
 des fronts (appui / relâchement) ; `app/shell/input/key_repeater.dart`
@@ -427,7 +443,7 @@ pas de D-Bus. Lecture : `/sys/class/rfkill/*`, sans lancer de commande, relue à
 chaque uevent du noyau tant que le menu est affiché
 (`connectivityFollowerProvider`) ; le mode
 avion est dérivé (toutes les radios connues coupées). `UnsupportedConnectivity`
-grise les lignes et explique l'échec. Sélection dans
+masque les tuiles. Sélection dans
 `providers/connectivity_providers.dart` ; état optimiste puis relu dans
-`ConnectivityNotifier`. Les trois lignes (`QuickRow.wifi/bluetooth/airplane`)
-sont dans l'onglet *Rapide*.
+`ConnectivityNotifier`. Les trois tuiles (`QuickRow.wifi/bluetooth/airplane`)
+partagent une ligne du menu rapide.

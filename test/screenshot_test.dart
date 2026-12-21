@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
@@ -35,8 +36,11 @@ import 'package:switch_launcher/src/features/options/application/options_menu_pr
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/overlay/presentation/close_game_dialog.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
+import 'package:switch_launcher/src/features/overlay/presentation/switch_game_dialog.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
@@ -44,12 +48,19 @@ import 'package:switch_launcher/src/features/power/presentation/power_confirm_di
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
@@ -62,15 +73,19 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/theme/modal_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
+import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 /// Where generated test art is written; entries point their `icon` here.
 final String _artDir = '${Directory.current.path}/test/fixtures/art';
@@ -315,7 +330,8 @@ void main() {
           for (final width in {
             metrics.tileSize.round(),
             metrics.gridTileWidth.round(),
-            (overlayStyle.modal.itemIconSize * 1.6).round(),
+            overlayStyle.modal.coverSize.round(),
+            overlayStyle.modal.coverRowSize.round(),
           }) {
             await precacheImage(
               ResizeImage(FileImage(file), width: width),
@@ -494,7 +510,12 @@ void main() {
     );
   }
 
-  Widget overlay({required String title, Uri? artwork, DateTime? pausedSince}) {
+  Widget overlay({
+    required String title,
+    Uri? artwork,
+    DateTime? pausedSince,
+    LauncherModal? modal,
+  }) {
     return Stack(
       children: [
         _homePreview(
@@ -508,6 +529,7 @@ void main() {
             title: title,
             artwork: artwork,
             pausedSince: pausedSince,
+            modal: modal,
           ),
         ),
       ],
@@ -843,38 +865,133 @@ void main() {
     (t) =>
         capture(t, 'home_last_launch_1920x1080', 1920, 1080, lastLaunchHome()),
   );
+  CatalogApplication game(String id, String title) => CatalogApplicationAdapter(
+    namespace: 'local',
+    sourceId: id,
+    source: const CatalogSource(kind: CatalogSourceKind.local),
+    title: title,
+    artwork: Uri.file('$_artDir/$id.png'),
+    launchSpec: ApplicationLaunchSpec(executable: id),
+  );
+
+  Widget paused({LauncherModal? modal}) => overlay(
+    title: 'RetroArch',
+    artwork: Uri.file('$_artDir/retroarch.png'),
+    pausedSince: _kNow.subtract(const Duration(minutes: 12)),
+    modal: modal,
+  );
+
+  for (final (name, width, height) in const [
+    ('overlay_1920x1080', 1920.0, 1080.0),
+    ('overlay_2560x1600', 2560.0, 1600.0),
+  ]) {
+    testWidgets(
+      'overlay local paused ${width.toInt()}x${height.toInt()}',
+      (t) => capture(t, name, width, height, paused()),
+    );
+  }
   testWidgets(
-    'overlay local paused 1920x1080',
+    'switch game 1920x1080',
     (t) => capture(
       t,
-      'overlay_1920x1080',
+      'switch_game_1920x1080',
       1920,
       1080,
-      overlay(
-        title: 'RetroArch',
-        artwork: Uri.file('$_artDir/retroarch.png'),
-        pausedSince: _kNow.subtract(const Duration(minutes: 12)),
+      paused(
+        modal: SwitchGameState([
+          game('dolphin', 'Dolphin'),
+          game('steam', 'Steam'),
+          game('kodi', 'Kodi'),
+        ]),
       ),
     ),
   );
   testWidgets(
-    'quick menu 2560x1600',
+    'close game confirm 1920x1080',
     (t) => capture(
       t,
-      'quick_menu_2560x1600',
+      'close_game_confirm_1920x1080',
+      1920,
+      1080,
+      paused(modal: const CloseGameState()),
+    ),
+  );
+  Widget quickMenu({
+    QuickRow selected = QuickRow.fpsLimit,
+    bool advancedOpen = false,
+    bool inGame = true,
+  }) => Stack(
+    children: [
+      _homePreview(
+        settings: config.settings,
+        theme: theme,
+        focus: FocusState(sections: config.sections, tileIndex: 1),
+        assetsRoot: '/nonexistent',
+      ),
+      Positioned.fill(
+        child: _QuickMenuHost(
+          menu: QuickMenuState(selected, advancedOpen),
+          inGame: inGame,
+        ),
+      ),
+    ],
+  );
+  testWidgets(
+    'quick menu 2560x1600',
+    (t) => capture(t, 'quick_menu_2560x1600', 2560, 1600, quickMenu()),
+  );
+  testWidgets(
+    'quick menu advanced 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_advanced_2560x1600',
       2560,
       1600,
-      Stack(
-        children: [
-          _homePreview(
-            settings: config.settings,
-            theme: theme,
-            focus: FocusState(sections: config.sections, tileIndex: 1),
-            assetsRoot: '/nonexistent',
+      quickMenu(selected: QuickRow.tdp, advancedOpen: true),
+    ),
+  );
+  testWidgets(
+    'quick menu home 1280x720',
+    (t) => capture(
+      t,
+      'quick_menu_home_1280x720',
+      1280,
+      720,
+      quickMenu(selected: QuickRow.wifi, inGame: false),
+    ),
+  );
+  testWidgets(
+    'home launching profile 1920x1080',
+    (t) => capture(
+      t,
+      'home_launching_profile_1920x1080',
+      1920,
+      1080,
+      ProviderScope(
+        overrides: [
+          perfProfileStoreProvider.overrideWithValue(
+            MemoryPerfProfileStore()..write(
+              const PerfProfiles(
+                apps: {
+                  'launching': GamePerfProfile(
+                    fpsLimit: 60,
+                    tdpWatts: 15,
+                    scalingFilter: ScalingFilter.fsr,
+                  ),
+                },
+              ),
+            ),
           ),
-          const Positioned.fill(child: _QuickMenuHost()),
         ],
+        child: _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(sections: config.sections, tileIndex: 0),
+          assetsRoot: '/nonexistent',
+          launching: 'Prey',
+        ),
       ),
+      settle: const Duration(milliseconds: 200),
     ),
   );
   testWidgets(
@@ -1090,6 +1207,34 @@ void main() {
     );
   }
   testWidgets(
+    'system status strip 1920x1080',
+    (t) => capture(
+      t,
+      'system_status_strip_1920x1080',
+      1920,
+      1080,
+      ProviderScope(
+        overrides: [
+          clockProvider.overrideWithValue(() => _kNow),
+          ..._stripBatteries,
+        ],
+        child: scoped(
+          ModalScope(
+            builder: (context) => Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                width: context.style.modal.sidePanelWidth,
+                height: double.infinity,
+                decoration: context.style.surfaces.sidePanel,
+                child: const Column(children: [SystemStatusStrip()]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  testWidgets(
     'home status bar 1920x1080',
     (t) => capture(t, 'home_status_bar_1920x1080', 1920, 1080, homeStatusBar()),
   );
@@ -1265,7 +1410,14 @@ void main() {
 }
 
 class _OverlayHost extends StatelessWidget {
-  const _OverlayHost({required this.title, this.artwork, this.pausedSince});
+  const _OverlayHost({
+    required this.title,
+    this.artwork,
+    this.pausedSince,
+    this.modal,
+  });
+
+  final LauncherModal? modal;
 
   final String title;
   final Uri? artwork;
@@ -1278,13 +1430,40 @@ class _OverlayHost extends StatelessWidget {
           LauncherTheme(accent: const Color(0xFF00E5FF)),
         ),
         overlayProvider.overrideWith(_PreviewOverlay.new),
+        ..._stripBatteries,
         clockProvider.overrideWithValue(() => _kNow),
+        modalProvider.overrideWith(() => _FixedModal(modal)),
+        guideApplicationIdProvider.overrideWithValue('local:retroarch'),
+        switchCandidatesProvider.overrideWithValue([
+          const CatalogApplicationAdapter(
+            namespace: 'local',
+            sourceId: 'dolphin',
+            source: CatalogSource(kind: CatalogSourceKind.local),
+            title: 'Dolphin',
+            launchSpec: ApplicationLaunchSpec(executable: 'dolphin'),
+          ),
+        ]),
+        launchHistoryStoreProvider.overrideWithValue(
+          MemoryLaunchHistoryStore.records([
+            LaunchRecord(
+              'local:retroarch',
+              at: _kNow.subtract(const Duration(hours: 1, minutes: 12)),
+            ),
+          ]),
+        ),
       ],
       child: LauncherScopeHost(
-        child: OverlayMenu(
-          appTitle: title,
-          artwork: artwork,
-          pausedSince: pausedSince,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            OverlayMenu(
+              appTitle: title,
+              artwork: artwork,
+              pausedSince: pausedSince,
+            ),
+            const SwitchGameDialog(),
+            const CloseGameDialog(),
+          ],
         ),
       ),
     );
@@ -1412,7 +1591,8 @@ class _FixedBatteries implements ControllerBatteryPort {
   const _FixedBatteries(this.value);
   final List<ControllerBattery> value;
   @override
-  Stream<List<ControllerBattery>> watch() => Stream.value(value);
+  Stream<List<ControllerBattery>> watch({bool periodic = true}) =>
+      Stream.value(value);
 }
 
 class _PreviewFocus extends FocusNotifier {
@@ -1427,14 +1607,22 @@ class _PreviewOverlay extends OverlayNotifier {
   OverlayChoice? build() => OverlayChoice.resume;
 }
 
+class _FixedModal extends ModalNotifier {
+  _FixedModal(this.modal);
+  final LauncherModal? modal;
+  @override
+  LauncherModal? build() => modal;
+}
+
 class _FixedQuickSettings extends QuickSettingsNotifier {
   @override
   QuickSettings build() => const QuickSettings(
     brightness: 0.65,
     volume: 0.4,
-    profiles: ['low-power', 'balanced', 'performance'],
-    profile: 'balanced',
+    profiles: ['low-power', 'balanced', 'performance', 'custom'],
+    profile: 'custom',
     tdp: TdpRange(min: 4, max: 30, current: 15),
+    gpuClock: GpuClockRange(min: 800, max: 2700, current: 800, manual: false),
   );
 }
 
@@ -1445,7 +1633,10 @@ class _FixedConnectivity extends ConnectivityNotifier {
 }
 
 class _QuickMenuHost extends StatelessWidget {
-  const _QuickMenuHost();
+  const _QuickMenuHost({required this.menu, required this.inGame});
+
+  final QuickMenuState menu;
+  final bool inGame;
 
   @override
   Widget build(BuildContext context) {
@@ -1454,13 +1645,36 @@ class _QuickMenuHost extends StatelessWidget {
         themeProvider.overrideWithValue(
           LauncherTheme(accent: const Color(0xFF00E5FF)),
         ),
-        quickMenuProvider.overrideWithValue(QuickRow.wifi),
+        stringsProvider.overrideWithValue(const AppStrings('fr')),
+        quickMenuStateProvider.overrideWithValue(menu),
+        clockProvider.overrideWithValue(() => _kNow),
+        ..._stripBatteries,
         quickSettingsProvider.overrideWith(_FixedQuickSettings.new),
         connectivityProvider.overrideWith(_FixedConnectivity.new),
+        perfMenuProvider.overrideWith(() => _FixedPerfMenu(inGame)),
       ],
       child: const LauncherScopeHost(child: QuickMenu()),
     );
   }
+}
+
+class _FixedPerfMenu extends PerfMenuNotifier {
+  _FixedPerfMenu(this.inGame);
+  final bool inGame;
+
+  @override
+  PerfMenuState build() => PerfMenuState(
+    display: const DisplayPerfState(
+      fpsLimit: 60,
+      scalingFilter: ScalingFilter.fsr,
+      sharpness: 14,
+    ),
+    overlay: PerfOverlayLevel.off,
+    overlayAvailable: true,
+    appId: inGame ? 'steam:480490' : null,
+    appTitle: inGame ? 'Prey' : null,
+    hasOverride: inGame,
+  );
 }
 
 class _PowerHost extends StatelessWidget {
@@ -1535,3 +1749,18 @@ class _OptionsHost extends StatelessWidget {
     );
   }
 }
+
+/// What the status strip of the side panels shows in the captures.
+final _stripBatteries = [
+  batteryPortProvider.overrideWithValue(
+    const _FixedBattery(
+      BatteryStatus(percent: 64, remaining: Duration(hours: 2, minutes: 10)),
+    ),
+  ),
+  controllerBatteryPortProvider.overrideWithValue(
+    const _FixedBatteries([
+      ControllerBattery(name: 'Xbox', percent: 80),
+      ControllerBattery(name: '8BitDo', percent: 12, charging: true),
+    ]),
+  ),
+];

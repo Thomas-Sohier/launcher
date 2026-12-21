@@ -86,6 +86,12 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
   );
 });
 
+/// Every application on offer, unordered: does not follow the history.
+final catalogApplicationsProvider = Provider<List<CatalogApplication>>(
+  (ref) =>
+      ref.watch(_catalogPartsProvider.select((parts) => parts.applications)),
+);
+
 /// The "All software" grid, built once: the end of a cut row, and the
 /// dock's Library button when no row is cut.
 final allSoftwareProvider = Provider<AllSoftwareFolder>((ref) {

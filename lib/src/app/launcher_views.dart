@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
@@ -93,11 +94,22 @@ class GuideWindowContent extends ConsumerWidget {
   }
 }
 
+/// The menu in the window, if any, under the toasts: the main view's toast
+/// layer is hidden behind the game. With no menu (a notice) the toast is alone,
+/// without scrim.
 class _NativeOverlaySurface extends ConsumerWidget {
   const _NativeOverlaySurface();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => Stack(
+    fit: StackFit.expand,
+    children: [
+      _menu(ref),
+      const Positioned(left: 0, right: 0, bottom: 0, child: ToastLayer()),
+    ],
+  );
+
+  Widget _menu(WidgetRef ref) {
     if (ref.watch(overlayProvider) == null) {
       // The quick menu has no pause overlay behind it.
       return ref.watch(quickMenuProvider) == null

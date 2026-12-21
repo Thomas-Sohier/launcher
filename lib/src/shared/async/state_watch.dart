@@ -14,12 +14,12 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 /// Emits only values that differ ([equals], `==` by default).
 ///
 /// If [changes] fails or ends, events are given up on and [read] runs every
-/// [fallback] instead. [read] must not throw.
+/// [fallback] instead (never again when it is null). [read] must not throw.
 Stream<T> watchState<T>({
   required Future<T> Function() read,
   required Stream<void> changes,
   required Duration? Function(T current) pollEvery,
-  required Duration fallback,
+  required Duration? fallback,
   Duration settle = const Duration(milliseconds: 250),
   bool Function(T previous, T next)? equals,
   String name = 'watchState',
@@ -80,8 +80,8 @@ Stream<T> watchState<T>({
     if (eventsLost) return;
     eventsLost = true;
     log.warning(
-      '$name: no change events (${error ?? 'stream ended'}): polling every '
-      '${fallback.inSeconds} s',
+      '$name: no change events (${error ?? 'stream ended'}): '
+      '${fallback == null ? 'not followed' : 'polling every ${fallback.inSeconds} s'}',
     );
     settleTimer?.cancel();
     if (!reading) schedulePoll();

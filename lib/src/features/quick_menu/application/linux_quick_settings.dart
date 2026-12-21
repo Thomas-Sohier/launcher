@@ -61,9 +61,7 @@ class LinuxQuickSettings implements QuickSettingsPort {
       volume: results[0] as double?,
       profiles: profiles.profiles,
       profile: profiles.profile,
-      tdp: tdp == null
-          ? null
-          : TdpRange(min: tdp.min, max: tdp.max, current: tdp.current),
+      tdp: _range(tdp),
       gpuClock: gpu == null
           ? null
           : GpuClockRange(
@@ -116,6 +114,17 @@ class LinuxQuickSettings implements QuickSettingsPort {
       return (profiles: const <String>[], profile: null);
     }
   }
+
+  @override
+  Future<TdpRange?> readTdp() async {
+    final manager = steamos;
+    if (manager == null) return null;
+    return _range(await _readTdp(manager));
+  }
+
+  static TdpRange? _range(({int min, int max, int current})? tdp) => tdp == null
+      ? null
+      : TdpRange(min: tdp.min, max: tdp.max, current: tdp.current);
 
   Future<({int min, int max, int current})?> _readTdp(
     SteamOsManagerSource manager,

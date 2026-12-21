@@ -17,6 +17,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
+import 'package:switch_launcher/src/app/low_battery_alerts.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
@@ -139,6 +140,7 @@ class _ShellHost extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
     ref.watch(shellControllerProvider.notifier);
+    ref.watch(lowBatteryAlertsProvider);
 
     final shell = ref.read(shellControllerProvider.notifier);
     return NavigationInputRegion(

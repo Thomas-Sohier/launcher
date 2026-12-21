@@ -3,11 +3,16 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
@@ -27,13 +32,19 @@ void main() {
       WidgetTester tester, {
       LifecycleSnapshot? initial,
       String language = 'fr',
+      GamePerfProfile? profile,
     }) async {
+      final store = MemoryPerfProfileStore();
+      if (profile != null) {
+        await store.write(PerfProfiles(apps: {'retroarch': profile}));
+      }
       final events = StreamController<LifecycleSnapshot?>();
       addTearDown(events.close);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             lifecycleSnapshotProvider.overrideWith((ref) => events.stream),
+            perfProfileStoreProvider.overrideWithValue(store),
           ],
           child: MaterialApp(
             home: LauncherScope(
@@ -123,6 +134,52 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Démarrage…'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('sums up the game profile and offers Y', (tester) async {
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        profile: const GamePerfProfile(
+          fpsLimit: 60,
+          tdpWatts: 15,
+          scalingFilter: ScalingFilter.fsr,
+        ),
+      );
+      expect(find.text('Profil : 60 FPS · 15 W · FSR'), findsOneWidget);
+      expect(find.text('Profil du jeu'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a fixed mode leaves the unused power limit out', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        profile: const GamePerfProfile(
+          performanceProfile: 'balanced',
+          tdpWatts: 15,
+        ),
+      );
+      expect(find.text('Profil : Équilibré'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('no profile line without a profile; Y is acknowledged', (
+      tester,
+    ) async {
+      await pump(tester, initial: snapshot(LifecycleState.starting));
+      expect(find.textContaining('Profil'), findsNothing);
+      ProviderScope.containerOf(
+        tester.element(find.byType(LaunchNotice)),
+      ).read(launchProfileLatchProvider.notifier).request('retroarch');
+      await tester.pump();
+      expect(
+        find.text('Le profil du jeu s’ouvrira au démarrage'),
+        findsOneWidget,
+      );
       await tester.pumpWidget(const SizedBox());
     });
   });

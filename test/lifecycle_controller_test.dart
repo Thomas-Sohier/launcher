@@ -1,12 +1,23 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 const _options = LifecycleOptions(
   launchTimeout: Duration(milliseconds: 100),
@@ -343,7 +354,70 @@ AppController _guided(
   guideWindow: window,
 );
 
+class _FpsDisplay extends UnsupportedDisplayPerf {
+  int fps = 0;
+
+  @override
+  Future<DisplayPerfState> read() async => DisplayPerfState(fpsLimit: fps);
+  @override
+  Future<void> setFpsLimit(int value) async => fps = value;
+}
+
 void main() {
+  test('the game keeps its perf profile after a Guide pause; the launcher '
+      'gets the global one back', () async {
+    final controller = _guided(
+      _FakeProcess(),
+      _FakeStore(),
+      _FakeIsolation(),
+      _FakeWindow(),
+    );
+    final display = _FpsDisplay();
+    final input = ManualInputService();
+    await input.start([]);
+    final container = ProviderContainer(
+      overrides: [
+        inputServiceProvider.overrideWithValue(input),
+        appControllerProvider.overrideWithValue(controller),
+        compositorWarningProvider.overrideWithValue(null),
+        displayPerfPortProvider.overrideWithValue(display),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await input.dispose();
+      await controller.dispose();
+    });
+    await container
+        .read(perfProfilesProvider.notifier)
+        .setApp(_entry.id, const GamePerfProfile(fpsLimit: 30));
+    container.read(shellControllerProvider);
+
+    await controller.launch(_entry);
+    await pumpEventQueue();
+    expect(display.fps, 30);
+
+    await controller.handleGuide();
+    await pumpEventQueue();
+    await controller.returnToSession();
+    await pumpEventQueue();
+    expect(display.fps, 30, reason: 'back in the game');
+
+    await controller.handleGuide();
+    await pumpEventQueue();
+    await controller.retainSessionAtLauncher();
+    await pumpEventQueue();
+    expect(display.fps, 0, reason: 'retained game, at the home');
+
+    await controller.returnToSession();
+    await pumpEventQueue();
+    expect(display.fps, 30, reason: 'the retained game is back');
+
+    await controller.closeActive();
+    await pumpEventQueue();
+    expect(display.fps, 0);
+  });
+
   test('reserves the session before awaiting spawn', () async {
     final process = _FakeProcess();
     final sway = _FakeCompositor();
@@ -695,6 +769,104 @@ void main() {
       expect(controller.quickMenuOpen, isFalse);
     },
   );
+
+  group('Guide menu through the shell', () {
+    late _FakeProcess process;
+    late _FakeIsolation isolation;
+    late _FakeWindow window;
+    late AppController controller;
+    late ProviderContainer container;
+    late ManualInputService input;
+    final binding = Binding.defaultGuide;
+
+    Future<ShellController> run() async {
+      process = _FakeProcess();
+      isolation = _FakeIsolation();
+      window = _FakeWindow();
+      input = ManualInputService();
+      await input.start([binding]);
+      controller = AppController(
+        compositor: _FakeCompositor(),
+        options: _options,
+        process: process,
+        pausedStore: _FakeStore(),
+        inputIsolation: isolation,
+        guideWindow: window,
+      );
+      container = ProviderContainer(
+        overrides: [
+          inputServiceProvider.overrideWithValue(input),
+          appControllerProvider.overrideWithValue(controller),
+          compositorWarningProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await controller.dispose();
+        await input.dispose();
+      });
+      final shell = container.read(shellControllerProvider.notifier);
+      await controller.launch(_entry);
+      await pumpEventQueue();
+      return shell;
+    }
+
+    test('switching from the open menu closes, then launches', () async {
+      final shell = await run();
+      await controller.openGuideMenu();
+      await pumpEventQueue();
+      expect(container.read(overlayProvider), OverlayChoice.resume);
+      final target = controller.active!.entry;
+      // The second launch of the fake needs a fresh, live process.
+      process
+        ..alive = true
+        ..events.clear();
+      window.events.clear();
+      final releases = isolation.releaseCalls;
+      container
+          .read(modalProvider.notifier)
+          .show(SessionSwitchState(running: target, target: target));
+      shell.navigate(NavKey.down);
+      shell.navigate(NavKey.a);
+      await pumpEventQueue();
+
+      expect(window.events, contains('hide'));
+      expect(isolation.releaseCalls, greaterThan(releases));
+      expect(isolation.state, InputIsolationState.released);
+      expect(process.events, ['continue', 'terminate']);
+      expect(process.launches, 2);
+      expect(container.read(modalProvider), isNull);
+      expect(container.read(overlayProvider), isNull);
+    });
+
+    test('Guide over the quick menu goes straight to the menu', () async {
+      final shell = await run();
+      shell.navigate(NavKey.quickMenu);
+      await pumpEventQueue();
+      expect(controller.quickMenuOpen, isTrue);
+      window.events.clear();
+
+      input.sendBinding(binding);
+      await pumpEventQueue();
+
+      expect(controller.quickMenuOpen, isFalse);
+      expect(controller.guideState, GuideSessionState.open);
+      expect(container.read(modalProvider), isNull);
+      expect(container.read(overlayProvider), OverlayChoice.resume);
+      // Never back to the game on the way.
+      expect(window.events, ['show']);
+      expect(isolation.releaseCalls, 0);
+
+      // Quick menu above the Guide, then closed: the window stays.
+      shell.navigate(NavKey.y);
+      await pumpEventQueue();
+      shell.navigate(NavKey.b);
+      await pumpEventQueue();
+      expect(window.events, ['show']);
+      expect(isolation.releaseCalls, 0);
+      expect(container.read(overlayProvider), OverlayChoice.resume);
+    });
+  });
 
   test('close pressed during Guide opening runs right after it', () async {
     final process = _FakeProcess();

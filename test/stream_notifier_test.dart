@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/stream_notifier.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 final _gameOnScreen = StateProvider<bool>((_) => false);
 
@@ -54,5 +56,17 @@ void main() {
     events.add(2);
     await pumpEventQueue();
     expect(container.read(provider), 2);
+
+    // A quick menu above the game brings the following back, then stops it.
+    container.read(_gameOnScreen.notifier).state = true;
+    await pumpEventQueue();
+    container
+        .read(modalProvider.notifier)
+        .show(const QuickMenuState(QuickRow.volume));
+    await pumpEventQueue();
+    expect(events.hasListener, isTrue);
+    container.read(modalProvider.notifier).hide();
+    await pumpEventQueue();
+    expect(events.hasListener, isFalse);
   });
 }

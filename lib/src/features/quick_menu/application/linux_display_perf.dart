@@ -49,11 +49,13 @@ class LinuxDisplayPerf implements DisplayPerfPort {
     }
   }
 
-  Future<int?> _get(String atom) async {
+  /// [absent] : la valeur que gamescope applique tant que personne n'a écrit la
+  /// propriété. Nul seulement si la session est injoignable.
+  Future<int?> _get(String atom, int absent) async {
     try {
       final x = await _x11();
       final v = await x.readCardinals(x.rootWindow, atom);
-      return v == null || v.isEmpty ? null : v.first;
+      return v == null || v.isEmpty ? absent : v.first;
     } on Object {
       return null;
     }
@@ -72,12 +74,12 @@ class LinuxDisplayPerf implements DisplayPerfPort {
   @override
   Future<DisplayPerfState> read() async {
     final r = await Future.wait<Object?>([
-      _get(fpsLimitAtom),
-      _get(refreshAtom),
-      _get(filterAtom),
-      _get(scalerAtom),
-      _get(sharpnessAtom),
-      _get(tearingAtom),
+      _get(fpsLimitAtom, 0),
+      _get(refreshAtom, 0),
+      _get(filterAtom, 0),
+      _get(scalerAtom, 0),
+      _get(sharpnessAtom, _defaultRawSharpness),
+      _get(tearingAtom, 0),
       _readVrs(),
     ]);
     final filter = r[2] as int?;
@@ -88,11 +90,20 @@ class LinuxDisplayPerf implements DisplayPerfPort {
       refreshRate: r[1] as int?,
       scalingFilter: _at(ScalingFilter.values, filter),
       scalingMode: _at(ScalingMode.values, scaler),
-      sharpness: r[4] as int?,
+      sharpness: _flipSharpness(r[4] as int?),
       allowTearing: tearing == null ? null : tearing != 0,
       vrs: r[6] as VrsMode?,
     );
   }
+
+  static const _defaultRawSharpness = 2;
+
+  /// gamescope compte à l'envers (0 = le plus net) ; la conversion est sa
+  /// propre réciproque.
+  static int? _flipSharpness(int? value) => value == null
+      ? null
+      : DisplayPerfPort.maxSharpness -
+            value.clamp(0, DisplayPerfPort.maxSharpness);
 
   static T? _at<T>(List<T> values, int? i) =>
       i == null || i < 0 || i >= values.length ? null : values[i];
@@ -133,11 +144,8 @@ class LinuxDisplayPerf implements DisplayPerfPort {
       _set(DisplayPerfSetting.scalingMode, scalerAtom, mode.index);
 
   @override
-  Future<void> setSharpness(int level) => _set(
-    DisplayPerfSetting.sharpness,
-    sharpnessAtom,
-    level.clamp(0, DisplayPerfPort.maxSharpness),
-  );
+  Future<void> setSharpness(int level) =>
+      _set(DisplayPerfSetting.sharpness, sharpnessAtom, _flipSharpness(level)!);
 
   @override
   Future<void> setAllowTearing(bool allow) =>

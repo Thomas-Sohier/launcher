@@ -44,7 +44,7 @@ class DisplayPerfState {
   final ScalingFilter? scalingFilter;
   final ScalingMode? scalingMode;
 
-  /// 0..[DisplayPerfPort.maxSharpness].
+  /// 0..[DisplayPerfPort.maxSharpness], le maximum étant le plus net.
   final int? sharpness;
   final bool? allowTearing;
 
@@ -77,6 +77,8 @@ abstract interface class DisplayPerfPort {
   Future<void> setRefreshRate(int hz);
   Future<void> setScalingFilter(ScalingFilter filter);
   Future<void> setScalingMode(ScalingMode mode);
+
+  /// 0..[maxSharpness], [maxSharpness] = le plus net.
   Future<void> setSharpness(int level);
   Future<void> setAllowTearing(bool allow);
   Future<void> setVrs(VrsMode mode);

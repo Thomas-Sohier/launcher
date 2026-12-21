@@ -10,7 +10,10 @@ abstract interface class ControllerBatteryPort {
   /// Batteries of the connected controllers when listened to, then each time
   /// they change; empty when none reports one. Never fails: an unreadable
   /// device is left out.
-  Stream<List<ControllerBattery>> watch();
+  ///
+  /// Without [periodic] the backend only follows what the system notifies and
+  /// wakes on no timer of its own: for watching while a game runs.
+  Stream<List<ControllerBattery>> watch({bool periodic = true});
 }
 
 /// Platforms without a backend yet: no battery is shown.
@@ -18,5 +21,6 @@ class UnsupportedControllerBattery implements ControllerBatteryPort {
   const UnsupportedControllerBattery();
 
   @override
-  Stream<List<ControllerBattery>> watch() => Stream.value(const []);
+  Stream<List<ControllerBattery>> watch({bool periodic = true}) =>
+      Stream.value(const []);
 }

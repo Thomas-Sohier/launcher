@@ -1,6 +1,6 @@
 // Onglet Performance du menu rapide : lit l'affichage et l'overlay à
 // l'ouverture, applique chaque réglage tout de suite et l'enregistre dans le
-// profil global ou dans celui du jeu selon la portée choisie.
+// profil du jeu au premier plan, ou dans le global depuis l'accueil.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -22,6 +22,16 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
   @override
   PerfMenuState build() => PerfMenuState.unavailable;
 
+  Future<void> _tail = Future.value();
+
+  /// Les réglages se suivent : deux appuis rapprochés partent chacun de la
+  /// valeur laissée par le précédent, et s'enregistrent dans l'ordre.
+  Future<void> serialize(Future<void> Function() job) {
+    final run = _tail.then((_) => job());
+    _tail = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
   DisplayPerfPort get _display => ref.read(displayPerfPortProvider);
   PerfOverlayPort get _overlay => ref.read(perfOverlayPortProvider);
 
@@ -37,7 +47,6 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
       overlayAvailable: _overlay.isAvailable,
       appId: appId,
       appTitle: appTitle,
-      perGame: hasOverride,
       hasOverride: hasOverride,
     );
     await _readLive();
@@ -63,27 +72,22 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
       overlayAvailable: _overlay.isAvailable,
       appId: state.appId,
       appTitle: state.appTitle,
-      perGame: state.perGame,
       hasOverride: state.hasOverride,
     );
   }
 
-  /// Portée Global / Ce jeu (gauche ou droite sur la ligne).
-  void toggleScope() {
-    if (!state.hasGame) return;
-    state = state.copyWith(perGame: !state.perGame);
-  }
-
   /// « Réinitialiser sur le global » : efface le profil du jeu et rétablit le
   /// global.
-  Future<void> resetGame() async {
+  Future<void> resetGame() => serialize(_resetGame);
+
+  Future<void> _resetGame() async {
     final id = state.appId;
     if (id == null || !state.hasOverride) return;
     await ref.read(perfProfilesProvider.notifier).resetApp(id);
     final applier = ref.read(perfProfileApplierProvider);
     await applier.restore();
     await applier.apply(id);
-    state = state.copyWith(perGame: false, hasOverride: false);
+    state = state.copyWith(hasOverride: false);
     await _readLive();
   }
 
@@ -94,16 +98,17 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     if (id != null) await ref.read(perfProfileApplierProvider).begin(id);
   }
 
-  /// Enregistre [value] pour [field] dans le profil de la portée courante.
+  /// Enregistre [value] pour [field] dans le profil du jeu, sinon le global.
+  /// À appeler dans [serialize].
   Future<void> record(PerfField field, Object? value) async {
     final profiles = await ref.read(perfProfilesProvider.future);
     final notifier = ref.read(perfProfilesProvider.notifier);
     final id = state.appId;
     Log.perf.info(
-      'profile ${state.perGame && id != null ? 'of "$id"' : 'global'}: '
+      'profile ${id != null ? 'of "$id"' : 'global'}: '
       '${field.name} = $value',
     );
-    if (state.perGame && id != null) {
+    if (id != null) {
       final current = profiles.apps[id] ?? GamePerfProfile.empty;
       await notifier.setApp(
         id,
@@ -118,7 +123,10 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
 
   /// Un cran sur une ligne d'affichage ou d'overlay. Lève
   /// [DisplayPerfException] ou [PerfOverlayException].
-  Future<void> adjust(QuickRow row, int direction) async {
+  Future<void> adjust(QuickRow row, int direction) =>
+      serialize(() => _adjust(row, direction));
+
+  Future<void> _adjust(QuickRow row, int direction) async {
     final s = state;
     switch (row) {
       case QuickRow.overlay:
@@ -129,7 +137,7 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
             levels[(current.index + direction + levels.length) % levels.length];
         await prepare();
         await _overlay.set(next);
-        state = s.copyWith(overlay: next);
+        state = state.copyWith(overlay: next);
         await record(PerfField.perfOverlayLevel, next);
       case QuickRow.fpsLimit:
         final current = s.display.fpsLimit;
@@ -138,7 +146,7 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         if (next == current) return;
         await prepare();
         await _display.setFpsLimit(next);
-        state = s.copyWith(display: _with(s.display, fpsLimit: next));
+        state = state.copyWith(display: _with(state.display, fpsLimit: next));
         await record(PerfField.fpsLimit, next);
       case QuickRow.scalingFilter:
         final current = s.display.scalingFilter;
@@ -149,7 +157,9 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
                 filters.length];
         await prepare();
         await _display.setScalingFilter(next);
-        state = s.copyWith(display: _with(s.display, scalingFilter: next));
+        state = state.copyWith(
+          display: _with(state.display, scalingFilter: next),
+        );
         await record(PerfField.scalingFilter, next);
       case QuickRow.sharpness:
         final current = s.display.sharpness;
@@ -161,7 +171,7 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         if (next == current) return;
         await prepare();
         await _display.setSharpness(next);
-        state = s.copyWith(display: _with(s.display, sharpness: next));
+        state = state.copyWith(display: _with(state.display, sharpness: next));
         await record(PerfField.sharpness, next);
       default:
         return;

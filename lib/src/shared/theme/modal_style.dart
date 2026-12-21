@@ -73,34 +73,75 @@ class ModalStyle {
       EdgeInsets.symmetric(horizontal: 34 * unit, vertical: 14 * unit * .35);
   double get detailLabelWidth => 620 * unit * .3;
 
-  // --- Quick menu slider ----------------------------------------------------
+  // --- Quick menu -----------------------------------------------------------
 
-  double get sliderGap => 10 * unit;
+  /// Compact header: everything below must fit a 720p screen.
+  EdgeInsets get quickHeaderPadding =>
+      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 16 * unit);
+  double get quickHeaderIconSize => 36 * unit;
+
+  /// Around a focus-framed quick row.
+  EdgeInsets get quickRowMargin =>
+      EdgeInsets.symmetric(horizontal: 18 * unit, vertical: 3 * unit);
+  EdgeInsets get quickRowPadding =>
+      EdgeInsets.symmetric(horizontal: 22 * unit, vertical: 10 * unit);
+
+  /// Height of the line holding icon, label and value.
+  double get quickLineHeight => 38 * unit;
+
+  double get sliderGap => 6 * unit;
   double get sliderHeight => 8 * unit;
 
-  // --- Quick menu tabs ------------------------------------------------------
+  double get tileHeight => 84 * unit;
+  double get tileGap => 14 * unit;
+  double get tileLabelGap => 4 * unit;
 
-  /// Opacity of the title of the tab that is not current.
-  static const double inactiveTabOpacity = .4;
+  /// Width of the label column left of the segmented control.
+  double get modeLabelWidth => 130 * unit;
+  double get segmentHeight => 46 * unit;
+  EdgeInsets get segmentTrackPadding => EdgeInsets.all(4 * unit);
 
-  /// Bar under the current tab's title; the other tabs keep the space.
-  double get tabIndicatorHeight => 4 * unit;
-  double get tabIndicatorGap => 6 * unit;
+  /// Minimum width of a picker value, so the chevrons do not jump around.
+  double get pickerValueWidth => 190 * unit;
 
-  /// Title of a tab: [base] as is when current, dimmed otherwise.
-  TextStyle tabTitle(TextStyle base, {required bool active}) => active
-      ? base
-      : base.copyWith(
-          color: (base.color ?? colors.muted).withValues(
-            alpha: inactiveTabOpacity,
-          ),
-        );
+  EdgeInsets get sectionPadding =>
+      EdgeInsets.fromLTRB(40 * unit, 12 * unit, 40 * unit, 8 * unit);
+  EdgeInsets get chipPadding =>
+      EdgeInsets.symmetric(horizontal: 12 * unit, vertical: 2 * unit);
 
-  // --- Guide thumbnail ------------------------------------------------------
+  /// The collapsed brightness / volume / radios summary.
+  EdgeInsets get summaryPadding =>
+      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 8 * unit);
+  double get summaryIconSize => 24 * unit;
+  double get summaryGap => 26 * unit;
 
-  double get thumbnailSize => 30 * unit * 1.6;
-  double get thumbnailPadding => 4 * unit;
-  double get thumbnailIconSize => 30 * unit * 1.2;
+  double get noticeHintGap => 10 * unit;
+
+  // --- Guide panel ----------------------------------------------------------
+
+  /// Tighter than a dialog: six rows and the header fit a 720-unit screen
+  /// (interface at 150 % on the Legion Go).
+  EdgeInsets get guideHeaderPadding =>
+      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 24 * unit);
+  double get guideItemHeight => 72 * unit;
+
+  /// Cover of the paused application in the header, and its icon fallback.
+  double get coverSize => 96 * unit;
+  double get coverIconSize => 56 * unit;
+
+  // --- In-game status strip -------------------------------------------------
+
+  EdgeInsets get stripPadding =>
+      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 14 * unit);
+  double get stripGap => 24 * unit;
+  double get stripGlyphSize => 22 * unit;
+
+  /// Clock and battery figures: [base] at the strip's size.
+  TextStyle stripText(TextStyle base) => base.copyWith(fontSize: 22 * unit);
+
+  /// Rows of the "switch game" list, led by a cover.
+  double get coverRowHeight => 104 * unit;
+  double get coverRowSize => 76 * unit;
 
   // --- Launch notice --------------------------------------------------------
 

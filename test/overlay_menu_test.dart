@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -30,6 +33,8 @@ void main() {
       DateTime? pausedSince,
       Uri? artwork,
       String language = 'en',
+      DateTime? startedAt,
+      double uiScale = 1,
     }) async {
       // The header freezes its pause instant when it mounts: a fresh tree per
       // case, or the second pump would keep the first one's `pausedSince`.
@@ -37,7 +42,14 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            settingsProvider.overrideWithValue(const Settings()),
+            settingsProvider.overrideWithValue(Settings(uiScale: uiScale)),
+            guideApplicationIdProvider.overrideWithValue('local:retroarch'),
+            switchCandidatesProvider.overrideWithValue(const []),
+            launchHistoryStoreProvider.overrideWithValue(
+              MemoryLaunchHistoryStore.records([
+                LaunchRecord('local:retroarch', at: startedAt),
+              ]),
+            ),
             themeProvider.overrideWithValue(
               LauncherTheme(accent: const Color(0xFF00E5FF)),
             ),
@@ -77,6 +89,78 @@ void main() {
       await pump(tester, pausedSince: now.subtract(const Duration(days: 3)));
       expect(find.text('Paused for 3 d'), findsOneWidget);
     });
+
+    testWidgets('adds the session duration when the start is known', (
+      tester,
+    ) async {
+      final start = now.subtract(const Duration(hours: 1, minutes: 12));
+      await pump(
+        tester,
+        startedAt: start,
+        pausedSince: now.subtract(const Duration(minutes: 3)),
+      );
+      await tester.pump();
+      expect(find.text('Paused for 3 min · session of 1 h 12'), findsOneWidget);
+
+      await pump(tester, startedAt: start, language: 'fr');
+      await tester.pump();
+      expect(find.text('En pause · session de 1 h 12'), findsOneWidget);
+    });
+
+    testWidgets('rows, secondary line and Y hint are translated', (
+      tester,
+    ) async {
+      await pump(tester, language: 'fr');
+      for (final label in [
+        'Reprendre',
+        'Retour au launcher',
+        'Jeu gardé en pause',
+        'Profil du jeu',
+        'Mettre en veille',
+        'Fermer le jeu',
+      ]) {
+        expect(find.text(label), findsAtLeastNWidgets(1), reason: label);
+      }
+      expect(find.text('Changer de jeu'), findsNothing);
+    });
+
+    testWidgets('docks on the left, full height', (tester) async {
+      await pump(tester);
+      final panel = tester.getRect(find.byKey(const ValueKey('overlay-panel')));
+      expect(panel.left, 0);
+      expect(
+        panel.height,
+        tester.view.physicalSize.height / tester.view.devicePixelRatio,
+      );
+    });
+
+    for (final size in const [Size(1280, 720), Size(2560, 1600)]) {
+      for (final scale in const [1.0, 1.25, 1.5]) {
+        testWidgets('fits ${size.width.toInt()} at $scale', (tester) async {
+          tester.view
+            ..devicePixelRatio = 1
+            ..physicalSize = size;
+          addTearDown(tester.view.reset);
+          await pump(tester, uiScale: scale);
+          final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+          // Only the smallest screen at the largest size may scroll.
+          if (size.height > 720 || scale < 1.5) {
+            expect(scroll.position.maxScrollExtent, 0);
+          }
+          final element = tester.element(find.byType(OverlayMenu));
+          ProviderScope.containerOf(
+            element,
+          ).read(overlayProvider.notifier).show(OverlayChoice.quit);
+          await tester.pump();
+          await tester.pump();
+          final body = tester.getRect(find.byType(Scrollable));
+          final row = tester.getRect(find.text('Close game'));
+          expect(body.contains(row.topLeft), isTrue);
+          expect(body.contains(row.bottomRight), isTrue);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
 
     testWidgets('is translated', (tester) async {
       await pump(

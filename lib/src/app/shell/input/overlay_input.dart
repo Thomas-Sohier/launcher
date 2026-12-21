@@ -1,16 +1,18 @@
 // Keys of the Guide menu, over a paused or retained session.
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
-import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 
 class OverlayInput extends ShellInput {
-  OverlayInput(super.ref, this._routes);
+  OverlayInput(super.ref, this._quickMenu);
 
-  final ShellRoutes _routes;
+  final QuickMenuInput _quickMenu;
 
   void handle(NavKey key, OverlayChoice choice) {
     final overlay = ref.read(overlayProvider.notifier);
@@ -23,6 +25,8 @@ class OverlayInput extends ShellInput {
         sfx(SoundEffect.move);
       case NavKey.a:
         _confirm(choice);
+      case NavKey.y:
+        _quickMenu.toggle();
       case NavKey.b:
         sfx(SoundEffect.menuClose);
         run(lifecycle?.returnToSession()); // reprise rapide
@@ -31,26 +35,29 @@ class OverlayInput extends ShellInput {
     }
   }
 
+  // The modals opened here leave the selection where it is, so closing one
+  // comes back to the same row.
   void _confirm(OverlayChoice choice) {
     switch (choice) {
       case OverlayChoice.resume:
         sfx(SoundEffect.menuClose);
         run(lifecycle?.returnToSession());
-      case OverlayChoice.power:
-        // The same modal as the dock's Power button, drawn above the Guide
-        // surface. The Guide keeps `power` as its selection, so B closes the
-        // modal and comes back to the exact same row.
-        sfx(SoundEffect.menuOpen);
-        modal.show(const PowerMenuState());
       case OverlayChoice.home:
         sfx(SoundEffect.select);
         run(lifecycle?.retainSessionAtLauncher());
+      case OverlayChoice.switchGame:
+        final candidates = ref.read(switchCandidatesProvider);
+        if (candidates.isEmpty) return sfx(SoundEffect.boundary);
+        sfx(SoundEffect.menuOpen);
+        modal.show(SwitchGameState(candidates));
+      case OverlayChoice.gameProfile:
+        _quickMenu.toggle();
+      case OverlayChoice.sleep:
+        sfx(SoundEffect.select);
+        run(sleep());
       case OverlayChoice.quit:
-        sfx(SoundEffect.select);
-        run(lifecycle?.closeActive());
-      case OverlayChoice.settings:
-        sfx(SoundEffect.select);
-        _routes.openSettings(fromGuide: true);
+        sfx(SoundEffect.menuOpen);
+        modal.show(const CloseGameState());
     }
   }
 }

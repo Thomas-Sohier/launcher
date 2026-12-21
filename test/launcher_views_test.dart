@@ -18,6 +18,11 @@ class _FakeGuideWindow implements GuideWindowPlatform {
   @override
   Future<void> show() async => showCalls++;
 
+  int noticeCalls = 0;
+
+  @override
+  Future<void> showNotice() async => noticeCalls++;
+
   @override
   Future<void> hide() async => hideCalls++;
 }
@@ -65,4 +70,29 @@ void main() {
       expect(platform.showCalls, 0);
     },
   );
+
+  test('a notice is hidden again, unless a menu took the window', () async {
+    final platform = _FakeGuideWindow();
+    final container = ProviderContainer(
+      overrides: [guideWindowPlatformProvider.overrideWithValue(platform)],
+    );
+    addTearDown(container.dispose);
+    final views = container.read(launcherViewsProvider.notifier);
+
+    await views.showNotice();
+    expect(container.read(launcherViewsProvider).nativeGuideVisible, isFalse);
+    await views.hideNotice();
+    expect(platform.hideCalls, 1);
+
+    // Asked for while the notice is still being shown: the menu still wins.
+    final notice = views.showNotice();
+    final menu = views.show();
+    await Future.wait([notice, menu]);
+    await views.showNotice();
+    await views.hideNotice();
+    expect(platform.noticeCalls, 2);
+    expect(platform.showCalls, 1);
+    expect(platform.hideCalls, 1);
+    expect(container.read(launcherViewsProvider).nativeGuideVisible, isTrue);
+  });
 }

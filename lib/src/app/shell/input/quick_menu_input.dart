@@ -1,11 +1,12 @@
-// Keys of the quick menu: a Quick tab (brightness, volume) and a Performance
-// tab (scope, HUD, FPS limit, profile, TDP, GPU, scaling), L / R to switch.
+// Keys of the quick menu: one panel, up / down between lines, left / right to
+// adjust (or to move along the radio tiles), Y to the game profile.
 // Opened by the quick-menu key from the home and above a running
-// application, where it never pauses it.
+// application, where it never pauses it, or above the Guide menu.
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -20,7 +21,15 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 class QuickMenuInput extends ShellInput {
-  QuickMenuInput(super.ref);
+  QuickMenuInput(super.ref) {
+    // Remembers where the player was, whoever closes the menu (in memory).
+    ref.listen(modalProvider, (_, next) {
+      if (next is QuickMenuState) _last = next;
+    });
+  }
+
+  QuickMenuState? _last;
+  var _loaded = false;
 
   /// The quick-menu key: opens, or closes when already up.
   void toggle() {
@@ -32,13 +41,26 @@ class QuickMenuInput extends ShellInput {
     run(_open());
   }
 
-  Future<void> _open() async {
+  /// Opens on the profile section, as asked during the launch of a game.
+  void openOnProfile() {
+    if (ref.read(modalProvider) is QuickMenuState) modal.hide();
+    if (ref.read(modalProvider) != null) return;
+    run(_open(onProfile: true));
+  }
+
+  Future<void> _open({bool onProfile = false}) async {
     final pressed = Stopwatch()..start();
     final ctrl = lifecycle;
     // Read in parallel with the window opening; the last known values are
     // already in the notifier, so the first frame is not blank.
     Future<void>? loading;
-    if (ctrl != null && ctrl.hasActive) {
+    // Above the Guide menu the input is already isolated and the window shown:
+    // only the modal goes up, on the game profile.
+    final overGuide = ref.read(overlayProvider) != null;
+    // A retained session leaves the home in charge, under the default profile.
+    final retained =
+        !overGuide && ctrl?.guideState == GuideSessionState.retained;
+    if (!overGuide && !retained && ctrl != null && ctrl.hasActive) {
       // Above a running application only; the Guide owns the other states.
       if (ctrl.guideState != GuideSessionState.closed) return;
       loading = ref.read(quickSettingsProvider.notifier).load();
@@ -49,13 +71,23 @@ class QuickMenuInput extends ShellInput {
         return;
       }
     }
+    final target = overGuide || onProfile;
+    final initial = target
+        ? QuickMenuState(QuickRow.performance, false, _loaded)
+        : QuickMenuState(
+            _last?.selected ?? QuickRow.brightness,
+            _last?.advancedOpen ?? false,
+            _loaded,
+          );
+    final game = !retained && ctrl != null && ctrl.hasActive
+        ? ctrl.snapshot
+        : null;
     sfx(SoundEffect.menuOpen);
-    modal.show(const QuickMenuState());
+    modal.show(initial);
     Log.quickMenu.info(
       'quick menu displayed ${pressed.elapsedMilliseconds} ms after the press '
-      '(over ${ctrl != null && ctrl.hasActive ? '"${ctrl.snapshot.applicationId}"' : 'home'})',
+      '(over ${game != null ? '"${game.applicationId}"' : 'home'})',
     );
-    final game = ctrl != null && ctrl.hasActive ? ctrl.snapshot : null;
     await Future.wait([
       loading ?? ref.read(quickSettingsProvider.notifier).load(),
       ref.read(connectivityProvider.notifier).load(),
@@ -63,15 +95,29 @@ class QuickMenuInput extends ShellInput {
           .read(perfMenuProvider.notifier)
           .load(appId: game?.applicationId, appTitle: game?.title),
     ]);
-    final settings = ref.read(quickSettingsProvider);
-    final perf = ref.read(perfMenuProvider);
-    final radios = ref.read(connectivityProvider);
+    _loaded = true;
     final current = ref.read(modalProvider);
-    if (current is QuickMenuState &&
-        !rowEnabled(current.selected, settings, perf, radios)) {
-      modal.show(const QuickMenuState().moved(1, settings, perf, radios));
+    if (current is! QuickMenuState) return;
+    var next = current.copyWith(loaded: true);
+    final lines = _lines(next);
+    if (!lines.any((line) => line.contains(next.selected))) {
+      final profile = target ? _firstProfileRow(lines) : null;
+      next = next.at(
+        profile ?? (lines.isEmpty ? next.selected : lines.first.first),
+      );
     }
+    modal.show(next);
   }
+
+  List<List<QuickRow>> _lines(QuickMenuState menu) => quickLines(
+    ref.read(quickSettingsProvider),
+    ref.read(perfMenuProvider),
+    ref.read(connectivityProvider),
+    advancedOpen: menu.advancedOpen,
+  );
+
+  static QuickRow? _firstProfileRow(List<List<QuickRow>> lines) =>
+      lines.where((line) => line.first.inProfile).firstOrNull?.first;
 
   Future<void> close() async {
     Log.quickMenu.info('quick menu close requested');
@@ -81,27 +127,39 @@ class QuickMenuInput extends ShellInput {
   }
 
   void handle(NavKey key, QuickMenuState menu) {
-    final settings = ref.read(quickSettingsProvider);
-    final perf = ref.read(perfMenuProvider);
-    final radios = ref.read(connectivityProvider);
+    final lines = _lines(menu);
     switch (key) {
       case NavKey.up:
-        modal.show(menu.moved(-1, settings, perf, radios));
-        sfx(SoundEffect.move);
+        _move(menu, menu.moved(-1, lines));
       case NavKey.down:
-        modal.show(menu.moved(1, settings, perf, radios));
-        sfx(SoundEffect.move);
+        _move(menu, menu.moved(1, lines));
+      case NavKey.y || NavKey.r:
+        _move(menu, menu.at(_firstProfileRow(lines) ?? menu.selected));
       case NavKey.l:
-        _tab(menu, QuickTab.quick);
-      case NavKey.r:
-        _tab(menu, QuickTab.performance);
+        _move(
+          menu,
+          menu.at(
+            lines.isEmpty || lines.first.first.inProfile
+                ? menu.selected
+                : lines.first.first,
+          ),
+        );
       case NavKey.a:
-        if (menu.selected == QuickRow.scope) run(_reset());
-        if (_isRadio(menu.selected)) run(_radio(menu.selected));
-      case NavKey.left:
-        run(_adjust(menu, -1));
-      case NavKey.right:
-        run(_adjust(menu, 1));
+        if (menu.selected.isRadio) run(_radio(menu.selected));
+        if (menu.selected == QuickRow.advanced) {
+          _advanced(menu, !menu.advancedOpen);
+        }
+      case NavKey.x:
+        run(_reset());
+      case NavKey.left || NavKey.right:
+        final direction = key == NavKey.right ? 1 : -1;
+        if (menu.selected.isRadio) {
+          _move(menu, menu.sideways(direction, lines));
+        } else if (menu.selected == QuickRow.advanced) {
+          _advanced(menu, direction > 0);
+        } else {
+          run(_adjust(menu, direction));
+        }
       case NavKey.b:
       case NavKey.quickMenu:
         run(close());
@@ -110,22 +168,41 @@ class QuickMenuInput extends ShellInput {
     }
   }
 
-  void _tab(QuickMenuState menu, QuickTab target) {
-    if (menu.tab == target) {
+  void _move(QuickMenuState from, QuickMenuState to) {
+    if (from == to) {
       sfx(SoundEffect.boundary);
       return;
     }
-    final next = menu.withTab(
-      target,
-      ref.read(quickSettingsProvider),
-      ref.read(perfMenuProvider),
-      ref.read(connectivityProvider),
+    moveModal(to);
+  }
+
+  void _advanced(QuickMenuState menu, bool open) {
+    if (menu.advancedOpen == open) {
+      sfx(SoundEffect.boundary);
+      return;
+    }
+    modal.show(menu.copyWith(advancedOpen: open));
+    sfx(SoundEffect.section);
+  }
+
+  /// A mode hit by a finger.
+  void selectProfile(String id) {
+    final menu = ref.read(modalProvider);
+    if (menu is! QuickMenuState) return;
+    final current = ref.read(quickSettingsProvider).profile;
+    modal.show(menu.at(QuickRow.performance));
+    if (current == null || current == id) return;
+    sfx(SoundEffect.move);
+    run(
+      _write(
+        () => ref.read(perfMenuProvider.notifier).serialize(() async {
+          final perf = ref.read(perfMenuProvider.notifier);
+          await perf.prepare();
+          await ref.read(quickSettingsProvider.notifier).selectProfile(id);
+          await perf.record(PerfField.performanceProfile, id);
+        }),
+      ),
     );
-    if (next == menu) {
-      sfx(SoundEffect.boundary);
-      return;
-    }
-    moveModal(next);
   }
 
   Future<void> _reset() async {
@@ -134,9 +211,11 @@ class QuickMenuInput extends ShellInput {
       return;
     }
     sfx(SoundEffect.move);
+    final perf = ref.read(perfMenuProvider.notifier);
+    final quick = ref.read(quickSettingsProvider.notifier);
     try {
-      await ref.read(perfMenuProvider.notifier).resetGame();
-      await ref.read(quickSettingsProvider.notifier).load();
+      await perf.resetGame();
+      await quick.load();
     } on Object catch (error) {
       this.error(strings.labelled('Could not change the setting', error));
     }
@@ -170,35 +249,31 @@ class QuickMenuInput extends ShellInput {
       sfx(SoundEffect.boundary);
       return;
     }
-    if (_isRadio(row)) return _radio(row, on: direction > 0);
     sfx(SoundEffect.move);
-    try {
+    await _write(() async {
       switch (row) {
-        case QuickRow.scope:
-          perf.toggleScope();
         case QuickRow.overlay ||
             QuickRow.fpsLimit ||
             QuickRow.scalingFilter ||
             QuickRow.sharpness:
           await perf.adjust(row, direction);
         case QuickRow.performance || QuickRow.tdp || QuickRow.gpuClock:
-          await perf.prepare();
-          final quick = ref.read(quickSettingsProvider.notifier);
-          await quick.adjust(row, direction);
-          final s = ref.read(quickSettingsProvider);
-          switch (row) {
-            case QuickRow.performance:
-              await perf.record(PerfField.performanceProfile, s.profile);
-            case QuickRow.tdp:
-              await perf.record(PerfField.tdpWatts, s.tdp?.current);
-            default:
-              await perf.record(PerfField.gpuClockMhz, s.gpuClock?.target);
-          }
-        case QuickRow.wifi || QuickRow.bluetooth || QuickRow.airplane:
-          break; // handled above
+          await perf.serialize(() => _adjustPower(row, direction));
+        case QuickRow.wifi ||
+            QuickRow.bluetooth ||
+            QuickRow.airplane ||
+            QuickRow.advanced:
+          break; // never adjusted
         case QuickRow.brightness || QuickRow.volume:
           await ref.read(quickSettingsProvider.notifier).adjust(row, direction);
       }
+    });
+  }
+
+  /// Runs a write, a refusal becoming a toast.
+  Future<void> _write(Future<void> Function() job) async {
+    try {
+      await job();
     } on QuickSettingsException catch (error) {
       _failed(error.message);
     } on DisplayPerfException catch (error) {
@@ -208,25 +283,30 @@ class QuickMenuInput extends ShellInput {
     }
   }
 
-  static bool _isRadio(QuickRow row) =>
-      row == QuickRow.wifi ||
-      row == QuickRow.bluetooth ||
-      row == QuickRow.airplane;
-
-  /// A on a radio flips it; ← switches it off, → on.
-  Future<void> _radio(QuickRow row, {bool? on}) async {
-    if (!rowEnabled(
-      row,
-      ref.read(quickSettingsProvider),
-      ref.read(perfMenuProvider),
-      ref.read(connectivityProvider),
-    )) {
-      sfx(SoundEffect.boundary);
-      return;
+  /// Profile, TDP and GPU clock: written through the quick settings, recorded
+  /// in the performance profile.
+  Future<void> _adjustPower(QuickRow row, int direction) async {
+    final perf = ref.read(perfMenuProvider.notifier);
+    await perf.prepare();
+    await ref.read(quickSettingsProvider.notifier).adjust(row, direction);
+    final s = ref.read(quickSettingsProvider);
+    switch (row) {
+      case QuickRow.performance:
+        await perf.record(PerfField.performanceProfile, s.profile);
+      case QuickRow.tdp:
+        // Adjusting the TDP may have switched to the custom profile.
+        await perf.record(PerfField.performanceProfile, s.profile);
+        await perf.record(PerfField.tdpWatts, s.tdp?.current);
+      default:
+        await perf.record(PerfField.gpuClockMhz, s.gpuClock?.target);
     }
+  }
+
+  /// A on a radio tile flips it.
+  Future<void> _radio(QuickRow row) async {
     sfx(SoundEffect.move);
     try {
-      await ref.read(connectivityProvider.notifier).set(row, on: on);
+      await ref.read(connectivityProvider.notifier).set(row);
     } on ConnectivityException catch (error) {
       _failed(error.message);
     }

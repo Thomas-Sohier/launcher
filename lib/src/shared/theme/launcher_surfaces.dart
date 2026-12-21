@@ -60,11 +60,31 @@ class LauncherSurfaces {
     borderRadius: _radii.borderSmall,
   );
 
-  /// Bar under the title of the current quick-menu tab (invisible on the
-  /// others, which keep its place).
-  BoxDecoration tabIndicator({required bool active}) => BoxDecoration(
-    color: active ? colors.accent : Colors.transparent,
+  /// A radio tile of the quick menu: tinted with the accent when on.
+  BoxDecoration quickTile({required bool on}) => BoxDecoration(
+    color: on ? colors.accent.withValues(alpha: .22) : colors.tile,
     borderRadius: _radii.borderSmall,
+    border: Border.all(
+      color: on ? colors.accent.withValues(alpha: .7) : colors.tileBorder,
+      width: rule,
+    ),
+  );
+
+  /// Trough of a segmented control.
+  BoxDecoration get segmentTrack =>
+      BoxDecoration(color: colors.background, borderRadius: _radii.borderPanel);
+
+  /// One segment: filled with the accent when it is the current value.
+  BoxDecoration segment({required bool selected}) => BoxDecoration(
+    color: selected ? colors.accent : Colors.transparent,
+    borderRadius: _radii.borderPanel,
+  );
+
+  /// Small accent chip ("Modified").
+  BoxDecoration get accentChip => BoxDecoration(
+    color: colors.accent.withValues(alpha: .18),
+    borderRadius: _radii.borderPanel,
+    border: Border.all(color: colors.accent, width: rule),
   );
 
   /// Row of a Settings list or sidebar: lit when it holds the focus.

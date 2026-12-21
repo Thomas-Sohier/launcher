@@ -26,7 +26,8 @@ class _FixedBatteries implements ControllerBatteryPort {
   const _FixedBatteries(this.value);
   final List<ControllerBattery> value;
   @override
-  Stream<List<ControllerBattery>> watch() => Stream.value(value);
+  Stream<List<ControllerBattery>> watch({bool periodic = true}) =>
+      Stream.value(value);
 }
 
 /// In-memory file system: folders and the pictures they hold.

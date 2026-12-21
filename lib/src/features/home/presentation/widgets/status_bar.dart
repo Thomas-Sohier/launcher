@@ -5,7 +5,6 @@
 // one). Each item is
 // toggleable in Settings › Appearance › Status bar.
 
-import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -18,6 +17,10 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
+import 'package:switch_launcher/src/shared/widgets/minute_ticker.dart';
+
+export 'package:switch_launcher/src/shared/widgets/minute_ticker.dart'
+    show formatClock;
 
 class StatusBar extends StatelessWidget {
   const StatusBar({
@@ -81,7 +84,7 @@ class StatusBar extends StatelessWidget {
             ),
             SizedBox(width: m.safeInset * .5),
             if (s.showDate) ...[
-              _MinuteTicker(
+              MinuteTicker(
                 now: now,
                 builder: (time) => Text(
                   context.launcher.strings.shortDate(time),
@@ -99,7 +102,7 @@ class StatusBar extends StatelessWidget {
               gap,
             ],
             if (s.showClock) ...[
-              _MinuteTicker(
+              MinuteTicker(
                 now: now,
                 builder: (time) =>
                     Text(formatClock(time, s.clockFormat), style: home.status),
@@ -121,15 +124,6 @@ class StatusBar extends StatelessWidget {
       ),
     );
   }
-}
-
-String formatClock(DateTime n, ClockFormat format) {
-  final mm = n.minute.toString().padLeft(2, '0');
-  return switch (format) {
-    ClockFormat.h24 => '${n.hour.toString().padLeft(2, '0')}:$mm',
-    ClockFormat.h12 =>
-      '${n.hour % 12 == 0 ? 12 : n.hour % 12}:$mm ${n.hour < 12 ? 'AM' : 'PM'}',
-  };
 }
 
 // -----------------------------------------------------------------------------
@@ -271,10 +265,20 @@ class OwnBatteryIndicator extends StatelessWidget {
     super.key,
     required this.status,
     required this.size,
+    this.label,
+    this.semanticsLabel,
+    this.textStyle,
   });
 
   final BatteryStatus status;
   final double size;
+
+  /// Text next to the icon; the bare percentage when null.
+  final String? label;
+  final String? semanticsLabel;
+
+  /// Role of the text; the status bar's when null.
+  final TextStyle? textStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -294,10 +298,13 @@ class OwnBatteryIndicator extends StatelessWidget {
             Icons.battery_6_bar,
           ][level];
     return Semantics(
-      label: [
-        '${status.percent} %',
-        if (status.charging) strings.text('Charging'),
-      ].join(', '),
+      label:
+          semanticsLabel ??
+          [
+            '${status.percent} %',
+            if (status.charging) strings.text('Charging'),
+          ].join(', '),
+      excludeSemantics: semanticsLabel != null,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -305,8 +312,10 @@ class OwnBatteryIndicator extends StatelessWidget {
             Icon(Icons.bolt, size: size, color: colors.onSurface),
           Icon(icon, size: size * 1.3, color: color),
           Text(
-            '${status.percent}%',
-            style: context.style.home.status.copyWith(color: color),
+            label ?? '${status.percent}%',
+            style: (textStyle ?? context.style.home.status).copyWith(
+              color: color,
+            ),
           ),
         ],
       ),
@@ -372,47 +381,4 @@ class _ControllerBatteryIndicator extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Rebuilds [builder] at each new minute, on the minute. Only this widget
-/// rebuilds; the rest of the status bar stays static.
-class _MinuteTicker extends StatefulWidget {
-  const _MinuteTicker({required this.now, required this.builder});
-
-  final DateTime Function() now;
-  final Widget Function(DateTime time) builder;
-
-  @override
-  State<_MinuteTicker> createState() => _MinuteTickerState();
-}
-
-class _MinuteTickerState extends State<_MinuteTicker> {
-  Timer? _timer;
-  late DateTime _time;
-
-  @override
-  void initState() {
-    super.initState();
-    _time = widget.now();
-    _scheduleNextMinute();
-  }
-
-  void _scheduleNextMinute() {
-    final now = widget.now();
-    final untilNextMinute = ((60 - now.second) * 1000) - now.millisecond;
-    _timer = Timer(Duration(milliseconds: untilNextMinute), () {
-      if (!mounted) return;
-      setState(() => _time = widget.now());
-      _scheduleNextMinute();
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.builder(_time);
 }

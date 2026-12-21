@@ -91,5 +91,6 @@ final perfProfileApplierProvider = Provider<PerfProfileApplier>(
     display: ref.read(displayPerfPortProvider),
     quick: ref.read(quickSettingsPortProvider),
     overlay: ref.read(perfOverlayPortProvider),
+    delay: ref.read(quickDelayProvider),
   ),
 );

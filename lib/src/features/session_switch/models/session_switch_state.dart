@@ -21,6 +21,7 @@ class SessionSwitchState implements LauncherModal {
     required this.running,
     required this.target,
     this.selected = SessionSwitchChoice.cancel,
+    this.back,
   });
 
   /// The retained application that would be closed.
@@ -30,6 +31,10 @@ class SessionSwitchState implements LauncherModal {
   final CatalogApplication target;
 
   final SessionSwitchChoice selected;
+
+  /// Modal to return to on Cancel or B (the Guide's "switch game" list); null
+  /// closes the prompt.
+  final LauncherModal? back;
 
   /// Moves the highlight, wrapping at both ends like the other modal lists.
   SessionSwitchState moved(int delta) {
@@ -43,6 +48,7 @@ class SessionSwitchState implements LauncherModal {
         running: running,
         target: target,
         selected: selected ?? this.selected,
+        back: back,
       );
 
   @override
@@ -50,8 +56,9 @@ class SessionSwitchState implements LauncherModal {
       other is SessionSwitchState &&
       other.running == running &&
       other.target == target &&
-      other.selected == selected;
+      other.selected == selected &&
+      other.back == back;
 
   @override
-  int get hashCode => Object.hash(running, target, selected);
+  int get hashCode => Object.hash(running, target, selected, back);
 }

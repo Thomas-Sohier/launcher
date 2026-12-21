@@ -51,12 +51,17 @@ static void guide_method_call_cb(FlMethodChannel* channel,
           fl_value_new_int(guide_window_view_id(self->guide_window));
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
     }
-  } else if (g_strcmp0(method, "show") == 0) {
+  } else if (g_strcmp0(method, "show") == 0 ||
+             g_strcmp0(method, "showNotice") == 0) {
     if (self->guide_window == nullptr) {
       response = FL_METHOD_RESPONSE(fl_method_error_response_new(
           "not-created", "The Guide window has not been created", nullptr));
     } else {
-      guide_window_show(self->guide_window);
+      if (g_strcmp0(method, "showNotice") == 0) {
+        guide_window_show_notice(self->guide_window);
+      } else {
+        guide_window_show(self->guide_window);
+      }
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
     }
   } else if (g_strcmp0(method, "hide") == 0) {

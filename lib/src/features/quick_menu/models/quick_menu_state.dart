@@ -1,89 +1,56 @@
+// State of the quick menu, pure and immutable, and the one rule saying which
+// rows exist: the widget draws [quickLines] and the input moves through them.
+
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
-enum QuickTab { quick, performance }
-
-/// Rows of both tabs, in display order: [brightness], [volume] and the radios
-/// ([wifi], [bluetooth], [airplane]) belong to the Quick tab, the others to
-/// Performance.
+/// Every row, in display order. The three radios share one line; the rows from
+/// [performance] on form the profile section, [tdp] and after sit under
+/// [advanced].
 enum QuickRow {
   brightness,
   volume,
   wifi,
   bluetooth,
   airplane,
-  scope,
-  overlay,
-  fpsLimit,
   performance,
+  fpsLimit,
+  scalingFilter,
+  overlay,
+  advanced,
   tdp,
   gpuClock,
-  scalingFilter,
   sharpness;
 
-  QuickTab get tab =>
-      index <= airplane.index ? QuickTab.quick : QuickTab.performance;
+  bool get isRadio => this == wifi || this == bluetooth || this == airplane;
+
+  /// Part of the game (or default) profile.
+  bool get inProfile => index >= performance.index;
+
+  bool get isAdvanced => index > advanced.index;
 }
 
-/// The quick menu while it is up: which row is highlighted (its tab follows).
+/// A mode of the segmented control, hit by a finger.
 @immutable
-class QuickMenuState implements LauncherModal {
-  const QuickMenuState([this.selected = QuickRow.brightness]);
+class QuickSegment {
+  const QuickSegment(this.profile);
 
-  final QuickRow selected;
-
-  QuickTab get tab => selected.tab;
-
-  /// Next enabled row of the same tab in [delta] direction, wrapping; stays
-  /// when none else.
-  QuickMenuState moved(
-    int delta,
-    QuickSettings settings,
-    PerfMenuState perf, [
-    ConnectivityStatus radios = ConnectivityStatus.unavailable,
-  ]) {
-    final order = [
-      for (final r in QuickRow.values)
-        if (r.tab == tab) r,
-    ];
-    var index = order.indexOf(selected);
-    for (var i = 0; i < order.length; i++) {
-      index = (index + delta + order.length) % order.length;
-      if (rowEnabled(order[index], settings, perf, radios)) {
-        return QuickMenuState(order[index]);
-      }
-    }
-    return this;
-  }
-
-  /// The other tab (L / R), on its first enabled row; stays on the same tab
-  /// when it has no enabled row.
-  QuickMenuState withTab(
-    QuickTab target,
-    QuickSettings settings,
-    PerfMenuState perf, [
-    ConnectivityStatus radios = ConnectivityStatus.unavailable,
-  ]) {
-    for (final r in QuickRow.values) {
-      if (r.tab == target && rowEnabled(r, settings, perf, radios)) {
-        return QuickMenuState(r);
-      }
-    }
-    return this;
-  }
+  final String profile;
 
   @override
   bool operator ==(Object other) =>
-      other is QuickMenuState && other.selected == selected;
+      other is QuickSegment && other.profile == profile;
 
   @override
-  int get hashCode => selected.hashCode;
+  int get hashCode => profile.hashCode;
 }
 
-bool rowEnabled(
+/// Whether the machine can offer [row] at all; a row it cannot is not drawn.
+bool rowAvailable(
   QuickRow row,
   QuickSettings s,
   PerfMenuState p, [
@@ -94,12 +61,119 @@ bool rowEnabled(
   QuickRow.wifi => radios.wifi != null,
   QuickRow.bluetooth => radios.bluetooth != null,
   QuickRow.airplane => radios.airplane != null,
-  QuickRow.scope => p.hasGame,
-  QuickRow.overlay => p.overlayAvailable,
+  QuickRow.performance => s.profiles.isNotEmpty,
   QuickRow.fpsLimit => p.display.fpsLimit != null,
-  QuickRow.performance => s.hasProfiles,
-  QuickRow.tdp => s.tdp != null,
-  QuickRow.gpuClock => s.gpuClock != null,
   QuickRow.scalingFilter => p.display.scalingFilter != null,
-  QuickRow.sharpness => p.display.sharpness != null,
+  QuickRow.overlay => p.overlayAvailable,
+  QuickRow.advanced => QuickRow.values.any(
+    (r) => r.isAdvanced && rowAvailable(r, s, p, radios),
+  ),
+  // Outside the custom profile, adjusting it switches to that profile first.
+  QuickRow.tdp => s.tdp != null || s.profiles.contains(customProfile),
+  QuickRow.gpuClock => s.gpuClock != null,
+  // Only the FSR and NIS filters sharpen.
+  QuickRow.sharpness =>
+    p.display.sharpness != null &&
+        (p.display.scalingFilter == ScalingFilter.fsr ||
+            p.display.scalingFilter == ScalingFilter.nis),
 };
+
+/// Why an available row cannot be driven right now (English, translated by the
+/// widget), or null.
+String? rowBlockedReason(QuickRow row, QuickSettings s, PerfMenuState p) =>
+    switch (row) {
+      QuickRow.performance when s.profile == null =>
+        'The current mode cannot be read',
+      QuickRow.overlay when p.overlay == null =>
+        'The current display level cannot be read',
+      _ => null,
+    };
+
+/// Available and not blocked: left / right / A do something.
+bool rowEnabled(
+  QuickRow row,
+  QuickSettings s,
+  PerfMenuState p, [
+  ConnectivityStatus radios = ConnectivityStatus.unavailable,
+]) => rowAvailable(row, s, p, radios) && rowBlockedReason(row, s, p) == null;
+
+/// The lines on screen, top to bottom; only the radio line has several rows.
+List<List<QuickRow>> quickLines(
+  QuickSettings s,
+  PerfMenuState p,
+  ConnectivityStatus radios, {
+  required bool advancedOpen,
+}) {
+  bool shown(QuickRow row) =>
+      (advancedOpen || !row.isAdvanced) && rowAvailable(row, s, p, radios);
+  final tiles = [
+    for (final row in QuickRow.values)
+      if (row.isRadio && shown(row)) row,
+  ];
+  return [
+    for (final row in QuickRow.values)
+      if (row == QuickRow.wifi && tiles.isNotEmpty)
+        tiles
+      else if (!row.isRadio && shown(row))
+        [row],
+  ];
+}
+
+/// The quick menu while it is up.
+@immutable
+class QuickMenuState implements LauncherModal {
+  const QuickMenuState([
+    this.selected = QuickRow.brightness,
+    this.advancedOpen = false,
+    this.loaded = true,
+  ]);
+
+  final QuickRow selected;
+  final bool advancedOpen;
+
+  /// False until the values have been read once: nothing is declared
+  /// unavailable before that.
+  final bool loaded;
+
+  QuickMenuState copyWith({
+    QuickRow? selected,
+    bool? advancedOpen,
+    bool? loaded,
+  }) => QuickMenuState(
+    selected ?? this.selected,
+    advancedOpen ?? this.advancedOpen,
+    loaded ?? this.loaded,
+  );
+
+  QuickMenuState at(QuickRow row) => copyWith(selected: row);
+
+  /// One line up or down, wrapping; a line is entered on its first row.
+  QuickMenuState moved(int delta, List<List<QuickRow>> lines) {
+    if (lines.isEmpty) return this;
+    final index = lines.indexWhere((line) => line.contains(selected));
+    final next = index < 0
+        ? (delta > 0 ? 0 : lines.length - 1)
+        : (index + delta) % lines.length;
+    return at(lines[next].first);
+  }
+
+  /// Left or right inside a line of several rows; stays at its ends.
+  QuickMenuState sideways(int delta, List<List<QuickRow>> lines) {
+    for (final line in lines) {
+      final i = line.indexOf(selected);
+      if (i < 0) continue;
+      return at(line[(i + delta).clamp(0, line.length - 1)]);
+    }
+    return this;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is QuickMenuState &&
+      other.selected == selected &&
+      other.advancedOpen == advancedOpen &&
+      other.loaded == loaded;
+
+  @override
+  int get hashCode => Object.hash(selected, advancedOpen, loaded);
+}

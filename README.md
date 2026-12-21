@@ -45,8 +45,12 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   synthétisés (désactivables et réglables dans *Paramètres › Audio*).
 
 ### Lancer, mettre en pause et reprendre
-- **Menu Guide** : met en pause une application locale `pausable` et propose
-  *Reprendre*, *Retour à l'accueil*, *Quitter*, *Paramètres* et *Alimentation*.
+- **Menu Guide** : met en pause une application locale `pausable` et ouvre un
+  panneau à gauche (jaquette, durée de pause et de session) : *Reprendre*,
+  *Retour au launcher* (jeu gardé en pause), *Changer de jeu* (les 3 derniers
+  lancés ; le jeu en cours est fermé après confirmation, un seul reste en
+  mémoire), *Profil du jeu* (aussi sur **Y**), *Mettre en veille* et *Fermer le
+  jeu* (avec confirmation).
 - **Session conservée** : revenir à l'accueil laisse l'application en pause en
   première tuile (*En pause*). Lancer une autre application demande d'abord
   confirmation (*Annuler* sélectionné par défaut).
@@ -54,19 +58,25 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   confirmation pour les deux dernières).
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
-- **Menu rapide (Legion Go)** : panneau latéral à deux onglets (**L / R**) ; l'onglet courant est souligné
-  à l'accent, l'autre est atténué.
-  *Rapide* : luminosité, volume, **Wi-Fi**, **Bluetooth** et **mode avion**
-  (**A** bascule, **←** coupe, **→** active ; mode avion = toutes les radios
-  coupées ; un échec s'affiche en toast). *Performance* : portée *Global / Ce jeu*
-  (**A** sur la ligne = réinitialiser le jeu sur le global), affichage des
-  performances (mangoapp : masqué, FPS, compact, détaillé), limite d'images par
-  seconde, profil de performance, limite de puissance (TDP), fréquence GPU,
-  filtre de mise à l'échelle (linéaire, FSR, NIS…) et netteté. Chaque réglage
-  s'applique tout de suite et s'enregistre dans le profil de la portée choisie
-  (`perf_profiles.json`) ; le profil du jeu s'applique au lancement et se
-  restaure au retour à l'accueil. Une ligne que la session ne sait pas piloter
-  est grisée. Fréquence d'écran et VRS : pas encore dans le menu.
+- **Menu rapide (Legion Go)** : panneau à droite, sans onglets ; le jeu continue
+  derrière. En haut, luminosité, volume et tuiles **Wi-Fi**, **Bluetooth** et
+  **Avion** (**A** bascule ; avion = toutes les radios coupées). En dessous, le
+  profil de performance : *Mode* (Éco, Équilibré, Perf, Perso), *Images/s*,
+  *Image* (filtre d'agrandissement : FSR, NIS…), *Stats* (mangoapp) et, sous
+  *Avancé*, puissance (TDP), fréquence GPU et netteté (0 à 20, 20 = le plus
+  net ; avec FSR ou NIS seulement). Régler le TDP passe tout seul en *Perso*.
+- **Profil par jeu** : en jeu, chaque réglage s'applique tout de suite et
+  s'enregistre dans le profil de ce jeu ; depuis l'accueil, dans le profil par
+  défaut (`perf_profiles.json`). Le profil du jeu s'applique au lancement (la
+  carte de démarrage le résume, **Y** ouvre ses réglages dès que le jeu tourne)
+  et l'accueil retrouve le profil par défaut. **X** réinitialise le jeu.
+  Un réglage que la machine ne propose pas est masqué, un réglage bloqué dit
+  pourquoi. Fréquence d'écran et VRS : pas encore dans le menu.
+- **Heure et batteries en jeu** : les deux panneaux affichent l'heure, la
+  batterie des manettes et celle de la machine avec le temps restant.
+- **Alerte de batterie faible** : sous 15 % puis à 5 % (machine), et quand une
+  manette devient faible ; visible par-dessus le jeu, sans le mettre en pause ni
+  lui prendre les commandes (sous Sway, demande `gtk-layer-shell`).
 
 ### Bibliothèque & sources
 - **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›
@@ -108,12 +118,12 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 | **A** | Valider / lancer / reprendre la session conservée |
 | **B** | Retour / fermer un menu |
 | **X** | Menu *Options* de la tuile (*Informations*, *Retirer*, *Fermer*) |
-| **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) |
-| **L / R** ou **+ / −** | Changer de section (ou d'onglet dans le menu rapide, ou de filtre dans *Tous les logiciels* ; pas de ±10 / ±25 % sur les réglages numériques) |
+| **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) ; dans le menu Guide, le menu rapide et pendant un démarrage : profil du jeu |
+| **L / R** ou **+ / −** | Changer de section (ou de bloc dans le menu rapide, ou de filtre dans *Tous les logiciels* ; pas de ±10 / ±25 % sur les réglages numériques) |
 | **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
 | **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
 | **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
-| **Bouton power** (session de jeu Legion Go) | Mise en veille, même pendant un jeu. Ignoré 5 s après une mise en veille, pour que l'appui qui réveille la console ne la rendorme pas. Pas d'appui long : le bouton ACPI envoie appui et relâchement ensemble (le menu *Alimentation* reste dans le dock et le Guide) ; tenu ~4 s, le firmware coupe la machine |
+| **Bouton power** (session de jeu Legion Go) | Mise en veille, même pendant un jeu. Ignoré 5 s après une mise en veille, pour que l'appui qui réveille la console ne la rendorme pas. Pas d'appui long : le bouton ACPI envoie appui et relâchement ensemble (le menu *Alimentation* reste dans le dock) ; tenu ~4 s, le firmware coupe la machine |
 | **Tactile / souris** | 1er appui = sélectionner, 2e appui = **A** ; glisser pour défiler ; les rappels **A/B/L/R** sont cliquables |
 
 > 💡 **Astuce** : si une application utilise déjà le bouton Guide, configurez

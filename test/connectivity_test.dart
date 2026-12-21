@@ -235,34 +235,29 @@ void main() {
       return (container, fake, shell);
     }
 
-    test('radios sit under the volume row, A flips, left/right set', () async {
+    test('radios share a line: left/right move, A flips', () async {
       final (c, port, shell) = await open();
       expect(c.read(connectivityProvider).wifi, isTrue);
-      shell.navigate(NavKey.down); // volume (Unsupported brightness is greyed)
-      await pumpEventQueue();
-      var row = c.read(quickMenuProvider)!;
-      while (row != QuickRow.wifi) {
-        shell.navigate(NavKey.down);
-        row = c.read(quickMenuProvider)!;
-      }
+      // Volume comes first (brightness is unsupported), then the tiles.
+      shell.navigate(NavKey.down);
+      expect(c.read(quickMenuProvider), QuickRow.wifi);
       shell.navigate(NavKey.a);
       await pumpEventQueue();
       expect(port.calls, ['wifi:false']);
       expect(c.read(connectivityProvider).wifi, isFalse);
       shell.navigate(NavKey.right);
       await pumpEventQueue();
-      expect(port.calls, ['wifi:false', 'wifi:true']);
-      shell.navigate(NavKey.down);
-      shell.navigate(NavKey.left);
-      await pumpEventQueue();
       expect(c.read(quickMenuProvider), QuickRow.bluetooth);
+      expect(port.calls, ['wifi:false']);
+      shell.navigate(NavKey.a);
+      await pumpEventQueue();
       expect(port.calls.last, 'bt:false');
-      shell.navigate(NavKey.down);
+      shell.navigate(NavKey.right);
       shell.navigate(NavKey.a);
       await pumpEventQueue();
       expect(c.read(quickMenuProvider), QuickRow.airplane);
-      expect(port.calls.last, 'air:true');
-      expect(c.read(connectivityProvider).airplane, isTrue);
+      // Both radios are already off: A leaves airplane mode.
+      expect(port.calls.last, 'air:false');
     });
 
     test('a radio switched elsewhere shows while the menu is up', () async {

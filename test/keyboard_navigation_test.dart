@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/main.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
@@ -139,10 +140,12 @@ void main() {
     await press(LogicalKeyboardKey.arrowDown);
     expect(container.read(overlayProvider), OverlayChoice.home);
     await press(LogicalKeyboardKey.arrowDown);
-    expect(container.read(overlayProvider), OverlayChoice.quit);
+    // No session: nothing to switch to, the row is not there.
+    expect(container.read(overlayProvider), OverlayChoice.gameProfile);
     await press(LogicalKeyboardKey.arrowDown);
-    expect(container.read(overlayProvider), OverlayChoice.settings);
-    await press(LogicalKeyboardKey.enter);
+    expect(container.read(overlayProvider), OverlayChoice.sleep);
+    container.read(shellControllerProvider.notifier).openSettings();
+    await tester.pumpAndSettle();
     expect(find.byType(SettingsPage), findsOneWidget);
 
     // Paramètres › Manettes › « Manettes connectées » ouvre la page.

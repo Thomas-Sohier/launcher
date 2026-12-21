@@ -303,6 +303,10 @@ class AppController {
       'action=${inst.entry.launchSpec.guideAction.name} guide=${_guideState.name}',
     );
 
+    // Guide pressed over the quick menu: from here the Guide path owns the
+    // window and the input the quick menu held.
+    _quickMenuOpen = false;
+
     switch (inst.entry.launchSpec.guideAction) {
       case GuideAction.pauseMenu:
       case GuideAction.openMenu:
@@ -487,6 +491,8 @@ class AppController {
       await _releaseInputIsolation();
       return false;
     }
+    // The Guide took over meanwhile: it owns the window and the input.
+    if (_guide.busy || _guideState != GuideSessionState.closed) return false;
     _quickMenuOpen = true;
     _veil = false;
     _stateCtrl.add(inst.state);

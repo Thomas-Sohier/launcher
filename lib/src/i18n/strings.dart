@@ -18,6 +18,9 @@ class AppStrings {
   String text(String english) => isFrench ? (_fr[english] ?? english) : english;
 
   /// `Label: value`, with the French space before the colon.
+  /// The custom performance mode, short enough for a segment.
+  String get customModeShort => isFrench ? 'Perso' : 'Custom';
+
   String labelled(String label, Object value) =>
       '${text(label)}${isFrench ? ' :' : ':'} $value';
 
@@ -107,6 +110,9 @@ class AppStrings {
   String filterLabel(String filter, int count) =>
       '‹ ${text(filter)} · $count ›';
 
+  /// The Guide row: a verb, where the Power menu's "Sleep" is a noun.
+  String get sleepAction => isFrench ? 'Mettre en veille' : 'Sleep';
+
   /// The input backend cannot learn a binding (InputService.canLearn).
   String get cannotLearnGuide =>
       text('This controller cannot reassign the Guide button.');
@@ -141,6 +147,26 @@ class AppStrings {
   String shortDate(DateTime date) => isFrench
       ? '${_frDays[date.weekday - 1]} ${date.day} ${_frMonths[date.month - 1]}'
       : '${_enDays[date.weekday - 1]} ${date.day} ${_enMonths[date.month - 1]}';
+
+  /// Battery time left or to full: "2 h 10", "45 min".
+  String batteryTime(Duration d) => d.inHours > 0
+      ? '${d.inHours} h ${(d.inMinutes % 60).toString().padLeft(2, '0')}'
+      : '${d.inMinutes} min';
+
+  String batteryTimeSpoken(String time, {required bool charging}) => charging
+      ? (isFrench ? 'pleine dans $time' : '$time until full')
+      : (isFrench ? '$time restantes' : '$time remaining');
+
+  String lowBattery(int percent, {required bool critical}) => isFrench
+      ? 'Batterie ${critical ? 'critique' : 'faible'} : $percent %'
+      : 'Battery ${critical ? 'critical' : 'low'}: $percent %';
+
+  String lowControllerBattery(String name, int? percent) {
+    final level = percent == null ? '' : ' ($percent %)';
+    return isFrench
+        ? 'Batterie de manette faible : $name$level'
+        : 'Controller battery low: $name$level';
+  }
 
   /// How long ago [at] was: "à l’instant", "il y a 12 min", "il y a 2 h",
   /// "il y a 3 j", then the plain date for anything older than a week.
@@ -231,12 +257,6 @@ const _fr = <String, String>{
       'Steam est ouvert sur le Bureau : fermez-le pour lancer ce jeu.',
   'Steam did not start the game.': "Steam n'a pas démarré le jeu.",
   'Quick settings': 'Réglages rapides',
-  'Quick': 'Rapide',
-  'Tabs': 'Onglets',
-  'Scope': 'Portée',
-  'Global': 'Global',
-  'This game': 'Ce jeu',
-  'Reset to global': 'Réinitialiser sur le global',
   'Bluetooth': 'Bluetooth',
   'Airplane mode': 'Mode avion',
   'Turned on': 'Activé',
@@ -248,8 +268,9 @@ const _fr = <String, String>{
   'Radio control is not available on this platform':
       'Le contrôle des radios n’est pas disponible sur cette plateforme',
   'Performance HUD': 'Affichage des performances',
-  'HUD hidden': 'Masqué',
+  'HUD hidden': 'Masquées',
   'FPS': 'FPS',
+  'Frame rate': 'Images/s',
   'Compact': 'Compact',
   'Detailed': 'Détaillé',
   'FPS limit': 'Limite d’images par seconde',
@@ -271,6 +292,8 @@ const _fr = <String, String>{
   'Balanced': 'Équilibré',
   'Performance': 'Performance',
   'Could not change the setting': 'Réglage impossible',
+  'The power limit control did not appear':
+      'Le réglage de puissance (TDP) n’est pas apparu',
   'Quick settings are not available on this platform':
       'Les réglages rapides ne sont pas disponibles sur cette plateforme',
   'Brightness control is not available':
@@ -326,6 +349,7 @@ const _fr = <String, String>{
   'Wi-Fi': 'Wi-Fi',
   'Offline': 'Hors ligne',
   'Charging': 'En charge',
+  'Time': 'Heure',
   'Home': 'Accueil',
   'Folder organisation': 'Organisation en dossiers',
   'Tile order': 'Ordre des tuiles',
@@ -449,8 +473,41 @@ const _fr = <String, String>{
   'The machine will restart. The launcher follows.':
       'La machine va redémarrer. Le launcher repart avec elle.',
   'Resume': 'Reprendre',
-  'Return to home': 'Retour à l’accueil',
-  'Quit': 'Quitter',
+  'Return to launcher': 'Retour au launcher',
+  'Game kept paused': 'Jeu gardé en pause',
+  'Switch game': 'Changer de jeu',
+  'Eco': 'Éco',
+  'Perf': 'Perf',
+  'Smooth': 'Lisse',
+  'Sharp pixels': 'Pixels nets',
+  'FSR': 'FSR',
+  'NIS': 'NIS',
+  'Pixel art': 'Pixel art',
+  'Unlimited FPS': 'FPS illimités',
+  'The game profile will open when ready':
+      'Le profil du jeu s’ouvrira au démarrage',
+  'Mode': 'Mode',
+  'Stats': 'Stats',
+  'Advanced': 'Avancé',
+  'Power (TDP)': 'Puissance (TDP)',
+  'Default profile': 'Profil par défaut',
+  'Modified': 'Modifié',
+  'Auto': 'Auto',
+  'Adjusting switches to the custom mode': 'Le réglage passe en mode Perso',
+  'Performance settings are not available on this machine':
+      'Les réglages de performance ne sont pas disponibles sur cette machine',
+  'The current mode cannot be read': 'Mode actuel illisible pour le moment',
+  'The current display level cannot be read':
+      'Niveau d’affichage illisible pour le moment',
+  'Reset': 'Réinitialiser',
+  'Collapse': 'Replier',
+  'Airplane': 'Avion',
+  'Game profile': 'Profil du jeu',
+  'Close game': 'Fermer le jeu',
+  'Close game?': 'Fermer le jeu ?',
+  'Unsaved progress will be lost.':
+      'La progression non enregistrée sera perdue.',
+  'session of': 'session de',
   'Settings': 'Paramètres',
   'No apps configured': 'Aucune application configurée',
   'Change': 'Modifier',

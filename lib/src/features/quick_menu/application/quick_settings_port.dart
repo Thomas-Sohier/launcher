@@ -143,12 +143,34 @@ class QuickSettingsException implements Exception {
   String toString() => message;
 }
 
+/// Le seul profil de performance qui permet de régler le TDP.
+const customProfile = 'custom';
+
+/// Attente injectée (les tests n'attendent pas).
+typedef Delay = Future<void> Function(Duration duration);
+
+/// Le TDP apparaît un peu après le passage en [customProfile] : quelques
+/// relectures bornées, rien qui reste en route. Nul s'il n'apparaît jamais.
+Future<TdpRange?> waitForTdp(QuickSettingsPort port, Delay delay) async {
+  const attempts = 20;
+  const interval = Duration(milliseconds: 100);
+  for (var i = 1; ; i++) {
+    final tdp = await port.readTdp();
+    if (tdp != null || i == attempts) return tdp;
+    await delay(interval);
+  }
+}
+
 abstract interface class QuickSettingsPort {
   Future<QuickSettings> read();
   Future<void> setBrightness(double value);
   Future<void> setVolume(double value);
   Future<void> setPerformanceProfile(String id);
   Future<void> setTdp(int watts);
+
+  /// Le TDP seul, nul tant que la console ne l'expose pas (hors profil
+  /// [customProfile]).
+  Future<TdpRange?> readTdp();
 
   /// Fréquence GPU fixe en MHz ; null rend la main au pilote (`auto`).
   Future<void> setGpuClock(int? mhz);
@@ -163,6 +185,9 @@ class UnsupportedQuickSettings implements QuickSettingsPort {
   const UnsupportedQuickSettings();
 
   static const reason = 'Quick settings are not available on this platform';
+
+  @override
+  Future<TdpRange?> readTdp() async => null;
 
   @override
   Future<QuickSettings> read() async => QuickSettings.unavailable;

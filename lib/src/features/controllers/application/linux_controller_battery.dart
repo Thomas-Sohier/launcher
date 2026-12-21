@@ -41,12 +41,12 @@ class LinuxControllerBattery implements ControllerBatteryPort {
   static const _btnGamepad = 0x130;
 
   @override
-  Stream<List<ControllerBattery>> watch() => watchState(
+  Stream<List<ControllerBattery>> watch({bool periodic = true}) => watchState(
     read: batteries,
     changes: _changes(),
     pollEvery: (batteries) =>
-        batteries.isEmpty ? null : controllerBatteryPollInterval,
-    fallback: controllerBatteryFallbackPollInterval,
+        !periodic || batteries.isEmpty ? null : controllerBatteryPollInterval,
+    fallback: periodic ? controllerBatteryFallbackPollInterval : null,
     equals: listEquals,
     name: 'LinuxControllerBattery',
     logger: Log.battery,

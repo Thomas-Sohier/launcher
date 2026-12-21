@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/ui_visibility_providers.dart';
 
 /// A [Notifier] whose state follows a port's stream: [initial] until the first
 /// event. The subscription ends with the provider.
 ///
-/// Nothing is followed while an application owns the screen, to leave the
-/// machine to the game: the last state stays, and the stream is listened to
+/// Nothing is followed while the launcher's interface is hidden behind an
+/// application, to leave the machine to the game: the last state stays, and the stream is listened to
 /// again (ports start with a fresh reading) once the launcher is back.
 abstract class StreamFollowingNotifier<T> extends Notifier<T> {
   /// Opens the stream to follow. Read from `build`, so `ref.watch` is allowed.
@@ -32,8 +32,8 @@ abstract class StreamFollowingNotifier<T> extends Notifier<T> {
       }
     }
 
-    ref.listen(applicationOnScreenProvider, (_, hidden) => follow(hidden));
-    follow(ref.read(applicationOnScreenProvider));
+    ref.listen(launcherUiHiddenProvider, (_, hidden) => follow(hidden));
+    follow(ref.read(launcherUiHiddenProvider));
     ref.onDispose(() => subscription?.cancel());
     return initial;
   }

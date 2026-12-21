@@ -37,7 +37,7 @@ class HomeContainer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // While an overlay is up, the pause surface composes the Power menu itself
+    // While the Guide menu is up, the pause surface composes its own modals
     // (it swaps whole surfaces when the native Guide window takes over), so the
     // home view must not stack a second copy underneath.
     final overlayVisible = ref.watch(
@@ -57,8 +57,7 @@ class HomeContainer extends ConsumerWidget {
           const Positioned.fill(child: LaunchNotice()),
           const Positioned.fill(child: PauseOverlay()),
           // Modals over the home surface: the dock's Power menu, the tile
-          // Options and the close-session prompt. The pause surface draws
-          // the Power menu itself while it is up.
+          // Options and the close-session prompt.
           if (!overlayVisible && !nativeGuideVisible) ...[
             const Positioned.fill(child: PowerMenu()),
             const Positioned.fill(child: QuickMenu()),

@@ -6,14 +6,16 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
-/// The dock's Power menu (§5.1), also opened from the Guide.
+/// The dock's Power menu (§5.1).
 class PowerMenuInput extends ShellInput {
   PowerMenuInput(super.ref);
 
@@ -112,6 +114,56 @@ class OptionsMenuInput extends ShellInput {
   }
 }
 
+/// The Guide's "switch game" list: A asks before closing the running one.
+class SwitchGameInput extends ShellInput {
+  SwitchGameInput(super.ref);
+
+  void handle(NavKey key, SwitchGameState list) {
+    switch (key) {
+      case NavKey.up:
+        moveModal(list.moved(-1));
+      case NavKey.down:
+        moveModal(list.moved(1));
+      case NavKey.a:
+        final running = lifecycle?.active?.entry;
+        if (running == null) return closeModal(SoundEffect.back);
+        sfx(SoundEffect.select);
+        modal.show(
+          SessionSwitchState(running: running, target: list.target, back: list),
+        );
+      case NavKey.b:
+        closeModal(SoundEffect.menuClose);
+      default:
+        break;
+    }
+  }
+}
+
+/// The Guide's "close the game?" confirmation.
+class CloseGameInput extends ShellInput {
+  CloseGameInput(super.ref);
+
+  void handle(NavKey key, CloseGameState prompt) {
+    switch (key) {
+      case NavKey.up:
+        moveModal(prompt.moved(-1));
+      case NavKey.down:
+        moveModal(prompt.moved(1));
+      case NavKey.a:
+        if (prompt.selected == CloseGameChoice.cancel) {
+          return closeModal(SoundEffect.menuClose);
+        }
+        modal.hide();
+        sfx(SoundEffect.select);
+        run(lifecycle?.closeActive());
+      case NavKey.b:
+        closeModal(SoundEffect.menuClose);
+      default:
+        break;
+    }
+  }
+}
+
 /// "Close the running software?", asked before another application replaces
 /// the retained one.
 class SessionSwitchInput extends ShellInput {
@@ -124,18 +176,24 @@ class SessionSwitchInput extends ShellInput {
       case NavKey.down:
         moveModal(prompt.moved(1));
       case NavKey.a:
-        modal.hide();
         switch (prompt.selected) {
           case SessionSwitchChoice.cancel:
-            sfx(SoundEffect.menuClose);
+            _cancel(prompt);
           case SessionSwitchChoice.close:
+            modal.hide();
             run(_switchTo(prompt.target));
         }
       case NavKey.b:
-        closeModal(SoundEffect.menuClose);
+        _cancel(prompt);
       default:
         break;
     }
+  }
+
+  void _cancel(SessionSwitchState prompt) {
+    sfx(SoundEffect.menuClose);
+    final back = prompt.back;
+    back == null ? modal.hide() : modal.show(back);
   }
 
   /// Closes the retained session, then starts [target]. A close that did not
