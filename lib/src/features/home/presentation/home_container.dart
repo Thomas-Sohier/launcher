@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -48,28 +49,25 @@ class HomeContainer extends ConsumerWidget {
     final nativeGuideVisible = ref.watch(
       launcherViewsProvider.select((views) => views.nativeGuideVisible),
     );
-    return LauncherScopeHost(
-      child: Scaffold(
-        backgroundColor: ref.watch(themeProvider).colors.background,
-        body: Stack(
-          children: [
-            const _HomeContent(),
-            // Above the tiles and under the pause surface: the scrim saying
-            // which application is starting while the launcher is frozen.
-            const Positioned.fill(child: LaunchNotice()),
-            const Positioned.fill(child: PauseOverlay()),
-            // Modals over the home surface: the dock's Power menu, the tile
-            // Options and the close-session prompt. The pause surface draws
-            // the Power menu itself while it is up.
-            if (!overlayVisible && !nativeGuideVisible) ...[
-              const Positioned.fill(child: PowerMenu()),
-              const Positioned.fill(child: QuickMenu()),
-              const Positioned.fill(child: PowerConfirmDialog()),
-              const Positioned.fill(child: OptionsMenu()),
-              const Positioned.fill(child: SessionSwitchDialog()),
-            ],
+    return LauncherRouteScaffold(
+      body: Stack(
+        children: [
+          const _HomeContent(),
+          // Above the tiles and under the pause surface: the scrim saying
+          // which application is starting while the launcher is frozen.
+          const Positioned.fill(child: LaunchNotice()),
+          const Positioned.fill(child: PauseOverlay()),
+          // Modals over the home surface: the dock's Power menu, the tile
+          // Options and the close-session prompt. The pause surface draws
+          // the Power menu itself while it is up.
+          if (!overlayVisible && !nativeGuideVisible) ...[
+            const Positioned.fill(child: PowerMenu()),
+            const Positioned.fill(child: QuickMenu()),
+            const Positioned.fill(child: PowerConfirmDialog()),
+            const Positioned.fill(child: OptionsMenu()),
+            const Positioned.fill(child: SessionSwitchDialog()),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -81,7 +79,7 @@ class _HomeContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dock = ref.watch(focusProvider.select((s) => s.dock));
     return HomeScreen(
-      settings: ref.watch(homeSettingsProvider),
+      settings: ref.watch(homeLayoutSettingsProvider),
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
       tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
       dockBuilder: (metrics) => Dock(actions: dock, metrics: metrics),
@@ -100,7 +98,7 @@ class _StatusBarHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(homeSettingsProvider);
+    final settings = ref.watch(statusBarSettingsProvider);
     return StatusBar(
       settings: settings,
       metrics: metrics,
@@ -150,7 +148,9 @@ class _HomeFooterHost extends ConsumerWidget {
       confirmLabel: strings.text(confirm),
       // A hidden battery keeps no poller running either.
       battery:
-          ref.watch(homeSettingsProvider.select((s) => s.showControllerBattery))
+          ref.watch(
+            statusBarSettingsProvider.select((s) => s.showControllerBattery),
+          )
           ? ref.watch(weakestControllerBatteryProvider)
           : null,
       sectionName: ref.watch(focusProvider.select((s) => _sectionLabel(s))),

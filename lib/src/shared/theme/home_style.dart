@@ -186,6 +186,34 @@ class HomeStyle {
   /// Favourite star size.
   double favoriteStarSize(double height) => height * .11;
 
+  /// Badge pill padding.
+  EdgeInsets badgePadding(double size) =>
+      EdgeInsets.symmetric(horizontal: size * .5, vertical: size * .25);
+
+  /// Session indicator padding, icon size and icon/label gap.
+  EdgeInsets sessionPadding(double size) =>
+      EdgeInsets.symmetric(horizontal: size * .6, vertical: size * .35);
+  double sessionIconSize(double size) => size * 1.3;
+  double sessionIconGap(double size) => size * .35;
+
+  /// Favourite star padding.
+  double favoriteStarPadding(double size) => size * .22;
+
+  /// Gap between the cells of the folder preview.
+  double folderGap(double height) => height * .035;
+
+  /// Space between the folder glyph and its count pill.
+  double folderGlyphGap(double height) => height * .05;
+
+  /// Horizontal margin of the placeholder cover caption.
+  double coverCaptionInset(double height) => height * .06;
+
+  /// Bottom offset of the placeholder cover caption. It always clears the
+  /// badge pill zone (1.5x the badge font) so neighbouring covers share one
+  /// baseline whether or not they carry a badge.
+  double coverCaptionBottom(double height) =>
+      tileInset(height) + badgeSize * 1.5 + height * .03;
+
   /// Placeholder cover: deterministic gradient derived from [title].
   BoxDecoration placeholderCoverFor(String title) {
     final hash = title.codeUnits.fold<int>(0, (a, c) => a + c);

@@ -99,6 +99,18 @@ void main() {
       expect((await manualEntry(file.path, LinuxGameLibrary())).icon, isNull);
     });
 
+    test('a .desktop is read through the injected reader', () async {
+      final entry = await manualEntry(
+        '/nowhere/x.desktop',
+        LinuxGameLibrary(),
+        readText: (_) async => '[Desktop Entry]\nName=X\nExec=x --a\n',
+      );
+
+      expect(entry.title, 'X');
+      expect(entry.exec, 'x');
+      expect(entry.args, ['--a']);
+    });
+
     test('a .desktop that cannot be listed is refused', () {
       final file = File(
         '${dir.path}/x.desktop',
@@ -137,6 +149,42 @@ void main() {
     expect((await loader.load()).allEntries, isEmpty);
     expect(container.read(configProvider).value!.allEntries, isEmpty);
   });
+
+  test(
+    'removing an application also clears its favourite and hidden ids',
+    () async {
+      final loader = ConfigLoader(explicitPath: '${dir.path}/config.toml');
+      final container = ProviderContainer(
+        overrides: [
+          configLoaderProvider.overrideWithValue(loader),
+          gameLibraryPortProvider.overrideWithValue(LinuxGameLibrary()),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(configProvider.future);
+      final actions = container.read(settingsActionsProvider);
+      final id = manualEntryId('/apps/start.sh');
+      await actions.addApplication('/apps/start.sh');
+      await container
+          .read(configProvider.notifier)
+          .saveSettings(
+            container
+                .read(configProvider)
+                .value!
+                .settings
+                .copyWith(favoriteEntries: [id], hiddenEntryIds: {id}),
+          );
+      expect(container.read(configProvider).value!.settings.favoriteEntries, [
+        id,
+      ]);
+
+      await actions.removeApplication(id);
+
+      final settings = (await loader.load()).settings;
+      expect(settings.favoriteEntries, isEmpty);
+      expect(settings.hiddenEntryIds, isEmpty);
+    },
+  );
 
   test('editing keeps the id: new file, options and image', () async {
     final loader = ConfigLoader(explicitPath: '${dir.path}/config.toml');

@@ -10,9 +10,9 @@ import 'package:switch_launcher/src/features/catalog/application/app_sources_pro
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
-import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
-import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
@@ -175,13 +175,11 @@ class SettingsActions {
           _strings.labelled('Picture', profileAvatarLabel(next, _strings)),
         );
       case SettingsRowAction.pickAvatarPicture:
-        ref.read(gameFoldersPanelProvider.notifier).pickPicture();
+        ref.read(filePanelProvider.notifier).pickPicture();
       case SettingsRowAction.manageGameFolders:
-        ref.read(gameFoldersPanelProvider.notifier).show();
+        ref.read(filePanelProvider.notifier).show();
       case SettingsRowAction.manageApplications:
-        ref
-            .read(gameFoldersPanelProvider.notifier)
-            .show(0, FolderPicker.application);
+        ref.read(filePanelProvider.notifier).show(0, FolderPicker.application);
       case SettingsRowAction.rescanGameFolders:
         await _rescanGameFolders();
       case SettingsRowAction.toggleSteamSource:
@@ -433,19 +431,32 @@ class SettingsActions {
   /// Forgets the application [id]; the file itself is left alone.
   Future<void> removeApplication(String id) async {
     final title = ref.read(configProvider).value?.entryById(id)?.title ?? id;
-    await _saveSections(
-      (sections) => [
-        for (final section in sections)
-          MenuSection(
-            name: section.name,
-            entries: [
-              for (final entry in section.entries)
-                if (entry.id != id) entry,
+    try {
+      await ref
+          .read(configProvider.notifier)
+          .saveSections(
+            (sections) => [
+              for (final section in sections)
+                MenuSection(
+                  name: section.name,
+                  entries: [
+                    for (final entry in section.entries)
+                      if (entry.id != id) entry,
+                  ],
+                ),
             ],
-          ),
-      ],
-      _strings.labelled('Application removed', title),
-    );
+            changeSettings: (settings) => settings.copyWith(
+              favoriteEntries: [
+                for (final favorite in settings.favoriteEntries)
+                  if (favorite != id) favorite,
+              ],
+              hiddenEntryIds: {...settings.hiddenEntryIds}..remove(id),
+            ),
+          );
+      _toast(_strings.labelled('Application removed', title));
+    } catch (error) {
+      _fail(_strings.labelled('Could not save setting', error));
+    }
   }
 
   /// Stores [picture] as the profile picture, picked in the browser of

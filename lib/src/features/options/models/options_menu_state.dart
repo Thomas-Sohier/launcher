@@ -54,8 +54,7 @@ class OptionsMenuState implements LauncherModal {
   /// the other modal lists. The details panel has no selection.
   OptionsMenuState moved(int delta) {
     if (detailsVisible) return this;
-    final index = (rows.indexOf(selected) + delta + rows.length) % rows.length;
-    return copyWith(selected: rows[index]);
+    return copyWith(selected: cycleChoice(rows, selected, delta));
   }
 
   OptionsMenuState copyWith({OptionsRow? selected, bool? detailsVisible}) =>
@@ -65,4 +64,15 @@ class OptionsMenuState implements LauncherModal {
         selected: selected ?? this.selected,
         detailsVisible: detailsVisible ?? this.detailsVisible,
       );
+
+  @override
+  bool operator ==(Object other) =>
+      other is OptionsMenuState &&
+      other.node == node &&
+      other.canClose == canClose &&
+      other.selected == selected &&
+      other.detailsVisible == detailsVisible;
+
+  @override
+  int get hashCode => Object.hash(node, canClose, selected, detailsVisible);
 }

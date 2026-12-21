@@ -18,12 +18,12 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   pendant une mise à jour du client, pause/reprise (SIGSTOP de l'arbre du
   reaper, Steam intact), fermeture depuis le Guide, retour à l'accueil quand
   on quitte le jeu, fenêtre trouvée par PID de l'arbre (Proton). `ProcessPort.launch(isCancelled:)` permet d'annuler l'attente du jeu (3 min
-  max) ; reste à le brancher dans `AppController` (`_disposed`, B). Refus quand
+  max), branché sur `_disposed` dans `AppController`. Refus quand
   le Steam de KDE tourne (gamescope imbriqué en mode Bureau).
 - [ ] **Clavier virtuel à la manette** : saisir ou corriger le titre et les
   arguments d'une application ajoutée à la main (Paramètres › Bibliothèque › Mes ajouts) ;
   en attendant, titre déduit du fichier, modifiable dans `config.toml`.
-- [ ] **Couches : `AllSoftwareFolder` dans la couche application** : le
+- [x] **Couches : `AllSoftwareFolder` dans la couche application** : le
   modèle `focus_state.dart` importe `catalog_order.dart` pour le tester ;
   déplacer `AllSoftwareFolder` dans les modèles du catalogue.
 - [ ] **Libellé du filtre construit dans la vue** : `‹ nom · N ›` est assemblé
@@ -32,21 +32,21 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [ ] **Titres non traduits** : dossiers de `catalog_organizer.dart`
   (« Applications », « Emulation ») et sources « Steam »/« Flatpak » de
   `options_menu.dart` contournent `strings.text`.
-- [ ] **`appSourceEnabled` ignore un kind inconnu** (`_ => false`) en silence
+- [x] **`appSourceEnabled` ignore un kind inconnu** (`_ => false`) en silence
   (`app_sources_provider.dart`).
 - [ ] **Doublon possible Ryujinx** : un `.desktop` Ryujinx/EmuDeck apparaîtrait
   aussi dans « Applications » ; filtrer les lanceurs d'émulateurs côté
   `DesktopEntries`/`FlatpakApps`.
-- [ ] **Retrait d'une application manuelle** : son id reste dans
+- [x] **Retrait d'une application manuelle** : son id reste dans
   `favorite_entries`/`hidden_entries` (`SettingsActions.removeApplication`),
   contrairement à `removeFromList`.
 - [ ] **Message de `GameLibraryException` non traduit** à l'ajout d'une
   application (`SettingsActions.addApplication`).
-- [ ] **`manualEntry` lit le `.desktop` par `File`** direct, sans lecture
+- [x] **`manualEntry` lit le `.desktop` par `File`** direct, sans lecture
   injectable (`manual_application.dart`).
-- [ ] **Nom trompeur `GameFoldersPanel*`** : le panneau sert aussi à l'image
-  de profil et aux applications ; renommer en navigateur de fichiers.
-- [ ] **Liste des pastilles du dock dupliquée** : `kDefaultDock`
+- [x] **Panneau `FilePanel*` (ex-`GameFoldersPanel*`)** : renommé, le panneau sert aussi à l'image
+  de profil et aux applications.
+- [x] **Liste des pastilles du dock dupliquée** : `kDefaultDock`
   (`dock_action.dart`) et la liste littérale de `dockProvider`
   (`focus_provider.dart`).
 - [ ] **« Une application est déjà active » non traduit** : un second A

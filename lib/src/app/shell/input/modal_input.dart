@@ -20,11 +20,9 @@ class PowerMenuInput extends ShellInput {
   void handle(NavKey key, PowerMenuState menu) {
     switch (key) {
       case NavKey.up:
-        modal.show(menu.moved(-1));
-        sfx(SoundEffect.move);
+        moveModal(menu.moved(-1));
       case NavKey.down:
-        modal.show(menu.moved(1));
-        sfx(SoundEffect.move);
+        moveModal(menu.moved(1));
       case NavKey.a:
         if (menu.selected.needsConfirmation) {
           sfx(SoundEffect.select);
@@ -33,8 +31,7 @@ class PowerMenuInput extends ShellInput {
           run(_execute(menu));
         }
       case NavKey.b:
-        sfx(SoundEffect.back);
-        modal.hide();
+        closeModal(SoundEffect.back);
       default:
         break;
     }
@@ -46,18 +43,15 @@ class PowerMenuInput extends ShellInput {
     switch (key) {
       case NavKey.up:
       case NavKey.down:
-        modal.show(confirm.moved(key == NavKey.down ? 1 : -1));
-        sfx(SoundEffect.move);
+        moveModal(confirm.moved(key == NavKey.down ? 1 : -1));
       case NavKey.a:
         if (confirm.selected == PowerConfirmChoice.confirm) {
           run(_execute(PowerMenuState(confirm.action)));
         } else {
-          sfx(SoundEffect.back);
-          modal.hide();
+          closeModal(SoundEffect.back);
         }
       case NavKey.b:
-        sfx(SoundEffect.back);
-        modal.hide();
+        closeModal(SoundEffect.back);
       default:
         break;
     }
@@ -90,16 +84,13 @@ class OptionsMenuInput extends ShellInput {
 
     switch (key) {
       case NavKey.up:
-        modal.show(menu.moved(-1));
-        sfx(SoundEffect.move);
+        moveModal(menu.moved(-1));
       case NavKey.down:
-        modal.show(menu.moved(1));
-        sfx(SoundEffect.move);
+        moveModal(menu.moved(1));
       case NavKey.a:
         run(_runRow(menu));
       case NavKey.b:
-        sfx(SoundEffect.menuClose);
-        modal.hide();
+        closeModal(SoundEffect.menuClose);
       default:
         break;
     }
@@ -115,8 +106,7 @@ class OptionsMenuInput extends ShellInput {
         modal.hide();
         await ref.read(settingsActionsProvider).removeFromList(menu.node.id);
       case OptionsRow.close:
-        sfx(SoundEffect.menuClose);
-        modal.hide();
+        closeModal(SoundEffect.menuClose);
         await lifecycle?.closeActive();
     }
   }
@@ -130,11 +120,9 @@ class SessionSwitchInput extends ShellInput {
   void handle(NavKey key, SessionSwitchState prompt) {
     switch (key) {
       case NavKey.up:
-        modal.show(prompt.moved(-1));
-        sfx(SoundEffect.move);
+        moveModal(prompt.moved(-1));
       case NavKey.down:
-        modal.show(prompt.moved(1));
-        sfx(SoundEffect.move);
+        moveModal(prompt.moved(1));
       case NavKey.a:
         modal.hide();
         switch (prompt.selected) {
@@ -144,8 +132,7 @@ class SessionSwitchInput extends ShellInput {
             run(_switchTo(prompt.target));
         }
       case NavKey.b:
-        sfx(SoundEffect.menuClose);
-        modal.hide();
+        closeModal(SoundEffect.menuClose);
       default:
         break;
     }

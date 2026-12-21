@@ -42,6 +42,18 @@ class ShellInput {
 
   void sfx(SoundEffect effect) => ref.read(soundEffectsProvider).play(effect);
 
+  /// Replaces the modal in the slot (selection moved) with the move sound.
+  void moveModal(LauncherModal next) {
+    modal.show(next);
+    sfx(SoundEffect.move);
+  }
+
+  /// Closes the modal with the sound [effect].
+  void closeModal(SoundEffect effect) {
+    sfx(effect);
+    modal.hide();
+  }
+
   /// Cursor feedback: a tick when it moved, a bump against the end.
   void cursor(bool moved) =>
       sfx(moved ? SoundEffect.move : SoundEffect.boundary);

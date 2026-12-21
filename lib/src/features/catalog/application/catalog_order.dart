@@ -2,8 +2,8 @@
 // first, and a long row cut short by an "All software" tile that opens the
 // whole catalogue as a grid, last launched first, filtered there (LibraryFilter).
 
-import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 
 /// Orders [nodes] by [recent] (catalogue ids, most recent first). A folder
 /// ranks as its most recently launched child; nodes never launched follow,
@@ -47,11 +47,3 @@ List<CatalogNode> withAllSoftware(
   AllSoftwareFolder all,
   int limit,
 ) => row.length <= limit ? row : List.unmodifiable([...row.take(limit), all]);
-
-/// The "All software" tile: every application of the catalogue in one grid,
-/// whatever its section or folder. Shown with its own glyph instead of the
-/// folder preview, whose first artworks would repeat the row.
-class AllSoftwareFolder extends CatalogFolderNode {
-  AllSoftwareFolder({required super.title, required super.children})
-    : super(id: 'folder:all', badge: '${children.length}');
-}

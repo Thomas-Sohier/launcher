@@ -1,14 +1,16 @@
 // Layer 5 — Settings page (§5.5, §7), Nintendo Switch-inspired layout.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
-import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
-import 'package:switch_launcher/src/features/games/presentation/game_folders_panel_view.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/games/presentation/file_panel_view.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/theme/settings_style.dart';
@@ -30,7 +32,7 @@ class SettingsPage extends StatelessWidget {
 
   /// Game-folders panel shown with a fixed [nav] (previews); otherwise the
   /// content pane subscribes to it.
-  final GameFoldersPanel? gameFolders;
+  final FilePanel? gameFolders;
   final SettingsView view;
   final Settings settings;
 
@@ -137,16 +139,14 @@ class _SettingsContentHost extends ConsumerWidget {
     required this.settings,
   });
   final SettingsNavState? nav;
-  final GameFoldersPanel? gameFolders;
+  final FilePanel? gameFolders;
   final SettingsView view;
   final Settings settings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => _SettingsContentPane(
     nav: nav ?? ref.watch(settingsNavProvider),
-    gameFolders: nav == null
-        ? ref.watch(gameFoldersPanelProvider)
-        : gameFolders,
+    gameFolders: nav == null ? ref.watch(filePanelProvider) : gameFolders,
     view: view,
     settings: settings,
   );
@@ -157,8 +157,10 @@ class _SettingsHintHost extends ConsumerWidget {
   final SettingsNavState? nav;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      _SettingsHintBar(nav: nav ?? ref.watch(settingsNavProvider));
+  Widget build(BuildContext context, WidgetRef ref) => _SettingsHintBar(
+    nav: nav ?? ref.watch(settingsNavProvider),
+    settings: ref.watch(settingsProvider),
+  );
 }
 
 class _SettingsSidebar extends StatelessWidget {
@@ -264,7 +266,7 @@ class _SettingsContentPane extends StatefulWidget {
     required this.settings,
   });
   final SettingsNavState nav;
-  final GameFoldersPanel? gameFolders;
+  final FilePanel? gameFolders;
   final SettingsView view;
   final Settings settings;
 
@@ -280,29 +282,58 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
     super.initState();
     // Opened on a low row: start there instead of off screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.nav.onContent && _scrollController.hasClients) {
-        _scrollController.jumpTo(_rowOffset());
+      if (mounted && widget.nav.onContent) {
+        _scrollToRow(animate: false);
       }
     });
   }
 
-  double _rowOffset() =>
-      (widget.nav.rowIndex * context.style.settings.rowScrollExtent).clamp(
-        0.0,
-        _scrollController.position.maxScrollExtent,
-      );
+  /// One key per row of the open category, to bring the focused one into view.
+  List<GlobalKey> _rowKeys = const [];
+
+  /// Scrolls to the focused row; the first one goes back to the top so the
+  /// category heading stays visible.
+  void _scrollToRow({required bool animate}) {
+    if (!_scrollController.hasClients) return;
+    final cat = widget.nav.category;
+    final rowIndex = widget.nav.rowIndex;
+    final selectable = cat.selectableRowIndexesFor(widget.settings);
+    final duration = animate
+        ? context.style.settings.scrollAnimation
+        : Duration.zero;
+    if (selectable.isEmpty || rowIndex == selectable.first) {
+      if (animate) {
+        _scrollController.animateTo(
+          0,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+      } else {
+        _scrollController.jumpTo(0);
+      }
+      return;
+    }
+    final target = rowIndex < _rowKeys.length
+        ? _rowKeys[rowIndex].currentContext
+        : null;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      alignment: .35,
+      duration: duration,
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   void didUpdateWidget(covariant _SettingsContentPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.nav.onContent &&
-        widget.nav.rowIndex != oldWidget.nav.rowIndex &&
-        _scrollController.hasClients) {
-      _scrollController.animateTo(
-        _rowOffset(),
-        duration: context.style.settings.scrollAnimation,
-        curve: Curves.easeOutCubic,
-      );
+        (widget.nav.rowIndex != oldWidget.nav.rowIndex ||
+            widget.nav.categoryIndex != oldWidget.nav.categoryIndex)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToRow(animate: true);
+      });
     }
   }
 
@@ -312,43 +343,65 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
     super.dispose();
   }
 
+  Widget _buildRow(
+    CatDef cat,
+    int rowIndex,
+    List<int> selectable,
+    AppStrings strings,
+  ) {
+    final def = cat.rows[rowIndex];
+    if (def.isSectionHeading) return _SectionHeading(label: def.label);
+    final isSelected = widget.nav.onContent && rowIndex == widget.nav.rowIndex;
+    final next = rowIndex + 1 < cat.rows.length ? cat.rows[rowIndex + 1] : null;
+    final tile = _SettingRowTile(
+      def: def,
+      isSelected: isSelected,
+      view: widget.view,
+      settings: widget.settings,
+      value: def.value?.call(widget.view, widget.settings, strings) ?? '',
+      editValue: isSelected ? widget.nav.editValue : null,
+      enabled: def.isEnabled(widget.settings),
+      showRule: next != null && !next.isSectionHeading,
+    );
+    return selectable.contains(rowIndex)
+        ? Touchable(
+            target: TouchItem(TouchArea.settingsRow, rowIndex),
+            child: tile,
+          )
+        : tile;
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = context.launcher.strings;
     final cat = widget.nav.category;
+    final selectable = cat.selectableRowIndexesFor(widget.settings);
+    if (_rowKeys.length != cat.rows.length) {
+      _rowKeys = List.generate(cat.rows.length, (_) => GlobalKey());
+    }
     return Stack(
       children: [
-        ListView.builder(
+        Scrollbar(
           controller: _scrollController,
-          padding: context.style.settings.contentPadding,
-          itemCount: cat.rows.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) return _CategoryHeading(cat: cat);
-            final rowIndex = index - 1;
-            final def = cat.rows[rowIndex];
-            if (def.isSectionHeading) return _SectionHeading(label: def.label);
-            final isSelected =
-                widget.nav.onContent && rowIndex == widget.nav.rowIndex;
-            final tile = _SettingRowTile(
-              def: def,
-              isSelected: isSelected,
-              view: widget.view,
-              settings: widget.settings,
-              value:
-                  def.value?.call(widget.view, widget.settings, strings) ?? '',
-              editValue: isSelected ? widget.nav.editValue : null,
-            );
-            return cat.selectableRowIndexes.contains(rowIndex)
-                ? Touchable(
-                    target: TouchItem(TouchArea.settingsRow, rowIndex),
-                    child: tile,
-                  )
-                : tile;
-          },
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            padding: context.style.settings.contentPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _CategoryHeading(cat: cat),
+                for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
+                  KeyedSubtree(
+                    key: _rowKeys[rowIndex],
+                    child: _buildRow(cat, rowIndex, selectable, strings),
+                  ),
+              ],
+            ),
+          ),
         ),
         if (widget.nav.learning) const _LearningOverlay(),
         if (widget.gameFolders case final panel?)
-          GameFoldersPanelView(
+          FilePanelView(
             panel: panel,
             items: switch (panel) {
               GameFoldersList(picker: FolderPicker.application) => [
@@ -419,10 +472,17 @@ class _SettingRowTile extends StatelessWidget {
     required this.value,
     required this.view,
     required this.settings,
+    required this.enabled,
+    required this.showRule,
     this.editValue,
   });
   final RowDef def;
   final bool isSelected;
+  final bool enabled;
+
+  /// Hairline under the row; left out before a section heading and at the
+  /// end of the list.
+  final bool showRule;
   final String value;
   final SettingsView view;
   final Settings settings;
@@ -435,40 +495,62 @@ class _SettingRowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final metrics = style.settings;
-    return Container(
-      decoration: style.surfaces.rowRule,
-      padding: metrics.rowMargin,
-      child: FocusFrame(
-        active: isSelected,
-        radius: style.radii.row,
-        child: AnimatedContainer(
-          duration: metrics.rowAnimation,
-          constraints: BoxConstraints(minHeight: metrics.rowHeight),
-          padding: metrics.rowPadding,
-          decoration: style.surfaces.listRow(focused: isSelected),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.launcher.strings.text(def.label),
-                  style: style.text.listItem,
+    final description = isSelected && def.description != null
+        ? context.launcher.strings.text(def.description!)
+        : null;
+    return Opacity(
+      opacity: enabled ? 1 : metrics.disabledRowOpacity,
+      child: Container(
+        decoration: showRule ? style.surfaces.rowRule : null,
+        padding: metrics.rowMargin,
+        child: FocusFrame(
+          active: isSelected,
+          radius: style.radii.row,
+          child: AnimatedContainer(
+            duration: metrics.rowAnimation,
+            constraints: BoxConstraints(minHeight: metrics.rowHeight),
+            padding: metrics.rowPadding,
+            decoration: style.surfaces.listRow(focused: isSelected),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.launcher.strings.text(def.label),
+                        style: style.text.listItem,
+                      ),
+                      if (description != null)
+                        Text(description, style: style.text.bodyMuted),
+                    ],
+                  ),
                 ),
-              ),
-              if ((editValue, def.stepper) case (final edited?, final stepper?))
-                _Stepper(
-                  value: edited,
-                  stepper: stepper,
-                  style: style.text.valueEdit,
-                )
-              else
-                _RowValue(
-                  def: def,
-                  value: value,
-                  view: view,
-                  settings: settings,
-                  isSelected: isSelected,
-                ),
-            ],
+                if ((editValue, def.stepper) case (
+                  final edited?,
+                  final stepper?,
+                ))
+                  _Stepper(
+                    value: edited,
+                    stepper: stepper,
+                    style: style.text.valueEdit,
+                  )
+                else
+                  _RowValue(
+                    def: def,
+                    value: value,
+                    view: view,
+                    settings: settings,
+                    isSelected: isSelected,
+                  ),
+                if (def.navigates)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: metrics.navigateChevronSize,
+                    color: style.colors.muted,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -497,7 +579,9 @@ class _RowValue extends StatelessWidget {
       return _SwitchPill(on: on(view, settings));
     }
     final gap = SizedBox(width: style.settings.valuePartGap);
-    final chevrons = def.cycles && def.isSelectable;
+    final chevrons = (def.cycles || def.stepper != null) && def.isSelectable;
+    // At rest a stepper shows faint chevrons: ←/→ set it once entered.
+    final faint = def.stepper != null;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -515,12 +599,12 @@ class _RowValue extends StatelessWidget {
         ],
         // The chevrons keep their room when the row is not focused, so the
         // value does not jump as the cursor moves.
-        if (chevrons) _Chevron(left: true, shown: isSelected),
+        if (chevrons) _Chevron(left: true, shown: isSelected, faint: faint),
         Text(
           value,
           style: def.isSelectable ? style.text.value : style.text.valueReadOnly,
         ),
-        if (chevrons) _Chevron(left: false, shown: isSelected),
+        if (chevrons) _Chevron(left: false, shown: isSelected, faint: faint),
       ],
     );
   }
@@ -529,9 +613,12 @@ class _RowValue extends StatelessWidget {
 /// A row value that walks through a list: the chevron marks it as a value
 /// that changes in place, and lights up with the focus.
 class _Chevron extends StatelessWidget {
-  const _Chevron({required this.left, required this.shown});
+  const _Chevron({required this.left, required this.shown, this.faint = false});
   final bool left;
   final bool shown;
+
+  /// Stays visible, dimmed, while the row is not focused.
+  final bool faint;
 
   @override
   Widget build(BuildContext context) {
@@ -539,7 +626,7 @@ class _Chevron extends StatelessWidget {
     return Icon(
       left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
       size: settings.valueChevronSize,
-      color: settings.valueChevron(shown: shown),
+      color: settings.valueChevron(shown: shown, faint: faint),
     );
   }
 }
@@ -712,8 +799,24 @@ class _LearningOverlay extends StatelessWidget {
 }
 
 class _SettingsHintBar extends StatelessWidget {
-  const _SettingsHintBar({required this.nav});
+  const _SettingsHintBar({required this.nav, required this.settings});
   final SettingsNavState nav;
+  final Settings settings;
+
+  /// Label of the A hint for the focused row; null hides it.
+  String? _actionLabel() {
+    if (!nav.onContent) {
+      return nav.category.selectableRowIndexesFor(settings).isNotEmpty
+          ? 'Select'
+          : null;
+    }
+    final row = nav.row;
+    if (!row.isSelectable) return null;
+    if (row.navigates) return 'Open';
+    if (row.isCommand) return 'Run';
+    if (row.stepper != null) return 'Adjust';
+    return 'Change';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -738,13 +841,11 @@ class _SettingsHintBar extends StatelessWidget {
         ],
       );
     }
+    final action = _actionLabel();
     return ControllerHintBar(
       children: [
-        if (nav.onContent || nav.category.selectableRowIndexes.isNotEmpty) ...[
-          ControllerHint(
-            button: 'A',
-            label: strings.text(nav.onContent ? 'Change' : 'Select'),
-          ),
+        if (action != null) ...[
+          ControllerHint(button: 'A', label: strings.text(action)),
           gap,
         ],
         ControllerHint(

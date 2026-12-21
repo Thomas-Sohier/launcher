@@ -13,8 +13,7 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/rule.dart';
+import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class SessionSwitchDialog extends ConsumerWidget {
   const SessionSwitchDialog({super.key});
@@ -43,77 +42,34 @@ class SessionSwitchDialog extends ConsumerWidget {
     final style = context.style;
     final modal = style.modal;
 
-    return ColoredBox(
-      color: style.colors.scrim,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              key: const ValueKey('session-switch-dialog'),
-              width: modal.panelWidth,
-              decoration: style.surfaces.panel,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: modal.headerPadding,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          color: style.colors.accent,
-                          size: modal.headerIconSize,
-                        ),
-                        SizedBox(width: modal.headerIconGap),
-                        Expanded(
-                          child: Text(
-                            strings.text('Close software?'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: style.text.dialogTitle,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Rule(),
-                  Padding(
-                    padding: modal.messagePadding,
-                    child: Text(
-                      strings.closeToStart(
-                        state.running.title,
-                        state.target.title,
-                      ),
-                      style: style.text.bodyMuted,
-                    ),
-                  ),
-                  for (final choice in SessionSwitchChoice.values)
-                    Touchable(
-                      target: TouchItem(TouchArea.choice, choice),
-                      child: _SessionSwitchItem(
-                        choice: choice,
-                        icon: _icons[choice] ?? Icons.circle_outlined,
-                        label: strings.text(_labels[choice] ?? ''),
-                      ),
-                    ),
-                  SizedBox(height: modal.itemInset),
-                  ModalHintFooter(
-                    hints: [
-                      ControllerHint(
-                        button: 'B',
-                        label: strings.text('Cancel'),
-                      ),
-                      ControllerHint(button: 'A', label: strings.text('OK')),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return ModalPanel(
+      panelKey: const ValueKey('session-switch-dialog'),
+      header: ModalHeader(
+        icon: Icons.warning_amber_rounded,
+        title: strings.text('Close software?'),
       ),
+      body: [
+        Padding(
+          padding: modal.messagePadding,
+          child: Text(
+            strings.closeToStart(state.running.title, state.target.title),
+            style: style.text.bodyMuted,
+          ),
+        ),
+        for (final choice in SessionSwitchChoice.values)
+          Touchable(
+            target: TouchItem(TouchArea.choice, choice),
+            child: _SessionSwitchItem(
+              choice: choice,
+              icon: _icons[choice] ?? Icons.circle_outlined,
+              label: strings.text(_labels[choice] ?? ''),
+            ),
+          ),
+      ],
+      hints: [
+        ControllerHint(button: 'B', label: strings.text('Cancel')),
+        ControllerHint(button: 'A', label: strings.text('OK')),
+      ],
     );
   }
 }
@@ -134,42 +90,11 @@ class _SessionSwitchItem extends ConsumerWidget {
     final highlighted = ref.watch(
       sessionSwitchProvider.select((state) => state?.selected == choice),
     );
-    final style = context.style;
-    final modal = style.modal;
-    final destructive = choice == SessionSwitchChoice.close;
-
-    return Padding(
-      padding: modal.itemMargin,
-      child: FocusFrame(
-        active: highlighted,
-        radius: style.radii.small,
-        child: AnimatedContainer(
-          duration: modal.animation,
-          curve: Curves.easeOutCubic,
-          height: modal.itemHeight,
-          padding: modal.itemPadding,
-          decoration: style.surfaces.menuRow(focused: highlighted),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: destructive
-                    ? style.colors.danger
-                    : style.colors.onSurface,
-                size: modal.itemIconSize,
-              ),
-              SizedBox(width: modal.itemIconGap),
-              Expanded(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.menuItem,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ModalMenuItem(
+      icon: icon,
+      label: label,
+      highlighted: highlighted,
+      destructive: choice == SessionSwitchChoice.close,
     );
   }
 }

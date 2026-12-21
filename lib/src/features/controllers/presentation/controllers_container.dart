@@ -29,44 +29,35 @@ class ControllersContainer extends ConsumerWidget {
     final navigation = ref.watch(controllersNavigationProvider);
     final error = ref.watch(controllersErrorProvider);
     final batteries = ref.watch(controllerBatteriesByDeviceProvider);
-    return LauncherScopeHost(
-      child: Scaffold(
-        backgroundColor: ref.watch(themeProvider).colors.background,
-        body: ControllersPage(
-          devices: devices,
-          selectedIndex: navigation.selectedIndex,
-          testingDevicePath: navigation.testingDevicePath,
-          inputStates: input,
-          batteries: batteries,
-          onSelect: ref.read(controllersNavigationProvider.notifier).select,
-          onTestDevice: ref
-              .read(controllersNavigationProvider.notifier)
-              .startTest,
-          onCloseTest: ref
-              .read(controllersNavigationProvider.notifier)
-              .stopTest,
-          learningGuide: navigation.learningGuide,
-          onLearnGuide: () {
-            final input = ref.read(inputServiceProvider);
-            if (!input.canLearn) {
-              ref
-                  .read(toastProvider.notifier)
-                  .error(ref.read(stringsProvider).cannotLearnGuide);
-              return;
-            }
+    return LauncherRouteScaffold(
+      body: ControllersPage(
+        devices: devices,
+        selectedIndex: navigation.selectedIndex,
+        testingDevicePath: navigation.testingDevicePath,
+        inputStates: input,
+        batteries: batteries,
+        onSelect: ref.read(controllersNavigationProvider.notifier).select,
+        onTestDevice: ref
+            .read(controllersNavigationProvider.notifier)
+            .startTest,
+        onCloseTest: ref.read(controllersNavigationProvider.notifier).stopTest,
+        learningGuide: navigation.learningGuide,
+        onLearnGuide: () {
+          final input = ref.read(inputServiceProvider);
+          if (!input.canLearn) {
             ref
-                .read(controllersNavigationProvider.notifier)
-                .startGuideLearning();
-            input.learnNext();
-          },
-          onCancelLearn: () {
-            ref.read(inputServiceProvider).cancelLearn();
-            ref
-                .read(controllersNavigationProvider.notifier)
-                .stopGuideLearning();
-          },
-          errorMessage: error,
-        ),
+                .read(toastProvider.notifier)
+                .error(ref.read(stringsProvider).cannotLearnGuide);
+            return;
+          }
+          ref.read(controllersNavigationProvider.notifier).startGuideLearning();
+          input.learnNext();
+        },
+        onCancelLearn: () {
+          ref.read(inputServiceProvider).cancelLearn();
+          ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
+        },
+        errorMessage: error,
       ),
     );
   }

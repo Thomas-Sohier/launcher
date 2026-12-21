@@ -36,3 +36,18 @@ final class ValueList<E> extends UnmodifiableListView<E> {
   @override
   int get hashCode => Object.hashAll(this);
 }
+
+/// Unmodifiable [Map] equal to any other [ValueMap] with the same entries.
+final class ValueMap<K, V> extends UnmodifiableMapView<K, V> {
+  ValueMap(Map<K, V> entries) : super(Map<K, V>.unmodifiable(entries));
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ValueMap<K, V> && mapEquals(this, other);
+
+  @override
+  int get hashCode => Object.hashAllUnordered(
+    entries.map((entry) => Object.hash(entry.key, entry.value)),
+  );
+}

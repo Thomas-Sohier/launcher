@@ -27,3 +27,14 @@ class ModalNotifier extends Notifier<LauncherModal?> {
 
   void hide() => state = null;
 }
+
+/// [current] moved by [delta] in [order], wrapping at both ends.
+T cycleChoice<T>(List<T> order, T current, int delta) =>
+    order[(order.indexOf(current) + delta) % order.length];
+
+/// Read-only view of the modal slot when it holds a [T], `null` otherwise.
+Provider<T?> modalSliceProvider<T extends LauncherModal>() =>
+    Provider<T?>((ref) {
+      final modal = ref.watch(modalProvider);
+      return modal is T ? modal : null;
+    });

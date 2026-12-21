@@ -98,7 +98,7 @@ Objectif : réduire la taille et la complexité d'`AppController` sans casser le
   - Scoper le completer / callback à l'instance en cours (`inst`) et nettoyer la référence dans `_failStartup`.
 - **Vérification** : test où `onWindow` émet la fenêtre 5 ms après le début de `_awaitWindow()` ; retour immédiat sans dormir 150 ms.
 
-### [~] B5 (ProcessLauncher fait ; reste le branchement `app_controller.dart`) — Ajouter l'annulation à `_launchSteamGame()` (attente de 3 min)
+### [x] B5 — Ajouter l'annulation à `_launchSteamGame()` (attente de 3 min)
 - **Fichiers** : `lib/src/lifecycle/process_launcher.dart` (lignes 263–299), `lib/src/lifecycle/lifecycle_ports.dart`, `lib/src/lifecycle/app_controller.dart`.
 - **Problème** : `_launchSteamGame()` boucle jusqu'à `steamStartTimeout` (3 min par défaut) sans annulation si l'utilisateur annule ou si `AppController.dispose()` est appelé (voir `TODO.md` ligne 21).
 - **Action** :

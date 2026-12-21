@@ -32,10 +32,10 @@ class PowerConfirmState implements LauncherModal {
 
   /// Moves the highlight, wrapping at both ends like the other modal lists.
   PowerConfirmState moved(int delta) {
-    const order = PowerConfirmChoice.values;
-    final index =
-        (order.indexOf(selected) + delta + order.length) % order.length;
-    return PowerConfirmState(action, selected: order[index]);
+    return PowerConfirmState(
+      action,
+      selected: cycleChoice(PowerConfirmChoice.values, selected, delta),
+    );
   }
 
   @override

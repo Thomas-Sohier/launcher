@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 
 ControllerBatteryPort platformControllerBattery() {
   if (Platform.isLinux) return LinuxControllerBattery();
@@ -29,9 +30,10 @@ final controllerBatteryPortProvider = Provider<ControllerBatteryPort>(
 );
 
 final controllerBatteriesProvider =
-    NotifierProvider<ControllerBatteriesNotifier, List<ControllerBattery>>(
-      ControllerBatteriesNotifier.new,
-    );
+    NotifierProvider.autoDispose<
+      ControllerBatteriesNotifier,
+      List<ControllerBattery>
+    >(ControllerBatteriesNotifier.new);
 
 /// Battery of each connected controller, keyed by its
 /// [InputDeviceInfo.eventPath].
@@ -43,7 +45,7 @@ final controllerBatteriesByDeviceProvider =
     Provider<Map<String, ControllerBattery>>((ref) {
       final batteries = ref.watch(controllerBatteriesProvider);
       final gamepads = ref.watch(connectedGamepadsProvider);
-      if (batteries.isEmpty || gamepads.isEmpty) return const {};
+      if (batteries.isEmpty || gamepads.isEmpty) return ValueMap(const {});
       final byNode = {
         for (final battery in batteries)
           if (battery.inputNode case final node?) node: battery,
@@ -61,7 +63,7 @@ final controllerBatteriesByDeviceProvider =
         taken.add(battery);
         attached[gamepad.eventPath] = battery;
       }
-      return attached;
+      return ValueMap(attached);
     });
 
 /// The emptiest battery among the connected controllers, or null when none

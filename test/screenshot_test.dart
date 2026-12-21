@@ -7,11 +7,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
@@ -20,12 +20,13 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_order.d
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
-import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
@@ -670,7 +671,7 @@ void main() {
     int categoryIndex = 0,
     int rowIndex = 0,
     int? editValue,
-    GameFoldersPanel? gameFolders,
+    FilePanel? gameFolders,
     double uiScale = 1,
     SystemInfo system = const SystemInfo(),
     String? address,

@@ -6,6 +6,7 @@
 // stops at [LauncherScopeHost], mounted by the route containers and the Guide
 // view; below it, widgets read `context.launcher`.
 
+import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -66,5 +67,24 @@ class LauncherScopeHost extends ConsumerWidget {
     assetsRoot: ref.watch(assetsRootProvider),
     uiScale: ref.watch(settingsProvider.select((s) => s.uiScale)),
     child: child,
+  );
+}
+
+/// Shell of a full-screen route: the scope host plus a [Scaffold] painted with
+/// the theme background. Only the background colour is watched, so an accent
+/// or metric change does not rebuild the root.
+class LauncherRouteScaffold extends ConsumerWidget {
+  const LauncherRouteScaffold({super.key, required this.body});
+
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LauncherScopeHost(
+    child: Scaffold(
+      backgroundColor: ref.watch(
+        themeProvider.select((t) => t.colors.background),
+      ),
+      body: body,
+    ),
   );
 }

@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
@@ -88,14 +89,6 @@ class _TileRowState extends State<TileRow> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final titleWidth = math.min(width - 2 * m.safeInset, m.tileSize * 2.6);
-        final titleLeft =
-            (m.rowStart +
-                    (selected - first) * step +
-                    (m.tileSize - titleWidth) / 2)
-                .clamp(m.safeInset, width - m.safeInset - titleWidth)
-                .toDouble();
         final target = m.rowStart - first * step;
 
         final row = ClipRect(
@@ -113,17 +106,6 @@ class _TileRowState extends State<TileRow> {
                 for (var i = from; i <= to; i++)
                   if (i != selected) _positioned(i, step, selected: false),
                 _positioned(selected, step, selected: true),
-                Positioned(
-                  left: titleLeft - m.rowStart + first * step,
-                  top: 0,
-                  width: titleWidth,
-                  height: m.titleBandHeight,
-                  child: AnimatedOpacity(
-                    opacity: widget.focused ? 1 : 0,
-                    duration: home.dockAnimation,
-                    child: SelectedTitle(node: entries[selected]),
-                  ),
-                ),
               ],
             ),
           ),
@@ -141,7 +123,27 @@ class _TileRowState extends State<TileRow> {
             tileWidth: m.tileSize,
             tileHeight: m.tileHeight,
             count: entries.length,
-            child: row,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                row,
+                // Outside the scroll transform: the title stays put.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: TileTitleBand(
+                    node: entries[selected],
+                    anchorX:
+                        m.rowStart + (selected - first) * step + m.tileSize / 2,
+                    tileWidth: m.tileSize,
+                    safeInset: m.safeInset,
+                    height: m.titleBandHeight,
+                    visible: widget.focused,
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

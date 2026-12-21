@@ -9,10 +9,10 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
-import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
-import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
@@ -227,7 +227,7 @@ void main() {
       );
       addTearDown(container.dispose);
       // The port's first reading lands asynchronously: subscribe, then pump.
-      container.read(controllerBatteriesProvider);
+      container.listen(controllerBatteriesProvider, (_, __) {});
       await pumpEventQueue();
 
       final attached = container.read(controllerBatteriesByDeviceProvider);
@@ -275,25 +275,22 @@ void main() {
           },
         ),
       );
-      final panel = container.read(gameFoldersPanelProvider.notifier);
+      final panel = container.read(filePanelProvider.notifier);
       panel.pickPicture();
       await pumpEventQueue();
       expect(
-        (container.read(gameFoldersPanelProvider)! as GameFolderBrowser)
-            .atRoots,
+        (container.read(filePanelProvider)! as GameFolderBrowser).atRoots,
         isTrue,
       );
 
       await panel.browse('/home/kiosk');
-      final home =
-          container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
+      final home = container.read(filePanelProvider)! as GameFolderBrowser;
       expect(home.picksFile, isTrue);
       expect(home.files, isEmpty);
       expect(home.selectedFolder, '/home/kiosk/Photos');
 
       await panel.browse('/home/kiosk/Photos');
-      final photos =
-          container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
+      final photos = container.read(filePanelProvider)! as GameFolderBrowser;
       expect(photos.files, ['/home/kiosk/Photos/me.png']);
       expect(photos.selectedFile, '/home/kiosk/Photos/me.png');
       // No "Use this folder" row in picture mode.
@@ -303,19 +300,18 @@ void main() {
 
     test('B goes up the folders, then closes the picker', () async {
       final container = await _container(const Settings());
-      final panel = container.read(gameFoldersPanelProvider.notifier);
+      final panel = container.read(filePanelProvider.notifier);
       panel.pickPicture();
       await pumpEventQueue();
       await panel.browse('/home/kiosk');
       panel.back();
       await pumpEventQueue();
       expect(
-        (container.read(gameFoldersPanelProvider)! as GameFolderBrowser)
-            .atRoots,
+        (container.read(filePanelProvider)! as GameFolderBrowser).atRoots,
         isTrue,
       );
       panel.back();
-      expect(container.read(gameFoldersPanelProvider), isNull);
+      expect(container.read(filePanelProvider), isNull);
     });
 
     test('the picked picture is saved and the key round-trips', () async {

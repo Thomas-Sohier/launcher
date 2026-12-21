@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 
 void main() {
   test('controller focus skips informational settings rows', () {
@@ -219,5 +220,30 @@ void main() {
         if (french.text(heading) == heading) heading,
     };
     expect(untranslated.difference(sameInFrench), isEmpty);
+  });
+
+  test('controller focus skips a row that enabledWhen turns off', () {
+    final container = ProviderContainer(
+      overrides: [
+        settingsProvider.overrideWithValue(const Settings(soundEffects: false)),
+      ],
+    );
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+    final audio = kSettingsSchema.indexWhere((c) => c.title == 'Audio');
+    final volume = kSettingsSchema[audio].rows.indexWhere(
+      (r) => r.label == 'Volume',
+    );
+
+    expect(
+      kSettingsSchema[audio].selectableRowIndexesFor(
+        const Settings(soundEffects: false),
+      ),
+      isNot(contains(volume)),
+    );
+    expect(navigation.selectCategory(audio), isTrue);
+    expect(navigation.intoContent(), isTrue);
+    expect(navigation.down(), isFalse);
+    expect(navigation.selectRow(volume), isFalse);
   });
 }

@@ -42,7 +42,7 @@ class ControllerInputSnapshot {
 }
 
 final controllersInputProvider =
-    NotifierProvider<
+    NotifierProvider.autoDispose<
       ControllersInputNotifier,
       Map<String, ControllerInputSnapshot>
     >(ControllersInputNotifier.new);

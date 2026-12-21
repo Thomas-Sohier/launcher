@@ -58,7 +58,11 @@ class SettingsStyle {
   double get headingIconSize => 38 * unit;
   double get headingGap => 18 * unit;
   double get rowHeight => 74 * unit;
-  double get rowScrollExtent => 90 * unit;
+  double get navigateChevronSize => 32 * unit;
+  double get sectionHeadingTopPadding => 30 * unit;
+
+  /// Opacity of a row that has no effect right now (`enabledWhen`).
+  double get disabledRowOpacity => .45;
   double get rowBottomMargin => 8 * unit;
   double get currentMarkerWidth => 5 * unit;
   double get rowHorizontalPadding => 24 * unit;
@@ -125,7 +129,7 @@ class SettingsStyle {
   );
   EdgeInsets get sectionHeadingPadding => EdgeInsets.fromLTRB(
     rowHorizontalPadding,
-    rowBottomMargin * 2,
+    sectionHeadingTopPadding,
     rowHorizontalPadding,
     rowBottomMargin,
   );
@@ -197,9 +201,10 @@ class SettingsStyle {
     border: Border.all(color: colors.accent, width: focusBorderWidth),
   );
 
-  /// Chevron of a row value: invisible until the row holds the focus.
-  Color valueChevron({required bool shown}) =>
-      colors.accent.withValues(alpha: shown ? 1 : 0);
+  /// Chevron of a row value: invisible (or [faint] for a stepper) until the row
+  /// holds the focus.
+  Color valueChevron({required bool shown, bool faint = false}) =>
+      shown ? colors.accent : colors.muted.withValues(alpha: faint ? .35 : 0);
 
   /// Chevron beside a value being stepped: dimmed at the bounds.
   Color stepperChevron({required bool enabled}) =>

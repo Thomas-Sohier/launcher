@@ -32,7 +32,7 @@ bool appSourceEnabled(Settings settings, CatalogSourceKind kind) =>
       CatalogSourceKind.flatpak => settings.flatpakSource,
       CatalogSourceKind.desktop => settings.desktopSource,
       CatalogSourceKind.emulation => settings.emulationSource,
-      _ => false,
+      CatalogSourceKind.local || CatalogSourceKind.other => false,
     };
 
 /// An installed application with the file of its cover, when it has one.

@@ -69,7 +69,7 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
 - **Réalisé** : `RowDef` gagne `navigates`, `isCommand`, `description` (clé `AppStrings`) et `enabledWhen` (+ `isEnabled(Settings)`) ; `Picture` a `cycles: true` ; `Volume` dépend de `soundEffects`, `Close Steam after the game` de `steamSource`. Décision : cette dernière ligne est **conservée et annotée** (`description: 'Not applied yet'`, affichée par `S3`) jusqu'au chantier `TODO.md` (`close_steam_after_game`). `enabledWhen` n'est pas encore honoré par la navigation (`S6`) ni dessiné (`S3`).
 - **Vérification** : modèle pur sans dépendance Flutter widget/Riverpod ; `dart run tool/check.dart` vert.
 
-### [ ] S3 — Différencier visuellement les types de lignes et aérer les sections
+### [x] S3 — Différencier visuellement les types de lignes et aérer les sections
 - **Fichiers** : `lib/src/features/settings/presentation/settings_page.dart` (lignes 321–348, 398–527, 625–667), `lib/src/shared/theme/settings_style.dart` (lignes 126–136).
 - **Problèmes** :
   1. Navigation, action immédiate, cycle et lecture seule ont un habillage trop proche (pas de chevron `›` de navigation pour les sous-pages).
@@ -81,18 +81,20 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
   - Afficher les lignes désactivées (`enabledWhen == false`) en style atténué (rôle de couleur depuis `context.style`).
   - Afficher `description` sobrement (sous le libellé ou dans une ligne discrète dédiée à la ligne sélectionnée, pour éviter d'alourdir toutes les lignes à la fois).
   - Augmenter l'espace supérieur de `sectionHeadingPadding` (ex. `~28–32 * unit`) et omettre `rowRule` sur la ligne juste avant un `_SectionHeading` ou en fin de liste.
+- **Réalisé** : chevron `›` sur les lignes `navigates`, chevrons discrets au repos sur les steppers, lignes `enabledWhen` atténuées (`disabledRowOpacity`), `description` sous le libellé de la ligne sélectionnée, espace au-dessus des titres de section 30 × unit, filet omis avant un titre de section et en fin de liste. Goldens non régénérés (screenshot_test ne compile pas pour l'instant : `ThemeData` material_ui, hors périmètre).
 - **Vérification** : `test/theme_debt_test.dart` vert (aucun style codé en dur) ; revue visuelle des nouveaux goldens `settings_*.png`.
 
-### [ ] S4 — Corriger le scroll du panneau de contenu + indicateur de défilement
+### [x] S4 — Corriger le scroll du panneau de contenu + indicateur de défilement
 - **Fichier** : `lib/src/features/settings/presentation/settings_page.dart` (lignes 275–328).
 - **Problème** : `_rowOffset()` calcule `widget.nav.rowIndex * context.style.settings.rowScrollExtent` (`90 * unit`). Dès qu'il y a des `_SectionHeading` ou un `_CategoryHeading` de hauteur différente, l'offset dérive et coupe le titre de catégorie en haut (visible sur `settings_appearance_1920x1080.png`). De plus, aucun repère visuel n'indique qu'il reste du contenu hors écran.
 - **Action** :
   - Attacher une `GlobalKey` par ligne (ou par index de `cat.rows`) et utiliser `Scrollable.ensureVisible` avec un léger contexte (`alignmentPolicy` / `alignment`) — en gardant la première ligne avec le `_CategoryHeading` visible quand on est en haut.
   - Ajouter un indicateur de défilement discret (barre fine ou chevrons haut/bas dans `settings_style.dart`) affiché uniquement quand `maxScrollExtent > 0`.
   - Vérifier la compatibilité avec le défilement tactile (noté dans `TODO.md` ligne 228).
+- **Réalisé** : `ListView.builder` + `rowScrollExtent` remplacés par `SingleChildScrollView` + `GlobalKey` par ligne et `Scrollable.ensureVisible` ; la première ligne sélectionnable remonte en haut (titre de catégorie visible) ; `Scrollbar` fin, visible seulement si le contenu dépasse. Non vérifié au tactile sur la cible.
 - **Vérification** : naviguer du haut en bas d'`Accueil` et `Bibliothèque` sans couper le focus ni le titre de catégorie en haut.
 
-### [ ] S5 — Adapter dynamiquement le libellé `A` du pied de page
+### [x] S5 — Adapter dynamiquement le libellé `A` du pied de page
 - **Fichiers** : `lib/src/features/settings/presentation/settings_page.dart` (lignes 714–757), `lib/src/i18n/strings.dart`.
 - **Problème** : `_SettingsHintBar` affiche toujours `Change` / `Modifier` dès que `nav.onContent` est vrai (ligne 746), y compris sur une ligne en **lecture seule** (`About`, `Name`, `Detected games`), une ligne de **navigation** (`Connected controllers`, `Game folders`) ou une **commande** (`Scan folders again`).
 - **Action** :
@@ -102,15 +104,17 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
     - `stepper` (hors édition) → `Adjust` / `Régler`
     - `toggle` / `cycles` → `Change` / `Modifier`
     - lecture seule (`!row.isSelectable`) → masquer le rappel `A` (garder `B`).
+- **Réalisé** : libellé de `A` dérivé de la ligne (`Open`, `Run` — clé ajoutée —, `Adjust`, `Change`) ; masqué sur lecture seule.
 - **Vérification** : vérifier le pied de page sur `About` (pas de `A`), sur `Connected controllers` (`Ouvrir`), sur `Interface size` (`Régler`), sur `Tile order` (`Modifier`).
 
-### [ ] S6 — Respecter `enabledWhen` dans `SettingsNavNotifier`
+### [x] S6 — Respecter `enabledWhen` dans `SettingsNavNotifier`
 - **Fichiers** : `lib/src/features/settings/application/settings_providers.dart` (lignes 62–154), `lib/src/features/settings/models/settings_schema.dart`.
 - **Dépend de** : `S2`.
 - **Problème** : si une ligne devient inactive (`Volume` quand `Sound effects` est off, `Close Steam after the game` quand `Steam games` est off), la navigation manette/tactile ne doit pas permettre de l'actionner (ni la garder sélectionnée de façon incohérente).
 - **Action** :
   - Passer `Settings` à un helper `selectableRowIndexesFor(Settings s)` (ou garder `selectableRowIndexes` en défaut et ajouter un helper filtré) utilisé par `SettingsNavNotifier` et `settings_page.dart` (`Touchable`).
   - L'utilisateur voit la ligne grisée mais le focus manette la saute proprement (ou la désactive en `A` selon le choix retenu — préférer sauter la ligne pour une UX console fluide).
+- **Réalisé** : `CatDef.selectableRowIndexesFor(Settings)` utilisé par `SettingsNavNotifier` et la page (tactile) ; test dans `test/settings_navigation_test.dart`.
 - **Vérification** : test unitaire où `soundEffects` passe à `false` : `down()`/`up()` sautent `Volume`, et le tactile ignore un appui dessus.
 
 ---
@@ -118,5 +122,5 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
 ## À ne pas toucher ici
 - La persistance TOML (`config_model.dart`, `config_providers.dart`) et les clés de configuration existantes.
 - L'architecture `SettingsContainer` / `SettingsPage` / `SettingsActions` (les actions métier restent dans `SettingsActions`).
-- Le navigateur de fichiers (`GameFoldersPanel*`, son renommage est dans `docs/arch/05-catalog-settings-hygiene.md` tâche `C6`).
+- Le navigateur de fichiers (`FilePanel*`, renommé en C6).
 - Les nouvelles pages produit (`Affichage/Overscan`, `Réseau/SSID`, clavier virtuel) qui restent suivies dans `TODO_QOL.md`.

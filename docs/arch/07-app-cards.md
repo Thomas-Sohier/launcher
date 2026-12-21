@@ -44,7 +44,7 @@ Périmètre :
   - Convertir `LauncherText.badge` et `LauncherText.status` sur `role(...)`.
 - **Vérification** : `test/theme_debt_test.dart` vert ; aucun changement visuel involontaire sur les autres écrans.
 
-### [ ] U2 — Corriger le centrage et le débordement du titre via `TileTitleBand`
+### [x] U2 — Corriger le centrage et le débordement du titre via `TileTitleBand`
 - **Fichiers** : nouveau `lib/src/features/home/presentation/widgets/tile_title_band.dart`, `lib/src/features/home/presentation/widgets/tile_row.dart` (lignes 92–128), `lib/src/features/home/presentation/widgets/tile_grid.dart` (lignes 92–125), `lib/src/features/home/presentation/widgets/catalog_tile.dart` (lignes 19–49).
 - **Problèmes** (visibles sur `home_retained_local_1920x1080.png`, `home_all_software_1920x1080.png`, `home_folders_before_click_1920x1080.png`, `home_folder_local_after_click_1920x1080.png`) :
   1. `titleWidth = min(width - 2 * safeInset, tileSize * 2.6)` est trop large : `.clamp(safeInset, width - safeInset - titleWidth)` pousse la boîte contre le bord, et `TextAlign.center` décale le texte **tout à droite de la 1re tuile** (`Kodi`, `PC local`, `RetroArch`) ou **au-dessus de la tuile voisine à droite** (`Tous les logiciels 14 applications` au-dessus de `Dolphin`).
@@ -61,7 +61,7 @@ Périmètre :
     - un titre très long est tronqué avec ellipse sans déborder ni lever d'erreur de layout.
   - Revue visuelle des 4 goldens cités plus haut.
 
-### [ ] U3 — Extraire `AppArtwork` (chargement d'image unique et réutilisable)
+### [x] U3 — Extraire `AppArtwork` (chargement d'image unique et réutilisable)
 - **Fichiers** : nouveau `lib/src/shared/widgets/app_artwork.dart`, puis branchement dans `CatalogTile`, `FolderTilePreview` (`catalog_tile.dart:92–101, 172–192, 231–237`) et `OverlayMenu` (`overlay_menu.dart:169–213`).
 - **Problème** : la résolution `Uri` → `resolveAssetPath` → `Image.file` avec `cacheWidth: (width * dpr).round()` et `errorBuilder` est dupliquée 3 fois.
 - **Action** :
@@ -70,7 +70,7 @@ Périmètre :
   - Réutiliser `AppArtwork` partout où une jaquette d'app est affichée (tuile accueil/grille, vignette 2×2 de dossier, vignette header `OverlayMenu`).
 - **Vérification** : tests unitaires/widgets avec URI `null`, `file://`, asset relatif, et fichier introuvable (bascule vers `fallback` sans erreur).
 
-### [ ] U4 — Extraire `AppPlaceholderCover` (layout anti-collision & ligne de base stable)
+### [x] U4 — Extraire `AppPlaceholderCover` (layout anti-collision & ligne de base stable)
 - **Fichiers** : nouveau `lib/src/shared/widgets/app_placeholder_cover.dart`, `lib/src/shared/theme/home_style.dart`.
 - **Problèmes** (`catalog_tile.dart:239–277`, visibles sur `home_1920x1080.png` et `home_folder_local_after_click_1920x1080.png`) :
   1. Le monogramme est centré dans tout le cadre tandis que le titre est en `Positioned` en bas : risque de proximité/collision sur les tuiles `16:9` ou petites tuiles de grille (`PPSSPP`, `mGBA`).
@@ -82,7 +82,7 @@ Périmètre :
   - Prévoir un booléen optionnel `showCaption` (défaut `true`) pour faciliter une évolution future vers des covers épurées.
 - **Vérification** : tests de rendu sur ratios `1:1`, `4:3` et `16:9` (petite grille et grande rangée), avec titre court, titre très long et avec/sans badge — zéro overflow (`tester.takeException() == null`).
 
-### [ ] U5 — Découper `catalog_tile.dart` en composants atomiques
+### [x] U5 — Découper `catalog_tile.dart` en composants atomiques
 - **Fichiers** :
   - nouveau `lib/src/shared/widgets/tile_overlays.dart` (`TileBadge`, `SessionIndicator`, `FavoriteStar` pilotés par `HomeStyle`)
   - nouveau `lib/src/features/home/presentation/widgets/folder_tile_preview.dart` (aperçu 2×2 ou icône pour `CatalogFolder` / `AllSoftwareFolder`)

@@ -267,6 +267,7 @@ const _fr = <String, String>{
   'Close': 'Fermer',
   'Start': 'Démarrer',
   'Open': 'Ouvrir',
+  'Run': 'Lancer',
   'Power': 'Alimentation',
   'Power options': 'Options d’alimentation',
   'Sleep': 'Veille',

@@ -7,21 +7,19 @@
 // fallback composition (no gtk-layer-shell), which reads as a broken layout.
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
-import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
+import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/rule.dart';
+import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class OverlayMenu extends ConsumerStatefulWidget {
   const OverlayMenu({
@@ -84,69 +82,36 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
     final style = context.style;
     final modal = style.modal;
 
-    return ColoredBox(
-      color: style.colors.scrim,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return ModalPanel(
+      panelKey: const ValueKey('overlay-panel'),
+      header: ModalHeader(
+        leading: _OverlayThumbnail(artwork: widget.artwork),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              key: const ValueKey('overlay-panel'),
-              width: modal.panelWidth,
-              decoration: style.surfaces.panel,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: modal.headerPadding,
-                    child: Row(
-                      children: [
-                        _OverlayThumbnail(
-                          artwork: widget.artwork,
-                          assetsRoot: scope.assetsRoot,
-                        ),
-                        SizedBox(width: modal.headerIconGap),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.appTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: style.text.dialogTitle,
-                              ),
-                              SizedBox(height: modal.titleGap),
-                              Text(
-                                _status(strings),
-                                style: style.text.bodyMuted,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Rule(),
-                  SizedBox(height: modal.itemInset),
-                  for (final choice in OverlayMenu.order)
-                    Touchable(
-                      target: TouchItem(TouchArea.choice, choice),
-                      child: _OverlayItem(choice: choice),
-                    ),
-                  SizedBox(height: modal.itemInset),
-                  ModalHintFooter(
-                    hints: [
-                      ControllerHint(button: 'B', label: strings.text('Back')),
-                      ControllerHint(button: 'A', label: strings.text('OK')),
-                    ],
-                  ),
-                ],
-              ),
+            Text(
+              widget.appTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.dialogTitle,
             ),
+            SizedBox(height: modal.titleGap),
+            Text(_status(strings), style: style.text.bodyMuted),
           ],
         ),
       ),
+      body: [
+        SizedBox(height: modal.itemInset),
+        for (final choice in OverlayMenu.order)
+          Touchable(
+            target: TouchItem(TouchArea.choice, choice),
+            child: _OverlayItem(choice: choice),
+          ),
+      ],
+      hints: [
+        ControllerHint(button: 'B', label: strings.text('Back')),
+        ControllerHint(button: 'A', label: strings.text('OK')),
+      ],
     );
   }
 
@@ -167,39 +132,24 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
 /// Cover of the paused application, or the state icon when it has none (or
 /// the file went away): the header never shows a broken image.
 class _OverlayThumbnail extends StatelessWidget {
-  const _OverlayThumbnail({required this.artwork, required this.assetsRoot});
+  const _OverlayThumbnail({required this.artwork});
 
   final Uri? artwork;
-  final String assetsRoot;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final size = style.modal.thumbnailSize;
-    final path = _path;
     return SizedBox.square(
       dimension: size,
-      child: ClipRRect(
+      child: AppArtwork(
+        artwork: artwork,
+        width: size,
+        height: size,
         borderRadius: style.radii.borderSmall,
-        child: path == null
-            ? _icon(style)
-            : Image.file(
-                File(path),
-                fit: BoxFit.cover,
-                cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-                errorBuilder: (_, __, ___) => _icon(style),
-              ),
+        fallback: _icon(style),
       ),
     );
-  }
-
-  String? get _path {
-    final artwork = this.artwork;
-    if (artwork == null) return null;
-    return artwork.scheme == 'file'
-        ? artwork.toFilePath()
-        : resolveAssetPath(assetsRoot, artwork.toString());
   }
 
   Widget _icon(LauncherStyle style) => Padding(
@@ -236,40 +186,11 @@ class _OverlayItem extends ConsumerWidget {
     final highlighted = ref.watch(
       overlayProvider.select((current) => current == choice),
     );
-    final style = context.style;
-    final modal = style.modal;
-    final quit = choice == OverlayChoice.quit;
-
-    return Padding(
-      padding: modal.itemMargin,
-      child: FocusFrame(
-        active: highlighted,
-        radius: style.radii.small,
-        child: AnimatedContainer(
-          duration: modal.animation,
-          curve: Curves.easeOutCubic,
-          height: modal.itemHeight,
-          padding: modal.itemPadding,
-          decoration: style.surfaces.menuRow(focused: highlighted),
-          child: Row(
-            children: [
-              Icon(
-                _icons[choice],
-                color: quit ? style.colors.danger : style.colors.onSurface,
-                size: modal.itemIconSize,
-              ),
-              SizedBox(width: modal.itemIconGap),
-              Expanded(
-                child: Text(
-                  _label(context.launcher.strings),
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.menuItem,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ModalMenuItem(
+      icon: _icons[choice] ?? Icons.circle_outlined,
+      label: _label(context.launcher.strings),
+      highlighted: highlighted,
+      destructive: choice == OverlayChoice.quit,
     );
   }
 }

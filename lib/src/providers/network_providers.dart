@@ -23,7 +23,7 @@ NetworkPort Function() createNetworkPort = platformNetwork;
 final networkPortProvider = Provider<NetworkPort>((_) => createNetworkPort());
 
 final networkStatusProvider =
-    NotifierProvider<NetworkStatusNotifier, NetworkStatus>(
+    NotifierProvider.autoDispose<NetworkStatusNotifier, NetworkStatus>(
       NetworkStatusNotifier.new,
     );
 

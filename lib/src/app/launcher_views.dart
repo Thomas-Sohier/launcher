@@ -12,12 +12,9 @@ import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
-import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
-import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
-import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
+import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
-import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
@@ -43,8 +40,10 @@ class LauncherViewsRoot extends ConsumerWidget {
     final mainView = ui.PlatformDispatcher.instance.implicitView;
     if (mainView == null) return child;
 
-    final viewState = ref.watch(launcherViewsProvider);
-    final guideView = _viewById(viewState.guideViewId);
+    final guideViewId = ref.watch(
+      launcherViewsProvider.select((v) => v.guideViewId),
+    );
+    final guideView = _viewById(guideViewId);
     final main = View(view: mainView, child: child);
     if (guideView == null) return main;
 
@@ -77,7 +76,7 @@ class GuideWindowContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final content = Theme(
-      data: ref.watch(themeProvider).material,
+      data: ref.watch(themeProvider.select((t) => t.material)),
       child: const Directionality(
         textDirection: TextDirection.ltr,
         child: LauncherScopeHost(
@@ -105,19 +104,6 @@ class _NativeOverlaySurface extends ConsumerWidget {
           ? const SizedBox.shrink()
           : const QuickMenu();
     }
-    final snapshot = ref.watch(lifecycleSnapshotProvider).value;
-    final active = ref.read(appControllerProvider)?.active;
-    final title = snapshot?.title ?? active?.entry.title ?? '';
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        OverlayMenu(appTitle: title, artwork: active?.entry.artwork),
-        // The Guide menu's Power row opens the dock's modal. It has to live in
-        // this view: it is the surface the player sees, the home view is under
-        // the paused application.
-        const PowerMenu(),
-        const PowerConfirmDialog(),
-      ],
-    );
+    return const GuideOverlayContent();
   }
 }

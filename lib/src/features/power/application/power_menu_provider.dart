@@ -19,9 +19,4 @@ final powerMenuProvider = Provider<PowerAction?>(
 );
 
 /// The confirmation of a destructive action, or `null` while it is closed.
-final powerConfirmProvider = Provider<PowerConfirmState?>(
-  (ref) => switch (ref.watch(modalProvider)) {
-    final PowerConfirmState state => state,
-    _ => null,
-  },
-);
+final powerConfirmProvider = modalSliceProvider<PowerConfirmState>();

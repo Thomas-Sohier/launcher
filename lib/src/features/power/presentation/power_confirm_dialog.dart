@@ -13,8 +13,7 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/rule.dart';
+import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class PowerConfirmDialog extends ConsumerWidget {
   const PowerConfirmDialog({super.key});
@@ -41,78 +40,47 @@ class PowerConfirmDialog extends ConsumerWidget {
     final modal = style.modal;
     final action = strings.text(state.isPowerOff ? 'Power off' : 'Restart');
 
-    return ColoredBox(
-      color: style.colors.scrim,
-      child: Center(
-        child: Container(
-          key: const ValueKey('power-confirm-dialog'),
-          width: modal.panelWidth,
-          decoration: style.surfaces.panel,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: modal.headerPadding,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      color: style.colors.danger,
-                      size: modal.headerIconSize,
-                    ),
-                    SizedBox(width: modal.headerIconGap),
-                    Expanded(
-                      child: Text(
-                        strings.labelled('Confirm', action),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.text.dialogTitle,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Rule(),
-              Padding(
-                padding: modal.messagePadding,
-                child: Text(
-                  strings.text(
-                    state.isPowerOff
-                        ? 'The machine will shut down. The launcher follows.'
-                        : 'The machine will restart. The launcher follows.',
-                  ),
-                  style: style.text.bodyMuted,
-                ),
-              ),
-              for (final choice in PowerConfirmChoice.values)
-                Touchable(
-                  target: TouchItem(TouchArea.choice, choice),
-                  child: _PowerConfirmItem(
-                    choice: choice,
-                    // The confirm row names the action: "Yes, restart" beats a
-                    // bare "Yes" when the panel is read from the couch.
-                    label: strings.text(
-                      choice == PowerConfirmChoice.confirm
-                          ? state.isPowerOff
-                                ? 'Yes, shut down'
-                                : 'Yes, restart'
-                          : _cancelLabel,
-                    ),
-                    icon: _icons[choice] ?? Icons.circle_outlined,
-                  ),
-                ),
-              SizedBox(height: modal.itemInset),
-              ModalHintFooter(
-                hints: [
-                  ControllerHint(button: 'B', label: strings.text('Cancel')),
-                  ControllerHint(button: 'A', label: strings.text('OK')),
-                ],
-              ),
-            ],
+    return ModalPanel(
+      panelKey: const ValueKey('power-confirm-dialog'),
+      header: ModalHeader(
+        icon: Icons.warning_amber_rounded,
+        iconColor: style.colors.danger,
+        title: strings.labelled('Confirm', action),
+      ),
+      body: [
+        Padding(
+          padding: modal.messagePadding,
+          child: Text(
+            strings.text(
+              state.isPowerOff
+                  ? 'The machine will shut down. The launcher follows.'
+                  : 'The machine will restart. The launcher follows.',
+            ),
+            style: style.text.bodyMuted,
           ),
         ),
-      ),
+        for (final choice in PowerConfirmChoice.values)
+          Touchable(
+            target: TouchItem(TouchArea.choice, choice),
+            child: _PowerConfirmItem(
+              choice: choice,
+              // The confirm row names the action: "Yes, restart" beats a
+              // bare "Yes" when the panel is read from the couch.
+              label: strings.text(
+                choice == PowerConfirmChoice.confirm
+                    ? state.isPowerOff
+                          ? 'Yes, shut down'
+                          : 'Yes, restart'
+                    : _cancelLabel,
+              ),
+              icon: _icons[choice] ?? Icons.circle_outlined,
+            ),
+          ),
+      ],
+      hints: [
+        ControllerHint(button: 'B', label: strings.text('Cancel')),
+        ControllerHint(button: 'A', label: strings.text('OK')),
+      ],
     );
   }
 }
@@ -133,42 +101,11 @@ class _PowerConfirmItem extends ConsumerWidget {
     final highlighted = ref.watch(
       powerConfirmProvider.select((state) => state?.selected == choice),
     );
-    final style = context.style;
-    final modal = style.modal;
-    final destructive = choice == PowerConfirmChoice.confirm;
-
-    return Padding(
-      padding: modal.itemMargin,
-      child: FocusFrame(
-        active: highlighted,
-        radius: style.radii.small,
-        child: AnimatedContainer(
-          duration: modal.animation,
-          curve: Curves.easeOutCubic,
-          height: modal.itemHeight,
-          padding: modal.itemPadding,
-          decoration: style.surfaces.menuRow(focused: highlighted),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: destructive
-                    ? style.colors.danger
-                    : style.colors.onSurface,
-                size: modal.itemIconSize,
-              ),
-              SizedBox(width: modal.itemIconGap),
-              Expanded(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.menuItem,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ModalMenuItem(
+      icon: icon,
+      label: label,
+      highlighted: highlighted,
+      destructive: choice == PowerConfirmChoice.confirm,
     );
   }
 }

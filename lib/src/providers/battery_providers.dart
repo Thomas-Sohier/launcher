@@ -21,7 +21,7 @@ BatteryPort Function() createBatteryPort = platformBattery;
 final batteryPortProvider = Provider<BatteryPort>((_) => createBatteryPort());
 
 final batteryStatusProvider =
-    NotifierProvider<BatteryStatusNotifier, BatteryStatus?>(
+    NotifierProvider.autoDispose<BatteryStatusNotifier, BatteryStatus?>(
       BatteryStatusNotifier.new,
     );
 

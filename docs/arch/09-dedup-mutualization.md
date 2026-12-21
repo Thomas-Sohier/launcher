@@ -17,17 +17,17 @@ nouvelles features.
 
 | ID | Cible | Impact | Risque |
 |---|---|---|---|
-| `D1` | Modales (`ModalPanel`, `ModalHeader`, `ModalMenuItem`, `ModalConfirmDialog`) | Élevé (~250 lignes supprimées) | Faible → Moyen |
-| `D2` | Contenu Guide partagé (`GuideOverlayContent`) | Moyen (cohérence 1 vue / 2 vues) | Faible |
-| `D3` | États modaux, sélection circulaire & navigation `modal_input` | Moyen (sécurité `==` + DRY) | Faible |
+| [x] `D1` | Modales (`ModalPanel`, `ModalHeader`, `ModalMenuItem`, `ModalConfirmDialog`) | Élevé (~250 lignes supprimées) | Faible → Moyen |
+| [x] `D2` | Contenu Guide partagé (`GuideOverlayContent`) | Moyen (cohérence 1 vue / 2 vues) | Faible |
+| [x] `D3` | États modaux, sélection circulaire & navigation `modal_input` | Moyen (sécurité `==` + DRY) | Faible |
 | `D4` | Providers `Stream` (`network`, `battery`, `controller_battery`) | Faible → Moyen | Faible |
-| `D5` | Shell de route commun (`LauncherRouteScaffold`) | Faible | Faible |
+| [x] `D5` | Shell de route commun (`LauncherRouteScaffold`) | Faible | Faible |
 | `D6` | Résolution d'assets & images (`resolveAssetPath` / `AppArtwork`) | Moyen | Faible |
 | `D7` | Réduction de `_mergeSettings` (`config_providers.dart`) | Élevé (anti-oubli de champ) | Moyen |
 
 ---
 
-## `D1` — Unifier la famille des modales (`shared/widgets/modal_panel.dart`)
+## [x] `D1` — Unifier la famille des modales (`shared/widgets/modal_panel.dart`)
 
 ### Constat vérifié
 Six overlays / modales dupliquent la même coquille visuelle et des lignes quasi
@@ -55,6 +55,9 @@ Duplications précises :
 2. Migrer `PowerMenu`, `PowerConfirmDialog`, `SessionSwitchDialog`, `OverlayMenu` et `OptionsMenu` dessus.
 3. Trancher l'emplacement du footer d'`OptionsMenu` : le passer sur `ModalHintFooter` dans le panneau pour uniformiser toutes les modales (et mettre à jour les goldens `options_*.png` si présents).
 
+### Réalisé
+`ModalPanel` / `ModalHeader` / `ModalMenuItem` dans `shared/widgets/modal_panel.dart` (le panneau se monte sous `LauncherStyleScope.modal`, posé par chaque modale) ; Power, confirmation, SessionSwitch, Guide et Options migrés, footer d'Options désormais dans le panneau (goldens `options_*` à regénérer après revue). `ModalConfirmDialog` (optionnel) et `QuickMenu`/`launch_notice`/`toast_layer` non migrés.
+
 ### Vérification
 - Aucun style hors `context.style` (`test/theme_debt_test.dart`).
 - Les tests widget des modales passent sans régression de touch target (`TouchItem`).
@@ -62,7 +65,7 @@ Duplications précises :
 
 ---
 
-## `D2` — Unifier `PauseOverlay` et `_NativeOverlaySurface`
+## [x] `D2` — Unifier `PauseOverlay` et `_NativeOverlaySurface`
 
 ### Constat vérifié
 Deux widgets construisent exactement la même pile `OverlayMenu + PowerMenu + PowerConfirmDialog` à partir de `lifecycleSnapshotProvider` et `appControllerProvider?.active` :
@@ -74,13 +77,16 @@ Deux widgets construisent exactement la même pile `OverlayMenu + PowerMenu + Po
 2. L'utiliser dans `PauseOverlay` (après la garde `!visible || nativeWindowVisible`) et dans `_NativeOverlaySurface` (après la garde `overlayProvider == null`).
 3. Profiter de la passe pour appliquer les micro-`select` sur `lifecycleSnapshotProvider` décrits dans `R7` (`docs/arch/08-riverpod-rebuilds.md`) : ne pas dépendre de tout le snapshot quand seul `title` est lu.
 
+### Réalisé
+`GuideOverlayContent` dans `pause_overlay.dart`, utilisé par `PauseOverlay` et `_NativeOverlaySurface`.
+
 ### Vérification
 - Tests de la vue Guide native et du fallback mono-vue inchangés.
 - Un seul endroit à modifier si une modale doit aussi apparaître par-dessus l'overlay Guide.
 
 ---
 
-## `D3` — Mutualiser états modaux, cycle circulaire et `modal_input`
+## [x] `D3` — Mutualiser états modaux, cycle circulaire et `modal_input`
 
 ### Constat vérifié
 1. **Providers de projection du slot modal** quasi identiques :
@@ -107,6 +113,9 @@ Deux widgets construisent exactement la même pile `OverlayMenu + PowerMenu + Po
    - Un helper `Provider<T?> modalSliceProvider<T extends LauncherModal>()` (facultatif : ne pas casser les noms existants `powerConfirmProvider`, `optionsMenuProvider`, `sessionSwitchProvider`).
 2. Implémenter `==` et `hashCode` sur `OptionsMenuState` (`node`, `canClose`, `selected`, `detailsVisible`) et `SessionSwitchState` (`running`, `target`, `selected`).
 3. Dans `modal_input.dart`, factoriser les deux micro-actions récurrentes sur `ShellInput` (ex. `moveModal(LauncherModal next)` et `closeModal(SoundEffect sfx)`) pour réduire le bruit des 4 `switch`.
+
+### Réalisé
+`cycleChoice` et `modalSliceProvider` (`modal_provider.dart`), `==`/`hashCode` sur `OptionsMenuState` et `SessionSwitchState`, `moveModal`/`closeModal` dans `ShellInput`. `QuickMenuState.moved` (filtre `rowEnabled`) et `powerMenuProvider`/`quickMenuProvider` (projection d'un champ) inchangés. Tests : `test/modal_helpers_test.dart`.
 
 ### Vérification
 - Tests unitaires sur `cycleChoice` (wrap avant/arrière, liste à 1 élément).
@@ -142,7 +151,7 @@ return initialValue;
 
 ---
 
-## `D5` — Factoriser l'enveloppe de route (`LauncherRouteScaffold`)
+## [x] `D5` — Factoriser l'enveloppe de route (`LauncherRouteScaffold`)
 
 ### Constat vérifié
 Les trois écrans principaux répètent le même squelette :
@@ -163,6 +172,9 @@ return LauncherScopeHost(
 ### Actions
 1. Introduire un petit widget `LauncherRouteScaffold({required Widget body})` dans `lib/src/shared/scope/launcher_scope.dart` (ou `shared/widgets/`), qui monte `LauncherScopeHost` + `Scaffold` avec `ref.watch(themeProvider.select((t) => t.colors.background))`.
 2. Migrer `HomeContainer`, `SettingsContainer` et `ControllersContainer`.
+
+### Réalisé
+`LauncherRouteScaffold` dans `launcher_scope.dart`, utilisé par Home, Settings et Controllers.
 
 ### Vérification
 - Un changement d'accent ou de métrique ne reconstruit plus inutilement le `Scaffold` racine des routes.

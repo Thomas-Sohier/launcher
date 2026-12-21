@@ -23,9 +23,22 @@ class PauseOverlay extends ConsumerWidget {
     if (!visible || nativeWindowVisible) {
       return const SizedBox.shrink();
     }
-    final snapshot = ref.watch(lifecycleSnapshotProvider).value;
+    return const GuideOverlayContent();
+  }
+}
+
+/// The Guide stack shared by the fallback single-view [PauseOverlay] and the
+/// native Guide view: the menu plus the Power modals its Power row opens.
+class GuideOverlayContent extends ConsumerWidget {
+  const GuideOverlayContent({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshotTitle = ref.watch(
+      lifecycleSnapshotProvider.select((s) => s.value?.title),
+    );
     final active = ref.read(appControllerProvider)?.active;
-    final title = snapshot?.title ?? active?.entry.title ?? '';
+    final title = snapshotTitle ?? active?.entry.title ?? '';
     return Stack(
       fit: StackFit.expand,
       children: [

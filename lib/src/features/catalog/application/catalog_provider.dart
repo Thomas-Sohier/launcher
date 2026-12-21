@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_order.d
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -95,6 +96,35 @@ final allSoftwareProvider = Provider<AllSoftwareFolder>((ref) {
   );
 });
 
+/// History used to order the rows: it is only followed in `HomeOrder.recent`,
+/// so a launch does not recompute the sections in configuration order.
+final _rowRecentProvider = Provider<List<String>>((ref) {
+  final homeOrder = ref.watch(
+    settingsProvider.select((settings) => settings.homeOrder),
+  );
+  return homeOrder == HomeOrder.recent
+      ? ref.watch(launchOrderProvider)
+      : const <String>[];
+});
+
+/// Favourites pinned with Y get their own row, first, and are never cut
+/// short: the user chose each of them. The tiles stay where they are in
+/// their own sections, as on the console.
+final favoritesSectionProvider = Provider<CatalogApplicationSection?>((ref) {
+  final applications = ref.watch(
+    _catalogPartsProvider.select((parts) => parts.applications),
+  );
+  final favorites = byRecency(
+    _favorites(ref.watch(favoriteEntriesProvider), applications),
+    ref.watch(_rowRecentProvider),
+  );
+  if (favorites.isEmpty) return null;
+  return CatalogApplicationSection(
+    name: ref.watch(stringsProvider).text('Favorites'),
+    entries: favorites,
+  );
+});
+
 /// Agrégation du catalogue : la configuration ne connaît plus les sources
 /// distantes. Ajouter une source se fait ici, sans modifier le shell ou Settings.
 final sectionsProvider = Provider<List<CatalogSection>>((ref) {
@@ -106,11 +136,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   // the configuration (`home_order`); a row longer than `home_row_limit` ends
   // on the "All software" grid (catalog_order.dart), last launched first and
   // filtered there with L/R, which keeps following the history.
-  final recent = ref.watch(launchOrderProvider);
-  final homeOrder = ref.watch(
-    settingsProvider.select((settings) => settings.homeOrder),
-  );
-  final rowRecent = homeOrder == HomeOrder.recent ? recent : const <String>[];
+  final rowRecent = ref.watch(_rowRecentProvider);
   final limit = ref.watch(
     settingsProvider.select((settings) => settings.homeRowLimit),
   );
@@ -121,19 +147,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
         name: name,
         entries: withAllSoftware(byRecency(entries, rowRecent), all, limit),
       );
-  // Favourites pinned with Y get their own row, first, and are never cut
-  // short: the user chose each of them. The tiles stay where they are in
-  // their own sections, as on the console.
-  final favorites = byRecency(
-    _favorites(ref.watch(favoriteEntriesProvider), applications),
-    rowRecent,
-  );
-  final favoritesSection = favorites.isEmpty
-      ? null
-      : CatalogApplicationSection(
-          name: strings.text('Favorites'),
-          entries: favorites,
-        );
+  final favoritesSection = ref.watch(favoritesSectionProvider);
   final installedByCategory = [
     for (final category in LibraryFilter.folders)
       (category, installed.where(category.matches).toList()),
@@ -148,7 +162,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
         row(titleOf(category), applications),
     ]);
   }
-  return [
+  return List.unmodifiable([
     if (favoritesSection != null) favoritesSection,
     row(
       'Accueil',
@@ -157,7 +171,7 @@ final sectionsProvider = Provider<List<CatalogSection>>((ref) {
         titleOf,
       ).organize(byRecency(applications, rowRecent)),
     ),
-  ];
+  ]);
 });
 
 /// Pinned ids resolved against the applications currently on offer, in the

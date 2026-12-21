@@ -12,10 +12,7 @@ class PowerMenuState implements LauncherModal {
 
   /// Moves the highlight, wrapping at both ends like the other modal lists.
   PowerMenuState moved(int delta) {
-    const order = PowerAction.values;
-    final index =
-        (order.indexOf(selected) + delta + order.length) % order.length;
-    return PowerMenuState(order[index]);
+    return PowerMenuState(cycleChoice(PowerAction.values, selected, delta));
   }
 
   @override

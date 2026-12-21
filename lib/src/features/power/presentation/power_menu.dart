@@ -12,8 +12,7 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/rule.dart';
+import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class PowerMenu extends ConsumerWidget {
   const PowerMenu({super.key});
@@ -38,66 +37,29 @@ class PowerMenu extends ConsumerWidget {
 
   Widget _panel(BuildContext context) {
     final strings = context.launcher.strings;
-    final style = context.style;
-    final modal = style.modal;
+    final modal = context.style.modal;
 
-    return ColoredBox(
-      color: style.colors.scrim,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: modal.panelWidth,
-              decoration: style.surfaces.panel,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: modal.headerPadding,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.power_settings_new_rounded,
-                          color: style.colors.accent,
-                          size: modal.headerIconSize,
-                        ),
-                        SizedBox(width: modal.headerIconGap),
-                        Expanded(
-                          child: Text(
-                            strings.text('Power options'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: style.text.dialogTitle,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Rule(),
-                  SizedBox(height: modal.itemInset),
-                  for (final action in PowerAction.values)
-                    Touchable(
-                      target: TouchItem(TouchArea.choice, action),
-                      child: _PowerItem(
-                        action: action,
-                        icon: _icons[action] ?? Icons.circle_outlined,
-                        label: strings.text(_labels[action] ?? ''),
-                      ),
-                    ),
-                  SizedBox(height: modal.itemInset),
-                  ModalHintFooter(
-                    hints: [
-                      ControllerHint(button: 'B', label: strings.text('Back')),
-                      ControllerHint(button: 'A', label: strings.text('OK')),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return ModalPanel(
+      header: ModalHeader(
+        icon: Icons.power_settings_new_rounded,
+        title: strings.text('Power options'),
       ),
+      body: [
+        SizedBox(height: modal.itemInset),
+        for (final action in PowerAction.values)
+          Touchable(
+            target: TouchItem(TouchArea.choice, action),
+            child: _PowerItem(
+              action: action,
+              icon: _icons[action] ?? Icons.circle_outlined,
+              label: strings.text(_labels[action] ?? ''),
+            ),
+          ),
+      ],
+      hints: [
+        ControllerHint(button: 'B', label: strings.text('Back')),
+        ControllerHint(button: 'A', label: strings.text('OK')),
+      ],
     );
   }
 }
@@ -118,42 +80,11 @@ class _PowerItem extends ConsumerWidget {
     final highlighted = ref.watch(
       powerMenuProvider.select((current) => current == action),
     );
-    final style = context.style;
-    final modal = style.modal;
-    final destructive = action == PowerAction.powerOff;
-
-    return Padding(
-      padding: modal.itemMargin,
-      child: FocusFrame(
-        active: highlighted,
-        radius: style.radii.small,
-        child: AnimatedContainer(
-          duration: modal.animation,
-          curve: Curves.easeOutCubic,
-          height: modal.itemHeight,
-          padding: modal.itemPadding,
-          decoration: style.surfaces.menuRow(focused: highlighted),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: destructive
-                    ? style.colors.danger
-                    : style.colors.onSurface,
-                size: modal.itemIconSize,
-              ),
-              SizedBox(width: modal.itemIconGap),
-              Expanded(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.menuItem,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ModalMenuItem(
+      icon: icon,
+      label: label,
+      highlighted: highlighted,
+      destructive: action == PowerAction.powerOff,
     );
   }
 }

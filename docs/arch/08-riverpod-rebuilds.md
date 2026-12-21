@@ -24,7 +24,7 @@ déplacement de focus ou d'un tick matériel).
 
 ---
 
-### [ ] R1 — Passer les pollers et diagnostics en `autoDispose`
+### [x] R1 — Passer les pollers et diagnostics en `autoDispose`
 - **Fichiers** :
   - `lib/src/providers/network_providers.dart` (ligne 25)
   - `lib/src/providers/battery_providers.dart` (ligne 23)
@@ -40,7 +40,7 @@ déplacement de focus ou d'un tick matériel).
   - Envelopper le résultat de `controllerBatteriesByDeviceProvider` dans une comparaison de contenu (`mapEquals` via un petit `ValueMap`, sur le modèle de `shared/collections/value_collections.dart`).
 - **Vérification** : tests vérifiant que `cancel()` est bien appelé quand `showNetwork = false`, `showBattery = false`, `showControllerBattery = false`, et en quittant la page *Manettes*.
 
-### [ ] R2 — Corriger `settings.avatar`, découper `homeSettingsProvider` et affiner `config_providers.dart`
+### [x] R2 — Corriger `settings.avatar`, découper `homeSettingsProvider` et affiner `config_providers.dart`
 - **Fichiers** : `lib/src/providers/config_providers.dart` (lignes 268–323), `lib/src/features/home/presentation/home_container.dart` (lignes 75–113), `lib/src/features/home/presentation/widgets/status_bar.dart`.
 - **Problèmes** :
   1. **Bug** : `settings.avatar` manque dans le record `.select(...)` de `homeSettingsProvider` (lignes 306–319) — changer son avatar ne rebuild pas la barre d'état tant qu'aucun autre champ de l'accueil ne change.
@@ -56,7 +56,7 @@ déplacement de focus ou d'un tick matériel).
   - test : changer `avatar` rebuild bien l'avatar ;
   - test (`BuildCounter`) : basculer `showClock` donne **0 rebuild** sur `HomeScreen`/tuiles/dock.
 
-### [ ] R3 — Affiner `sectionsProvider` et `favoritesSectionProvider` dans `catalog_provider.dart`
+### [x] R3 — Affiner `sectionsProvider` et `favoritesSectionProvider` dans `catalog_provider.dart`
 - **Fichier** : `lib/src/features/catalog/application/catalog_provider.dart` (lignes 26–161).
 - **Problèmes** :
   1. `sectionsProvider` (lignes 109–113) appelle `ref.watch(launchOrderProvider)` **même quand `homeOrder == HomeOrder.config`** : chaque lancement d'app recalcule inutilement toutes les sections.
@@ -103,7 +103,7 @@ déplacement de focus ou d'un tick matériel).
   - Implémenter `operator ==` / `hashCode` (ou ignorer un `abs` identique dans `apply()`).
 - **Vérification** : envoyer un flux `abs` sur la manette A ne reconstruit pas la carte de la manette B ni le header de la page.
 
-### [ ] R7 — Micro-sélecteurs ciblés (gains immédiats sans risque)
+### [x] R7 — Micro-sélecteurs ciblés (gains immédiats sans risque)
 - **Fichiers** :
   - `lib/src/features/home/presentation/home_container.dart` (ligne 47) : `themeProvider.select((t) => t.colors.background)`
   - `lib/src/features/settings/presentation/settings_container.dart` (ligne 24) : `themeProvider.select((t) => t.colors.background)`

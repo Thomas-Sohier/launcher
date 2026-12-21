@@ -123,6 +123,13 @@ class CatDef {
     for (var i = 0; i < rows.length; i++)
       if (rows[i].isSelectable || (browsable && !rows[i].isSectionHeading)) i,
   ];
+
+  /// [selectableRowIndexes] without the rows that are inactive under
+  /// [settings] (`enabledWhen`): the focus skips them.
+  List<int> selectableRowIndexesFor(Settings settings) => [
+    for (final i in selectableRowIndexes)
+      if (rows[i].isEnabled(settings)) i,
+  ];
 }
 
 const settingsAccentChoices = <({String label, Color color})>[

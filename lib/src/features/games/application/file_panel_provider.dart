@@ -13,17 +13,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
-import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
-final gameFoldersPanelProvider =
-    NotifierProvider<GameFoldersPanelNotifier, GameFoldersPanel?>(
-      GameFoldersPanelNotifier.new,
-    );
+final filePanelProvider = NotifierProvider<FilePanelNotifier, FilePanel?>(
+  FilePanelNotifier.new,
+);
 
-class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
+class FilePanelNotifier extends Notifier<FilePanel?> {
   GameLibraryPort get _library => ref.read(gameLibraryPortProvider);
 
   /// The rows of the list under the "Add…" row, as persisted: the game
@@ -50,7 +49,7 @@ class GameFoldersPanelNotifier extends Notifier<GameFoldersPanel?> {
   String? get editing => _editing;
 
   @override
-  GameFoldersPanel? build() => null;
+  FilePanel? build() => null;
 
   /// The list of configured folders (or of added applications), cursor on
   /// [selected].

@@ -103,15 +103,17 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   }
 
   /// Réécrit les sections de menu (entrées ajoutées ou retirées à la main) en
-  /// gardant les paramètres tels qu'ils sont sur le disque.
+  /// gardant les paramètres tels qu'ils sont sur le disque, sauf si
+  /// [changeSettings] les modifie dans la même écriture.
   Future<void> saveSections(
-    List<MenuSection> Function(List<MenuSection> sections) change,
-  ) {
+    List<MenuSection> Function(List<MenuSection> sections) change, {
+    Settings Function(Settings settings)? changeSettings,
+  }) {
     return _enqueue(() async {
       final current = state.value;
       if (current == null) return;
       final next = LauncherConfig(
-        settings: current.settings,
+        settings: changeSettings?.call(current.settings) ?? current.settings,
         sections: change(current.sections),
       );
       await _loader.save(next);
@@ -269,31 +271,43 @@ final settingsProvider = Provider<Settings>((ref) {
 /// Raw input bindings: the Guide binding, then the fallbacks. A value list,
 /// so a change to an unrelated setting does not reconfigure evdev.
 final inputBindingsProvider = Provider<ValueList<String>>((ref) {
-  final settings = ref.watch(settingsProvider);
-  return ValueList([settings.guideBinding, ...settings.fallbackBindings]);
+  final (guide, fallbacks) = ref.watch(
+    settingsProvider.select(
+      (s) => (s.guideBinding, ValueList(s.fallbackBindings)),
+    ),
+  );
+  return ValueList([guide, ...fallbacks]);
 });
 
 /// Sources grouped into folders on the home screen (`folder_sources`).
 final folderSourcesProvider = Provider<ValueSet<String>>((ref) {
-  return ValueSet(ref.watch(settingsProvider).folderSources);
+  return ValueSet(
+    ref.watch(settingsProvider.select((s) => ValueList(s.folderSources))),
+  );
 });
 
 /// Tiles removed from the home list: the catalogue rebuilds only when the
 /// hidden set actually changes.
 final hiddenEntryIdsProvider = Provider<ValueSet<String>>((ref) {
-  return ValueSet(ref.watch(settingsProvider).hiddenEntryIds);
+  return ValueSet(
+    ref.watch(settingsProvider.select((s) => ValueList(s.hiddenEntryIds))),
+  );
 });
 
 /// Ids pinned into the favourites row, in the order they were added: the
 /// catalogue rebuilds only when the pinned list — or its order — changes.
 final favoriteEntriesProvider = Provider<ValueList<String>>((ref) {
-  return ValueList(ref.watch(settingsProvider).favoriteEntries);
+  return ValueList(
+    ref.watch(settingsProvider.select((s) => ValueList(s.favoriteEntries))),
+  );
 });
 
 /// Game folders scanned for local games: the scan reruns only when the list
 /// of folders actually changes.
 final gameFoldersProvider = Provider<ValueList<String>>((ref) {
-  return ValueList(ref.watch(settingsProvider).gameFolders);
+  return ValueList(
+    ref.watch(settingsProvider.select((s) => ValueList(s.gameFolders))),
+  );
 });
 
 /// The same ids as a set the tile row can query per tile.
@@ -301,28 +315,55 @@ final favoriteEntryIdsProvider = Provider<ValueSet<String>>((ref) {
   return ValueSet(ref.watch(favoriteEntriesProvider));
 });
 
-/// Slice utilisée uniquement par l'accueil. Les réglages runtime/input ne
-/// reconstruisent pas le shell visuel lorsqu'ils changent.
-final homeSettingsProvider = Provider<Settings>((ref) {
-  ref.watch(
+/// Mise en page de l'accueil (hors barre d'état) : un record compare par
+/// valeur, le `Settings` n'est reconstruit que si l'un de ces champs change.
+final homeLayoutSettingsProvider = Provider<Settings>((ref) {
+  final layout = ref.watch(
     settingsProvider.select(
-      (settings) => (
-        settings.background,
-        settings.cornerRadiusFraction,
-        settings.overscanSafeAreaFraction,
-        settings.tileAspectRatio,
-        settings.uiScale,
-        settings.userName,
-        settings.showClock,
-        settings.showNetwork,
-        settings.showBattery,
-        settings.clockFormat,
-        settings.showDate,
-        settings.showControllerBattery,
+      (s) => (
+        s.background,
+        s.cornerRadiusFraction,
+        s.overscanSafeAreaFraction,
+        s.tileAspectRatio,
+        s.uiScale,
       ),
     ),
   );
-  return ref.read(settingsProvider);
+  return const Settings().copyWith(
+    background: layout.$1,
+    cornerRadiusFraction: layout.$2,
+    overscanSafeAreaFraction: layout.$3,
+    tileAspectRatio: layout.$4,
+    uiScale: layout.$5,
+  );
+});
+
+/// Réglages de la barre d'état uniquement (avatar inclus).
+final statusBarSettingsProvider = Provider<Settings>((ref) {
+  final bar = ref.watch(
+    settingsProvider.select(
+      (s) => (
+        s.userName,
+        s.avatar,
+        s.showClock,
+        s.clockFormat,
+        s.showDate,
+        s.showNetwork,
+        s.showBattery,
+        s.showControllerBattery,
+      ),
+    ),
+  );
+  return const Settings().copyWith(
+    userName: bar.$1,
+    avatar: bar.$2,
+    showClock: bar.$3,
+    clockFormat: bar.$4,
+    showDate: bar.$5,
+    showNetwork: bar.$6,
+    showBattery: bar.$7,
+    showControllerBattery: bar.$8,
+  );
 });
 
 /// Localisation réactive, sans état global mutable.

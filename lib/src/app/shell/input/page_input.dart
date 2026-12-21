@@ -9,8 +9,8 @@ import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
-import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
-import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -27,7 +27,7 @@ class SettingsInput extends ShellInput {
     final notifier = ref.read(settingsNavProvider.notifier);
 
     // The game-folders panel sits above the page and owns every key.
-    if (ref.read(gameFoldersPanelProvider) case final panel?) {
+    if (ref.read(filePanelProvider) case final panel?) {
       return _gameFolders.handle(key, panel);
     }
 
@@ -128,8 +128,8 @@ class SettingsInput extends ShellInput {
 class GameFoldersInput extends ShellInput {
   GameFoldersInput(super.ref);
 
-  void handle(NavKey key, GameFoldersPanel panel) {
-    final notifier = ref.read(gameFoldersPanelProvider.notifier);
+  void handle(NavKey key, FilePanel panel) {
+    final notifier = ref.read(filePanelProvider.notifier);
     if (panel is ApplicationEditor) return _edit(key, panel);
     switch (key) {
       case NavKey.up:
@@ -149,8 +149,8 @@ class GameFoldersInput extends ShellInput {
     }
   }
 
-  void _activate(GameFoldersPanel panel) {
-    final notifier = ref.read(gameFoldersPanelProvider.notifier);
+  void _activate(FilePanel panel) {
+    final notifier = ref.read(filePanelProvider.notifier);
     final items = notifier.items;
     switch (panel) {
       case GameFoldersList(:final picker):
@@ -186,7 +186,7 @@ class GameFoldersInput extends ShellInput {
   /// The editor of an added application: ↑/↓ rows, A acts, ←/→ cycles the
   /// options, Y drops the image, B back to the list.
   void _edit(NavKey key, ApplicationEditor editor) {
-    final notifier = ref.read(gameFoldersPanelProvider.notifier);
+    final notifier = ref.read(filePanelProvider.notifier);
     final actions = ref.read(settingsActionsProvider);
     final id = editor.id;
     final entry = ref.read(configProvider).value?.entryById(id);
@@ -259,7 +259,7 @@ class GameFoldersInput extends ShellInput {
   /// the browser — the row behind it now shows its name.
   Future<void> _pick(String path, FolderPicker picker) async {
     final actions = ref.read(settingsActionsProvider);
-    final notifier = ref.read(gameFoldersPanelProvider.notifier);
+    final notifier = ref.read(filePanelProvider.notifier);
     switch (picker) {
       case FolderPicker.gameFolder:
         await actions.addGameFolder(path);

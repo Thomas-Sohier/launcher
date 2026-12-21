@@ -33,10 +33,9 @@ class SessionSwitchState implements LauncherModal {
 
   /// Moves the highlight, wrapping at both ends like the other modal lists.
   SessionSwitchState moved(int delta) {
-    const order = SessionSwitchChoice.values;
-    final index =
-        (order.indexOf(selected) + delta + order.length) % order.length;
-    return copyWith(selected: order[index]);
+    return copyWith(
+      selected: cycleChoice(SessionSwitchChoice.values, selected, delta),
+    );
   }
 
   SessionSwitchState copyWith({SessionSwitchChoice? selected}) =>
@@ -45,4 +44,14 @@ class SessionSwitchState implements LauncherModal {
         target: target,
         selected: selected ?? this.selected,
       );
+
+  @override
+  bool operator ==(Object other) =>
+      other is SessionSwitchState &&
+      other.running == running &&
+      other.target == target &&
+      other.selected == selected;
+
+  @override
+  int get hashCode => Object.hash(running, target, selected);
 }

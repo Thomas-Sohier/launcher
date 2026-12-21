@@ -100,8 +100,8 @@ ordinaires du schéma (`settings_schema.dart`), sans vue dédiée.
 Le panneau *Dossiers de jeux* de *Paramètres › Bibliothèque* n'est pas dans cet
 emplacement : comme l'apprentissage du Guide et l'appairage, il est propre à la
 page Paramètres et dessiné dans son panneau de contenu. Son état
-(`GameFoldersPanel` : liste des dossiers ou navigateur, `features/games/models/`)
-vit dans `gameFoldersPanelProvider` ; `SettingsInput` lui donne toutes les
+(`FilePanel` : liste des dossiers ou navigateur, `features/games/models/`)
+vit dans `filePanelProvider` ; `SettingsInput` lui donne toutes les
 touches tant qu'il est ouvert (`GameFoldersInput`), et l'ajout/retrait d'un
 dossier passe par `SettingsActions` (persistance `game_folders`). Lister les
 disques et les sous-dossiers, reconnaître un jeu (binaire ELF, `.exe`, `.app`
@@ -139,7 +139,10 @@ couleur du liseré et le glyphe, jamais le texte.
 ## Rendu des tuiles et dossiers
 
 L'accueil a deux vues qui partagent la même tuile (`widgets/catalog_tile.dart`,
-`CatalogTile` + `SelectedTitle`) : `tile_row.dart` pour la rangée console, et
+`CatalogTile` : `AppArtwork` / `AppPlaceholderCover` / `FolderTilePreview` +
+pastilles de `shared/widgets/tile_overlays.dart` ; titre sélectionné via
+`TileTitleBand`, bandeau fixe hors du scroll, centré sur sa tuile et borné à la
+zone sûre) : `tile_row.dart` pour la rangée console, et
 `tile_grid.dart` pour un dossier ouvert — trois rangées de tuiles plus petites,
 sans dock (`HomeScreen` le retire, `FocusNotifier.down` s'arrête à la dernière
 rangée), dont le nombre de colonnes vient de la largeur utile
@@ -157,7 +160,7 @@ dernier lancement (sauf `Settings.homeOrder == HomeOrder.config`, où les
 rangées, dossiers et favoris reçoivent un historique vide) et coupure à
 `Settings.homeRowLimit` avec la tuile *Tous les logiciels*
 (`catalog/application/catalog_order.dart`). Cette tuile est un dossier comme
-les autres (`AllSoftwareFolder`) : ouverture, grille, retour et fil d'Ariane
+les autres (`AllSoftwareFolder`, `catalog/models/catalog_folder_node.dart`) : ouverture, grille, retour et fil d'Ariane
 n'ont rien de particulier ; seul `CatalogTile` la dessine avec un glyphe au
 lieu de l'aperçu 2×2. Ses enfants suivent `byRecency`. Dans cette grille,
 `HomeInput` détourne L/R vers `FocusNotifier.cycleLibraryFilter` : le filtre

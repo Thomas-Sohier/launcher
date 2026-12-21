@@ -29,16 +29,20 @@ String manualEntryId(String path) {
 /// takes its `Name` and the image of its `Icon` found by [icons]; anything
 /// else is started the way [library] starts a game (`[exe_runner, path]` for
 /// a `.exe`) and is named after the file. [id] keeps the id of an entry whose
-/// file is replaced, so favourites and history follow it.
+/// file is replaced, so favourites and history follow it. [readText] reads the
+/// `.desktop` (the disk by default).
 Future<MenuEntry> manualEntry(
   String path,
   GameLibraryPort library, {
   IconResolver? icons,
   String? id,
+  Future<String> Function(String path)? readText,
 }) async {
   id ??= manualEntryId(path);
   if (p.extension(path).toLowerCase() == '.desktop') {
-    final desktop = DesktopEntry.parse(await File(path).readAsString());
+    final desktop = DesktopEntry.parse(
+      await (readText ?? (path) => File(path).readAsString())(path),
+    );
     if (desktop == null) {
       throw const GameLibraryException('Not a launchable desktop entry');
     }

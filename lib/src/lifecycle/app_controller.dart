@@ -148,7 +148,7 @@ class AppController {
 
     late AppInstance inst;
     try {
-      final res = await _process.launch(entry);
+      final res = await _process.launch(entry, isCancelled: () => _disposed);
       inst = AppInstance(
         entry: entry,
         process: res.process,
@@ -158,6 +158,10 @@ class AppController {
         tree: res.tree,
         state: LifecycleState.starting,
       );
+    } on ProcessLaunchCancelledException {
+      _launchReserved = false;
+      _clearPending();
+      return;
     } on ProcessLaunchException catch (e) {
       _launchReserved = false;
       _clearPending();

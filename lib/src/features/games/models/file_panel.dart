@@ -29,8 +29,8 @@ enum ApplicationField { file, image, profile, fullscreen, remove }
 
 /// The panel of Settings while it is up: either the list of the configured
 /// folders (or added applications) or the browser opened from it.
-sealed class GameFoldersPanel {
-  const GameFoldersPanel();
+sealed class FilePanel {
+  const FilePanel();
 
   int get selected;
 
@@ -41,7 +41,7 @@ sealed class GameFoldersPanel {
 /// Row 0 is "Add a folder…" (or "Add an application…" for [picker]
 /// [FolderPicker.application]); the configured items follow, in their order.
 @immutable
-class GameFoldersList extends GameFoldersPanel {
+class GameFoldersList extends FilePanel {
   const GameFoldersList([
     this.selected = 0,
     this.picker = FolderPicker.gameFolder,
@@ -70,7 +70,7 @@ class GameFoldersList extends GameFoldersPanel {
 
 /// Settings › Applications › an added application: what A changes on it.
 @immutable
-class ApplicationEditor extends GameFoldersPanel {
+class ApplicationEditor extends FilePanel {
   const ApplicationEditor(this.id, [this.selected = 0]);
 
   final String id;
@@ -100,7 +100,7 @@ class ApplicationEditor extends GameFoldersPanel {
 /// this folder" row: the picture itself is what A picks. [FolderPicker.application]
 /// works the same with the launchable files.
 @immutable
-class GameFolderBrowser extends GameFoldersPanel {
+class GameFolderBrowser extends FilePanel {
   GameFolderBrowser({
     required List<String> roots,
     this.path,

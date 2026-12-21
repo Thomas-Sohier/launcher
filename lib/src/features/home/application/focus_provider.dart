@@ -9,9 +9,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -322,11 +322,10 @@ final dockProvider = Provider<List<DockAction>>((ref) {
   );
   final available = ref.watch(desktopModeAvailableProvider).value ?? false;
   if (!shown || !available) return kDefaultDock;
-  return const [
-    DockAction.library,
-    DockAction.controllers,
-    DockAction.settings,
-    DockAction.desktop,
-    DockAction.power,
+  return [
+    for (final action in kDefaultDock) ...[
+      if (action == DockAction.power) DockAction.desktop,
+      action,
+    ],
   ];
 });

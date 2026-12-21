@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 
 /// Pure presentation service which turns source applications into a tree.
@@ -58,49 +58,4 @@ class CatalogOrganizer {
       ...loose,
     ]);
   }
-}
-
-@immutable
-class CatalogFolderNode implements CatalogFolder {
-  CatalogFolderNode({
-    required this.id,
-    required this.title,
-    required List<CatalogNode> children,
-    this.subtitle,
-    this.badge,
-    this.artwork,
-  }) : children = List.unmodifiable(children);
-
-  @override
-  final String id;
-  @override
-  final String title;
-  @override
-  final String? subtitle;
-  @override
-  final String? badge;
-  @override
-  final Uri? artwork;
-  @override
-  final List<CatalogNode> children;
-
-  @override
-  bool operator ==(Object other) =>
-      other is CatalogFolderNode &&
-      id == other.id &&
-      title == other.title &&
-      subtitle == other.subtitle &&
-      badge == other.badge &&
-      artwork == other.artwork &&
-      listEquals(children, other.children);
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    title,
-    subtitle,
-    badge,
-    artwork,
-    Object.hashAll(children),
-  );
 }

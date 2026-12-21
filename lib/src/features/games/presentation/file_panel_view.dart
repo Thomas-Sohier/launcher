@@ -8,22 +8,22 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
-class GameFoldersPanelView extends StatelessWidget {
-  const GameFoldersPanelView({
+class FilePanelView extends StatelessWidget {
+  const FilePanelView({
     super.key,
     required this.panel,
     required this.items,
     this.editing,
   });
 
-  final GameFoldersPanel panel;
+  final FilePanel panel;
 
   /// The application [ApplicationEditor] shows.
   final MenuEntry? editing;
@@ -254,7 +254,7 @@ class GameFoldersPanelView extends StatelessWidget {
 
   /// One entry per selectable row, in the order the cursor walks them.
   List<({IconData icon, String label})> _rows(
-    GameFoldersPanel panel,
+    FilePanel panel,
     List<String> items,
     AppStrings strings,
     MenuEntry? editing,

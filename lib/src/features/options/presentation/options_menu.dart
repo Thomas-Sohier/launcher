@@ -14,8 +14,7 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/rule.dart';
+import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class OptionsMenu extends ConsumerWidget {
   const OptionsMenu({super.key});
@@ -70,116 +69,73 @@ class OptionsMenu extends ConsumerWidget {
 
     final node = state.node;
 
-    return ColoredBox(
-      color: style.colors.scrim,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return ModalPanel(
+      header: ModalHeader(
+        icon: details ? Icons.info_outline_rounded : Icons.tune_rounded,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: modal.panelWidth,
-              decoration: style.surfaces.panel,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: modal.headerPadding,
-                    child: Row(
-                      children: [
-                        Icon(
-                          details
-                              ? Icons.info_outline_rounded
-                              : Icons.tune_rounded,
-                          color: style.colors.accent,
-                          size: modal.headerIconSize,
-                        ),
-                        SizedBox(width: modal.headerIconGap),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                strings.text(
-                                  details ? 'Informations' : 'Options',
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: style.text.dialogTitle,
-                              ),
-                              SizedBox(height: modal.titleGap),
-                              Text(
-                                node.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: style.text.bodyMuted,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Rule(),
-                  SizedBox(height: modal.itemInset),
-                  if (details) ...[
-                    line('Source', switch (node.source.kind) {
-                      CatalogSourceKind.local => strings.text('Local'),
-                      CatalogSourceKind.steam => 'Steam',
-                      CatalogSourceKind.flatpak => 'Flatpak',
-                      CatalogSourceKind.desktop => strings.text('Applications'),
-                      CatalogSourceKind.emulation => strings.text('Emulation'),
-                      CatalogSourceKind.other => strings.text('Other'),
-                    }),
-                    line(
-                      'Type',
-                      node.launchSpec.type == EntryType.x11
-                          ? strings.text('X11 window')
-                          : strings.text('Native'),
-                    ),
-                    line('Profile', switch (node.launchSpec.profile) {
-                      AppProfile.pausable => strings.text('Pausable'),
-                      AppProfile.realtime => strings.text('Realtime session'),
-                      AppProfile.background => strings.text('Background'),
-                    }),
-                    line(
-                      'Command',
-                      [
-                        node.launchSpec.executable,
-                        ...node.launchSpec.arguments,
-                      ].join(' '),
-                    ),
-                    line('Identifier', node.id),
-                  ] else
-                    for (final row in state.rows)
-                      Touchable(
-                        target: TouchItem(TouchArea.choice, row),
-                        child: _OptionsItem(
-                          row: row,
-                          icon: _icons[row] ?? Icons.circle_outlined,
-                          label: strings.text(_labels[row] ?? ''),
-                        ),
-                      ),
-                  SizedBox(height: modal.itemInset),
-                ],
-              ),
+            Text(
+              strings.text(details ? 'Informations' : 'Options'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.dialogTitle,
             ),
-            SizedBox(height: modal.hintsGap),
-            SizedBox(
-              width: modal.panelWidth,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  ControllerHint(button: 'B', label: strings.text('Back')),
-                  if (!details) ...[
-                    SizedBox(width: modal.hintGap),
-                    ControllerHint(button: 'A', label: strings.text('OK')),
-                  ],
-                ],
-              ),
+            SizedBox(height: modal.titleGap),
+            Text(
+              node.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.bodyMuted,
             ),
           ],
         ),
       ),
+      body: [
+        SizedBox(height: modal.itemInset),
+        if (details) ...[
+          line('Source', switch (node.source.kind) {
+            CatalogSourceKind.local => strings.text('Local'),
+            CatalogSourceKind.steam => 'Steam',
+            CatalogSourceKind.flatpak => 'Flatpak',
+            CatalogSourceKind.desktop => strings.text('Applications'),
+            CatalogSourceKind.emulation => strings.text('Emulation'),
+            CatalogSourceKind.other => strings.text('Other'),
+          }),
+          line(
+            'Type',
+            node.launchSpec.type == EntryType.x11
+                ? strings.text('X11 window')
+                : strings.text('Native'),
+          ),
+          line('Profile', switch (node.launchSpec.profile) {
+            AppProfile.pausable => strings.text('Pausable'),
+            AppProfile.realtime => strings.text('Realtime session'),
+            AppProfile.background => strings.text('Background'),
+          }),
+          line(
+            'Command',
+            [
+              node.launchSpec.executable,
+              ...node.launchSpec.arguments,
+            ].join(' '),
+          ),
+          line('Identifier', node.id),
+        ] else
+          for (final row in state.rows)
+            Touchable(
+              target: TouchItem(TouchArea.choice, row),
+              child: _OptionsItem(
+                row: row,
+                icon: _icons[row] ?? Icons.circle_outlined,
+                label: strings.text(_labels[row] ?? ''),
+              ),
+            ),
+      ],
+      hints: [
+        ControllerHint(button: 'B', label: strings.text('Back')),
+        if (!details) ControllerHint(button: 'A', label: strings.text('OK')),
+      ],
     );
   }
 }
@@ -200,42 +156,11 @@ class _OptionsItem extends ConsumerWidget {
     final highlighted = ref.watch(
       optionsMenuProvider.select((state) => state?.selected == row),
     );
-    final style = context.style;
-    final modal = style.modal;
-    final destructive = row == OptionsRow.close;
-
-    return Padding(
-      padding: modal.itemMargin,
-      child: FocusFrame(
-        active: highlighted,
-        radius: style.radii.small,
-        child: AnimatedContainer(
-          duration: modal.animation,
-          curve: Curves.easeOutCubic,
-          height: modal.itemHeight,
-          padding: modal.itemPadding,
-          decoration: style.surfaces.menuRow(focused: highlighted),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: destructive
-                    ? style.colors.danger
-                    : style.colors.onSurface,
-                size: modal.itemIconSize,
-              ),
-              SizedBox(width: modal.itemIconGap),
-              Expanded(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.menuItem,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ModalMenuItem(
+      icon: icon,
+      label: label,
+      highlighted: highlighted,
+      destructive: row == OptionsRow.close,
     );
   }
 }

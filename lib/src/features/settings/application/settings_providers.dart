@@ -35,6 +35,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   void enter() => state = const SettingsNavState();
 
+  /// Rows of [category] that can take the focus: inactive ones are skipped.
+  List<int> _selectable(CatDef category) =>
+      category.selectableRowIndexesFor(ref.read(settingsProvider));
+
   /// Learning and setting a number keep the focus where it is.
   bool get _busy => state.learning || state.editing;
 
@@ -62,7 +66,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   bool up() {
     if (_busy) return false;
     if (state.onContent) {
-      final selectable = state.category.selectableRowIndexes;
+      final selectable = _selectable(state.category);
       final position = selectable.indexOf(state.rowIndex);
       if (position > 0) {
         state = state.copyWith(rowIndex: selectable[position - 1]);
@@ -81,7 +85,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   bool down() {
     if (_busy) return false;
     if (state.onContent) {
-      final selectable = state.category.selectableRowIndexes;
+      final selectable = _selectable(state.category);
       final position = selectable.indexOf(state.rowIndex);
       if (position >= 0 && position < selectable.length - 1) {
         state = state.copyWith(rowIndex: selectable[position + 1]);
@@ -99,7 +103,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   bool intoContent() {
     if (_busy || state.onContent) return false;
-    final selectable = state.category.selectableRowIndexes;
+    final selectable = _selectable(state.category);
     if (selectable.isEmpty) return false;
     state = state.copyWith(onContent: true, rowIndex: selectable.first);
     return true;
@@ -123,7 +127,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   void _selectCategory(int categoryIndex) {
-    final selectable = kSettingsSchema[categoryIndex].selectableRowIndexes;
+    final selectable = _selectable(kSettingsSchema[categoryIndex]);
     state = state.copyWith(
       categoryIndex: categoryIndex,
       rowIndex: selectable.isEmpty ? 0 : selectable.first,
@@ -144,7 +148,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   /// Touch: the cursor goes to row [index] of the current category, if that
   /// row can take it.
   bool selectRow(int index) {
-    if (_busy || !state.category.selectableRowIndexes.contains(index)) {
+    if (_busy || !_selectable(state.category).contains(index)) {
       return false;
     }
     if (state.onContent && state.rowIndex == index) return false;

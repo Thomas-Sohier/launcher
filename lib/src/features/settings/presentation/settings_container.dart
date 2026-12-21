@@ -19,23 +19,20 @@ class SettingsContainer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     buildCounter?.markBuild();
-    return LauncherScopeHost(
-      child: Scaffold(
-        backgroundColor: ref.watch(themeProvider).colors.background,
-        body: SettingsPage(
-          // Navigation is subscribed to by the sidebar/content/footer hosts,
-          // not here: moving the cursor must not rebuild the page composition.
-          nav: null,
-          // The About rows report the display the kiosk runs on: only the
-          // screen knows its size, so the page hands it in.
-          view: ref
-              .watch(settingsViewProvider)
-              .withScreenSize(
-                MediaQuery.sizeOf(context) *
-                    MediaQuery.devicePixelRatioOf(context),
-              ),
-          settings: ref.watch(settingsProvider),
-        ),
+    return LauncherRouteScaffold(
+      body: SettingsPage(
+        // Navigation is subscribed to by the sidebar/content/footer hosts,
+        // not here: moving the cursor must not rebuild the page composition.
+        nav: null,
+        // The About rows report the display the kiosk runs on: only the
+        // screen knows its size, so the page hands it in.
+        view: ref
+            .watch(settingsViewProvider)
+            .withScreenSize(
+              MediaQuery.sizeOf(context) *
+                  MediaQuery.devicePixelRatioOf(context),
+            ),
+        settings: ref.watch(settingsProvider),
       ),
     );
   }

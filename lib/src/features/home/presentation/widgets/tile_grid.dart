@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
@@ -89,14 +90,6 @@ class _TileGridState extends State<TileGrid> {
     final stepX = tileWidth + m.gridGap;
     final stepY = m.gridTileHeight + m.gridGap;
     final column = selected % columns;
-    final titleWidth = math.min(
-      m.screen.width - 2 * m.safeInset,
-      tileWidth * 2.6,
-    );
-    final titleLeft =
-        (m.rowStart + column * stepX + (tileWidth - titleWidth) / 2)
-            .clamp(m.safeInset, m.screen.width - m.safeInset - titleWidth)
-            .toDouble();
     // Rows are laid out from a small inset so the focus frame of the first and
     // last visible rows is not sliced by the scrolling viewport.
     final top = m.gridRowInset - _firstRow * stepY;
@@ -105,23 +98,13 @@ class _TileGridState extends State<TileGrid> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
+        TileTitleBand(
+          node: entries[selected],
+          anchorX: m.rowStart + column * stepX + tileWidth / 2,
+          tileWidth: tileWidth,
+          safeInset: m.safeInset,
           height: m.titleBandHeight,
-          child: Stack(
-            children: [
-              Positioned(
-                left: titleLeft,
-                top: 0,
-                width: titleWidth,
-                height: m.titleBandHeight,
-                child: AnimatedOpacity(
-                  opacity: widget.focused ? 1 : 0,
-                  duration: home.dockAnimation,
-                  child: SelectedTitle(node: entries[selected]),
-                ),
-              ),
-            ],
-          ),
+          visible: widget.focused,
         ),
         Expanded(
           // Touch: rows move under a transform, so the grid finds the tile

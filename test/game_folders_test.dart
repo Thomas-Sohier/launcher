@@ -9,11 +9,11 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
-import 'package:switch_launcher/src/features/games/application/game_folders_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
-import 'package:switch_launcher/src/features/games/models/game_folders_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -322,29 +322,28 @@ void main() {
       'an added application opens its editor; pickers come back to it',
       () async {
         final container = await _container(const Settings());
-        final panel = container.read(gameFoldersPanelProvider.notifier);
+        final panel = container.read(filePanelProvider.notifier);
 
         panel.edit('manual-x');
         expect(panel.move(1), isTrue);
         expect(
-          container.read(gameFoldersPanelProvider),
+          container.read(filePanelProvider),
           const ApplicationEditor('manual-x', 1),
         );
 
         panel.browseFor(FolderPicker.applicationImage);
         await Future<void>.delayed(Duration.zero);
-        final browser =
-            container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
+        final browser = container.read(filePanelProvider)! as GameFolderBrowser;
         expect(browser.picker, FolderPicker.applicationImage);
 
         panel.back();
         expect(
-          container.read(gameFoldersPanelProvider),
+          container.read(filePanelProvider),
           ApplicationEditor('manual-x', ApplicationField.image.index),
         );
         panel.back();
         expect(
-          container.read(gameFoldersPanelProvider),
+          container.read(filePanelProvider),
           const GameFoldersList(0, FolderPicker.application),
         );
       },
@@ -352,24 +351,21 @@ void main() {
 
     test('browses from the roots and comes back up the way it went', () async {
       final container = await _container(const Settings());
-      final panel = container.read(gameFoldersPanelProvider.notifier);
+      final panel = container.read(filePanelProvider.notifier);
 
       panel.show();
       await panel.browse(null);
-      final roots =
-          container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
+      final roots = container.read(filePanelProvider)! as GameFolderBrowser;
       expect(roots.atRoots, isTrue);
       expect(roots.selectedFolder, '/home/kiosk');
 
       await panel.browse('/home/kiosk');
       expect(panel.move(1), isTrue);
-      final home =
-          container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
+      final home = container.read(filePanelProvider)! as GameFolderBrowser;
       expect(home.selectedFolder, '/home/kiosk/Games');
 
       await panel.browse('/home/kiosk/Games');
-      final games =
-          container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
+      final games = container.read(filePanelProvider)! as GameFolderBrowser;
       // Row 0 adds the folder being shown.
       expect(games.selected, 0);
       expect(games.selectedFolder, isNull);
@@ -378,7 +374,7 @@ void main() {
       // B lands back on the folder just left, one level up…
       panel.back();
       await pumpEventQueue();
-      final up = container.read(gameFoldersPanelProvider)! as GameFolderBrowser;
+      final up = container.read(filePanelProvider)! as GameFolderBrowser;
       expect(up.path, '/home/kiosk');
       expect(up.selectedFolder, '/home/kiosk/Games');
 
@@ -386,39 +382,39 @@ void main() {
       panel.back();
       await pumpEventQueue();
       expect(
-        (container.read(gameFoldersPanelProvider)! as GameFolderBrowser)
-            .atRoots,
+        (container.read(filePanelProvider)! as GameFolderBrowser).atRoots,
         isTrue,
       );
       panel.back();
-      expect(container.read(gameFoldersPanelProvider), const GameFoldersList());
+      expect(container.read(filePanelProvider), const GameFoldersList());
       panel.back();
-      expect(container.read(gameFoldersPanelProvider), isNull);
+      expect(container.read(filePanelProvider), isNull);
     });
 
     test('an unreadable folder keeps the browser where it was', () async {
       final container = await _container(const Settings());
-      final panel = container.read(gameFoldersPanelProvider.notifier);
+      final panel = container.read(filePanelProvider.notifier);
       await panel.browse(null);
-      final before = container.read(gameFoldersPanelProvider);
+      final before = container.read(filePanelProvider);
 
       await panel.browse('/root');
 
-      expect(container.read(gameFoldersPanelProvider), before);
+      expect(container.read(filePanelProvider), before);
     });
 
     test('the cursor stops at both ends of the list', () async {
       final container = await _container(
         const Settings(gameFolders: ['/home/kiosk/Games']),
       );
-      final panel = container.read(gameFoldersPanelProvider.notifier);
+      final panel = container.read(filePanelProvider.notifier);
       panel.show();
 
       expect(panel.move(-1), isFalse);
       expect(panel.move(1), isTrue);
       expect(
-        (container.read(gameFoldersPanelProvider)! as GameFoldersList)
-            .selectedFolder(const ['/home/kiosk/Games']),
+        (container.read(filePanelProvider)! as GameFoldersList).selectedFolder(
+          const ['/home/kiosk/Games'],
+        ),
         '/home/kiosk/Games',
       );
       expect(panel.move(1), isFalse);
@@ -478,20 +474,20 @@ void main() {
     await press([NavKey.down, NavKey.right]);
     await press(List.filled(6, NavKey.down));
     await press([NavKey.a]);
-    expect(container.read(gameFoldersPanelProvider), const GameFoldersList());
+    expect(container.read(filePanelProvider), const GameFoldersList());
 
     // Add a folder… → /home/kiosk → Games → Use this folder.
     await press([NavKey.a, NavKey.a, NavKey.down, NavKey.a, NavKey.a]);
     await saved(() => container.read(settingsProvider).gameFolders.isNotEmpty);
     expect(container.read(settingsProvider).gameFolders, ['/home/kiosk/Games']);
-    expect(container.read(gameFoldersPanelProvider), const GameFoldersList(1));
+    expect(container.read(filePanelProvider), const GameFoldersList(1));
 
     // A on the folder row removes it; B closes the panel, B leaves the row.
     await press([NavKey.a]);
     await saved(() => container.read(settingsProvider).gameFolders.isEmpty);
     expect(container.read(settingsProvider).gameFolders, isEmpty);
     await press([NavKey.b]);
-    expect(container.read(gameFoldersPanelProvider), isNull);
+    expect(container.read(filePanelProvider), isNull);
     expect(container.read(settingsNavProvider).onContent, isTrue);
   });
 }
