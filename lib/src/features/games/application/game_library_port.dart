@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/games/application/game_scanner.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// A folder that could not be read, or a library this platform lacks.
 class GameLibraryException implements Exception {
@@ -110,6 +111,7 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
       ];
       return folders..sort(_byName);
     } on FileSystemException catch (error) {
+      Log.catalog.warning('cannot list $folder', error);
       throw GameLibraryException(error.osError?.message ?? error.message);
     }
   }

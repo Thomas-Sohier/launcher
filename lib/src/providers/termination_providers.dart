@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Watches the termination signals for the lifetime of the app. Read once by
 /// the bootstrap.
@@ -25,16 +26,22 @@ final terminationHandlerProvider = Provider<void>((ref) {
   Future<void> stop(ProcessSignal signal) async {
     if (stopping) return;
     stopping = true;
+    Log.app.info('termination: $signal, shutting down');
     try {
       final controller = ref.read(compositorBootProvider).value?.controller;
       await controller?.dispose().timeout(const Duration(seconds: 3));
-    } catch (_) {}
+    } catch (e) {
+      Log.app.warning('termination: controller dispose failed', e);
+    }
     try {
       await ref
           .read(inputServiceProvider)
           .dispose()
           .timeout(const Duration(seconds: 2));
-    } catch (_) {}
+    } catch (e) {
+      Log.app.warning('termination: input dispose failed', e);
+    }
+    Log.app.info('termination: exit');
     exit(0);
   }
 

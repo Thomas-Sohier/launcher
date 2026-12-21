@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/display_perf
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class PerfProfileApplier {
   PerfProfileApplier({
@@ -52,6 +53,9 @@ class PerfProfileApplier {
       _appliedId = appId;
       _baseline = await _readBaseline();
       _touched = const {};
+      Log.perf.info(
+        'quick menu opened over "$appId": baseline kept for restore',
+      );
     }
     return const <PerfField>[];
   });
@@ -66,7 +70,13 @@ class PerfProfileApplier {
     // Un autre jeu déjà en place : repartir du global avant de superposer.
     if (_appliedId != null) await _restore();
     final effective = all.effectiveFor(appId);
-    if (effective.isEmpty) return const [];
+    if (effective.isEmpty) {
+      Log.perf.fine('no perf profile for "$appId"');
+      return const [];
+    }
+    Log.perf.info(
+      'applying profile for "$appId": ${effective.fields.map((f) => f.name).join(', ')}',
+    );
     _appliedId = appId;
     _baseline = await _readBaseline();
     _touched = effective.fields;
@@ -77,6 +87,10 @@ class PerfProfileApplier {
     final baseline = _baseline;
     final touched = _touched;
     if (_appliedId == null) return const [];
+    Log.perf.info(
+      'restoring global profile after "$_appliedId" '
+      '(touched: ${touched.map((f) => f.name).join(', ')})',
+    );
     _appliedId = null;
     _baseline = null;
     _touched = const {};
@@ -91,18 +105,19 @@ class PerfProfileApplier {
     PerfOverlayLevel? o;
     try {
       d = await display.read();
-    } on Object {
+    } on Object catch (e) {
       // Illisible : ces champs ne seront pas restaurés.
+      Log.perf.warning('baseline: display unreadable', e);
     }
     try {
       q = await quick.read();
-    } on Object {
-      // Idem.
+    } on Object catch (e) {
+      Log.perf.warning('baseline: quick settings unreadable', e);
     }
     try {
       o = overlay.isAvailable ? await overlay.read() : null;
-    } on Object {
-      // Idem.
+    } on Object catch (e) {
+      Log.perf.warning('baseline: perf overlay unreadable', e);
     }
     return GamePerfProfile(
       fpsLimit: d.fpsLimit,
@@ -130,7 +145,9 @@ class PerfProfileApplier {
       if (v == null || !fields.contains(f)) return;
       try {
         await w(v);
-      } on Object {
+        Log.perf.info('set ${f.name} = $v');
+      } on Object catch (e) {
+        Log.perf.warning('set ${f.name} = $v failed', e);
         failed.add(f);
       }
     }
@@ -144,7 +161,9 @@ class PerfProfileApplier {
       // Restauration : le global ne fixe rien, le pilote reprend la main.
       try {
         await quick.setGpuClock(null);
-      } on Object {
+        Log.perf.info('set gpuClockMhz = auto');
+      } on Object catch (e) {
+        Log.perf.warning('set gpuClockMhz = auto failed', e);
         failed.add(PerfField.gpuClockMhz);
       }
     }

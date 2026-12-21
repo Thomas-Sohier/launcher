@@ -19,6 +19,7 @@ import 'package:launcher_linux_ffi/netlink.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/shared/async/state_watch.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// How often the Wi-Fi signal is read again; nothing is polled on a cable.
 const wifiSignalPollInterval = Duration(seconds: 30);
@@ -44,13 +45,15 @@ class LinuxNetwork implements NetworkPort {
         status is NetworkWireless ? wifiSignalPollInterval : null,
     fallback: networkFallbackPollInterval,
     name: 'LinuxNetwork',
+    logger: Log.network,
   );
 
   /// One reading. Never throws: an unreadable state is [NetworkUnknown].
   Future<NetworkStatus> status() async {
     try {
       return await _status();
-    } on FileSystemException {
+    } on FileSystemException catch (e) {
+      Log.network.warning('network status unreadable', e);
       return const NetworkUnknown();
     }
   }

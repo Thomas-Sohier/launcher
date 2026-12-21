@@ -44,6 +44,7 @@ import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
@@ -92,6 +93,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       // Guide is a diagnostic input while the Controllers route is visible;
       // it must not trigger the global lifecycle action behind that page.
       input.onGuide.listen((_) {
+        Log.guide.info(
+          'Guide event (mode=${state.name}, modal=${ref.read(modalProvider)?.runtimeType}, '
+          'lifecycle=${_lifecycle == null ? 'none' : _lifecycle!.state.name})',
+        );
         if (ref.read(modalProvider) != null) {
           _dismissModal();
           return;
@@ -103,7 +108,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         ref.read(screenIdlePortProvider).reportActivity();
       }),
       input.onLearned.listen(_onLearned),
-      input.onError.listen(_feedback.toast),
+      input.onError.listen((message) {
+        Log.input.warning('input error: $message');
+        _feedback.toast(message);
+      }),
     ];
 
     // The Guide surface replaces whichever modal was up on the home. The
@@ -203,6 +211,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       return;
     }
     // A modal is above everything else, retained sessions included.
+    if (key == NavKey.quickMenu) {
+      Log.quickMenu.info(
+        'quick menu button (mode=${state.name}, '
+        'guide=${lifecycle?.guideState.name}, modal=${ref.read(modalProvider)?.runtimeType})',
+      );
+    }
     if (key == NavKey.quickMenu && state == ShellMode.home) {
       final guide = lifecycle?.guideState ?? GuideSessionState.closed;
       if (ref.read(overlayProvider) == null &&
@@ -359,6 +373,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   void openControllers() {
     _home.resetConfirm();
     ref.read(overlayProvider.notifier).hide();
+    Log.app.info('route: controllers');
     state = ShellMode.controllers;
     _input.rescan();
     _router.go('/controllers');
@@ -377,6 +392,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     ref.read(settingsNavProvider.notifier).enter();
     ref.read(filePanelProvider.notifier).hide();
     ref.read(overlayProvider.notifier).hide();
+    Log.app.info('route: settings (fromGuide=$fromGuide)');
     state = ShellMode.settings;
     _input.rescan();
     _router.go('/settings');
@@ -400,6 +416,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   }
 
   void _onControllerSignal(ControllerSignal s) {
+    Log.lifecycle.fine('controller signal: ${s.name}');
     // A structural signal dismisses the modal: Power, tile Options or the
     // close-session prompt.
     _modal.hide();

@@ -7,6 +7,7 @@
 import 'dart:io';
 
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:toml/toml.dart';
 
 class ConfigLoader {
@@ -38,11 +39,16 @@ class ConfigLoader {
   Future<LauncherConfig> load() async {
     final file = File(configPath);
     if (!await file.exists()) {
+      Log.config.warning('config not found: $configPath');
       throw FileSystemException('Config file not found', configPath);
     }
     final text = await file.readAsString();
     final doc = TomlDocument.parse(text).toMap();
-    return LauncherConfig.fromMap(doc);
+    final config = LauncherConfig.fromMap(doc);
+    Log.config.info(
+      'config loaded: $configPath (${config.sections.length} sections)',
+    );
+    return config;
   }
 
   /// Écrit l'intégralité de la configuration [config] en TOML dans ~/.config/{appName}/config.toml.
@@ -51,6 +57,7 @@ class ConfigLoader {
     final tomlString = TomlDocument.fromMap(config.toMap()).toString();
     final file = File(configPath);
     await _atomicWrite(file, tomlString);
+    Log.config.info('config saved: $configPath');
   }
 
   /// Écrit le contenu par défaut au premier lancement si aucun fichier n'existe.
@@ -58,6 +65,7 @@ class ConfigLoader {
     final file = File(configPath);
     if (await file.exists()) return false;
     await _atomicWrite(file, content);
+    Log.config.info('default config written: $configPath');
     return true;
   }
 
@@ -100,6 +108,7 @@ class ConfigLoader {
     }
 
     await _atomicWrite(file, '${lines.join('\n')}\n');
+    Log.config.info('guide_binding saved: $configPath');
   }
 
   /// Écriture atomique sécurisée :

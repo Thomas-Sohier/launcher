@@ -5,8 +5,6 @@
 // snapshot and exposes intent methods the shell/input router invoke; widgets
 // watch the derived providers. No I/O, no Sway, no FFI here.
 
-import 'dart:developer' as developer;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
@@ -21,6 +19,7 @@ import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 // --- Settings-screen navigation ---------------------------------------------
 
@@ -170,9 +169,8 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
   try {
     guideBinding = Binding.decode(rawGuide);
   } catch (e) {
-    developer.log(
+    Log.settings.warning(
       'Invalid guide binding in settingsViewProvider: "$rawGuide"',
-      name: 'SettingsView',
     );
     guideBinding = Binding.defaultGuide;
   }

@@ -54,8 +54,9 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   cours » ou l'ignorer en silence.
 - [x] **Fermeture des ressources du compositeur dupliquée** dans
   `compositor_providers.dart` (`closeResources` et le `catch`).
-- [ ] **Échec d'ouverture du second Xwayland silencieux** (`developer.log`
-  seulement) : les jeux Steam resteraient alors introuvables sans message.
+- [x] **Échec d'ouverture du second Xwayland silencieux** : journalisé
+  (`[gamescope]`, `launcher.log`) ; aucun message à l'écran, les jeux Steam
+  resteraient introuvables sans toast.
 - [ ] **Messages d'échec de lancement non traduits** : hors échecs Steam
   (`ProcessLaunchException`, traduits), `AppController` publie des chaînes
   anglaises brutes (`Failed to spawn …`) affichées en toast.
@@ -414,6 +415,17 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 - [x] **Streaming distant retiré** (packages `launcher_*` du client de stream, source
   du catalogue, page Paramètres, session « stream », helper C) : le launcher ne
   gère plus que les applis locales.
+
+## Journal (`launcher.log`) — à valider sur la cible
+
+- [ ] Vérifier sur la Legion Go (session gamescope) que stderr arrive bien dans
+  `journalctl --user` et que `~/.local/state/switch-launcher/launcher.log` se
+  crée et tourne.
+- [ ] Les logs de l'isolate evdev (`input_isolate.dart`) et du worker audio ne
+  passent pas par le fichier (un isolate n'hérite pas des listeners ; le worker
+  audio écrit sur stderr seul) : relayer par message au besoin.
+- [ ] Les erreurs C/GTK de la fenêtre Guide natives restent dans le seul
+  journal systemd.
 
 ## Menu rapide & InputPlumber (C2) — à valider sur la cible
 

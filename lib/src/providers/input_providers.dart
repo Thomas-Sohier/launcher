@@ -8,7 +8,6 @@
 // non-reactively.
 
 import 'dart:async';
-import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +18,7 @@ import 'package:launcher_input_windows/launcher_input_windows.dart';
 
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Backends d'entrée sélectionnables.
 enum InputBackend { inputPlumber, evdev, xinput, manual }
@@ -54,6 +54,7 @@ final inputServiceProvider = Provider<InputService>((ref) {
     isWindows: Platform.isWindows,
     inputPlumberPresent: ref.watch(inputPlumberPresentProvider),
   );
+  Log.input.info('input backend: ${backend.name}');
   final InputService service = switch (backend) {
     InputBackend.inputPlumber => InputPlumberInputService(
       source: DBusInputPlumberSource(),
@@ -88,11 +89,10 @@ List<Binding> _bindingsFor(Ref ref) {
   try {
     bindings.add(Binding.decode(settings.guideBinding));
   } catch (e, st) {
-    developer.log(
+    Log.input.warning(
       'Invalid guideBinding in config: "${settings.guideBinding}". Falling back to default Guide.',
-      name: 'InputBootstrap',
-      error: e,
-      stackTrace: st,
+      e,
+      st,
     );
     bindings.add(Binding.defaultGuide); // Fallback garanti
   }
@@ -102,11 +102,7 @@ List<Binding> _bindingsFor(Ref ref) {
     try {
       bindings.add(Binding.decode(raw));
     } catch (e) {
-      developer.log(
-        'Ignoring invalid fallback binding: "$raw"',
-        name: 'InputBootstrap',
-        error: e,
-      );
+      Log.input.warning('Ignoring invalid fallback binding: "$raw"', e);
     }
   }
 
@@ -124,7 +120,9 @@ final inputReadyProvider = FutureProvider<void>((ref) async {
     unawaited(service.dispose());
   });
   ref.read(bootstrapCancellationProvider).register(service.dispose);
+  Log.input.info('input start (${bindings.length} bindings)');
   await service.start(bindings);
+  Log.input.info('input ready');
 
   // A reload or a Guide learning updates the backend without restarting evdev.
   ref.listen(inputBindingsProvider, (_, __) {
@@ -138,7 +136,12 @@ final inputDevicesProvider = StreamProvider<List<InputDeviceInfo>>((ref) {
   final service = ref.watch(inputServiceProvider);
   return Stream.multi((controller) {
     final subscription = service.onDevices.listen(
-      controller.add,
+      (devices) {
+        Log.input.info(
+          'devices: ${devices.map((d) => '${d.name}${d.isGamepad ? ' (pad)' : ''}').join(', ')}',
+        );
+        controller.add(devices);
+      },
       onError: controller.addError,
       onDone: controller.close,
     );

@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 typedef PerfFileWriter = Future<void> Function(String path, String content);
 typedef PerfFileReader = Future<String?> Function(String path);
@@ -83,6 +84,7 @@ class LinuxPerfOverlay implements PerfOverlayPort {
     try {
       await _write(path, contentFor(level));
     } on Object catch (e) {
+      Log.perf.warning('perf overlay $level failed (config $path)', e);
       throw PerfOverlayException('$e');
     }
   }

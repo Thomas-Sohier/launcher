@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:dbus/dbus.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Properties of `org.freedesktop.UPower.Device`, as plain Dart values.
 /// `read` returns null when UPower is unreachable.
@@ -28,23 +29,27 @@ class LinuxBattery implements BatteryPort {
     Future<BatteryStatus?> load() async {
       try {
         return translateUPower(await _source.read());
-      } on Object {
+      } on Object catch (e) {
+        Log.battery.warning('UPower read failed', e);
         return null;
       }
     }
 
     final initial = await load();
     last = initial;
+    Log.battery.info('battery: $initial');
     yield initial;
     try {
       await for (final _ in _source.changes) {
         final next = await load();
         if (next == last) continue;
         last = next;
+        Log.battery.fine('battery: $next');
         yield next;
       }
-    } on Object {
-      // Bus gone: keep the last value, nothing else to say.
+    } on Object catch (e) {
+      // Bus gone: keep the last value.
+      Log.battery.warning('UPower change stream ended', e);
     }
   }
 }

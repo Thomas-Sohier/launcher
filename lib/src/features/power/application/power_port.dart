@@ -9,6 +9,7 @@
 import 'dart:io';
 
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Signature of the process runner, injectable so tests never touch the system.
 typedef PowerProcessRunner =
@@ -48,14 +49,22 @@ abstract class CommandPower implements PowerPort {
   @override
   Future<void> execute(PowerAction action) async {
     final command = commandFor(action);
+    Log.power.info('power ${action.name}: ${command.join(' ')}');
     final ProcessResult result;
     try {
       result = await _run(command.first, command.sublist(1));
     } on ProcessException catch (error) {
+      Log.power.warning(
+        'power ${action.name}: cannot run ${command.first}',
+        error,
+      );
       throw PowerExecutionException(action, error.message);
     }
     if (result.exitCode != 0) {
       final reason = '${result.stderr}'.trim();
+      Log.power.warning(
+        'power ${action.name}: exit ${result.exitCode}: $reason',
+      );
       throw PowerExecutionException(
         action,
         reason.isEmpty ? 'exit code ${result.exitCode}' : reason,

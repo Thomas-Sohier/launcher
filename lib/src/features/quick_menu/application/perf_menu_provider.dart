@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 final perfMenuProvider = NotifierProvider<PerfMenuNotifier, PerfMenuState>(
   PerfMenuNotifier.new,
@@ -47,13 +48,14 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     PerfOverlayLevel? overlay;
     try {
       display = await _display.read();
-    } on Object {
+    } on Object catch (e) {
       // Illisible : les lignes sont grisées.
+      Log.perf.warning('display settings unreadable', e);
     }
     try {
       overlay = _overlay.isAvailable ? await _overlay.read() : null;
-    } on Object {
-      // Idem.
+    } on Object catch (e) {
+      Log.perf.warning('perf overlay unreadable', e);
     }
     state = PerfMenuState(
       display: display,
@@ -97,6 +99,10 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     final profiles = await ref.read(perfProfilesProvider.future);
     final notifier = ref.read(perfProfilesProvider.notifier);
     final id = state.appId;
+    Log.perf.info(
+      'profile ${state.perGame && id != null ? 'of "$id"' : 'global'}: '
+      '${field.name} = $value',
+    );
     if (state.perGame && id != null) {
       final current = profiles.apps[id] ?? GamePerfProfile.empty;
       await notifier.setApp(

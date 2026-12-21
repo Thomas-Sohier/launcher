@@ -16,6 +16,7 @@ import 'dart:async';
 
 import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Appid du launcher et début de la plage attribuée aux applications.
 ///
@@ -64,6 +65,10 @@ class GamescopeCompositor implements CompositorPort {
   /// gamescope would go on showing the launcher.
   int? _currentAppPid;
   int? _currentAppId;
+
+  /// Dernier focus et dernière base layer journalisés (changements seuls).
+  int? _loggedFocus;
+  int? _loggedBaseLayer;
 
   static int _qualify(int session, int xid) => (session << _sessionShift) | xid;
 
@@ -132,6 +137,7 @@ class GamescopeCompositor implements CompositorPort {
         _appIds.remove(id);
         final pid = _knownPids.remove(id);
         if (_currentAppWindow == id) _currentAppWindow = null;
+        Log.gamescope.info('window closed: id=$id pid=$pid');
         return CompositorWindowEvent(
           CompositorWindowChange.closed,
           CompositorWindow(id: id, pid: pid),
@@ -155,6 +161,13 @@ class GamescopeCompositor implements CompositorPort {
                 ..sort();
           if (matches.isEmpty) return null;
           final window = matches.first;
+          if (_loggedFocus != window) {
+            _loggedFocus = window;
+            Log.gamescope.info(
+              'focus: window=$window pid=${_knownPids[window]} '
+              'appid=${_appIds[window]}',
+            );
+          }
           return CompositorWindowEvent(
             CompositorWindowChange.focused,
             CompositorWindow(id: window, pid: _knownPids[window]),
@@ -175,11 +188,15 @@ class GamescopeCompositor implements CompositorPort {
     if (pid == null) return null;
     _knownPids[id] = pid;
     _announced.add(id);
+    Log.gamescope.info('window opened: id=$id pid=$pid');
     final appId = _currentAppId;
     if (appId != null && pid == _currentAppPid && _appIds[id] == null) {
       await _write(id, _appIdProperty, [appId]);
       _appIds[id] = appId;
       _currentAppWindow = id;
+      Log.gamescope.info(
+        'window $id replaces the presented one: reuses appid $appId',
+      );
     }
     return CompositorWindowEvent(
       CompositorWindowChange.opened,
@@ -243,6 +260,9 @@ class GamescopeCompositor implements CompositorPort {
       found = true;
     }
     if (!found) {
+      Log.gamescope.warning(
+        'showLauncher: launcher window (pid $_launcherPid) not found',
+      );
       throw const CompositorException('gamescope: launcher window not found');
     }
     await _setBaseLayer(gamescopeLauncherAppId);
@@ -267,8 +287,16 @@ class GamescopeCompositor implements CompositorPort {
     }
   }
 
-  Future<void> _setBaseLayer(int appId) =>
-      _x11.writeCardinals(_x11.rootWindow, _baselineProperty, [appId]);
+  Future<void> _setBaseLayer(int appId) async {
+    await _x11.writeCardinals(_x11.rootWindow, _baselineProperty, [appId]);
+    if (_loggedBaseLayer != appId) {
+      _loggedBaseLayer = appId;
+      Log.gamescope.info(
+        'baselayer -> appid $appId'
+        '${appId == gamescopeLauncherAppId ? ' (launcher)' : ''}',
+      );
+    }
+  }
 
   /// Garde l'appid existant (jeu Steam) ou en attribue un nouveau.
   Future<int> _ensureAppId(int window) async {
@@ -276,10 +304,14 @@ class GamescopeCompositor implements CompositorPort {
     if (known != null) return known;
     final existing = await _read(window, _appIdProperty);
     if (existing != null && existing.isNotEmpty) {
+      Log.gamescope.info(
+        'window $window keeps its own appid ${existing.first}',
+      );
       return _appIds[window] = existing.first;
     }
     final appId = _allocateAppId();
     await _write(window, _appIdProperty, [appId]);
+    Log.gamescope.info('window $window gets appid $appId');
     return _appIds[window] = appId;
   }
 
@@ -299,6 +331,7 @@ class GamescopeCompositor implements CompositorPort {
     try {
       return await action();
     } on X11Exception catch (e) {
+      Log.gamescope.warning('X11 error: ${e.message}');
       throw CompositorException('gamescope: ${e.message}');
     }
   }

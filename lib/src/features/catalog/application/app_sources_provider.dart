@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/assets/artwork_cache.dart';
 import 'package:switch_launcher/src/shared/assets/cache_root.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 final appSourceCacheRootProvider = Provider<String>(
   (_) => '${launcherCacheRoot()}/apps/artwork',
@@ -53,13 +54,20 @@ final appSourceTilesProvider =
       if (port == null) return const [];
       final cache = '${ref.read(appSourceCacheRootProvider)}/${kind.name}';
       final List<SourceApplication> applications;
+      final scanning = Stopwatch()..start();
       try {
         applications = await port.scan();
-      } on AppSourceException {
+      } on AppSourceException catch (e) {
+        Log.catalog.warning('source ${kind.name}: scan failed', e);
         return const [];
-      } on Exception {
+      } on Exception catch (e) {
+        Log.catalog.warning('source ${kind.name}: scan failed', e);
         return const [];
       }
+      Log.catalog.info(
+        'source ${kind.name}: ${applications.length} applications '
+        '(${scanning.elapsedMilliseconds} ms)',
+      );
       final tiles = await Future.wait(
         applications.map((application) async {
           String? file;

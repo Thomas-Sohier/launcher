@@ -39,6 +39,8 @@ dependencies:
   # State management + dependency injection (services as providers).
   flutter_riverpod: ^3.0.0
   dbus: ^0.7.12
+  # Journal centralisé (lib/src/shared/logging/).
+  logging: ^1.3.0
   material_ui: ^1.2.0
 
 dev_dependencies:

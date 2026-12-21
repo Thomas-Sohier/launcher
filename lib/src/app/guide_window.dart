@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 const _guideWindowChannelName = 'switch_launcher/guide_window';
 
@@ -104,6 +105,7 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
     if (state.nativeGuideVisible) return;
     final platform = ref.read(guideWindowPlatformProvider);
     var viewId = state.guideViewId;
+    final showing = Stopwatch()..start();
     try {
       viewId ??= await platform.create();
       if (state.guideViewId != viewId) {
@@ -113,7 +115,15 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
       }
       await platform.show();
       state = state.copyWith(guideVisible: true);
-    } catch (error) {
+      Log.guide.info(
+        'Guide window shown (view $viewId, ${showing.elapsedMilliseconds} ms)',
+      );
+    } catch (error, stack) {
+      Log.guide.warning(
+        'Guide window show failed: falling back to the main view',
+        error,
+        stack,
+      );
       // The lifecycle still receives a usable presentation: the main-view
       // overlay is the deliberate fallback when layer-shell is unavailable.
       state = state.copyWith(error: error, guideVisible: false);
@@ -144,7 +154,9 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
     try {
       await ref.read(guideWindowPlatformProvider).hide();
       state = state.copyWith(guideVisible: false);
-    } catch (error) {
+      Log.guide.info('Guide window hidden');
+    } catch (error, stack) {
+      Log.guide.warning('Guide window hide failed', error, stack);
       // Never claim the native surface is hidden after an unanswered call.
       state = state.copyWith(error: error);
     }

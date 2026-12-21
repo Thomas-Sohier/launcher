@@ -19,6 +19,7 @@ import 'package:launcher_linux_ffi/posix_signals.dart';
 
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class _DartProcessHandle implements ProcessHandle {
   const _DartProcessHandle(this._process);
@@ -48,12 +49,21 @@ Future<void> _startDetached(
   List<String> arguments,
   String? cwd,
 ) async {
+  Log.process.info(
+    'start detached: ${_argv(executable, arguments)} (cwd ${cwd ?? '-'})',
+  );
   await Process.start(
     'setsid',
     ['--', executable, ...arguments],
     workingDirectory: cwd,
     mode: ProcessStartMode.detached,
   );
+}
+
+/// argv lisible et borné pour le journal (jamais l'environnement).
+String _argv(String executable, List<String> arguments) {
+  final line = [executable, ...arguments].join(' ');
+  return line.length > 300 ? '${line.substring(0, 300)}…' : line;
 }
 
 class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
@@ -95,6 +105,11 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
       return _launchSteamGame(spec, steamAppId, isCancelled);
     }
     final args = <String>['--', spec.executable, ...spec.arguments];
+    Log.process.info(
+      'launch "${application.id}": setsid ${_argv(spec.executable, spec.arguments)} '
+      '(cwd ${spec.cwd ?? '-'}, env overrides: '
+      '${spec.environment.keys.isEmpty ? 'none' : spec.environment.keys.join(',')}, tree=${spec.processTree})',
+    );
 
     final process = await Process.start(
       'setsid',
@@ -116,9 +131,23 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
       await Future<void>.delayed(const Duration(milliseconds: 5));
       stat = _stat(pid);
     }
+    if (stat == null) {
+      Log.process.warning(
+        'pid $pid vanished right after spawn (no /proc stat)',
+      );
+    } else if (stat.pgid != pid) {
+      Log.process.warning(
+        'pid $pid still in group ${stat.pgid} after 1 s: setsid not done, '
+        'signals may hit the wrong group',
+      );
+    }
     // setsid makes the child its own group leader: pgid == pid.
     final pgid = pid;
     final startTimeTicks = stat?.startTime;
+    Log.process.info(
+      'spawned "${application.id}": pid=$pid pgid=$pgid '
+      'startTime=$startTimeTicks',
+    );
 
     return ProcessLaunch(
       process: _DartProcessHandle(process),
@@ -132,17 +161,43 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
   // --- Primitives de signaux déléguées à PosixSignals ---
 
   @override
-  bool stopGroup(int pgid, {bool tree = false}) =>
-      tree ? _signalTree(pgid, Signals.sigstop) : _signals.stopGroup(pgid);
+  bool stopGroup(int pgid, {bool tree = false}) => _logged(
+    'SIGSTOP',
+    pgid,
+    tree,
+    tree ? _signalTree(pgid, Signals.sigstop) : _signals.stopGroup(pgid),
+  );
 
   @override
-  bool continueGroup(int pgid, {bool tree = false}) =>
-      tree ? _signalTree(pgid, Signals.sigcont) : _signals.contGroup(pgid);
+  bool continueGroup(int pgid, {bool tree = false}) => _logged(
+    'SIGCONT',
+    pgid,
+    tree,
+    tree ? _signalTree(pgid, Signals.sigcont) : _signals.contGroup(pgid),
+  );
 
-  bool term(int pgid, {bool tree = false}) =>
-      tree ? _signalTree(pgid, Signals.sigterm) : _signals.termGroup(pgid);
-  bool kill(int pgid, {bool tree = false}) =>
-      tree ? _signalTree(pgid, Signals.sigkill) : _signals.killGroup(pgid);
+  bool term(int pgid, {bool tree = false}) => _logged(
+    'SIGTERM',
+    pgid,
+    tree,
+    tree ? _signalTree(pgid, Signals.sigterm) : _signals.termGroup(pgid),
+  );
+  bool kill(int pgid, {bool tree = false}) => _logged(
+    'SIGKILL',
+    pgid,
+    tree,
+    tree ? _signalTree(pgid, Signals.sigkill) : _signals.killGroup(pgid),
+  );
+
+  bool _logged(String signal, int pgid, bool tree, bool sent) {
+    final target = tree ? 'tree of $pgid' : 'group $pgid';
+    if (sent) {
+      Log.process.info('$signal sent to $target');
+    } else {
+      Log.process.warning('$signal NOT delivered to $target');
+    }
+    return sent;
+  }
 
   /// The reaper outlives every process of its game (it is their
   /// subreaper), so the tree is alive exactly as long as its root.
@@ -185,7 +240,16 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     bool tree = false,
   }) async {
     bool groupAlive(int pgid) => this.groupAlive(pgid, tree: tree);
-    if (!groupAlive(pgid)) return;
+    if (!groupAlive(pgid)) {
+      Log.process.info(
+        'terminate ${tree ? 'tree' : 'group'} $pgid: already gone',
+      );
+      return;
+    }
+    Log.process.info(
+      'terminate ${tree ? 'tree' : 'group'} $pgid (timeout ${timeout.inMilliseconds} ms)',
+    );
+    final terminating = Stopwatch()..start();
 
     // 1. Demande de terminaison propre
     final termSent = term(pgid, tree: tree);
@@ -203,7 +267,12 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     var pollDelayMs = 20;
 
     while (stopwatch.elapsed < timeout) {
-      if (!groupAlive(pgid)) return;
+      if (!groupAlive(pgid)) {
+        Log.process.info(
+          'group $pgid exited after SIGTERM (${terminating.elapsedMilliseconds} ms)',
+        );
+        return;
+      }
 
       await Future<void>.delayed(Duration(milliseconds: pollDelayMs));
       if (pollDelayMs < 100) pollDelayMs = (pollDelayMs * 2).clamp(20, 100);
@@ -211,6 +280,9 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
 
     // 3. Secours forcé : SIGKILL immédiat si le groupe résiste
     if (groupAlive(pgid)) {
+      Log.process.warning(
+        'group $pgid survived SIGTERM for ${timeout.inMilliseconds} ms: SIGKILL',
+      );
       if (!kill(pgid, tree: tree) && groupAlive(pgid)) {
         throw StateError('Could not send SIGKILL to process group $pgid');
       }
@@ -222,6 +294,9 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     if (groupAlive(pgid)) {
       throw StateError('Process group $pgid survived termination timeout');
     }
+    Log.process.info(
+      'group $pgid gone after SIGKILL (${terminating.elapsedMilliseconds} ms)',
+    );
   }
 
   // --- Steam games ---------------------------------------------------------
@@ -234,21 +309,37 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
     // A client on another display (KDE's, in Desktop mode) would receive the
     // URL and open the game where the launcher's compositor cannot see it.
     final display = _environment['DISPLAY'];
+    Log.process.info(
+      'steam game $appId: handing ${spec.executable} to the client '
+      '(DISPLAY=${display ?? '-'}, timeout ${steamStartTimeout.inSeconds} s)',
+    );
     if (steamClientDisplays().any((other) => other != display)) {
+      Log.process.warning(
+        'steam game $appId: client runs on another DISPLAY, refusing',
+      );
       throw const ProcessLaunchException(steamElsewhereMessage);
     }
     try {
       await _detached(spec.executable, spec.arguments, spec.cwd);
-    } on ProcessException {
+    } on ProcessException catch (e) {
+      Log.process.severe('steam game $appId: cannot start the client', e);
       throw const ProcessLaunchException(steamFailedMessage);
     }
+    final waiting = Stopwatch()..start();
     final deadline = DateTime.now().add(steamStartTimeout);
     while (true) {
       if (isCancelled?.call() ?? false) {
+        Log.process.info(
+          'steam game $appId: wait cancelled after ${waiting.elapsedMilliseconds} ms',
+        );
         throw const ProcessLaunchCancelledException();
       }
       final root = steamGameRoot(appId);
       if (root != null) {
+        Log.process.info(
+          'steam game $appId: reaper pid=$root found after '
+          '${waiting.elapsedMilliseconds} ms, following its tree',
+        );
         return ProcessLaunch(
           process: _TreeHandle(
             root,
@@ -262,6 +353,9 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
         );
       }
       if (!DateTime.now().isBefore(deadline)) {
+        Log.process.severe(
+          'steam game $appId: no reaper after ${steamStartTimeout.inSeconds} s',
+        );
         throw const ProcessLaunchException(steamFailedMessage);
       }
       await Future<void>.delayed(pollInterval);

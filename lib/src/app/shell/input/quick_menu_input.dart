@@ -14,6 +14,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_settin
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 class QuickMenuInput extends ShellInput {
@@ -30,6 +31,7 @@ class QuickMenuInput extends ShellInput {
   }
 
   Future<void> _open() async {
+    final pressed = Stopwatch()..start();
     final ctrl = lifecycle;
     // Read in parallel with the window opening; the last known values are
     // already in the notifier, so the first frame is not blank.
@@ -38,10 +40,19 @@ class QuickMenuInput extends ShellInput {
       // Above a running application only; the Guide owns the other states.
       if (ctrl.guideState != GuideSessionState.closed) return;
       loading = ref.read(quickSettingsProvider.notifier).load();
-      if (!await ctrl.openQuickMenu()) return;
+      if (!await ctrl.openQuickMenu()) {
+        Log.quickMenu.warning(
+          'quick menu not opened (${pressed.elapsedMilliseconds} ms after the press)',
+        );
+        return;
+      }
     }
     sfx(SoundEffect.menuOpen);
     modal.show(const QuickMenuState());
+    Log.quickMenu.info(
+      'quick menu displayed ${pressed.elapsedMilliseconds} ms after the press '
+      '(over ${ctrl != null && ctrl.hasActive ? '"${ctrl.snapshot.applicationId}"' : 'home'})',
+    );
     final game = ctrl != null && ctrl.hasActive ? ctrl.snapshot : null;
     await Future.wait([
       loading ?? ref.read(quickSettingsProvider.notifier).load(),
@@ -59,6 +70,7 @@ class QuickMenuInput extends ShellInput {
   }
 
   Future<void> close() async {
+    Log.quickMenu.info('quick menu close requested');
     sfx(SoundEffect.menuClose);
     modal.hide();
     await lifecycle?.closeQuickMenu();

@@ -5,10 +5,10 @@
 // con_id, state) are deliberately absent — those belong to the runtime
 // registry (§6.3) and are never persisted.
 
-import 'dart:developer' as developer;
 import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 export 'package:switch_launcher/src/features/catalog/models/catalog_application.dart'
     show AppProfile, EntryType, GuideAction, HomeOrder;
@@ -23,9 +23,8 @@ AppProfile _profileFrom(String? s, String entryId) {
     case null:
       return AppProfile.pausable;
     default:
-      developer.log(
+      Log.config.warning(
         'Unknown profile "$s" for entry "$entryId". Defaulting to "pausable".',
-        name: 'ConfigModel',
       );
       return AppProfile.pausable;
   }
@@ -45,9 +44,8 @@ GuideAction _guideActionFrom(String? s, String entryId) {
     case 'open_menu':
       return GuideAction.openMenu;
     default:
-      developer.log(
+      Log.config.warning(
         'Unknown guide_action "$s" for entry "$entryId". Defaulting to "pause_menu".',
-        name: 'ConfigModel',
       );
       return GuideAction.pauseMenu;
   }

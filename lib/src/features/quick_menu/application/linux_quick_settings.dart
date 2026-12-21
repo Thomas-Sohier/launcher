@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 typedef QuickProcessRunner =
     Future<ProcessResult> Function(String executable, List<String> arguments);
@@ -264,6 +265,7 @@ class LinuxQuickSettings implements QuickSettingsPort {
     try {
       b = await _backlight.read();
     } on Object catch (e) {
+      Log.quickMenu.warning('brightness: backlight unreadable', e);
       throw QuickSettingsException(QuickSetting.brightness, '$e');
     }
     if (b == null) {
@@ -277,6 +279,7 @@ class LinuxQuickSettings implements QuickSettingsPort {
     try {
       await sink.set('backlight', b.name, raw);
     } on Object catch (e) {
+      Log.quickMenu.warning('brightness: write ${b.name}=$raw failed', e);
       throw QuickSettingsException(QuickSetting.brightness, '$e');
     }
   }
@@ -290,10 +293,14 @@ class LinuxQuickSettings implements QuickSettingsPort {
     try {
       r = await _run(argv.first, argv.sublist(1));
     } on ProcessException catch (e) {
+      Log.quickMenu.warning('volume: ${argv.first} failed', e);
       throw QuickSettingsException(QuickSetting.volume, e.message);
     }
     if (r.exitCode != 0) {
       final reason = '${r.stderr}'.trim();
+      Log.quickMenu.warning(
+        'volume: ${argv.join(' ')} exit ${r.exitCode}: $reason',
+      );
       throw QuickSettingsException(
         QuickSetting.volume,
         reason.isEmpty ? 'exit code ${r.exitCode}' : reason,
@@ -323,11 +330,14 @@ class LinuxQuickSettings implements QuickSettingsPort {
   ) async {
     final manager = steamos;
     if (manager == null) {
+      Log.perf.warning('steamos-manager: ${setting.name} unavailable');
       throw QuickSettingsException(setting, 'steamos-manager is not available');
     }
     try {
       await call(manager);
+      Log.perf.info('steamos-manager: ${setting.name} applied');
     } on Object catch (e) {
+      Log.perf.warning('steamos-manager: ${setting.name} failed', e);
       throw QuickSettingsException(setting, '$e');
     }
   }

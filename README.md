@@ -241,6 +241,31 @@ swaymsg reload                            # recharge Sway
 swaymsg -t get_tree                       # vérifie fenêtres et workspaces
 ```
 
+### Journal du launcher (`launcher.log`)
+
+Chaque ligne : `2026-12-21T10:15:03.042 INFO  [lifecycle] "steam:620" starting -> running`
+(horodatage à la milliseconde, niveau, domaine, message ; erreur et pile sur les
+lignes suivantes, indentées). Deux destinations : **stderr** (donc
+`journalctl`) et **`$XDG_STATE_HOME/switch-launcher/launcher.log`**
+(`~/.local/state/switch-launcher/launcher.log` par défaut), tourné à 1 Mio :
+l'ancien contenu passe dans `launcher.log.1`.
+
+```bash
+tail -f ~/.local/state/switch-launcher/launcher.log
+grep -E "\[(lifecycle|process|gamescope)\]" ~/.local/state/switch-launcher/launcher.log | tail -50
+```
+
+Domaines : `app`, `lifecycle`, `process`, `gamescope`, `sway`, `input`,
+`guide`, `quickmenu`, `perf`, `catalog`, `config`, `settings`, `audio`,
+`power`, `network`, `battery`.
+
+Niveau par `SWITCH_LAUNCHER_LOG` = `debug` | `info` | `warning` | `error`
+(défaut : `info` en release). `debug` ajoute les commandes Sway, les focus et
+les changements d'état réseau/batterie ; il ne journalise jamais chaque image
+ni chaque sondage. Pour un essai sur la console, ajouter
+`-E SWITCH_LAUNCHER_LOG=debug` à `systemd-run` (voir
+[`docs/legion_go_runbook.md`](docs/legion_go_runbook.md)).
+
 ### Manette inactive sous gamescope après un arrêt brutal (Legion Go)
 En cas de `kill -9` ou d'arrêt de gamescope, InputPlumber peut rester en mode
 d'interception. Rendez la main à Steam :
@@ -286,7 +311,7 @@ dart run tool/play_sounds.dart                  # écouter les sons synthétisé
 | Document | Contenu |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Commandes, conventions de portabilité (`*Port`), workflow goldens |
-| [`docs/ui-architecture.md`](docs/ui-architecture.md) | Organisation des écrans et du système de thème (`context.style`) |
+| [`docs/ui-architecture.md`](docs/ui-architecture.md) | Organisation des écrans, système de thème (`context.style`) et journal (`shared/logging/`) |
 | [`docs/monorepo.md`](docs/monorepo.md) | Découpage des packages `packages/launcher_*` |
 | [`docs/guide-window.md`](docs/guide-window.md) | Fenêtre Guide (`gtk-layer-shell`) et isolation input |
 | [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) | Déploiement, test et restauration sur Legion Go / Bazzite |

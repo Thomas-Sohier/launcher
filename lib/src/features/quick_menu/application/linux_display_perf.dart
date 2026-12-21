@@ -6,6 +6,7 @@
 import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_perf_overlay.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class LinuxDisplayPerf implements DisplayPerfPort {
   LinuxDisplayPerf({
@@ -57,6 +58,7 @@ class LinuxDisplayPerf implements DisplayPerfPort {
       final x = await _x11();
       await x.writeCardinals(x.rootWindow, atom, [value]);
     } on Object catch (e) {
+      Log.perf.warning('display ${setting.name} = $value failed', e);
       throw DisplayPerfException(setting, '$e');
     }
   }
@@ -147,6 +149,7 @@ class LinuxDisplayPerf implements DisplayPerfPort {
     try {
       await _write(path, vrsContent(mode));
     } on Object catch (e) {
+      Log.perf.warning('VRS $mode failed (config $path)', e);
       throw DisplayPerfException(DisplayPerfSetting.vrs, '$e');
     }
   }

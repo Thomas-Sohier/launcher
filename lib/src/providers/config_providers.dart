@@ -5,7 +5,6 @@
 // as async state: it seeds a default file on first run, loads it, and persists
 // mutations atomically in place without tearing down the UI tree.
 
-import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +14,7 @@ import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 // Public compatibility export; catalog aggregation is implemented in the
@@ -69,6 +69,7 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
 
   /// Recharge manuellement la configuration depuis le disque (ex: après modif externe).
   Future<void> reload() => _enqueue(() async {
+    Log.config.info('config reload requested');
     final loaded = await _loader.load();
     state = AsyncData(loaded);
   });
@@ -90,11 +91,10 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
         await _loader.save(newConfig);
         state = AsyncData(newConfig);
       } catch (e, st) {
-        developer.log(
+        Log.config.severe(
           'Failed to save config to ${_loader.configPath}',
-          name: 'ConfigNotifier',
-          error: e,
-          stackTrace: st,
+          e,
+          st,
         );
         rethrow;
       }

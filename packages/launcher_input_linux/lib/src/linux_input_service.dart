@@ -6,14 +6,16 @@
 // this layer (UI, AppController) depends only on these streams — never on FFI.
 
 import 'dart:async';
-import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
+import 'package:logging/logging.dart';
 
 import 'input_isolate.dart';
+
+final _log = Logger('input');
 
 class LinuxInputService implements InputService {
   LinuxInputService();
@@ -398,6 +400,8 @@ class LinuxInputService implements InputService {
           break;
         }
         final state = InputIsolationState.values.byName(raw['state'] as String);
+        _logIsolation(
+            state, raw['generation'] as int?, raw['message'] as String?);
         _isolationState = state;
         _isolationGeneration =
             raw['generation'] as int? ?? _isolationGeneration;
@@ -419,6 +423,12 @@ class LinuxInputService implements InputService {
         final code =
             InputIsolationResultCode.values.byName(raw['code'] as String);
         final state = InputIsolationState.values.byName(raw['state'] as String);
+        _log.info(
+          'isolation request $request -> ${code.name} (state ${state.name}, '
+          'generation ${raw['generation']}'
+          '${raw['message'] == null ? '' : ', ${raw['message']}'})',
+        );
+        _logIsolation(state, raw['generation'] as int?, null);
         _isolationState = state;
         _isolationGeneration =
             raw['generation'] as int? ?? _isolationGeneration;
@@ -435,7 +445,18 @@ class LinuxInputService implements InputService {
     }
   }
 
+  void _logIsolation(
+      InputIsolationState state, int? generation, String? message) {
+    if (state == _isolationState) return;
+    _log.info(
+      'input isolation ${_isolationState.name} -> ${state.name} '
+      '(generation ${generation ?? _isolationGeneration})'
+      '${message == null ? '' : ': $message'}',
+    );
+  }
+
   void _markIsolationFailed(String message) {
+    _log.warning('input isolation failed: $message');
     _isolationState = InputIsolationState.failed;
     _isolation.add(InputIsolationStatus(
       state: _isolationState,
@@ -455,7 +476,7 @@ class LinuxInputService implements InputService {
   }
 
   void _dispatchError(String msg) {
-    developer.log(msg, name: 'InputService');
+    _log.warning(msg);
     if (!_errors.isClosed) _errors.add(msg);
   }
 

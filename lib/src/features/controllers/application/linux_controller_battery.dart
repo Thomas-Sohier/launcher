@@ -18,6 +18,7 @@ import 'package:launcher_linux_ffi/netlink.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/async/state_watch.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// How often a shown battery is read again; nothing is polled without one.
 const controllerBatteryPollInterval = Duration(seconds: 30);
@@ -48,6 +49,7 @@ class LinuxControllerBattery implements ControllerBatteryPort {
     fallback: controllerBatteryFallbackPollInterval,
     equals: listEquals,
     name: 'LinuxControllerBattery',
+    logger: Log.battery,
   );
 
   /// One reading. Never throws: an unreadable device is left out.

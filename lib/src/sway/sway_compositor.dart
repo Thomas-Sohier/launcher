@@ -2,7 +2,9 @@
 // vie en commandes IPC Sway. Seul endroit qui connaît les workspaces et la
 // syntaxe `[con_id=…]`.
 
+import 'package:logging/logging.dart' show Level;
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
 /// Placement des fenêtres sous Sway (relu à chaque commande : réglages vivants).
@@ -37,6 +39,10 @@ class SwayCompositor implements CompositorPort {
           _ => null,
         };
         if (id == null || change == null) return null;
+        Log.sway.log(
+          change == CompositorWindowChange.focused ? Level.FINE : Level.INFO,
+          'window ${e.change}: con_id=$id pid=${e.pid} app_id=${e.appId}',
+        );
         return CompositorWindowEvent(
           change,
           _window(id, e.pid, e.appId, e.windowClass),
@@ -102,6 +108,7 @@ class SwayCompositor implements CompositorPort {
   Future<void> _run(List<String> commands) async {
     final command = commands.join('; ');
     if (!await _ipc.runCommand(command)) {
+      Log.sway.warning('Sway command rejected: $command');
       throw CompositorException('Sway command failed: $command');
     }
   }

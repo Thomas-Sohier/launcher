@@ -8,8 +8,12 @@
 // a diagnostic screen instead of crashing the supervised kiosk session.
 
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
@@ -22,11 +26,13 @@ import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _installLogging();
   final inputPlumber = await detectInputPlumber();
   // Audio is best-effort and off the boot path: the worker opens the sound
   // output while the rest of the backend starts, and stays silent if no
@@ -45,6 +51,32 @@ Future<void> main() async {
       child: const LauncherViewsRoot(child: LauncherApp()),
     ),
   );
+}
+
+/// Journal centralisé (stderr + `launcher.log`) et capture des erreurs Flutter
+/// et asynchrones non rattrapées, qui sinon se perdent sans trace sur la cible.
+void _installLogging() {
+  LauncherLogging.install(
+    environment: Platform.environment,
+    defaultLevel: kReleaseMode ? Level.INFO : Level.FINE,
+  );
+  Log.app.info(
+    'switch_launcher starting (pid $pid, ${kReleaseMode ? 'release' : 'debug'}, '
+    'level ${Logger.root.level.name})',
+  );
+  final previousOnError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    Log.app.severe(
+      'Flutter error: ${details.exceptionAsString()}',
+      details.exception,
+      details.stack,
+    );
+    previousOnError?.call(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    Log.app.severe('Uncaught error', error, stack);
+    return true;
+  };
 }
 
 /// Opens the sound output named by `sound_device`; a missing or invalid config

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// Highlighted row, or null while the menu is closed.
@@ -34,7 +35,8 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
   Future<void> load() async {
     try {
       state = await _port.read();
-    } on Object {
+    } on Object catch (e) {
+      Log.quickMenu.warning('quick settings unreadable', e);
       state = QuickSettings.unavailable;
     }
   }
@@ -50,6 +52,7 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
   /// Moves [row] by [direction] (-1 / +1). Throws [QuickSettingsException].
   Future<void> adjust(QuickRow row, int direction) async {
     final s = state;
+    Log.quickMenu.fine('adjust ${row.name} ($direction)');
     try {
       switch (row) {
         case QuickRow.brightness:
@@ -91,7 +94,8 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           // Display rows belong to PerfMenuNotifier.
           return;
       }
-    } on QuickSettingsException {
+    } on QuickSettingsException catch (e) {
+      Log.quickMenu.warning('adjust ${row.name} ($direction) failed', e);
       await load();
       rethrow;
     }

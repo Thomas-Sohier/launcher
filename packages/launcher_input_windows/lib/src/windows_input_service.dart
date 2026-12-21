@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'dart:developer' as developer;
 import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:logging/logging.dart';
+
+final _log = Logger('input');
 
 /// XInput button masks from `XINPUT_GAMEPAD`.
 const int _dpadUp = 0x0001;
@@ -425,7 +427,7 @@ class WindowsInputService implements InputService {
   void _reportError(String message, StackTrace stackTrace) {
     if (_lastError == message) return;
     _lastError = message;
-    developer.log(message, name: 'WindowsInputService', stackTrace: stackTrace);
+    _log.warning(message, null, stackTrace);
     if (!_errorEvents.isClosed) _errorEvents.add(message);
   }
 

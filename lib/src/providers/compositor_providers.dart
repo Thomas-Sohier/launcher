@@ -7,7 +7,6 @@
 // restart-loop on a hard crash.
 
 import 'dart:async';
-import 'dart:developer' as developer;
 import 'dart:io' as io;
 
 import 'package:flutter/foundation.dart';
@@ -23,6 +22,7 @@ import 'package:switch_launcher/src/lifecycle/unsupported_compositor.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/sway/sway_compositor.dart';
 import 'package:switch_launcher/src/sway/sway_ipc.dart';
 
@@ -90,7 +90,9 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
         CompositorKind.gamescope) {
       // Session gamescope : fenêtres pilotées par propriétés X11 (XWayland).
       final open = ref.read(x11SessionOpenerProvider);
+      Log.gamescope.info('compositor: gamescope (X11 sessions)');
       x11Sessions.add(await open());
+      Log.gamescope.info('primary X11 session open');
       final secondary = nextXwaylandDisplay(
         ref.read(compositorEnvironmentProvider),
         (path) =>
@@ -100,13 +102,13 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
       if (secondary != null) {
         try {
           x11Sessions.add(await open(display: secondary));
+          Log.gamescope.info('secondary Xwayland open: $secondary');
         } catch (e, st) {
           // Le launcher fonctionne sans le second Xwayland.
-          developer.log(
+          Log.gamescope.warning(
             'Secondary Xwayland $secondary unavailable.',
-            name: 'CompositorBoot',
-            error: e,
-            stackTrace: st,
+            e,
+            st,
           );
         }
       }
@@ -116,7 +118,10 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
         launcherPid: ref.read(launcherPidProvider),
       );
     } else {
-      if (resolveSwaySocketPath() == null) {
+      final swaySocket = resolveSwaySocketPath();
+      Log.sway.info('compositor: sway (socket ${swaySocket ?? 'none'})');
+      if (swaySocket == null) {
+        Log.app.warning('SWAYSOCK not set: launching apps is disabled');
         const fallback = UnsupportedCompositor('SWAYSOCK not set');
         return CompositorBootFailure(
           'Compositor unavailable: ${fallback.reason}\n'
@@ -156,13 +161,13 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
     // launcher se présente lui-même dès que sa fenêtre existe.
     unawaited(controller.presentLauncher());
 
+    Log.app.info('compositor boot done');
     return CompositorBootSuccess(controller);
   } catch (e, st) {
-    developer.log(
+    Log.app.severe(
       'Compositor connection failed. Operating in degraded fallback mode.',
-      name: 'CompositorBoot',
-      error: e,
-      stackTrace: st,
+      e,
+      st,
     );
 
     await closeResources();

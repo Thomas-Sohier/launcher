@@ -17,6 +17,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Événement de fenêtre brut de Sway (change + conteneur JSON).
 @immutable
@@ -231,6 +232,7 @@ class SwayCommandClient {
   void _failConnection(Object error, StackTrace stackTrace) {
     if (_closed) return;
     _closed = true;
+    Log.sway.warning('command connection lost', error, stackTrace);
     _abortQueue(error);
     // Do not leave a dead Unix socket or listener behind after a late
     // parser/read error.
@@ -257,6 +259,7 @@ class SwayCommandClient {
     } on TimeoutException {
       // A timed-out reply cannot safely be removed from a FIFO: its late
       // response could satisfy the next request. Abort the whole connection.
+      Log.sway.severe('IPC request type $type timed out: connection aborted');
       await close();
       throw TimeoutException(
         'Sway IPC request timed out after ${_requestTimeout.inSeconds}s',
@@ -275,7 +278,13 @@ class SwayCommandClient {
     try {
       final results = jsonDecode(reply);
       if (results is List && results.isNotEmpty) {
-        return results.every((r) => r is Map && r['success'] == true);
+        final ok = results.every((r) => r is Map && r['success'] == true);
+        if (ok) {
+          Log.sway.fine('command ok: $command');
+        } else {
+          Log.sway.warning('command failed: $command -> $reply');
+        }
+        return ok;
       }
       throw const FormatException('Sway command reply is not a non-empty list');
     } catch (_) {
@@ -371,6 +380,7 @@ class SwayEventClient {
       InternetAddress(path, type: InternetAddressType.unix),
       0,
     ).timeout(const Duration(seconds: 5));
+    Log.sway.info('event socket connected, subscribing to $events');
     final client = SwayEventClient._(socket);
     final parser = _FrameParser();
 
@@ -409,6 +419,7 @@ class SwayEventClient {
   }
 
   void _notifySocketError(Object error, StackTrace stackTrace) {
+    Log.sway.warning('event socket error', error, stackTrace);
     if (!_subscriptionAck.isCompleted) {
       _subscriptionAck.completeError(error, stackTrace);
     }

@@ -243,6 +243,21 @@ Les services Linux et les packages d'entrée conservent leur structure décrite 
 
 Validation depuis la racine : `dart run tool/check.dart`. Les captures existantes restent opt-in avec `--goldens`. Les compteurs `BuildCounter`/`ServiceCallCounter` caractérisent les invalidations dans les tests, sans promettre un coût de rendu.
 
+## Journal
+
+`shared/logging/` est l'unique point d'entrée : `Log.<domaine>` (`app`,
+`lifecycle`, `process`, `gamescope`, `sway`, `input`, `guide`, `quickMenu`,
+`perf`, `catalog`, `config`, `settings`, `audio`, `power`, `network`,
+`battery`) sont des `Logger` de `package:logging`. Aucun widget ni modèle
+n'écrit lui-même sur stderr ou sur un fichier.
+
+- `log.dart` : les loggers par domaine.
+- `log_format.dart` : `formatLogRecord`, une ligne `horodatage NIVEAU [domaine] message` + erreur et pile indentées.
+- `log_sink.dart` : `LogSink` (effet de bord injectable), `StderrLogSink`, `RotatingFileLogSink` (écriture synchrone en ajout, rotation à `maxBytes` vers `<fichier>.1`, se désactive sans exception si le disque refuse), `defaultLogFilePath` (`$XDG_STATE_HOME/switch-launcher/launcher.log`).
+- `launcher_logging.dart` : `LauncherLogging.install` (appelé au début de `main`) fixe le niveau (`SWITCH_LAUNCHER_LOG`, défaut `info` en release) et branche les sinks ; sans `install`, rien n'est écrit, donc les tests n'écrivent jamais sur disque sauf s'ils passent un dossier temporaire.
+
+Règles : journaliser les décisions et les changements d'état (jamais par image ni à chaque sondage), argv sans l'environnement, chemin de config sans son contenu, durées mesurées avec un `Stopwatch` pour ce qui touche la réactivité (Guide, menu rapide). Un échec qui remonte à l'UI est aussi journalisé là où il naît. Les packages d'entrée (`launcher_input_*`) utilisent `Logger('input')` de `package:logging` directement : la racine des loggers est partagée avec l'application. Un isolate secondaire n'hérite pas des listeners (le worker audio rebranche stderr seul).
+
 ## Navigation clavier
 
 Le `NavigationInputRegion` de l'application (`lib/src/app/input/`) adapte les touches reçues par Flutter vers `ShellController.navigate`, également utilisé par le gamepad. Le package `launcher_input` ne contient que les contrats et la logique Dart pure. Le widget est monté autour des routes et fonctionne lorsque la fenêtre du launcher a le focus.

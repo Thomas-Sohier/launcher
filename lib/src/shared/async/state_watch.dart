@@ -6,7 +6,8 @@
 // last value needs it (Wi-Fi signal, battery percentage).
 
 import 'dart:async';
-import 'dart:developer';
+import 'package:logging/logging.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Reads [read] when listened to, then [settle] after each burst of
 /// [changes], and [pollEvery] after the last read when it returns a delay.
@@ -22,7 +23,9 @@ Stream<T> watchState<T>({
   Duration settle = const Duration(milliseconds: 250),
   bool Function(T previous, T next)? equals,
   String name = 'watchState',
+  Logger? logger,
 }) {
+  final log = logger ?? Log.app;
   late final StreamController<T> controller;
   StreamSubscription<void>? subscription;
   Timer? settleTimer;
@@ -63,6 +66,7 @@ Stream<T> watchState<T>({
             (equals?.call(previous.$1, next) ?? previous.$1 == next);
         if (!same) {
           last = (next,);
+          log.fine('$name: $next');
           controller.add(next);
         }
       } while (dirty);
@@ -75,11 +79,9 @@ Stream<T> watchState<T>({
   void giveUpEvents(Object? error) {
     if (eventsLost) return;
     eventsLost = true;
-    log(
-      'No change events (${error ?? 'stream ended'}): polling every '
+    log.warning(
+      '$name: no change events (${error ?? 'stream ended'}): polling every '
       '${fallback.inSeconds} s',
-      name: name,
-      level: 900,
     );
     settleTimer?.cancel();
     if (!reading) schedulePoll();

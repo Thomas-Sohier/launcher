@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class GuideInputCoordinator {
   GuideInputCoordinator({
@@ -36,6 +37,7 @@ class GuideInputCoordinator {
       return true;
     }
     late final InputIsolationResult result;
+    final timer = Stopwatch()..start();
     try {
       result = await service.acquireIsolation(
         requirements: const InputIsolationRequirements(),
@@ -54,12 +56,16 @@ class GuideInputCoordinator {
     }
     _held = true;
     _generation = result.generation;
+    Log.input.info(
+      'input isolation acquired (generation $_generation, ${timer.elapsedMilliseconds} ms)',
+    );
     return true;
   }
 
   Future<bool> release() async {
     final service = _service;
     if (service == null || !_held) return true;
+    final timer = Stopwatch()..start();
     final result = await service.releaseIsolation(
       timeout: _timeout(),
       generation: _generation,
@@ -73,6 +79,9 @@ class GuideInputCoordinator {
     }
     _held = false;
     _generation = result.generation;
+    Log.input.info(
+      'input isolation released (generation $_generation, ${timer.elapsedMilliseconds} ms)',
+    );
     return true;
   }
 
@@ -81,6 +90,9 @@ class GuideInputCoordinator {
   Future<void> runSingleFlight(Future<void> Function() body) async {
     final current = _operation;
     if (current != null) {
+      Log.guide.info(
+        'Guide request ignored: an operation is already in flight',
+      );
       await _settle(current);
       return;
     }

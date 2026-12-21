@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:developer';
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -7,6 +6,7 @@ import 'package:switch_launcher/src/features/audio/application/sound_mixer.dart'
 import 'package:switch_launcher/src/features/audio/application/sound_output_port.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_synth.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
 
 // Worker protocol, kept to plain values:
 //   int     index into SoundEffect.values to play
@@ -79,10 +79,7 @@ class SoundEffects {
         onError: errors.sendPort,
         onExit: exit.sendPort,
       );
-      errors.listen(
-        (error) =>
-            log('Audio worker error: $error', name: 'SoundEffects', level: 900),
-      );
+      errors.listen((error) => Log.audio.severe('Audio worker error: $error'));
       exit.first.then((_) {
         _worker = null;
         errors.close();
@@ -91,14 +88,15 @@ class SoundEffects {
 
       final reply = await handshake.first.timeout(_startTimeout);
       if (reply is! SendPort) {
-        log('Sound effects disabled: $reply', name: 'SoundEffects');
+        Log.audio.warning('Sound effects disabled: $reply');
         return;
       }
+      Log.audio.info('sound effects ready (device "$device")');
       _isolate = isolate;
       _worker = reply;
       if (_disposed) reply.send(_disposeCommand);
     } catch (error) {
-      log('Sound effects disabled: $error', name: 'SoundEffects', level: 900);
+      Log.audio.warning('Sound effects disabled: $error');
       isolate?.kill(priority: Isolate.immediate);
       if (isolate == null) {
         errors.close();
@@ -146,6 +144,8 @@ Future<void> _soundWorkerMain(
   (SendPort, SoundOutputPort, String, double) config,
 ) async {
   final (reply, output, device, volume) = config;
+  // Dans l'isolate, seul stderr (journalctl) reçoit les logs du worker.
+  LauncherLogging.attachStderrInIsolate();
   final commands = ReceivePort();
   final _SoundWorker worker;
   try {
@@ -253,7 +253,7 @@ class _SoundWorker {
   }
 
   void _fail(String reason) {
-    log(reason, name: 'SoundEffects', level: 900);
+    Log.audio.warning(reason);
     mixer.stopAll();
     try {
       _pcm?.close();

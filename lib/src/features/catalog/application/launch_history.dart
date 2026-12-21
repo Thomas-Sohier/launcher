@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// One launch: the catalogue id, the title shown on its tile (kept so a tile
@@ -91,7 +92,8 @@ class FileLaunchHistoryStore implements LaunchHistoryStore {
       return List.unmodifiable(records);
     } on FileSystemException {
       return const [];
-    } on FormatException {
+    } on FormatException catch (e) {
+      Log.catalog.warning('launch history unreadable ($path)', e);
       return const [];
     }
   }

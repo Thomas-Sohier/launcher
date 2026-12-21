@@ -8,6 +8,7 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/shared/assets/artwork_cache.dart';
 import 'package:switch_launcher/src/shared/assets/cache_root.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Scan of the configured game folders. It reruns when the list of folders
 /// changes, or when Settings → Games asks for a new scan (invalidation).
@@ -16,7 +17,13 @@ final gameExecutablesProvider = FutureProvider<List<GameExecutable>>((
 ) async {
   final folders = ref.watch(gameFoldersProvider);
   if (folders.isEmpty) return const [];
-  return ref.watch(gameLibraryPortProvider).scan(folders);
+  final scanning = Stopwatch()..start();
+  final games = await ref.watch(gameLibraryPortProvider).scan(folders);
+  Log.catalog.info(
+    'game folders: ${games.length} executables in ${folders.length} folders '
+    '(${scanning.elapsedMilliseconds} ms)',
+  );
+  return games;
 });
 
 final gameArtworkCacheRootProvider = Provider<String>(

@@ -1,7 +1,5 @@
 // Actions métier de l'écran Settings. Le shell ne fait que router l'intention.
 
-import 'dart:developer' as developer;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
@@ -23,6 +21,7 @@ import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 final settingsActionsProvider = Provider<SettingsActions>(SettingsActions.new);
@@ -253,11 +252,7 @@ class SettingsActions {
       try {
         fallback.add(Binding.decode(raw));
       } catch (error) {
-        developer.log(
-          'Skipping malformed fallback: "$raw"',
-          name: 'SettingsActions',
-          error: error,
-        );
+        Log.settings.warning('Skipping malformed fallback: "$raw"', error);
       }
     }
     _input.setBindings([learned, ...fallback]);

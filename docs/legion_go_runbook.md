@@ -85,6 +85,28 @@ InputPlumber au mode 0.
 Le journal du launcher dans la session dédiée :
 `journalctl --user -b | grep -E "switch_launcher|gamescope-session"`.
 
+### Lire les logs du launcher
+
+Deux sources, les mêmes lignes (`horodatage NIVEAU [domaine] message`) :
+
+```bash
+# Fichier (tourné à 1 Mio, ancien contenu dans launcher.log.1) :
+tail -n 200 ~/.local/state/switch-launcher/launcher.log
+tail -f ~/.local/state/switch-launcher/launcher.log
+
+# Journal systemd (stderr) :
+journalctl --user -b | grep -E "\[(app|lifecycle|process|gamescope|guide|quickmenu|perf|input)\]"
+journalctl --user -u sl-test -f          # essai lancé par systemd-run
+```
+
+Niveau : `info` par défaut ; pour tout voir (focus, commandes Sway, états
+réseau et batterie), `-E SWITCH_LAUNCHER_LOG=debug` dans le `systemd-run` de
+l'essai, ou `Environment=SWITCH_LAUNCHER_LOG=debug` dans l'unité. Un lancement
+bloqué se lit dans l'ordre : `[process] spawned … pid= pgid=` (pgid = pid, sinon
+`setsid` n'a pas fini), `[lifecycle] window found` ou `no window`,
+`[gamescope] baselayer -> appid`, puis `[guide]` / `[quickmenu]` avec les durées
+appui → affichage.
+
 ## 4. Lancer un essai
 
 **Toujours via `systemd-run --user`** : lancé depuis la session SSH, le

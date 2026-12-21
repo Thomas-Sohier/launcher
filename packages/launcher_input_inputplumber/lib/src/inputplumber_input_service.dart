@@ -4,9 +4,12 @@
 import 'dart:async';
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:logging/logging.dart';
 
 import 'inputplumber_action.dart';
 import 'inputplumber_source.dart';
+
+final _log = Logger('input');
 
 class InputPlumberInputService implements InputService, InputForegroundAware {
   InputPlumberInputService({
@@ -106,7 +109,9 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     _bindings = List.unmodifiable(bindings);
     try {
       _initialMode = await _source.readInterceptMode();
+      _log.info('InputPlumber started, initial intercept mode $_initialMode');
     } on Object catch (e) {
+      _log.warning('InputPlumber: cannot read intercept mode', e);
       _errors.add('InputPlumber: $e');
     }
     final name = await _safeName();
@@ -142,7 +147,10 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
   }
 
-  void _onSourceError(Object error) => _errors.add('InputPlumber: $error');
+  void _onSourceError(Object error) {
+    _log.warning('InputPlumber source error', error);
+    _errors.add('InputPlumber: $error');
+  }
 
   void _onEvent(InputPlumberEvent event) {
     final translation = translateInputPlumberAction(event.action);
@@ -187,9 +195,16 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       if (mode == InterceptMode.pass) {
         await _source.setInterceptActivation(passActivation);
       }
-      if (_appliedMode != mode) await _source.setInterceptMode(mode);
+      if (_appliedMode != mode) {
+        await _source.setInterceptMode(mode);
+        _log.info(
+          'InputPlumber intercept mode ${_appliedMode ?? _initialMode} -> $mode '
+          '(foreground=$_appForeground, isolated=$_isolated)',
+        );
+      }
       _appliedMode = mode;
     } on Object catch (e) {
+      _log.warning('InputPlumber intercept mode $mode failed', e);
       throw InputPlumberException('$e');
     }
   }
@@ -214,6 +229,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     if (!_started || _disposed) return _notStarted();
     _isolated = true;
     _isolationState = InputIsolationState.acquiring;
+    _log.info('InputPlumber isolation: acquiring');
     try {
       await _applyMode().timeout(timeout);
     } on Object catch (e) {
@@ -226,6 +242,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       );
     }
     _generation++;
+    _log.info('InputPlumber isolation acquired (generation $_generation)');
     _isolationState = InputIsolationState.acquired;
     _emit(InputIsolationState.acquired);
     return InputIsolationResult(
@@ -260,6 +277,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         '$e',
       );
     }
+    _log.info('InputPlumber isolation released (generation $_generation)');
     _isolationState = InputIsolationState.released;
     _emit(InputIsolationState.released);
     return InputIsolationResult(
@@ -277,6 +295,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       );
 
   InputIsolationResult _fail(InputIsolationResultCode code, String message) {
+    _log.warning('InputPlumber isolation failed (${code.name}): $message');
     _isolationState =
         _isolated ? InputIsolationState.acquired : InputIsolationState.failed;
     _emit(InputIsolationState.failed, message: message);
