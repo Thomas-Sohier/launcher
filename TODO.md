@@ -165,8 +165,9 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   depuis le Bureau, l'écran s'éteignait après 60 s alors qu'on naviguait
   (manette invisible pour KDE). Corrigé par `ScreenIdlePort` (inhibition
   `org.freedesktop.ScreenSaver` tenue 60 s après le dernier appui) ;
-  `SimulateUserActivity` essayé d'abord : ignoré par KDE Wayland. À valider :
-  l'inhibition ne rallume pas un écran déjà éteint.
+  `SimulateUserActivity` essayé d'abord : ignoré par KDE Wayland. Vérifié :
+  l'inhibition est bien tenue, mais elle ne rallume pas un écran déjà
+  éteint (à traiter avec la veille de la session dédiée).
 - [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne
   n'assombrit ni n'éteint l'écran (ni gamescope ni steamos-manager). Le
   launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`

@@ -1,0 +1,139 @@
+# Runbook — build, déploiement et tests sur la Legion Go
+
+Toutes les commandes ci-dessous ont été exécutées et validées le 21/12/2026.
+Plan fonctionnel : `docs/plan/legion_go.md`. À tenir à jour à chaque nouvelle
+découverte (règle de doc d'`AGENTS.md`).
+
+## Machines
+
+| Rôle | Accès | Détails |
+|---|---|---|
+| Poste de dev | Windows 11 | Flutter dans `~/flutter` (Git Bash). Pas d'identité git globale : passer `-c user.name=… -c user.email=…` à chaque `git commit`. |
+| Serveur de build | `ssh thomas@10.0.0.3` | Debian 12 (glibc 2.36), Flutter 3.47.3 dans `~/flutter`, pas de gtk-layer-shell. Clone de build : `~/projets/switch_launcher-legion` (l'autre clone `~/projets/switch_launcher` n'est pas à toucher). |
+| Cible | `ssh thomas@10.0.0.76` | Legion Go 83E1, Bazzite 45 (image bazzite-deck), écran 2560×1600, gamescope 3.17, InputPlumber 0.86, `KillUserProcesses=true`. Bundle installé dans `~/.local/lib/switch-launcher`. |
+
+## 1. Vérifier sur le poste
+
+```bash
+export PATH="$HOME/flutter/bin:$PATH"
+dart run tool/check.dart
+```
+
+Sous Windows, 9 échecs sont attendus, tous propres à Linux : 5 dans
+`game_library_test`, 3 `LinuxControllerBattery` dans `status_bar_test`, et
+`linux_input_service_test`. Tout autre échec est une régression.
+
+Avant de commiter : `git checkout -- linux/flutter/`. Les fichiers générés n'y
+diffèrent que par les fins de ligne.
+
+## 2. Builder sur le serveur
+
+`main` n'est pas poussé : le code passe par un bundle git.
+
+```bash
+S=<scratchpad>
+git bundle create "$S/launcher-main.bundle" main
+scp -q "$S/launcher-main.bundle" thomas@10.0.0.3:/tmp/launcher-main.bundle
+ssh thomas@10.0.0.3 'cd ~/projets/switch_launcher-legion \
+  && git pull -q --ff-only /tmp/launcher-main.bundle main \
+  && export PATH=$HOME/flutter/bin:$PATH \
+  && flutter build linux --release'
+```
+
+Le bundle (26 Mo) exige au plus GLIBC_2.34 et tourne tel quel sur Bazzite.
+Pour vérifier les bibliothèques : `ldd switch_launcher | grep "not found"`.
+
+## 3. Déployer sur la Legion Go
+
+Il n'y a rien à installer côté système. Le bundle passe du serveur à la
+console par un tube SSH :
+
+```bash
+ssh thomas@10.0.0.3 'tar -C ~/projets/switch_launcher-legion/build/linux/x64/release/bundle -czf - .' \
+ | ssh thomas@10.0.0.76 'rm -rf ~/.local/lib/switch-launcher.new && mkdir ~/.local/lib/switch-launcher.new \
+   && tar -C ~/.local/lib/switch-launcher.new -xzf - \
+   && rm -rf ~/.local/lib/switch-launcher && mv ~/.local/lib/switch-launcher.new ~/.local/lib/switch-launcher'
+```
+
+Au premier lancement, la config par défaut est créée dans
+`~/.config/switch-launcher/config.toml`.
+
+## 4. Lancer un essai
+
+**Toujours via `systemd-run --user`** : lancé depuis la session SSH, le
+launcher meurt à la déconnexion (`KillUserProcesses=true` envoie SIGTERM et
+SIGHUP). `%h` n'est pas développé dans la commande : utiliser `$HOME`.
+
+Avant chaque essai, s'assurer que la console n'est pas utilisée et noter son
+état (§5).
+
+**Mode Bureau (KDE), gamescope imbriqué : à privilégier.** Steam ne s'y
+superpose pas.
+
+```bash
+systemd-run --user --unit=sl-test --collect -E WAYLAND_DISPLAY=wayland-1 \
+  -p WorkingDirectory=$HOME/.local/lib/switch-launcher \
+  /usr/bin/gamescope -f -W 2560 -H 1600 -w 2560 -h 1600 -- \
+  $HOME/.local/lib/switch-launcher/switch_launcher
+```
+
+gamescope transmet `GAMESCOPE_WAYLAND_DISPLAY` au launcher, qui passe donc en
+mode gamescope, et son Xwayland est `:2`.
+
+**Dans la session Steam (mode jeu)** : le launcher prend le focus, mais
+l'interface Big Picture est une fenêtre `STEAM_OVERLAY` dessinée par-dessus. On
+ne voit donc rien. Cette session ne sert qu'à contrôler les propriétés X11 :
+
+```bash
+systemd-run --user --unit=sl-test --collect -E DISPLAY=:0 -E GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 \
+  -p WorkingDirectory=$HOME/.local/lib/switch-launcher $HOME/.local/lib/switch-launcher/switch_launcher
+```
+
+Les journaux s'affichent avec `journalctl --user -u sl-test`. Les messages
+CRITICAL « XDG desktop portal settings » sont sans conséquence.
+
+## 5. Contrôler et restaurer l'état
+
+```bash
+IP='org.shadowblip.InputPlumber /org/shadowblip/InputPlumber/CompositeDevice0 org.shadowblip.Input.CompositeDevice InterceptMode'
+busctl --system get-property $IP        # 0 en mode Bureau, 1 en session Steam, 2 = manette capturée par le launcher
+DISPLAY=:0 xprop -root GAMESCOPECTRL_BASELAYER_APPID GAMESCOPE_FOCUSED_APP GAMESCOPE_FOCUSED_WINDOW
+                                       # session Steam au repos : BASELAYER 413091, 769 ; launcher : 2130706432 (0x7F000000)
+```
+
+**Arrêter un essai** : `kill -TERM $(pgrep -x switch_launcher)`. **Jamais
+`systemctl --user stop sl-test`** pour l'essai imbriqué : l'unité tue gamescope,
+et son `gamescopereaper` tue alors le launcher sans arrêt propre, ce qui laisse
+la manette en mode 2. Avec SIGTERM, le launcher remet lui-même le mode initial
+(vérifié : 2 → 0).
+
+**Restaurer à la main** si le mode est resté à 2, en remettant la valeur
+initiale :
+
+```bash
+busctl --system set-property $IP u 0    # 1 en session Steam
+DISPLAY=:0 xprop -root -f GAMESCOPECTRL_BASELAYER_APPID 32c -set GAMESCOPECTRL_BASELAYER_APPID "413091, 769"
+```
+
+**Écran éteint en mode Bureau** : sur batterie, KDE l'assombrit après 60 s,
+l'éteint à 120 s et met la console en veille à 5 min (`~/.config/powerdevilrc`).
+Pour le rallumer :
+
+```bash
+WAYLAND_DISPLAY=wayland-1 XDG_RUNTIME_DIR=/run/user/1000 kscreen-doctor --dpms on
+cat /sys/class/drm/card*-eDP-1/dpms     # On / Off
+```
+
+Pour voir l'inhibition tenue par le launcher :
+
+```bash
+busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement/PolicyAgent org.kde.Solid.PowerManagement.PolicyAgent ListInhibitions
+```
+
+## 6. À ne pas faire
+
+- Ne pas créer l'override de session
+  `~/.config/gamescope-session-plus/sessions.d/ogui-steam` sans l'accord
+  explicite de Thomas (vague D du plan).
+- Ne rien installer sur la console sans demander.
+- Ne jamais pousser sans qu'on le demande.
