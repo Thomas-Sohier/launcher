@@ -1,0 +1,4 @@
+# Shell scripts and files sourced by bash on the target keep LF endings,
+# even in a Windows checkout (core.autocrlf).
+*.sh text eol=lf
+deploy/** text eol=lf
