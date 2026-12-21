@@ -5,6 +5,7 @@
 // as async state: it seeds a default file on first run, loads it, and persists
 // mutations atomically in place without tearing down the UI tree.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 // Public compatibility export; catalog aggregation is implemented in the
@@ -64,7 +66,54 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
     await _loader.seedIfMissing(kDefaultConfig);
 
     // 2. Charge et parse le fichier TOML
-    return _loader.load();
+    final config = await _loader.load();
+
+    // 3. Recharge à chaud les modifications faites hors du launcher.
+    _watchFile();
+    return config;
+  }
+
+  /// Délai sans nouvel événement avant de relire : un éditeur écrit souvent
+  /// en plusieurs fois (troncature, écriture, renommage).
+  static const reloadDebounce = Duration(milliseconds: 300);
+
+  void _watchFile() {
+    Timer? debounce;
+    final subscription = _loader.changes().listen((_) {
+      debounce?.cancel();
+      debounce = Timer(reloadDebounce, () => unawaited(reloadIfChanged()));
+    }, onError: (Object e) => Log.config.warning('config watch failed: $e'));
+    ref.onDispose(() {
+      debounce?.cancel();
+      unawaited(subscription.cancel());
+    });
+  }
+
+  /// Relit le fichier s'il a été modifié hors du launcher. Un fichier invalide
+  /// ne remplace pas la configuration en cours : un toast d'erreur le dit.
+  Future<void> reloadIfChanged() => _enqueue(() async {
+    try {
+      final loaded = await _loader.loadIfChanged();
+      if (loaded == null) return;
+      Log.config.info('config reloaded after an outside edit');
+      state = AsyncData(loaded);
+      final strings = AppStrings(loaded.settings.language);
+      _toast(strings.text('Configuration reloaded'), ToastSeverity.info);
+    } catch (e) {
+      Log.config.warning('config not reloaded: $e');
+      // stringsProvider dérive de cette configuration : la lire d'ici serait
+      // une dépendance circulaire.
+      final strings = AppStrings(state.value?.settings.language ?? 'auto');
+      _toast(
+        strings.labelled('Configuration not reloaded', '$e'.split('\n').first),
+        ToastSeverity.error,
+      );
+    }
+  });
+
+  void _toast(String message, ToastSeverity severity) {
+    if (!ref.mounted) return;
+    ref.read(toastProvider.notifier).show(message, severity: severity);
   }
 
   /// Recharge manuellement la configuration depuis le disque (ex: après modif externe).

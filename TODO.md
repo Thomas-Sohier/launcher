@@ -192,6 +192,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **Rechargement à chaud de `config.toml`** : valider sur la Legion Go
+  (btrfs, `sed -i` en SSH) que la modification est vue, qu'un toast
+  *Configuration rechargée* apparaît, et qu'une entrée modifiée (`args`) est
+  prise au lancement suivant sans redémarrer. Vérifié en local avec le vrai
+  inotify (`sed -i`, écriture directe, sauvegarde du launcher ignorée).
 - [ ] **Second Xwayland (`STEAM_MULTIPLE_XWAYLANDS=1`)** : le launcher ouvre
   `:N+1` en plus de `$DISPLAY` pour retrouver les jeux Steam (sinon bloqué sur
   « Démarrage… »). À valider sur la cible avec `--xwayland-count 2` : le jeu

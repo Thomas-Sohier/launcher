@@ -2,7 +2,8 @@
 //
 // Resolves ~/.config/{appName}/config.toml (honouring $XDG_CONFIG_HOME),
 // parses it into a [LauncherConfig], and provides both full atomic save and
-// targeted line-preserving updates.
+// targeted line-preserving updates. [changes] reports edits made outside the
+// launcher (editor, `sed -i` over SSH) so the config can be reloaded live.
 
 import 'dart:io';
 
@@ -19,6 +20,15 @@ class ConfigLoader {
   final String? _explicitPath;
 
   static const String fileName = 'config.toml';
+
+  /// Watches a directory: `Directory.watch` (inotify, ReadDirectoryChangesW,
+  /// FSEvents). Replaced in tests so none of them watches the disk.
+  static Stream<FileSystemEvent> Function(Directory directory) watchDirectory =
+      (directory) => directory.watch();
+
+  /// Text last read or written by this loader: a change event whose file
+  /// still holds it is the launcher's own write, not an outside edit.
+  String? _lastText;
 
   /// Chemin résolu vers ~/.config/{appName}/config.toml (ou $XDG_CONFIG_HOME/{appName}/config.toml).
   String get configPath {
@@ -43,6 +53,11 @@ class ConfigLoader {
       throw FileSystemException('Config file not found', configPath);
     }
     final text = await file.readAsString();
+    _lastText = text;
+    return _parse(text);
+  }
+
+  LauncherConfig _parse(String text) {
     final doc = TomlDocument.parse(text).toMap();
     final config = LauncherConfig.fromMap(doc);
     Log.config.info(
@@ -50,6 +65,37 @@ class ConfigLoader {
     );
     return config;
   }
+
+  /// Reloads the file if its text differs from what this loader last read or
+  /// wrote; null when it does not (the launcher's own save). A text that does
+  /// not parse throws, and is remembered so it is reported once.
+  Future<LauncherConfig?> loadIfChanged() async {
+    final file = File(configPath);
+    if (!await file.exists()) return null;
+    final text = await file.readAsString();
+    if (text == _lastText) return null;
+    _lastText = text;
+    return _parse(text);
+  }
+
+  /// Fires when something touches `config.toml`: its folder is watched, as an
+  /// atomic save replaces the file rather than writing into it.
+  Stream<void> changes() {
+    final file = File(configPath);
+    final name = _baseName(file.path);
+    return watchDirectory(file.parent)
+        .where(
+          (event) =>
+              _baseName(event.path) == name ||
+              (event is FileSystemMoveEvent &&
+                  event.destination != null &&
+                  _baseName(event.destination!) == name),
+        )
+        .map((_) {});
+  }
+
+  static String _baseName(String path) =>
+      path.split(Platform.pathSeparator).last.split('/').last;
 
   /// Écrit l'intégralité de la configuration [config] en TOML dans ~/.config/{appName}/config.toml.
   /// L'écriture est atomique (fichier temporaire + rename POSIX).
@@ -121,6 +167,7 @@ class ConfigLoader {
         '${target.path}.tmp.${pid}_${DateTime.now().microsecondsSinceEpoch}';
     final tmpFile = File(tmpPath);
 
+    _lastText = content;
     await tmpFile.writeAsString(content, flush: true);
     await tmpFile.rename(target.path);
   }

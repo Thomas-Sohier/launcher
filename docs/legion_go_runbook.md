@@ -59,6 +59,8 @@ ssh thomas@10.0.0.3 'tar -C ~/projets/switch_launcher-legion/build/linux/x64/rel
 
 Au premier lancement, la config par défaut est créée dans
 `~/.config/switch-launcher/config.toml`.
+Elle se modifie à chaud par SSH (édition directe ou `sed -i`) : le launcher la
+recharge seul et affiche *Configuration rechargée* (README §Configuration).
 
 ## 3 bis. Session de jeu dédiée
 

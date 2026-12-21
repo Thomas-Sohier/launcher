@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
@@ -28,6 +29,8 @@ import 'support/no_unix_sockets.dart';
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // Never reach afunix.sys on Windows: it bugchecks the whole machine.
   installUnixSocketGuard();
+  // No test watches the developer's disk for config edits.
+  ConfigLoader.watchDirectory = (_) => const Stream.empty();
   // Launches recorded by a test stay in its own container, never in the
   // developer's ~/.local/state.
   LaunchHistoryStore.createDefault = MemoryLaunchHistoryStore.new;

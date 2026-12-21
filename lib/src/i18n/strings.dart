@@ -221,6 +221,8 @@ class AppStrings {
 }
 
 const _fr = <String, String>{
+  'Configuration reloaded': 'Configuration rechargée',
+  'Configuration not reloaded': 'Configuration non rechargée',
   'Show hidden folders': 'Afficher les dossiers cachés',
   'Hide hidden folders': 'Masquer les dossiers cachés',
   'This controller cannot reassign the Guide button.':

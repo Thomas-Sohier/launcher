@@ -205,6 +205,25 @@ profile      = "pausable"            # pausable | realtime | background
 guide_action = "pause_menu"          # pause_menu | open_menu | background | disconnect | close
 ```
 
+### Modifier la config à chaud
+
+Le launcher surveille `config.toml` : une modification faite hors du launcher
+(éditeur, `sed -i` en SSH, autre outil) est rechargée 300 ms après la dernière
+écriture, sans redémarrage, et un toast *Configuration rechargée* le confirme.
+Le rechargement passe par le même chemin qu'un changement fait dans
+*Paramètres* : les tuiles, leur `exec`/`args` et les réglages suivent
+aussitôt ; le compositeur et les périphériques d'entrée ouverts au démarrage,
+eux, ne sont pas recréés. Un fichier qui ne se lit plus (TOML invalide) ne
+remplace pas la config en cours : toast d'erreur *Configuration non
+rechargée*, et le journal donne le détail. Les sauvegardes du launcher
+lui-même ne déclenchent rien.
+
+```bash
+# Depuis un autre poste : changer la couleur d'accentuation de la cible
+ssh <cible> "sed -i 's/^accent *=.*/accent = \"#FF4081\"/' ~/.config/switch-launcher/config.toml"
+ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
+```
+
 ### Clés principales (`[settings]`)
 
 | Clé | Défaut | Effet |
