@@ -225,6 +225,7 @@ const _fr = <String, String>{
   'Installed applications': 'Applications installées',
   'Steam games': 'Jeux Steam',
   'Close Steam after the game': 'Fermer Steam après la partie',
+  'FSR 4 in Windows games': 'FSR 4 dans les jeux Windows',
   'Flatpak applications': 'Applications Flatpak',
   'Desktop entries': 'Entrées de bureau',
   'Refresh applications': 'Actualiser les applications',

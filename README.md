@@ -703,7 +703,15 @@ guide_action = "pause_menu"            # pause_menu | open_menu | background | d
 - `exe_runner` (vide par défaut) : sous Linux, l'exécutable qui lance un `.exe`
   (`wine`, `umu-run`, un script qui fixe `WINEPREFIX`…) ; vide, les `.exe` ne
   sont pas listés. Argv `[exe_runner, <chemin du .exe>]`, jamais un shell.
+  Avec `umu-run`, le launcher ajoute `WINEPREFIX=~/Games/umu/<dossier du jeu>`
+  (un préfixe par jeu), `GAMEID=umu-default` et `PROTONPATH=GE-Proton`
+  (dernière GE-Proton, téléchargée par umu au premier lancement), sauf si
+  `PROTONPATH` est déjà dans l'environnement du launcher.
   Ignoré sous Windows et macOS.
+- `fsr4_upgrade` (`false`) : avec `exe_runner = "umu-run"`, demande à Proton
+  de remplacer FSR 3.1 par FSR 4 (`PROTON_FSR4_UPGRADE=1` et
+  `PROTON_FSR4_RDNA3_UPGRADE=1`, variante INT8 pour RDNA 3). Le jeu doit
+  proposer FSR 3.1. Paramètres › Jeux › *FSR 4 dans les jeux Windows*.
 - `source_steam` (`true`), `source_flatpak` (`true`), `source_desktop`
   (`false`, un poste de bureau liste des dizaines d'outils système),
   `source_emulation` (`true`) : sources d'applications installées affichées

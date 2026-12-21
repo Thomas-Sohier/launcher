@@ -238,6 +238,9 @@ Settings _mergeSettings(Settings base, Settings current, Settings next) {
     closeSteamAfterGame: next.closeSteamAfterGame != base.closeSteamAfterGame
         ? next.closeSteamAfterGame
         : current.closeSteamAfterGame,
+    fsr4Upgrade: next.fsr4Upgrade != base.fsr4Upgrade
+        ? next.fsr4Upgrade
+        : current.fsr4Upgrade,
     language: next.language != base.language ? next.language : current.language,
     soundEffects: next.soundEffects != base.soundEffects
         ? next.soundEffects

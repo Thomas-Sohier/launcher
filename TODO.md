@@ -321,6 +321,10 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   pour un binaire Wayland, un binaire XWayland et un `start.sh` GOG (le script
   reste-t-il parent du jeu, ou la fenêtre appartient-elle à un PID hors du
   groupe ?).
+- [ ] **`umu-run` + FSR 4** sur la Legion Go (Prey GOG) : GE-Proton
+  téléchargée au premier lancement sans faire expirer le démarrage, fenêtre
+  retrouvée sous gamescope, FSR 4 INT8 réellement actif
+  (`PROTON_FSR4_RDNA3_UPGRADE` reconnu par la GE-Proton du moment ?).
 - [ ] **Jeux `.exe` via Wine** (`exe_runner = "wine"`) sous Sway : la fenêtre
   XWayland est-elle bien retrouvée par les PID du groupe (`_NET_WM_PID` posé
   par Wine) ? `SIGSTOP` du groupe gèle-t-il

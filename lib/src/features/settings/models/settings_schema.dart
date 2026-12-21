@@ -343,6 +343,11 @@ final List<CatDef> kSettingsSchema = [
       'Windows games (.exe)',
       value: (v, s, strings) => strings.text(v.windowsGames),
     ),
+    RowDef(
+      'FSR 4 in Windows games',
+      action: SettingsRowAction.toggleFsr4Upgrade,
+      toggle: (v, s) => s.fsr4Upgrade,
+    ),
     const RowDef('Installed applications', isSectionHeading: true),
     RowDef(
       'Steam games',

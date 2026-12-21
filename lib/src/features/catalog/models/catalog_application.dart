@@ -50,6 +50,7 @@ class ApplicationLaunchSpec {
     this.profile = AppProfile.pausable,
     this.guideAction = GuideAction.pauseMenu,
     this.steamAppId,
+    this.environment = const {},
   }) : _arguments = arguments;
   final String executable;
   final List<String> _arguments;
@@ -66,6 +67,10 @@ class ApplicationLaunchSpec {
   /// following the client's.
   final int? steamAppId;
 
+  /// Variables added to the launcher's own environment for this program
+  /// (`WINEPREFIX`, `PROTONPATH`…).
+  final Map<String, String> environment;
+
   @override
   bool operator ==(Object other) =>
       other is ApplicationLaunchSpec &&
@@ -76,7 +81,8 @@ class ApplicationLaunchSpec {
       type == other.type &&
       profile == other.profile &&
       guideAction == other.guideAction &&
-      steamAppId == other.steamAppId;
+      steamAppId == other.steamAppId &&
+      mapEquals(environment, other.environment);
 
   @override
   int get hashCode => Object.hash(
@@ -88,6 +94,9 @@ class ApplicationLaunchSpec {
     profile,
     guideAction,
     steamAppId,
+    Object.hashAllUnordered(
+      environment.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
   );
 }
 

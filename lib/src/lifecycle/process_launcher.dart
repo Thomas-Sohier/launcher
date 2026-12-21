@@ -95,6 +95,7 @@ class ProcessLauncher implements ProcessPort, ProcessIdentityPort {
       'setsid',
       args,
       workingDirectory: spec.cwd,
+      environment: spec.environment,
       mode: ProcessStartMode.inheritStdio,
     );
 

@@ -24,5 +24,6 @@ enum SettingsRowAction {
   toggleDesktopSource,
   toggleEmulationSource,
   toggleCloseSteam,
+  toggleFsr4Upgrade,
   refreshAppSources,
 }

@@ -24,6 +24,7 @@ final gameLibraryPortProvider = Provider<GameLibraryPort>((ref) {
   if (Platform.isLinux) {
     return LinuxGameLibrary(
       windowsRunner: ref.watch(settingsProvider.select((s) => s.exeRunner)),
+      fsr4Upgrade: ref.watch(settingsProvider.select((s) => s.fsr4Upgrade)),
     );
   }
   if (Platform.isWindows) return WindowsGameLibrary();

@@ -219,6 +219,13 @@ class SettingsActions {
           settings.closeSteamAfterGame,
           settings.copyWith(closeSteamAfterGame: !settings.closeSteamAfterGame),
         );
+      case SettingsRowAction.toggleFsr4Upgrade:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'FSR 4 in Windows games',
+          settings.fsr4Upgrade,
+          settings.copyWith(fsr4Upgrade: !settings.fsr4Upgrade),
+        );
       case SettingsRowAction.refreshAppSources:
         _refreshAppSources();
     }

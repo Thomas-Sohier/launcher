@@ -401,6 +401,40 @@ void main() {
       expect(LinuxGameLibrary().windowsGamesLabel, 'Disabled');
     });
 
+    test('umu-run gets a prefix per game, GE-Proton and FSR 4 on demand', () {
+      const game = GameExecutable(
+        path: '/games/Prey/Binaries/Release/Prey.exe',
+        title: 'Prey',
+        directory: '/games/Prey',
+      );
+      final spec = LinuxGameLibrary(
+        windowsRunner: '/usr/bin/umu-run',
+        fsr4Upgrade: true,
+        environment: {'HOME': '/home/u'},
+      ).launchSpec(game);
+
+      expect(spec.environment, {
+        'WINEPREFIX': '/home/u/Games/umu/Prey',
+        'GAMEID': 'umu-default',
+        'PROTONPATH': 'GE-Proton',
+        'PROTON_FSR4_UPGRADE': '1',
+        'PROTON_FSR4_RDNA3_UPGRADE': '1',
+      });
+      // A Proton chosen by the user wins; FSR 4 stays off by default.
+      expect(
+        LinuxGameLibrary(
+          windowsRunner: 'umu-run',
+          environment: {'HOME': '/home/u', 'PROTONPATH': '/opt/proton'},
+        ).launchSpec(game).environment,
+        {'WINEPREFIX': '/home/u/Games/umu/Prey', 'GAMEID': 'umu-default'},
+      );
+      // Plain wine is left alone.
+      expect(
+        LinuxGameLibrary(windowsRunner: 'wine').launchSpec(game).environment,
+        isEmpty,
+      );
+    });
+
     test('roots are home, the mounted drives, then /', () async {
       final home = Directory('${root.path}/home')..createSync();
       final media = Directory('${root.path}/media')..createSync();

@@ -324,6 +324,7 @@ class Settings {
     this.desktopSource = false,
     this.emulationSource = true,
     this.closeSteamAfterGame = true,
+    this.fsr4Upgrade = false,
     this.language = 'auto',
     this.soundEffects = true,
     this.soundVolume = 0.7,
@@ -425,6 +426,10 @@ class Settings {
   /// Quit the Steam client once the game it started has exited
   /// (`close_steam_after_game`). Steam is only ever started on demand.
   final bool closeSteamAfterGame;
+
+  /// Asks Proton to replace FSR 3.1 by FSR 4 in Windows games started
+  /// through `umu-run` (`fsr4_upgrade`).
+  final bool fsr4Upgrade;
   final String language;
 
   /// Navigation sounds (§5.4), synthesised and played through ALSA.
@@ -509,6 +514,7 @@ class Settings {
       desktopSource: (m['source_desktop'] as bool?) ?? false,
       emulationSource: (m['source_emulation'] as bool?) ?? true,
       closeSteamAfterGame: (m['close_steam_after_game'] as bool?) ?? true,
+      fsr4Upgrade: (m['fsr4_upgrade'] as bool?) ?? false,
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
           : 'auto',
@@ -562,6 +568,7 @@ class Settings {
     bool? desktopSource,
     bool? emulationSource,
     bool? closeSteamAfterGame,
+    bool? fsr4Upgrade,
     String? language,
     bool? soundEffects,
     double? soundVolume,
@@ -604,6 +611,7 @@ class Settings {
       desktopSource: desktopSource ?? this.desktopSource,
       emulationSource: emulationSource ?? this.emulationSource,
       closeSteamAfterGame: closeSteamAfterGame ?? this.closeSteamAfterGame,
+      fsr4Upgrade: fsr4Upgrade ?? this.fsr4Upgrade,
       language: language ?? this.language,
       soundEffects: soundEffects ?? this.soundEffects,
       soundVolume: soundVolume ?? this.soundVolume,
@@ -650,6 +658,7 @@ class Settings {
       'source_desktop': desktopSource,
       'source_emulation': emulationSource,
       'close_steam_after_game': closeSteamAfterGame,
+      'fsr4_upgrade': fsr4Upgrade,
       'language': language,
       'sound_effects': soundEffects,
       'sound_volume': soundVolume,
@@ -701,6 +710,7 @@ class Settings {
           desktopSource == other.desktopSource &&
           emulationSource == other.emulationSource &&
           closeSteamAfterGame == other.closeSteamAfterGame &&
+          fsr4Upgrade == other.fsr4Upgrade &&
           language == other.language &&
           soundEffects == other.soundEffects &&
           soundVolume == other.soundVolume &&
@@ -742,6 +752,7 @@ class Settings {
     desktopSource,
     emulationSource,
     closeSteamAfterGame,
+    fsr4Upgrade,
     language,
     soundEffects,
     soundVolume,
