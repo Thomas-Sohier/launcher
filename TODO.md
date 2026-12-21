@@ -6,6 +6,23 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## Fonctionnalités manquantes
 
+Relevé du 2026-12-21 (retours sur la Legion Go) :
+
+- [ ] **Répétition des flèches maintenues** : une direction maintenue renvoie
+  l'input en continu (délai initial puis cadence) au lieu d'obliger à
+  marteler. Uniquement dans le launcher, jamais vers le jeu.
+- [ ] **Menu rapide : connectivité** : gérer facilement Bluetooth, Wi-Fi, mode
+  avion, etc. depuis le panneau de droite (nouveau port système par capacité,
+  cf. AGENTS.md § Portabilité).
+- [ ] **Menu rapide : onglet courant plus lisible** : distinguer nettement
+  l'onglet actif (atténuer les autres par opacité, ou autre marqueur).
+- [ ] **Alignement des cartes sur la barre d'état** : en rangée comme en grille,
+  le bord gauche de la première carte (et le bord droit en grille) s'aligne
+  sur le contenu des barres haute et basse, au lieu du retrait propre au
+  contenu (`rowStart` ≠ `safeInset`).
+- [ ] **Grille : retirer le titre de dossier** (« Tous les logiciels », nom du
+  dossier) dans la barre haute : doublon du fil d'Ariane du pied de page.
+
 - [x] **Catalogue Steam / Flatpak / .desktop** (plan Legion Go, étape 7) :
   `AppSourcePort`, `SteamLibrary`, `FlatpakApps`, `DesktopEntries`, réglages
   `source_*`, ids `steam:`/`flatpak:`/`desktop:`, lancement Steam à la demande
