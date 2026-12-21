@@ -36,6 +36,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_actio
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -204,6 +205,13 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         break;
     }
     final overlay = ref.read(overlayProvider);
+    // B gives up a start that takes too long: SIGTERM to the group, then
+    // SIGKILL after `close_timeout_ms`.
+    if (key == NavKey.b && lifecycle?.state == LifecycleState.starting) {
+      _feedback.sfx(SoundEffect.back);
+      _feedback.run(lifecycle!.closeActive());
+      return;
+    }
     // A retained session leaves the home navigable: its tile leads the row and
     // A on it resumes, while A on another application asks before closing it.
     // Any other active application is in the foreground and the home view

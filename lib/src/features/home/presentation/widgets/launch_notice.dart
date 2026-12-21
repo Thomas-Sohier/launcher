@@ -71,6 +71,10 @@ class LaunchNotice extends ConsumerWidget {
                               strings.text('Starting…'),
                               style: style.text.bodyMuted,
                             ),
+                            Text(
+                              strings.text('B to cancel'),
+                              style: style.text.bodyMuted,
+                            ),
                           ],
                         ),
                       ],

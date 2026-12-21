@@ -75,6 +75,15 @@ void main() {
     expect(focus.selectedNode?.id, 'local:kodi');
   });
 
+  test('B gives up an application still starting', () async {
+    final controller = _StartingController();
+    final container = await setUpShell(controller);
+
+    container.read(shellControllerProvider.notifier).navigate(NavKey.b);
+
+    expect(controller.closeCalls, 1);
+  });
+
   test('A on the retained session tile resumes it', () async {
     final controller = _RetainedController(session: _kodi);
     final container = await setUpShell(controller);
@@ -307,6 +316,17 @@ class _RetainedController extends AppController {
 
   @override
   Future<void> launch(CatalogApplication entry) async => launched.add(entry);
+}
+
+/// An application whose window has not appeared yet.
+class _StartingController extends _RetainedController {
+  _StartingController() : super(session: _kodi);
+
+  @override
+  LifecycleState get state => LifecycleState.starting;
+
+  @override
+  GuideSessionState get guideState => GuideSessionState.closed;
 }
 
 class _NoProcess implements ProcessHandle {

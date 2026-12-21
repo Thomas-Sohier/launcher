@@ -559,6 +559,8 @@ Sans ce service (session gamescope), rien n'est fait.
 Pendant le démarrage, un voile nomme l'application et l'accueil est gelé : les
 touches sont ignorées jusqu'à ce que la fenêtre soit prise (ou que le délai
 `launch_timeout_ms` expire, la session repassant alors la main à l'accueil).
+Tant que la fenêtre n'est pas apparue, **B annule** le démarrage : SIGTERM
+au groupe de processus, puis SIGKILL après `close_timeout_ms`.
 Un jeu Steam ou un `.exe` lancé par `exe_runner` a 3 minutes : Proton peut
 y créer son préfixe ou se télécharger au premier lancement.
 
