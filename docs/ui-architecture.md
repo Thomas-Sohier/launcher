@@ -324,3 +324,8 @@ L'UI ne connaît pas Sway : elle lit `appControllerProvider` et
 `compositorWarningProvider` (`providers/compositor_providers.dart`), qui choisit
 l'implémentation de `CompositorPort` (gamescope si `GAMESCOPE_WAYLAND_DISPLAY` est défini, sinon Sway si une socket IPC est joignable,
 sinon `UnsupportedCompositor`). Sous gamescope, `GamescopeCompositor` ne parle qu'au contrat `X11Session` (package `launcher_gamescope`).
+
+**Menu rapide — onglets.** L'onglet courant est souligné d'une barre à
+l'accent (`LauncherSurfaces.tabIndicator`) et les autres sont atténués
+(`ModalStyle.tabTitle`, `inactiveTabOpacity`) ; la barre garde sa place sur les
+onglets inactifs pour que l'en-tête ne saute pas.

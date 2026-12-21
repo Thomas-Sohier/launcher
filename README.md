@@ -54,7 +54,8 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   confirmation pour les deux dernières).
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
-- **Menu rapide (Legion Go)** : panneau latéral à deux onglets (**L / R**).
+- **Menu rapide (Legion Go)** : panneau latéral à deux onglets (**L / R**) ; l'onglet courant est souligné
+  à l'accent, l'autre est atténué.
   *Rapide* : luminosité, volume. *Performance* : portée *Global / Ce jeu*
   (**A** sur la ligne = réinitialiser le jeu sur le global), affichage des
   performances (mangoapp : masqué, FPS, compact, détaillé), limite d'images par

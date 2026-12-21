@@ -14,8 +14,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [ ] **Menu rapide : connectivité** : gérer facilement Bluetooth, Wi-Fi, mode
   avion, etc. depuis le panneau de droite (nouveau port système par capacité,
   cf. AGENTS.md § Portabilité).
-- [ ] **Menu rapide : onglet courant plus lisible** : distinguer nettement
-  l'onglet actif (atténuer les autres par opacité, ou autre marqueur).
+- [x] **Menu rapide : onglet courant plus lisible** : distinguer nettement
+  l'onglet actif (atténuer les autres par opacité, ou autre marqueur). Fait :
+  barre à l'accent sous l'onglet courant, autres à 40 % d'opacité (thème
+  `ModalStyle` / `LauncherSurfaces`).
 - [x] **Alignement des cartes sur la barre d'état** : en rangée comme en grille,
   le bord gauche de la première carte (et le bord droit en grille) s'aligne
   sur le contenu des barres haute et basse, au lieu du retrait propre au

@@ -192,8 +192,8 @@ class QuickMenu extends ConsumerWidget {
   }
 }
 
-/// A tab title in the header: the current one in the title role, the other
-/// muted. A tap on touch screens switches to it.
+/// A tab title in the header: the current one in the title role with an accent
+/// bar, the other dimmed. A tap on touch screens switches to it.
 class _TabTitle extends StatelessWidget {
   const _TabTitle({
     required this.label,
@@ -208,12 +208,26 @@ class _TabTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final title = Text(
-      label,
-      maxLines: 1,
-      style: active
-          ? style.text.dialogTitle
-          : style.text.dialogTitle.copyWith(color: style.colors.muted),
+    final modal = style.modal;
+    final title = IntrinsicWidth(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            style: modal.tabTitle(style.text.dialogTitle, active: active),
+          ),
+          SizedBox(height: modal.tabIndicatorGap),
+          // The current tab wears an accent bar; the others keep its place.
+          AnimatedContainer(
+            duration: modal.animation,
+            height: modal.tabIndicatorHeight,
+            decoration: style.surfaces.tabIndicator(active: active),
+          ),
+        ],
+      ),
     );
     final onTouch = TouchInput.maybeOf(context);
     if (onTouch == null) return title;

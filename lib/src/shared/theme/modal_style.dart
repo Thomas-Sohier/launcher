@@ -78,6 +78,24 @@ class ModalStyle {
   double get sliderGap => 10 * unit;
   double get sliderHeight => 8 * unit;
 
+  // --- Quick menu tabs ------------------------------------------------------
+
+  /// Opacity of the title of the tab that is not current.
+  static const double inactiveTabOpacity = .4;
+
+  /// Bar under the current tab's title; the other tabs keep the space.
+  double get tabIndicatorHeight => 4 * unit;
+  double get tabIndicatorGap => 6 * unit;
+
+  /// Title of a tab: [base] as is when current, dimmed otherwise.
+  TextStyle tabTitle(TextStyle base, {required bool active}) => active
+      ? base
+      : base.copyWith(
+          color: (base.color ?? colors.muted).withValues(
+            alpha: inactiveTabOpacity,
+          ),
+        );
+
   // --- Guide thumbnail ------------------------------------------------------
 
   double get thumbnailSize => 30 * unit * 1.6;

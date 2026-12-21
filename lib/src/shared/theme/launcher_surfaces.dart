@@ -60,6 +60,13 @@ class LauncherSurfaces {
     borderRadius: _radii.borderSmall,
   );
 
+  /// Bar under the title of the current quick-menu tab (invisible on the
+  /// others, which keep its place).
+  BoxDecoration tabIndicator({required bool active}) => BoxDecoration(
+    color: active ? colors.accent : Colors.transparent,
+    borderRadius: _radii.borderSmall,
+  );
+
   /// Row of a Settings list or sidebar: lit when it holds the focus.
   BoxDecoration listRow({required bool focused}) => BoxDecoration(
     color: focused ? colors.focusedFill : Colors.transparent,

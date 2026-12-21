@@ -36,8 +36,7 @@ class HomeScreen extends StatelessWidget {
 
   /// The status bar, built by a host that listens to the network and battery
   /// pollers so their updates do not rebuild the home screen.
-  final Widget Function(ResponsiveMetrics metrics)
-  statusBuilder;
+  final Widget Function(ResponsiveMetrics metrics) statusBuilder;
   final CatalogFolder? selectedFolder;
 
   @override
