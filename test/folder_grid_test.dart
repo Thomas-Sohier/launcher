@@ -1,8 +1,6 @@
 // Open-folder view: the row becomes a grid, the cursor moves by rows and the
 // footer names the folder path.
 
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -171,20 +169,21 @@ void main() {
         grid.columns * grid.width + (grid.columns - 1) * 16,
         closeTo(width, 1e-9),
       );
-      // Never narrower than the target, unless the row itself is.
-      expect(grid.width, greaterThanOrEqualTo(math.min(250, width) - 1e-9));
-      expect(
-        grid.width,
-        lessThanOrEqualTo(250 * (grid.columns + 1) / grid.columns),
-      );
+      // Never wider than the target (the height follows the width and must
+      // keep three rows in the band), and at most one column's worth smaller.
+      expect(grid.width, lessThanOrEqualTo(250 + 1e-9));
+      // The fewest such columns: one less would need wider tiles.
+      if (grid.columns > 1) {
+        expect((grid.columns - 1) * (250 + 16) - 16, lessThan(width));
+      }
     }
     expect(
       ResponsiveMetrics.fitGrid(available: 1612, tile: 250, gap: 16).columns,
-      6,
+      7,
     );
     expect(
       ResponsiveMetrics.fitGrid(available: 3000, tile: 250, gap: 16).columns,
-      11,
+      12,
     );
     expect(
       ResponsiveMetrics.fitGrid(available: 80, tile: 250, gap: 16).columns,
@@ -208,6 +207,20 @@ void main() {
             closeTo(size.width - 2 * m.rowStart, 1e-6),
             reason: '$size × $uiScale',
           );
+          // The grid tiles keep the configured aspect ratio.
+          for (final ratio in [1.0, 16 / 9, 4 / 3]) {
+            final r = ResponsiveMetrics.of(
+              size,
+              uiScale: uiScale,
+              tileAspectRatio: ratio,
+            );
+            expect(
+              r.gridTileWidth / r.gridTileHeight,
+              closeTo(ratio, 1e-9),
+              reason: '$size × $uiScale @ $ratio',
+            );
+            expect(r.gridTileWidth, lessThanOrEqualTo(r.gridTileSize + 1e-9));
+          }
         }
       }
     },
@@ -266,7 +279,7 @@ void main() {
       expect(find.byType(Dock), findsNothing);
       // The layout published the row length to the focus notifier.
       expect(container.read(focusProvider).tilesPerRow, geometry.gridColumns);
-      // Smaller tiles than the row, stretched over the whole usable width.
+      // Smaller tiles than the row, filling the whole usable width.
       final tile = tester.widget<CatalogTile>(find.byType(CatalogTile).first);
       expect(tile.width, geometry.gridTileWidth);
       expect(
@@ -281,7 +294,7 @@ void main() {
     testWidgets('the grid scrolls by rows to keep the selection visible', (
       tester,
     ) async {
-      final container = await pumpHome(tester, tiles: 20);
+      final container = await pumpHome(tester, tiles: 25);
       final focus = container.read(focusProvider.notifier);
       focus.openSelectedFolder();
       await tester.pumpAndSettle();
@@ -289,16 +302,18 @@ void main() {
       // The grid starts on its first row.
       expect(find.byKey(const ValueKey('local:app-0')), findsOneWidget);
 
-      for (var i = 0; i < 19; i++) {
+      for (var i = 0; i < 24; i++) {
         focus.right();
       }
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('local:app-19')), findsOneWidget);
-      // Twenty tiles on six columns span four rows: the viewport keeps the
-      // selection's row in view, so the first row scrolled out of the tree.
+      final columns = geometry.gridColumns;
+      expect(columns * 3, lessThan(25));
+      expect(find.byKey(const ValueKey('local:app-24')), findsOneWidget);
+      // More tiles than three rows hold: the viewport keeps the selection's
+      // row in view, so the first row scrolled out of the tree.
       expect(find.byKey(const ValueKey('local:app-0')), findsNothing);
-      expect(find.byKey(const ValueKey('local:app-6')), findsOneWidget);
+      expect(find.byKey(ValueKey('local:app-$columns')), findsOneWidget);
 
       // B goes back to the root and the row returns.
       focus.back();

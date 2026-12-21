@@ -183,7 +183,7 @@ void main() {
       var focus = container.read(focusProvider);
       expect(focus.libraryFilter, LibraryFilter.mine);
       expect(focus.currentEntries, hasLength(total));
-      expect(focus.currentSection?.name, 'Apps');
+      expect(focus.currentSection?.name, 'All');
 
       shell.navigate(NavKey.r);
       expect(container.read(focusProvider).libraryFilter, LibraryFilter.all);
@@ -191,7 +191,7 @@ void main() {
       shell.navigate(NavKey.l);
       focus = container.read(focusProvider);
       expect(focus.libraryFilter, LibraryFilter.mine);
-      expect(focus.currentSection?.name, 'Apps');
+      expect(focus.currentSection?.name, 'All');
     });
 
     test('the filter is back to "All" when the grid reopens', () async {
@@ -228,8 +228,12 @@ void main() {
     test('outside the grid, L/R still change the section', () async {
       final container = await setUp();
 
-      container.read(shellControllerProvider.notifier).navigate(NavKey.r);
-
+      final shell = container.read(shellControllerProvider.notifier);
+      // "All" leads the cycle, then the configured sections.
+      expect(container.read(focusProvider).currentSection?.name, 'All');
+      shell.navigate(NavKey.r);
+      expect(container.read(focusProvider).currentSection?.name, 'Apps');
+      shell.navigate(NavKey.r);
       expect(container.read(focusProvider).currentSection?.name, 'Tools');
     });
   });

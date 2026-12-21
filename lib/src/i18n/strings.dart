@@ -423,6 +423,7 @@ const _fr = <String, String>{
   'Custom': 'Personnalisé',
   'Blue': 'Bleu',
   'Purple': 'Violet',
+  'White': 'Blanc',
   'Green': 'Vert',
   'Red': 'Rouge',
   'Paused': 'En pause',

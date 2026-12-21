@@ -18,8 +18,12 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   embarquée (**Nunito**), échelle automatique selon la hauteur d'écran et
   réglage manuel de **75 % à 150 %** (*Paramètres › Affichage › Taille de
   l'interface*).
-- **Favoris (Y)** : épinglez vos tuiles préférées dans une rangée *Favoris* en
-  tête de l'accueil.
+- **Rangée *Tout*** : vue par défaut de l'accueil, toutes les applications en
+  une rangée, en tête du cycle **L/R** (Tout → Favoris → Apps, Émulation…).
+  Présente dès qu'il y a au moins deux rangées, absente en mode dossiers
+  (*Accueil* montre déjà tout).
+- **Favoris (Y)** : épinglez vos tuiles préférées dans une rangée *Favoris*,
+  juste après *Tout*.
 - **Dernier lancement** : les rangées placent par défaut les applications les
   plus récentes en premier (désactivable via *Ordre des tuiles* → *Configuration*).
   L'historique est stocké dans `$XDG_STATE_HOME/switch-launcher/history.json`.
@@ -228,7 +232,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 
 | Clé | Défaut | Effet |
 |---|---|---|
-| `accent` | `"#00E5FF"` | Couleur d'accentuation / focus |
+| `accent` | `"#00E5FF"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Affichage* : cyan, bleu, violet, vert, orange, rouge, blanc) |
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
 | `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
 | `home_row_limit` | `12` | Tuiles avant *Tous les logiciels* (`6` à `100`) |

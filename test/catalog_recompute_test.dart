@@ -75,7 +75,8 @@ void main() {
   test('pinning a favourite keeps the other rows as they were', () async {
     final container = await _setUp(const Settings());
     final before = container.read(sectionsProvider);
-    expect(before, hasLength(2));
+    // "All", then the two configured rows.
+    expect(before, hasLength(3));
 
     await container
         .read(configProvider.notifier)
@@ -86,10 +87,12 @@ void main() {
         );
     final after = container.read(sectionsProvider);
 
-    expect(after, hasLength(3));
-    expect(after.first.entries.single.id, 'local:one');
-    expect(identical(after[1], before[0]), isTrue);
+    // The favourites come right after "All", the default view.
+    expect(after, hasLength(4));
+    expect(after[1].entries.single.id, 'local:one');
+    expect(identical(after[0], before[0]), isTrue);
     expect(identical(after[2], before[1]), isTrue);
+    expect(identical(after[3], before[2]), isTrue);
     expect(() => after.add(after.first), throwsUnsupportedError);
   });
 }

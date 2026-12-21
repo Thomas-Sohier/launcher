@@ -196,7 +196,11 @@ void main() {
         await container.read(gameExecutablesProvider.future);
 
         final sections = container.read(sectionsProvider);
-        expect(sections.map((section) => section.name), ['Apps', 'Games']);
+        expect(sections.map((section) => section.name), [
+          'All',
+          'Apps',
+          'Games',
+        ]);
         final game = sections.last.entries.single as CatalogApplication;
         expect(game.id, 'games:${_celeste.path}');
         expect(game.title, 'Celeste');

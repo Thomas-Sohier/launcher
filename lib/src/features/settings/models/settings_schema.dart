@@ -139,6 +139,7 @@ const settingsAccentChoices = <({String label, Color color})>[
   (label: 'Green', color: Color(0xFF35D49A)),
   (label: 'Orange', color: Color(0xFFFF7849)),
   (label: 'Red', color: Color(0xFFFF4D67)),
+  (label: 'White', color: Color(0xFFF5F5F5)),
 ];
 
 const settingsTileRatioChoices = <({String label, double ratio})>[

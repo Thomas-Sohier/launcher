@@ -146,8 +146,11 @@ zone sûre) : `tile_row.dart` pour la rangée console (les tuiles sont mises en 
 `tile_grid.dart` pour un dossier ouvert — trois rangées de tuiles plus petites,
 sans dock (`HomeScreen` le retire, `FocusNotifier.down` s'arrête à la dernière
 rangée), dont le nombre de colonnes vient de la largeur utile
-(`ResponsiveMetrics.fitGrid`) et dont la largeur s'étire pour la remplir
-(`gridTileWidth`), défilant par rangées. Le basculement se fait dans
+(`ResponsiveMetrics.fitGrid`) : le moins de colonnes possible dont les tuiles
+ne dépassent pas `gridTileSize`, réduites pour remplir exactement la rangée
+(`gridTileWidth`) ; la hauteur suit (`gridTileHeight`), donc les tuiles gardent
+le format d'image réglé et les trois rangées tiennent toujours. Défilement par
+rangées. Le basculement se fait dans
 `HomeContainer._FocusedTiles` d'après `FocusState.isFolderOpen` ; la grille
 publie sa longueur de rangée (`ResponsiveMetrics.gridColumns`) au notifier via
 `FocusNotifier.setTilesPerRow` après la frame, pour que `↑`/`↓` déplacent d'une
@@ -155,7 +158,11 @@ rangée sans que l'état de navigation connaisse l'écran. Le fil d'Ariane du pi
 de page vient de `FocusState.breadcrumb` (nom de section + titres des dossiers
 ouverts).
 
-L'ordre des tuiles est décidé en amont, dans `sectionsProvider` : tri par
+`sectionsProvider` ouvre la liste par la rangée *Tout* (toutes les
+applications, vue par défaut puisque `sectionIndex` part de 0), puis les
+favoris, puis les autres rangées ; *Tout* n'existe qu'avec au moins deux
+rangées et jamais en mode dossiers (`folder_sources`). L'ordre des tuiles est
+décidé en amont, dans `sectionsProvider` : tri par
 dernier lancement (sauf `Settings.homeOrder == HomeOrder.config`, où les
 rangées, dossiers et favoris reçoivent un historique vide) et coupure à
 `Settings.homeRowLimit` avec la tuile *Tous les logiciels*

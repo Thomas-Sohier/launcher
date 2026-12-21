@@ -33,13 +33,13 @@ class ResponsiveMetrics {
     required this.tileRadius,
     required this.rowStart,
     required this.gridTileSize,
-    required this.gridTileHeight,
+    required double gridTargetHeight,
     required this.gridGap,
     required this.gridRowInset,
     required this.dockButtonSize,
     required this.dockGap,
     required this.centerHeight,
-  });
+  }) : _gridTargetHeight = gridTargetHeight;
 
   final Size screen;
 
@@ -68,10 +68,13 @@ class ResponsiveMetrics {
 
   /// Open-folder grid: [gridRows] rows of smaller tiles share the centre band
   /// and the dock's place (the dock is hidden there). [gridTileSize] is the
-  /// target width; [gridTileWidth] is what the tiles really get, stretched to
-  /// fill the width between the margins.
+  /// largest width that keeps three rows in that band; [gridTileWidth] is what
+  /// the tiles really get, shrunk so a whole number of columns fills the width
+  /// between the margins, and [gridTileHeight] follows it so the tiles keep
+  /// the configured aspect ratio (the artwork is never cropped more than in
+  /// the row).
   final double gridTileSize;
-  final double gridTileHeight;
+  final double _gridTargetHeight;
   final double gridGap;
 
   /// Breathing room around the grid so the focus frame is not clipped by the
@@ -88,10 +91,12 @@ class ResponsiveMetrics {
   );
 
   /// Columns of the open-folder grid and the width of its tiles for a row of
-  /// [available] width: as many tiles of at least [tile] as fit (never zero),
-  /// stretched so the row ends exactly at the right margin. A tile is thus
-  /// between [tile] and `tile × (columns + 1) / columns` wide, or the whole
-  /// row when [tile] is wider than it.
+  /// [available] width: the fewest columns whose tiles are at most [tile]
+  /// wide (never zero), shrunk so the row ends exactly at the right margin.
+  /// A tile is thus between `tile × columns / (columns + 1)` and [tile] wide,
+  /// or the whole row when [tile] is wider than it. Shrinking, not stretching:
+  /// the height follows the width, and a taller tile would push the third row
+  /// out of the band.
   static ({int columns, double width}) fitGrid({
     required double available,
     required double tile,
@@ -99,7 +104,7 @@ class ResponsiveMetrics {
   }) {
     final columns = math.max(
       1,
-      ((available + gap) / (tile + gap) + 1e-6).floor(),
+      ((available + gap) / (tile + gap) - 1e-6).ceil(),
     );
     return (
       columns: columns,
@@ -116,8 +121,13 @@ class ResponsiveMetrics {
   /// Columns of the open-folder grid, published to the focus by the layout.
   int get gridColumns => _grid.columns;
 
-  /// Width of a grid tile: [gridTileSize] stretched to fill the row.
+  /// Width of a grid tile: [gridTileSize] shrunk to fill the row.
   double get gridTileWidth => _grid.width;
+
+  /// Height of a grid tile: [gridTileWidth] over the tile aspect ratio.
+  double get gridTileHeight => gridTileSize <= 0
+      ? _gridTargetHeight
+      : gridTileWidth * _gridTargetHeight / gridTileSize;
 
   /// Rows of a full folder grid; a smaller folder shows fewer, from the top.
   static const int gridRows = 3;
@@ -211,7 +221,7 @@ class ResponsiveMetrics {
       tileRadius: tileHeight * cornerRadiusFraction,
       rowStart: math.max(safeInset, _refRowStart * scale),
       gridTileSize: gridTileWidth,
-      gridTileHeight: gridTileHeight,
+      gridTargetHeight: gridTileHeight,
       gridGap: gridGap,
       gridRowInset: gridRowInset,
       dockButtonSize: _refDockButton * scale,
@@ -233,7 +243,7 @@ class ResponsiveMetrics {
           tileHeight == other.tileHeight &&
           tileRadius == other.tileRadius &&
           gridTileSize == other.gridTileSize &&
-          gridTileHeight == other.gridTileHeight;
+          _gridTargetHeight == other._gridTargetHeight;
 
   @override
   int get hashCode => Object.hash(
@@ -246,6 +256,6 @@ class ResponsiveMetrics {
     tileHeight,
     tileRadius,
     gridTileSize,
-    gridTileHeight,
+    _gridTargetHeight,
   );
 }

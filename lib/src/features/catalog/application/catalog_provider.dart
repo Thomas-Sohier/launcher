@@ -127,65 +127,77 @@ final favoritesSectionProvider = Provider<CatalogApplicationSection?>((ref) {
 
 /// Agrégation du catalogue : la configuration ne connaît plus les sources
 /// distantes. Ajouter une source se fait ici, sans modifier le shell ou Settings.
-final _baseSectionsProvider = Provider<List<CatalogSection>>((ref) {
-  final (:local, :games, :installed, :applications) = ref.watch(
-    _catalogPartsProvider,
-  );
-  final folderSources = ref.watch(folderSourcesProvider);
-  // Last launched first, as on the console, unless Settings keep the order of
-  // the configuration (`home_order`); a row longer than `home_row_limit` ends
-  // on the "All software" grid (catalog_order.dart), last launched first and
-  // filtered there with L/R, which keeps following the history.
-  final rowRecent = ref.watch(_rowRecentProvider);
-  final limit = ref.watch(
-    settingsProvider.select((settings) => settings.homeRowLimit),
-  );
-  final strings = ref.watch(stringsProvider);
-  // The "All software" grid follows the history: only a cut row needs it, so
-  // a launch recomputes nothing while every row fits in config order.
-  CatalogNodeSection row(String name, List<CatalogNode> entries) {
-    final ordered = byRecency(entries, rowRecent);
-    return CatalogNodeSection(
-      name: name,
-      entries: ordered.length <= limit
-          ? ordered
-          : withAllSoftware(ordered, ref.watch(allSoftwareProvider), limit),
-    );
-  }
+///
+/// [all] is the "All" row that leads the L/R cycle and is shown first: every
+/// application at once. Only offered when there are several rows to cycle
+/// (with a single one it would repeat it) and never in the folder layout,
+/// whose "Accueil" row already holds everything.
+final _baseSectionsProvider =
+    Provider<({CatalogSection? all, List<CatalogSection> rows})>((ref) {
+      final (:local, :games, :installed, :applications) = ref.watch(
+        _catalogPartsProvider,
+      );
+      final folderSources = ref.watch(folderSourcesProvider);
+      // Last launched first, as on the console, unless Settings keep the order of
+      // the configuration (`home_order`); a row longer than `home_row_limit` ends
+      // on the "All software" grid (catalog_order.dart), last launched first and
+      // filtered there with L/R, which keeps following the history.
+      final rowRecent = ref.watch(_rowRecentProvider);
+      final limit = ref.watch(
+        settingsProvider.select((settings) => settings.homeRowLimit),
+      );
+      final strings = ref.watch(stringsProvider);
+      // The "All software" grid follows the history: only a cut row needs it, so
+      // a launch recomputes nothing while every row fits in config order.
+      CatalogNodeSection row(String name, List<CatalogNode> entries) {
+        final ordered = byRecency(entries, rowRecent);
+        return CatalogNodeSection(
+          name: name,
+          entries: ordered.length <= limit
+              ? ordered
+              : withAllSoftware(ordered, ref.watch(allSoftwareProvider), limit),
+        );
+      }
 
-  final installedByCategory = [
-    for (final category in LibraryFilter.folders)
-      (category, installed.where(category.matches).toList()),
-  ].where((group) => group.$2.isNotEmpty);
-  String titleOf(LibraryFilter category) => strings.text(category.label);
-  if (CatalogOrganizer.grouped(folderSources).isEmpty) {
-    return List.unmodifiable([
-      for (final section in local) row(section.name, section.entries),
-      if (games.isNotEmpty) row(strings.text('Games'), games),
-      for (final (category, applications) in installedByCategory)
-        row(titleOf(category), applications),
-    ]);
-  }
-  return List.unmodifiable([
-    row(
-      'Accueil',
-      CatalogOrganizer(
-        folderSources,
-        titleOf,
-      ).organize(byRecency(applications, rowRecent)),
-    ),
-  ]);
-});
+      final installedByCategory = [
+        for (final category in LibraryFilter.folders)
+          (category, installed.where(category.matches).toList()),
+      ].where((group) => group.$2.isNotEmpty);
+      String titleOf(LibraryFilter category) => strings.text(category.label);
+      if (CatalogOrganizer.grouped(folderSources).isEmpty) {
+        final rows = List<CatalogSection>.unmodifiable([
+          for (final section in local) row(section.name, section.entries),
+          if (games.isNotEmpty) row(strings.text('Games'), games),
+          for (final (category, applications) in installedByCategory)
+            row(titleOf(category), applications),
+        ]);
+        return (
+          all: rows.length < 2 ? null : row(strings.text('All'), applications),
+          rows: rows,
+        );
+      }
+      return (
+        all: null,
+        rows: List<CatalogSection>.unmodifiable([
+          row(
+            'Accueil',
+            CatalogOrganizer(
+              folderSources,
+              titleOf,
+            ).organize(byRecency(applications, rowRecent)),
+          ),
+        ]),
+      );
+    });
 
-/// Rows, favourites first. The other rows live in [_baseSectionsProvider],
-/// which does not follow the favourites: pinning a tile (Y) only recomposes
-/// this list, it does not rebuild Steam, Flatpak, Games or Applications.
+/// Rows: "All" first (the default view), then the favourites, then the
+/// others. Those live in [_baseSectionsProvider], which does not follow the
+/// favourites: pinning a tile (Y) only recomposes this list, it does not
+/// rebuild Steam, Flatpak, Games or Applications.
 final sectionsProvider = Provider<List<CatalogSection>>((ref) {
   final favorites = ref.watch(favoritesSectionProvider);
-  return List.unmodifiable([
-    if (favorites != null) favorites,
-    ...ref.watch(_baseSectionsProvider),
-  ]);
+  final (:all, :rows) = ref.watch(_baseSectionsProvider);
+  return List.unmodifiable([?all, if (favorites != null) favorites, ...rows]);
 });
 
 /// Pinned ids resolved against the applications currently on offer, in the

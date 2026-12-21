@@ -80,7 +80,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   comprise. Reste ouvert : les tuiles dossier n'ont pas d'options (`X` y sonne la
   butée) ; les dossiers restent retirables via leur propre tuile.
 - [x] **Y sur l'accueil — favoris** : **Y** épingle la tuile sélectionnée dans
-  une rangée *Favoris* placée en tête de liste (absente quand elle est vide),
+  une rangée *Favoris* placée en tête de liste, juste après *Tout* (absente quand elle est vide),
   dans l'ordre d'ajout, avec une étoile sur la vignette. État persisté dans
   `favorite_entries` (`SettingsActions.toggleFavorite`), catalogue filtré par
   `_favorites` (ids périmés ignorés) ; le curseur reste sur sa section grâce au
@@ -116,7 +116,20 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   Applications, Mes ajouts ; `library_filter.dart`) ; réglage
   *Ordre des tuiles* (`home_order`) pour garder l'ordre de la config.
 
+- [x] **Rangée *Tout* par défaut** : `sectionsProvider` place en tête une
+  rangée avec toutes les applications (≥ 2 rangées, hors mode dossiers), au
+  lieu de démarrer sur la première catégorie.
+- [x] **Grille : format d'image respecté** : `fitGrid` réduisait la hauteur
+  relative (largeur étirée, hauteur fixe), rognant les jaquettes ; les tuiles
+  rétrécissent désormais à ratio constant.
+- [x] **Couleur d'accent blanche** dans les choix prédéfinis.
+
 ## Partiellement faits / incohérences
+
+- [ ] **Goldens périmés** : au 2026-12-21, 41 PNG de `test/goldens/` ne
+  correspondent plus au rendu (bouton *Bibliothèque* du dock, titres, etc.,
+  changements antérieurs non répercutés) ; `flutter test
+  test/screenshot_test.dart` échoue. Les revoir puis `--update-goldens`.
 
 - [x] **Menu Power et session conservée** : la ligne *Alimentation* du menu
   Guide ouvre le menu Power au-dessus de l’overlay (`OverlayChoice.power`),

@@ -65,10 +65,15 @@ ProviderContainer _container(_Config config) {
   return container;
 }
 
-List<List<String>> _sectionIds(ProviderContainer container) => [
-  for (final section in container.read(sectionsProvider))
-    [for (final node in section.entries) node.id],
-];
+/// Ids of each row after the leading "All" row (checked on its own below).
+List<List<String>> _sectionIds(ProviderContainer container) {
+  final sections = container.read(sectionsProvider);
+  expect(sections.first.name, 'All');
+  return [
+    for (final section in sections.skip(1))
+      [for (final node in section.entries) node.id],
+  ];
+}
 
 void main() {
   group('config', () {
@@ -115,6 +120,26 @@ favorite_entries = ["local:two", "other:host:3"]
       expect(ids.skip(1), [
         ['local:one', 'local:two'],
         ['local:three'],
+      ]);
+    });
+
+    test('"All" leads the rows, with every application', () async {
+      final container = _container(
+        _Config(settings: const Settings(favoriteEntries: ['local:three'])),
+      );
+      await container.read(configProvider.future);
+
+      final sections = container.read(sectionsProvider);
+      expect(sections.map((section) => section.name), [
+        'All',
+        'Favorites',
+        'Apps',
+        'Games',
+      ]);
+      expect(sections.first.entries.map((node) => node.id), [
+        'local:one',
+        'local:two',
+        'local:three',
       ]);
     });
 
@@ -218,13 +243,15 @@ favorite_entries = ["local:two", "other:host:3"]
       final (container, _, _) = await setUpShell(const Settings());
       final shell = container.read(shellControllerProvider.notifier);
 
+      expect(container.read(focusProvider).currentSection?.name, 'All');
+      shell.navigate(NavKey.r); // All → Apps
       shell.navigate(NavKey.r); // Apps → Games
       expect(container.read(focusProvider).currentSection?.name, 'Games');
 
       shell.navigate(NavKey.y);
       await pumpEventQueue();
 
-      // The row is inserted above "Apps": the section index may shift, the
+      // The row is inserted below "All": the section index may shift, the
       // section under the cursor may not.
       final focus = container.read(focusProvider);
       expect(focus.currentSection?.name, 'Games');
