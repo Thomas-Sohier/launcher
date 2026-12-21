@@ -163,6 +163,34 @@ Bazzite installée. Relever d'abord sur la cible :
 4. Mesure de latence d'ouverture (avant/après `Q1`–`Q4`) entre l'appui Legion R
    et l'affichage visible.
 
+### Relevé du 21/12/2026 (Legion Go, Bazzite, `terra-gamescope-3.17.0^1`, gamescope `3.17.0-ogc1+`)
+
+Relevé en lecture seule. Atomes listés par `strings` sur le binaire, car la console était en mode Bureau. D-Bus lu par `busctl --user introspect`.
+
+**Gamescope (atomes X11)** :
+- Présents : `GAMESCOPE_FPS_LIMIT`, `GAMESCOPE_ALLOW_TEARING`, `GAMESCOPE_SCALING_FILTER`, `GAMESCOPE_NEW_SCALING_FILTER`, `GAMESCOPE_NEW_SCALING_SCALER`, `GAMESCOPE_SHARPNESS`, `GAMESCOPE_FSR_SHARPNESS`, `GAMESCOPE_FSR_FEEDBACK`, `GAMESCOPE_EXTERNAL_OVERLAY`, `GAMESCOPE_DYNAMIC_REFRESH`, `GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK`, `GAMESCOPE_VRR_CAPABLE`, `GAMESCOPE_VRR_ENABLED`, `GAMESCOPE_VRR_FEEDBACK`, `GAMESCOPE_LOW_LATENCY`, `GAMESCOPE_COLOR_NIGHT_MODE`, `GAMESCOPE_MANGOAPP_MSG_TYPE`.
+- **Pas d'atome `REFRESH` ni `VRS`.** Le taux de rafraîchissement passe par `GAMESCOPE_DYNAMIC_REFRESH`, à confirmer en session de jeu. Le quirk Legion Go déclare `CUSTOM_REFRESH_RATES=60,144`.
+- Le VRS ne passe pas par gamescope : la session écrit `1x1` ou `2x2` dans le fichier `$RADV_FORCE_VRS_CONFIG_FILE` (Mesa, mktemp dans `/tmp`, variable exportée à la session, donc héritée par le launcher).
+- La limite FPS existe aussi en fichier : `$GAMESCOPE_LIMITER_FILE`.
+
+**steamos-manager** (bus utilisateur, `com.steampowered.SteamOSManager1`) :
+- `PerformanceProfile1` : profils `low-power`, `balanced`, `performance`, `custom`. Défaut suggéré `custom`, actuel `performance`.
+- `GpuPerformanceLevel1` : niveaux `auto`, `low`, `high`, `manual`, `profile_peak`. `ManualGpuClock` = 800, bornes `ManualGpuClockMin`/`ManualGpuClockMax` = 800 / 2700 MHz (const). Fréquence GPU min/max : **oui**, en mode `manual`.
+- `CpuBoost1`, `CpuScaling1` (gouverneur), `FanControl1` (`FanControlState`), `GpuPowerProfile1` (liste vide sur cette machine).
+- **`TdpLimit1` absent de l'introspection** avec le profil `performance`. Le code l'utilise : à vérifier en profil `custom` (écriture, donc pas faite ici).
+- **Pas d'interface de limite de charge batterie.**
+
+**mangoapp** :
+- `/usr/bin/mangoapp` est relancé en boucle par `gamescope-session-plus`, donc aussi pour la session `ogui-steam`.
+- Pilotage par le fichier `$MANGOHUD_CONFIGFILE` (mktemp, initialisé à `no_display`, variable exportée à la session). La session `steam` exporte `STEAM_MANGOAPP_PRESETS_SUPPORTED=1`.
+- `PerfOverlayPort` = réécrire ce fichier (`no_display` → presets). mangoapp relit sa config, à confirmer en session.
+
+**Reste à mesurer en session de jeu** (manipulation physique requise) :
+- le point 4 (latence d'ouverture) ;
+- l'effet réel de `GAMESCOPE_DYNAMIC_REFRESH` et de `GAMESCOPE_FPS_LIMIT` ;
+- la réécriture à chaud du fichier mangoapp ;
+- l'apparition de `TdpLimit1` en profil `custom`.
+
 ---
 
 ## Dépendances avec les autres chantiers
