@@ -124,8 +124,6 @@ class _HomeFooterHost extends ConsumerWidget {
             ? 'Open'
             : s.session == null || s.selectedNode?.id != s.session?.id
             ? 'Start'
-            : s.session?.launchSpec.profile == AppProfile.realtime
-            ? 'Return to stream'
             : 'Resume',
       ),
     );

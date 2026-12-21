@@ -21,8 +21,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   compteurs recalculés. `Fermer le logiciel` (`AppController.closeActive`)
   n'apparaît que si la tuile est l'application en cours, session conservée
   comprise. Reste ouvert : les tuiles dossier n'ont pas d'options (`X` y sonne la
-  butée) ; dossiers et streams Moonlight restent retirables via leur propre
-  tuile.
+  butée) ; les dossiers restent retirables via leur propre tuile.
 - [x] **Y sur l'accueil — favoris** : **Y** épingle la tuile sélectionnée dans
   une rangée *Favoris* placée en tête de liste (absente quand elle est vide),
   dans l'ordre d'ajout, avec une étoile sur la vignette. État persisté dans
@@ -70,14 +69,8 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   ouvert gagne, ouvrir le Guide referme le menu Power. Depuis, Power, Options
   et « Fermer le logiciel ? » partagent un emplacement unique
   (`shared/modal/modal_provider.dart`) : la règle tient par construction.
-- [ ] **Backend Moonlight hors Linux** : `MoonlightPort` est en place, mais
-  seule l'implémentation Linux existe (`launcher_moonlight_linux`) ; les autres
-  plateformes tombent sur `UnsupportedMoonlightBackend` (catalogue Moonlight
-  vide, messages explicites). Un client Qt n'expose pas de CLI équivalente et
-  `MoonlightRepository` suppose `HOME`/`XDG_CONFIG_HOME` : à concevoir avant
-  d'annoncer un portage.
 - [x] **Session conservée** : l'appli suspendue s'affiche comme première tuile
-  (déplacée, pas dupliquée) avec une pastille *En pause* / *Stream actif* ; le
+  (déplacée, pas dupliquée) avec une pastille *En pause* ; le
   bandeau `SessionResumeBanner` est supprimé. `retainedSessionProvider` alimente
   `FocusState.session` (voir l'entrée suivante).
 - [x] **Session conservée — navigation libre** : la session entre dans le
@@ -143,13 +136,11 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 ## À valider sur la cible (*roadmap*)
 
-- [ ] Corrélation PID ↔ fenêtre Sway avec RetroArch et Moonlight
+- [ ] Corrélation PID ↔ fenêtre Sway avec RetroArch
   (Wayland/XWayland).
 - [ ] Overlay `gtk-layer-shell` au-dessus d'un plein écran sous Sway, sans
   changement de workspace (sur le poste de dev la bibliothèque est absente :
   build en repli mono-fenêtre).
-- [ ] Sortie de Moonlight par combo / appui long, et absence de transmission
-  réelle des entrées à l'hôte.
 - [ ] Découverte des entrées par `ioctl(EVIOCGBIT)` et hotplug udev.
 - [ ] **Barre d'état** : icône réseau vérifiée seulement sur le poste de dev
   (filaire derrière des ponts Docker) ; à voir sur la cible en Wi-Fi (crans
@@ -227,8 +218,7 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
   macOS.
 - [ ] *Fermer et démarrer* depuis une session conservée : enchaîner
   `closeActive` (reprise `SIGCONT`, terminaison du groupe, libération de
-  l'isolation) puis `launch` sur Sway réel, pour une appli locale en pause et
-  pour un stream Moonlight ; vérifier qu'aucune entrée résiduelle n'arrive à la
+  l'isolation) puis `launch` sur Sway réel, pour une appli locale en pause ; vérifier qu'aucune entrée résiduelle n'arrive à la
   nouvelle application et que les manettes restent utilisables dans la page
   *Manettes* ouverte depuis le dock pendant une session (grab d'isolation
   tenu).
@@ -277,11 +267,13 @@ traiter plus tard. Les éléments marqués *roadmap* reprennent la section
 
 - [x] `README.md` (table des couches) pointait l'UI vers `lib/src/ui/*`, qui
   n'existe plus : remplacé par `lib/src/features/*` et `lib/src/shared/`.
-- [x] `docs/monorepo.md` ne mentionnait pas `packages/launcher_moonlight_native`
-  (helper C hors workspace).
 
 - [x] `AGENTS.md` indique « pas de remote », alors qu'`origin`
   (github.com:Thomas-Sohier/launcher) existe.
 - [x] `docs/monorepo.md` dit que les captures « divergent déjà des
   références » ; elles passent toutes désormais (`dart run tool/check.dart
   --goldens`).
+
+- [x] **Streaming distant retiré** (packages `launcher_*` du client de stream, source
+  du catalogue, page Paramètres, session « stream », helper C) : le launcher ne
+  gère plus que les applis locales.

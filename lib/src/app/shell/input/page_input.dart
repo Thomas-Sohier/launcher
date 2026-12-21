@@ -23,7 +23,6 @@ class SettingsInput extends ShellInput {
     final nav = ref.read(settingsNavProvider);
     final notifier = ref.read(settingsNavProvider.notifier);
 
-    if (nav.pairing) return;
     // The game-folders panel sits above the page and owns every key.
     if (ref.read(gameFoldersPanelProvider) case final panel?) {
       return _gameFolders.handle(key, panel);
@@ -75,7 +74,7 @@ class SettingsInput extends ShellInput {
               _routes.openControllers();
             case final action?:
               sfx(SoundEffect.select);
-              // SettingsActions owns persistence, Moonlight and learning side effects.
+              // SettingsActions owns persistence and learning side effects.
               run(ref.read(settingsActionsProvider).execute(action));
             case null:
               sfx(SoundEffect.boundary);

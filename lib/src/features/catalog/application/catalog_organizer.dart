@@ -9,16 +9,12 @@ class CatalogOrganizer {
 
   List<CatalogNode> organize(Iterable<CatalogApplication> applications) {
     final local = <CatalogApplication>[];
-    final moonlightByHost = <String, List<CatalogApplication>>{};
     final other = <CatalogApplication>[];
 
     for (final app in applications) {
       switch (app.source.kind) {
         case CatalogSourceKind.local:
           local.add(app);
-        case CatalogSourceKind.moonlight:
-          final host = app.source.groupId ?? 'default';
-          moonlightByHost.putIfAbsent(host, () => []).add(app);
         case CatalogSourceKind.other:
           other.add(app);
       }
@@ -37,21 +33,6 @@ class CatalogOrganizer {
         );
       } else {
         result.addAll(local);
-      }
-    }
-    for (final entry in moonlightByHost.entries) {
-      if (folderSources.contains('moonlight')) {
-        result.add(
-          CatalogFolderNode(
-            id: 'folder:moonlight:${entry.key}',
-            title: 'Moonlight',
-            subtitle: entry.value.first.subtitle,
-            badge: '${entry.value.length}',
-            children: entry.value,
-          ),
-        );
-      } else {
-        result.addAll(entry.value);
       }
     }
     result.addAll(other);

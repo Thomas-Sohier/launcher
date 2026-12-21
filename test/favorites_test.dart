@@ -58,10 +58,7 @@ class _Config extends ConfigNotifier {
 
 ProviderContainer _container(_Config config) {
   final container = ProviderContainer(
-    overrides: [
-      configProvider.overrideWith(() => config),
-      moonlightCatalogProvider.overrideWith((ref) async => const []),
-    ],
+    overrides: [configProvider.overrideWith(() => config)],
   );
   addTearDown(container.dispose);
   return container;
@@ -78,13 +75,10 @@ void main() {
       final config = LauncherConfig.fromMap(
         TomlDocument.parse('''
 [settings]
-favorite_entries = ["local:two", "moonlight:host:3"]
+favorite_entries = ["local:two", "other:host:3"]
 ''').toMap(),
       );
-      expect(config.settings.favoriteEntries, [
-        'local:two',
-        'moonlight:host:3',
-      ]);
+      expect(config.settings.favoriteEntries, ['local:two', 'other:host:3']);
       expect(const Settings().favoriteEntries, isEmpty);
     });
 
@@ -194,7 +188,6 @@ favorite_entries = ["local:two", "moonlight:host:3"]
       final container = ProviderContainer(
         overrides: [
           configProvider.overrideWith(() => config),
-          moonlightCatalogProvider.overrideWith((ref) async => const []),
           inputServiceProvider.overrideWithValue(input),
           appControllerProvider.overrideWithValue(null),
           swayWarningProvider.overrideWithValue(null),

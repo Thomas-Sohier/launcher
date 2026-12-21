@@ -397,8 +397,6 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
           },
         ),
         if (widget.nav.learning) _LearningOverlay(unit: widget.unit),
-        if (widget.nav.pairingPin case final pin?)
-          _PairingOverlay(pin: pin, unit: widget.unit),
         if (widget.gameFolders case final panel?)
           GameFoldersPanelView(
             panel: panel,
@@ -883,76 +881,6 @@ class _LearningOverlay extends StatelessWidget {
                 button: 'B',
                 label: strings.text('Cancel'),
                 unit: unit,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PairingOverlay extends StatelessWidget {
-  const _PairingOverlay({required this.pin, required this.unit});
-  final String pin;
-  final double unit;
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = context.launcher;
-    final theme = scope.theme;
-    final strings = scope.strings;
-    return ColoredBox(
-      color: theme.settings.learningScrim,
-      child: Center(
-        child: Container(
-          width: theme.settings.learningWidth * unit,
-          padding: EdgeInsets.all(theme.settings.learningPadding * unit),
-          decoration: BoxDecoration(
-            color: theme.settings.tile,
-            borderRadius: BorderRadius.circular(
-              theme.settings.learningCornerRadius * unit,
-            ),
-            border: Border.all(
-              color: theme.accent,
-              width: theme.settings.focusBorderWidth * unit,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.link,
-                color: theme.accent,
-                size: theme.settings.learningIconSize * unit,
-              ),
-              SizedBox(height: theme.settings.learningTitleGap * unit),
-              Text(
-                strings.text('Enter this PIN in Sunshine'),
-                style: theme.scaledTextStyle(
-                  theme.material.textTheme.headlineSmall,
-                  unit,
-                  theme.onSurface,
-                ),
-              ),
-              SizedBox(height: theme.settings.learningBodyGap * unit),
-              Text(
-                pin,
-                style: TextStyle(
-                  color: theme.accent,
-                  fontSize: 32 * unit,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 12,
-                ),
-              ),
-              SizedBox(height: theme.settings.learningBodyGap * unit),
-              Text(
-                strings.text('Waiting for the host…'),
-                style: theme.scaledTextStyle(
-                  theme.material.textTheme.bodyLarge,
-                  unit,
-                  theme.muted,
-                ),
               ),
             ],
           ),

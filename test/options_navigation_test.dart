@@ -58,7 +58,6 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         configProvider.overrideWith(() => recorder),
-        moonlightCatalogProvider.overrideWith((ref) async => const []),
         inputServiceProvider.overrideWithValue(input),
         appControllerProvider.overrideWithValue(controller),
         lifecycleSnapshotProvider.overrideWithValue(

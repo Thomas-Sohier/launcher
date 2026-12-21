@@ -149,7 +149,6 @@ Future<ProviderContainer> _container(
         ConfigLoader(explicitPath: '${dir.path}/config.toml'),
       ),
       configProvider.overrideWith(() => _Config(settings)),
-      moonlightCatalogProvider.overrideWith((ref) async => const []),
       gameLibraryPortProvider.overrideWithValue(library ?? _FakeLibrary()),
       ...overrides,
     ],

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -30,7 +29,6 @@ void main() {
       WidgetTester tester, {
       DateTime? pausedSince,
       Uri? artwork,
-      OverlaySessionKind sessionKind = OverlaySessionKind.localPaused,
       String language = 'en',
     }) async {
       // The header freezes its pause instant when it mounts: a fresh tree per
@@ -50,7 +48,6 @@ void main() {
             home: LauncherScopeHost(
               child: OverlayMenu(
                 appTitle: 'RetroArch',
-                sessionKind: sessionKind,
                 artwork: artwork,
                 pausedSince: pausedSince,
               ),
@@ -89,18 +86,6 @@ void main() {
       );
       expect(find.text('En pause depuis 12 min'), findsOneWidget);
       expect(find.text('Reprendre'), findsOneWidget);
-    });
-
-    testWidgets('a stream session keeps its own wording', (tester) async {
-      await pump(
-        tester,
-        sessionKind: OverlaySessionKind.moonlightActive,
-        pausedSince: now.subtract(const Duration(minutes: 12)),
-      );
-      expect(find.text('Active stream'), findsOneWidget);
-      expect(find.text('Return to stream'), findsOneWidget);
-      // A pausing clock does not describe a live stream.
-      expect(find.textContaining('Paused for'), findsNothing);
     });
 
     testWidgets('the header shows the cover, or the state icon', (

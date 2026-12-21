@@ -342,7 +342,7 @@ class Settings {
   final Set<String> _folderSources;
   Set<String> get folderSources => Set.unmodifiable(_folderSources);
 
-  /// Node ids (`local:<id>`, `moonlight:<host>:<app>`) removed from the home
+  /// Node ids (`local:<id>`) removed from the home
   /// list through the tile Options menu. The catalogue skips them; the
   /// configuration keeps the entry, so deleting `hidden_entries` restores it.
   final Set<String> _hiddenEntryIds;

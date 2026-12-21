@@ -18,8 +18,8 @@ Map<String, dynamic> _tree() => {
               'id': 42,
               'type': 'con',
               'pid': 12345,
-              'app_id': 'moonlight',
-              'window_properties': {'class': 'moonlight'},
+              'app_id': 'streamer',
+              'window_properties': {'class': 'streamer'},
               'nodes': [],
               'floating_nodes': [],
             },
@@ -39,7 +39,7 @@ void main() {
       final node = SwayTree.findByPids(_tree(), {999, 12345});
       expect(node, isNotNull);
       expect(node!['id'], 42);
-      expect(node['app_id'], 'moonlight');
+      expect(node['app_id'], 'streamer');
     });
 
     test('findByPids returns null when no pid matches', () {

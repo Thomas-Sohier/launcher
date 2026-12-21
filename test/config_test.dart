@@ -22,9 +22,9 @@ exec = "retroarch"
 profile = "pausable"
 guide_action = "pause_menu"
 [[menu.entry]]
-id = "moonlight"
-title = "Moonlight"
-exec = "moonlight"
+id = "streamer"
+title = "Streamer"
+exec = "streamer"
 profile = "realtime"
 guide_action = "open_menu"
 ''';
@@ -51,9 +51,9 @@ void main() {
       expect(cfg.settings.hiddenEntryIds, isEmpty);
       expect(
         Settings.fromMap(const {
-          'hidden_entries': ['local:retroarch', 'moonlight:host:3'],
+          'hidden_entries': ['local:retroarch', 'other:host:3'],
         }).hiddenEntryIds,
-        {'local:retroarch', 'moonlight:host:3'},
+        {'local:retroarch', 'other:host:3'},
       );
     });
 
@@ -72,7 +72,7 @@ void main() {
 
     test('entries and profiles/actions parse', () {
       expect(cfg.allEntries.length, 2);
-      final ml = cfg.entryById('moonlight')!;
+      final ml = cfg.entryById('streamer')!;
       expect(ml.profile, AppProfile.realtime);
       expect(ml.guideAction, GuideAction.openMenu);
       final ra = cfg.entryById('retroarch')!;
@@ -84,7 +84,7 @@ void main() {
     test('historical close remains a close action', () {
       final entry = MenuEntry.fromMap(const {
         'id': 'legacy',
-        'exec': 'moonlight',
+        'exec': 'streamer',
         'profile': 'realtime',
         'guide_action': 'close',
       });

@@ -13,7 +13,6 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
-import 'package:switch_launcher/src/features/settings/application/moonlight_settings_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -35,8 +34,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   void enter() => state = const SettingsNavState();
 
-  /// Learning, pairing and setting a number keep the focus where it is.
-  bool get _busy => state.learning || state.pairing || state.editing;
+  /// Learning and setting a number keep the focus where it is.
+  bool get _busy => state.learning || state.editing;
 
   /// Holds the focus on the selected numeric row, starting from [value].
   bool startEditing(int value) {
@@ -132,10 +131,6 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   void setLearning(bool v) => state = state.copyWith(learning: v);
-
-  void setPairingPin(String? pin) => state = pin == null
-      ? state.copyWith(clearPairingPin: true)
-      : state.copyWith(pairingPin: pin);
 }
 
 /// Valeurs dynamiques pour l'écran de réglages.
@@ -156,7 +151,6 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
     guideBinding = Binding.defaultGuide;
   }
 
-  final moonlight = ref.watch(moonlightSettingsProvider).value;
   final games = ref.watch(gameExecutablesProvider);
   final system = ref.watch(systemInfoProvider);
   final network = ref.watch(networkStatusProvider);
@@ -164,13 +158,6 @@ final settingsViewProvider = Provider<SettingsView>((ref) {
   return SettingsView(
     guideBinding: guideBinding,
     gamepadCount: gamepadCount,
-    moonlightHost:
-        moonlight?.selectedHost?.name ?? strings.text('Not configured'),
-    moonlightProfile:
-        moonlight?.selectedProfile.label ?? strings.text('Loading…'),
-    moonlightApplication:
-        moonlight?.selectedApplication ?? strings.text('Loading…'),
-    streamProfile: moonlight?.selectedProfile,
     detectedGames: switch (games) {
       _ when games.isLoading => strings.text('Scanning…'),
       AsyncError(error: GameLibraryException(:final message)) => strings.text(

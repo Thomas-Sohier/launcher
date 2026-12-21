@@ -2,7 +2,7 @@ name: switch_launcher
 description: >-
   A controller-first application launcher for Linux/Sway that replicates the
   Nintendo Switch home screen, with a resident Guide menu that isolates input,
-  pauses compatible local apps and keeps Moonlight realtime sessions running.
+  pauses compatible local apps.
 publish_to: "none"
 version: 0.1.0
 
@@ -11,8 +11,6 @@ workspace:
   - packages/launcher_linux_ffi
   - packages/launcher_input_linux
   - packages/launcher_input_windows
-  - packages/launcher_moonlight
-  - packages/launcher_moonlight_linux
 
 environment:
   # The shared-engine ViewCollection used by the optional Guide window is
@@ -27,8 +25,6 @@ dependencies:
   launcher_linux_ffi: ^0.1.0
   launcher_input_linux: ^0.1.0
   launcher_input_windows: ^0.1.0
-  launcher_moonlight: ^0.1.0
-  launcher_moonlight_linux: ^0.1.0
   # TOML config parsing (§10).
   toml: ^0.16.0
   # Path splitting for the scanned game folders, on every platform.

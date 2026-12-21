@@ -25,13 +25,11 @@ class OverlayMenu extends ConsumerStatefulWidget {
   const OverlayMenu({
     super.key,
     required this.appTitle,
-    this.sessionKind = OverlaySessionKind.localPaused,
     this.artwork,
     this.pausedSince,
   });
 
   final String appTitle;
-  final OverlaySessionKind sessionKind;
 
   /// Cover of the paused application, shown in the header; null leaves the
   /// state icon instead of a broken thumbnail.
@@ -82,7 +80,6 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
     final tokens = theme.overlay;
     final scale =
         tokens.scaleFor(MediaQuery.sizeOf(context).height) * scope.uiScale;
-    final streaming = widget.sessionKind == OverlaySessionKind.moonlightActive;
     final divider = ColoredBox(
       color: theme.divider,
       child: SizedBox(height: scale.clamp(1.0, 2.0), width: double.infinity),
@@ -120,7 +117,6 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
                       children: [
                         _OverlayThumbnail(
                           artwork: widget.artwork,
-                          streaming: streaming,
                           scale: scale,
                           assetsRoot: scope.assetsRoot,
                         ),
@@ -144,7 +140,7 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
                               ),
                               SizedBox(height: tokens.titleGap * scale),
                               Text(
-                                _status(strings, streaming),
+                                _status(strings),
                                 style: theme.scaledTextStyle(
                                   theme.material.textTheme.bodyLarge,
                                   scale,
@@ -160,11 +156,7 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
                   divider,
                   SizedBox(height: tokens.itemInset * scale),
                   for (final choice in OverlayMenu.order)
-                    _OverlayItem(
-                      choice: choice,
-                      scale: scale,
-                      sessionKind: widget.sessionKind,
-                    ),
+                    _OverlayItem(choice: choice, scale: scale),
                   SizedBox(height: tokens.itemInset * scale),
                   ModalHintFooter(
                     unit: scale,
@@ -192,8 +184,7 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
 
   /// "Paused for 12 min" — the console tells you how long the game has been
   /// sitting there. Under a minute the plain state is enough.
-  String _status(AppStrings strings, bool streaming) {
-    if (streaming) return strings.text('Active stream');
+  String _status(AppStrings strings) {
     final paused = ref.read(clockProvider)().difference(_pausedSince);
     if (paused.inMinutes < 1) return strings.text('Paused');
     final span = paused.inMinutes < 60
@@ -210,13 +201,11 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
 class _OverlayThumbnail extends StatelessWidget {
   const _OverlayThumbnail({
     required this.artwork,
-    required this.streaming,
     required this.scale,
     required this.assetsRoot,
   });
 
   final Uri? artwork;
-  final bool streaming;
   final double scale;
   final String assetsRoot;
 
@@ -254,9 +243,7 @@ class _OverlayThumbnail extends StatelessWidget {
   Widget _icon(LauncherTheme theme) => Padding(
     padding: EdgeInsets.all(4 * scale),
     child: Icon(
-      streaming
-          ? Icons.cast_connected_rounded
-          : Icons.pause_circle_filled_rounded,
+      Icons.pause_circle_filled_rounded,
       color: theme.accent,
       size: theme.overlay.itemIconSize * scale * 1.2,
     ),
@@ -264,26 +251,14 @@ class _OverlayThumbnail extends StatelessWidget {
 }
 
 class _OverlayItem extends ConsumerWidget {
-  const _OverlayItem({
-    required this.choice,
-    required this.scale,
-    required this.sessionKind,
-  });
+  const _OverlayItem({required this.choice, required this.scale});
 
   final OverlayChoice choice;
   final double scale;
-  final OverlaySessionKind sessionKind;
-
   String _label(AppStrings strings) => switch (choice) {
-    OverlayChoice.resume =>
-      sessionKind == OverlaySessionKind.moonlightActive
-          ? strings.text('Return to stream')
-          : strings.text('Resume'),
+    OverlayChoice.resume => strings.text('Resume'),
     OverlayChoice.home => strings.text('Return to home'),
-    OverlayChoice.quit =>
-      sessionKind == OverlaySessionKind.moonlightActive
-          ? strings.text('Disconnect')
-          : strings.text('Quit'),
+    OverlayChoice.quit => strings.text('Quit'),
     OverlayChoice.settings => strings.text('Settings'),
     OverlayChoice.power => strings.text('Power'),
   };

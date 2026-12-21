@@ -67,11 +67,6 @@ endif()
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
-# GPL Moonlight protocol helper. It remains an isolated process and is placed
-# under libexec in the relocatable Flutter bundle.
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../packages/launcher_moonlight_native"
-  "${CMAKE_CURRENT_BINARY_DIR}/launcher_moonlight_native")
-
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
 
@@ -108,15 +103,6 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib")
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
-install(TARGETS launcher-moonlight-helper RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}/libexec"
-  COMPONENT Runtime)
-get_filename_component(GAMESTREAM_LIBRARY_REAL "${GAMESTREAM_LIBRARY}" REALPATH)
-install(FILES "${GAMESTREAM_LIBRARY_REAL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
-  RENAME "libgamestream.so.4" COMPONENT Runtime)
-find_library(MOONLIGHT_COMMON_LIBRARY moonlight-common HINTS "$ENV{HOME}/.local/lib" REQUIRED)
-get_filename_component(MOONLIGHT_COMMON_LIBRARY_REAL "${MOONLIGHT_COMMON_LIBRARY}" REALPATH)
-install(FILES "${MOONLIGHT_COMMON_LIBRARY_REAL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
-  RENAME "libmoonlight-common.so.4" COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)

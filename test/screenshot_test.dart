@@ -12,7 +12,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:launcher_moonlight/launcher_moonlight.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
@@ -79,21 +78,10 @@ class _App {
 
 const List<_App> _media = [
   _App('retroarch', 'RetroArch', 'RA', Color(0xFF7A2FF2), Color(0xFFE23FA0)),
-  _App('moonlight', 'Moonlight', 'PC', Color(0xFF1E6FFF), Color(0xFF16C4C4)),
+  _App('steam', 'Steam', 'PC', Color(0xFF1E6FFF), Color(0xFF16C4C4)),
   _App('kodi', 'Kodi', 'TV', Color(0xFF0B2E6B), Color(0xFF17B6E8)),
   _App('firefox', 'Firefox', null, Color(0xFFFF7A18), Color(0xFFE5202E)),
 ];
-const List<_App> _catalogApps = [
-  _App('local-app', 'Local App', 'LOCAL', Color(0xFF7040C8), Color(0xFFC33D83)),
-  _App(
-    'remote-app',
-    'Remote App',
-    'STREAM',
-    Color(0xFF1565C0),
-    Color(0xFF00A896),
-  ),
-];
-
 const List<_App> _games = [
   _App('dolphin', 'Dolphin', 'GC', Color(0xFF0E7C7B), Color(0xFF3CC08A)),
   _App('ppsspp', 'PPSSPP', 'PSP', Color(0xFF3B2FBF), Color(0xFF2F7BE0)),
@@ -184,60 +172,8 @@ Future<void> _makeArt(_App app) async {
   await file.writeAsBytes(data!.buffer.asUint8List());
 }
 
-CatalogApplicationSection _agnosticSection() {
-  const profile = MoonlightProfile(
-    id: '1080p60',
-    label: '1080p · 60 FPS',
-    width: 1920,
-    height: 1080,
-    fps: 60,
-    bitrateKbps: 20000,
-  );
-  final remoteCommand = MoonlightCommand.stream(
-    host: '192.168.1.20',
-    application: 'Remote App',
-    profile: profile,
-  );
-  return CatalogApplicationSection(
-    name: 'Mixed catalog',
-    entries: [
-      CatalogApplicationAdapter(
-        namespace: 'local',
-        sourceId: 'local-app',
-        source: const CatalogSource(kind: CatalogSourceKind.local),
-        title: 'Local App',
-        subtitle: 'Installed locally',
-        badge: 'LOCAL',
-        artwork: Uri.file('$_artDir/local-app.png'),
-        launchSpec: const ApplicationLaunchSpec(
-          executable: '/usr/bin/local-app',
-          arguments: ['--fullscreen'],
-        ),
-      ),
-      CatalogApplicationAdapter(
-        namespace: 'moonlight',
-        sourceId: 'gaming-pc:42',
-        source: const CatalogSource(
-          kind: CatalogSourceKind.moonlight,
-          groupId: 'gaming-pc',
-        ),
-        title: 'Remote App',
-        subtitle: 'Gaming PC',
-        badge: 'STREAM',
-        artwork: Uri.file('$_artDir/remote-app.png'),
-        launchSpec: ApplicationLaunchSpec(
-          executable: 'moonlight',
-          arguments: remoteCommand.processArguments,
-          profile: AppProfile.realtime,
-          guideAction: GuideAction.close,
-        ),
-      ),
-    ],
-  );
-}
-
 Future<void> _generateArt() async {
-  for (final a in [..._media, ..._games, ..._catalogApps]) {
+  for (final a in [..._media, ..._games]) {
     await _makeArt(a);
   }
 }
@@ -307,8 +243,7 @@ void main() {
   setUpAll(() async {
     await _loadFonts();
     // Keep checked-in artwork stable; only generate missing fixtures.
-    if (!await File('$_artDir/moonlight.png').exists() ||
-        !await File('$_artDir/remote-app.png').exists()) {
+    if (!await File('$_artDir/steam.png').exists()) {
       await _generateArt();
     }
   });
@@ -345,9 +280,6 @@ void main() {
       final ctx = tester.element(find.byType(SizedBox).first);
       final artworks = <String>[
         ...config.allEntries.map((entry) => entry.icon).whereType<String>(),
-        ..._agnosticSection().entries
-            .map((entry) => entry.artwork?.toFilePath())
-            .whereType<String>(),
       ];
       for (final path in artworks) {
         final file = File(path);
@@ -408,16 +340,6 @@ void main() {
     );
   }
 
-  Widget agnosticHome() {
-    final section = _agnosticSection();
-    return _homePreview(
-      settings: config.settings,
-      theme: theme,
-      focus: FocusState(sections: [section], tileIndex: 1),
-      assetsRoot: '/nonexistent',
-    );
-  }
-
   /// The launcher frozen on the starting application: a scrim names it until
   /// its window is correlated.
   Widget launchingHome() => _homePreview(
@@ -441,12 +363,9 @@ void main() {
         launchSpec: ApplicationLaunchSpec(executable: app.id),
       ),
     );
-    final remote = _agnosticSection().entries.last;
-    final applications = <CatalogApplication>[...localApps, remote];
     final nodes = const CatalogOrganizer({
       'local',
-      'moonlight',
-    }).organize(applications);
+    }).organize(localApps.toList());
     final section = CatalogNodeSection(name: 'Accueil', entries: nodes);
     return FocusState(
       sections: [section],
@@ -519,9 +438,7 @@ void main() {
   }
 
   Widget foldersHome({required bool opened}) => _homePreview(
-    settings: config.settings.copyWith(
-      folderSources: const {'local', 'moonlight'},
-    ),
+    settings: config.settings.copyWith(folderSources: const {'local'}),
     theme: theme,
     focus: folderFocus(opened: opened),
     assetsRoot: '/nonexistent',
@@ -560,12 +477,7 @@ void main() {
     );
   }
 
-  Widget overlay({
-    required OverlaySessionKind sessionKind,
-    required String title,
-    Uri? artwork,
-    DateTime? pausedSince,
-  }) {
+  Widget overlay({required String title, Uri? artwork, DateTime? pausedSince}) {
     return Stack(
       children: [
         _homePreview(
@@ -576,7 +488,6 @@ void main() {
         ),
         Positioned.fill(
           child: _OverlayHost(
-            sessionKind: sessionKind,
             title: title,
             artwork: artwork,
             pausedSince: pausedSince,
@@ -747,7 +658,6 @@ void main() {
     bool learning = false,
     int categoryIndex = 0,
     int rowIndex = 0,
-    String? pairingPin,
     int? editValue,
     GameFoldersPanel? gameFolders,
     double uiScale = 1,
@@ -763,15 +673,11 @@ void main() {
           rowIndex: rowIndex,
           onContent: onContent,
           learning: learning,
-          pairingPin: pairingPin,
           editValue: editValue,
         ),
         view: SettingsView(
           guideBinding: Binding.guideButton(),
           gamepadCount: 1,
-          moonlightHost: 'Gaming PC',
-          moonlightProfile: '1080p · 60 FPS',
-          moonlightApplication: 'Steam Big Picture',
           detectedGames: '12 games',
           system: system,
           address: address,
@@ -810,36 +716,6 @@ void main() {
     'home ultrawide 3440x1440',
     (t) => capture(t, 'home_3440x1440', 3440, 1440, home()),
   );
-  testWidgets('home agnostic local and Moonlight catalog 1920x1080', (t) async {
-    final section = _agnosticSection();
-    final local = section.entries[0];
-    final remote = section.entries[1];
-    expect(local.id, 'local:local-app');
-    expect(local.launchSpec.executable, '/usr/bin/local-app');
-    expect(remote.id, 'moonlight:gaming-pc:42');
-    expect(remote.subtitle, 'Gaming PC');
-    expect(remote.launchSpec.profile, AppProfile.realtime);
-    expect(
-      remote.launchSpec.arguments,
-      containsAllInOrder([
-        'stream',
-        '-width',
-        '1920',
-        '-height',
-        '1080',
-        '-app',
-        'Remote App',
-        '192.168.1.20',
-      ]),
-    );
-    await capture(
-      t,
-      'home_agnostic_catalog_1920x1080',
-      1920,
-      1080,
-      agnosticHome(),
-    );
-  });
   testWidgets(
     'folders before opening 1920x1080',
     (t) => capture(
@@ -940,23 +816,9 @@ void main() {
       1920,
       1080,
       overlay(
-        sessionKind: OverlaySessionKind.localPaused,
         title: 'RetroArch',
         artwork: Uri.file('$_artDir/retroarch.png'),
         pausedSince: _kNow.subtract(const Duration(minutes: 12)),
-      ),
-    ),
-  );
-  testWidgets(
-    'overlay Moonlight active 1920x1080',
-    (t) => capture(
-      t,
-      'overlay_moonlight_1920x1080',
-      1920,
-      1080,
-      overlay(
-        sessionKind: OverlaySessionKind.moonlightActive,
-        title: 'Steam Big Picture',
       ),
     ),
   );
@@ -976,30 +838,6 @@ void main() {
       1920,
       1080,
       tileOptions(details: true),
-    ),
-  );
-  testWidgets(
-    'home retained Moonlight session 1920x1080',
-    (t) => capture(
-      t,
-      'home_retained_session_1920x1080',
-      1920,
-      1080,
-      retainedHome(
-        const CatalogApplicationAdapter(
-          namespace: 'moonlight',
-          sourceId: 'host:steam',
-          source: CatalogSource(kind: CatalogSourceKind.moonlight),
-          title: 'Steam Big Picture',
-          subtitle: 'Gaming PC',
-          badge: 'STREAM',
-          launchSpec: ApplicationLaunchSpec(
-            executable: 'moonlight',
-            profile: AppProfile.realtime,
-            guideAction: GuideAction.openMenu,
-          ),
-        ),
-      ),
     ),
   );
   testWidgets(
@@ -1252,31 +1090,6 @@ void main() {
     ),
   );
   testWidgets(
-    'Moonlight settings 1920x1080',
-    (t) => capture(
-      t,
-      'settings_moonlight_1920x1080',
-      1920,
-      1080,
-      settings(categoryIndex: 3, rowIndex: 2, onContent: true),
-    ),
-  );
-  testWidgets(
-    'Moonlight pairing 1920x1080',
-    (t) => capture(
-      t,
-      'settings_moonlight_pairing_1920x1080',
-      1920,
-      1080,
-      settings(
-        categoryIndex: 3,
-        rowIndex: 2,
-        onContent: true,
-        pairingPin: '0427',
-      ),
-    ),
-  );
-  testWidgets(
     'About settings 1920x1080',
     (t) => capture(
       t,
@@ -1348,14 +1161,8 @@ void main() {
 }
 
 class _OverlayHost extends StatelessWidget {
-  const _OverlayHost({
-    required this.sessionKind,
-    required this.title,
-    this.artwork,
-    this.pausedSince,
-  });
+  const _OverlayHost({required this.title, this.artwork, this.pausedSince});
 
-  final OverlaySessionKind sessionKind;
   final String title;
   final Uri? artwork;
   final DateTime? pausedSince;
@@ -1372,7 +1179,6 @@ class _OverlayHost extends StatelessWidget {
       child: LauncherScopeHost(
         child: OverlayMenu(
           appTitle: title,
-          sessionKind: sessionKind,
           artwork: artwork,
           pausedSince: pausedSince,
         ),
