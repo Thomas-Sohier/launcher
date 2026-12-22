@@ -11,6 +11,9 @@ import 'inputplumber_source.dart';
 
 final _log = Logger('input');
 
+/// Minuterie injectable (les tests la déclenchent à la main).
+typedef DelayedCall = Timer Function(Duration delay, void Function() call);
+
 class InputPlumberInputService implements InputService, InputForegroundAware {
   InputPlumberInputService({
     required InputPlumberSource source,
@@ -20,8 +23,17 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       'Gamepad:Button:Guide',
     ),
     this.targetDevices = const ['xb360', 'keyboard', 'mouse'],
+    this.settleDelay = const Duration(seconds: 1),
+    this.retryDelays = const [
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+      Duration(seconds: 4),
+      Duration(seconds: 8),
+    ],
+    DelayedCall delayed = Timer.new,
   })  : _source = source,
-        _passive = passiveKeys;
+        _passive = passiveKeys,
+        _delayed = delayed;
 
   final InputPlumberSource _source;
 
@@ -39,7 +51,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   /// ouvre le menu de pause.
   final InterceptActivation passActivation;
 
-  /// Périphériques virtuels posés au démarrage. Sans le client Steam, la
+  /// Au retour du service : attente avant la première écriture, puis délai
+  /// avant chaque relecture. Autant d'écritures au plus que de [retryDelays].
+  final Duration settleDelay;
+  final List<Duration> retryDelays;
+  final DelayedCall _delayed;
+
+  /// Périphériques virtuels posés au démarrage et à chaque retour. Sans le client Steam, la
   /// manette `deck-uhid` (choisie par OpenGamepadUI) n'est lisible par
   /// aucune application : une manette Xbox 360 l'est par toutes. C'est aussi
   /// elle qui traduit le bouton Legion droit en Guide + A ([PassiveKeySource]).
@@ -67,6 +85,18 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   int? _appliedMode;
   Future<void>? _disposal;
   Future<void> _modeQueue = Future.value();
+  StreamSubscription<InputPlumberLink>? _linkSub;
+  Timer? _restoreTimer;
+
+  /// Réglages à reposer, et essais en cours pour le faire.
+  bool _lost = false;
+  bool _restoring = false;
+
+  /// Périme les essais et les écritures antérieurs à une coupure.
+  int _linkEpoch = 0;
+
+  /// Touches de navigation enfoncées d'après les signaux D-Bus.
+  final _held = <NavKey>{};
 
   @override
   List<InputDeviceInfo> get currentDevices => _currentDevices;
@@ -107,6 +137,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     if (_disposed || _started) throw StateError('Input service is single-use.');
     _started = true;
     _bindings = List.unmodifiable(bindings);
+    _linkSub = _source.link.listen(_onLink, onError: _onSourceError);
     try {
       _initialMode = await _source.readInterceptMode();
       _log.info('InputPlumber started, initial intercept mode $_initialMode');
@@ -159,6 +190,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     _activity.add(null);
     switch (translation) {
       case NavTranslation(:final key):
+        pressed ? _held.add(key) : _held.remove(key);
         _nav.add(NavEvent(key, pressed));
       case GuideTranslation():
         if (pressed) {
@@ -176,6 +208,88 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     _nav.add(event);
   }
 
+  // --- Coupure du service ----------------------------------------------------
+
+  void _onLink(InputPlumberLink link) {
+    if (_disposed || (link == InputPlumberLink.changed && !_lost)) return;
+    if (!_lost) {
+      _lost = true;
+      _log.warning('InputPlumber controller lost, waiting for its return');
+    }
+    _linkEpoch++;
+    _appliedMode = null;
+    _releaseHeld();
+    _restoring = true;
+    _restoreTimer?.cancel();
+    _restoreTimer = null;
+    if (link != InputPlumberLink.lost) _schedule(settleDelay, 0);
+  }
+
+  /// Le relâchement ne viendra plus : sans lui, la direction se répète.
+  void _releaseHeld() {
+    final held = [..._held];
+    _held.clear();
+    for (final key in held) {
+      _nav.add(NavEvent(key, false));
+    }
+  }
+
+  void _schedule(Duration delay, int attempt) {
+    final epoch = _linkEpoch;
+    _restoreTimer = _delayed(delay, () => _restore(epoch, attempt));
+  }
+
+  /// Essai [attempt] : relit ce que l'essai précédent a posé, sinon (re)pose
+  /// les cibles et le mode voulu par l'état courant.
+  Future<void> _restore(int epoch, int attempt) async {
+    bool stale() => _disposed || epoch != _linkEpoch;
+    if (stale()) return;
+    try {
+      await _source.refresh();
+      if (stale()) return;
+      if (attempt > 0) {
+        await _modeQueue;
+        final targets = await _source.readTargetDevices();
+        final mode = await _source.readInterceptMode();
+        if (stale()) return;
+        // En `pass`, InputPlumber passe lui-même à `always` sur le Guide.
+        final modeOk = mode == _wantedMode ||
+            (_wantedMode == InterceptMode.pass && mode == InterceptMode.always);
+        if (modeOk && (targets == null || _hasTargets(targets))) {
+          _appliedMode = mode;
+          _lost = _restoring = false;
+          _log.info('InputPlumber controller restored, intercept mode $mode');
+          return;
+        }
+      }
+      if (attempt < retryDelays.length) {
+        final targets = await _source.readTargetDevices();
+        if (stale()) return;
+        // `SetTargetDevices` recrée les manettes : seulement si nécessaire.
+        if (targets == null || !_hasTargets(targets)) {
+          await _source.setTargetDevices(targetDevices);
+          if (stale()) return;
+        }
+        _appliedMode = null;
+        await _applyMode();
+      }
+    } on Object catch (e) {
+      _log.fine('InputPlumber restore attempt $attempt failed: $e');
+    }
+    if (stale()) return;
+    if (attempt < retryDelays.length) {
+      _schedule(retryDelays[attempt], attempt + 1);
+    } else {
+      // Reste perdu : le prochain signal relance les essais.
+      _restoring = false;
+      _log.warning('InputPlumber controller not restored, giving up');
+      _errors.add('InputPlumber: the controller could not be restored');
+    }
+  }
+
+  bool _hasTargets(List<String> types) =>
+      types.toSet().containsAll(targetDevices);
+
   // --- Mode d'interception ---------------------------------------------------
 
   int get _wantedMode =>
@@ -191,6 +305,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   Future<void> _applyNow() async {
     if (_disposed && _initialMode == null) return;
     final mode = _wantedMode;
+    final epoch = _linkEpoch;
     try {
       if (mode == InterceptMode.pass) {
         await _source.setInterceptActivation(passActivation);
@@ -202,9 +317,12 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
           '(foreground=$_appForeground, isolated=$_isolated)',
         );
       }
-      _appliedMode = mode;
+      // Une coupure pendant l'écriture : le service ne l'a pas forcément.
+      if (epoch == _linkEpoch) _appliedMode = mode;
     } on Object catch (e) {
-      _log.warning('InputPlumber intercept mode $mode failed', e);
+      if (!_restoring) {
+        _log.warning('InputPlumber intercept mode $mode failed', e);
+      }
       throw InputPlumberException('$e');
     }
   }
@@ -216,7 +334,8 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     try {
       await _applyMode();
     } on Object catch (e) {
-      _errors.add('InputPlumber: $e');
+      // Pendant une coupure, le retour repose cet état.
+      if (!_restoring) _errors.add('InputPlumber: $e');
     }
   }
 
@@ -346,6 +465,8 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   Future<void> _dispose() async {
     final restore = _initialMode;
     _disposed = true;
+    _restoreTimer?.cancel();
+    await _linkSub?.cancel();
     await _sub?.cancel();
     await _passiveSub?.cancel();
     await _passive?.close();

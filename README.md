@@ -334,6 +334,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 
 | Symptôme | Quoi vérifier |
 |---|---|
+| Manette perdue après un redémarrage d'InputPlumber | Le launcher la reprend seul en quelques secondes ; sinon relancer la session (`steamosctl switch-to-game-mode`) |
 | Bouton Guide non détecté | Permissions `/dev/input/event*` (groupe `input` ou règle udev) et binding appris dans *Paramètres › Manettes* |
 | Launcher mal placé sous Sway | Patch `app_id = fl_launcher` ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) |
 | Texte flou | `swaymsg -t get_outputs` : laisser `scale 1` dans Sway et utiliser *Taille de l'interface* |

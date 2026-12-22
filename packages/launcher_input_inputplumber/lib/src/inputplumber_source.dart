@@ -25,6 +25,18 @@ abstract final class InterceptMode {
   static const int gamepadOnly = 3;
 }
 
+/// Ce qui arrive au service ou à la manette composite.
+enum InputPlumberLink {
+  /// Le service ou la manette composite a disparu.
+  lost,
+
+  /// Il est de retour (ou vient de redémarrer) avec ses réglages d'origine.
+  returned,
+
+  /// La manette a changé : ne compte que si elle était perdue.
+  changed,
+}
+
 /// Une activation d'interception : boutons qui la déclenchent, événement
 /// émis vers la cible D-Bus.
 class InterceptActivation {
@@ -47,8 +59,18 @@ abstract interface class InputPlumberSource {
   /// `keyboard`, `mouse`…) que voient les applications.
   Future<void> setTargetDevices(List<String> types);
 
+  /// Types des périphériques virtuels en place, null si illisibles.
+  Future<List<String>?> readTargetDevices();
+
   /// Signaux `InputEvent` de la cible D-Bus.
   Stream<InputPlumberEvent> get events;
+
+  /// Perte et retour du service ou de la manette composite.
+  Stream<InputPlumberLink> get link;
+
+  /// Relit les chemins de la manette et de la cible, qui ont pu changer, et
+  /// réabonne [events].
+  Future<void> refresh();
 
   Future<void> close();
 }

@@ -401,6 +401,8 @@ const _fr = <String, String>{
   'Could not hide Guide menu before close':
       'Impossible de masquer le menu Guide avant la fermeture',
   'Could not release input': 'Impossible de libérer les entrées',
+  'InputPlumber: the controller could not be restored':
+      'InputPlumber : manette non reprise après son redémarrage',
   'Could not terminate application': 'Impossible de terminer l’application',
   'Could not terminate failed launch':
       'Impossible de terminer le lancement échoué',

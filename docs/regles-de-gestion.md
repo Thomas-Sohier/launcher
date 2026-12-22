@@ -146,6 +146,7 @@ Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
 | RG-ENT-08 | Bouton power = veille. Il est ignoré 5 s après, pour que l'appui qui réveille ne rendorme pas. |
 | RG-ENT-09 | Tactile : le premier appui sélectionne, le second vaut **A**. |
 | RG-ENT-10 | Un curseur en butée le signale par un son différent de celui du déplacement. |
+| RG-ENT-11 | Si le service de manette redémarre (InputPlumber), le launcher la **reprend seul**, avec l'isolation qui correspond à la situation du moment (launcher, menu ou jeu) ; aucune touche ne reste enfoncée. |
 
 ## 5. Menu rapide et profils de performance — `RG-PERF`
 

@@ -32,7 +32,110 @@ class FakeSource implements InputPlumberSource {
   Stream<InputPlumberEvent> get events => controller.stream;
   @override
   Future<void> close() async => closed = true;
+
+  final links = StreamController<InputPlumberLink>.broadcast();
+  List<String>? current;
+  int refreshes = 0;
+  @override
+  Stream<InputPlumberLink> get link => links.stream;
+  @override
+  Future<List<String>?> readTargetDevices() async => current;
+  @override
+  Future<void> refresh() async => refreshes++;
 }
+
+/// Service qui redémarre : réglages d'origine, et absent tant que [gone].
+class RestartSource extends FakeSource {
+  int mode = 0;
+  bool gone = false;
+  int refusals = 0;
+
+  void _check() {
+    if (gone) throw const InputPlumberException('ServiceUnknown');
+  }
+
+  @override
+  Future<int> readInterceptMode() async {
+    _check();
+    return mode;
+  }
+
+  @override
+  Future<void> setInterceptMode(int value) async {
+    _check();
+    await super.setInterceptMode(value);
+    mode = value;
+  }
+
+  @override
+  Future<void> setTargetDevices(List<String> types) async {
+    _check();
+    if (refusals > 0) {
+      refusals--;
+      throw const InputPlumberException('refused');
+    }
+    await super.setTargetDevices(types);
+    current = types;
+  }
+
+  @override
+  Future<List<String>?> readTargetDevices() async => gone ? null : current;
+
+  @override
+  Future<void> refresh() async {
+    _check();
+    await super.refresh();
+  }
+
+  void reset() {
+    mode = 0;
+    current = ['xbox-elite', 'keyboard', 'mouse'];
+    modes.clear();
+    targets.clear();
+  }
+}
+
+class FakeTimer implements Timer {
+  FakeTimer(this.delay, this.call);
+
+  final Duration delay;
+  final void Function() call;
+  bool cancelled = false;
+  bool fired = false;
+
+  @override
+  void cancel() => cancelled = true;
+  @override
+  bool get isActive => !cancelled && !fired;
+  @override
+  int get tick => 0;
+}
+
+class FakeClock {
+  final timers = <FakeTimer>[];
+
+  Timer call(Duration delay, void Function() run) {
+    final timer = FakeTimer(delay, run);
+    timers.add(timer);
+    return timer;
+  }
+
+  List<FakeTimer> get pending => timers.where((t) => t.isActive).toList();
+
+  Future<void> next() async {
+    final timer = pending.single..fired = true;
+    timer.call();
+    await pump();
+  }
+
+  Future<void> drain() async {
+    while (pending.isNotEmpty) {
+      await next();
+    }
+  }
+}
+
+Future<void> pump() => Future<void>.delayed(Duration.zero);
 
 class FakePassive implements PassiveKeySource {
   final controller = StreamController<NavEvent>.broadcast();
@@ -180,5 +283,206 @@ void main() {
 
     await svc.dispose();
     expect(passive.closed, isTrue);
+  });
+
+  group('redémarrage d\'InputPlumber', () {
+    late RestartSource src;
+    late FakeClock clock;
+    late InputPlumberInputService svc;
+    late List<String> errors;
+    late List<NavEvent> keys;
+
+    setUp(() async {
+      src = RestartSource();
+      clock = FakeClock();
+      svc = InputPlumberInputService(source: src, delayed: clock.call);
+      errors = [];
+      keys = [];
+      svc.onError.listen(errors.add);
+      svc.onKey.listen(keys.add);
+      await svc.start([]);
+    });
+
+    tearDown(() => svc.dispose());
+
+    Future<void> link(InputPlumberLink value) async {
+      src.links.add(value);
+      await pump();
+    }
+
+    Future<void> restart() async {
+      await link(InputPlumberLink.lost);
+      src.reset();
+      await link(InputPlumberLink.returned);
+    }
+
+    test('à l\'accueil : cibles puis mode 2, après une attente', () async {
+      await restart();
+      expect(src.targets, isEmpty);
+      expect(clock.pending.single.delay, svc.settleDelay);
+      await clock.drain();
+      expect(src.targets, [
+        ['xb360', 'keyboard', 'mouse'],
+      ]);
+      expect(src.modes, [InterceptMode.always]);
+      expect(src.refreshes, 2);
+      expect(errors, isEmpty);
+    });
+
+    test('en jeu : mode 1 et activation reposés', () async {
+      await svc.setApplicationForeground(true);
+      src.activations.clear();
+      await restart();
+      await clock.drain();
+      expect(src.mode, InterceptMode.pass);
+      expect(src.activations, hasLength(1));
+      expect(src.current, svc.targetDevices);
+    });
+
+    test('en jeu : un Guide pendant la relecture n\'est pas annulé', () async {
+      await svc.setApplicationForeground(true);
+      await restart();
+      await clock.next();
+      src.mode = InterceptMode.always;
+      await clock.next();
+      expect(src.mode, InterceptMode.always);
+      expect(clock.pending, isEmpty);
+    });
+
+    test('pendant l\'isolation : mode 2, génération conservée', () async {
+      await svc.setApplicationForeground(true);
+      final acquired = await svc.acquireIsolation();
+      await restart();
+      await clock.drain();
+      expect(src.mode, InterceptMode.always);
+      expect(svc.isolationState, InputIsolationState.acquired);
+      final released =
+          await svc.releaseIsolation(generation: acquired.generation);
+      expect(released.released, isTrue);
+      expect(src.mode, InterceptMode.pass);
+    });
+
+    test('isolation demandée pendant la coupure : échec net', () async {
+      await svc.setApplicationForeground(true);
+      await link(InputPlumberLink.lost);
+      src.gone = true;
+      final result = await svc.acquireIsolation();
+      expect(result.code, InputIsolationResultCode.failed);
+      expect(result.generation, 0);
+      src
+        ..gone = false
+        ..reset();
+      await link(InputPlumberLink.returned);
+      await clock.drain();
+      expect(src.mode, InterceptMode.pass);
+    });
+
+    test('changement d\'état pendant la coupure : repris, sans erreur',
+        () async {
+      await link(InputPlumberLink.lost);
+      src.gone = true;
+      await svc.setApplicationForeground(true);
+      src
+        ..gone = false
+        ..reset();
+      await link(InputPlumberLink.returned);
+      await clock.drain();
+      expect(src.mode, InterceptMode.pass);
+      expect(errors, isEmpty);
+    });
+
+    test('manette tardive : réessais jusqu\'à son apparition', () async {
+      await link(InputPlumberLink.lost);
+      src
+        ..reset()
+        ..gone = true;
+      await link(InputPlumberLink.returned);
+      await clock.next();
+      await clock.next();
+      expect(src.targets, isEmpty);
+      src.gone = false;
+      await clock.drain();
+      expect(src.mode, InterceptMode.always);
+      expect(src.current, svc.targetDevices);
+      expect(errors, isEmpty);
+    });
+
+    test('manette après l\'abandon : une erreur, puis reprise sur signal',
+        () async {
+      await link(InputPlumberLink.lost);
+      src.gone = true;
+      await link(InputPlumberLink.returned);
+      await clock.drain();
+      expect(clock.timers, hasLength(svc.retryDelays.length + 1));
+      expect(errors, ['InputPlumber: the controller could not be restored']);
+      src
+        ..gone = false
+        ..reset();
+      await link(InputPlumberLink.changed);
+      await clock.drain();
+      expect(src.mode, InterceptMode.always);
+    });
+
+    test('premier essai refusé, puis réussi', () async {
+      await link(InputPlumberLink.lost);
+      src
+        ..reset()
+        ..refusals = 1;
+      await link(InputPlumberLink.returned);
+      await clock.drain();
+      expect(src.targets, hasLength(1));
+      expect(src.mode, InterceptMode.always);
+    });
+
+    test('réglages écrasés par InputPlumber : reposés', () async {
+      await restart();
+      await clock.next();
+      src
+        ..mode = 0
+        ..current = ['xbox-elite'];
+      await clock.drain();
+      expect(src.targets, hasLength(2));
+      expect(src.mode, InterceptMode.always);
+      expect(src.current, svc.targetDevices);
+    });
+
+    test('redémarrages rapprochés : une seule reprise', () async {
+      await restart();
+      await restart();
+      await restart();
+      expect(clock.pending, hasLength(1));
+      await clock.drain();
+      expect(src.targets, hasLength(1));
+      expect(src.modes, [InterceptMode.always]);
+    });
+
+    test('changement sans coupure : ignoré', () async {
+      await link(InputPlumberLink.changed);
+      expect(clock.timers, isEmpty);
+    });
+
+    test('touches enfoncées relâchées à la coupure', () async {
+      src.controller.add(const InputPlumberEvent('ui_down', 1));
+      await pump();
+      await link(InputPlumberLink.lost);
+      await link(InputPlumberLink.lost);
+      expect(keys.map((e) => (e.key, e.pressed)), [
+        (NavKey.down, true),
+        (NavKey.down, false),
+      ]);
+    });
+
+    test('dispose pendant l\'attente : plus aucune écriture', () async {
+      await restart();
+      final timer = clock.pending.single;
+      await svc.dispose();
+      expect(timer.cancelled, isTrue);
+      expect(src.links.hasListener, isFalse);
+      src.modes.clear();
+      timer.call();
+      await pump();
+      expect(src.targets, isEmpty);
+      expect(src.modes, isEmpty);
+    });
   });
 }

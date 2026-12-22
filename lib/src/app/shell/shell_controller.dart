@@ -135,7 +135,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       input.onLearned.listen(_onLearned),
       input.onError.listen((message) {
         Log.input.warning('input error: $message');
-        _feedback.toast(message);
+        _feedback.toast(_feedback.strings.text(message));
       }),
     ];
 

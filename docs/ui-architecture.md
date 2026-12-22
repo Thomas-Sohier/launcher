@@ -393,7 +393,7 @@ un backend attend un événement du noyau, il ne vérifie pas à intervalle fixe
 | Réseau, batteries des manettes | netlink | 5 s, 15 s |
 | Wi-Fi, Bluetooth, mode avion | uevent `rfkill`, menu ouvert seulement | 3 s |
 | Batterie de la machine | signal D-Bus UPower | — |
-| Retour de la manette (InputPlumber) | signaux D-Bus `PropertiesChanged`, `NameOwnerChanged` | — |
+| Retour de la manette (InputPlumber) | signaux D-Bus `PropertiesChanged`, `NameOwnerChanged`, `InterfacesAdded` / `InterfacesRemoved` | réessais bornés après un signal |
 
 Restent sondés, faute d'événement fiable : le signal Wi-Fi et la charge des manettes (30 s),
 la fenêtre d'une application et le reaper de Steam pendant un lancement.

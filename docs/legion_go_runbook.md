@@ -266,8 +266,10 @@ printf '[Service]\nEnvironment=LOG_LEVEL=warn\n' | sudo tee /etc/systemd/system/
 Supprimer ce fichier pour retrouver les traces, utiles pour un problème de
 manette ou de filtre d'événements.
 
-Après un redémarrage d'InputPlumber, relancer la session du launcher
-(`steamosctl switch-to-game-mode`), sinon il perd la manette (`BUGS.md`).
+Après un redémarrage d'InputPlumber, le launcher reprend la manette tout seul
+en quelques secondes (journal : `InputPlumber controller lost`, puis
+`… restored`). S'il ne la reprend pas, relancer la session
+(`steamosctl switch-to-game-mode`).
 
 ## 6. À ne pas faire
 
