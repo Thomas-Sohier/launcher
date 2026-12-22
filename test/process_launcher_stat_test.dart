@@ -34,6 +34,32 @@ void main() {
     expect(proc.groupMembers(42), {10, 11});
   });
 
+  test('members of a tree, and one process looked up without a scan', () {
+    String child(int parent) =>
+        line('x', 42).replaceFirst('S 1 ', 'S $parent ');
+    stat(20, child(1));
+    stat(21, child(20));
+    stat(22, child(21));
+    stat(30, child(1));
+    final proc = ProcFs(root: root.path);
+    expect(proc.treeMembers(20), {20, 21, 22});
+    expect(
+      [
+        for (final p in [20, 22, 30, 99]) proc.isInTree(p, 20),
+      ],
+      [true, true, false, false],
+    );
+    expect(proc.isInTree(99, 99), isFalse, reason: 'gone');
+  });
+
+  test('the real /proc: this process in the tree of its parent', () {
+    const proc = ProcFs();
+    final parent = proc.stat(pid)!.parent;
+    expect(proc.treeMembers(parent), contains(pid));
+    expect(proc.isInTree(pid, parent), isTrue);
+    expect(proc.argv(pid), isNotEmpty);
+  }, skip: Platform.isLinux ? false : '/proc is Linux-only');
+
   test('a record matches its process, not a newer one with the same pid', () {
     stat(42, line('foo', 42));
     final l = LinuxProcess(

@@ -8,7 +8,7 @@ L'application reste à la racine : `flutter run`, les runners natifs, les assets
 ./                              switch_launcher, application Flutter
 packages/
   launcher_input/               contrats, valeurs, bindings et backend manuel
-  launcher_linux_ffi/           evdev, attente d'événements, signaux POSIX, netlink et lecture ALSA
+  launcher_linux_ffi/           evdev, attente d'événements, signaux POSIX, netlink, petits fichiers et lecture ALSA
   launcher_input_linux/         découverte Linux, isolate, LinuxInputService, EvdevPassiveKeySource
   launcher_input_windows/       backend XInput Windows, WindowsInputService
   launcher_gamescope/              contrat X11Session et FFI libX11 (pilotage de gamescope)
@@ -29,7 +29,7 @@ flowchart TD
   App --> Ui[launcher_ui]
   Ui --> Core
   Plumber --> Core
-  App --> Native[launcher_linux_ffi : posix_signals, process_exit, alsa, netlink]
+  App --> Native[launcher_linux_ffi : posix_signals, process_exit, small_file, alsa, netlink]
   Gamescope --> Native
   Linux --> Core
   Windows --> Core

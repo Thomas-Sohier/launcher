@@ -1,8 +1,15 @@
 // Lecture de `/proc` : seul endroit qui connaît ses fichiers et leur format.
 // Un processus peut disparaître à tout instant : une lecture impossible rend
 // null (ou rien), jamais une exception.
+//
+// Un parcours ouvre un fichier par processus, parfois sur le thread qui
+// dessine : lecture directe par la libc, `stat` analysé octet par octet.
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:launcher_linux_ffi/small_file.dart';
 
 /// Champs utiles de `/proc/<pid>/stat`.
 typedef ProcStat = ({int parent, int pgid, int? startTime});
@@ -26,7 +33,7 @@ class ProcFs {
   }
 
   ProcStat? stat(int pid) {
-    final content = _read(pid, 'stat');
+    final content = _readBytes(pid, 'stat');
     return content == null ? null : _parseStat(content);
   }
 
@@ -64,6 +71,18 @@ class ProcFs {
       if (stat(pid)?.pgid == pgid) pid,
   };
 
+  /// True when [pid] is [root] or one of its descendants.
+  bool isInTree(int pid, int root) {
+    final seen = <int>{};
+    int? current = pid;
+    while (current != null && current > 0 && seen.add(current)) {
+      final parent = stat(current)?.parent;
+      if (current == root) return parent != null;
+      current = parent;
+    }
+    return false;
+  }
+
   /// [root] and all its descendants.
   Set<int> treeMembers(int root) {
     final children = <int, List<int>>{};
@@ -81,8 +100,16 @@ class ProcFs {
   }
 
   String? _read(int pid, String file) {
+    final content = _readBytes(pid, file);
+    return content == null ? null : utf8.decode(content, allowMalformed: true);
+  }
+
+  Uint8List? _readBytes(int pid, String file) {
+    final path = '$_root/$pid/$file';
+    if (Platform.isLinux) return readSmallFile(path);
+    // Another system only reads the made-up /proc of a test.
     try {
-      return File('$_root/$pid/$file').readAsStringSync();
+      return File(path).readAsBytesSync();
     } on FileSystemException {
       return null;
     }
@@ -91,18 +118,28 @@ class ProcFs {
   /// Le nom de commande peut contenir espaces et parenthèses : on repart de la
   /// dernière `)`. Le suffixe commence au champ 3 (état) : ppid = index 1,
   /// pgrp = index 2, starttime (champ 22) = index 19.
-  static ProcStat? _parseStat(String content) {
-    final close = content.lastIndexOf(')');
-    if (close < 0 || close + 2 > content.length) return null;
-    final fields = content.substring(close + 2).trim().split(' ');
-    if (fields.length < 3) return null;
-    final parent = int.tryParse(fields[1]);
-    final pgid = int.tryParse(fields[2]);
+  static ProcStat? _parseStat(Uint8List content) {
+    const space = 0x20, zero = 0x30, nine = 0x39;
+    final close = content.lastIndexOf(0x29);
+    if (close < 0) return null;
+    int? parent, pgid, startTime;
+    var at = close + 2;
+    for (var field = 0; field <= 19 && at < content.length; field++) {
+      var value = 0;
+      var digits = 0;
+      for (; at < content.length && content[at] != space; at++) {
+        final c = content[at];
+        if (c < zero || c > nine) continue;
+        value = value * 10 + c - zero;
+        digits++;
+      }
+      at++;
+      if (digits == 0) continue;
+      if (field == 1) parent = value;
+      if (field == 2) pgid = value;
+      if (field == 19) startTime = value;
+    }
     if (parent == null || pgid == null) return null;
-    return (
-      parent: parent,
-      pgid: pgid,
-      startTime: fields.length > 19 ? int.tryParse(fields[19]) : null,
-    );
+    return (parent: parent, pgid: pgid, startTime: startTime);
   }
 }

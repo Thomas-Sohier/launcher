@@ -32,6 +32,11 @@ class ProcessControl {
   Set<int> members(ProcessScope scope) =>
       scope.isTree ? _proc.treeMembers(scope.id) : _proc.groupMembers(scope.id);
 
+  /// Whether [pid] is one of [scope], without a scan of every process.
+  bool contains(ProcessScope scope, int pid) => scope.isTree
+      ? _proc.isInTree(pid, scope.id)
+      : _proc.stat(pid)?.pgid == scope.id;
+
   /// Arrêt gracieux avec secours forcé (§6.9) : SIGTERM et SIGCONT (au cas où
   /// l'application était en pause), attente jusqu'à [timeout], puis SIGKILL.
   Future<void> terminate(ProcessScope scope, Duration timeout) async {

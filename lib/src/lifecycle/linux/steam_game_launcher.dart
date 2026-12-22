@@ -11,6 +11,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
@@ -162,7 +163,7 @@ class SteamGameLauncher {
         );
         throw const ProcessLaunchCancelledException();
       }
-      final root = _reaperOf(appId);
+      final root = await _findReaper(_proc, appId);
       if (root != null) {
         Log.process.info(
           'steam game $appId: reaper pid=$root found after '
@@ -260,21 +261,22 @@ class SteamGameLauncher {
     final display = _proc.environmentVariable(pid, 'DISPLAY');
     return display.readable && display.value != _display;
   });
-
-  /// The oldest reaper running [appId], or null.
-  int? _reaperOf(int appId) {
-    int? found;
-    for (final pid in _proc.pids()) {
-      final argv = _proc.argv(pid);
-      if (argv.isEmpty || argv.first.split('/').last != 'reaper') continue;
-      if (!argv.contains('SteamLaunch') || !argv.contains('AppId=$appId')) {
-        continue;
-      }
-      if (found == null || pid < found) found = pid;
-    }
-    return found;
-  }
 }
+
+/// The oldest reaper running [appId], or null. Off the calling thread: the
+/// wait repeats while the launch screen is animated.
+Future<int?> _findReaper(ProcFs proc, int appId) => Isolate.run(() {
+  int? found;
+  for (final pid in proc.pids()) {
+    final argv = proc.argv(pid);
+    if (argv.isEmpty || argv.first.split('/').last != 'reaper') continue;
+    if (!argv.contains('SteamLaunch') || !argv.contains('AppId=$appId')) {
+      continue;
+    }
+    if (found == null || pid < found) found = pid;
+  }
+  return found;
+});
 
 /// A process the launcher did not spawn: its exit code is unknown, only its
 /// parent can read it.

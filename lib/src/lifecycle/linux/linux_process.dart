@@ -161,7 +161,7 @@ class LinuxProcess implements ProcessPort {
 
   @override
   bool matches(ProcessIdentity identity) {
-    if (!_control.members(identity.scope).contains(identity.pid)) return false;
+    if (!_control.contains(identity.scope, identity.pid)) return false;
     final expected = identity.startTimeTicks;
     return expected == null || _proc.stat(identity.pid)?.startTime == expected;
   }

@@ -40,3 +40,17 @@ aucune tuile). Le détail des changements est dans `TODO.md` § Architecture, le
 règles à suivre dans [guide-developpeur.md](guide-developpeur.md) § 4 et 5, et
 les tests `modal_rebuild_test.dart`, `quick_menu_rebuild_test.dart` et
 `provider_disposal_test.dart` empêchent un retour en arrière.
+
+## Parcours de `/proc` — 22 décembre 2026
+
+Répond au point 2 ci-dessus. Mesuré en Dart compilé sur le poste de
+développement (435 processus), pas sur la console : trouver les processus d'une
+application passe de 15 ms, presque une image à 60 Hz, à 4,6 ms. `ProcFs` lit
+par `readSmallFile` (`launcher_linux_ffi`) et analyse `stat` sans chaîne. Le
+même parcours en C prend 2,7 ms : le langage n'était pas le problème. L'attente
+d'un jeu Steam, qui recommence toutes les 250 ms pendant l'écran de lancement,
+tourne dans un isolate.
+
+Écarté : ne suivre que `/proc/<pid>/task/<tid>/children`. Il faut une lecture
+par thread (2,3 ms pour un seul processus de 400 threads), donc le coût suit la
+taille du jeu.
