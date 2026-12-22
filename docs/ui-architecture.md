@@ -122,15 +122,36 @@ coupées, tout est instantané et l'indicateur est fixe.
 Les lignes *Sources* de *Paramètres › Bibliothèque* sont des bascules
 ordinaires du schéma (`settings_schema.dart`), sans vue dédiée.
 
-Le panneau *Dossiers de jeux* de *Paramètres › Bibliothèque* n'est pas dans cet
-emplacement : comme l'apprentissage du Guide et l'appairage, il est propre à la
-page Paramètres et dessiné dans son panneau de contenu. Son état
-(`FilePanel` : liste des dossiers ou navigateur, `features/games/models/`)
-vit dans `filePanelProvider` ; `SettingsInput` lui donne toutes les
-touches tant qu'il est ouvert (`GameFoldersInput`), et l'ajout/retrait d'un
-dossier passe par `SettingsActions` (persistance `game_folders`). Lister les
-disques et les sous-dossiers, reconnaître un jeu (binaire ELF, `.exe`, `.app`
-selon la plateforme) et savoir comment le lancer reste derrière
+### Sous-pages des Paramètres
+
+`SettingsNavState.subPage` (`SettingsSubPage`, scellé) dit quelle page remplace
+la liste de la catégorie dans le panneau de contenu ; la barre latérale reste.
+
+- `ApplicationSubPage(id)` : la configuration d'une application ajoutée
+  (`ApplicationPage`). Ses lignes viennent de `kApplicationRows`
+  (`application_schema.dart`) et réutilisent `SettingRow` ; les valeurs à
+  plusieurs choix passent par `RowEditor<MenuEntry>`.
+- `GameFoldersSubPage` : les dossiers de jeux.
+
+`returnRow` retient la ligne d'où la sous-page a été ouverte ; la position de
+défilement de la liste est rendue par son `PageStorageKey`. La catégorie
+*Applications* (`CatDef.listsApplications`) n'a pas de ligne au schéma : sa
+liste est construite depuis la configuration, à la demande
+(`library_pages.dart`, hauteur de ligne fixe). `SettingsNavNotifier` écoute la
+configuration : si l'application ouverte disparaît (fichier rechargé), il ferme
+le clavier, le navigateur et la confirmation, puis revient à la liste. Les
+écritures visent toujours l'application par son id
+(`SettingsActions.changeApplication`). **L / R**, quitter les Paramètres et
+**B** ferment la sous-page. La confirmation de suppression est une modale du
+slot commun (`RemoveConfirmState`, `RemoveConfirmDialog`). Les arguments se
+saisissent en une ligne (`arguments_text.dart`, sans shell).
+
+Seul le navigateur de fichiers reste un panneau par-dessus la page. Son état
+(`FilePanel`, `features/games/models/`) vit dans `filePanelProvider` ;
+`SettingsInput` lui donne toutes les touches tant qu'il est ouvert
+(`FileBrowserInput`), et c'est l'appelant qui persiste la ligne choisie. Lister
+les disques et les sous-dossiers, reconnaître un jeu (binaire ELF, `.exe`,
+`.app` selon la plateforme) et savoir comment le lancer reste derrière
 `GameLibraryPort`, sélectionné par `gameLibraryPortProvider`.
 
 La catégorie *À propos* est en lecture seule : ses lignes n'ont ni action ni
@@ -142,12 +163,10 @@ affiche vient de `SystemInfoPort` (sélection dans `system_providers.dart`,
 `SettingsContainer` passe au `SettingsView` (`withScreenSize`, pixels physiques
 via `MediaQuery`) : seule la fenêtre sait sur quel écran elle est dessinée.
 
-Le même panneau sert au choix de l'image de profil (*Paramètres › Profil ›
-Choisir une image…*), en mode `FolderPicker.avatar` : le navigateur liste alors
-les images du dossier avant ses sous-dossiers, sans ligne « Utiliser ce
-dossier », et **A** sur une image rend son chemin à `SettingsActions`
-(`avatar`). Le panneau ne fait que naviguer et rendre la ligne choisie ; c'est
-l'appelant qui persiste.
+Le même navigateur sert à choisir l'image de profil et l'image d'une
+application (modes `FolderPicker.avatar` et image : les images du dossier avant
+ses sous-dossiers, sans ligne « Utiliser ce dossier »), le fichier d'une
+application et son dossier de travail.
 
 Les rappels **B** / **A** d'une modale sont dans son panneau
 (`ModalHintFooter`, `launcher_ui`, `controller_hints.dart`), séparés de la

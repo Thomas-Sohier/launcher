@@ -156,10 +156,12 @@ void main() {
           expect(config.saved, isEmpty, reason: def.label);
           checked++;
         } else if (def.action != null && def.value != null) {
-          // What still acts at once shows no list: it opens, runs or learns.
+          // What still acts at once shows no list: it opens, runs, types or
+          // learns.
           expect(
             def.navigates ||
                 def.isCommand ||
+                def.opensKeyboard ||
                 def.action == SettingsRowAction.reassignGuide,
             isTrue,
             reason: def.label,

@@ -9,6 +9,8 @@ import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/presentation/file_panel_view.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/application_page.dart';
+import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -19,15 +21,15 @@ class SettingsPage extends StatelessWidget {
     this.nav,
     required this.view,
     required this.settings,
-    this.gameFolders,
+    this.browser,
   });
 
   /// Null means that changing navigation is subscribed to by each region.
   final SettingsNavState? nav;
 
-  /// Game-folders panel shown with a fixed [nav] (previews); otherwise the
-  /// content pane subscribes to it.
-  final FilePanel? gameFolders;
+  /// File browser shown with a fixed [nav] (previews); otherwise the content
+  /// pane subscribes to it.
+  final FilePanel? browser;
   final SettingsView view;
   final Settings settings;
 
@@ -67,7 +69,7 @@ class SettingsPage extends StatelessWidget {
                           Expanded(
                             child: _SettingsContentHost(
                               nav: nav,
-                              gameFolders: gameFolders,
+                              browser: browser,
                               view: view,
                               settings: settings,
                             ),
@@ -75,7 +77,7 @@ class SettingsPage extends StatelessWidget {
                         ],
                       ),
                     ),
-                    _SettingsHintHost(nav: nav, settings: settings),
+                    _SettingsHintHost(nav: nav, view: view, settings: settings),
                   ],
                 ),
               ),
@@ -106,46 +108,86 @@ class _SettingsSidebarHost extends ConsumerWidget {
 class _SettingsContentHost extends ConsumerWidget {
   const _SettingsContentHost({
     required this.nav,
-    required this.gameFolders,
+    required this.browser,
     required this.view,
     required this.settings,
   });
   final SettingsNavState? nav;
-  final FilePanel? gameFolders;
+  final FilePanel? browser;
   final SettingsView view;
   final Settings settings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fixed = nav;
-    final (category, learning) = fixed != null
-        ? (fixed.categoryIndex, fixed.learning)
+    final (category, learning, subPage) = fixed != null
+        ? (fixed.categoryIndex, fixed.learning, fixed.subPage)
         : ref.watch(
-            settingsNavProvider.select((n) => (n.categoryIndex, n.learning)),
+            settingsNavProvider.select(
+              (n) => (n.categoryIndex, n.learning, n.subPage),
+            ),
           );
-    return _SettingsContentPane(
-      fixedNav: fixed,
-      categoryIndex: category,
-      learning: learning,
-      gameFolders: fixed == null ? ref.watch(filePanelProvider) : gameFolders,
-      view: view,
-      settings: fixed == null ? ref.watch(settingsProvider) : settings,
+    final panel = fixed == null ? ref.watch(filePanelProvider) : browser;
+    final live = fixed == null ? ref.watch(settingsProvider) : settings;
+    final entry = switch (subPage) {
+      ApplicationSubPage(:final id) =>
+        view.applications.where((e) => e.id == id).firstOrNull,
+      _ => null,
+    };
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        switch (subPage) {
+          // Gone from the configuration: the navigation is on its way back.
+          ApplicationSubPage() when entry == null => const SizedBox.shrink(),
+          ApplicationSubPage() => ApplicationPage(
+            key: ValueKey(entry!.id),
+            fixedNav: fixed,
+            entry: entry,
+          ),
+          GameFoldersSubPage() => GameFoldersList(
+            fixedNav: fixed,
+            folders: live.gameFolders,
+          ),
+          null when kSettingsSchema[category].listsApplications =>
+            ApplicationsList(
+              fixedNav: fixed,
+              category: kSettingsSchema[category],
+              applications: view.applications,
+            ),
+          null => _SettingsContentPane(
+            fixedNav: fixed,
+            categoryIndex: category,
+            view: view,
+            settings: live,
+          ),
+        },
+        if (learning) const _LearningOverlay(),
+        if (panel != null) FilePanelView(panel: panel),
+      ],
     );
   }
 }
 
 class _SettingsHintHost extends ConsumerWidget {
-  const _SettingsHintHost({required this.nav, required this.settings});
+  const _SettingsHintHost({
+    required this.nav,
+    required this.view,
+    required this.settings,
+  });
   final SettingsNavState? nav;
+  final SettingsView view;
   final Settings settings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fixed = nav;
-    if (fixed != null) return _SettingsHintBar(nav: fixed, settings: settings);
-    final (onContent, editing, category, row) = ref.watch(
+    if (fixed != null) {
+      return _SettingsHintBar(nav: fixed, view: view, settings: settings);
+    }
+    final (onContent, editing, category, row, subPage) = ref.watch(
       settingsNavProvider.select(
-        (n) => (n.onContent, n.editing, n.categoryIndex, n.rowIndex),
+        (n) => (n.onContent, n.editing, n.categoryIndex, n.rowIndex, n.subPage),
       ),
     );
     return _SettingsHintBar(
@@ -155,13 +197,15 @@ class _SettingsHintHost extends ConsumerWidget {
         rowIndex: row,
         onContent: onContent,
         editValue: editing ? 0 : null,
+        subPage: subPage,
       ),
+      view: view,
       settings: ref.watch(settingsProvider),
     );
   }
 }
 
-class _SettingsSidebar extends StatelessWidget {
+class _SettingsSidebar extends StatefulWidget {
   const _SettingsSidebar({
     required this.selectedCategory,
     required this.onContent,
@@ -170,25 +214,71 @@ class _SettingsSidebar extends StatelessWidget {
   final bool onContent;
 
   @override
+  State<_SettingsSidebar> createState() => _SettingsSidebarState();
+}
+
+/// The categories may not all fit (large interface on a small screen): the
+/// open one is kept in view.
+class _SettingsSidebarState extends State<_SettingsSidebar> {
+  final _keys = [for (final _ in kSettingsSchema) GlobalKey()];
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsSidebar old) {
+    super.didUpdateWidget(old);
+    if (old.selectedCategory != widget.selectedCategory) _reveal();
+  }
+
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = _keys[widget.selectedCategory].currentContext;
+      if (target == null) return;
+      final position = Scrollable.of(target).position;
+      final box = target.findRenderObject()!;
+      // Only as far as needed: nothing moves while everything fits.
+      position.ensureVisible(
+        box,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+      position.ensureVisible(
+        box,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final style = context.style;
     return ColoredBox(
       color: style.colors.background,
-      child: ListView.builder(
+      child: SingleChildScrollView(
         padding: style.settings.sidebarPadding,
-        itemCount: kSettingsSchema.length,
-        itemBuilder: (context, i) {
-          final cat = kSettingsSchema[i];
-          return Touchable(
-            target: TouchItem(TouchArea.settingsCategory, i),
-            child: SidebarItem(
-              title: context.launcher.strings.text(cat.title),
-              icon: cat.icon,
-              isCurrent: i == selectedCategory,
-              dimmed: i == selectedCategory && onContent,
-            ),
-          );
-        },
+        child: Column(
+          children: [
+            for (var i = 0; i < kSettingsSchema.length; i++)
+              KeyedSubtree(
+                key: _keys[i],
+                child: Touchable(
+                  target: TouchItem(TouchArea.settingsCategory, i),
+                  child: SidebarItem(
+                    title: context.launcher.strings.text(
+                      kSettingsSchema[i].title,
+                    ),
+                    icon: kSettingsSchema[i].icon,
+                    isCurrent: i == widget.selectedCategory,
+                    dimmed: i == widget.selectedCategory && widget.onContent,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -198,8 +288,6 @@ class _SettingsContentPane extends ConsumerStatefulWidget {
   const _SettingsContentPane({
     required this.fixedNav,
     required this.categoryIndex,
-    required this.learning,
-    required this.gameFolders,
     required this.view,
     required this.settings,
   });
@@ -207,8 +295,6 @@ class _SettingsContentPane extends ConsumerStatefulWidget {
   /// Navigation frozen for previews; null follows [settingsNavProvider].
   final SettingsNavState? fixedNav;
   final int categoryIndex;
-  final bool learning;
-  final FilePanel? gameFolders;
   final SettingsView view;
   final Settings settings;
 
@@ -324,56 +410,38 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     if (_rowKeys.length != cat.rows.length) {
       _rowKeys = List.generate(cat.rows.length, (_) => GlobalKey());
     }
-    return Stack(
-      children: [
-        Scrollbar(
-          controller: _scrollController,
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            padding: context.style.settings.contentPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                CategoryHeading(
-                  icon: cat.icon,
-                  title: context.launcher.strings.text(cat.title),
-                ),
-                for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
-                  if (cat.rows[rowIndex].isShown(
-                    screenBlanking: widget.view.screenBlanking,
-                  ))
-                    KeyedSubtree(
-                      key: _rowKeys[rowIndex],
-                      child: _SettingRowHost(
-                        fixedNav: widget.fixedNav,
-                        cat: cat,
-                        rowIndex: rowIndex,
-                        selectable: selectable.contains(rowIndex),
-                        view: widget.view,
-                        settings: widget.settings,
-                      ),
-                    ),
-              ],
+    return Scrollbar(
+      controller: _scrollController,
+      child: SingleChildScrollView(
+        // Where the category was scrolled to survives a sub-page.
+        key: PageStorageKey('settings-category-${widget.categoryIndex}'),
+        controller: _scrollController,
+        padding: context.style.settings.contentPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CategoryHeading(
+              icon: cat.icon,
+              title: context.launcher.strings.text(cat.title),
             ),
-          ),
+            for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
+              if (cat.rows[rowIndex].isShown(
+                screenBlanking: widget.view.screenBlanking,
+              ))
+                KeyedSubtree(
+                  key: _rowKeys[rowIndex],
+                  child: _SettingRowHost(
+                    fixedNav: widget.fixedNav,
+                    cat: cat,
+                    rowIndex: rowIndex,
+                    selectable: selectable.contains(rowIndex),
+                    view: widget.view,
+                    settings: widget.settings,
+                  ),
+                ),
+          ],
         ),
-        if (widget.learning) const _LearningOverlay(),
-        if (widget.gameFolders case final panel?)
-          FilePanelView(
-            panel: panel,
-            items: switch (panel) {
-              GameFoldersList(picker: FolderPicker.application) => [
-                for (final entry in widget.view.applications) entry.title,
-              ],
-              _ => widget.settings.gameFolders,
-            },
-            editing: switch (panel) {
-              ApplicationEditor(:final id) =>
-                widget.view.applications.where((e) => e.id == id).firstOrNull,
-              _ => null,
-            },
-          ),
-      ],
+      ),
     );
   }
 }
@@ -490,31 +558,72 @@ class _LearningOverlay extends StatelessWidget {
 }
 
 class _SettingsHintBar extends StatelessWidget {
-  const _SettingsHintBar({required this.nav, required this.settings});
+  const _SettingsHintBar({
+    required this.nav,
+    required this.view,
+    required this.settings,
+  });
   final SettingsNavState nav;
+  final SettingsView view;
   final Settings settings;
+
+  MenuEntry? get _entry => switch (nav.subPage) {
+    ApplicationSubPage(:final id) =>
+      view.applications.where((e) => e.id == id).firstOrNull,
+    _ => null,
+  };
 
   /// Label of the A hint for the focused row; null hides it.
   String? _actionLabel() {
+    final category = nav.category;
     if (!nav.onContent) {
-      return nav.category.selectableRowIndexesFor(settings).isNotEmpty
+      return category.listsApplications ||
+              category.selectableRowIndexesFor(settings).isNotEmpty
           ? 'Select'
           : null;
     }
+    switch (nav.subPage) {
+      case ApplicationSubPage():
+        return switch (kApplicationRows[nav.rowIndex].kind) {
+          ApplicationRowKind.text => 'Edit',
+          ApplicationRowKind.browse => 'Choose',
+          ApplicationRowKind.choice => 'Adjust',
+          ApplicationRowKind.toggle => 'Change',
+          ApplicationRowKind.remove => 'Remove',
+        };
+      case GameFoldersSubPage():
+        return nav.rowIndex == 0 ? 'Add' : 'Remove';
+      case null:
+        if (category.listsApplications) {
+          return nav.rowIndex == 0 ? 'Add' : 'Open';
+        }
+    }
     final row = nav.row;
-    if (!row.isSelectable) return null;
+    if (row == null || !row.isSelectable) return null;
     if (row.navigates) return 'Open';
     if (row.isCommand) return 'Run';
+    if (row.opensKeyboard) return 'Edit';
     if (row.editor != null) return 'Adjust';
     return 'Change';
+  }
+
+  /// Label of the Y hint: what it empties on the focused row.
+  String? _clearLabel() {
+    final entry = _entry;
+    if (entry == null || !nav.onContent) return null;
+    final row = kApplicationRows[nav.rowIndex];
+    if (row.canClear?.call(entry) != true) return null;
+    return row.field == ApplicationField.image ? 'No image' : 'Clear';
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = context.launcher.strings;
     final gap = SizedBox(width: context.style.settings.footerHintGap);
-    if (nav.row.editor case final editor? when nav.editing) {
-      final large = editor.largeStep == 0
+    if (nav.editing) {
+      // Only numbers have a large step, and only settings have numbers.
+      final editor = nav.row?.editor;
+      final large = editor == null || editor.largeStep == 0
           ? null
           : editor.label(settings, editor.largeStep, strings);
       return ControllerHintBar(
@@ -537,10 +646,15 @@ class _SettingsHintBar extends StatelessWidget {
       );
     }
     final action = _actionLabel();
+    final clear = _clearLabel();
     return ControllerHintBar(
       children: [
         if (action != null) ...[
           ControllerHint(button: 'A', label: strings.text(action)),
+          gap,
+        ],
+        if (clear != null) ...[
+          ControllerHint(button: 'Y', label: strings.text(clear)),
           gap,
         ],
         ControllerHint(

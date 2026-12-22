@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -105,6 +106,7 @@ class TouchRouter extends ShellInput {
         (CloseGameState(), final CloseGameChoice choice) => CloseGameState(
           choice,
         ),
+        (final RemoveConfirmState s, final RemoveChoice choice) => s.at(choice),
         _ => null,
       };
       if (next == null) return null;

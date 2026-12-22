@@ -120,7 +120,7 @@ void main() {
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(SettingsPage), findsOneWidget);
     // Settings opens on Profile; the Guide row lives in Controllers.
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 6; i++) {
       await press(LogicalKeyboardKey.arrowDown);
     }
     await press(LogicalKeyboardKey.numpadEnter);
@@ -149,7 +149,7 @@ void main() {
     expect(find.byType(SettingsPage), findsOneWidget);
 
     // Paramètres › Manettes › « Manettes connectées » ouvre la page.
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 6; i++) {
       await press(LogicalKeyboardKey.arrowDown);
     }
     expect(container.read(settingsNavProvider).category.title, 'Controllers');

@@ -132,6 +132,16 @@ class AppStrings {
       ? '$count application${count > 1 ? 's' : ''}'
       : '$count application${count == 1 ? '' : 's'}';
 
+  String removedApplicationNote(String name) => isFrench
+      ? '« $name » n’aura plus de tuile à l’accueil. Le fichier n’est pas '
+            'supprimé.'
+      : '“$name” loses its tile on the home screen. The file is not deleted.';
+
+  String removedFolderNote(String folder) => isFrench
+      ? 'Les jeux de « $folder » quittent l’accueil. Aucun fichier n’est '
+            'supprimé.'
+      : 'The games of “$folder” leave the home screen. No file is deleted.';
+
   String gameCount(int count) => isFrench
       ? '$count jeu${count > 1 ? 'x' : ''}'
       : '$count game${count == 1 ? '' : 's'}';
@@ -559,22 +569,65 @@ const _fr = <String, String>{
   'Locations': 'Emplacements',
   'No subfolders': 'Aucun sous-dossier',
   'Remove': 'Retirer',
-  'Added applications': 'Applications ajoutées',
+  // Settings › Applications, game folders and their sub-pages.
+  'Add': 'Ajouter',
+  'Clear': 'Effacer',
+  'Not set': 'Non renseigné',
+  'Identity': 'Identité',
+  'Launch': 'Lancement',
+  'Behaviour': 'Comportement',
+  'Removal': 'Retrait',
+  'Subtitle': 'Sous-titre',
+  'Badge': 'Badge',
+  'File': 'Fichier',
+  'Arguments': 'Arguments',
+  'Working folder': 'Dossier de travail',
+  'Window type': 'Type de fenêtre',
+  'X11': 'X11',
+  'While the Guide menu is open': 'Pendant le menu Guide',
+  'Second line under the name of the tile':
+      'Seconde ligne sous le nom de la tuile',
+  'A few letters shown on the tile': 'Quelques lettres affichées sur la tuile',
+  'Another file also replaces the name, command and folder':
+      'Un autre fichier remplace aussi le nom, la commande et le dossier',
+  'The program that is started': 'Le programme qui est démarré',
+  'Separated by spaces; "quotes" keep spaces in one':
+      'Séparés par des espaces ; des "guillemets" en gardent dans un seul',
+  'Folder the program is started from':
+      'Dossier depuis lequel le programme démarre',
+  'Shown in the tile details; it does not change the launch':
+      'Affiché dans les détails de la tuile ; ne change pas le lancement',
+  'Sway only: the game session is always full screen':
+      'Sway seulement : la session de jeu est toujours en plein écran',
+  'What the Guide button does while this application runs':
+      'Ce que fait le bouton Guide pendant que l’application tourne',
+  'Pause it (games), keep it shown (streaming) or let it play (music)':
+      'La geler (jeux), la garder affichée (streaming) ou la laisser jouer (musique)',
+  'Its tile goes away; the file is not deleted':
+      'Sa tuile disparaît ; le fichier n’est pas supprimé',
+  'Opens the Guide menu': 'Ouvre le menu Guide',
+  'Goes to the home screen': 'Revient à l’accueil',
+  'Closes it': 'La ferme',
+  'Pauses it': 'La met en pause',
+  'Keeps it on screen': 'La laisse affichée',
+  'Lets it play behind': 'La laisse jouer derrière',
+  'Unclosed quote: nothing was saved':
+      'Guillemet non fermé : rien n’a été enregistré',
+  'No application added yet': 'Aucune application ajoutée',
+  'Pick a program or a .desktop file: it gets its own tile on the home screen.':
+      'Choisissez un programme ou un fichier .desktop : il aura sa tuile à l’accueil.',
+  'Remove this application?': 'Retirer cette application ?',
+  'Remove this folder?': 'Retirer ce dossier ?',
+  'Yes, remove': 'Oui, retirer',
   'Add an application…': 'Ajouter une application…',
   'Choose an application': 'Choisir une application',
   'No applications': 'Aucune application',
   'Edit': 'Modifier',
-  'Changes are saved at once.': 'Les modifications sont enregistrées aussitôt.',
   'Image': 'Image',
   'No image': 'Sans image',
-  'Pauses it': 'Met en pause',
-  'Keeps running': 'Laisse tourner',
-  'In the background': 'Arrière-plan',
   'Full screen': 'Plein écran',
   'Remove this application': 'Retirer cette application',
   'Application updated': 'Application modifiée',
-  'Every application added here gets a tile on the home screen.':
-      'Chaque application ajoutée ici a sa tuile sur l’accueil.',
   'Application added': 'Application ajoutée',
   'Application removed': 'Application retirée',
   'Application already added': 'Application déjà ajoutée',

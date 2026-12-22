@@ -26,6 +26,7 @@ class RowDef {
     this.isSectionHeading = false,
     this.navigates = false,
     this.isCommand = false,
+    this.opensKeyboard = false,
     this.description,
     this.enabledWhen,
     this.needsScreenBlanking = false,
@@ -44,6 +45,9 @@ class RowDef {
 
   /// The action runs at once (rescan, refresh) and changes no setting.
   final bool isCommand;
+
+  /// The action asks for a text with the virtual keyboard.
+  final bool opensKeyboard;
 
   /// Short help, an AppStrings key; only on settings that are not obvious.
   final String? description;
@@ -79,10 +83,19 @@ class RowDef {
 }
 
 class CatDef {
-  const CatDef(this.title, this.icon, this.rows, {this.browsable = false});
+  const CatDef(
+    this.title,
+    this.icon,
+    this.rows, {
+    this.browsable = false,
+    this.listsApplications = false,
+  });
   final String title;
   final IconData icon;
   final List<RowDef> rows;
+
+  /// The content is the list of the added applications instead of [rows].
+  final bool listsApplications;
 
   /// Read-only category: every row (but headings) takes the focus even
   /// without an action, so the controller can scroll a page longer than the
@@ -239,7 +252,13 @@ final _clockEditor = ChoiceEditor<Settings, ClockFormat?>(
 
 final List<CatDef> kSettingsSchema = [
   CatDef('Profile', Icons.account_circle_outlined, [
-    RowDef('Name', value: (v, s, strings) => s.userName),
+    RowDef(
+      'Name',
+      value: (v, s, strings) =>
+          s.userName.trim().isEmpty ? strings.text('Not set') : s.userName,
+      action: SettingsRowAction.editUserName,
+      opensKeyboard: true,
+    ),
     RowDef('Picture', editor: _avatarEditor),
     RowDef(
       'Choose a picture…',
@@ -305,14 +324,8 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.toggleFsr4Upgrade,
       toggle: (v, s) => s.fsr4Upgrade,
     ),
-    const RowDef('My additions', isSectionHeading: true),
-    RowDef(
-      'Added applications',
-      value: (v, s, strings) => strings.applicationCount(v.applications.length),
-      action: SettingsRowAction.manageApplications,
-      navigates: true,
-    ),
   ]),
+  const CatDef('Applications', Icons.apps_rounded, [], listsApplications: true),
   CatDef('Display', Icons.palette_outlined, [
     RowDef('Language', editor: _languageEditor),
     RowDef('Accent colour', editor: _accentEditor, swatch: (s) => s.accent),

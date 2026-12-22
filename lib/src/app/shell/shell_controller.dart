@@ -43,6 +43,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -75,6 +76,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final QuickMenuInput _quickMenu;
   late final SwitchGameInput _switchGame;
   late final CloseGameInput _closeGame;
+  late final RemoveConfirmInput _removeConfirm;
   late final TextEntryInput _textEntry;
   late final KeyRepeater _repeater;
   late final PowerButton _powerButton;
@@ -94,6 +96,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _overlay = OverlayInput(ref, _quickMenu);
     _switchGame = SwitchGameInput(ref);
     _closeGame = CloseGameInput(ref);
+    _removeConfirm = RemoveConfirmInput(ref);
     _textEntry = TextEntryInput(ref);
     _touch = TouchRouter(
       ref,
@@ -329,6 +332,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         return _switchGame.handle(key, list);
       case final CloseGameState prompt:
         return _closeGame.handle(key, prompt);
+      case final RemoveConfirmState prompt:
+        return _removeConfirm.handle(key, prompt);
       case _:
         break;
     }
@@ -424,6 +429,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     if (nav.learning) _input.cancelLearn();
     ref.read(settingsNavProvider.notifier).setLearning(false);
     ref.read(filePanelProvider.notifier).hide();
+    ref.read(settingsNavProvider.notifier)
+      ..dismissPrompt()
+      ..closeSubPage();
     state = ShellMode.home;
     _router.go('/');
   }

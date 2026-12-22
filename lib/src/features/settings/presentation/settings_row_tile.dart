@@ -48,6 +48,8 @@ class SettingRowTile extends StatelessWidget {
       enabled: enabled,
       showRule: showRule,
       navigates: def.navigates,
+      // A typed text can be long.
+      flexibleValue: def.opensKeyboard,
       value: _value(context),
     );
   }

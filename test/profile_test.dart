@@ -260,40 +260,34 @@ void main() {
         ),
       );
       final panel = container.read(filePanelProvider.notifier);
-      panel.pickPicture();
+      panel.open(FolderPicker.avatar);
       await pumpEventQueue();
-      expect(
-        (container.read(filePanelProvider)! as GameFolderBrowser).atRoots,
-        isTrue,
-      );
+      expect(container.read(filePanelProvider)!.atRoots, isTrue);
 
       await panel.browse('/home/kiosk');
-      final home = container.read(filePanelProvider)! as GameFolderBrowser;
+      final home = container.read(filePanelProvider)!;
       expect(home.picksFile, isTrue);
       expect(home.files, isEmpty);
       expect(home.selectedFolder, '/home/kiosk/Photos');
 
       await panel.browse('/home/kiosk/Photos');
-      final photos = container.read(filePanelProvider)! as GameFolderBrowser;
+      final photos = container.read(filePanelProvider)!;
       expect(photos.files, ['/home/kiosk/Photos/me.png']);
       expect(photos.selectedFile, '/home/kiosk/Photos/me.png');
       // No "Use this folder" row in picture mode.
       expect(photos.selectedFolder, isNull);
-      expect(photos.rowCount(const []), 1);
+      expect(photos.rowCount, 1);
     });
 
     test('B goes up the folders, then closes the picker', () async {
       final container = await _container(const Settings());
       final panel = container.read(filePanelProvider.notifier);
-      panel.pickPicture();
+      panel.open(FolderPicker.avatar);
       await pumpEventQueue();
       await panel.browse('/home/kiosk');
       panel.back();
       await pumpEventQueue();
-      expect(
-        (container.read(filePanelProvider)! as GameFolderBrowser).atRoots,
-        isTrue,
-      );
+      expect(container.read(filePanelProvider)!.atRoots, isTrue);
       panel.back();
       expect(container.read(filePanelProvider), isNull);
     });

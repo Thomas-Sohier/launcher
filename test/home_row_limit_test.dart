@@ -138,13 +138,14 @@ void main() {
       final shell = container.read(shellControllerProvider.notifier);
       shell.openSettings();
       shell.navigate(NavKey.down); // Library
+      shell.navigate(NavKey.down); // Applications
       shell.navigate(NavKey.down); // Display
       shell.navigate(NavKey.down); // Home
       shell.navigate(NavKey.right); // first row
       for (var i = 0; i < 2; i++) {
         shell.navigate(NavKey.down);
       }
-      expect(container.read(settingsNavProvider).row.label, 'Tiles per row');
+      expect(container.read(settingsNavProvider).row!.label, 'Tiles per row');
       return (container, config, shell.navigate);
     }
 
@@ -164,7 +165,7 @@ void main() {
       // Up, down and the category keys stay on the row.
       press(NavKey.up);
       press(NavKey.down);
-      expect(container.read(settingsNavProvider).row.label, 'Tiles per row');
+      expect(container.read(settingsNavProvider).row!.label, 'Tiles per row');
       press(NavKey.r);
       expect(editValue(container), 24);
       expect(container.read(settingsNavProvider).category.title, 'Home');
@@ -226,11 +227,12 @@ void main() {
       int? editValue() => container.read(settingsNavProvider).editValue;
       shell.openSettings();
       press(NavKey.down); // Library
+      press(NavKey.down); // Applications
       press(NavKey.down); // Display
       press(NavKey.right);
       press(NavKey.down);
       press(NavKey.down);
-      expect(container.read(settingsNavProvider).row.label, 'Interface size');
+      expect(container.read(settingsNavProvider).row!.label, 'Interface size');
 
       press(NavKey.a);
       expect(editValue(), 100);

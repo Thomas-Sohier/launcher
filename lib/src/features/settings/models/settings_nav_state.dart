@@ -1,6 +1,43 @@
 import 'package:flutter/foundation.dart';
 import 'settings_schema.dart';
 
+/// A page opened from a category, shown in the content pane in its place.
+@immutable
+sealed class SettingsSubPage {
+  const SettingsSubPage(this.returnRow);
+
+  /// Row of the category the cursor goes back to.
+  final int returnRow;
+}
+
+/// The whole configuration of the added application [id].
+final class ApplicationSubPage extends SettingsSubPage {
+  const ApplicationSubPage(this.id, super.returnRow);
+
+  final String id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ApplicationSubPage &&
+      id == other.id &&
+      returnRow == other.returnRow;
+
+  @override
+  int get hashCode => Object.hash(id, returnRow);
+}
+
+/// Library › Game folders: "Add a folder…", then the folders.
+final class GameFoldersSubPage extends SettingsSubPage {
+  const GameFoldersSubPage(super.returnRow);
+
+  @override
+  bool operator ==(Object other) =>
+      other is GameFoldersSubPage && returnRow == other.returnRow;
+
+  @override
+  int get hashCode => returnRow;
+}
+
 @immutable
 class SettingsNavState {
   const SettingsNavState({
@@ -9,9 +46,13 @@ class SettingsNavState {
     this.onContent = false,
     this.learning = false,
     this.editValue,
+    this.subPage,
   });
 
   final int categoryIndex;
+
+  /// Row under the cursor in what the content pane shows: the category, or
+  /// [subPage] when one is open.
   final int rowIndex;
   final bool onContent;
   final bool learning;
@@ -20,10 +61,16 @@ class SettingsNavState {
   /// holds the focus.
   final int? editValue;
 
+  /// Null on the category itself.
+  final SettingsSubPage? subPage;
+
   bool get editing => editValue != null;
 
   CatDef get category => kSettingsSchema[categoryIndex];
-  RowDef get row => category.rows[rowIndex];
+
+  /// The schema row under the cursor; null on a sub-page or a list.
+  RowDef? get row =>
+      subPage == null ? category.rows.elementAtOrNull(rowIndex) : null;
 
   @override
   bool operator ==(Object other) =>
@@ -32,11 +79,18 @@ class SettingsNavState {
       rowIndex == other.rowIndex &&
       onContent == other.onContent &&
       learning == other.learning &&
-      editValue == other.editValue;
+      editValue == other.editValue &&
+      subPage == other.subPage;
 
   @override
-  int get hashCode =>
-      Object.hash(categoryIndex, rowIndex, onContent, learning, editValue);
+  int get hashCode => Object.hash(
+    categoryIndex,
+    rowIndex,
+    onContent,
+    learning,
+    editValue,
+    subPage,
+  );
 
   SettingsNavState copyWith({
     int? categoryIndex,
@@ -45,6 +99,8 @@ class SettingsNavState {
     bool? learning,
     int? editValue,
     bool clearEditValue = false,
+    SettingsSubPage? subPage,
+    bool clearSubPage = false,
   }) {
     return SettingsNavState(
       categoryIndex: categoryIndex ?? this.categoryIndex,
@@ -52,6 +108,7 @@ class SettingsNavState {
       onContent: onContent ?? this.onContent,
       learning: learning ?? this.learning,
       editValue: clearEditValue ? null : editValue ?? this.editValue,
+      subPage: clearSubPage ? null : subPage ?? this.subPage,
     );
   }
 }

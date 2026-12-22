@@ -15,6 +15,7 @@ class SettingRow extends StatelessWidget {
     this.enabled = true,
     this.showRule = true,
     this.navigates = false,
+    this.flexibleValue = false,
     required this.value,
   });
 
@@ -33,6 +34,10 @@ class SettingRow extends StatelessWidget {
   final bool navigates;
 
   final Widget value;
+
+  /// The value may be long: it gets half of the row and is ellipsised there
+  /// instead of pushing the label.
+  final bool flexibleValue;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +68,16 @@ class SettingRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                value,
+                if (flexibleValue) ...[
+                  SizedBox(width: metrics.rowActionGap),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: value,
+                    ),
+                  ),
+                ] else
+                  value,
                 if (navigates)
                   Icon(
                     Icons.chevron_right_rounded,

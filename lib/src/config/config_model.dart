@@ -106,7 +106,7 @@ class MenuEntry implements CatalogApplication {
   @override
   Uri? get artwork => icon == null || icon!.isEmpty ? null : Uri.parse(icon!);
 
-  /// [icon] set to null with [clearIcon].
+  /// The nullable fields are dropped with their `clear…` flag.
   MenuEntry copyWith({
     String? title,
     String? exec,
@@ -114,22 +114,28 @@ class MenuEntry implements CatalogApplication {
     bool clearIcon = false,
     List<String>? args,
     String? cwd,
+    bool clearCwd = false,
     bool? fullscreen,
     EntryType? type,
     AppProfile? profile,
+    GuideAction? guideAction,
+    String? badge,
+    bool clearBadge = false,
+    String? subtitle,
+    bool clearSubtitle = false,
   }) => MenuEntry(
     id: id,
     title: title ?? this.title,
     exec: exec ?? this.exec,
     icon: clearIcon ? null : icon ?? this.icon,
     args: args ?? _args,
-    cwd: cwd ?? this.cwd,
+    cwd: clearCwd ? null : cwd ?? this.cwd,
     fullscreen: fullscreen ?? this.fullscreen,
     type: type ?? this.type,
     profile: profile ?? this.profile,
-    guideAction: guideAction,
-    badge: badge,
-    subtitle: subtitle,
+    guideAction: guideAction ?? this.guideAction,
+    badge: clearBadge ? null : badge ?? this.badge,
+    subtitle: clearSubtitle ? null : subtitle ?? this.subtitle,
   );
 
   @override

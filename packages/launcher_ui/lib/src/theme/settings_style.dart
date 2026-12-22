@@ -69,6 +69,13 @@ class SettingsStyle {
   double get currentMarkerWidth => 5 * unit;
   double get rowHorizontalPadding => 24 * unit;
   double get rowVerticalPadding => 16 * unit;
+  double get libraryRowHeight => 92 * unit;
+  double get libraryRowGap => 24 * unit;
+  double get thumbnailSize => 68 * unit;
+  double get thumbnailIconSize => 32 * unit;
+  double get headerCoverSize => 168 * unit;
+  double get subPageHeaderGap => 32 * unit;
+  double get emptyStateIconSize => 64 * unit;
   double get rowActionGap => 12 * unit;
   double get valuePartGap => 14 * unit;
   double get toggleWidth => 62 * unit;
@@ -100,6 +107,33 @@ class SettingsStyle {
   double get learningGlowRadius => 22 * unit;
 
   // --- Derived dimensions ---------------------------------------------------
+
+  /// Height one [libraryRowHeight] row takes in its list, margins and hairline
+  /// included: lists are built lazily at this fixed extent.
+  double get libraryRowExtent =>
+      libraryRowHeight + rowBottomMargin * 2 + hairline;
+
+  EdgeInsets get libraryRowPadding =>
+      EdgeInsets.symmetric(horizontal: rowHorizontalPadding);
+
+  /// A list page: its heading stays put above the scrolling rows.
+  EdgeInsets get listHeadingPadding => EdgeInsets.fromLTRB(
+    contentHorizontalPadding,
+    contentTopPadding,
+    contentHorizontalPadding,
+    0,
+  );
+  EdgeInsets get listPadding => EdgeInsets.fromLTRB(
+    contentHorizontalPadding,
+    rowBottomMargin,
+    contentHorizontalPadding,
+    contentBottomPadding,
+  );
+  EdgeInsets get breadcrumbPadding =>
+      EdgeInsets.only(bottom: headingBottomPadding);
+  EdgeInsets get subPageHeaderPadding =>
+      EdgeInsets.symmetric(horizontal: rowHorizontalPadding);
+  EdgeInsets get emptyStatePadding => EdgeInsets.all(contentHorizontalPadding);
 
   /// Scaled one-pixel stroke (outlines of small controls).
   double get stroke => 1 * unit;
@@ -186,6 +220,13 @@ class SettingsStyle {
     color: colors.accent,
     borderRadius: BorderRadius.circular(levelHeight / 2),
   );
+
+  /// Corners of a cover thumbnail.
+  BorderRadius get thumbnailRadius => BorderRadius.circular(cornerRadius * 3);
+
+  /// Box of the icon standing for a cover.
+  BoxDecoration get thumbnailBox =>
+      BoxDecoration(color: colors.dividerSoft, borderRadius: thumbnailRadius);
 
   /// Outline of the tile shape preview.
   BoxDecoration get previewOutline => BoxDecoration(

@@ -130,7 +130,17 @@ les profils de performance, jamais l'`id` nu de `config.toml`.
 | RG-JEU-01 | Chaque sous-dossier direct d'un dossier de jeux est **un** jeu. Un seul exécutable : le jeu prend le nom du dossier. Plusieurs : chacun garde le sien. |
 | RG-JEU-02 | Recherche sur 6 niveaux au plus. Fichiers cachés, installeurs, désinstalleurs, runtimes et anti-triche sont écartés (`game_scanner.dart`). |
 | RG-JEU-03 | Jaquette, par priorité : `cover`, `poster`, `boxart`, `folder`, nom du jeu ou de l'exécutable, `icon`. |
-| RG-JEU-04 | Retirer un dossier de jeux ne touche pas aux fichiers. |
+| RG-JEU-04 | Retirer un dossier de jeux ne touche pas aux fichiers. Il demande une confirmation, *Annuler* sélectionné par défaut. |
+
+### Applications ajoutées (*Paramètres › Applications*)
+
+| N° | Règle |
+|---|---|
+| RG-APP-01 | Retirer une application demande une confirmation, *Annuler* sélectionné par défaut. Seule l'entrée de configuration est supprimée, jamais le fichier. |
+| RG-APP-02 | Le nom et la commande sont obligatoires ; sous-titre, badge et arguments peuvent être vides. |
+| RG-APP-03 | Les arguments s'écrivent sur une ligne : les espaces séparent, `"…"` ou `'…'` groupent, `\` prend le caractère suivant tel quel. Un guillemet non fermé est refusé et rien n'est enregistré. Aucun shell n'intervient. |
+| RG-APP-04 | Remplacer le fichier change aussi le nom, la commande et le dossier de travail. |
+| RG-APP-05 | Si l'application ouverte disparaît de la configuration, la page revient à la liste sans rien écrire. |
 
 ## 4. Entrées — `RG-ENT`
 

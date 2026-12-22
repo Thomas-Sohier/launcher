@@ -12,9 +12,11 @@ void main() {
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    // Profile: "Name" is informational, the picture rows follow.
+    // Profile: the name is typed, the picture rows follow.
     expect(navigation.intoContent(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 1);
+    expect(container.read(settingsNavProvider).rowIndex, 0);
+    expect(kSettingsSchema[0].rows[0].action, SettingsRowAction.editUserName);
+    expect(navigation.down(), isTrue);
     expect(kSettingsSchema[0].rows[1].editor, isNotNull);
 
     expect(navigation.down(), isTrue);
@@ -36,24 +38,10 @@ void main() {
     expect(controllers.selectableRowIndexes, [0, 1]);
   });
 
-  test('the library opens the manager of the applications added by hand', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final navigation = container.read(settingsNavProvider.notifier);
-
-    navigation.down();
-    expect(container.read(settingsNavProvider).category.title, 'Library');
-    expect(navigation.intoContent(), isTrue);
-    final rows = container.read(settingsNavProvider).category.rows;
-    final added = rows.indexWhere(
-      (row) => row.action == SettingsRowAction.manageApplications,
-    );
-    expect(added, rows.length - 1);
-    expect(rows[added].navigates, isTrue);
-    while (container.read(settingsNavProvider).rowIndex != added) {
-      expect(navigation.down(), isTrue);
-    }
-    expect(navigation.down(), isFalse);
+  test('Applications is the category after Library, with its own list', () {
+    final index = kSettingsSchema.indexWhere((c) => c.listsApplications);
+    expect(kSettingsSchema[index - 1].title, 'Library');
+    expect(kSettingsSchema[index].title, 'Applications');
   });
 
   test('about rows take the focus so the page can be scrolled', () {
@@ -79,6 +67,7 @@ void main() {
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
+    navigation.down();
     navigation.down();
     navigation.down();
     expect(container.read(settingsNavProvider).category.title, 'Display');
@@ -109,7 +98,7 @@ void main() {
       addTearDown(container.dispose);
       final navigation = container.read(settingsNavProvider.notifier);
 
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 4; i++) {
         navigation.down();
       }
       final home = container.read(settingsNavProvider).category;
@@ -148,7 +137,7 @@ void main() {
     expect(volume.isEnabled(const Settings(soundEffects: false)), isFalse);
   });
 
-  test('library sources, local folders and additions, skipping headings', () {
+  test('library sources and local folders, skipping headings', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
@@ -157,13 +146,13 @@ void main() {
     expect(container.read(settingsNavProvider).category.title, 'Library');
     expect(navigation.intoContent(), isTrue);
     expect(
-      container.read(settingsNavProvider).row.action,
+      container.read(settingsNavProvider).row!.action,
       SettingsRowAction.toggleSteamSource,
     );
     final library = container.read(settingsNavProvider).category;
     final order = <SettingsRowAction?>[];
     while (navigation.down()) {
-      order.add(container.read(settingsNavProvider).row.action);
+      order.add(container.read(settingsNavProvider).row!.action);
     }
     expect(order, [
       SettingsRowAction.toggleCloseSteam,
@@ -174,7 +163,6 @@ void main() {
       SettingsRowAction.manageGameFolders,
       SettingsRowAction.rescanGameFolders,
       SettingsRowAction.toggleFsr4Upgrade,
-      SettingsRowAction.manageApplications,
     ]);
     final commands = {
       for (final row in library.rows)
@@ -197,7 +185,6 @@ void main() {
         'Choose a picture…',
         'Connected controllers',
         'Game folders',
-        'Added applications',
       ]) {
         expect(row(label).navigates, isTrue, reason: label);
       }

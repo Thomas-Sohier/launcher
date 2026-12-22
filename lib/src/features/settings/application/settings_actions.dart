@@ -1,5 +1,8 @@
 // Actions métier de l'écran Settings. Le shell ne fait que router l'intention.
 
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
@@ -11,8 +14,8 @@ import 'package:switch_launcher/src/features/games/application/game_library_port
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -45,6 +48,8 @@ class SettingsActions {
 
   Future<void> execute(SettingsRowAction action) async {
     switch (action) {
+      case SettingsRowAction.editUserName:
+        await _editUserName();
       case SettingsRowAction.reassignGuide:
         if (!_input.canLearn) return _fail(_strings.cannotLearnGuide);
         _input.learnNext();
@@ -110,11 +115,9 @@ class SettingsActions {
         // intent instead of running a side effect here.
         break;
       case SettingsRowAction.pickAvatarPicture:
-        ref.read(filePanelProvider.notifier).pickPicture();
+        ref.read(filePanelProvider.notifier).open(FolderPicker.avatar);
       case SettingsRowAction.manageGameFolders:
-        ref.read(filePanelProvider.notifier).show();
-      case SettingsRowAction.manageApplications:
-        ref.read(filePanelProvider.notifier).show(0, FolderPicker.application);
+        ref.read(settingsNavProvider.notifier).openGameFolders();
       case SettingsRowAction.rescanGameFolders:
         await _rescanGameFolders();
       case SettingsRowAction.toggleSteamSource:
@@ -306,6 +309,138 @@ class SettingsActions {
         ...sections.skip(1),
       ],
       _strings.labelled('Application added', entry.title),
+    );
+  }
+
+  /// Settings › Applications › an application › a text row: asks for the new
+  /// value with the virtual keyboard. The answer goes to the entry [id], and
+  /// nowhere if it is gone meanwhile.
+  Future<void> editApplicationText(String id, ApplicationRowDef row) async {
+    final entry = ref.read(configProvider).value?.entryById(id);
+    if (entry == null) return;
+    final initial = switch (row.field) {
+      ApplicationField.name => entry.title,
+      ApplicationField.subtitle => entry.subtitle ?? '',
+      ApplicationField.badge => entry.badge ?? '',
+      ApplicationField.command => entry.exec,
+      ApplicationField.arguments => joinArguments(entry.args),
+      _ => null,
+    };
+    if (initial == null) return;
+    final limit = switch (row.field) {
+      ApplicationField.name => 48,
+      ApplicationField.subtitle => 80,
+      ApplicationField.badge => 6,
+      _ => null,
+    };
+    final answer = await ref
+        .read(textEntryProvider.notifier)
+        .open(
+          TextEntryRequest(
+            title: _strings.text(row.label),
+            initialText: initial,
+            // A longer value written by hand stays editable.
+            maxLength: limit == null
+                ? null
+                : math.max(limit, initial.characters.length),
+            allowEmpty:
+                row.field == ApplicationField.subtitle ||
+                row.field == ApplicationField.badge ||
+                row.field == ApplicationField.arguments,
+          ),
+        );
+    if (answer == null || answer == initial) return;
+    final text = row.field == ApplicationField.arguments
+        ? answer
+        : answer.trim();
+    final List<String> arguments;
+    try {
+      arguments = row.field == ApplicationField.arguments
+          ? parseArguments(text)
+          : const [];
+    } on FormatException {
+      _fail(_strings.text('Unclosed quote: nothing was saved'));
+      return;
+    }
+    await changeApplication(
+      id,
+      (old) => switch (row.field) {
+        ApplicationField.name => old.copyWith(title: text),
+        ApplicationField.subtitle => old.copyWith(
+          subtitle: text,
+          clearSubtitle: text.isEmpty,
+        ),
+        ApplicationField.badge => old.copyWith(
+          badge: text,
+          clearBadge: text.isEmpty,
+        ),
+        ApplicationField.command => old.copyWith(exec: text),
+        ApplicationField.arguments => old.copyWith(args: arguments),
+        _ => old,
+      },
+    );
+  }
+
+  /// Flips the full-screen switch of the application [id].
+  Future<void> toggleApplicationFullscreen(String id) =>
+      changeApplication(id, (e) => e.copyWith(fullscreen: !e.fullscreen));
+
+  /// Saves the value set on [row] of the application [id]; an unchanged value
+  /// writes nothing.
+  Future<void> saveApplicationEdit(
+    String id,
+    ApplicationRowDef row,
+    int position,
+  ) async {
+    final editor = row.editor;
+    final entry = ref.read(configProvider).value?.entryById(id);
+    if (editor == null || entry == null) return;
+    if (editor.position(entry) == position) return;
+    await changeApplication(id, (e) => editor.write(e, position));
+  }
+
+  /// Y on a row: drops the image or the working folder.
+  Future<void> clearApplicationValue(String id, ApplicationField field) =>
+      changeApplication(
+        id,
+        (e) => switch (field) {
+          ApplicationField.image => e.copyWith(clearIcon: true),
+          ApplicationField.workingFolder => e.copyWith(clearCwd: true),
+          _ => e,
+        },
+      );
+
+  /// [updateApplication] with the usual confirmation; nothing when the entry
+  /// is gone.
+  Future<void> changeApplication(
+    String id,
+    MenuEntry Function(MenuEntry entry) change,
+  ) async {
+    final entry = ref.read(configProvider).value?.entryById(id);
+    if (entry == null) return;
+    await updateApplication(
+      id,
+      change,
+      _strings.labelled('Application updated', change(entry).title),
+    );
+  }
+
+  Future<void> _editUserName() async {
+    final name = ref.read(settingsProvider).userName;
+    final answer = await ref
+        .read(textEntryProvider.notifier)
+        .open(
+          TextEntryRequest(
+            title: _strings.text('Name'),
+            initialText: name,
+            maxLength: math.max(24, name.characters.length),
+          ),
+        );
+    final next = answer?.trim();
+    if (next == null || next == name) return;
+    await _save(
+      ref.read(settingsProvider).copyWith(userName: next),
+      _strings.labelled('Name', next),
     );
   }
 

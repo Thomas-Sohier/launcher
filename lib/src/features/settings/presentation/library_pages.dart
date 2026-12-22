@@ -1,0 +1,268 @@
+// The two list pages of Settings: the added applications (a category) and the
+// game folders (a sub-page of Library). Rows are built lazily at a fixed
+// height, so a long list stays cheap and scrolling to the cursor is exact.
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/application_cover.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+
+/// The category *Applications*: "Add an application…", then one row each.
+class ApplicationsList extends StatelessWidget {
+  const ApplicationsList({
+    super.key,
+    this.fixedNav,
+    required this.category,
+    required this.applications,
+  });
+
+  /// Navigation frozen for previews.
+  final SettingsNavState? fixedNav;
+  final CatDef category;
+  final List<MenuEntry> applications;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.launcher.strings;
+    final size = context.style.settings.thumbnailSize;
+    return _ListPage(
+      fixedNav: fixedNav,
+      storageKey: 'settings-applications',
+      heading: CategoryHeading(
+        icon: category.icon,
+        title: strings.text(category.title),
+      ),
+      count: applications.length + 1,
+      empty: applications.isEmpty
+          ? EmptyState(
+              icon: category.icon,
+              title: strings.text('No application added yet'),
+              message: strings.text(
+                'Pick a program or a .desktop file: it gets its own tile on '
+                'the home screen.',
+              ),
+            )
+          : null,
+      row: (index, selected, showRule) {
+        if (index == 0) {
+          return LibraryRow(
+            leading: const LibraryIcon(Icons.add, accent: true),
+            title: strings.text('Add an application…'),
+            selected: selected,
+            showRule: showRule,
+          );
+        }
+        final entry = applications[index - 1];
+        return LibraryRow(
+          leading: ApplicationCover(entry: entry, size: size),
+          title: entry.title,
+          subtitle: commandLine(entry),
+          selected: selected,
+          showRule: showRule,
+          navigates: true,
+        );
+      },
+    );
+  }
+}
+
+/// Library › Game folders: "Add a folder…", then the folders.
+class GameFoldersList extends StatelessWidget {
+  const GameFoldersList({super.key, this.fixedNav, required this.folders});
+
+  final SettingsNavState? fixedNav;
+  final List<String> folders;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.launcher.strings;
+    return _ListPage(
+      fixedNav: fixedNav,
+      storageKey: 'settings-game-folders',
+      heading: PageBreadcrumb(
+        parent: strings.text('Library'),
+        current: strings.text('Game folders'),
+      ),
+      count: folders.length + 1,
+      empty: folders.isEmpty
+          ? EmptyState(
+              icon: Icons.folder_open,
+              title: strings.text('No folders'),
+              message: strings.text(
+                'Every game found in these folders gets a tile on the home '
+                'screen.',
+              ),
+            )
+          : null,
+      row: (index, selected, showRule) {
+        if (index == 0) {
+          return LibraryRow(
+            leading: const LibraryIcon(Icons.add, accent: true),
+            title: strings.text('Add a folder…'),
+            selected: selected,
+            showRule: showRule,
+          );
+        }
+        final folder = folders[index - 1];
+        final name = p.basename(folder);
+        return LibraryRow(
+          leading: const LibraryIcon(Icons.folder_outlined),
+          title: name.isEmpty ? folder : name,
+          subtitle: folder,
+          selected: selected,
+          showRule: showRule,
+        );
+      },
+    );
+  }
+}
+
+/// A heading that stays put over [count] rows scrolling with the cursor.
+class _ListPage extends ConsumerStatefulWidget {
+  const _ListPage({
+    required this.fixedNav,
+    required this.storageKey,
+    required this.heading,
+    required this.count,
+    required this.row,
+    this.empty,
+  });
+
+  final SettingsNavState? fixedNav;
+
+  /// Keeps the scroll position across a visit to a sub-page.
+  final String storageKey;
+  final Widget heading;
+  final int count;
+  final Widget Function(int index, bool selected, bool showRule) row;
+
+  /// Shown under the rows while there is nothing but "Add…".
+  final Widget? empty;
+
+  @override
+  ConsumerState<_ListPage> createState() => _ListPageState();
+}
+
+class _ListPageState extends ConsumerState<_ListPage> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
+    if (widget.fixedNav == null) {
+      ref.listenManual(
+        settingsNavProvider.select((n) => (n.onContent, n.rowIndex)),
+        (_, _) =>
+            WidgetsBinding.instance.addPostFrameCallback((_) => _follow(true)),
+      );
+    }
+  }
+
+  /// Brings the focused row into view, with half a row of what comes next.
+  void _follow(bool animate) {
+    if (!mounted || !_scroll.hasClients) return;
+    final SettingsNavState nav =
+        widget.fixedNav ?? ref.read(settingsNavProvider);
+    if (!nav.onContent) return;
+    final metrics = context.style.settings;
+    final extent = metrics.libraryRowExtent;
+    final position = _scroll.position;
+    final top = metrics.listPadding.top + nav.rowIndex * extent;
+    var offset = position.pixels;
+    final lowest = top + extent * 1.5 - position.viewportDimension;
+    final highest = top - extent / 2;
+    if (offset > highest) offset = highest;
+    if (offset < lowest) offset = lowest;
+    offset = offset.clamp(0.0, position.maxScrollExtent);
+    if (offset == position.pixels) return;
+    if (animate) {
+      _scroll.animateTo(
+        offset,
+        duration: metrics.scrollAnimation,
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _scroll.jumpTo(offset);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final metrics = context.style.settings;
+    final empty = widget.empty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(padding: metrics.listHeadingPadding, child: widget.heading),
+        Expanded(
+          child: Scrollbar(
+            controller: _scroll,
+            child: CustomScrollView(
+              key: PageStorageKey(widget.storageKey),
+              controller: _scroll,
+              slivers: [
+                SliverPadding(
+                  padding: metrics.listPadding,
+                  sliver: SliverFixedExtentList.builder(
+                    itemExtent: metrics.libraryRowExtent,
+                    itemCount: widget.count,
+                    itemBuilder: (context, index) => _RowHost(
+                      fixedNav: widget.fixedNav,
+                      index: index,
+                      showRule: index < widget.count - 1,
+                      row: widget.row,
+                    ),
+                  ),
+                ),
+                if (empty != null) SliverToBoxAdapter(child: empty),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Subscribes only to whether this row holds the cursor.
+class _RowHost extends ConsumerWidget {
+  const _RowHost({
+    required this.fixedNav,
+    required this.index,
+    required this.showRule,
+    required this.row,
+  });
+
+  final SettingsNavState? fixedNav;
+  final int index;
+  final bool showRule;
+  final Widget Function(int index, bool selected, bool showRule) row;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fixed = fixedNav;
+    final selected = fixed != null
+        ? fixed.onContent && fixed.rowIndex == index
+        : ref.watch(
+            settingsNavProvider.select(
+              (n) => n.onContent && n.rowIndex == index,
+            ),
+          );
+    return Touchable(
+      target: TouchItem(TouchArea.settingsRow, index),
+      child: row(index, selected, showRule),
+    );
+  }
+}

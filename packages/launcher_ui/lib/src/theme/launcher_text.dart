@@ -54,6 +54,11 @@ class LauncherText {
     weight: FontWeight.w600,
   );
 
+  /// [categoryTitle] of the parent in a breadcrumb.
+  late final TextStyle categoryTitleMuted = categoryTitle.copyWith(
+    color: colors.muted,
+  );
+
   /// Title of a modal panel or dialog.
   late final TextStyle dialogTitle = role(
     textTheme.headlineSmall,

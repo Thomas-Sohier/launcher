@@ -69,6 +69,7 @@ import 'package:switch_launcher/src/features/session_switch/application/session_
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
@@ -420,7 +421,12 @@ void main() {
           final overlayStyle = theme.at(
             ModalStyle.unitFor(h, config.settings.uiScale),
           );
+          final settingsStyle = theme
+              .at(SettingsStyle.unitFor(h, uiScale))
+              .settings;
           for (final width in {
+            settingsStyle.thumbnailSize.round(),
+            settingsStyle.headerCoverSize.round(),
             metrics.tileSize.round(),
             metrics.gridTileWidth.round(),
             overlayStyle.modal.coverSize.round(),
@@ -799,7 +805,12 @@ void main() {
     int categoryIndex = 0,
     int rowIndex = 0,
     int? editValue,
-    FilePanel? gameFolders,
+    FilePanel? browser,
+    SettingsSubPage? subPage,
+    List<String> gameFolders = const [
+      '/home/thomas/Games',
+      '/media/thomas/USB/Jeux',
+    ],
     double uiScale = 1,
     SystemInfo system = const SystemInfo(),
     String? address,
@@ -816,6 +827,7 @@ void main() {
           onContent: onContent,
           learning: learning,
           editValue: editValue,
+          subPage: subPage,
         ),
         view: SettingsView(
           guideBinding: Binding.guideButton(),
@@ -828,10 +840,10 @@ void main() {
           screenBlanking: screenBlanking,
         ),
         settings: config.settings.copyWith(
-          gameFolders: const ['/home/thomas/Games', '/media/thomas/USB/Jeux'],
+          gameFolders: gameFolders,
           uiScale: uiScale,
         ),
-        gameFolders: gameFolders,
+        browser: browser,
       ),
     );
   }
@@ -1294,7 +1306,7 @@ void main() {
       settings(
         rowIndex: 2,
         onContent: true,
-        gameFolders: GameFolderBrowser(
+        browser: FilePanel(
           roots: const ['/home/thomas'],
           path: '/home/thomas/Photos',
           folders: const ['/home/thomas/Photos/Vacances'],
@@ -1315,7 +1327,7 @@ void main() {
       'settings_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 5),
+      settings(categoryIndex: 6),
     ),
   );
   testWidgets(
@@ -1325,7 +1337,7 @@ void main() {
       'settings_content_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 5, onContent: true),
+      settings(categoryIndex: 6, onContent: true),
     ),
   );
   testWidgets(
@@ -1335,7 +1347,7 @@ void main() {
       'settings_learning_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 5, onContent: true, learning: true),
+      settings(categoryIndex: 6, onContent: true, learning: true),
     ),
   );
   testWidgets(
@@ -1345,7 +1357,7 @@ void main() {
       'settings_appearance_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 3, rowIndex: 2, onContent: true),
+      settings(categoryIndex: 4, rowIndex: 2, onContent: true),
     ),
   );
   for (final (name, battery) in [
@@ -1411,7 +1423,7 @@ void main() {
       'settings_status_bar_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 3, rowIndex: 6, onContent: true),
+      settings(categoryIndex: 4, rowIndex: 6, onContent: true),
     ),
   );
   testWidgets(
@@ -1422,7 +1434,7 @@ void main() {
       1920,
       1080,
       // Editor position 2 (Purple) over the stored cyan.
-      settings(categoryIndex: 2, rowIndex: 1, onContent: true, editValue: 2),
+      settings(categoryIndex: 3, rowIndex: 1, onContent: true, editValue: 2),
     ),
   );
   testWidgets(
@@ -1432,7 +1444,7 @@ void main() {
       'settings_row_limit_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 3, rowIndex: 3, onContent: true, editValue: 24),
+      settings(categoryIndex: 4, rowIndex: 3, onContent: true, editValue: 24),
     ),
   );
   testWidgets(
@@ -1442,7 +1454,7 @@ void main() {
       'settings_ui_scale_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 2, rowIndex: 2, onContent: true, editValue: 125),
+      settings(categoryIndex: 3, rowIndex: 2, onContent: true, editValue: 125),
     ),
   );
   testWidgets(
@@ -1467,7 +1479,7 @@ void main() {
       'settings_ui_scale_150_1280x720',
       1280,
       720,
-      settings(categoryIndex: 2, rowIndex: 2, onContent: true, uiScale: 1.5),
+      settings(categoryIndex: 3, rowIndex: 2, onContent: true, uiScale: 1.5),
     ),
   );
   testWidgets(
@@ -1478,7 +1490,7 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 2,
+        categoryIndex: 3,
         rowIndex: 4,
         onContent: true,
         screenBlanking: true,
@@ -1492,7 +1504,7 @@ void main() {
       'settings_appearance_accent_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 2, rowIndex: 1, onContent: true),
+      settings(categoryIndex: 3, rowIndex: 1, onContent: true),
     ),
   );
   testWidgets(
@@ -1502,7 +1514,7 @@ void main() {
       'settings_appearance_volume_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, rowIndex: 1, onContent: true),
+      settings(categoryIndex: 5, rowIndex: 1, onContent: true),
     ),
   );
   testWidgets(
@@ -1514,7 +1526,7 @@ void main() {
       1080,
       // Read-only category: the controller does not enter its rows.
       settings(
-        categoryIndex: 6,
+        categoryIndex: 7,
         system: const SystemInfo(
           machine: 'switch-kiosk',
           operatingSystem: 'Debian GNU/Linux 12 (bookworm)',
@@ -1538,7 +1550,7 @@ void main() {
     ),
   );
   testWidgets(
-    'Game folders list 1920x1080',
+    'Game folders sub-page 1920x1080',
     (t) => capture(
       t,
       'settings_game_folders_1920x1080',
@@ -1547,7 +1559,8 @@ void main() {
       settings(
         categoryIndex: 1,
         onContent: true,
-        gameFolders: const GameFoldersList(1),
+        rowIndex: 1,
+        subPage: const GameFoldersSubPage(8),
       ),
     ),
   );
@@ -1561,7 +1574,8 @@ void main() {
       settings(
         categoryIndex: 1,
         onContent: true,
-        gameFolders: GameFolderBrowser(
+        subPage: const GameFoldersSubPage(8),
+        browser: FilePanel(
           roots: const ['/home/thomas', '/'],
           path: '/home/thomas/Games',
           folders: const [
@@ -1574,28 +1588,148 @@ void main() {
       ),
     ),
   );
+
+  // Added applications: with and without artwork, long command included.
+  final applications = <MenuEntry>[
+    MenuEntry(
+      id: 'manual-nightjar',
+      title: 'Nightjar',
+      exec: 'flatpak',
+      args: const ['run', 'io.github.ramazankara.nightjar'],
+      icon: '$_artDir/kodi.png',
+      badge: 'TV',
+    ),
+    MenuEntry(
+      id: 'manual-retroarch',
+      title: 'RetroArch',
+      exec: 'retroarch',
+      icon: '$_artDir/retroarch.png',
+    ),
+    const MenuEntry(
+      id: 'manual-celeste',
+      title: 'Celeste',
+      exec: '/home/thomas/Games/Celeste/Celeste',
+      cwd: '/home/thomas/Games/Celeste',
+    ),
+    const MenuEntry(
+      id: 'manual-hades',
+      title: 'Hades',
+      exec: 'umu-run',
+      args: ['/media/thomas/USB/Jeux/Hades II (Early Access)/x64/Hades2.exe'],
+      type: EntryType.x11,
+    ),
+    for (final (name, art) in [
+      ('Dolphin', 'dolphin'),
+      ('Firefox', 'firefox'),
+      ('mGBA', 'mgba'),
+      ('PPSSPP', 'ppsspp'),
+    ])
+      MenuEntry(
+        id: 'manual-$art',
+        title: name,
+        exec: art,
+        icon: '$_artDir/$art.png',
+      ),
+  ];
+  Widget applicationsPage({
+    int rowIndex = 1,
+    List<MenuEntry>? entries,
+    SettingsSubPage? subPage,
+    int? editValue,
+    double uiScale = 1,
+    Size screenSize = const Size(1920, 1080),
+  }) => settings(
+    categoryIndex: 2,
+    onContent: true,
+    rowIndex: rowIndex,
+    applications: entries ?? applications,
+    subPage: subPage,
+    editValue: editValue,
+    uiScale: uiScale,
+    screenSize: screenSize,
+  );
+  const nightjar = ApplicationSubPage('manual-nightjar', 1);
+
+  for (final (name, title, page) in [
+    ('settings_applications', 'applications list', applicationsPage()),
+    (
+      'settings_applications_empty',
+      'no application',
+      applicationsPage(rowIndex: 0, entries: const []),
+    ),
+    (
+      'settings_application_page',
+      'application sub-page, top',
+      applicationsPage(rowIndex: 0, subPage: nightjar),
+    ),
+    (
+      'settings_application_page_launch',
+      'application sub-page, window type being set',
+      applicationsPage(
+        rowIndex: ApplicationField.windowType.index,
+        subPage: nightjar,
+        editValue: 1,
+      ),
+    ),
+    (
+      'settings_application_page_bottom',
+      'application sub-page, scrolled to the end',
+      applicationsPage(
+        rowIndex: ApplicationField.remove.index,
+        subPage: nightjar,
+      ),
+    ),
+  ]) {
+    testWidgets(
+      '$title 1920x1080',
+      (t) => capture(t, '${name}_1920x1080', 1920, 1080, page),
+    );
+  }
   testWidgets(
-    'Application editor 1920x1080',
+    'application sub-page at 150 % on a small screen 1280x720',
     (t) => capture(
       t,
-      'settings_application_editor_1920x1080',
+      'settings_application_page_150_1280x720',
+      1280,
+      720,
+      applicationsPage(
+        rowIndex: ApplicationField.image.index,
+        subPage: nightjar,
+        uiScale: 1.5,
+        screenSize: const Size(1280, 720),
+      ),
+      uiScale: 1.5,
+    ),
+  );
+  testWidgets(
+    'removal confirmation 1920x1080',
+    (t) => capture(
+      t,
+      'settings_remove_confirm_1920x1080',
       1920,
       1080,
-      settings(
-        categoryIndex: 1,
-        onContent: true,
-        applications: const [
-          MenuEntry(
-            id: 'manual-nightjar',
-            title: 'Nightjar',
-            exec: 'flatpak',
-            args: ['run', 'io.github.ramazankara.nightjar'],
-            icon:
-                '/home/thomas/.local/share/flatpak/exports/share/icons/'
-                'hicolor/256x256/apps/io.github.ramazankara.nightjar.png',
+      ProviderScope(
+        overrides: [
+          modalProvider.overrideWithBuild(
+            (ref, notifier) => const RemoveConfirmState(
+              RemoveTarget.application,
+              'manual-nightjar',
+              name: 'Nightjar',
+            ),
           ),
         ],
-        gameFolders: const ApplicationEditor('manual-nightjar', 2),
+        child: scoped(
+          Stack(
+            fit: StackFit.expand,
+            children: [
+              applicationsPage(
+                rowIndex: ApplicationField.remove.index,
+                subPage: nightjar,
+              ),
+              const RemoveConfirmDialog(),
+            ],
+          ),
+        ),
       ),
     ),
   );

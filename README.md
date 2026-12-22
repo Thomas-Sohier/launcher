@@ -103,14 +103,25 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 
 ### Bibliothèque & sources
 - **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›
-  Dossiers locaux › Dossiers de jeux*. Détection automatique des exécutables (Linux ELF / scripts
+  Dossiers locaux › Dossiers de jeux* (une page avec
+  *Ajouter un dossier…* et vos dossiers ; retirer demande confirmation). Détection automatique des exécutables (Linux ELF / scripts
   `#!`, `.AppImage`, `.exe` via `exe_runner` comme `wine`/`umu-run`, `.app` sur
   macOS) et des jaquettes locales (`cover`, `poster`, `boxart`, `folder`, nom du
   jeu, `icon`).
-- **Applications ajoutées à la main** : *Paramètres › Bibliothèque ›
-  Mes ajouts › Applications ajoutées* permet de choisir un fichier exécutable ou `.desktop`,
-  changer sa commande, son image, le comportement du bouton Guide et le plein
-  écran.
+- **Applications ajoutées à la main** : *Paramètres › Applications* liste vos
+  applications (vignette, nom, commande). *Ajouter une application…* choisit un
+  fichier exécutable ou `.desktop`. **A** sur une application ouvre sa page :
+  - *Identité* : nom, sous-titre, badge (au clavier virtuel), image
+    (**Y** la retire) ;
+  - *Lancement* : fichier (le remplacer change aussi nom, commande et dossier),
+    commande, arguments (`"deux mots"`, `\` pour échapper ; aucun shell),
+    dossier de travail (**Y** l'efface), type de fenêtre (informatif), plein
+    écran (Sway seulement) ;
+  - *Comportement* : bouton Guide (*Ouvre le menu Guide*, *Revient à
+    l'accueil* ou *La ferme*) et, si le menu s'ouvre, ce que devient
+    l'application (*La met en pause*, *La laisse affichée* pour le streaming,
+    *La laisse jouer derrière* pour la musique) ;
+  - *Suppression* : après confirmation ; le fichier n'est pas supprimé.
 - **Applications installées (Linux, hors ligne)** :
   - **Steam** : lecture des manifestes locaux et jaquettes du cache ; Steam
     n'est démarré qu'au lancement d'un jeu. Démarré par le launcher, il est
@@ -127,7 +138,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   dans `hidden_entries`) et *Fermer le logiciel* (si en cours).
 
 ### Barre d'état & profil
-- **Profil** : nom (`user_name`) et avatar (initiale colorée ou image choisie
+- **Profil** : nom (`user_name`, saisi au clavier virtuel) et avatar (initiale colorée ou image choisie
   dans *Paramètres › Profil › Choisir une image…*).
 - **Indicateurs** : horloge (24 h / 12 h / masquée), date courte, réseau
   (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes sans
@@ -159,8 +170,8 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 Un panneau en bas de l'écran pour saisir un texte à la manette (AZERTY si
 l'interface est en français, sinon QWERTY ; couche de symboles pour les lignes
 de commande, lettres accentuées en accès direct). Il prend toutes les touches
-tant qu'il est ouvert (volume et bouton power exceptés). *Aucune ligne des
-Paramètres ne l'ouvre encore.*
+tant qu'il est ouvert (volume et bouton power exceptés). Il sert au nom du
+profil et aux textes d'une application ajoutée.
 
 | Entrée | Action |
 |---|---|
@@ -180,6 +191,16 @@ quitter les Paramètres ferme le clavier sans valider.
 
 > 💡 **Astuce** : si une application utilise déjà le bouton Guide, configurez
 > un **combo** (ex. View+Menu) ou un **appui long** dans *Paramètres › Manettes*.
+
+### Paramètres › Applications et dossiers de jeux
+
+| Entrée | Action |
+|---|---|
+| **A** sur une application | Ouvrir sa page |
+| **B** ou **←** sur une sous-page | Revenir à la liste, sur la même ligne |
+| **Y** sur *Image* ou *Dossier de travail* | Retirer la valeur |
+| **A** sur un dossier de jeux | Le retirer (après confirmation) |
+| **L / R** | Changer de catégorie (quitte la sous-page) |
 
 ### Modifier un réglage
 
@@ -337,7 +358,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `show_network` / `show_battery` / `show_controller_battery` | `true` | Indicateurs réseau et batteries |
 | `show_desktop_button` | `true` | Pastille *Bureau* sur Bazzite |
 
-Les applications ajoutées depuis *Paramètres › Bibliothèque › Mes ajouts* s'enregistrent
+Les applications ajoutées depuis *Paramètres › Applications* s'enregistrent
 comme `[[menu.entry]]` sans shell implicite (`exec` et `args` séparés).
 
 ---

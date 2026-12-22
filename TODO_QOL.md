@@ -32,13 +32,13 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
 
 - [x] **Avatar** : l'initiale sur une couleur dérivée du nom reste le défaut ;
   la clé `avatar` accepte `#RRGGBB` (couleur prédéfinie) ou un chemin d'image
-  (relatif à la config), et la catégorie *Paramètres › Profil* propose le nom
-  (en lecture), le cycle *Automatique* → six couleurs → *Automatique*, et
+  (relatif à la config), et la catégorie *Paramètres › Profil* propose le nom,
+  le cycle *Automatique* → six couleurs → *Automatique*, et
   *Choisir une image…* qui rouvre le navigateur de dossiers de *Jeux* en mode
   image (images avant sous-dossiers, sans « Utiliser ce dossier »). Une image
   introuvable laisse l'initiale.
-- [ ] **Nom à la manette** : `user_name` reste dans la configuration ; l'éditer
-  à la manette demande un clavier virtuel (chantier séparé).
+- [x] **Nom à la manette** : *Paramètres › Profil › Nom* ouvre le clavier
+  virtuel.
 
 ## Accueil
 

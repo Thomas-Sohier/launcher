@@ -68,13 +68,18 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   on quitte le jeu, fenêtre trouvée par PID de l'arbre (Proton). `ProcessPort.launch(isCancelled:)` permet d'annuler l'attente du jeu (3 min
   max), branché sur `_disposed` dans `AppController`. Refus quand
   le Steam de KDE tourne (gamescope imbriqué en mode Bureau).
-- [ ] **Clavier virtuel à la manette** : le clavier existe (`VirtualKeyboard`,
-  `textEntryProvider`, voir `docs/ui-architecture.md` § Clavier virtuel). Reste
-  à le brancher sur les lignes des Paramètres : nom, arguments, dossier de
-  travail, badge et sous-titre d'une application ajoutée, nom du profil.
-  À valider sur la cible : lisibilité à 150 % sur la Legion Go, saisie AltGr et
-  touches mortes (^ puis e) d'un clavier physique, qui ne passent pas par la
-  composition de texte du système.
+- [x] **Clavier virtuel à la manette** branché sur les lignes des Paramètres
+  (nom du profil, textes d'une application ajoutée).
+- [ ] **Clavier virtuel, à valider sur la cible** : lisibilité à 150 % sur la
+  Legion Go, saisie AltGr et touches mortes (^ puis e) d'un clavier physique,
+  qui ne passent pas par la composition de texte du système.
+- [ ] **Jaquette dont le chemin contient des espaces** : `MenuEntry.artwork`
+  passe par `Uri.parse` et `AppArtwork.resolve` par `toString()` ; le chemin
+  est encodé (`%20`) et la tuile d'accueil ne trouve probablement pas l'image
+  (les Paramètres, eux, utilisent `AppArtwork.path`).
+- [ ] **Type de fenêtre sans effet** : `EntryType` n'est affiché que dans les
+  informations de la tuile ; le lancement ne le lit pas. L'utiliser ou le
+  retirer.
 - [x] **Couches : `AllSoftwareFolder` dans la couche application** : le
   modèle `focus_state.dart` importe `catalog_order.dart` pour le tester ;
   déplacer `AllSoftwareFolder` dans les modèles du catalogue.

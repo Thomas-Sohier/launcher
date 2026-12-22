@@ -2,9 +2,7 @@
 // and Controllers. B (or the page's own exit) leaves through [ShellRoutes].
 
 import 'package:launcher_input/launcher_input.dart';
-import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
-import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
@@ -17,18 +15,18 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
 class SettingsInput extends ShellInput {
-  SettingsInput(super.ref, this._routes) : _gameFolders = GameFoldersInput(ref);
+  SettingsInput(super.ref, this._routes) : _browser = FileBrowserInput(ref);
 
   final ShellRoutes _routes;
-  final GameFoldersInput _gameFolders;
+  final FileBrowserInput _browser;
 
   void handle(NavKey key) {
     final nav = ref.read(settingsNavProvider);
     final notifier = ref.read(settingsNavProvider.notifier);
 
-    // The game-folders panel sits above the page and owns every key.
+    // The file browser sits above the page and owns every key.
     if (ref.read(filePanelProvider) case final panel?) {
-      return _gameFolders.handle(key, panel);
+      return _browser.handle(key, panel);
     }
 
     if (nav.editValue case final value?) return _edit(key, nav, value);
@@ -49,7 +47,13 @@ class SettingsInput extends ShellInput {
       case NavKey.down:
         cursor(notifier.down());
       case NavKey.left:
-        cursor(notifier.backToSidebar());
+        // On a sub-page, left goes back one level, not to the sidebar.
+        if (nav.subPage != null) {
+          sfx(SoundEffect.back);
+          notifier.closeSubPage();
+        } else {
+          cursor(notifier.backToSidebar());
+        }
       case NavKey.right:
         cursor(notifier.intoContent());
       case NavKey.l:
@@ -65,27 +69,27 @@ class SettingsInput extends ShellInput {
           sfx(
             notifier.intoContent() ? SoundEffect.select : SoundEffect.boundary,
           );
-        } else if (nav.row.editor case final editor?) {
-          sfx(SoundEffect.select);
-          notifier.startEditing(editor.position(ref.read(settingsProvider)));
-        } else {
-          switch (nav.row.action) {
-            // "Connected controllers" leads to the Controllers page: the row's
-            // action is a route change, so the shell owns it.
-            case SettingsRowAction.openControllers:
-              sfx(SoundEffect.select);
-              _routes.openControllers();
-            case final action?:
-              sfx(SoundEffect.select);
-              // SettingsActions owns persistence and learning side effects.
-              run(ref.read(settingsActionsProvider).execute(action));
-            case null:
-              sfx(SoundEffect.boundary);
-          }
+          return;
+        }
+        switch (nav.subPage) {
+          case ApplicationSubPage(:final id):
+            _activateApplicationRow(id, kApplicationRows[nav.rowIndex]);
+          case GameFoldersSubPage():
+            _activateFolderRow(nav.rowIndex);
+          case null when nav.category.listsApplications:
+            _activateApplicationList(nav.rowIndex);
+          case null:
+            _activateRow(nav.row);
+        }
+      case NavKey.y:
+        if (nav.subPage case ApplicationSubPage(:final id)) {
+          _clear(id, kApplicationRows[nav.rowIndex]);
         }
       case NavKey.b:
         sfx(SoundEffect.back);
-        if (nav.onContent) {
+        if (nav.subPage != null) {
+          notifier.closeSubPage();
+        } else if (nav.onContent) {
           notifier.backToSidebar();
         } else {
           _routes.leaveSettings();
@@ -93,6 +97,103 @@ class SettingsInput extends ShellInput {
       default:
         break;
     }
+  }
+
+  void _activateRow(RowDef? row) {
+    if (row?.editor case final editor?) {
+      sfx(SoundEffect.select);
+      ref
+          .read(settingsNavProvider.notifier)
+          .startEditing(editor.position(ref.read(settingsProvider)));
+      return;
+    }
+    switch (row?.action) {
+      // "Connected controllers" leads to the Controllers page: the row's
+      // action is a route change, so the shell owns it.
+      case SettingsRowAction.openControllers:
+        sfx(SoundEffect.select);
+        _routes.openControllers();
+      case final action?:
+        sfx(SoundEffect.select);
+        // SettingsActions owns persistence and learning side effects.
+        run(ref.read(settingsActionsProvider).execute(action));
+      case null:
+        sfx(SoundEffect.boundary);
+    }
+  }
+
+  /// Row 0 adds an application, the others open theirs.
+  void _activateApplicationList(int index) {
+    sfx(SoundEffect.select);
+    if (index == 0) {
+      run(ref.read(filePanelProvider.notifier).open(FolderPicker.application));
+      return;
+    }
+    final entry = ref
+        .read(configProvider)
+        .value
+        ?.allEntries
+        .elementAtOrNull(index - 1);
+    if (entry != null) {
+      ref.read(settingsNavProvider.notifier).openApplication(entry.id);
+    }
+  }
+
+  /// Row 0 adds a game folder, the others ask before forgetting theirs.
+  void _activateFolderRow(int index) {
+    sfx(SoundEffect.select);
+    if (index == 0) {
+      run(ref.read(filePanelProvider.notifier).open(FolderPicker.gameFolder));
+      return;
+    }
+    final folder = ref
+        .read(settingsProvider)
+        .gameFolders
+        .elementAtOrNull(index - 1);
+    if (folder != null) {
+      modal.show(
+        RemoveConfirmState(RemoveTarget.gameFolder, folder, name: folder),
+      );
+    }
+  }
+
+  void _activateApplicationRow(String id, ApplicationRowDef row) {
+    final entry = ref.read(configProvider).value?.entryById(id);
+    if (entry == null) return;
+    final actions = ref.read(settingsActionsProvider);
+    sfx(SoundEffect.select);
+    switch (row.kind) {
+      case ApplicationRowKind.text:
+        run(actions.editApplicationText(id, row));
+      case ApplicationRowKind.browse:
+        run(
+          ref.read(filePanelProvider.notifier).open(switch (row.field) {
+            ApplicationField.image => FolderPicker.applicationImage,
+            ApplicationField.workingFolder => FolderPicker.applicationFolder,
+            _ => FolderPicker.applicationFile,
+          }, target: id),
+        );
+      case ApplicationRowKind.choice:
+        ref
+            .read(settingsNavProvider.notifier)
+            .startEditing(row.editor!.position(entry));
+      case ApplicationRowKind.toggle:
+        run(actions.toggleApplicationFullscreen(id));
+      case ApplicationRowKind.remove:
+        modal.show(
+          RemoveConfirmState(RemoveTarget.application, id, name: entry.title),
+        );
+    }
+  }
+
+  /// Y empties an optional value.
+  void _clear(String id, ApplicationRowDef row) {
+    final entry = ref.read(configProvider).value?.entryById(id);
+    final canClear = row.canClear;
+    if (entry == null || canClear == null) return;
+    if (!canClear(entry)) return sfx(SoundEffect.boundary);
+    sfx(SoundEffect.select);
+    run(ref.read(settingsActionsProvider).clearApplicationValue(id, row.field));
   }
 
   /// A row holds the focus: ←/→ move the value by a step, L/R by a large one
@@ -113,7 +214,18 @@ class SettingsInput extends ShellInput {
       case NavKey.a:
         sfx(SoundEffect.select);
         notifier.stopEditing();
-        run(ref.read(settingsActionsProvider).saveEdit(nav.row, value));
+        final actions = ref.read(settingsActionsProvider);
+        if (nav.subPage case ApplicationSubPage(:final id)) {
+          run(
+            actions.saveApplicationEdit(
+              id,
+              kApplicationRows[nav.rowIndex],
+              value,
+            ),
+          );
+        } else if (nav.row case final row?) {
+          run(actions.saveEdit(row, value));
+        }
       case NavKey.b:
         sfx(SoundEffect.back);
         notifier.stopEditing();
@@ -123,14 +235,12 @@ class SettingsInput extends ShellInput {
   }
 }
 
-/// Settings → Games → Game folders and Settings → Applications: the list and
-/// its browser.
-class GameFoldersInput extends ShellInput {
-  GameFoldersInput(super.ref);
+/// The file browser of Settings.
+class FileBrowserInput extends ShellInput {
+  FileBrowserInput(super.ref);
 
   void handle(NavKey key, FilePanel panel) {
     final notifier = ref.read(filePanelProvider.notifier);
-    if (panel is ApplicationEditor) return _edit(key, panel);
     switch (key) {
       case NavKey.up:
         cursor(notifier.move(-1));
@@ -141,7 +251,7 @@ class GameFoldersInput extends ShellInput {
       case NavKey.b:
         sfx(SoundEffect.back);
         notifier.back();
-      case NavKey.y when panel is GameFolderBrowser:
+      case NavKey.y:
         sfx(SoundEffect.select);
         notifier.toggleHidden();
       default:
@@ -151,137 +261,58 @@ class GameFoldersInput extends ShellInput {
 
   void _activate(FilePanel panel) {
     final notifier = ref.read(filePanelProvider.notifier);
-    final items = notifier.items;
     switch (panel) {
-      case GameFoldersList(:final picker):
-        sfx(SoundEffect.select);
-        switch (panel.selectedFolder(items)) {
-          case final item? when picker == FolderPicker.application:
-            notifier.edit(item);
-          case final item?:
-            // The cursor stays on the row that slides up into the gap.
-            notifier.show(panel.selected.clamp(0, items.length - 1), picker);
-            run(ref.read(settingsActionsProvider).removeGameFolder(item));
-          case null:
-            run(notifier.browse(null));
-        }
-      case GameFolderBrowser(loading: true):
+      case FilePanel(loading: true):
         sfx(SoundEffect.boundary);
-      case GameFolderBrowser(:final selectedFile?, :final picker):
+      case FilePanel(:final selectedFile?):
         sfx(SoundEffect.select);
-        run(_pick(selectedFile, picker));
-      case GameFolderBrowser(:final selectedFolder?):
+        run(_pick(selectedFile, panel));
+      case FilePanel(:final selectedFolder?):
         sfx(SoundEffect.select);
         run(notifier.browse(selectedFolder));
-      case GameFolderBrowser(:final path?, :final picker):
+      case FilePanel(:final path?):
         sfx(SoundEffect.select);
-        run(_pick(path, picker));
-      case GameFolderBrowser():
+        run(_pick(path, panel));
+      case FilePanel():
         sfx(SoundEffect.boundary);
-      case ApplicationEditor():
-        break; // handled by _edit
     }
   }
 
-  /// The editor of an added application: ↑/↓ rows, A acts, ←/→ cycles the
-  /// options, Y drops the image, B back to the list.
-  void _edit(NavKey key, ApplicationEditor editor) {
-    final notifier = ref.read(filePanelProvider.notifier);
+  /// Closes the browser and saves what it picked; after an addition the
+  /// cursor lands on the new row of the list.
+  Future<void> _pick(String path, FilePanel panel) async {
     final actions = ref.read(settingsActionsProvider);
-    final id = editor.id;
-    final entry = ref.read(configProvider).value?.entryById(id);
-    if (entry == null) {
-      notifier.show(0, FolderPicker.application);
-      return;
-    }
-    Future<void> update(MenuEntry Function(MenuEntry) change) =>
-        actions.updateApplication(
-          id,
-          change,
-          strings.labelled('Application updated', entry.title),
-        );
-    void cycle(int step) {
-      sfx(SoundEffect.move);
-      switch (editor.field) {
-        case ApplicationField.profile:
-          const all = AppProfile.values;
-          final next = all[(all.indexOf(entry.profile) + step) % all.length];
-          run(update((e) => e.copyWith(profile: next)));
-        case ApplicationField.fullscreen:
-          run(update((e) => e.copyWith(fullscreen: !e.fullscreen)));
-        default:
-          sfx(SoundEffect.boundary);
-      }
-    }
-
-    switch (key) {
-      case NavKey.up:
-        cursor(notifier.move(-1));
-      case NavKey.down:
-        cursor(notifier.move(1));
-      case NavKey.left:
-        cycle(-1 + AppProfile.values.length);
-      case NavKey.right:
-        cycle(1);
-      case NavKey.b:
-        sfx(SoundEffect.back);
-        notifier.back();
-      case NavKey.y when editor.field == ApplicationField.image:
-        if (entry.icon == null) return sfx(SoundEffect.boundary);
-        sfx(SoundEffect.select);
-        run(update((e) => e.copyWith(clearIcon: true)));
-      case NavKey.a:
-        switch (editor.field) {
-          case ApplicationField.file:
-            sfx(SoundEffect.select);
-            notifier.browseFor(FolderPicker.applicationFile);
-          case ApplicationField.image:
-            sfx(SoundEffect.select);
-            notifier.browseFor(FolderPicker.applicationImage);
-          case ApplicationField.profile || ApplicationField.fullscreen:
-            cycle(1);
-          case ApplicationField.remove:
-            sfx(SoundEffect.select);
-            final index = notifier.items.indexOf(id);
-            run(actions.removeApplication(id));
-            notifier.show(
-              index.clamp(0, notifier.items.length),
-              FolderPicker.application,
-            );
-        }
-      default:
-        break;
-    }
-  }
-
-  /// Saves what the browser picked: a game folder or an application, then
-  /// back to its list with the cursor on it; a profile picture, then closes
-  /// the browser — the row behind it now shows its name.
-  Future<void> _pick(String path, FolderPicker picker) async {
-    final actions = ref.read(settingsActionsProvider);
-    final notifier = ref.read(filePanelProvider.notifier);
-    switch (picker) {
+    final nav = ref.read(settingsNavProvider.notifier);
+    ref.read(filePanelProvider.notifier).hide();
+    switch (panel.picker) {
       case FolderPicker.gameFolder:
         await actions.addGameFolder(path);
-        notifier.show(notifier.items.indexOf(path) + 1);
+        final at = ref.read(settingsProvider).gameFolders.indexOf(path);
+        if (ref.read(settingsNavProvider).subPage is GameFoldersSubPage) {
+          nav.moveTo(at + 1);
+        }
       case FolderPicker.application:
         await actions.addApplication(path);
-        notifier.show(notifier.items.indexOf(manualEntryId(path)) + 1, picker);
+        final state = ref.read(settingsNavProvider);
+        final entries = ref.read(configProvider).value?.allEntries ?? const [];
+        final at = entries.indexWhere((e) => e.id == manualEntryId(path));
+        if (state.subPage == null && state.category.listsApplications) {
+          nav.moveTo(at + 1);
+        }
       case FolderPicker.applicationFile:
-        final id = notifier.editing!;
-        await actions.replaceApplicationFile(id, path);
-        notifier.edit(id, ApplicationField.file.index);
+        await actions.replaceApplicationFile(panel.target!, path);
       case FolderPicker.applicationImage:
-        final id = notifier.editing!;
-        await actions.updateApplication(
-          id,
+        await actions.changeApplication(
+          panel.target!,
           (e) => e.copyWith(icon: path),
-          strings.labelled('Image', p.basename(path)),
         );
-        notifier.edit(id, ApplicationField.image.index);
+      case FolderPicker.applicationFolder:
+        await actions.changeApplication(
+          panel.target!,
+          (e) => e.copyWith(cwd: path),
+        );
       case FolderPicker.avatar:
         await actions.setAvatarPicture(path);
-        notifier.hide();
     }
   }
 }

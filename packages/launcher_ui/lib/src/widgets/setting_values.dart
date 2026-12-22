@@ -45,9 +45,13 @@ class SettingValue extends StatelessWidget {
       children: [
         ..._illustration(context, level, swatch, previewRatio),
         if (chevrons) _Chevron(left: true, lit: selected),
-        Text(
-          text,
-          style: readOnly ? style.text.valueReadOnly : style.text.value,
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: readOnly ? style.text.valueReadOnly : style.text.value,
+          ),
         ),
         if (chevrons) _Chevron(left: false, lit: selected),
       ],

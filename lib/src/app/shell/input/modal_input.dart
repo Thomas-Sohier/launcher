@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/power/models/power_menu_state.dart'
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
@@ -158,6 +159,35 @@ class CloseGameInput extends ShellInput {
         run(lifecycle?.closeActive());
       case NavKey.b:
         closeModal(SoundEffect.menuClose);
+      default:
+        break;
+    }
+  }
+}
+
+/// Settings' "remove it?" prompt, for an application or a game folder.
+class RemoveConfirmInput extends ShellInput {
+  RemoveConfirmInput(super.ref);
+
+  void handle(NavKey key, RemoveConfirmState prompt) {
+    switch (key) {
+      case NavKey.up:
+        moveModal(prompt.moved(-1));
+      case NavKey.down:
+        moveModal(prompt.moved(1));
+      case NavKey.a:
+        if (prompt.selected == RemoveChoice.cancel) {
+          return closeModal(SoundEffect.back);
+        }
+        modal.hide();
+        sfx(SoundEffect.select);
+        final actions = ref.read(settingsActionsProvider);
+        run(switch (prompt.target) {
+          RemoveTarget.application => actions.removeApplication(prompt.id),
+          RemoveTarget.gameFolder => actions.removeGameFolder(prompt.id),
+        });
+      case NavKey.b:
+        closeModal(SoundEffect.back);
       default:
         break;
     }
