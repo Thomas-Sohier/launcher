@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/feedback_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -42,7 +43,11 @@ class ShellInput {
   ModalNotifier get modal => ref.read(modalProvider.notifier);
   AppStrings get strings => ref.read(stringsProvider);
 
-  void sfx(SoundEffect effect) => ref.read(soundEffectsProvider).play(effect);
+  /// The boundary sound comes with its nudge on the focused element.
+  void sfx(SoundEffect effect) {
+    ref.read(soundEffectsProvider).play(effect);
+    if (effect == SoundEffect.boundary) ref.read(focusFeedbackProvider).bump();
+  }
 
   /// Replaces the modal in the slot (selection moved) with the move sound.
   void moveModal(LauncherModal next) {

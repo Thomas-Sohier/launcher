@@ -18,4 +18,5 @@ enum SettingsRowAction {
   toggleCloseSteam,
   toggleFsr4Upgrade,
   refreshAppSources,
+  toggleAnimations,
 }

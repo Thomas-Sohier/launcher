@@ -137,31 +137,41 @@ class _SettingsContentHost extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        switch (subPage) {
-          // Gone from the configuration: the navigation is on its way back.
-          ApplicationSubPage() when entry == null => const SizedBox.shrink(),
-          ApplicationSubPage() => ApplicationPage(
-            key: ValueKey(entry!.id),
-            fixedNav: fixed,
-            entry: entry,
+        // A category comes in from its side of the sidebar, a sub-page from
+        // the right, and the page it was opened from back from the left.
+        ContentSwitcher(
+          value: category,
+          child: ContentSwitcher(
+            value: subPage == null ? 0 : 1,
+            axis: Axis.horizontal,
+            child: switch (subPage) {
+              // Gone from the configuration: the navigation is on its way back.
+              ApplicationSubPage() when entry == null =>
+                const SizedBox.shrink(),
+              ApplicationSubPage() => ApplicationPage(
+                key: ValueKey(entry!.id),
+                fixedNav: fixed,
+                entry: entry,
+              ),
+              GameFoldersSubPage() => GameFoldersList(
+                fixedNav: fixed,
+                folders: live.gameFolders,
+              ),
+              null when kSettingsSchema[category].listsApplications =>
+                ApplicationsList(
+                  fixedNav: fixed,
+                  category: kSettingsSchema[category],
+                  applications: view.applications,
+                ),
+              null => _SettingsContentPane(
+                fixedNav: fixed,
+                categoryIndex: category,
+                view: view,
+                settings: live,
+              ),
+            },
           ),
-          GameFoldersSubPage() => GameFoldersList(
-            fixedNav: fixed,
-            folders: live.gameFolders,
-          ),
-          null when kSettingsSchema[category].listsApplications =>
-            ApplicationsList(
-              fixedNav: fixed,
-              category: kSettingsSchema[category],
-              applications: view.applications,
-            ),
-          null => _SettingsContentPane(
-            fixedNav: fixed,
-            categoryIndex: category,
-            view: view,
-            settings: live,
-          ),
-        },
+        ),
         if (learning) const _LearningOverlay(),
         if (panel != null) FilePanelView(panel: panel),
       ],
@@ -353,19 +363,12 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
       widget.settings,
       screenBlanking: widget.view.screenBlanking,
     );
-    final duration = animate
-        ? context.style.settings.scrollAnimation
-        : Duration.zero;
+    // Without animation: opened there, not scrolled there.
+    final motion = animate
+        ? context.motion
+        : const LauncherMotion(enabled: false);
     if (selectable.isEmpty || rowIndex == selectable.first) {
-      if (animate) {
-        _scrollController.animateTo(
-          0,
-          duration: duration,
-          curve: Curves.easeOutCubic,
-        );
-      } else {
-        _scrollController.jumpTo(0);
-      }
+      _scrollController.scrollTo(0, motion: motion);
       return;
     }
     final target = rowIndex < _rowKeys.length
@@ -375,8 +378,8 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     Scrollable.ensureVisible(
       target,
       alignment: .35,
-      duration: duration,
-      curve: Curves.easeOutCubic,
+      duration: motion.medium,
+      curve: motion.standard,
     );
   }
 

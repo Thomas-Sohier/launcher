@@ -58,14 +58,14 @@ class QuickMenu extends ConsumerWidget {
               ),
       ),
     );
-    if (menu == null) return const SizedBox.shrink();
+    if (menu == null) return const ModalPresence(child: null);
     final (:lines, :hasGame, :appTitle, :hasOverride) = ref.watch(
       _structureProvider,
     );
     ref.watch(connectivityFollowerProvider);
     // Advanced settings and new lines move the rows: reveal the selection.
     final layout = (menu.advancedOpen, lines);
-    return ModalScope(
+    final panel = ModalScope(
       builder: (context) {
         final strings = context.launcher.strings;
         final style = context.style;
@@ -104,10 +104,7 @@ class QuickMenu extends ConsumerWidget {
           ),
           body: [
             SizedBox(height: modal.itemInset),
-            AnimatedSize(
-              duration: modal.animation,
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
+            _Unfold(
               child: folded
                   ? const QuickSummary()
                   : Column(
@@ -158,6 +155,27 @@ class QuickMenu extends ConsumerWidget {
           ],
         );
       },
+    );
+    return ModalPresence(child: panel);
+  }
+}
+
+/// The upper block growing and shrinking as it folds.
+class _Unfold extends StatelessWidget {
+  const _Unfold({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = context.motion;
+    // AnimatedSize relays itself out in place with a zero duration.
+    if (!motion.enabled) return child;
+    return AnimatedSize(
+      duration: motion.medium,
+      curve: motion.standard,
+      alignment: Alignment.topCenter,
+      child: child,
     );
   }
 }

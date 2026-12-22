@@ -6,6 +6,7 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/launcher_motion.dart';
 import '../theme/launcher_style.dart';
 import '../touch/touch_input.dart';
 import 'focus_frame.dart';
@@ -42,7 +43,7 @@ class LibraryRow extends StatelessWidget {
         active: selected,
         radius: style.radii.row,
         child: AnimatedContainer(
-          duration: metrics.rowAnimation,
+          duration: context.motion.fast,
           height: metrics.libraryRowHeight,
           padding: metrics.libraryRowPadding,
           decoration: style.surfaces.listRow(focused: selected),

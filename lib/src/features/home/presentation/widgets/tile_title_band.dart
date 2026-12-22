@@ -38,12 +38,11 @@ class TileTitleBand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final home = context.style.home;
     return SizedBox(
       height: height,
       child: AnimatedOpacity(
         opacity: visible ? 1 : 0,
-        duration: home.dockAnimation,
+        duration: context.motion.fast,
         child: CustomSingleChildLayout(
           delegate: _TitleLayout(
             anchorX: anchorX,
@@ -51,7 +50,13 @@ class TileTitleBand extends StatelessWidget {
             safeInset: safeInset,
             gap: gap,
           ),
-          child: SelectedTitle(node: node),
+          // The new name fades in under the cursor, already in place.
+          child: ContentSwitcher(
+            value: node.id,
+            direction: 0,
+            from: .2,
+            child: SelectedTitle(node: node),
+          ),
         ),
       ),
     );

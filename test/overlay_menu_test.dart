@@ -126,6 +126,8 @@ void main() {
 
     testWidgets('docks on the left, full height', (tester) async {
       await pump(tester);
+      // Past the slide in from the left edge.
+      await tester.pump(const Duration(milliseconds: 500));
       final panel = tester.getRect(find.byKey(const ValueKey('overlay-panel')));
       expect(panel.left, 0);
       expect(

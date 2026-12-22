@@ -93,11 +93,16 @@ class QuickRowItem extends ConsumerWidget {
           SizedBox(height: modal.sliderGap),
           ClipRRect(
             borderRadius: style.radii.borderSmall,
-            child: LinearProgressIndicator(
-              value: fraction.clamp(0.0, 1.0),
-              minHeight: modal.sliderHeight,
-              color: style.colors.accent,
-              backgroundColor: style.colors.divider,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: fraction.clamp(0.0, 1.0)),
+              duration: context.motion.medium,
+              curve: context.motion.standard,
+              builder: (context, level, _) => LinearProgressIndicator(
+                value: level,
+                minHeight: modal.sliderHeight,
+                color: style.colors.accent,
+                backgroundColor: style.colors.divider,
+              ),
             ),
           ),
         ],
@@ -111,8 +116,8 @@ class QuickRowItem extends ConsumerWidget {
         active: highlighted,
         radius: style.radii.small,
         child: AnimatedContainer(
-          duration: modal.animation,
-          curve: Curves.easeOutCubic,
+          duration: context.motion.fast,
+          curve: context.motion.standard,
           padding: modal.quickRowPadding,
           decoration: style.surfaces.menuRow(focused: highlighted),
           child: content,
@@ -214,7 +219,7 @@ class _Segments extends ConsumerWidget {
               child: Touchable(
                 target: TouchItem(TouchArea.choice, QuickSegment(id)),
                 child: AnimatedContainer(
-                  duration: modal.animation,
+                  duration: context.motion.fast,
                   height: modal.segmentHeight,
                   alignment: Alignment.center,
                   decoration: style.surfaces.segment(selected: id == current),

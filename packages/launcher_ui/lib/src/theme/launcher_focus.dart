@@ -19,6 +19,13 @@ class LauncherFocusStyle {
   double get glowBlur => 14 * unit * .5;
   double get coreWidth => (thickness * .28).clamp(1.0, 3.0);
 
+  // Focus feedback: how much a focused element lifts, how far it goes down
+  // when activated and how far it nudges against an edge.
+  double get tileLift => 1.04;
+  double get dockLift => 1.08;
+  double get pressInset => 6 * unit;
+  double get nudge => 9 * unit;
+
   // Motion.
   final Duration pulse = const Duration(milliseconds: 900);
 
@@ -26,7 +33,7 @@ class LauncherFocusStyle {
   /// accent. Even, so it ends where it started. Bounded: an endless pulse
   /// keeps the engine drawing every frame at idle (~57 % of a core).
   final int pulsePasses = 6;
-  final Duration pop = const Duration(milliseconds: 220);
+  final Duration pop = const Duration(milliseconds: 160);
 
   // Colour at pulse position [t] (0 accent … 1 glow) and entry opacity
   // [opacity] (0 … 1).

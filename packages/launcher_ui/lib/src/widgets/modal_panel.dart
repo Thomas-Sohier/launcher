@@ -7,6 +7,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/launcher_motion.dart';
 import '../theme/launcher_style.dart';
 import '../touch/touch_input.dart';
 import 'controller_hints.dart';
@@ -31,8 +32,12 @@ class ModalScrim extends StatelessWidget {
     super.key,
     this.color,
     this.alignment = Alignment.center,
+    this.entrance,
     required this.child,
   });
+
+  /// Fades the veil in (the panel over it animates itself).
+  final Animation<double>? entrance;
 
   /// Defaults to the modal scrim.
   final Color? color;
@@ -40,17 +45,26 @@ class ModalScrim extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: color ?? context.style.colors.scrim,
-    child: Align(alignment: alignment, child: child),
-  );
+  Widget build(BuildContext context) {
+    final veil = ColoredBox(color: color ?? context.style.colors.scrim);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (entrance case final entrance?)
+          FadeTransition(opacity: entrance, child: veil)
+        else
+          veil,
+        Align(alignment: alignment, child: child),
+      ],
+    );
+  }
 }
 
 /// Where a panel sits: a centred dialog, or full height against an edge (the
 /// Guide on the left, the quick menu on the right).
 enum ModalPlacement { center, left, right }
 
-class ModalPanel extends StatelessWidget {
+class ModalPanel extends StatefulWidget {
   const ModalPanel({
     super.key,
     this.panelKey,
@@ -75,7 +89,73 @@ class ModalPanel extends StatelessWidget {
   final List<ControllerHint> hints;
 
   @override
+  State<ModalPanel> createState() => _ModalPanelState();
+}
+
+/// Coming in: a centred dialog fades and grows a little, a side panel slides
+/// from its edge; the veil fades with it.
+class _ModalPanelState extends State<ModalPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this);
+  late final CurvedAnimation _entrance = CurvedAnimation(
+    parent: _controller,
+    curve: const LauncherMotion().standard,
+  );
+  var _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final motion = context.motion;
+    if (!motion.enabled) {
+      _controller.value = 1;
+    } else if (!_started) {
+      _controller
+        ..duration = motion.slow
+        ..forward();
+    }
+    _started = true;
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _enter(Widget panel) {
+    if (widget.placement == ModalPlacement.center) {
+      return FadeTransition(
+        opacity: _entrance,
+        child: ScaleTransition(
+          scale: Tween<double>(
+            begin: context.style.modal.entranceScale,
+            end: 1,
+          ).animate(_entrance),
+          child: panel,
+        ),
+      );
+    }
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: Offset(widget.placement == ModalPlacement.left ? -1 : 1, 0),
+        end: Offset.zero,
+      ).animate(_entrance),
+      child: panel,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ModalPanel(
+      :panelKey,
+      :placement,
+      :statusStrip,
+      :header,
+      :body,
+      :hints,
+    ) = widget;
     final style = context.style;
     final modal = style.modal;
     final footer = ModalHintFooter(hints: hints);
@@ -86,39 +166,42 @@ class ModalPanel extends StatelessWidget {
         ModalPlacement.left => Alignment.centerLeft,
         ModalPlacement.right => Alignment.centerRight,
       },
-      child: Container(
-        key: panelKey,
-        width: side ? modal.sidePanelWidth : modal.panelWidth,
-        height: side ? double.infinity : null,
-        decoration: side ? style.surfaces.sidePanel : style.surfaces.panel,
-        child: Column(
-          mainAxisSize: side ? MainAxisSize.max : MainAxisSize.min,
-          crossAxisAlignment: side
-              ? CrossAxisAlignment.center
-              : CrossAxisAlignment.stretch,
-          children: [
-            ?statusStrip,
-            header,
-            const Rule(),
-            if (side)
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: body,
+      entrance: _entrance,
+      child: _enter(
+        Container(
+          key: panelKey,
+          width: side ? modal.sidePanelWidth : modal.panelWidth,
+          height: side ? double.infinity : null,
+          decoration: side ? style.surfaces.sidePanel : style.surfaces.panel,
+          child: Column(
+            mainAxisSize: side ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: side
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.stretch,
+            children: [
+              ?statusStrip,
+              header,
+              const Rule(),
+              if (side)
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: body,
+                    ),
                   ),
-                ),
-              )
-            else
-              ...body,
-            if (side) ...[
-              footer,
-              SizedBox(height: modal.itemInset),
-            ] else ...[
-              SizedBox(height: modal.itemInset),
-              footer,
+                )
+              else
+                ...body,
+              if (side) ...[
+                footer,
+                SizedBox(height: modal.itemInset),
+              ] else ...[
+                SizedBox(height: modal.itemInset),
+                footer,
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -216,8 +299,8 @@ class ModalMenuItem extends StatelessWidget {
         active: highlighted,
         radius: style.radii.small,
         child: AnimatedContainer(
-          duration: modal.animation,
-          curve: Curves.easeOutCubic,
+          duration: context.motion.fast,
+          curve: context.motion.standard,
           height: height ?? modal.itemHeight,
           padding: modal.itemPadding,
           decoration: style.surfaces.menuRow(focused: highlighted),

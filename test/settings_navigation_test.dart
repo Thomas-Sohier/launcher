@@ -62,7 +62,7 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, about.rows.length - 1);
   });
 
-  test('display holds language, accent, size and tile shape', () {
+  test('display holds language, accent, size, tile shape and animations', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
@@ -81,12 +81,20 @@ void main() {
         .toList();
     expect(
       [for (final row in rows) row.label],
-      ['Language', 'Accent colour', 'Interface size', 'Tile shape'],
+      [
+        'Language',
+        'Accent colour',
+        'Interface size',
+        'Tile shape',
+        'Animations',
+      ],
     );
-    expect(rows.every((row) => row.editor != null), isTrue);
+    // Every row but the on/off one is edited with the arrows.
+    expect(rows.every((row) => row.isSelectable), isTrue);
     for (var row = 1; row < rows.length; row++) {
       expect(navigation.down(), isTrue);
-      expect(container.read(settingsNavProvider).rowIndex, row);
+      final nav = container.read(settingsNavProvider);
+      expect(nav.rowIndex, nav.category.rows.indexOf(rows[row]));
     }
     expect(navigation.down(), isFalse);
   });

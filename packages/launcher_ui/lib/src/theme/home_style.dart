@@ -222,7 +222,6 @@ class HomeStyle {
 
   final double dockIconFraction = .46;
   double get dockLabelGap => 16 * unit;
-  final Duration dockAnimation = const Duration(milliseconds: 160);
 
   /// Round dock button.
   BoxDecoration get dockDisc =>

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/launcher_style.dart';
 import '../touch/touch_input.dart';
+import 'content_switcher.dart';
 import 'rule.dart';
 
 /// A controller glyph used by the footer and modal hints: a filled disc with
@@ -59,7 +60,13 @@ class ControllerHint extends StatelessWidget {
       children: [
         ControllerButtonGlyph(label: button),
         SizedBox(width: style.settings.hintGap),
-        Text(label, style: style.text.body),
+        // A hint whose action changes says so with a short fade.
+        ContentSwitcher(
+          value: label,
+          direction: 0,
+          from: .25,
+          child: Text(label, style: style.text.body),
+        ),
       ],
     );
     // A drawn button is pressed by touching it: B is the way back on a touch

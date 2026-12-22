@@ -161,6 +161,10 @@ final _fields =
         set: (s) => s.copyWith(language: 'fr'),
         get: (s) => s.language,
       ),
+      'animations': (
+        set: (s) => s.copyWith(animations: false),
+        get: (s) => s.animations,
+      ),
       'soundEffects': (
         set: (s) => s.copyWith(soundEffects: false),
         get: (s) => s.soundEffects,

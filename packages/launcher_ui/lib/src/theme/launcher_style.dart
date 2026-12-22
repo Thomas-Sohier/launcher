@@ -41,6 +41,9 @@ import 'settings_style.dart';
 class LauncherStyle {
   LauncherStyle(this.theme, this.unit);
 
+  /// How far new content travels when it replaces other content.
+  double get contentShift => 28 * unit;
+
   final LauncherTheme theme;
 
   /// Responsive multiplier of the 1080p reference. Exposed for geometry that

@@ -47,7 +47,8 @@ export PATH="$HOME/flutter/bin:$PATH"
 flutter test --update-goldens test/screenshot_test.dart
 ```
 
-Écrans générés dans `test/goldens/` :
+Écrans générés dans `test/goldens/` (états au repos : la tuile ou le bouton
+visé est soulevé, aucune animation n'est figée à mi-course) :
 
 | Fichier | Vue |
 |---|---|
@@ -88,7 +89,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `settings_application_page*.png` | Paramètres › Applications › une application : haut, section Lancement, bas, et 150 % en 1280x720 |
 | `settings_remove_confirm_1920x1080.png` | confirmation « Retirer » une application |
 | `settings_appearance_1920x1080.png` | Paramètres › Accueil, ligne « Ordre des tuiles » sélectionnée |
-| `settings_appearance_accent_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›` |
+| `settings_appearance_accent_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›`, interrupteur « Animations » en bas de catégorie |
 | `settings_accent_editing_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » en cours de réglage : pastille violette et `‹ Purple ›` sur le cyan enregistré, rappels ←/→, A, B sans L/R |
 | `settings_appearance_volume_1920x1080.png` | Paramètres › Audio, « Volume » sélectionné : barre de niveau, pourcentage, chevrons |
 | `settings_screen_off_1920x1080.png` | Paramètres › Affichage, « Extinction de l'écran » sélectionnée (session gamescope dédiée seulement) |
@@ -140,6 +141,9 @@ Pas de « je documenterai après » : une doc périmée est un bug.
   ombre et espacement viennent de `context.style`
   (`packages/launcher_ui/lib/src/theme/`, détail dans `docs/ui-architecture.md` § Thème). Un besoin non couvert = un
   nouveau rôle dans le thème ; `test/theme_debt_test.dart` le vérifie.
+- **Aucune durée d'animation écrite dans un widget** : elles viennent de
+  `context.motion`, nul quand les animations sont coupées ;
+  `test/motion_debt_test.dart` le vérifie.
 - **Widgets partagés dans `packages/launcher_ui`** : présentation seule (textes
   traduits, chemins résolus, valeurs simples), sans Riverpod ni import de
   l'application ; l'application les compose.

@@ -18,10 +18,9 @@ class LevelOsdLayer extends ConsumerWidget {
     return LauncherScopeHost(
       child: ModalScope(
         builder: (context) {
-          final modal = context.style.modal;
           return AnimatedSwitcher(
-            duration: modal.toastEnter,
-            reverseDuration: modal.toastExit,
+            duration: context.motion.medium,
+            reverseDuration: context.motion.exit,
             transitionBuilder: (child, animation) =>
                 FadeTransition(opacity: animation, child: child),
             // Keyed by kind: a new value updates the box in place, only a
@@ -71,11 +70,16 @@ class LevelOsdBox extends StatelessWidget {
                 Expanded(
                   child: ClipRRect(
                     borderRadius: style.radii.borderSmall,
-                    child: LinearProgressIndicator(
-                      value: value,
-                      minHeight: modal.sliderHeight,
-                      color: style.colors.accent,
-                      backgroundColor: style.colors.divider,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: value),
+                      duration: context.motion.medium,
+                      curve: context.motion.standard,
+                      builder: (context, level, _) => LinearProgressIndicator(
+                        value: level,
+                        minHeight: modal.sliderHeight,
+                        color: style.colors.accent,
+                        backgroundColor: style.colors.divider,
+                      ),
                     ),
                   ),
                 ),

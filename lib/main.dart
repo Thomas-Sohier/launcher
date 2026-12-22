@@ -20,6 +20,7 @@ import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/input/wake_shield.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/low_battery_alerts.dart';
+import 'package:switch_launcher/src/app/motion_gate.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
@@ -125,6 +126,8 @@ class _LauncherAppShell extends ConsumerWidget {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: theme,
+      // Above the motion gate: a new accent applies at once.
+      themeAnimationDuration: Duration.zero,
       routerConfig: router,
       builder: (context, child) {
         // Active le shell controller (gestion des gamepads & signaux Sway) une fois le MaterialApp prêt
@@ -146,36 +149,38 @@ class _ShellHost extends ConsumerWidget {
     ref.watch(lowBatteryAlertsProvider);
 
     final shell = ref.read(shellControllerProvider.notifier);
-    return NavigationInputRegion(
-      onNavigate: shell.navigate,
-      intercept: shell.wakeKey,
-      capture: shell.typeKey,
-      child: WakeShield(
-        blanker: ref.watch(screenBlankerProvider),
-        child: TouchInput(
-          onTouch: shell.touch,
-          child: Stack(
-            children: [
-              if (child != null) child!,
-              // Virtual keyboard, above the page and under the toasts.
-              const Positioned.fill(
-                child: RepaintBoundary(child: TextEntryLayer()),
-              ),
-              // RepaintBoundary limite les invalidations de peinture du toast ; il ne
-              // constitue pas une garantie de build ou de cache raster.
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: RepaintBoundary(child: ToastLayer()),
-              ),
-              // Volume / brightness indicator, top left (the volume keys' side).
-              const Positioned(
-                left: 0,
-                top: 0,
-                child: RepaintBoundary(child: LevelOsdLayer()),
-              ),
-            ],
+    return MotionGate(
+      child: NavigationInputRegion(
+        onNavigate: shell.navigate,
+        intercept: shell.wakeKey,
+        capture: shell.typeKey,
+        child: WakeShield(
+          blanker: ref.watch(screenBlankerProvider),
+          child: TouchInput(
+            onTouch: shell.touch,
+            child: Stack(
+              children: [
+                if (child != null) child!,
+                // Virtual keyboard, above the page and under the toasts.
+                const Positioned.fill(
+                  child: RepaintBoundary(child: TextEntryLayer()),
+                ),
+                // RepaintBoundary limite les invalidations de peinture du toast ; il ne
+                // constitue pas une garantie de build ou de cache raster.
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: RepaintBoundary(child: ToastLayer()),
+                ),
+                // Volume / brightness indicator, top left (the volume keys' side).
+                const Positioned(
+                  left: 0,
+                  top: 0,
+                  child: RepaintBoundary(child: LevelOsdLayer()),
+                ),
+              ],
+            ),
           ),
         ),
       ),

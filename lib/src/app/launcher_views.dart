@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
+import 'package:switch_launcher/src/app/motion_gate.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
@@ -87,9 +88,11 @@ class GuideWindowContent extends ConsumerWidget {
     );
     // The Guide view is its own Flutter view: touches on it reach the shell
     // the same way as on the main window.
-    return TouchInput(
-      onTouch: ref.read(shellControllerProvider.notifier).touch,
-      child: content,
+    return MotionGate(
+      child: TouchInput(
+        onTouch: ref.read(shellControllerProvider.notifier).touch,
+        child: content,
+      ),
     );
   }
 }

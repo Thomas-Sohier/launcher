@@ -1,6 +1,7 @@
 // Riverpod adapters subscribe close to the UI that changes. Services stay in providers.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
@@ -26,6 +27,7 @@ import 'package:switch_launcher/src/features/session_switch/presentation/session
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/feedback_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -235,6 +237,29 @@ class _FocusedTiles extends ConsumerStatefulWidget {
 }
 
 class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
+  /// Depth and section last shown, to tell which way the new tiles come from.
+  (int, int)? _shown;
+  var _axis = Axis.horizontal;
+  var _direction = 0;
+
+  void _follow(int depth, int section) {
+    final shown = _shown;
+    _shown = (depth, section);
+    if (shown == null || shown == _shown) return;
+    if (depth != shown.$1) {
+      // Into a folder from below, back out from above.
+      _axis = Axis.vertical;
+      _direction = depth > shown.$1 ? 1 : -1;
+    } else {
+      // Sections wrap around: the button says the side, not the index.
+      _axis = Axis.horizontal;
+      _direction = switch (ref.read(focusFeedbackProvider).lastKey) {
+        NavKey.l || NavKey.minus => -1,
+        _ => 1,
+      };
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final folderOpen = ref.watch(focusProvider.select((s) => s.isFolderOpen));
@@ -246,6 +271,32 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       favorites: ref.watch(favoriteEntryIdsProvider),
     );
     _publishTilesPerRow();
+    // What replaces the whole set of tiles: a folder, a section, a filter.
+    final view = ref.watch(
+      focusProvider.select(
+        (s) => (s.folderPath.join('/'), s.sectionIndex, s.libraryFilter),
+      ),
+    );
+    final depth = ref.read(focusProvider).folderPath.length;
+    _follow(depth, view.$2);
+    return ContentSwitcher(
+      value: view,
+      axis: _axis,
+      direction: _direction,
+      // A new view starts its scroll where it is, without a glide.
+      child: KeyedSubtree(
+        key: ValueKey((view.$1, view.$2)),
+        child: _tiles(folderOpen, entries, selection, sessionId),
+      ),
+    );
+  }
+
+  Widget _tiles(
+    bool folderOpen,
+    List<CatalogNode> entries,
+    ({int selectedIndex, bool focused, Set<String> favorites}) selection,
+    String? sessionId,
+  ) {
     if (!folderOpen) {
       return TileRow(
         entries: entries,

@@ -103,6 +103,7 @@ class _DockButton extends ConsumerWidget {
               child: FocusFrame(
                 active: isHighlighted,
                 circle: true,
+                lift: style.focus.dockLift,
                 child: DecoratedBox(
                   decoration: home.dockDisc,
                   child: Icon(
@@ -121,7 +122,7 @@ class _DockButton extends ConsumerWidget {
             right: -size * 1.5,
             child: AnimatedOpacity(
               opacity: isHighlighted ? 1 : 0,
-              duration: home.dockAnimation,
+              duration: context.motion.fast,
               child: Text(
                 label,
                 maxLines: 1,

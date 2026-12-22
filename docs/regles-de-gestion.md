@@ -218,6 +218,7 @@ Tests : `config_test.dart`, `config_reload_test.dart`,
 | RG-CFG-06 | Un réglage à plusieurs valeurs (nombre ou liste) se modifie en brouillon : **A** entre dans la ligne, **←/→** changent, **A** enregistre, **B** annule. Une valeur inchangée n'écrit rien ; une valeur hors liste est conservée. Un interrupteur bascule dès **A**. |
 | RG-CFG-07 | Les dossiers inconnus de cette version dans `folder_sources` sont conservés à l'enregistrement. |
 | RG-CFG-08 | Changer de langue confirme dans la langue choisie. |
+| RG-CFG-09 | `animations` (*Affichage › Animations*, actif par défaut) coupé, chaque changement est immédiat, dans la fenêtre principale comme dans la fenêtre Guide. L'option d'accessibilité du système coupe les animations quel que soit le réglage. Une animation ne retarde jamais une entrée. |
 
 ## 8. Où sont les données
 

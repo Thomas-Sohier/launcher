@@ -24,10 +24,9 @@ class ToastLayer extends ConsumerWidget {
     return LauncherScopeHost(
       child: ModalScope(
         builder: (context) {
-          final modal = context.style.modal;
           return AnimatedSwitcher(
-            duration: modal.toastEnter,
-            reverseDuration: modal.toastExit,
+            duration: context.motion.medium,
+            reverseDuration: context.motion.exit,
             transitionBuilder: (child, animation) => FadeTransition(
               opacity: animation,
               child: SlideTransition(
@@ -38,7 +37,7 @@ class ToastLayer extends ConsumerWidget {
                     ).animate(
                       CurvedAnimation(
                         parent: animation,
-                        curve: Curves.easeOutCubic,
+                        curve: context.motion.standard,
                       ),
                     ),
                 child: child,

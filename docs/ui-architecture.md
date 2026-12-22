@@ -281,7 +281,7 @@ Deux niveaux, comme `UiTokens` / `AppTheme` du dépôt *kontrole* :
 | `launcher_surfaces.dart` | `LauncherSurfaces` : décorations partagées — `panel` (carte modale avec ombre), `menuRow` / `listRow` (ligne focalisée), `rowRule`, `headerBar` / `footerBar`, `learningCard`, `toast`. |
 | `launcher_radii.dart` | `LauncherRadii` : rayons partagés (`small`, `row`, `panel`, `toast`, `pill`). |
 | `launcher_focus.dart` | `LauncherFocusStyle` : géométrie, couleurs et mouvement du cadre de focus. |
-| `launcher_motion.dart` | `LauncherMotion` (`context.motion`) : durées `fast`, `medium`, `slow`, `page` et courbes `standard`, `emphasised`. |
+| `launcher_motion.dart` | `LauncherMotion` (`context.motion`) : durées `fast`, `press`, `exit`, `medium`, `bump`, `slow`, `page`, courbes `standard`, `emphasised`, `leaving`, et `ScrollController.scrollTo`. |
 | `settings_style.dart`, `controllers_style.dart`, `modal_style.dart`, `home_style.dart`, `launch_style.dart` | Métriques et décorations propres à un écran (hauteur de ligne, marges, pastille, jaquette…), en getters déjà multipliés ; aussi la formule de l'unité de l'écran (`SettingsStyle.unitFor`, `ModalStyle.unitFor`). |
 
 Les trois façons de monter l'unité : `LauncherStyleScope(unit: metrics.scale)`
@@ -293,10 +293,42 @@ laisse les tests et les captures les poser sous un simple `LauncherScope`
 (`LauncherUiScope` dans les tests du package).
 
 **Mouvement.** `MediaQuery.disableAnimations` est le seul interrupteur
-« animations coupées » : `context.motion` rend alors des durées nulles. Toute
-nouvelle animation passe par ce rôle. Les durées plus anciennes restent dans
-les styles d'écran (`SettingsStyle.rowAnimation`, `ModalStyle.animation`…) et
-ne suivent pas encore l'interrupteur.
+« animations coupées » : `context.motion` rend alors des durées nulles.
+`MotionGate` (`app/motion_gate.dart`) le pose à la racine de chaque vue
+(fenêtre principale et fenêtre Guide) quand le réglage `animations` vaut
+`false` ; l'option d'accessibilité du système l'emporte toujours. Toute
+animation passe par ce rôle (`test/motion_debt_test.dart` refuse une durée
+écrite en dur) ; les seules boucles (pouls du focus, barre de lancement) sont
+figées par le même interrupteur.
+
+| Mouvement | Rôle (durée, courbe) | Où |
+|---|---|---|
+| Soulèvement de l'élément visé (tuiles ×1,04, dock ×1,08) | `fast` 120 ms, `emphasised` / `standard` au retour | `FocusFrame(lift:)` |
+| Cadre qui se resserre à l'arrivée du focus | `LauncherFocusStyle.pop`, 160 ms | `FocusFrame` |
+| Enfoncement de l'élément validé (A ou toucher) | `press` 150 ms | `FocusFrame` |
+| Rebond contre un bord | `bump` 220 ms | `FocusFrame` |
+| Fond d'une ligne, libellés, titre sous la tuile, voyants des manettes | `fast` 120 ms | lignes, dock, `TileTitleBand`, `ControllerHint` |
+| Interrupteur, niveaux, valeur d'un stepper, défilements, toast, repli du menu rapide, dossier / section / filtre de l'accueil, catégorie et sous-page des Paramètres | `medium` 180 ms | `ToggleSwitch`, `LevelBar`, `ContentSwitcher`… |
+| Sortie d'une modale ou d'un toast | `exit` 140 ms, fondu | `ModalPresence` |
+| Entrée d'une modale (fondu et zoom 0,96) ou d'un panneau latéral (glissement), clavier virtuel, écran de lancement | `slow` 220 ms, `standard` | `ModalPanel` |
+| Changement de page (fondu, léger glissement ou zoom) | `page` 260 ms, `standard` | `app/router.dart` |
+
+Tout est transformation ou opacité, sans animation de mise en page sur les
+listes (seul le menu rapide replie son bloc du haut avec `AnimatedSize`), et
+aucune animation ne retarde une touche : le shell route depuis son état, pas
+depuis ce qui est peint.
+
+**Pression et butée.** `FocusFeedback` (`launcher_ui`) est un signal sans
+Riverpod, fourni par `focusFeedbackProvider` et porté par `LauncherUiScope`.
+Les `FocusFrame` actifs s'y inscrivent dans l'ordre où ils prennent le focus ;
+seul le dernier répond. `ShellController.navigate` envoie `press()` avant de
+traiter **A**, et `ShellInput.sfx` envoie `bump()` avec le son de butée.
+`ModalPresence` rend muette une modale qui s'en va.
+
+**Changement de contenu.** `ContentSwitcher(value:, child:)` rejoue une entrée
+(fondu et glissement) quand `value` change. Seul le nouveau contenu bouge :
+rien n'est construit deux fois, l'enfant garde son état. Sans `direction`, le
+sens vient de l'ordre de deux valeurs numériques.
 
 **Frontière du package.** Un widget de `launcher_ui` reçoit des textes déjà
 traduits, des chemins déjà résolus et des valeurs simples ; l'application
@@ -399,7 +431,7 @@ son enfant tel quel : les tests de widgets et les goldens ne changent pas.
 
 ## Focus et sons
 
-Tout élément sélectionnable porte `FocusFrame` (`launcher_ui`, `focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `LauncherFocusStyle.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`packages/launcher_ui/test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour. La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
+Tout élément sélectionnable porte `FocusFrame` (`launcher_ui`, `focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `LauncherFocusStyle.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`packages/launcher_ui/test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour ; le soulèvement, la pression et le rebond sont des transformations de peinture (ni reconstruction ni mise en page de l'enfant), voir « Mouvement ». La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
 
 Les sons sont déclenchés par les classes de surface (`app/shell/input/`) selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker et surcharge le provider. Les tests restent ainsi silencieux sans configuration. Le worker écrit dans un `SoundOutputPort` (ALSA sur Linux via `LinuxSoundOutput`, repli muet ailleurs), choisi par `platformSoundOutput()` dans `providers/audio_providers.dart`.
 

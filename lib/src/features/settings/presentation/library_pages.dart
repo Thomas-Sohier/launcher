@@ -181,15 +181,11 @@ class _ListPageState extends ConsumerState<_ListPage> {
     if (offset < lowest) offset = lowest;
     offset = offset.clamp(0.0, position.maxScrollExtent);
     if (offset == position.pixels) return;
-    if (animate) {
-      _scroll.animateTo(
-        offset,
-        duration: metrics.scrollAnimation,
-        curve: Curves.easeOutCubic,
-      );
-    } else {
-      _scroll.jumpTo(offset);
-    }
+    // Without animation: opened there, not scrolled there.
+    final motion = animate
+        ? context.motion
+        : const LauncherMotion(enabled: false);
+    _scroll.scrollTo(offset, motion: motion);
   }
 
   @override

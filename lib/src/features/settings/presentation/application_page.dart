@@ -45,15 +45,12 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
     final SettingsNavState nav =
         widget.fixedNav ?? ref.read(settingsNavProvider);
     if (!nav.onContent || nav.subPage == null) return;
-    final duration = animate
-        ? context.style.settings.scrollAnimation
-        : Duration.zero;
+    // Without animation: opened there, not scrolled there.
+    final motion = animate
+        ? context.motion
+        : const LauncherMotion(enabled: false);
     if (nav.rowIndex == 0) {
-      if (animate) {
-        _scroll.animateTo(0, duration: duration, curve: Curves.easeOutCubic);
-      } else {
-        _scroll.jumpTo(0);
-      }
+      _scroll.scrollTo(0, motion: motion);
       return;
     }
     final target = _keys.elementAtOrNull(nav.rowIndex)?.currentContext;
@@ -61,8 +58,8 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
     Scrollable.ensureVisible(
       target,
       alignment: .5,
-      duration: duration,
-      curve: Curves.easeOutCubic,
+      duration: motion.medium,
+      curve: motion.standard,
     );
   }
 

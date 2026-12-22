@@ -1,6 +1,7 @@
 // Riverpod adapters subscribe close to the UI that changes. Services stay in providers.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -22,10 +23,9 @@ class PauseOverlay extends ConsumerWidget {
     final nativeWindowVisible = ref.watch(
       launcherViewsProvider.select((views) => views.nativeGuideVisible),
     );
-    if (!visible || nativeWindowVisible) {
-      return const SizedBox.shrink();
-    }
-    return const GuideOverlayContent();
+    // The native window covers the screen: nothing to fade here.
+    if (nativeWindowVisible) return const SizedBox.shrink();
+    return ModalPresence(child: visible ? const GuideOverlayContent() : null);
   }
 }
 

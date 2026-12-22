@@ -15,8 +15,7 @@ class CloseGameDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(closeGameProvider.select((s) => s != null));
-    if (!open) return const SizedBox.shrink();
-    return ModalScope(builder: _panel);
+    return ModalPresence(child: open ? ModalScope(builder: _panel) : null);
   }
 
   Widget _panel(BuildContext context) {

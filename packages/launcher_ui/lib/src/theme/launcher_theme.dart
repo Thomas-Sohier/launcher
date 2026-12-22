@@ -42,6 +42,9 @@ class LauncherTheme {
 
   static ThemeData _materialFor(LauncherColors colors) => ThemeData(
     useMaterial3: true,
+    // No ink ripple: the press feedback is the focus frame's, and it obeys
+    // the motion setting.
+    splashFactory: NoSplash.splashFactory,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: colors.background,
     colorScheme: ColorScheme.fromSeed(

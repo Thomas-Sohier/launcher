@@ -21,8 +21,11 @@ class SwitchGameDialog extends ConsumerWidget {
     final candidates = ref.watch(
       switchGameProvider.select((state) => state?.candidates),
     );
-    if (candidates == null) return const SizedBox.shrink();
-    return ModalScope(builder: (context) => _panel(context, candidates));
+    return ModalPresence(
+      child: candidates == null
+          ? null
+          : ModalScope(builder: (context) => _panel(context, candidates)),
+    );
   }
 
   Widget _panel(BuildContext context, List<CatalogApplication> candidates) {

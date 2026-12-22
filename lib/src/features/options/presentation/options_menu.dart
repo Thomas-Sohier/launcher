@@ -43,9 +43,13 @@ class OptionsMenu extends ConsumerWidget {
               ),
       ),
     );
-    if (view == null) return const SizedBox.shrink();
-    return ModalScope(
-      builder: (context) => _panel(context, view.node, view.details, view.rows),
+    return ModalPresence(
+      child: view == null
+          ? null
+          : ModalScope(
+              builder: (context) =>
+                  _panel(context, view.node, view.details, view.rows),
+            ),
     );
   }
 

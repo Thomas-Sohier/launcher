@@ -3,6 +3,7 @@
 
 import 'package:flutter/widgets.dart';
 
+import '../widgets/focus_feedback.dart';
 import 'launcher_theme.dart';
 
 class LauncherUiScope extends InheritedWidget {
@@ -10,8 +11,12 @@ class LauncherUiScope extends InheritedWidget {
     super.key,
     required this.theme,
     this.uiScale = 1,
+    this.feedback,
     required super.child,
   });
+
+  /// Carries the press and bump signals to the focused frame; null: none.
+  final FocusFeedback? feedback;
 
   final LauncherTheme theme;
 
@@ -30,5 +35,7 @@ class LauncherUiScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(LauncherUiScope oldWidget) =>
-      theme != oldWidget.theme || uiScale != oldWidget.uiScale;
+      theme != oldWidget.theme ||
+      uiScale != oldWidget.uiScale ||
+      feedback != oldWidget.feedback;
 }

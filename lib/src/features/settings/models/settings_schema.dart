@@ -352,6 +352,11 @@ final List<CatDef> kSettingsSchema = [
       needsScreenBlanking: true,
       description: 'Idle time on the home screen; the machine stays awake',
     ),
+    RowDef(
+      'Animations',
+      action: SettingsRowAction.toggleAnimations,
+      toggle: (v, s) => s.animations,
+    ),
   ]),
   CatDef('Home', Icons.home_outlined, [
     const RowDef('Grid', isSectionHeading: true),

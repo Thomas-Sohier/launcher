@@ -64,6 +64,16 @@ class SettingsActions {
             _strings.text(enabled ? 'On' : 'Off'),
           ),
         );
+      case SettingsRowAction.toggleAnimations:
+        final settings = ref.read(settingsProvider);
+        final enabled = !settings.animations;
+        await _save(
+          settings.copyWith(animations: enabled),
+          _strings.labelled(
+            'Animations',
+            _strings.text(enabled ? 'On' : 'Off'),
+          ),
+        );
       case SettingsRowAction.toggleDate:
         final settings = ref.read(settingsProvider);
         await _save(

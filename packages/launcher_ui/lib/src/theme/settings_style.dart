@@ -252,12 +252,6 @@ class SettingsStyle {
   Color stepperChevron({required bool enabled}) =>
       enabled ? colors.accent : colors.muted.withValues(alpha: .35);
 
-  // --- Motion ---------------------------------------------------------------
-
-  final Duration sidebarAnimation = const Duration(milliseconds: 140);
-  final Duration rowAnimation = const Duration(milliseconds: 120);
-  final Duration scrollAnimation = const Duration(milliseconds: 140);
-
   /// Rows listed before the folder browser scrolls.
   final int folderVisibleRows = 7;
 }
