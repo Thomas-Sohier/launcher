@@ -151,8 +151,9 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   (*Analyser à nouveau*). Les jeux à plusieurs exécutables (Unreal :
   `Jeu.sh` + `Jeu-Linux-Shipping`) donnent plusieurs tuiles, à masquer avec X.
 - [ ] **Fond vidéo** (M7, *roadmap*).
-- [ ] **Utilisateurs** : un seul profil, avatar = initiale. Ajouter une image
-  d'avatar configurable, éventuellement plusieurs profils.
+- [x] **Image de profil** : initiale colorée ou image choisie (*Paramètres ›
+  Profil*).
+- [ ] **Plusieurs utilisateurs** : un seul profil aujourd'hui.
 - [x] **Ordre des tuiles** : historique de lancement
   (`features/catalog/application/launch_history.dart`, fichier d'état
   `$XDG_STATE_HOME/switch-launcher/history.json`, enregistré par le shell au
@@ -267,11 +268,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   revient après le mode avion. Si `rfkill` est refusé, repli à envisager :
   `bluetoothctl power on|off`.
 
-- [ ] **Rechargement à chaud de `config.toml`** : valider sur la Legion Go
-  (btrfs, `sed -i` en SSH) que la modification est vue, qu'un toast
-  *Configuration rechargée* apparaît, et qu'une entrée modifiée (`args`) est
-  prise au lancement suivant sans redémarrer. Vérifié en local avec le vrai
-  inotify (`sed -i`, écriture directe, sauvegarde du launcher ignorée).
+- [x] **Rechargement à chaud de `config.toml`** : vu sur la Legion Go après une
+  modification en SSH (journal du 21/12/2026, « config reloaded »).
+- [ ] **Rechargement à chaud, reste à voir** : le toast *Configuration rechargée*
+  et une entrée modifiée (`args`) prise au lancement suivant.
 - [ ] **Second Xwayland (`STEAM_MULTIPLE_XWAYLANDS=1`)** : le launcher ouvre
   `:N+1` en plus de `$DISPLAY` pour retrouver les jeux Steam (sinon bloqué sur
   « Démarrage… »). À valider sur la cible avec `--xwayland-count 2` : le jeu
@@ -321,7 +321,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [ ] **Plantage X11 au lancement d'un jeu Steam** : gestionnaire d'erreurs
   Xlib appelé depuis l'isolate d'événements. Corrigé (`NativeCallable.listener`
   appelable de tout thread), **à valider sur la cible** en lançant un jeu Steam
-  dans la session dédiée.
+  dans la session dédiée. Relevé le 21/12/2026 : launcher redémarré vers 19:19:49,
+  18 s après un premier lancement de SpeedRunners (cause non établie) ; au second
+  lancement, erreur X11 journalisée sans plantage et jeu suivi. À la fermeture,
+  `SIGCONT NOT delivered to tree` (l'arbre s'est arrêté quand même).
 - [ ] **CPU au repos** : ~57 % d'un cœur à l'accueil, causé par la pulsation
   infinie du cadre de focus. Pulsation bornée à ~5 s après chaque arrivée du
   focus, **à mesurer sur la cible** (`top`, accueil sans entrée).
@@ -340,7 +343,11 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   (référence dans `BUGS.md`).
 - [x] **Écran au repos dans la session gamescope dédiée** : atténué puis éteint
   par le launcher (`ScreenBlanker`, `screen_off_minutes`).
-- [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib appelé depuis les deux isolates (plantage confirmé, corrigé par `NativeCallable.listener`, à revalider) ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
+- [x] **gamescope (Legion Go, plan C1)** : focus d'un jeu non-Steam, session X11
+  (`GDK_BACKEND=x11`), runner compilé, menu Guide ouvert avec isolation des
+  entrées (journaux des 21 et 22/12/2026).
+- [ ] **gamescope, reste à voir** : rendu du menu Guide au-dessus d'un jeu en plein
+  écran (transparence).
 - [ ] **gamescope, fenêtres adoptées** : valider sur la Legion Go qu'une
   AppImage à frontend (Recompia → `pkp`) s'affiche seule au lancement, que le
   Guide puis *Retour* réaffichent le jeu et non le frontend, et que quitter le
@@ -354,11 +361,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `steam -silent steam://rungameid/<appid>` (délai, pas de fenêtre Big Picture),
   fermeture de Steam après la partie (`close_steam_after_game`).
 
-- [ ] **Source Émulation (Switch)** sur la Legion Go : lancement de
-  `~/Applications/publish/Ryujinx.sh <rom>` (argv, plein écran), fenêtre
-  Ryujinx retrouvée par PID, pause `SIGSTOP`/reprise via le Guide, détection
-  des candidats (`PATH`, Flatpak `org.ryujinx.Ryujinx`). Jaquettes
-  tinfoil.media : tuiles remplies au premier scan en ligne.
+- [x] **Source Émulation (Switch)** sur la Legion Go : jeux lancés par
+  `Ryujinx.sh`, fenêtre retrouvée, retour à l'accueil (21 et 22/12/2026).
+- [ ] **Source Émulation, reste à voir** : pause/reprise par le Guide, Ryujinx
+  venu du `PATH` ou de Flatpak, jaquettes au premier scan en ligne.
 
 - [ ] **Batterie système** : mise à jour en direct au branchement/débranchement du chargeur (UPower `DisplayDevice` via D-Bus), sur la Legion Go.
 
@@ -418,10 +424,9 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   groupe ?).
 - [x] **Prey ajouté à la main** : démarre sur la Legion Go (22/12/2026, fenêtre
   du jeu en 5 s environ après celles de Wine).
-- [ ] **`umu-run` + FSR 4** sur la Legion Go (Prey GOG) : GE-Proton
-  téléchargée au premier lancement sans faire expirer le démarrage, fenêtre
-  retrouvée sous gamescope, FSR 4 INT8 réellement actif
-  (`PROTON_FSR4_RDNA3_UPGRADE` reconnu par la GE-Proton du moment ?).
+- [x] **`umu-run` sur la Legion Go** : Prey démarre, fenêtre retrouvée sous
+  gamescope (22/12/2026).
+- [ ] **FSR 4 avec `umu-run`** : FSR 4 INT8 réellement actif dans Prey ?
 - [ ] **Jeux `.exe` via Wine** (`exe_runner = "wine"`) sous Sway : la fenêtre
   XWayland est-elle bien retrouvée par les PID du groupe (`_NET_WM_PID` posé
   par Wine) ? `SIGSTOP` du groupe gèle-t-il
@@ -535,9 +540,9 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 
 ## Journal (`launcher.log`) — à valider sur la cible
 
-- [ ] Vérifier sur la Legion Go (session gamescope) que stderr arrive bien dans
-  `journalctl --user` et que `~/.local/state/switch-launcher/launcher.log` se
-  crée et tourne.
+- [x] Sur la Legion Go, `launcher.log` se crée et stderr arrive dans
+  `journalctl --user` (22/12/2026).
+- [ ] Rotation de `launcher.log` à vérifier sur la Legion Go.
 - [ ] Les logs de l'isolate evdev (`input_isolate.dart`) et du worker audio ne
   passent pas par le fichier (un isolate n'hérite pas des listeners ; le worker
   audio écrit sur stderr seul) : relayer par message au besoin.
@@ -566,19 +571,35 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   message traduit au lieu d'attendre.
 - [ ] **Aucun double événement vers le jeu** : en mode `pass`, Legion L/R ne doivent pas atteindre le jeu ; en mode `always`, rien ne doit fuiter.
 - [ ] **Luminosité via logind** : `Session.SetBrightness("backlight", <nom>, n)` sur `/org/freedesktop/login1/session/auto` sans polkit sous Bazzite ; lecture dans `/sys/class/backlight`.
-- [ ] **TDP hors profil `custom`** : noms `com.steampowered.SteamOSManager1.TdpLimit1` / `TdpLimit`, `TdpLimitMin`, `TdpLimitMax` écrits de mémoire (non vérifiés) ; ligne masquée si l'interface est absente.
+- [x] **TDP** : noms D-Bus confirmés, valeur appliquée sur la Legion Go
+  (22/12/2026) ; l'interface n'existe qu'en profil `custom`.
 - [ ] **Menu rapide pendant une appli** : la fenêtre Guide s'affiche-t-elle au-dessus du jeu sans lui voler le rendu, et le focus revient-il au jeu à la fermeture (gamescope, étape 4) ?
 - [ ] **Binding menu rapide configurable** pour evdev (`NavKey.quickMenu` n'y est jamais émis), et diagnostic *Manettes* (`onInput`) vide sous InputPlumber, apprentissage du bouton Guide indisponible.
 - [ ] **Isolation InputPlumber** : `neutralState` et la couverture hotplug sont déclarés vrais (InputPlumber gère la manette composite), à confirmer.
-- [ ] **Réglages d'affichage gamescope (Q6), à valider en session de jeu** : `LinuxDisplayPerf` écrit `GAMESCOPE_FPS_LIMIT`, `GAMESCOPE_DYNAMIC_REFRESH` (supposé en Hz, 0 = désactivé), `GAMESCOPE_NEW_SCALING_FILTER` / `_SCALER` (ordre des enums supposé : linear, nearest, fsr, nis, pixel / auto, integer, fit, fill, stretch), `GAMESCOPE_SHARPNESS` (0 = le plus net, 20 = le plus doux ; inversé dans le contrat), `GAMESCOPE_ALLOW_TEARING` sur la racine X11 ; VRS par `$RADV_FORCE_VRS_CONFIG_FILE` (`1x1`/`2x2`, effet à confirmer). Atomes relevés par `strings`, jamais écrits sur la cible.
+- [x] **Filtre d'image gamescope (Q6)** : `GAMESCOPE_NEW_SCALING_FILTER` écrit
+  depuis le menu et relu sur la Legion Go (22/12/2026).
+- [ ] **Réglages d'affichage gamescope (Q6), reste à voir** : effet visible de
+  chaque filtre (ordre des enums supposé) et sens de la netteté ; mode
+  d'agrandissement, `GAMESCOPE_DYNAMIC_REFRESH`, tearing et VRS n'ont pas de ligne
+  dans le menu et n'ont jamais été essayés.
 - [ ] **Limite *Images/s*, à valider sur la Legion Go** : limite posée par
   `gamescopectl` (essai à la main réussi sur Prey le 22/12/2026, pas encore
   depuis le menu), paliers 30, 48, 60, 72, 144 lus dans les arguments de
   gamescope, retour à la limite du profil par défaut en quittant un jeu.
 - [ ] **Fréquence GPU (Q6)** : `DBusSteamOsManager.gpuClock/setGpuClock` (`GpuPerformanceLevel1`, niveau `manual` + `ManualGpuClock`, bornes 800..2700) non exécuté sur la cible ; steamos-manager n'expose qu'une fréquence, pas un couple min/max.
-- [ ] **Overlay mangoapp (Q7)** : réécriture à chaud de `$MANGOHUD_CONFIGFILE` (`no_display` ou clés `fps`, `frametime`, `gpu_stats`…) non vérifiée ; mangoapp relit-il le fichier, et les clés des niveaux `compact`/`detail` sont-elles les bonnes ?
-- [ ] **Profil de performance par jeu (Q5), à valider en session de jeu** : `PerfProfileApplier` applique le profil effectif (global + override `app.id`) au passage `running`/`resuming` et restaure au signal `home`/état terminal ; `perf_profiles.json` sous `$XDG_STATE_HOME/switch-launcher/`. À vérifier : ordre profil de puissance → TDP → GPU → affichage → HUD (le TDP n'existe qu'en profil `custom`), restauration du GPU en `auto`, absence de clignotement à la pause/reprise via le Guide (`home` ne restaure qu'au retour accueil). L'édition se fait dans le menu rapide (`Q8`) ; un échec du profil appliqué au lancement n'est pas affiché (rendu à l'appelant seulement) ; pas encore de profil d'économie d'énergie au retour accueil.
-- [ ] **Profil dans le menu rapide (Q8), à valider en session de jeu** : écritures live de la limite FPS, du filtre/netteté, du HUD mangoapp (réécriture à chaud de `$MANGOHUD_CONFIGFILE`), de la fréquence GPU (`GpuClockRange.stepped` : auto, 800..2700 par 100 MHz) et du TDP depuis le menu ; baseline retenue à la première modification (`PerfProfileApplier.begin`) puis rétablie à la fermeture du jeu ; réinitialisation (**X**). Pas de ligne pour la fréquence d'écran (`GAMESCOPE_DYNAMIC_REFRESH` non confirmé) ni pour le VRS.
+- [x] **Overlay mangoapp (Q7)** : relit son fichier à chaud, niveau *FPS* affiché
+  pendant Prey (22/12/2026).
+- [ ] **Overlay mangoapp, reste à voir** : contenu des niveaux `compact` et
+  `detail`.
+- [x] **Profil de performance par jeu (Q5)** : appliqué au lancement et profil par
+  défaut remis à la sortie (journal de la Legion Go, 22/12/2026).
+- [ ] **Profil par jeu, reste à voir** : GPU rendu en `auto`, pas de clignotement à
+  la pause/reprise par le Guide. Un échec au lancement n'est pas affiché ; pas de
+  profil d'économie d'énergie à l'accueil.
+- [x] **Profil dans le menu rapide (Q8)** : TDP, filtre et HUD réglés en direct
+  pendant Prey et enregistrés (22/12/2026).
+- [ ] **Profil dans le menu rapide, reste à voir** : fréquence GPU, netteté,
+  réinitialisation (**X**).
 - [ ] **Refonte des menus en jeu, à valider sur la Legion Go**
   (déroulé complet : `docs/legion_go_tests.md`) : lignes
   *Images/s*, *Image* et *Stats* actives sans Steam ; délai d'apparition du TDP
