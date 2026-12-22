@@ -357,6 +357,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final selectable = cat.selectableRowIndexesFor(
       widget.settings,
       screenBlanking: widget.structure.screenBlanking,
+      chargeLimit: widget.structure.chargeLimit,
       missing: widget.structure.missingEnhancements,
     );
     // Without animation: opened there, not scrolled there.
@@ -405,6 +406,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final selectable = cat.selectableRowIndexesFor(
       widget.settings,
       screenBlanking: widget.structure.screenBlanking,
+      chargeLimit: widget.structure.chargeLimit,
       missing: widget.structure.missingEnhancements,
     );
     if (_rowKeys.length != cat.rows.length) {
@@ -427,6 +429,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
             for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
               if (cat.rows[rowIndex].isShown(
                 screenBlanking: widget.structure.screenBlanking,
+                chargeLimit: widget.structure.chargeLimit,
                 missing: widget.structure.missingEnhancements,
               ))
                 KeyedSubtree(
@@ -489,6 +492,7 @@ class _SettingRowHost extends ConsumerWidget {
         .where(
           (row) => row.isShown(
             screenBlanking: structure.screenBlanking,
+            chargeLimit: structure.chargeLimit,
             missing: structure.missingEnhancements,
           ),
         )

@@ -755,6 +755,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
     quand la session s'arrête en jeu.
   - Doublon Ryujinx : aucune tuile Ryujinx dans *Applications* (sinon noter
     l'`Exec` ; AppImage et Flatpak Ryubing ne sont pas reconnus).
+- [ ] **Limite de charge, à valider sur la Legion Go** : ligne de *Paramètres ›
+  Affichage* depuis la session de jeu (le backend seul y a été essayé le
+  22/12/2026), charge jusqu'à 100 % une fois coupée, choix gardé après un
+  redémarrage.
 - [ ] **Temps de jeu après un crash du launcher** : l'application dégelée n'est
   pas réadoptée, son temps n'est plus compté.
 - [ ] **À essayer avant de l'ajouter aux menus** : VRS, capture d'écran

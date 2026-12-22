@@ -334,6 +334,13 @@ const _fr = <String, String>{
   'No backlight found': 'Aucun rétroéclairage trouvé',
   'Screen off': 'Extinction de l’écran',
   'Never': 'Jamais',
+  'Charge limit': 'Limite de charge',
+  'Stops before 100 % to spare the battery':
+      'S’arrête avant 100 % pour préserver la batterie',
+  'Could not change the charge limit':
+      'Impossible de changer la limite de charge',
+  'The charge limit is not available on this machine':
+      'La limite de charge n’est pas disponible sur cette machine',
   'Idle time on the home screen; the machine stays awake':
       'Inactivité à l’accueil ; la machine ne se met pas en veille',
   'steamos-manager is not available': 'steamos-manager est indisponible',

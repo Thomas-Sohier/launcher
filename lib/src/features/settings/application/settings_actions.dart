@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
@@ -21,6 +22,7 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
@@ -78,6 +80,8 @@ class SettingsActions {
             _strings.text(enabled ? 'On' : 'Off'),
           ),
         );
+      case SettingsRowAction.toggleChargeLimit:
+        await _toggleChargeLimit();
       case SettingsRowAction.toggleDate:
         final settings = ref.read(settingsProvider);
         await _save(
@@ -173,6 +177,18 @@ class SettingsActions {
         );
       case SettingsRowAction.refreshAppSources:
         _refreshAppSources();
+    }
+  }
+
+  /// The machine keeps this one, not the configuration.
+  Future<void> _toggleChargeLimit() async {
+    final strings = _strings;
+    try {
+      final on = await ref.read(chargeLimitProvider.notifier).toggle();
+      if (on == null || !ref.mounted) return;
+      _toast(strings.labelled('Charge limit', strings.text(on ? 'On' : 'Off')));
+    } on ChargeLimitException catch (error) {
+      if (ref.mounted) _fail(strings.text(error.message));
     }
   }
 

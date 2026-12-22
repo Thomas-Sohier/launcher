@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 
@@ -12,11 +13,15 @@ class SettingsStructure {
   const SettingsStructure({
     this.applications = const [],
     this.screenBlanking = false,
+    this.chargeLimit = false,
     this.missingEnhancements = const {},
   });
 
   final List<MenuEntry> applications;
   final bool screenBlanking;
+
+  /// The battery's charge can be limited here.
+  final bool chargeLimit;
   final EnhancementGaps missingEnhancements;
 
   @override
@@ -24,12 +29,14 @@ class SettingsStructure {
       other is SettingsStructure &&
       listEquals(applications, other.applications) &&
       screenBlanking == other.screenBlanking &&
+      chargeLimit == other.chargeLimit &&
       mapEquals(missingEnhancements, other.missingEnhancements);
 
   @override
   int get hashCode => Object.hash(
     Object.hashAll(applications),
     screenBlanking,
+    chargeLimit,
     Object.hashAllUnordered(missingEnhancements.keys),
   );
 }
@@ -46,6 +53,7 @@ class SettingsView {
     this.address,
     this.screenSize,
     this.screenBlanking = false,
+    this.chargeLimit = ChargeLimit.unsupported,
     this.missingEnhancements = const {},
   });
 
@@ -75,12 +83,15 @@ class SettingsView {
   /// The launcher switches the idle screen off itself here.
   final bool screenBlanking;
 
+  final ChargeLimit chargeLimit;
+
   /// What this machine lacks of the graphics enhancements.
   final EnhancementGaps missingEnhancements;
 
   SettingsStructure get structure => SettingsStructure(
     applications: applications,
     screenBlanking: screenBlanking,
+    chargeLimit: chargeLimit.isSupported,
     missingEnhancements: missingEnhancements,
   );
 
@@ -96,6 +107,7 @@ class SettingsView {
       address == other.address &&
       screenSize == other.screenSize &&
       screenBlanking == other.screenBlanking &&
+      chargeLimit == other.chargeLimit &&
       mapEquals(missingEnhancements, other.missingEnhancements);
 
   @override
@@ -109,6 +121,7 @@ class SettingsView {
     address,
     screenSize,
     screenBlanking,
+    chargeLimit,
     Object.hashAllUnordered(missingEnhancements.keys),
   );
 
@@ -123,6 +136,7 @@ class SettingsView {
     address: address,
     screenSize: size,
     screenBlanking: screenBlanking,
+    chargeLimit: chargeLimit,
     missingEnhancements: missingEnhancements,
   );
 }

@@ -118,6 +118,11 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   session conservée *En pause* n'empêche pas l'extinction. Ailleurs (Sway, KDE,
   gamescope imbriqué, Windows, macOS), le système gère son écran et le réglage
   n'est pas affiché.
+- **Limite de charge** : *Paramètres › Affichage › Limite de charge* arrête la
+  charge avant 100 % pour préserver la batterie ; la couper pour une charge
+  complète. La machine fixe le niveau (non réglable sur la Legion Go) et retient
+  elle-même le choix : rien ne va dans `config.toml`. Affichée seulement si
+  UPower peut limiter la batterie.
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
 - **Menu rapide (Legion Go)** : panneau à droite, sans onglets ; le jeu continue
@@ -514,6 +519,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Manette perdue après un redémarrage d'InputPlumber | Le launcher la reprend seul en quelques secondes ; sinon relancer la session (`steamosctl switch-to-game-mode`) |
 | Bouton Guide non détecté | Permissions `/dev/input/event*` (groupe `input` ou règle udev) et binding appris dans *Paramètres › Manettes* |
 | L'écran ne s'éteint pas au repos (session de jeu) | La ligne *Extinction de l'écran* n'apparaît qu'avec `XDG_CURRENT_DESKTOP=gamescope` dans l'environnement du launcher ; sinon, `launcher.log` (`screen:`) et `gamescopectl drm_sleep_internal_screen 1` / `0` à la main |
+| La ligne *Limite de charge* est absente ou refuse de changer | `upower -d` doit indiquer `charge-threshold-supported: yes` ; l'état en cours est entre crochets dans `/sys/class/power_supply/BAT*/charge_types` (`Long_Life` = limitée). Sinon, `launcher.log` (`charge limit`) |
 | Launcher mal placé sous Sway | Patch `app_id = fl_launcher` ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) |
 | Texte flou | `swaymsg -t get_outputs` : laisser `scale 1` dans Sway et utiliser *Taille de l'interface* |
 | Écran du launcher ou fenêtre vide alors que le jeu tourne (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` puis `xprop -id <fenêtre du jeu> STEAM_GAME` : la fenêtre du jeu doit porter l'appid de la base layer. Le launcher le pose sur toute fenêtre ouverte par le groupe de process de l'appli (frontend d'AppImage qui lance le vrai jeu) ; voir [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |

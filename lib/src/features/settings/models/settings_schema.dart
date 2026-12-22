@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
@@ -31,6 +32,7 @@ class RowDef {
     this.description,
     this.enabledWhen,
     this.needsScreenBlanking = false,
+    this.needsChargeLimit = false,
     this.system,
     this.option,
   });
@@ -62,6 +64,9 @@ class RowDef {
   /// Shown only where the launcher blanks the screen itself.
   final bool needsScreenBlanking;
 
+  /// Shown only where the battery's charge can be limited.
+  final bool needsChargeLimit;
+
   /// The graphics enhancement the row is about. Alone, the row explains it.
   final Enhancement? system;
 
@@ -76,9 +81,11 @@ class RowDef {
   /// [missing]: the enhancements this machine lacks.
   bool isShown({
     required bool screenBlanking,
+    bool chargeLimit = false,
     EnhancementGaps missing = const {},
   }) =>
       (screenBlanking || !needsScreenBlanking) &&
+      (chargeLimit || !needsChargeLimit) &&
       (option == null || !missing.containsKey(system!.id));
 
   /// Whether the row is active under [settings].
@@ -131,11 +138,16 @@ class CatDef {
   List<int> selectableRowIndexesFor(
     Settings settings, {
     bool screenBlanking = false,
+    bool chargeLimit = false,
     EnhancementGaps missing = const {},
   }) => [
     for (final i in selectableRowIndexes)
       if (rows[i].isEnabled(settings) &&
-          rows[i].isShown(screenBlanking: screenBlanking, missing: missing))
+          rows[i].isShown(
+            screenBlanking: screenBlanking,
+            chargeLimit: chargeLimit,
+            missing: missing,
+          ))
         i,
   ];
 }
@@ -372,6 +384,13 @@ final List<CatDef> kSettingsSchema = [
       'Animations',
       action: SettingsRowAction.toggleAnimations,
       toggle: (v, s) => s.animations,
+    ),
+    RowDef(
+      'Charge limit',
+      action: SettingsRowAction.toggleChargeLimit,
+      toggle: (v, s) => v.chargeLimit == ChargeLimit.on,
+      needsChargeLimit: true,
+      description: 'Stops before 100 % to spare the battery',
     ),
   ]),
   CatDef('Home', Icons.home_outlined, [

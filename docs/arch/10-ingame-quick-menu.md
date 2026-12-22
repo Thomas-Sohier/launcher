@@ -180,7 +180,7 @@ Relevé en lecture seule. Atomes listés par `strings` sur le binaire, car la co
 - `GpuPerformanceLevel1` : niveaux `auto`, `low`, `high`, `manual`, `profile_peak`. `ManualGpuClock` = 800, bornes `ManualGpuClockMin`/`ManualGpuClockMax` = 800 / 2700 MHz (const). Fréquence GPU min/max : **oui**, en mode `manual`.
 - `CpuBoost1`, `CpuScaling1` (gouverneur), `FanControl1` (`FanControlState`), `GpuPowerProfile1` (liste vide sur cette machine).
 - **`TdpLimit1` absent de l'introspection** avec le profil `performance`. Le code l'utilise : à vérifier en profil `custom` (écriture, donc pas faite ici).
-- **Pas d'interface de limite de charge batterie.**
+- **Pas d'interface de limite de charge batterie** : le launcher passe par UPower (`ChargeLimitPort`, *Paramètres › Affichage*).
 
 **mangoapp** :
 - `/usr/bin/mangoapp` est relancé en boucle par `gamescope-session-plus`, donc aussi pour la session `ogui-steam`.

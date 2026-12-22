@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
@@ -819,6 +820,7 @@ void main() {
     Size screenSize = const Size(1920, 1080),
     List<MenuEntry> applications = const [],
     bool screenBlanking = false,
+    ChargeLimit chargeLimit = ChargeLimit.unsupported,
     EnhancementGaps missingEnhancements = const {},
     Map<String, String> enhancements = const {},
     String language = 'en',
@@ -845,6 +847,7 @@ void main() {
             screenSize: screenSize,
             applications: applications,
             screenBlanking: screenBlanking,
+            chargeLimit: chargeLimit,
             missingEnhancements: missingEnhancements,
           ),
           settings: config.settings.copyWith(
@@ -1640,6 +1643,23 @@ void main() {
         rowIndex: 4,
         onContent: true,
         screenBlanking: true,
+      ),
+    ),
+  );
+  testWidgets(
+    'Display settings, charge limit selected 1920x1080',
+    (t) => capture(
+      t,
+      'settings_charge_limit_1920x1080',
+      1920,
+      1080,
+      settings(
+        categoryIndex: 4,
+        rowIndex: 6,
+        onContent: true,
+        screenBlanking: true,
+        chargeLimit: ChargeLimit.on,
+        language: 'fr',
       ),
     ),
   );

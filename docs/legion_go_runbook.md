@@ -244,6 +244,17 @@ possible ; tenu ~4 s, le firmware coupe la machine. Le journal montre `systemd-l
 pressed short.` même quand rien ne suit ; côté launcher, chercher
 `power button:` dans `launcher.log`.
 
+**Limite de charge** : le noyau n'expose que deux modes, `Standard` et
+`Long_Life`, sans pourcentage réglable (vu le 22/12/2026). Le mode actif est
+entre crochets ; `ChargeThresholdEnabled` d'UPower peut dire `false` alors que
+`Long_Life` est actif. L'écriture passe par la session de l'utilisateur, d'où
+`systemd-run --user` :
+
+```bash
+cat /sys/class/power_supply/BATT/charge_types
+systemd-run --user --wait --pipe --quiet busctl call org.freedesktop.UPower /org/freedesktop/UPower/devices/battery_BATT org.freedesktop.UPower.Device EnableChargeThreshold b false   # true : limite remise
+```
+
 Pour voir l'inhibition tenue par le launcher :
 
 ```bash

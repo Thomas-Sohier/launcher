@@ -482,6 +482,14 @@ aucune touche ne reste enfoncée. En cas d'échec, un message s'affiche.
 pas. L'appui qui rallume ne déclenche rien. La luminosité est rendue au réveil, à
 la reprise de veille et à l'arrêt.
 
+### Limite de charge de la batterie
+Interrupteur de *Paramètres › Affichage*, masqué si la machine ne sait pas
+limiter la charge. Le niveau n'est pas réglable. L'état vient de la machine, relu
+à l'ouverture des Paramètres ; il n'est pas enregistré dans la configuration.
+Contrat `ChargeLimitPort` : écriture par UPower (`EnableChargeThreshold`),
+lecture de `charge_types` dans le noyau, car UPower peut annoncer la limite
+coupée alors que le firmware l'applique.
+
 ## 9. Intégration systemd / boot
 
 - Autologin sur tty1 (getty) → lancement de **Sway** en **session utilisateur `kiosk`** → la config Sway `exec` le launcher comme client principal (cf. Annexe A).

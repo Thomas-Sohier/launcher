@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/features/network/models/network_status.dart'
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
@@ -47,6 +48,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   void enter() {
     // One may have been installed since the last visit.
     unawaited(ref.read(missingEnhancementsProvider.notifier).refresh());
+    // The desktop may have changed it.
+    unawaited(ref.read(chargeLimitProvider.notifier).refresh());
     state = const SettingsNavState();
   }
 
@@ -62,6 +65,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       : category.selectableRowIndexesFor(
           ref.read(settingsProvider),
           screenBlanking: ref.read(screenPowerPortProvider).isSupported,
+          chargeLimit: ref.read(chargeLimitProvider).isSupported,
           missing: ref.read(missingEnhancementsProvider),
         );
 
@@ -351,6 +355,7 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     system: system.value ?? const SystemInfo(),
     address: address,
     screenBlanking: ref.watch(screenPowerPortProvider).isSupported,
+    chargeLimit: ref.watch(chargeLimitProvider),
     missingEnhancements: ref.watch(missingEnhancementsProvider),
   );
 });

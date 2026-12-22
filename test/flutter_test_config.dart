@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
+import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
@@ -47,6 +48,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   PlayTimeStore.createDefault = MemoryPlayTimeStore.new;
   // The status bar never reads the developer's network or controllers.
   createBatteryPort = () => const UnsupportedBattery();
+  createChargeLimitPort = () => const UnsupportedChargeLimit();
   createNetworkPort = () => const UnsupportedNetwork();
   createControllerBatteryPort = () => const UnsupportedControllerBattery();
   // ...nor reads its `/proc` or runs `df` for the About page.

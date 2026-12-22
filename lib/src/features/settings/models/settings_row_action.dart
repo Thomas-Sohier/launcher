@@ -18,4 +18,5 @@ enum SettingsRowAction {
   toggleCloseSteam,
   refreshAppSources,
   toggleAnimations,
+  toggleChargeLimit,
 }

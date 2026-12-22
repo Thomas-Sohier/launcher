@@ -100,6 +100,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_accent_editing_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » en cours de réglage : pastille violette et `‹ Purple ›` sur le cyan enregistré, rappels ←/→, A, B sans L/R |
 | `settings_appearance_volume_1920x1080.png` | Paramètres › Audio, « Volume » sélectionné : barre de niveau, pourcentage, chevrons |
 | `settings_screen_off_1920x1080.png` | Paramètres › Affichage, « Extinction de l'écran » sélectionnée (session gamescope dédiée seulement) |
+| `settings_charge_limit_1920x1080.png` | Paramètres › Affichage (français), « Limite de charge » sélectionnée (batterie qui le permet seulement) |
 | `settings_status_bar_1920x1080.png` | Paramètres › Accueil, section « Barre d'état », ligne « Horloge » sélectionnée |
 | `settings_row_limit_1920x1080.png` | Paramètres › Accueil, « Tuiles par rangée » en cours de réglage (chevrons, rappels ←/→, L/R, A, B) |
 | `settings_ui_scale_1920x1080.png` | Paramètres › Affichage, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
