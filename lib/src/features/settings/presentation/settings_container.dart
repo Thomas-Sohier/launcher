@@ -1,17 +1,14 @@
 // Riverpod adapters subscribe close to the UI that changes. Services stay in providers.
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/help/help_bubble.dart';
-import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
-import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// Switch-style System Settings route (`/settings`).
-class SettingsContainer extends ConsumerWidget {
+class SettingsContainer extends StatelessWidget {
   const SettingsContainer({super.key, this.buildCounter});
 
   /// Optional instrumentation hook used by rebuild tests; not a performance
@@ -19,30 +16,13 @@ class SettingsContainer extends ConsumerWidget {
   final BuildCounter? buildCounter;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     buildCounter?.markBuild();
-    return LauncherRouteScaffold(
+    // Subscribes to nothing: every region of the page follows what it shows.
+    return const LauncherRouteScaffold(
       body: Stack(
         fit: StackFit.expand,
-        children: [
-          SettingsPage(
-            // Navigation is subscribed to by the sidebar/content/footer hosts,
-            // not here: moving the cursor must not rebuild the page composition.
-            // The About rows report the display the kiosk runs on: only the
-            // screen knows its size, so the page hands it in.
-            view: ref
-                .watch(settingsViewProvider)
-                .withScreenSize(
-                  MediaQuery.sizeOf(context) *
-                      MediaQuery.devicePixelRatioOf(context),
-                ),
-            // Read, not watched: the content and hint hosts subscribe to the
-            // settings themselves, so a save does not rebuild the whole page.
-            settings: ref.read(settingsProvider),
-          ),
-          const RemoveConfirmDialog(),
-          const HelpBubble(),
-        ],
+        children: [SettingsPage(), RemoveConfirmDialog(), HelpBubble()],
       ),
     );
   }

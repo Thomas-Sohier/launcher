@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.d
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class _Settings extends QuickSettingsNotifier {
@@ -71,6 +72,50 @@ void main() {
     expect(rebuilt['_Tile'], isNull);
     expect(rebuilt['_Segments'], isNull);
     expect(rebuilt['QuickRowItem'], 1);
+  });
+
+  testWidgets('leaving a tile for a row rebuilds the hints, not the panel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        assetsRootProvider.overrideWithValue('/unused'),
+        quickSettingsProvider.overrideWith(_Settings.new),
+        connectivityProvider.overrideWith(_Radios.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final modal = container.read(modalProvider.notifier);
+    modal.show(const QuickMenuState(selected: QuickRow.wifi));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: LauncherScopeHost(child: QuickMenu())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Toggle'), findsOneWidget);
+
+    final rebuilt = <String, int>{};
+    debugOnRebuildDirtyWidget = (element, _) {
+      final type = element.widget.runtimeType.toString();
+      rebuilt[type] = (rebuilt[type] ?? 0) + 1;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    modal.show(const QuickMenuState(selected: QuickRow.performance));
+    await tester.pump();
+    debugOnRebuildDirtyWidget = null;
+
+    expect(find.text('Toggle'), findsNothing);
+    expect(rebuilt['QuickMenu'], isNull);
+    expect(rebuilt['ModalPanel'], isNull);
+    expect(rebuilt['QuickToggleTiles'], isNull);
+    // Only the tile left behind.
+    expect(rebuilt['_Tile'], 1);
+    expect(rebuilt['_HintFooter'], 1);
   });
 
   test('quick settings compare by value', () {

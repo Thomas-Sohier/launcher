@@ -89,4 +89,46 @@ void main() {
     expect(find.byKey(const Key('row')), findsNothing);
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
   });
+
+  testWidgets('the pulse redraws the outline, never the element inside', (
+    tester,
+  ) async {
+    final artwork = _CountingPainter();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LauncherUiScope(
+          theme: LauncherTheme(accent: const Color(0xFF00C3E3)),
+          child: LauncherStyleScope(
+            unit: 1,
+            child: Center(
+              child: FocusFrame(
+                active: true,
+                child: CustomPaint(
+                  painter: artwork,
+                  size: const Size.square(100),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(artwork.paints, 1);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.binding.hasScheduledFrame, isTrue, reason: 'pulsing');
+    }
+    expect(artwork.paints, 1);
+    await tester.pumpAndSettle();
+  });
+}
+
+class _CountingPainter extends CustomPainter {
+  int paints = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) => paints++;
+
+  @override
+  bool shouldRepaint(_CountingPainter old) => false;
 }

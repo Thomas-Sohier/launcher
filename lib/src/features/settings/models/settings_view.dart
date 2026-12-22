@@ -5,6 +5,35 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 
+/// What the Settings page is laid out from: which rows and applications exist.
+/// The readings of [SettingsView] are left to the rows that show them.
+@immutable
+class SettingsStructure {
+  const SettingsStructure({
+    this.applications = const [],
+    this.screenBlanking = false,
+    this.missingEnhancements = const {},
+  });
+
+  final List<MenuEntry> applications;
+  final bool screenBlanking;
+  final EnhancementGaps missingEnhancements;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SettingsStructure &&
+      listEquals(applications, other.applications) &&
+      screenBlanking == other.screenBlanking &&
+      mapEquals(missingEnhancements, other.missingEnhancements);
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(applications),
+    screenBlanking,
+    Object.hashAllUnordered(missingEnhancements.keys),
+  );
+}
+
 @immutable
 class SettingsView {
   const SettingsView({
@@ -48,6 +77,12 @@ class SettingsView {
 
   /// What this machine lacks of the graphics enhancements.
   final EnhancementGaps missingEnhancements;
+
+  SettingsStructure get structure => SettingsStructure(
+    applications: applications,
+    screenBlanking: screenBlanking,
+    missingEnhancements: missingEnhancements,
+  );
 
   @override
   bool operator ==(Object other) =>

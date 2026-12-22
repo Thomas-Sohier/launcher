@@ -31,6 +31,8 @@ void main() {
             entries: [
               MenuEntry(id: 'one', title: 'Same title', exec: 'one'),
               MenuEntry(id: 'two', title: 'Same title', exec: 'two'),
+              MenuEntry(id: 'three', title: 'Third', exec: 'three'),
+              MenuEntry(id: 'four', title: 'Fourth', exec: 'four'),
             ],
           ),
         ]),
@@ -50,7 +52,7 @@ void main() {
     final rebuilt = <String>[];
     debugOnRebuildDirtyWidget = (element, _) {
       final type = element.widget.runtimeType.toString();
-      if (type == 'CatalogTile' || type == 'Dock') {
+      if (type == 'CatalogTile' || type == 'Dock' || type == 'FocusFrame') {
         rebuilt.add(type);
       }
     };
@@ -58,8 +60,9 @@ void main() {
     focus.right();
     await tester.pumpAndSettle();
     debugOnRebuildDirtyWidget = null;
-    // Moving the cursor never rebuilds a tile or the dock.
-    expect(rebuilt, isEmpty);
+    // Moving the cursor never rebuilds a tile or the dock: only the frame it
+    // leaves and the one it reaches.
+    expect(rebuilt, ['FocusFrame', 'FocusFrame']);
     expect(find.byType(CatalogTile), findsWidgets);
     expect(tester.widget<TileRow>(find.byType(TileRow)).selectedIndex, 1);
     expect(identical(status, tester.widget(find.byType(StatusBar))), isTrue);

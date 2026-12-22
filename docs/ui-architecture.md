@@ -161,8 +161,15 @@ chaque ligne prend quand même le focus, pour que la manette fasse défiler une
 page plus haute que l'écran ; **A** n'y joue que le son de butée. Ce qu'elle
 affiche vient de `SystemInfoPort` (sélection dans `system_providers.dart`,
 `systemInfoProvider` : une lecture par session) sauf la taille de l'écran, que
-`SettingsContainer` passe au `SettingsView` (`withScreenSize`, pixels physiques
-via `MediaQuery`) : seule la fenêtre sait sur quel écran elle est dessinée.
+chaque ligne ajoute au `SettingsView` (`withScreenSize`, pixels physiques via
+`MediaQuery`) : seule la fenêtre sait sur quel écran elle est dessinée.
+
+`SettingsPage` et `SettingsContainer` ne s'abonnent à rien : chaque entrée de la
+barre latérale suit son état, le contenu suit `SettingsStructure` (quelles lignes
+et applications existent), chaque ligne suit la valeur qu'elle montre, et la
+barre d'aide suit `settingsHintsProvider`, une liste comparée par valeur
+(`test/settings_rebuild_test.dart`). Un aperçu figé passe par
+`SettingsPage(preview: …)`.
 
 Le même navigateur sert à choisir l'image de profil et l'image d'une
 application (modes `FolderPicker.avatar` et image : les images du dossier avant
@@ -196,7 +203,7 @@ L'accueil a deux vues qui partagent la même tuile (`widgets/catalog_tile.dart`,
 pastilles de `tile_overlays.dart` (`launcher_ui`) ; titre sélectionné via
 `TileTitleBand`, bandeau fixe hors du scroll, centré sur sa tuile, jamais plus
 large qu'elle (2 lignes au plus, puis « … »), ancré `ResponsiveMetrics.titleGap`
-au-dessus de la tuile et borné à la zone sûre) : `tile_row.dart` pour la rangée console (les tuiles sont mises en cache par `tile_cache.dart` : un déplacement du curseur ne les reconstruit pas), et
+au-dessus de la tuile et borné à la zone sûre) : `tile_row.dart` pour la rangée console (les tuiles et leurs cadres sont mis en cache par `tile_cache.dart` : un déplacement du curseur ne reconstruit que le cadre quitté et le cadre atteint), et
 `tile_grid.dart` pour un dossier ouvert — une grille sans dock (`HomeScreen`
 le retire, `FocusNotifier.down` s'arrête à la dernière rangée) de
 `Settings.gridColumns` colonnes (`grid_columns`, 5 par défaut) qui remplissent
@@ -586,6 +593,8 @@ tient sans défiler, de 1280x720 à 2560x1600.
 est la seule source des lignes visibles, pour le widget comme pour les touches :
 capacité absente = ligne masquée, blocage passager = raison sous la ligne
 (`rowBlockedReason`). Le panneau ne regarde que les lignes présentes et l'en-tête ;
+les rappels de boutons (`_HintFooter`, emplacement `footer` de `ModalPanel`)
+suivent seuls la sélection ;
 chaque ligne regarde sa valeur, donc un cran de volume ne reconstruit que la
 sienne (`test/quick_menu_rebuild_test.dart`). *Avancé* déplié replie le bloc du haut en un résumé. Les
 écritures de profil se suivent dans `PerfMenuNotifier.serialize`.

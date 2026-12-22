@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/presentation/file_panel_view.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/application_page.dart';
@@ -15,23 +16,20 @@ import 'package:switch_launcher/src/features/settings/presentation/settings_row_
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
+/// The page frozen in one state, for previews.
+typedef SettingsPreview = ({
+  SettingsNavState nav,
+  SettingsView view,
+  Settings settings,
+  FilePanel? browser,
+});
+
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({
-    super.key,
-    this.nav,
-    required this.view,
-    required this.settings,
-    this.browser,
-  });
+  const SettingsPage({super.key, this.preview});
 
-  /// Null means that changing navigation is subscribed to by each region.
-  final SettingsNavState? nav;
-
-  /// File browser shown with a fixed [nav] (previews); otherwise the content
-  /// pane subscribes to it.
-  final FilePanel? browser;
-  final SettingsView view;
-  final Settings settings;
+  /// Null: each region subscribes to what it shows, and the page itself to
+  /// nothing.
+  final SettingsPreview? preview;
 
   @override
   Widget build(BuildContext context) => LauncherStyleScope.settings(
@@ -60,24 +58,19 @@ class SettingsPage extends StatelessWidget {
                         children: [
                           SizedBox(
                             width: sidebarWidth,
-                            child: _SettingsSidebarHost(nav: nav),
+                            child: _SettingsSidebar(fixedNav: preview?.nav),
                           ),
                           Container(
                             width: style.settings.hairline,
                             color: style.colors.divider,
                           ),
                           Expanded(
-                            child: _SettingsContentHost(
-                              nav: nav,
-                              browser: browser,
-                              view: view,
-                              settings: settings,
-                            ),
+                            child: _SettingsContentHost(preview: preview),
                           ),
                         ],
                       ),
                     ),
-                    _SettingsHintHost(nav: nav, view: view, settings: settings),
+                    _SettingsHintHost(preview: preview),
                   ],
                 ),
               ),
@@ -89,37 +82,15 @@ class SettingsPage extends StatelessWidget {
   );
 }
 
-class _SettingsSidebarHost extends ConsumerWidget {
-  const _SettingsSidebarHost({required this.nav});
-  final SettingsNavState? nav;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fixed = nav;
-    final (category, onContent) = fixed != null
-        ? (fixed.categoryIndex, fixed.onContent)
-        : ref.watch(
-            settingsNavProvider.select((n) => (n.categoryIndex, n.onContent)),
-          );
-    return _SettingsSidebar(selectedCategory: category, onContent: onContent);
-  }
-}
-
 class _SettingsContentHost extends ConsumerWidget {
-  const _SettingsContentHost({
-    required this.nav,
-    required this.browser,
-    required this.view,
-    required this.settings,
-  });
-  final SettingsNavState? nav;
-  final FilePanel? browser;
-  final SettingsView view;
-  final Settings settings;
+  const _SettingsContentHost({required this.preview});
+
+  final SettingsPreview? preview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final fixed = nav;
+    final preview = this.preview;
+    final fixed = preview?.nav;
     final (category, learning, subPage) = fixed != null
         ? (fixed.categoryIndex, fixed.learning, fixed.subPage)
         : ref.watch(
@@ -127,11 +98,17 @@ class _SettingsContentHost extends ConsumerWidget {
               (n) => (n.categoryIndex, n.learning, n.subPage),
             ),
           );
-    final panel = fixed == null ? ref.watch(filePanelProvider) : browser;
-    final live = fixed == null ? ref.watch(settingsProvider) : settings;
+    final panel = preview == null
+        ? ref.watch(filePanelProvider)
+        : preview.browser;
+    final Settings settings = preview?.settings ?? ref.watch(settingsProvider);
+    // The readings (machine, address, games found) belong to their rows.
+    final SettingsStructure structure =
+        preview?.view.structure ??
+        ref.watch(settingsViewProvider.select((v) => v.structure));
     final entry = switch (subPage) {
       ApplicationSubPage(:final id) =>
-        view.applications.where((e) => e.id == id).firstOrNull,
+        structure.applications.where((e) => e.id == id).firstOrNull,
       _ => null,
     };
     return Stack(
@@ -155,19 +132,19 @@ class _SettingsContentHost extends ConsumerWidget {
               ),
               GameFoldersSubPage() => GameFoldersList(
                 fixedNav: fixed,
-                folders: live.gameFolders,
+                folders: settings.gameFolders,
               ),
               null when kSettingsSchema[category].listsApplications =>
                 ApplicationsList(
                   fixedNav: fixed,
                   category: kSettingsSchema[category],
-                  applications: view.applications,
+                  applications: structure.applications,
                 ),
               null => _SettingsContentPane(
-                fixedNav: fixed,
+                preview: preview,
                 categoryIndex: category,
-                view: view,
-                settings: live,
+                structure: structure,
+                settings: settings,
               ),
             },
           ),
@@ -180,74 +157,69 @@ class _SettingsContentHost extends ConsumerWidget {
 }
 
 class _SettingsHintHost extends ConsumerWidget {
-  const _SettingsHintHost({
-    required this.nav,
-    required this.view,
-    required this.settings,
-  });
-  final SettingsNavState? nav;
-  final SettingsView view;
-  final Settings settings;
+  const _SettingsHintHost({required this.preview});
+
+  final SettingsPreview? preview;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fixed = nav;
-    if (fixed != null) {
-      return _SettingsHintBar(nav: fixed, view: view, settings: settings);
-    }
-    final (onContent, editing, category, row, subPage) = ref.watch(
-      settingsNavProvider.select(
-        (n) => (n.onContent, n.editing, n.categoryIndex, n.rowIndex, n.subPage),
+  Widget build(BuildContext context, WidgetRef ref) => _SettingsHintBar(
+    hints: switch (preview) {
+      final preview? => settingsHints(
+        preview.nav,
+        preview.view.structure,
+        preview.settings,
+        context.launcher.strings,
       ),
-    );
-    return _SettingsHintBar(
-      // The hint bar reads whether a value is being edited, never its value.
-      nav: SettingsNavState(
-        categoryIndex: category,
-        rowIndex: row,
-        onContent: onContent,
-        editValue: editing ? 0 : null,
-        subPage: subPage,
-      ),
-      view: view,
-      settings: ref.watch(settingsProvider),
-    );
-  }
-}
-
-class _SettingsSidebar extends StatefulWidget {
-  const _SettingsSidebar({
-    required this.selectedCategory,
-    required this.onContent,
-  });
-  final int selectedCategory;
-  final bool onContent;
-
-  @override
-  State<_SettingsSidebar> createState() => _SettingsSidebarState();
+      null => ref.watch(settingsHintsProvider),
+    },
+  );
 }
 
 /// The categories may not all fit (large interface on a small screen): the
 /// open one is kept in view.
-class _SettingsSidebarState extends State<_SettingsSidebar> {
+class _SettingsSidebar extends ConsumerStatefulWidget {
+  const _SettingsSidebar({required this.fixedNav});
+
+  /// Navigation frozen for previews; null follows [settingsNavProvider].
+  final SettingsNavState? fixedNav;
+
+  @override
+  ConsumerState<_SettingsSidebar> createState() => _SettingsSidebarState();
+}
+
+class _SettingsSidebarState extends ConsumerState<_SettingsSidebar> {
   final _keys = [for (final _ in kSettingsSchema) GlobalKey()];
 
   @override
   void initState() {
     super.initState();
-    _reveal();
+    final fixed = widget.fixedNav;
+    _reveal(
+      fixed?.categoryIndex ?? ref.read(settingsNavProvider).categoryIndex,
+    );
+    // The list does not rebuild when another category opens (each entry
+    // does), so the scroll follows through a listener.
+    if (fixed == null) {
+      ref.listenManual(
+        settingsNavProvider.select((n) => n.categoryIndex),
+        (_, category) => _reveal(category),
+      );
+    }
   }
 
   @override
   void didUpdateWidget(covariant _SettingsSidebar old) {
     super.didUpdateWidget(old);
-    if (old.selectedCategory != widget.selectedCategory) _reveal();
+    final category = widget.fixedNav?.categoryIndex;
+    if (category != null && category != old.fixedNav?.categoryIndex) {
+      _reveal(category);
+    }
   }
 
-  void _reveal() {
+  void _reveal(int category) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final target = _keys[widget.selectedCategory].currentContext;
+      final target = _keys[category].currentContext;
       if (target == null) return;
       final position = Scrollable.of(target).position;
       final box = target.findRenderObject()!;
@@ -275,17 +247,7 @@ class _SettingsSidebarState extends State<_SettingsSidebar> {
             for (var i = 0; i < kSettingsSchema.length; i++)
               KeyedSubtree(
                 key: _keys[i],
-                child: Touchable(
-                  target: TouchItem(TouchArea.settingsCategory, i),
-                  child: SidebarItem(
-                    title: context.launcher.strings.text(
-                      kSettingsSchema[i].title,
-                    ),
-                    icon: kSettingsSchema[i].icon,
-                    isCurrent: i == widget.selectedCategory,
-                    dimmed: i == widget.selectedCategory && widget.onContent,
-                  ),
-                ),
+                child: _SidebarCategory(fixedNav: widget.fixedNav, index: i),
               ),
           ],
         ),
@@ -294,18 +256,50 @@ class _SettingsSidebarState extends State<_SettingsSidebar> {
   }
 }
 
+/// One category: subscribes only to whether it is the open one, so changing
+/// category rebuilds the two concerned.
+class _SidebarCategory extends ConsumerWidget {
+  const _SidebarCategory({required this.fixedNav, required this.index});
+
+  final SettingsNavState? fixedNav;
+  final int index;
+
+  (bool, bool) _state(SettingsNavState nav) {
+    final current = nav.categoryIndex == index;
+    return (current, current && nav.onContent);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fixed = fixedNav;
+    final (current, dimmed) = fixed != null
+        ? _state(fixed)
+        : ref.watch(settingsNavProvider.select(_state));
+    final category = kSettingsSchema[index];
+    return Touchable(
+      target: TouchItem(TouchArea.settingsCategory, index),
+      child: SidebarItem(
+        title: context.launcher.strings.text(category.title),
+        icon: category.icon,
+        isCurrent: current,
+        dimmed: dimmed,
+      ),
+    );
+  }
+}
+
 class _SettingsContentPane extends ConsumerStatefulWidget {
   const _SettingsContentPane({
-    required this.fixedNav,
+    required this.preview,
     required this.categoryIndex,
-    required this.view,
+    required this.structure,
     required this.settings,
   });
 
-  /// Navigation frozen for previews; null follows [settingsNavProvider].
-  final SettingsNavState? fixedNav;
+  /// Page frozen for previews; null follows the providers.
+  final SettingsPreview? preview;
   final int categoryIndex;
-  final SettingsView view;
+  final SettingsStructure structure;
   final Settings settings;
 
   @override
@@ -318,7 +312,8 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
 
   CatDef get _cat => kSettingsSchema[widget.categoryIndex];
 
-  SettingsNavState get _nav => widget.fixedNav ?? ref.read(settingsNavProvider);
+  SettingsNavState get _nav =>
+      widget.preview?.nav ?? ref.read(settingsNavProvider);
 
   @override
   void initState() {
@@ -331,7 +326,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     });
     // The pane does not rebuild when the cursor moves between rows (each row
     // host does), so the scroll follows the cursor through a listener.
-    if (widget.fixedNav == null) {
+    if (widget.preview == null) {
       ref.listenManual(
         settingsNavProvider.select(
           (n) => (n.onContent, n.rowIndex, n.categoryIndex),
@@ -361,8 +356,8 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final rowIndex = nav.rowIndex;
     final selectable = cat.selectableRowIndexesFor(
       widget.settings,
-      screenBlanking: widget.view.screenBlanking,
-      missing: widget.view.missingEnhancements,
+      screenBlanking: widget.structure.screenBlanking,
+      missing: widget.structure.missingEnhancements,
     );
     // Without animation: opened there, not scrolled there.
     final motion = animate
@@ -387,8 +382,8 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
   @override
   void didUpdateWidget(covariant _SettingsContentPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final nav = widget.fixedNav;
-    final old = oldWidget.fixedNav;
+    final nav = widget.preview?.nav;
+    final old = oldWidget.preview?.nav;
     if (nav != null &&
         old != null &&
         nav.onContent &&
@@ -409,8 +404,8 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final cat = _cat;
     final selectable = cat.selectableRowIndexesFor(
       widget.settings,
-      screenBlanking: widget.view.screenBlanking,
-      missing: widget.view.missingEnhancements,
+      screenBlanking: widget.structure.screenBlanking,
+      missing: widget.structure.missingEnhancements,
     );
     if (_rowKeys.length != cat.rows.length) {
       _rowKeys = List.generate(cat.rows.length, (_) => GlobalKey());
@@ -431,17 +426,17 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
             ),
             for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
               if (cat.rows[rowIndex].isShown(
-                screenBlanking: widget.view.screenBlanking,
-                missing: widget.view.missingEnhancements,
+                screenBlanking: widget.structure.screenBlanking,
+                missing: widget.structure.missingEnhancements,
               ))
                 KeyedSubtree(
                   key: _rowKeys[rowIndex],
                   child: _SettingRowHost(
-                    fixedNav: widget.fixedNav,
+                    preview: widget.preview,
                     cat: cat,
                     rowIndex: rowIndex,
                     selectable: selectable.contains(rowIndex),
-                    view: widget.view,
+                    structure: widget.structure,
                     settings: widget.settings,
                   ),
                 ),
@@ -452,24 +447,25 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
   }
 }
 
-/// One row: subscribes only to whether it holds the cursor and, then, to the
-/// value being edited, so moving the cursor or adjusting a stepper rebuilds
-/// the rows concerned and nothing else.
+/// One row: subscribes only to whether it holds the cursor, to the value being
+/// edited when it does, and to the reading it shows, so moving the cursor,
+/// adjusting a stepper or a late reading rebuilds the rows concerned and
+/// nothing else.
 class _SettingRowHost extends ConsumerWidget {
   const _SettingRowHost({
-    required this.fixedNav,
+    required this.preview,
     required this.cat,
     required this.rowIndex,
     required this.selectable,
-    required this.view,
+    required this.structure,
     required this.settings,
   });
 
-  final SettingsNavState? fixedNav;
+  final SettingsPreview? preview;
   final CatDef cat;
   final int rowIndex;
   final bool selectable;
-  final SettingsView view;
+  final SettingsStructure structure;
   final Settings settings;
 
   @override
@@ -479,7 +475,7 @@ class _SettingRowHost extends ConsumerWidget {
     if (def.isSectionHeading) {
       return SectionHeading(label: strings.text(def.label));
     }
-    final fixed = fixedNav;
+    final fixed = preview?.nav;
     final (isSelected, editValue) = fixed != null
         ? (fixed.onContent && fixed.rowIndex == rowIndex, fixed.editValue)
         : ref.watch(
@@ -492,15 +488,30 @@ class _SettingRowHost extends ConsumerWidget {
         .skip(rowIndex + 1)
         .where(
           (row) => row.isShown(
-            screenBlanking: view.screenBlanking,
-            missing: view.missingEnhancements,
+            screenBlanking: structure.screenBlanking,
+            missing: structure.missingEnhancements,
           ),
         )
         .firstOrNull;
+    final missing = def.opensHelp(structure.missingEnhancements);
+    (String, bool?) read(SettingsView view) => (
+      def.value?.call(view, settings, strings) ?? '',
+      missing ? null : def.toggle?.call(view, settings),
+    );
+    // The About rows report the display the kiosk runs on: only the screen
+    // knows its size.
+    final screenSize =
+        MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
+    final (reading, on) = switch (preview) {
+      final preview? => read(preview.view),
+      null => ref.watch(
+        settingsViewProvider.select((v) => read(v.withScreenSize(screenSize))),
+      ),
+    };
     final tile = SettingRowTile(
       def: def,
       isSelected: isSelected,
-      view: view,
+      on: on,
       settings: settings,
       value: switch (def.editor) {
         final editor? => editor.label(
@@ -508,7 +519,7 @@ class _SettingRowHost extends ConsumerWidget {
           editor.position(settings),
           strings,
         ),
-        null => def.value?.call(view, settings, strings) ?? '',
+        null => reading,
       },
       editValue: isSelected ? editValue : null,
       enabled: def.isEnabled(settings),
@@ -569,128 +580,19 @@ class _LearningOverlay extends StatelessWidget {
 }
 
 class _SettingsHintBar extends StatelessWidget {
-  const _SettingsHintBar({
-    required this.nav,
-    required this.view,
-    required this.settings,
-  });
-  final SettingsNavState nav;
-  final SettingsView view;
-  final Settings settings;
+  const _SettingsHintBar({required this.hints});
 
-  MenuEntry? get _entry => switch (nav.subPage) {
-    ApplicationSubPage(:final id) =>
-      view.applications.where((e) => e.id == id).firstOrNull,
-    _ => null,
-  };
-
-  /// Label of the A hint for the focused row; null hides it.
-  String? _actionLabel() {
-    final category = nav.category;
-    if (!nav.onContent) {
-      return category.listsApplications ||
-              category.selectableRowIndexesFor(settings).isNotEmpty
-          ? 'Select'
-          : null;
-    }
-    switch (nav.subPage) {
-      case ApplicationSubPage():
-        return switch (kApplicationRows[nav.rowIndex].kind) {
-          ApplicationRowKind.text => 'Edit',
-          ApplicationRowKind.browse => 'Choose',
-          ApplicationRowKind.choice => 'Adjust',
-          ApplicationRowKind.toggle => 'Change',
-          ApplicationRowKind.remove => 'Remove',
-        };
-      case GameFoldersSubPage():
-        return nav.rowIndex == 0 ? 'Add' : 'Remove';
-      case null:
-        if (category.listsApplications) {
-          return nav.rowIndex == 0 ? 'Add' : 'Open';
-        }
-    }
-    final row = nav.row;
-    if (row == null || !row.isSelectable) return null;
-    if (row.opensHelp(view.missingEnhancements)) return 'Help';
-    if (row.navigates) return 'Open';
-    if (row.isCommand) return 'Run';
-    if (row.opensKeyboard) return 'Edit';
-    if (row.editor != null) return 'Adjust';
-    return 'Change';
-  }
-
-  /// Label of the Y hint: what it empties on the focused row.
-  String? _clearLabel() {
-    final entry = _entry;
-    if (entry == null || !nav.onContent) return null;
-    final row = kApplicationRows[nav.rowIndex];
-    if (row.canClear?.call(entry) != true) return null;
-    return row.field == ApplicationField.image ? 'No image' : 'Clear';
-  }
+  final List<SettingsHint> hints;
 
   @override
   Widget build(BuildContext context) {
-    final strings = context.launcher.strings;
     final gap = SizedBox(width: context.style.settings.footerHintGap);
-    if (nav.editing) {
-      // Only numbers have a large step, and only settings have numbers.
-      final editor = nav.row?.editor;
-      final large = editor == null || editor.largeStep == 0
-          ? null
-          : editor.label(settings, editor.largeStep, strings);
-      return ControllerHintBar(
-        children: [
-          ControllerHint(
-            button: ControllerButtonGlyph.leftRight,
-            label: strings.text('Adjust'),
-          ),
-          gap,
-          if (large != null) ...[
-            ControllerHint(button: 'L', label: '−$large'),
-            gap,
-            ControllerHint(button: 'R', label: '+$large'),
-            gap,
-          ],
-          const ControllerHint(button: 'A', label: 'OK'),
-          gap,
-          ControllerHint(button: 'B', label: strings.text('Cancel')),
-        ],
-      );
-    }
-    final action = _actionLabel();
-    final clear = _clearLabel();
-    final rowOption = nav.onContent ? nav.row?.option : null;
-    // Its A already opens the help.
-    final option = rowOption?.isMissing(view.missingEnhancements) ?? false
-        ? null
-        : rowOption;
     return ControllerHintBar(
       children: [
-        if (action != null) ...[
-          ControllerHint(button: 'A', label: strings.text(action)),
-          gap,
+        for (final (index, hint) in hints.indexed) ...[
+          if (index > 0) gap,
+          ControllerHint(button: hint.button, label: hint.label),
         ],
-        if (clear != null) ...[
-          ControllerHint(button: 'Y', label: strings.text(clear)),
-          gap,
-        ],
-        if (option != null) ...[
-          ControllerHint(button: 'Y', label: strings.text('Help')),
-          gap,
-          ControllerHint(
-            button: 'X',
-            label: strings.text(
-              settings.quickPins.contains(option.key)
-                  ? 'Remove from the quick menu'
-                  : 'Add to the quick menu',
-            ),
-          ),
-          gap,
-        ],
-        ControllerHint(
-          button: 'B',
-          label: strings.text(nav.onContent ? 'Back' : 'Close'),
-        ),
       ],
     );
   }

@@ -146,7 +146,7 @@ class _Row extends ConsumerWidget {
 
 `debugOnRebuildDirtyWidget` compte les reconstructions. Modèles à copier :
 `test/modal_rebuild_test.dart`, `test/quick_menu_rebuild_test.dart`,
-`test/home_rebuild_test.dart`.
+`test/home_rebuild_test.dart`, `test/settings_rebuild_test.dart`.
 
 ## 5. Pièges Riverpod déjà rencontrés
 

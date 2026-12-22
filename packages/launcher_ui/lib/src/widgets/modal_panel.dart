@@ -71,7 +71,8 @@ class ModalPanel extends StatefulWidget {
     this.statusStrip,
     required this.header,
     required this.body,
-    required this.hints,
+    this.hints = const [],
+    this.footer,
   });
 
   /// Key of the panel container itself (tests look it up).
@@ -86,6 +87,10 @@ class ModalPanel extends StatefulWidget {
   final Widget header;
   final List<Widget> body;
   final List<ControllerHint> hints;
+
+  /// Replaces the [ModalHintFooter] of [hints], for hints that follow the
+  /// cursor on their own.
+  final Widget? footer;
 
   @override
   State<ModalPanel> createState() => _ModalPanelState();
@@ -157,7 +162,7 @@ class _ModalPanelState extends State<ModalPanel>
     ) = widget;
     final style = context.style;
     final modal = style.modal;
-    final footer = ModalHintFooter(hints: hints);
+    final footer = widget.footer ?? ModalHintFooter(hints: hints);
     final side = placement != ModalPlacement.center;
     return ModalScrim(
       alignment: switch (placement) {

@@ -55,9 +55,9 @@ class QuickMenu extends ConsumerWidget {
             : (
                 advancedOpen: m.advancedOpen,
                 loaded: m.loaded,
-                inProfile: m.selected.inProfile,
-                onTile: m.selected.isTile,
-                onAdvanced: m.selected == QuickRow.advanced,
+                // Advanced settings take the room of the upper block, which
+                // folds to one line until the selection comes back to it.
+                folded: m.advancedOpen && m.selected.inProfile,
               ),
       ),
     );
@@ -90,9 +90,7 @@ class QuickMenu extends ConsumerWidget {
           for (final l in lines)
             if (l.first.inProfile) l,
         ];
-        // Advanced settings take the room of the upper block, which folds to
-        // one line until the selection comes back to it.
-        final folded = menu.advancedOpen && menu.inProfile && top.isNotEmpty;
+        final folded = menu.folded && top.isNotEmpty;
 
         return ModalPanel(
           placement: ModalPlacement.right,
@@ -140,29 +138,56 @@ class QuickMenu extends ConsumerWidget {
             ],
             SizedBox(height: modal.itemInset),
           ],
-          hints: [
-            if (profile.isNotEmpty)
-              ControllerHint(
-                button: 'Y',
-                label: strings.text(
-                  hasGame ? 'Game profile' : 'Default profile',
-                ),
-              ),
-            if (hasOverride)
-              ControllerHint(button: 'X', label: strings.text('Reset')),
-            if (menu.onTile)
-              ControllerHint(button: 'A', label: strings.text('Toggle')),
-            if (menu.onAdvanced)
-              ControllerHint(
-                button: 'A',
-                label: strings.text(menu.advancedOpen ? 'Collapse' : 'Open'),
-              ),
-            ControllerHint(button: 'B', label: strings.text('Close')),
-          ],
+          footer: _HintFooter(
+            hasProfile: profile.isNotEmpty,
+            hasGame: hasGame,
+            hasOverride: hasOverride,
+          ),
         );
       },
     );
     return ModalPresence(child: panel);
+  }
+}
+
+/// The button hints: the only part of the panel that follows the selection.
+class _HintFooter extends ConsumerWidget {
+  const _HintFooter({
+    required this.hasProfile,
+    required this.hasGame,
+    required this.hasOverride,
+  });
+
+  final bool hasProfile;
+  final bool hasGame;
+  final bool hasOverride;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = context.launcher.strings;
+    final action = ref.watch(
+      quickMenuStateProvider.select(
+        (m) => switch (m?.selected) {
+          final selected? when selected.isTile => 'Toggle',
+          QuickRow.advanced => m!.advancedOpen ? 'Collapse' : 'Open',
+          _ => null,
+        },
+      ),
+    );
+    return ModalHintFooter(
+      hints: [
+        if (hasProfile)
+          ControllerHint(
+            button: 'Y',
+            label: strings.text(hasGame ? 'Game profile' : 'Default profile'),
+          ),
+        if (hasOverride)
+          ControllerHint(button: 'X', label: strings.text('Reset')),
+        if (action != null)
+          ControllerHint(button: 'A', label: strings.text(action)),
+        ControllerHint(button: 'B', label: strings.text('Close')),
+      ],
+    );
   }
 }
 

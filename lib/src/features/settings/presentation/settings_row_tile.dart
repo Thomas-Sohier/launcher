@@ -14,7 +14,7 @@ class SettingRowTile extends StatelessWidget {
     required this.def,
     required this.isSelected,
     required this.value,
-    required this.view,
+    required this.on,
     required this.settings,
     required this.enabled,
     required this.showRule,
@@ -28,7 +28,9 @@ class SettingRowTile extends StatelessWidget {
   /// end of the list.
   final bool showRule;
   final String value;
-  final SettingsView view;
+
+  /// State of the switch; null shows [value] instead.
+  final bool? on;
   final Settings settings;
 
   /// Editor position being set with the arrows, shown between chevrons that
@@ -89,10 +91,7 @@ class SettingRowTile extends StatelessWidget {
         previewRatio: _previewRatio(preview),
       );
     }
-    final missing = def.opensHelp(view.missingEnhancements);
-    if (def.toggle case final on? when !missing) {
-      return ToggleSwitch(on: on(view, settings));
-    }
+    if (on case final on?) return ToggleSwitch(on: on);
     return SettingValue(
       text: value,
       level: def.level?.call(settings),

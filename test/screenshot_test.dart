@@ -827,31 +827,33 @@ void main() {
       uiScale: uiScale,
       language: language,
       SettingsPage(
-        nav: SettingsNavState(
-          categoryIndex: categoryIndex,
-          rowIndex: rowIndex,
-          onContent: onContent,
-          learning: learning,
-          editValue: editValue,
-          subPage: subPage,
+        preview: (
+          nav: SettingsNavState(
+            categoryIndex: categoryIndex,
+            rowIndex: rowIndex,
+            onContent: onContent,
+            learning: learning,
+            editValue: editValue,
+            subPage: subPage,
+          ),
+          view: SettingsView(
+            guideBinding: Binding.guideButton(),
+            gamepadCount: 1,
+            detectedGames: '12 games',
+            system: system,
+            address: address,
+            screenSize: screenSize,
+            applications: applications,
+            screenBlanking: screenBlanking,
+            missingEnhancements: missingEnhancements,
+          ),
+          settings: config.settings.copyWith(
+            gameFolders: gameFolders,
+            uiScale: uiScale,
+            enhancements: enhancements,
+          ),
+          browser: browser,
         ),
-        view: SettingsView(
-          guideBinding: Binding.guideButton(),
-          gamepadCount: 1,
-          detectedGames: '12 games',
-          system: system,
-          address: address,
-          screenSize: screenSize,
-          applications: applications,
-          screenBlanking: screenBlanking,
-          missingEnhancements: missingEnhancements,
-        ),
-        settings: config.settings.copyWith(
-          gameFolders: gameFolders,
-          uiScale: uiScale,
-          enhancements: enhancements,
-        ),
-        browser: browser,
       ),
     );
   }
