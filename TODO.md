@@ -518,6 +518,26 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 
 ## Architecture
 
+- [x] **Audit des règles d'`AGENTS.md` (22/12/2026)** : `config.toml` invalide
+  au démarrage (valeurs par défaut, copie `config.toml.invalid`), TDP et
+  fréquence GPU d'un profil enregistré ramenés dans la plage de la machine.
+- [ ] **Audit des règles, reste à faire** :
+  - I/O et FFI synchrones sur l'isolate UI : `cgroup_usage.dart` (chaque
+    seconde), `steam_launch_options.dart`
+    (`config.vdf`), `linux_programs.dart`, Xlib (`linux_x11_session.dart`), `log_sink.dart` (voulu : exception à
+    écrire dans `AGENTS.md` ?) ;
+  - `ref.mounted` absent après `await` dans dix notifiers ;
+  - 15 `catch (_) {}` vides (`empty_catches` les laisse passer), échecs
+    d'écriture sans log (`launch_history.dart`, `perf_providers.dart`) ;
+  - `FileSystemException` qui sort des stores ; contrat et `dart:io` mêlés dans
+    `power_port.dart` et `game_library_port.dart` ;
+  - chemins concaténés au lieu de `package:path`, calcul de `XDG_STATE_HOME`
+    recopié ;
+  - `PerfProfiles` et `LauncherViewsState` sans `==` ;
+  - délais réels dans des tests (`config_reload_test.dart`,
+    `power_navigation_test.dart` : horloge non injectée dans `home_input.dart`) ;
+  - `ApplicationLaunchSpec` (argv) traverse des contrats : exception à écrire ;
+  - `options_*.png` absents du tableau des goldens d'`AGENTS.md`.
 - [x] **`AppController` découpé (22/12/2026)** : il garde la session, ses
   transitions et sa fin. Le reste est dans `lib/src/lifecycle/` :
   `lifecycle_events.dart`, `overlay_mode.dart`, `launch_state.dart`,

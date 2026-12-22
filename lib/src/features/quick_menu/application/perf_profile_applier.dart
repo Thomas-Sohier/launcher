@@ -145,7 +145,9 @@ class PerfProfileApplier {
   }
 
   /// Écrit les champs de [fields] présents dans [profile], le profil de
-  /// puissance avant le TDP (qui n'existe qu'en `custom`).
+  /// puissance avant le TDP (qui n'existe qu'en `custom`). Le TDP et la
+  /// fréquence GPU viennent d'un fichier : ils sont ramenés dans la plage de la
+  /// machine, et ne sont pas écrits quand elle est inconnue.
   Future<List<PerfField>> _write(
     GamePerfProfile profile,
     Set<PerfField> fields,
@@ -177,8 +179,9 @@ class PerfProfileApplier {
           : null;
       if ((wanted ?? await _currentProfile()) == customProfile) {
         await set(PerfField.tdpWatts, (v) async {
-          await waitForTdp(quick, delay);
-          await quick.setTdp(v as int);
+          final range = await waitForTdp(quick, delay);
+          if (range == null) throw StateError('no TDP range');
+          await quick.setTdp(range.withCurrent(v as int).current);
         });
       }
     }
@@ -192,7 +195,11 @@ class PerfProfileApplier {
         failed.add(PerfField.gpuClockMhz);
       }
     }
-    await set(PerfField.gpuClockMhz, (v) => quick.setGpuClock(v as int));
+    await set(PerfField.gpuClockMhz, (v) async {
+      final range = (await quick.read()).gpuClock;
+      if (range == null) throw StateError('no GPU clock range');
+      await quick.setGpuClock((v as int).clamp(range.min, range.max));
+    });
     await set(PerfField.fpsLimit, (v) => display.setFpsLimit(v as int));
     await set(PerfField.refreshRate, (v) => display.setRefreshRate(v as int));
     await set(

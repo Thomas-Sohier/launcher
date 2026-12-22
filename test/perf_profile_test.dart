@@ -55,6 +55,13 @@ class _Quick implements QuickSettingsPort {
     profiles: const ['balanced', 'custom'],
     profile: profile,
     tdp: await _peek(),
+    gpuClock: gpuClock,
+  );
+  GpuClockRange? gpuClock = const GpuClockRange(
+    min: 800,
+    max: 2700,
+    current: 800,
+    manual: false,
   );
   String profile = 'balanced';
 
@@ -285,6 +292,43 @@ void main() {
       quick.late = 2;
       await slow.restore();
       expect(log.take(2), ['prof:custom', 'tdp:15']);
+    });
+
+    test('stored TDP and GPU clock are brought into the range', () async {
+      for (final (tdp, mhz, expected) in [
+        (500, 9000, ['tdp:30', 'gpu:2700']),
+        (0, 1, ['tdp:4', 'gpu:800']),
+      ]) {
+        log.clear();
+        profiles = PerfProfiles(
+          global: GamePerfProfile(
+            performanceProfile: 'custom',
+            tdpWatts: tdp,
+            gpuClockMhz: mhz,
+          ),
+        );
+        await PerfProfileApplier(
+          profiles: () async => profiles,
+          display: display,
+          quick: _Quick(log),
+          overlay: _Overlay(log),
+        ).apply('g');
+        expect(log, ['prof:custom', ...expected]);
+      }
+    });
+
+    test('without a known range, neither is written', () async {
+      final failed = await PerfProfileApplier(
+        profiles: () async => profiles,
+        display: display,
+        quick: _Quick(log)
+          ..late = 1000
+          ..gpuClock = null,
+        overlay: _Overlay(log),
+        delay: (_) async {},
+      ).apply('g');
+      expect(failed, [PerfField.tdpWatts, PerfField.gpuClockMhz]);
+      expect(log, ['prof:custom', 'fps:40', 'hz:90', 'hud:fps']);
     });
 
     test('a TDP outside the custom profile is not written', () async {
