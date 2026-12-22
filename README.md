@@ -5,6 +5,25 @@ de l'écran d'accueil de la Nintendo Switch et piloté **à la manette** (ou au
 tactile). Le bouton **Guide** ouvre un menu par-dessus l'application en cours
 et met en pause (gel par cgroup, sinon `SIGSTOP`) les applications locales compatibles.
 
+<p align="center">
+  <img src="docs/images/home.jpg" width="100%" alt="Écran d'accueil : une rangée de jaquettes, Minecraft sélectionné">
+</p>
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/guide.jpg" alt="Menu Guide par-dessus un jeu en pause"></td>
+    <td width="33%"><img src="docs/images/quick-menu.jpg" alt="Réglages rapides par-dessus un jeu"></td>
+    <td width="33%"><img src="docs/images/launch.jpg" alt="Écran de lancement d'un jeu avec sa jaquette"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Menu Guide</b>, jeu en pause</td>
+    <td align="center"><b>Réglages rapides</b> en jeu</td>
+    <td align="center"><b>Lancement</b> d'un jeu</td>
+  </tr>
+</table>
+
+<sub>Interface réelle, rendue avec des données d'exemple. Les jaquettes et images de jeux
+appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le projet.</sub>
+
 > Cible principale : PC salon Debian 12 (Sway, session kiosk) et **Legion Go**
 > (Bazzite / gamescope). Ce n'est ni un frontend d'émulation ni un media center :
 > c'est un hub simple pour lancer et reprendre vos jeux et applications.
