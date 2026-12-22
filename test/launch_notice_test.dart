@@ -156,6 +156,33 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('draws nothing once the game has the screen', (tester) async {
+      final events = await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+      );
+      // A long start never comes to rest.
+      await tester.pump(const Duration(seconds: 60));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+
+      // The bar runs out, for a game whose window precedes its first frame.
+      events.add(snapshot(LifecycleState.running));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump(const Duration(seconds: 20));
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(find.byType(LaunchScreen), findsOneWidget);
+
+      // The next start moves again.
+      events.add(snapshot(LifecycleState.starting, title: 'Autre'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 60));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('stays out of the way without a session', (tester) async {
       await pump(tester, initial: null);
       expect(find.byType(LaunchProgressBar), findsNothing);

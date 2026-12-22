@@ -299,7 +299,9 @@ laisse les tests et les captures les poser sous un simple `LauncherScope`
 `false` ; l'option d'accessibilité du système l'emporte toujours. Toute
 animation passe par ce rôle (`test/motion_debt_test.dart` refuse une durée
 écrite en dur) ; les seules boucles (pouls du focus, barre de lancement) sont
-figées par le même interrupteur.
+figées par le même interrupteur. La barre de lancement s'arrête aussi d'elle-même
+quand l'application a l'écran : huit derniers passages (12 s, le temps qu'une
+fenêtre trouvée se mette à dessiner), puis plus aucune image.
 
 | Mouvement | Rôle (durée, courbe) | Où |
 |---|---|---|

@@ -4,7 +4,8 @@
 //
 // The backdrop costs nothing per frame: the decoded artwork is blurred once
 // into a small picture, which is then only blown up. The indicator is the one
-// thing that moves, inside its own repaint boundary.
+// thing that moves, inside its own repaint boundary, and it comes to rest once
+// the application has the screen: the launch screen stays mounted behind it.
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -27,6 +28,7 @@ class LaunchScreen extends StatefulWidget {
     required this.hints,
     this.profile,
     this.message,
+    this.handedOver = false,
   });
 
   final String title;
@@ -47,6 +49,10 @@ class LaunchScreen extends StatefulWidget {
   /// Confirmation of a request made during the start; it stands in the hint
   /// bar, before [hints], so nothing else moves.
   final String? message;
+
+  /// The application has the screen: the indicator runs out, then nothing
+  /// draws any more.
+  final bool handedOver;
 
   /// Right-aligned at the bottom: put the one that must not move last.
   final List<ControllerHint> hints;
@@ -232,7 +238,7 @@ class _LaunchScreenState extends State<LaunchScreen> {
                         ),
                       ),
                       SizedBox(height: launch.progressGap),
-                      const LaunchProgressBar(),
+                      LaunchProgressBar(runningOut: widget.handedOver),
                       SizedBox(height: launch.statusGap),
                       Text(widget.status, style: style.text.bodyMuted),
                       SizedBox(height: launch.profileGap),
@@ -343,7 +349,11 @@ class _LaunchScreenState extends State<LaunchScreen> {
 /// A thin track with a segment sliding along it. With animations disabled the
 /// segment rests in the middle.
 class LaunchProgressBar extends StatefulWidget {
-  const LaunchProgressBar({super.key});
+  const LaunchProgressBar({super.key, this.runningOut = false});
+
+  /// A few more passes, then the segment rests: an application's window can be
+  /// there a while before it draws anything.
+  final bool runningOut;
 
   @override
   State<LaunchProgressBar> createState() => _LaunchProgressBarState();
@@ -352,16 +362,40 @@ class LaunchProgressBar extends StatefulWidget {
 class _LaunchProgressBarState extends State<LaunchProgressBar>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(vsync: this);
+  var _runningOut = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final period = context.style.launch.progressPeriod;
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(LaunchProgressBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.runningOut != widget.runningOut) _sync();
+  }
+
+  void _sync() {
+    final launch = context.style.launch;
+    final period = launch.progressPeriod;
     if (!context.motion.enabled) {
+      _runningOut = false;
       _controller
         ..stop()
         ..value = .5;
-    } else if (!_controller.isAnimating || _controller.duration != period) {
+    } else if (widget.runningOut) {
+      if (_runningOut) return;
+      _runningOut = true;
+      _controller
+        ..duration = period
+        ..repeat(count: launch.progressRunOutPasses).whenComplete(() {
+          if (mounted && !_controller.isAnimating) _controller.value = .5;
+        });
+    } else if (_runningOut ||
+        !_controller.isAnimating ||
+        _controller.duration != period) {
+      _runningOut = false;
       _controller
         ..duration = period
         ..repeat();

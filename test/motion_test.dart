@@ -1,6 +1,8 @@
 // The `animations` setting: saved like the other switches, applied to every
 // view, and never in the way of the controller.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -9,6 +11,7 @@ import 'package:switch_launcher/main.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_container.dart';
@@ -19,6 +22,8 @@ import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.d
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_container.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -42,7 +47,10 @@ class _Config extends ConfigNotifier {
   }
 }
 
-Future<ProviderContainer> _container(Settings settings) async {
+Future<ProviderContainer> _container(
+  Settings settings, {
+  Stream<LifecycleSnapshot?>? lifecycle,
+}) async {
   final input = ManualInputService();
   await input.start([]);
   input.setDevices(const []);
@@ -51,7 +59,10 @@ Future<ProviderContainer> _container(Settings settings) async {
       bootstrapProvider.overrideWith((ref) async {}),
       inputServiceProvider.overrideWithValue(input),
       appControllerProvider.overrideWithValue(null),
-      lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
+      if (lifecycle == null)
+        lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null))
+      else
+        lifecycleSnapshotProvider.overrideWith((ref) => lifecycle),
       compositorWarningProvider.overrideWithValue(null),
       settingsProvider.overrideWithValue(settings),
       assetsRootProvider.overrideWithValue('/unused'),
@@ -83,10 +94,12 @@ void _screen(WidgetTester tester) {
 Future<ProviderContainer> _app(
   WidgetTester tester, {
   required bool animations,
+  Stream<LifecycleSnapshot?>? lifecycle,
 }) async {
   _screen(tester);
   final container = await _container(
     Settings(showClock: false, animations: animations),
+    lifecycle: lifecycle,
   );
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const LauncherApp()),
@@ -376,5 +389,37 @@ void main() {
     container.read(overlayProvider.notifier).show();
     await _rest(tester);
     idle('menu');
+  });
+
+  testWidgets('a game on screen leaves nothing animating behind it', (
+    tester,
+  ) async {
+    final events = StreamController<LifecycleSnapshot?>();
+    addTearDown(events.close);
+    final container = await _app(
+      tester,
+      animations: true,
+      lifecycle: events.stream,
+    );
+    // Read ahead: first watched from the notice's build, this test's catalogue
+    // would notify the scope mid-build.
+    final catalog = container.listen(catalogApplicationsProvider, (_, _) {});
+    addTearDown(catalog.close);
+    for (final state in [LifecycleState.starting, LifecycleState.running]) {
+      events.add(
+        LifecycleSnapshot(
+          state: state,
+          applicationId: '0',
+          title: 'App 0',
+          launching: true,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pump(const Duration(seconds: 30));
+    // The frame that puts the bar at rest.
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 }
