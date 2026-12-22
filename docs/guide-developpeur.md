@@ -27,7 +27,8 @@ Par où entrer dans le code, dans cet ordre :
 
 1. `lib/main.dart` : ce qui est monté, et quand ;
 2. `lib/src/app/shell/shell_controller.dart` : où va chaque touche ;
-3. `lib/src/lifecycle/app_controller.dart` : la vie d'une application lancée ;
+3. `lib/src/lifecycle/app_controller.dart` : la vie d'une application lancée
+   (menu Guide et menu rapide : `overlay_coordinator.dart`, à côté) ;
 4. `lib/src/features/home/presentation/home_container.dart` : un écran complet.
 
 ## 2. Vue d'ensemble
@@ -233,14 +234,20 @@ gelé ou une manette confisquée.
 
 - Les transitions permises sont dans `lifecycle_state.dart`. Une transition
   illégale lève `FsmError` : c'est voulu.
-- **Après chaque `await`, revérifier `identical(_active, inst)`** : la session a
-  pu se fermer entre-temps.
+- **Après chaque `await`, revérifier que la session est toujours la même** : elle
+  a pu se fermer entre-temps. `AppController` écrit `identical(_active, inst)`,
+  `OverlayCoordinator` écrit `_isActive(inst)`.
 - Pendant un démarrage, vérifier aussi l'état `starting` : pendant la fermeture
   (**B**), la session est encore `_active`, en `stopping`.
 - Un groupe qui disparaît pendant une transition est retenu. La session est
   nettoyée dès que l'état revient à `running` ou `paused`.
+- Le menu Guide, le menu rapide et le retour au jeu sont dans
+  `overlay_coordinator.dart`. `AppController` garde la session, les transitions
+  et la fermeture. Le coordinateur les atteint par `OverlayHost` (session
+  active, arrêt, pause, échec).
 - Ce qui couvre le jeu est une seule valeur, `overlay_mode.dart` : rien, le
-  menu rapide ou le Guide. Jamais les deux à la fois.
+  menu rapide ou le Guide. Jamais les deux à la fois. Seul
+  `OverlayCoordinator` l'écrit.
 - L'ouverture du menu rapide n'est pas une opération Guide. Un appui Guide
   l'attend, puis reprend la fenêtre et la manette. Entre les deux, le mode
   `OverlayHandover` retient que la fenêtre est encore affichée.
@@ -266,7 +273,8 @@ gelé ou une manette confisquée.
 - La pause et la reprise sont dans `pause_controller.dart`. Il rend un
   résultat ; `AppController` décide quoi faire.
 - Les transitions d'état passent toutes par `AppController._emit`, même celles
-  demandées par `PauseController`.
+  demandées par `PauseController`. Le coordinateur n'en demande aucune
+  lui-même : il passe par la pause, la reprise ou l'échec de session.
 - Les tests n'utilisent ni vrai processus ni vrai compositeur : voir
   `test/support/lifecycle_fakes.dart`.
 

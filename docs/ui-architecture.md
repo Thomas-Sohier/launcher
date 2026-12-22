@@ -474,6 +474,7 @@ reste alors null, l'accueil navigable et le lancement désactivé
 lifecycle/
   app_controller.dart           machine à états d'une application, sans rien de Linux
   lifecycle_events.dart         flux sortants : états, signaux, erreurs
+  overlay_coordinator.dart      menu Guide, menu rapide et retour au jeu
   overlay_mode.dart             ce qui couvre le jeu : rien, menu rapide ou Guide
   launch_state.dart             lancement en cours : réservation, annulation, voile
   launch_pipeline.dart          lancement : processus, attente de la fenêtre, présentation

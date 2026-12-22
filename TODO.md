@@ -504,6 +504,12 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 
 ## Architecture
 
+- [x] **`AppController` découpé (22/12/2026)** : il garde la session, ses
+  transitions et sa fin. Le reste est dans `lib/src/lifecycle/` :
+  `lifecycle_events.dart`, `overlay_mode.dart`, `launch_state.dart`,
+  `launch_pipeline.dart`, `session_cleanup.dart`, `pause_controller.dart`,
+  `display_waker.dart`, `paused_session_recovery.dart`,
+  `overlay_coordinator.dart`. À valider sur la console.
 - [x] **Revue d'architecture (oct. 2026)** : audio derrière `SoundOutputPort`
   (plus de `Platform.is…` ni d'import ALSA hors du provider et de
   l'implémentation Linux) ; `ShellController` découpé en une classe par

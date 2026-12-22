@@ -54,7 +54,8 @@ Tests : `lifecycle_controller_test.dart`, `launch_pipeline_test.dart`,
 
 ## 2. Session, pause et reprise — `RG-SES`
 
-Code : `lifecycle/`, `app/shell/input/overlay_input.dart`. Séquences détaillées :
+Code : `lifecycle/` (menu Guide et retour au jeu : `overlay_coordinator.dart`),
+`app/shell/input/overlay_input.dart`. Séquences détaillées :
 [SPEC.md](SPEC.md) §6. Tests : `lifecycle_controller_test.dart`,
 `guide_menu_test.dart`, `lifecycle_test.dart`.
 
@@ -171,7 +172,8 @@ Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
 
 ## 5. Menu rapide et profils de performance — `RG-PERF`
 
-Code : `features/quick_menu/`. Tests : `quick_menu_test.dart`,
+Code : `features/quick_menu/`, `lifecycle/overlay_coordinator.dart` (ouverture et
+fermeture). Tests : `quick_menu_test.dart`,
 `perf_profile_test.dart`, `quick_settings_test.dart`, `pad_sensors_test.dart`,
 `game_usage_test.dart`.
 
