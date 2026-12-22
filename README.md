@@ -45,8 +45,11 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   alignées sur les bords du contenu des barres haute et basse (même retrait) ;
   la barre haute ne répète pas le nom du dossier ouvert, le fil d'Ariane du
   pied de page suffit.
-- **Retour visuel & sonore** : voile « Démarrage… » pendant le lancement
-  (**B** l'abandonne, y compris pendant l'attente du client Steam),
+- **Retour visuel & sonore** : écran de lancement plein écran — jaquette nette
+  au centre sur sa copie floutée (ou couleurs de la jaquette générée), titre,
+  barre de progression, résumé du profil de performance, rappels **B** / **Y**
+  (tactiles). **B** abandonne le lancement, y compris pendant l'attente du
+  client Steam ;
   notifications claires en bas d'écran (succès / erreur, 4 s ; les échecs sont
   dits en une phrase traduite, le détail va dans le journal) et effets sonores
   synthétisés (désactivables et réglables dans *Paramètres › Audio*).
@@ -88,7 +91,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 - **Profil par jeu** : en jeu, chaque réglage s'applique tout de suite et
   s'enregistre dans le profil de ce jeu ; depuis l'accueil, dans le profil par
   défaut (`perf_profiles.json`). Le profil du jeu s'applique au lancement (la
-  carte de démarrage le résume, **Y** ouvre ses réglages dès que le jeu tourne)
+  écran de lancement le résume, **Y** ouvre ses réglages dès que le jeu tourne)
   et l'accueil retrouve le profil par défaut. **X** réinitialise le jeu.
   Un réglage que la machine ne propose pas est masqué, un réglage bloqué dit
   pourquoi. Fréquence d'écran et VRS : pas encore dans le menu.

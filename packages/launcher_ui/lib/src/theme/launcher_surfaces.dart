@@ -34,7 +34,7 @@ class LauncherSurfaces {
     ),
   ];
 
-  /// Modal panel: Guide, Power, Options, quick menu, launch notice.
+  /// Modal panel: Guide, Power, Options, quick menu.
   BoxDecoration get panel => BoxDecoration(
     color: colors.surface,
     borderRadius: _radii.borderPanel,

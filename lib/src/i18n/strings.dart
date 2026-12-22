@@ -379,7 +379,6 @@ const _fr = <String, String>{
   'Adjust': 'Ajuster',
   'Launching': 'Lancement',
   'Starting…': 'Démarrage…',
-  'B to cancel': 'B pour annuler',
   'Refresh': 'Actualiser',
   'About': 'À propos',
   'Version': 'Version',

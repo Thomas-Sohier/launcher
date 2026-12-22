@@ -48,6 +48,7 @@ Tests : `lifecycle_controller_test.dart`, `launch_notice_test.dart`,
 | RG-LAN-09 | Sans compositeur disponible, l'accueil reste utilisable et **A** affiche une erreur. |
 | RG-LAN-10 | Un second **A** pendant un démarrage est ignoré sans message. |
 | RG-LAN-11 | À la fin d'un jeu Steam (fermé ou quitté), si `close_steam_after_game` est actif (lu à ce moment) et si le launcher a démarré le client, `steam -shutdown` est demandé 5 s plus tard. Un jeu Steam lancé entre-temps annule la demande ; si elle est déjà partie, le lancement attend la fin du client (30 s au plus). Un client qui tournait déjà n'est jamais fermé. Un échec de l'arrêt est seulement journalisé. |
+| RG-LAN-12 | Tant que le lancement dure, un écran plein écran montre la jaquette (ou sa couverture générée), le titre, « Démarrage… » et le résumé du profil de performance du jeu s'il en a un ; il reste derrière le jeu qui dessine. **B** y est rappelé, **Y** aussi quand il y a un profil ; après **Y**, un message confirme la demande à la place du rappel. |
 
 ## 2. Session, pause et reprise — `RG-SES`
 

@@ -42,7 +42,8 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
 
 ## Accueil
 
-- [x] **Retour visuel au lancement** : `LaunchNotice` monte un voile sombre
+- [x] **Retour visuel au lancement** (depuis remplacé par l'écran plein écran
+  `LaunchScreen`) : `LaunchNotice` monte un voile sombre
   (`theme.launchScrim`) avec une carte « RetroArch / Démarrage… » et un
   indicateur circulaire accentué, affiché tant que la FSM est en
   `LifecycleState.starting` — soit pendant tout `launch_timeout_ms` au pire —

@@ -17,12 +17,14 @@
 //   settings    settings_style.dart    Settings and Controllers screens
 //   modal       modal_style.dart       Guide, Power, Options, quick menu, toast
 //   home        home_style.dart        home screen, dock, tiles
+//   launch      launch_style.dart      full-screen launch screen
 //   controllers controllers_style.dart Controllers screen
 
 import 'package:material_ui/material_ui.dart';
 
 import 'controllers_style.dart';
 import 'home_style.dart';
+import 'launch_style.dart';
 import 'launcher_colors.dart';
 import 'launcher_focus.dart';
 import 'launcher_radii.dart';
@@ -53,6 +55,7 @@ class LauncherStyle {
   late final SettingsStyle settings = SettingsStyle(unit, colors);
   late final ModalStyle modal = ModalStyle(unit, colors);
   late final HomeStyle home = HomeStyle(unit, colors);
+  late final LaunchStyle launch = LaunchStyle(unit, colors);
   late final ControllersStyle controllers = ControllersStyle(unit, colors);
 
   @override
@@ -73,7 +76,7 @@ class LauncherStyleScope extends StatelessWidget {
   const LauncherStyleScope({super.key, required this.unit, required this.child})
     : _kind = _UnitKind.explicit;
 
-  /// Modals, toasts and the launch notice: screen height, then the interface
+  /// Modals, toasts and the launch screen: screen height, then the interface
   /// size.
   const LauncherStyleScope.modal({super.key, required this.child})
     : unit = 1,

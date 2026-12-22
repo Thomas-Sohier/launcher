@@ -20,6 +20,7 @@ import 'package:switch_launcher/src/features/battery/models/battery_status.dart'
 import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -31,7 +32,9 @@ import 'package:switch_launcher/src/features/controllers/models/controller_batte
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
@@ -207,6 +210,67 @@ Future<void> _generateArt() async {
   }
 }
 
+/// Cover-like pictures for the launch screen: a dusk landscape, 16:9 or
+/// portrait, so the captures show a decoded artwork rather than a placeholder.
+final String _sceneDir = '${Directory.current.path}/test/fixtures/launch';
+final String _landscapeArt = '$_sceneDir/landscape.png';
+final String _portraitArt = '$_sceneDir/portrait.png';
+
+Future<void> _makeScene(String path, int width, int height) async {
+  final w = width.toDouble();
+  final h = height.toDouble();
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawRect(
+    Rect.fromLTWH(0, 0, w, h),
+    Paint()
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(0, h),
+        const [Color(0xFF1B1F5E), Color(0xFF8A3F8F), Color(0xFFFF9A52)],
+        const [0, .5, .85],
+      ),
+  );
+  canvas.drawCircle(
+    Offset(w * .68, h * .5),
+    w * .11,
+    Paint()..color = const Color(0xFFFFE3A0),
+  );
+  void ridge(List<double> ys, Color color) {
+    final path = Path()..moveTo(0, h);
+    for (var i = 0; i < ys.length; i++) {
+      path.lineTo(w * i / (ys.length - 1), h * ys[i]);
+    }
+    canvas.drawPath(path..lineTo(w, h), Paint()..color = color);
+  }
+
+  ridge([.72, .55, .68, .5, .66, .58, .74], const Color(0xFF5B2C6F));
+  ridge([.8, .72, .62, .78, .7, .84, .68], const Color(0xFF2E1A47));
+  ridge([.86, .9, .82, .92, .85, .94, .88], const Color(0xFF12102A));
+  final builder =
+      ui.ParagraphBuilder(
+          ui.ParagraphStyle(
+            textAlign: TextAlign.center,
+            fontFamily: 'Roboto',
+            fontSize: w * .11,
+            fontWeight: FontWeight.w900,
+          ),
+        )
+        ..pushStyle(
+          ui.TextStyle(color: const Color(0xFFFFFFFF), letterSpacing: w * .02),
+        )
+        ..addText('AFTERGLOW');
+  canvas.drawParagraph(
+    builder.build()..layout(ui.ParagraphConstraints(width: w)),
+    Offset(0, h * .1),
+  );
+  final image = await recorder.endRecording().toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  final file = File(path);
+  await file.parent.create(recursive: true);
+  await file.writeAsBytes(data!.buffer.asUint8List());
+}
+
 Future<void> _loadFontIfPresent(String family, List<String> candidates) async {
   for (final path in candidates) {
     final f = File(path);
@@ -275,6 +339,12 @@ void main() {
     if (!await File('$_artDir/steam.png').exists()) {
       await _generateArt();
     }
+    if (!await File(_landscapeArt).exists()) {
+      await _makeScene(_landscapeArt, 1280, 720);
+    }
+    if (!await File(_portraitArt).exists()) {
+      await _makeScene(_portraitArt, 600, 900);
+    }
   });
 
   final config = _sampleConfig();
@@ -290,7 +360,18 @@ void main() {
     /// Extra time after the first frame, for a capture that waits on an
     /// animation the first frame only starts (the launch scrim's fade in).
     Duration settle = Duration.zero,
+
+    /// Artwork of the launch screen and the interface size it is drawn at.
+    String? launchArtwork,
+    double uiScale = 1,
+
+    /// Real blurred shadows instead of the test binding's solid ones.
+    bool softShadows = false,
+
+    /// Application whose profile was asked for with Y during the start.
+    String? latched,
   }) async {
+    if (softShadows) debugDisableShadows = false;
     tester.view
       ..devicePixelRatio = 1.0
       ..physicalSize = Size(w, h);
@@ -307,6 +388,16 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SizedBox.expand()));
     await tester.runAsync(() async {
       final ctx = tester.element(find.byType(SizedBox).first);
+      if (launchArtwork != null) {
+        await precacheImage(
+          LaunchScreen.artworkProvider(
+            launchArtwork,
+            theme.at(ModalStyle.unitFor(h, uiScale)).launch,
+            1,
+          ),
+          ctx,
+        );
+      }
       final artworks = <String>[
         ...config.allEntries.map((entry) => entry.icon).whereType<String>(),
       ];
@@ -353,6 +444,12 @@ void main() {
     // A provider resolved from a stream lands in a microtask: the rebuild it
     // asks for needs one more frame before the capture.
     await tester.pump();
+    if (latched != null) {
+      ProviderScope.containerOf(
+        tester.element(find.byType(LaunchNotice)),
+      ).read(launchProfileLatchProvider.notifier).request(latched);
+      await tester.pump();
+    }
     if (settle > Duration.zero) {
       await tester.pump(settle);
     }
@@ -360,6 +457,7 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/$name.png'),
     );
+    debugDisableShadows = true;
     // Dispose the StatusBar's periodic timer before the test ends.
     await tester.pumpWidget(const SizedBox());
   }
@@ -752,8 +850,9 @@ void main() {
       1920,
       1080,
       launchingHome(),
-      // The scrim fades in over `OverlayThemeTokens.animation`.
-      settle: const Duration(milliseconds: 200),
+      // Entrance fade and scale (`motion.slow`), indicator mid-track.
+      settle: const Duration(milliseconds: 750),
+      softShadows: true,
     ),
   );
   testWidgets(
@@ -994,7 +1093,69 @@ void main() {
           launching: 'Prey',
         ),
       ),
-      settle: const Duration(milliseconds: 200),
+      settle: const Duration(milliseconds: 750),
+      softShadows: true,
+    ),
+  );
+  testWidgets(
+    'home launching with artwork 1920x1080',
+    (t) => capture(
+      t,
+      'home_launching_artwork_1920x1080',
+      1920,
+      1080,
+      ProviderScope(
+        overrides: [
+          perfProfileStoreProvider.overrideWithValue(
+            MemoryPerfProfileStore()..write(
+              const PerfProfiles(
+                apps: {
+                  'local:launching': GamePerfProfile(
+                    fpsLimit: 60,
+                    tdpWatts: 15,
+                    scalingFilter: ScalingFilter.fsr,
+                  ),
+                },
+              ),
+            ),
+          ),
+        ],
+        child: _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(sections: config.sections, tileIndex: 0),
+          assetsRoot: '/nonexistent',
+          launching: 'Afterglow',
+          launchingArtwork: Uri.file(_landscapeArt),
+        ),
+      ),
+      settle: const Duration(milliseconds: 750),
+      softShadows: true,
+      launchArtwork: _landscapeArt,
+    ),
+  );
+  testWidgets(
+    'home launching portrait cover, long title, 150 % 1280x720',
+    (t) => capture(
+      t,
+      'home_launching_portrait_1280x720',
+      1280,
+      720,
+      _homePreview(
+        settings: config.settings.copyWith(uiScale: 1.5),
+        theme: theme,
+        focus: FocusState(sections: config.sections, tileIndex: 0),
+        assetsRoot: '/nonexistent',
+        launching:
+            'Afterglow: The Extraordinarily Long Chronicles of the Last '
+            'Lighthouse Keeper — Definitive Anniversary Edition',
+        launchingArtwork: Uri.file(_portraitArt),
+      ),
+      settle: const Duration(milliseconds: 750),
+      softShadows: true,
+      latched: 'local:launching',
+      launchArtwork: _portraitArt,
+      uiScale: 1.5,
     ),
   );
   testWidgets(
@@ -1500,6 +1661,7 @@ Widget _homePreview({
   List<ControllerBattery> batteries = const [],
   List<InputDeviceInfo> gamepads = const [],
   String? launching,
+  Uri? launchingArtwork,
   List<LaunchRecord> history = const [],
   Map<String, Duration> playTime = const {},
 }) => ProviderScope(
@@ -1518,6 +1680,17 @@ Widget _homePreview({
     sectionsProvider.overrideWithValue(focus.sections),
     focusProvider.overrideWith(() => _PreviewFocus(focus)),
     assetsRootProvider.overrideWithValue(assetsRoot),
+    catalogApplicationsProvider.overrideWithValue([
+      if (launchingArtwork != null)
+        CatalogApplicationAdapter(
+          namespace: 'local',
+          sourceId: 'launching',
+          source: const CatalogSource(kind: CatalogSourceKind.local),
+          title: launching!,
+          artwork: launchingArtwork,
+          launchSpec: const ApplicationLaunchSpec(executable: 'launching'),
+        ),
+    ]),
     lifecycleSnapshotProvider.overrideWith(
       (ref) => Stream.value(
         launching == null
@@ -1525,7 +1698,9 @@ Widget _homePreview({
             : LifecycleSnapshot(
                 state: LifecycleState.starting,
                 launching: true,
-                applicationId: 'launching',
+                applicationId: launchingArtwork == null
+                    ? 'launching'
+                    : 'local:launching',
                 title: launching,
               ),
       ),

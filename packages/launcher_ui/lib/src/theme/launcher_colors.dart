@@ -63,10 +63,6 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
   /// Veil behind a modal panel.
   final Color scrim = const Color(0xB8000000);
 
-  /// Denser than [scrim]: the launch notice replaces the home screen rather
-  /// than opening over it, so nothing behind it should compete.
-  final Color scrimLaunch = const Color(0xE6000000);
-
   /// Veil behind the "press a button" learning card.
   final Color scrimLearning = const Color(0xC8000000);
 

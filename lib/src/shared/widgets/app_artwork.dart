@@ -38,15 +38,19 @@ class AppArtwork extends StatelessWidget {
   final Widget fallback;
   final BoxFit fit;
 
+  /// File path of a catalogue [artwork] URI; null without one.
+  static String? resolve(String assetsRoot, Uri? artwork) {
+    if (artwork == null) return null;
+    return artwork.scheme == 'file'
+        ? artwork.toFilePath()
+        : resolveAssetPath(assetsRoot, artwork.toString());
+  }
+
   String? _resolve(BuildContext context) {
     if (filePath case final path?) {
       return resolveAssetPath(context.launcher.assetsRoot, path);
     }
-    final artwork = this.artwork;
-    if (artwork == null) return null;
-    return artwork.scheme == 'file'
-        ? artwork.toFilePath()
-        : resolveAssetPath(context.launcher.assetsRoot, artwork.toString());
+    return resolve(context.launcher.assetsRoot, artwork);
   }
 
   @override
