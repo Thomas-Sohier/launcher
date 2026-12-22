@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -18,13 +22,17 @@ import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 void main() {
   group('LaunchNotice', () {
-    LifecycleSnapshot snapshot(LifecycleState state, {bool launching = true}) =>
-        LifecycleSnapshot(
-          state: state,
-          applicationId: 'retroarch',
-          title: 'RetroArch',
-          launching: launching,
-        );
+    LifecycleSnapshot snapshot(
+      LifecycleState state, {
+      bool launching = true,
+      String id = 'retroarch',
+      String title = 'RetroArch',
+    }) => LifecycleSnapshot(
+      state: state,
+      applicationId: id,
+      title: title,
+      launching: launching,
+    );
 
     /// Mounts the notice on a stream the test drives, like the lifecycle
     /// provider does; returns the sink.
@@ -33,6 +41,13 @@ void main() {
       LifecycleSnapshot? initial,
       String language = 'fr',
       GamePerfProfile? profile,
+
+      /// Artwork of the application in the catalogue; without one it is not
+      /// in the catalogue at all.
+      String? artwork,
+      bool animations = true,
+      ValueChanged<TouchTarget>? onTouch,
+      double uiScale = 1,
     }) async {
       final store = MemoryPerfProfileStore();
       if (profile != null) {
@@ -45,15 +60,40 @@ void main() {
           overrides: [
             lifecycleSnapshotProvider.overrideWith((ref) => events.stream),
             perfProfileStoreProvider.overrideWithValue(store),
+            catalogApplicationsProvider.overrideWithValue([
+              if (artwork != null)
+                CatalogApplicationAdapter(
+                  namespace: 'local',
+                  sourceId: 'retroarch',
+                  source: const CatalogSource(kind: CatalogSourceKind.local),
+                  title: 'RetroArch',
+                  artwork: Uri.file(artwork),
+                  launchSpec: const ApplicationLaunchSpec(
+                    executable: 'retroarch',
+                  ),
+                ),
+            ]),
           ],
           child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: !animations),
+              child: child!,
+            ),
             home: LauncherScope(
               theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
               strings: AppStrings(language),
               assetsRoot: '',
-              child: const Scaffold(
-                body: SizedBox.expand(child: LaunchNotice()),
-              ),
+              uiScale: uiScale,
+              child: onTouch == null
+                  ? const Scaffold(body: SizedBox.expand(child: LaunchNotice()))
+                  : TouchInput(
+                      onTouch: onTouch,
+                      child: const Scaffold(
+                        body: SizedBox.expand(child: LaunchNotice()),
+                      ),
+                    ),
             ),
           ),
         ),
@@ -69,7 +109,7 @@ void main() {
       await pump(tester, initial: snapshot(LifecycleState.starting));
       expect(find.text('RetroArch'), findsOneWidget);
       expect(find.text('Démarrage…'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(LaunchProgressBar), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -110,15 +150,15 @@ void main() {
       // Back at the launcher (Guide, quick menu, exit): the scrim goes.
       events.add(snapshot(LifecycleState.running, launching: false));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('RetroArch'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(LaunchProgressBar), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('stays out of the way without a session', (tester) async {
       await pump(tester, initial: null);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(LaunchProgressBar), findsNothing);
       expect(find.text('Démarrage…'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
@@ -132,7 +172,7 @@ void main() {
       );
       events.add(snapshot(LifecycleState.stopping, launching: false));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Démarrage…'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
@@ -181,6 +221,153 @@ void main() {
         findsOneWidget,
       );
       await tester.pumpWidget(const SizedBox());
+    });
+
+    /// Lets the image file be read and decoded, then draws it.
+    Future<void> decode(WidgetTester tester) async {
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+    }
+
+    final fixtures = '${Directory.current.path}/test/fixtures/launch';
+
+    /// The sharp artwork and its blurred backdrop.
+    Finder pictures() => find.byType(RawImage);
+
+    testWidgets('shows the artwork undistorted over its blurred copy', (
+      tester,
+    ) async {
+      for (final name in ['landscape', 'portrait']) {
+        await pump(
+          tester,
+          initial: snapshot(LifecycleState.starting, id: 'local:retroarch'),
+          artwork: '$fixtures/$name.png',
+        );
+        await decode(tester);
+        expect(pictures(), findsNWidgets(2));
+        expect(find.byType(AppPlaceholderCover), findsNothing);
+        final sharp = tester.widget<RawImage>(pictures().last);
+        final size = tester.getSize(pictures().last);
+        expect(
+          size.width / size.height,
+          closeTo(sharp.image!.width / sharp.image!.height, .01),
+        );
+        // The backdrop is blurred from a small copy.
+        expect(tester.widget<RawImage>(pictures().first).image!.width, 128);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('an unreadable artwork falls back to the generated cover', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting, id: 'local:retroarch'),
+        artwork: '$fixtures/missing.png',
+      );
+      await decode(tester);
+      expect(find.byType(AppPlaceholderCover), findsOneWidget);
+      expect(pictures(), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('an application out of the catalogue gets the cover', (
+      tester,
+    ) async {
+      await pump(tester, initial: snapshot(LifecycleState.starting));
+      expect(find.byType(AppPlaceholderCover), findsOneWidget);
+      expect(find.text('RetroArch'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the latched Y replaces its hint without moving the rest', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        profile: const GamePerfProfile(fpsLimit: 60),
+      );
+      List<Offset> positions() => [
+        for (final text in ['RetroArch', 'Démarrage…', 'Annuler'])
+          tester.getCenter(find.text(text)),
+      ];
+      final before = positions();
+      ProviderScope.containerOf(
+        tester.element(find.byType(LaunchNotice)),
+      ).read(launchProfileLatchProvider.notifier).request('retroarch');
+      await tester.pump();
+      expect(find.text('Profil du jeu'), findsNothing);
+      expect(find.text('Profil : 60 FPS'), findsOneWidget);
+      expect(
+        find.text('Le profil du jeu s’ouvrira au démarrage'),
+        findsOneWidget,
+      );
+      expect(positions(), before);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the drawn B and Y act by touch', (tester) async {
+      final touched = <TouchTarget>[];
+      await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        profile: const GamePerfProfile(fpsLimit: 60),
+        onTouch: touched.add,
+      );
+      await tester.tap(find.text('Annuler'));
+      await tester.tap(find.text('Profil du jeu'));
+      expect(touched, const [TouchKey(NavKey.b), TouchKey(NavKey.y)]);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('without animations everything is in place at once', (
+      tester,
+    ) async {
+      final events = await pump(
+        tester,
+        initial: snapshot(LifecycleState.starting),
+        animations: false,
+      );
+      expect(find.byType(LaunchProgressBar), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+      events.add(snapshot(LifecycleState.running, launching: false));
+      // The stream event, then the frame without the screen.
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(LaunchScreen), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a long title fits a small screen at 150 %', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(1280, 720);
+      addTearDown(tester.view.reset);
+      final title = 'Un titre vraiment très long ' * 8;
+      for (final name in ['landscape', 'portrait']) {
+        await pump(
+          tester,
+          initial: snapshot(
+            LifecycleState.starting,
+            id: 'local:retroarch',
+            title: title,
+          ),
+          artwork: '$fixtures/$name.png',
+          profile: const GamePerfProfile(fpsLimit: 60),
+          uiScale: 1.5,
+        );
+        await decode(tester);
+        expect(tester.takeException(), isNull);
+        expect(tester.widget<Text>(find.text(title)).maxLines, 2);
+        expect(tester.getSize(pictures().last).height, greaterThan(100));
+        await tester.pumpWidget(const SizedBox());
+      }
     });
   });
 }

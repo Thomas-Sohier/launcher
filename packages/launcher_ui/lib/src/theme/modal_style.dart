@@ -1,5 +1,5 @@
 // Metrics of the modal surfaces — Guide, Power, Options, session switch,
-// quick menu, launch notice, toast — at the screen's unit.
+// quick menu, toast — at the screen's unit.
 
 import 'package:flutter/widgets.dart';
 
@@ -116,8 +116,6 @@ class ModalStyle {
   double get summaryIconSize => 24 * unit;
   double get summaryGap => 26 * unit;
 
-  double get noticeHintGap => 10 * unit;
-
   // --- Guide panel ----------------------------------------------------------
 
   /// Tighter than a dialog: six rows and the header fit a 720-unit screen
@@ -143,14 +141,6 @@ class ModalStyle {
   /// Rows of the "switch game" list, led by a cover.
   double get coverRowHeight => 104 * unit;
   double get coverRowSize => 76 * unit;
-
-  // --- Launch notice --------------------------------------------------------
-
-  double get spinnerSize => 54 * unit;
-
-  /// Spinner stroke: fixed, not scaled with the unit.
-  final double spinnerStroke = 5;
-  double get noticeGap => 34 * unit;
 
   // --- Toast ----------------------------------------------------------------
 

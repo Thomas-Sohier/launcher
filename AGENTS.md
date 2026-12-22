@@ -54,8 +54,10 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_1280x720.png` | accueil, petit écran |
 | `home_1920x1080.png` | accueil, 1080p |
 | `home_3440x1440.png` | accueil, ultrawide |
-| `home_launching_1920x1080.png` | accueil figé pendant un démarrage : voile et carte « RetroArch / Démarrage… » |
-| `home_launching_profile_1920x1080.png` | même carte avec le profil du jeu : « 60 FPS · 15 W · FSR », rappel **Y** |
+| `home_launching_1920x1080.png` | écran de lancement plein écran sans jaquette : couleurs de la jaquette générée, titre, barre de progression, rappel **B** |
+| `home_launching_profile_1920x1080.png` | même écran avec le profil du jeu : « 60 FPS · 15 W · FSR », rappels **Y** et **B** |
+| `home_launching_artwork_1920x1080.png` | écran de lancement avec jaquette 16:9 (nette au centre, floutée en fond) ; images de `test/fixtures/launch/` |
+| `home_launching_portrait_1280x720.png` | jaquette portrait, titre long sur deux lignes, interface à 150 %, **Y** déjà pressé |
 | `toast_info_1920x1080.png`, `toast_error_1920x1080.png` | toast de confirmation (accent) et d'échec (rouge) par-dessus l'accueil |
 | `level_osd_volume_2560x1600.png` | indicateur de volume (OSD) en haut à gauche : icône, barre de niveau, « 45 % » |
 | `home_last_launch_1920x1080.png` | accueil avec historique : « Dernier lancement : RetroArch · il y a 2 h · 12 h jouées » dans la bande vide sous la rangée |

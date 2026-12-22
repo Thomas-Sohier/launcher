@@ -1,11 +1,12 @@
 // "Launching RetroArch…" — the launcher owns the screen until the
 // application's window is correlated, which can take up to `launch_timeout_ms`
-// on a cold start. Without this card nothing moves after A: the focused tile
+// on a cold start. Without this screen nothing moves after A: the focused tile
 // looks stuck and the player presses A again.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
@@ -14,6 +15,7 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 
 class LaunchNotice extends ConsumerWidget {
   const LaunchNotice({super.key});
@@ -22,7 +24,7 @@ class LaunchNotice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // From the A press until the player is back at the launcher: a Steam
     // game has no process to follow for a while, and its window is found
-    // before it draws. Behind a drawing game the veil is not seen.
+    // before it draws. Behind a drawing game the screen is not seen.
     final (title, id) = ref.watch(
       lifecycleSnapshotProvider.select(
         (async) => async.value?.launching == true
@@ -30,6 +32,18 @@ class LaunchNotice extends ConsumerWidget {
             : (null, null),
       ),
     );
+    // Null for an application that left the catalogue: the screen then draws
+    // its generated cover.
+    final artwork = id == null
+        ? null
+        : ref.watch(
+            catalogApplicationsProvider.select(
+              (applications) => applications
+                  .where((application) => application.id == id)
+                  .firstOrNull
+                  ?.artwork,
+            ),
+          );
     // The profiles are read once for the whole run (the applier needs them as
     // soon as the game runs): nothing is re-read here.
     final profile = id == null
@@ -39,7 +53,7 @@ class LaunchNotice extends ConsumerWidget {
           );
     final latched = id != null && ref.watch(launchProfileLatchProvider) == id;
     return ModalScope(
-      builder: (context) => _notice(context, title, profile, latched),
+      builder: (context) => _notice(context, title, artwork, profile, latched),
     );
   }
 
@@ -62,94 +76,69 @@ class LaunchNotice extends ConsumerWidget {
   Widget _notice(
     BuildContext context,
     String? snapshot,
+    Uri? artwork,
     GamePerfProfile? profile,
     bool latched,
   ) {
     final strings = context.launcher.strings;
-    final style = context.style;
-    final modal = style.modal;
+    final motion = context.motion;
     final summary = profile == null || profile.isEmpty
         ? ''
         : _summary(strings, profile);
-    final cancel = Text(
-      strings.text('B to cancel'),
-      style: style.text.bodyMuted,
-    );
 
-    return AnimatedSwitcher(
-      duration: modal.animation,
-      child: snapshot == null
-          ? const SizedBox.shrink()
-          : ModalScrim(
-              key: const ValueKey('launch-notice'),
-              color: style.colors.scrimLaunch,
-              // One announcement for the whole card: the label names the
-              // application, the card below is its visual form.
-              child: Semantics(
+    // The fading screen lets touches through: the home is back already.
+    return IgnorePointer(
+      ignoring: snapshot == null,
+      child: AnimatedSwitcher(
+        duration: motion.slow,
+        switchInCurve: motion.standard,
+        switchOutCurve: motion.standard,
+        child: snapshot == null
+            ? const SizedBox.shrink()
+            // One announcement for the whole screen: the label names the
+            // application, the screen below is its visual form.
+            : Semantics(
+                key: const ValueKey('launch-notice'),
                 liveRegion: true,
                 excludeSemantics: true,
                 label: strings.labelled('Launching', snapshot),
-                child: Container(
-                  padding: modal.headerPadding,
-                  decoration: style.surfaces.panel,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox.square(
-                        dimension: modal.spinnerSize,
-                        child: CircularProgressIndicator(
-                          strokeWidth: modal.spinnerStroke,
-                          strokeCap: StrokeCap.round,
-                          color: style.colors.accent,
-                          backgroundColor: style.colors.divider,
-                        ),
+                child: SizedBox.expand(
+                  child: LaunchScreen(
+                    title: snapshot,
+                    status: strings.text('Starting…'),
+                    artworkPath: AppArtwork.resolve(
+                      context.launcher.assetsRoot,
+                      artwork,
+                    ),
+                    fallback: LayoutBuilder(
+                      builder: (context, constraints) => AppPlaceholderCover(
+                        title: snapshot,
+                        height: constraints.maxHeight,
+                        showCaption: false,
                       ),
-                      SizedBox(width: modal.noticeGap),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(snapshot, style: style.text.listItem),
-                          Text(
-                            strings.text('Starting…'),
-                            style: style.text.bodyMuted,
-                          ),
-                          if (summary.isNotEmpty)
-                            Text(
-                              strings.labelled('Profile', summary),
-                              style: style.text.body,
-                            ),
-                          if (latched) ...[
-                            cancel,
-                            SizedBox(height: modal.noticeHintGap),
-                            Text(
-                              strings.text(
-                                'The game profile will open when ready',
-                              ),
-                              style: style.text.value,
-                            ),
-                          ] else if (summary.isNotEmpty) ...[
-                            SizedBox(height: modal.noticeHintGap),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                cancel,
-                                SizedBox(width: modal.noticeGap),
-                                ControllerHint(
-                                  button: 'Y',
-                                  label: strings.text('Game profile'),
-                                ),
-                              ],
-                            ),
-                          ] else
-                            cancel,
-                        ],
+                    ),
+                    profile: summary.isEmpty
+                        ? null
+                        : strings.labelled('Profile', summary),
+                    message: latched
+                        ? strings.text('The game profile will open when ready')
+                        : null,
+                    // Right-aligned, B last: it stays put when Y goes.
+                    hints: [
+                      if (!latched && summary.isNotEmpty)
+                        ControllerHint(
+                          button: 'Y',
+                          label: strings.text('Game profile'),
+                        ),
+                      ControllerHint(
+                        button: 'B',
+                        label: strings.text('Cancel'),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

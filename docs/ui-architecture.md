@@ -77,7 +77,8 @@ packages/launcher_ui/lib/src/     présentation, sans Riverpod ni import de l'ap
   touch/                          Touchable, TouchInput, TouchTarget
   widgets/                        FocusFrame (cadre de focus pulsé), aides boutons, ModalPanel,
                                   PageHeaderBar, ligne de réglage et ses valeurs, navigation
-                                  des Paramètres, pastilles de tuile, jaquettes
+                                  des Paramètres, pastilles de tuile, jaquettes,
+                                  LaunchScreen (écran de lancement)
 ```
 
 Les modales (Power, Options, « Fermer le logiciel ? », confirmation de
@@ -106,9 +107,16 @@ branche (voir `AGENTS.md` §Portabilité).
 
 Le retour au lancement n'est pas une modale non plus : `LaunchNotice`
 (`features/home/presentation/widgets/`) regarde `lifecycleSnapshotProvider` et
-ne s'affiche que pendant `LifecycleState.starting`, c'est-à-dire exactement
-tant que l'accueil est figé par `AppController` (`navigate` ignore les touches
-tant que `state.isActive`). Il ne porte pas d'état : l'état est la FSM.
+monte `LaunchScreen` (`launcher_ui`) plein écran tant que
+`LifecycleSnapshot.launching` est vrai : de l'appui sur **A** jusqu'au retour du
+joueur au launcher (l'écran reste derrière un jeu qui dessine). L'adaptateur
+retrouve la jaquette par l'id dans `catalogApplicationsProvider` ; il ne porte
+pas d'état. `LaunchScreen` décode la jaquette une fois à la taille affichée,
+en tire un fond flouté calculé **une seule fois** (image de 128 px de large,
+agrandie ensuite, sans `BackdropFilter`), et seul l'indicateur
+(`LaunchProgressBar`) bouge, dans sa propre `RepaintBoundary`. Sans jaquette,
+le fond reprend les couleurs de la jaquette générée. Avec les animations
+coupées, tout est instantané et l'indicateur est fixe.
 
 Les lignes *Sources* de *Paramètres › Bibliothèque* sont des bascules
 ordinaires du schéma (`settings_schema.dart`), sans vue dédiée.
@@ -254,7 +262,7 @@ Deux niveaux, comme `UiTokens` / `AppTheme` du dépôt *kontrole* :
 | `launcher_radii.dart` | `LauncherRadii` : rayons partagés (`small`, `row`, `panel`, `toast`, `pill`). |
 | `launcher_focus.dart` | `LauncherFocusStyle` : géométrie, couleurs et mouvement du cadre de focus. |
 | `launcher_motion.dart` | `LauncherMotion` (`context.motion`) : durées `fast`, `medium`, `slow`, `page` et courbes `standard`, `emphasised`. |
-| `settings_style.dart`, `controllers_style.dart`, `modal_style.dart`, `home_style.dart` | Métriques et décorations propres à un écran (hauteur de ligne, marges, pastille, jaquette…), en getters déjà multipliés ; aussi la formule de l'unité de l'écran (`SettingsStyle.unitFor`, `ModalStyle.unitFor`). |
+| `settings_style.dart`, `controllers_style.dart`, `modal_style.dart`, `home_style.dart`, `launch_style.dart` | Métriques et décorations propres à un écran (hauteur de ligne, marges, pastille, jaquette…), en getters déjà multipliés ; aussi la formule de l'unité de l'écran (`SettingsStyle.unitFor`, `ModalStyle.unitFor`). |
 
 Les trois façons de monter l'unité : `LauncherStyleScope(unit: metrics.scale)`
 pour l'accueil, `LauncherStyleScope.modal` (hauteur de l'écran × `uiScale`)

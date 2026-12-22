@@ -256,6 +256,9 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **Écran de lancement sur la Legion Go** : fluidité du flou à valider sur
+  la Legion Go (calculé une fois, puis agrandi), ainsi que le coût de la barre
+  de progression, qui s'anime aussi tant que l'écran reste derrière le jeu.
 - [ ] **Bouton power (Legion Go, session de jeu)** : veille depuis l'accueil
   et réveil sans rendormissement vérifiés le 21/12/2026 ; reste à vérifier
   qu'un appui pendant un jeu met bien en veille (et que le jeu reprend).

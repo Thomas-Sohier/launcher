@@ -61,6 +61,14 @@ class LauncherText {
     weight: FontWeight.w700,
   );
 
+  /// Name of the application on the launch screen.
+  late final TextStyle launchTitle = role(
+    textTheme.displaySmall,
+    colors.onSurface,
+    weight: FontWeight.w800,
+    scale: 1.3,
+  ).copyWith(height: 1.15);
+
   // --- Rows and items ------------------------------------------------------
 
   /// Item of a modal menu (Guide, Power, Options…).
