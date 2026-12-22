@@ -5,18 +5,24 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-bool isFile(String path) => File(path).existsSync();
+Future<bool> isFile(String path) => File(path).exists();
 
 /// Full path of the program [name]: the `PATH`, after [first].
-String? findProgram(
+Future<String?> findProgram(
   String name,
   Map<String, String> environment,
-  bool Function(String path) exists, {
+  Future<bool> Function(String path) exists, {
   List<String> first = const [],
-}) => [
-  ...first,
-  ...?environment['PATH']?.split(':').where((dir) => dir.isNotEmpty),
-].map((dir) => p.join(dir, name)).where(exists).firstOrNull;
+}) async {
+  for (final directory in [
+    ...first,
+    ...?environment['PATH']?.split(':').where((dir) => dir.isNotEmpty),
+  ]) {
+    final path = p.join(directory, name);
+    if (await exists(path)) return path;
+  }
+  return null;
+}
 
 /// The Flatpak installations of the machine and of the player.
 class FlatpakInstallations {
@@ -36,21 +42,22 @@ class FlatpakInstallations {
   final List<String> roots;
 
   /// Installed versions of the Vulkan layer [name].
-  Set<String> layerVersions(String name) => {
+  Future<Set<String>> layerVersions(String name) async => {
     for (final root in roots)
-      for (final arch in _names(p.join(root, 'runtime', '$_layers.$name')))
-        ..._names(p.join(root, 'runtime', '$_layers.$name', arch)),
+      for (final arch in await _names(
+        p.join(root, 'runtime', '$_layers.$name'),
+      ))
+        ...await _names(p.join(root, 'runtime', '$_layers.$name', arch)),
   };
 
   /// Versions of a Vulkan layer that [appId] loads: those its runtime names.
-  Set<String> layerVersionsFor(String appId) {
-    final app = _metadata(p.join('app', appId, 'current'));
+  Future<Set<String>> layerVersionsFor(String appId) async {
+    final app = await _metadata(p.join('app', appId, 'current'));
     // `runtime=org.kde.Platform/x86_64/6.8`
     final runtime = app['Application']?['runtime'];
     if (runtime == null) return const {};
-    final extension = _metadata(
-      p.join('runtime', runtime),
-    )['Extension $_layers'];
+    final metadata = await _metadata(p.join('runtime', runtime));
+    final extension = metadata['Extension $_layers'];
     return {
       if (runtime.startsWith('org.freedesktop.Platform/'))
         runtime.split('/').last,
@@ -60,11 +67,13 @@ class FlatpakInstallations {
   }
 
   /// `metadata` of what is deployed at [ref], by group then key.
-  Map<String, Map<String, String>> _metadata(String ref) {
+  Future<Map<String, Map<String, String>>> _metadata(String ref) async {
     for (final root in roots) {
       final List<String> lines;
       try {
-        lines = File(p.join(root, ref, 'active', 'metadata')).readAsLinesSync();
+        lines = await File(
+          p.join(root, ref, 'active', 'metadata'),
+        ).readAsLines();
       } on FileSystemException {
         continue;
       }
@@ -85,10 +94,10 @@ class FlatpakInstallations {
     return const {};
   }
 
-  static List<String> _names(String directory) {
+  static Future<List<String>> _names(String directory) async {
     try {
       return [
-        for (final entry in Directory(directory).listSync())
+        await for (final entry in Directory(directory).list())
           p.basename(entry.path),
       ];
     } on FileSystemException {

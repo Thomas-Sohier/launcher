@@ -143,7 +143,7 @@ void main() {
       expect(saved(), endsWith('480490 %command%'));
       final copies = Directory('${root.path}/state/copies').listSync();
       expect((copies.single as File).readAsBytesSync(), original);
-      expect(options.wasRead(480490), isFalse);
+      expect(await options.wasRead(480490), isFalse);
 
       // Already there: Steam may be open.
       running = true;
@@ -153,7 +153,7 @@ void main() {
       // Off, Steam open: nothing to apply, removed another time.
       expect(await arrange(), isNull);
       expect(saved(), isNotEmpty);
-      expect(options.wasRead(480490), isTrue);
+      expect(await options.wasRead(480490), isTrue);
       running = false;
       expect(await arrange(), isNull);
       expect(saved(), '');
@@ -167,7 +167,7 @@ void main() {
         StoreOptionsIssue.storeRunning,
       );
       expect(config.readAsBytesSync(), original);
-      expect(options.wasRead(480490), isTrue);
+      expect(await options.wasRead(480490), isTrue);
 
       running = false;
       config.writeAsStringSync(_config(prey: _line('%command% ; %command%')));
@@ -223,11 +223,11 @@ void main() {
       }
 
       expect(await start(), [r'x "$HOME" `id`', "l'eau", 'a b', '/g/a b']);
-      expect(options.wasRead(480490), isTrue);
+      expect(await options.wasRead(480490), isTrue);
       expect(await start(), ['', '', '', '/g/a b']);
     }, skip: Platform.isWindows ? 'needs sh' : false);
 
-    test('the Proton of a game, else the one for all', () {
+    test('the Proton of a game, else the one for all', () async {
       final file = File('${root.path}/Steam/config/config.vdf')
         ..createSync(recursive: true);
       void write(String mapping) => file.writeAsStringSync(
@@ -236,9 +236,13 @@ void main() {
       );
       write('"0" { "name" "proton_9" } "12" { "name" "GE-Proton10-25" }');
       final tools = SteamCompatTools(['${root.path}/Steam']);
-      expect(tools.toolFor(12), 'GE-Proton10-25');
-      expect(tools.toolFor(13), 'proton_9');
-      expect(SteamCompatTools(['${root.path}/none']).toolFor(12), isNull);
+      expect(await tools.toolFor(12), 'GE-Proton10-25');
+      expect(await tools.toolFor(13), 'proton_9');
+      // Read again once Steam has changed it.
+      write('"0" { "name" "GE-Proton10-26" }');
+      file.setLastModifiedSync(DateTime(2030));
+      expect(await tools.toolFor(12), 'GE-Proton10-26');
+      expect(await SteamCompatTools(['${root.path}/none']).toolFor(12), isNull);
     });
 
     group('launch', () {
@@ -297,7 +301,7 @@ void main() {
           (await launch(steamReads: false)).storeIssue,
           StoreOptionsIssue.ignored,
         );
-        expect(options.wasRead(480490), isTrue);
+        expect(await options.wasRead(480490), isTrue);
       });
 
       test('a game without enhancements keeps its options', () async {

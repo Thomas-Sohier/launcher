@@ -120,7 +120,7 @@ class SteamLaunchOptions {
   }
 
   /// Whether Steam ran our command for the last [arrange].
-  bool wasRead(int appId) => !_plan(appId).existsSync();
+  Future<bool> wasRead(int appId) async => !await _plan(appId).exists();
 
   /// Forgets a plan that was not read.
   Future<void> release(int appId) async {
@@ -294,13 +294,13 @@ class SteamCompatTools {
   DateTime? _read;
   VdfMap _tools = const {};
 
-  String? toolFor(int appId) {
+  Future<String?> toolFor(int appId) async {
     for (final root in steamRoots) {
       final file = File(p.join(root, 'config', 'config.vdf'));
       try {
-        final modified = file.lastModifiedSync();
+        final modified = await file.lastModified();
         if (modified != _read) {
-          VdfMap? map = parseVdf(file.readAsStringSync());
+          VdfMap? map = parseVdf(await file.readAsString());
           for (final key in const [
             'InstallConfigStore',
             'Software',

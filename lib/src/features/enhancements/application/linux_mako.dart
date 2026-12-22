@@ -22,7 +22,7 @@ import 'package:switch_launcher/src/shared/system/state_root.dart';
 class LinuxMako implements EnhancementPort {
   LinuxMako({
     required Map<String, String> environment,
-    bool Function(String path)? exists,
+    Future<bool> Function(String path)? exists,
     Future<void> Function(String path, String content)? write,
     FlatpakInstallations? flatpak,
   }) : _environment = environment,
@@ -37,7 +37,7 @@ class LinuxMako implements EnhancementPort {
   static const _layer = 'makorender';
 
   final Map<String, String> _environment;
-  final bool Function(String path) _exists;
+  final Future<bool> Function(String path) _exists;
   final Future<void> Function(String path, String content) _write;
   final FlatpakInstallations _flatpak;
 
@@ -45,7 +45,7 @@ class LinuxMako implements EnhancementPort {
   Enhancement get system => mako;
 
   /// Where the installer puts it (`~/.local/bin`), else the `PATH`.
-  String? get _launcher {
+  Future<String?> _launcher() {
     final home = _environment['HOME'];
     return findProgram(
       'mako-launch',
@@ -62,13 +62,13 @@ class LinuxMako implements EnhancementPort {
   }
 
   @override
-  EnhancementStatus get status => _launcher != null
+  Future<EnhancementStatus> status() async => await _launcher() != null
       ? EnhancementStatus.detected
       : EnhancementStatus.notInstalled;
 
   @override
-  EnhancementStatus statusOf(EnhancementOption option) =>
-      option != makoFlatpak || _flatpak.layerVersions(_layer).isNotEmpty
+  Future<EnhancementStatus> statusOf(EnhancementOption option) async =>
+      option != makoFlatpak || (await _flatpak.layerVersions(_layer)).isNotEmpty
       ? EnhancementStatus.detected
       : EnhancementStatus.notInstalled;
 
@@ -82,16 +82,20 @@ class LinuxMako implements EnhancementPort {
   /// Any program of the machine will do: the layer stays idle in one that does
   /// not use Vulkan.
   @override
-  String? obstacle(ApplicationLaunchSpec spec, EnhancementValues values) {
+  Future<String?> obstacle(
+    ApplicationLaunchSpec spec,
+    EnhancementValues values,
+  ) async {
     if (spec.steamAppId != null) {
       return values.isOn(makoSteam) ? null : 'Off for Steam games';
     }
     final app = _flatpakApp(spec);
     if (app == null) return null;
     if (!values.isOn(makoFlatpak)) return 'Off for Flatpak applications';
-    final installed = _flatpak.layerVersions(_layer);
+    final installed = await _flatpak.layerVersions(_layer);
     if (installed.isEmpty) return 'MAKO’s Flatpak extension is not installed';
-    return _flatpak.layerVersionsFor(app).any(installed.contains)
+    final loaded = await _flatpak.layerVersionsFor(app);
+    return loaded.any(installed.contains)
         ? null
         : 'MAKO’s Flatpak extension has another version';
   }
@@ -102,7 +106,7 @@ class LinuxMako implements EnhancementPort {
     EnhancementValues values,
   ) async {
     if (!values.isOn(makoLoad)) return spec;
-    final launcher = _launcher;
+    final launcher = await _launcher();
     if (launcher == null) return spec;
     await update(values);
     if (_flatpakApp(spec) != null) {

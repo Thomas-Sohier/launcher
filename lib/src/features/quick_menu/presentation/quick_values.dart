@@ -96,7 +96,10 @@ final quickRowViewProvider = Provider.autoDispose
 
 QuickRowView _pinView(Ref ref, EnhancementOption option, AppStrings strings) {
   final value = ref.watch(quickEnhancementsProvider.select((v) => v[option]));
-  final obstacle = ref.watch(quickPinObstacleProvider(option));
+  final obstacle = ref
+      .watch(quickPinObstacleProvider(option))
+      .unwrapPrevious()
+      .value;
   final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
   final follows =
       appId == null ||

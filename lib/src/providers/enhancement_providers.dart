@@ -4,6 +4,7 @@
 // Adding one: describe it (`features/enhancements/models/<name>.dart`), list
 // it in `kEnhancements`, write `linux_<name>.dart`, add its line below.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,26 +44,51 @@ final enhancementPortsProvider = Provider<List<EnhancementPort>>(
   (ref) => createEnhancementPorts(() => ref.read(settingsProvider).exeRunner),
 );
 
-/// What this machine lacks; invalidated when a menu showing it opens, as it may
-/// have been installed meanwhile.
+/// What this machine lacks, as last read; nothing is said to be missing before
+/// the first reading, which takes a few milliseconds.
 final missingEnhancementsProvider =
-    Provider<ValueMap<String, EnhancementStatus>>((ref) {
-      ref.watch(settingsProvider.select((s) => s.exeRunner));
-      final gaps = <String, EnhancementStatus>{
-        for (final system in kEnhancements)
-          system.id: EnhancementStatus.unsupported,
-      };
-      for (final port in ref.watch(enhancementPortsProvider)) {
-        gaps[port.system.id] = port.status;
-        for (final option in port.system.options) {
-          if (option.requirement != null) {
-            gaps[option.key] = port.statusOf(option);
-          }
+    NotifierProvider<
+      MissingEnhancementsNotifier,
+      ValueMap<String, EnhancementStatus>
+    >(MissingEnhancementsNotifier.new);
+
+class MissingEnhancementsNotifier
+    extends Notifier<ValueMap<String, EnhancementStatus>> {
+  ValueMap<String, EnhancementStatus> _last = ValueMap(const {});
+
+  /// Only the latest reading counts.
+  int _reading = 0;
+
+  @override
+  ValueMap<String, EnhancementStatus> build() {
+    ref.watch(settingsProvider.select((s) => s.exeRunner));
+    unawaited(_read(ref.watch(enhancementPortsProvider)));
+    return _last;
+  }
+
+  /// Reads the machine again; called when a menu showing it opens, as
+  /// something may have been installed meanwhile.
+  Future<void> refresh() => _read(ref.read(enhancementPortsProvider));
+
+  Future<void> _read(List<EnhancementPort> ports) async {
+    final reading = ++_reading;
+    final gaps = <String, EnhancementStatus>{
+      for (final system in kEnhancements)
+        system.id: EnhancementStatus.unsupported,
+    };
+    for (final port in ports) {
+      gaps[port.system.id] = await port.status();
+      for (final option in port.system.options) {
+        if (option.requirement != null) {
+          gaps[option.key] = await port.statusOf(option);
         }
       }
-      gaps.removeWhere((_, status) => status == EnhancementStatus.detected);
-      return ValueMap(gaps);
-    });
+    }
+    if (!ref.mounted || reading != _reading) return;
+    gaps.removeWhere((_, status) => status == EnhancementStatus.detected);
+    state = _last = ValueMap(gaps);
+  }
+}
 
 final enhancementSessionProvider = Provider<EnhancementSession>(
   (ref) => EnhancementSession(

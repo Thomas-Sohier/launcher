@@ -13,8 +13,8 @@ class LinuxFsr4 implements EnhancementPort {
   const LinuxFsr4({
     required String Function() windowsRunner,
     required Map<String, String> environment,
-    bool Function(String path)? exists,
-    String? Function(int appId)? steamCompatTool,
+    Future<bool> Function(String path)? exists,
+    Future<String?> Function(int appId)? steamCompatTool,
   }) : _windowsRunner = windowsRunner,
        _environment = environment,
        _exists = exists ?? isFile,
@@ -23,10 +23,10 @@ class LinuxFsr4 implements EnhancementPort {
   /// `exe_runner`, read late: it can be edited while the launcher runs.
   final String Function() _windowsRunner;
   final Map<String, String> _environment;
-  final bool Function(String path) _exists;
+  final Future<bool> Function(String path) _exists;
 
   /// Name of the Proton that Steam uses for a game.
-  final String? Function(int appId)? _steamCompatTool;
+  final Future<String?> Function(int appId)? _steamCompatTool;
 
   @override
   Enhancement get system => fsr4;
@@ -34,25 +34,29 @@ class LinuxFsr4 implements EnhancementPort {
   static bool _isUmu(String executable) => p.basename(executable) == 'umu-run';
 
   @override
-  EnhancementStatus get status {
+  Future<EnhancementStatus> status() async {
     final runner = _windowsRunner();
     final configured = _isUmu(runner);
     final installed = configured && p.isAbsolute(runner)
-        ? _exists(runner)
-        : findProgram('umu-run', _environment, _exists) != null;
+        ? await _exists(runner)
+        : await findProgram('umu-run', _environment, _exists) != null;
     if (!installed) return EnhancementStatus.notInstalled;
     return configured ? EnhancementStatus.detected : EnhancementStatus.notSetUp;
   }
 
   @override
-  EnhancementStatus statusOf(EnhancementOption option) =>
+  Future<EnhancementStatus> statusOf(EnhancementOption option) async =>
       EnhancementStatus.detected;
 
   @override
-  String? obstacle(ApplicationLaunchSpec spec, EnhancementValues values) {
+  Future<String?> obstacle(
+    ApplicationLaunchSpec spec,
+    EnhancementValues values,
+  ) async {
     if (spec.steamAppId case final appId?) {
       if (!values.isOn(fsr4Steam)) return 'Off for Steam games';
-      final tool = _steamCompatTool?.call(appId)?.toLowerCase() ?? '';
+      final name = await _steamCompatTool?.call(appId);
+      final tool = name?.toLowerCase() ?? '';
       return tool.contains('ge-proton') || tool.contains('proton-ge')
           ? null
           : 'Choose GE-Proton for this game in Steam';

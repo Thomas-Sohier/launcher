@@ -184,6 +184,10 @@ aux `Platform.is…` dans tout le code.
   dans les deux sens** (`AlsaException` → `SoundOutputException`, échec de
   `systemctl` → `PowerExecutionException`). Les types techniques
   (`CommandPower`, `AlsaPlayback`) restent internes à l'implémentation.
+  **Exception** : `ApplicationLaunchSpec` (programme, arguments, dossier,
+  environnement) traverse les contrats du catalogue, des jeux, des systèmes
+  graphiques et du lancement. Lancer un programme est l'objet même de ces
+  contrats. L'interface ne s'en sert que pour l'afficher (*Informations*).
 - **Corollaire** : si un paramètre n'existe que pour satisfaire
   l'implémentation — chemin de cache, dossier temporaire, format de sortie — il
   est du mauvais côté de la frontière. Il appartient à l'appelant (cache et
@@ -197,6 +201,8 @@ aux `Platform.is…` dans tout le code.
   C'est le seul fichier autorisé à lire `Platform.isLinux/isWindows/isMacOS`.
   Aucun `Platform.is…` dans les widgets, les modèles, le shell ou les
   notifiers : ils dépendent du port, jamais de l'OS.
+  **Exception** : `lifecycle/linux/proc_fs.dart` choisit entre la lecture FFI
+  et `dart:io`, pour que ses tests tournent sur une autre machine.
 - **Toujours une implémentation de repli** (`UnsupportedPower`,
   `ManualInputService`, `UnsupportedSoundOutput`) qui échoue *proprement* : l'écran reste utilisable et
   l'action affiche un message traduit. Jamais d'exception silencieuse, jamais
@@ -303,7 +309,9 @@ Complète § Portabilité (contrats `*Port`, sélection dans `providers/`).
 - Utiliser `go_router` pour la navigation d'écrans (pas de `Navigator.push` concurrent) et garder le bouton retour manette (B) cohérent avec la pile de routes / fermeture du Guide.
 
 **Pilotage matériel & FFI**
-- **Zéro I/O ou FFI synchrone sur l'isolate UI** : interdire `Process.runSync`, `File.readAsStringSync` et appels FFI bloquants pouvant provoquer des drops en 60–144 FPS.
+- **Zéro I/O ou FFI synchrone sur l'isolate UI** : interdire `Process.runSync`, `File.readAsStringSync` et appels FFI bloquants pouvant provoquer des drops en 60–144 FPS. **Exceptions**, à ne pas étendre :
+  - `shared/logging/log_sink.dart` écrit chaque ligne de façon synchrone, pour que la dernière survive à un `SIGKILL` ;
+  - `lifecycle/linux/proc_fs.dart` et `app_cgroups.dart` lisent `/proc` et les cgroups, et gèlent un groupe, de façon synchrone : fichiers du noyau, sans disque, dont l'ordre compte pour la pause et la fermeture. Une lecture répétée pendant l'affichage (consommation du jeu) reste asynchrone.
 - **Bornage systématique** : valider et clamper toute valeur avant écriture matérielle/FFI (TDP, luminosité, volume, RGB, rafraîchissement), qu'elle vienne de l'UI ou du TOML.
 - **Debounce / throttle** : tout réglage continu à la manette doit débouncer/throttler les appels D-Bus/FFI/`Process`, avec retour visuel immédiat puis réconciliation avec l'état réel de l'OS.
 - **Source de vérité OS** : privilégier les signaux D-Bus ; limiter le polling de la barre d'état aux widgets visibles et le couper en arrière-plan / jeu actif.

@@ -51,8 +51,8 @@ LinuxFsr4 _fsr4({
 }) => LinuxFsr4(
   windowsRunner: () => runner,
   environment: {'PATH': '/usr/bin', ...environment},
-  exists: files.contains,
-  steamCompatTool: (_) => steamTool,
+  exists: (path) async => files.contains(path),
+  steamCompatTool: (_) async => steamTool,
 );
 
 void main() {
@@ -163,8 +163,8 @@ void main() {
         'PROTON_FSR4_INDICATOR': '1',
       });
       const native = ApplicationLaunchSpec(executable: '/games/start.sh');
-      expect(_fsr4().obstacle(native, on), 'Only for Windows games');
-      expect(_fsr4().obstacle(_umu, on), isNull);
+      expect(await _fsr4().obstacle(native, on), 'Only for Windows games');
+      expect(await _fsr4().obstacle(_umu, on), isNull);
       expect(await _fsr4().prepare(_umu, const EnhancementValues()), _umu);
     });
 
@@ -175,28 +175,28 @@ void main() {
       expect(spec.environment.keys, ['GAMEID']);
     });
 
-    test('a Steam game needs GE-Proton', () {
+    test('a Steam game needs GE-Proton', () async {
       const on = EnhancementValues({'fsr4': 'on', 'fsr4_steam': 'on'});
       for (final tool in ['GE-Proton10-25', 'Proton-GE Latest']) {
-        expect(_fsr4(steamTool: tool).obstacle(_steam, on), isNull);
+        expect(await _fsr4(steamTool: tool).obstacle(_steam, on), isNull);
       }
       for (final tool in ['proton_experimental', null]) {
         expect(
-          _fsr4(steamTool: tool).obstacle(_steam, on),
+          await _fsr4(steamTool: tool).obstacle(_steam, on),
           contains('GE-Proton'),
         );
       }
     });
 
-    test('needs umu-run', () {
+    test('needs umu-run', () async {
       const detected = EnhancementStatus.detected;
-      expect(_fsr4().status, detected);
-      expect(_fsr4(runner: '/usr/bin/umu-run').status, detected);
-      expect(_fsr4(runner: 'wine').status, EnhancementStatus.notSetUp);
-      expect(_fsr4(runner: '').status, EnhancementStatus.notSetUp);
+      expect(await _fsr4().status(), detected);
+      expect(await _fsr4(runner: '/usr/bin/umu-run').status(), detected);
+      expect(await _fsr4(runner: 'wine').status(), EnhancementStatus.notSetUp);
+      expect(await _fsr4(runner: '').status(), EnhancementStatus.notSetUp);
       for (final runner in ['umu-run', '/opt/umu-run', 'wine', '']) {
         expect(
-          _fsr4(runner: runner, files: const {}).status,
+          await _fsr4(runner: runner, files: const {}).status(),
           EnhancementStatus.notInstalled,
         );
       }
@@ -208,7 +208,7 @@ void main() {
     LinuxMako port({Set<String> files = const {'/h/.local/bin/mako-launch'}}) =>
         LinuxMako(
           environment: {'HOME': '/h', 'PATH': '/usr/bin:/opt/bin'},
-          exists: files.contains,
+          exists: (path) async => files.contains(path),
           write: (path, content) async => written[path] = content,
         );
     setUp(() => written = {});
@@ -232,14 +232,14 @@ void main() {
     test('off, or not installed: the game is left alone', () async {
       expect(await port().prepare(_umu, const EnhancementValues()), _umu);
       final missing = port(files: const {});
-      expect(missing.status, EnhancementStatus.notInstalled);
+      expect(await missing.status(), EnhancementStatus.notInstalled);
       expect(
         await missing.prepare(_umu, const EnhancementValues({'mako': 'on'})),
         _umu,
       );
       expect(written, isEmpty);
       expect(
-        port(files: {'/opt/bin/mako-launch'}).status,
+        await port(files: {'/opt/bin/mako-launch'}).status(),
         EnhancementStatus.detected,
       );
     });
@@ -272,29 +272,32 @@ void main() {
       );
       LinuxMako mako() => LinuxMako(
         environment: {'HOME': '/h'},
-        exists: (_) => true,
+        exists: (_) async => true,
         write: (path, content) async => written[path] = content,
         flatpak: FlatpakInstallations([root.path]),
       );
 
-      test('says what is missing', () {
+      test('says what is missing', () async {
         app('org.freedesktop.Platform/x86_64/24.08');
         expect(
-          mako().obstacle(game, const EnhancementValues({'mako': 'on'})),
+          await mako().obstacle(game, const EnhancementValues({'mako': 'on'})),
           contains('Off'),
         );
-        expect(mako().statusOf(makoOutput), EnhancementStatus.detected);
-        expect(mako().statusOf(makoFlatpak), EnhancementStatus.notInstalled);
-        expect(mako().obstacle(game, on), contains('not installed'));
+        expect(await mako().statusOf(makoOutput), EnhancementStatus.detected);
+        expect(
+          await mako().statusOf(makoFlatpak),
+          EnhancementStatus.notInstalled,
+        );
+        expect(await mako().obstacle(game, on), contains('not installed'));
         extension('25.08');
-        expect(mako().statusOf(makoFlatpak), EnhancementStatus.detected);
-        expect(mako().obstacle(game, on), contains('another version'));
+        expect(await mako().statusOf(makoFlatpak), EnhancementStatus.detected);
+        expect(await mako().obstacle(game, on), contains('another version'));
         extension('24.08');
-        expect(mako().obstacle(game, on), isNull);
-        expect(mako().obstacle(_umu, on), isNull);
+        expect(await mako().obstacle(game, on), isNull);
+        expect(await mako().obstacle(_umu, on), isNull);
       });
 
-      test('a KDE or GNOME runtime names the versions it loads', () {
+      test('a KDE or GNOME runtime names the versions it loads', () async {
         app('org.kde.Platform/x86_64/6.8');
         deploy(
           'runtime/org.kde.Platform/x86_64/6.8',
@@ -304,7 +307,7 @@ void main() {
               'versions=24.08;1.4\n',
         );
         extension('1.4');
-        expect(mako().obstacle(game, on), isNull);
+        expect(await mako().obstacle(game, on), isNull);
       });
 
       test('goes in through options of this launch only', () async {
@@ -420,7 +423,7 @@ void main() {
         _fsr4(),
         LinuxMako(
           environment: {'HOME': '/h'},
-          exists: (_) => true,
+          exists: (_) async => true,
           write: (_, content) async => broken
               ? throw const FileSystemException('full')
               : written.add(content),
@@ -445,8 +448,8 @@ void main() {
       expect(started.launchSpec.environment['PROTON_FSR4_UPGRADE'], '1');
       expect(s.isLoaded(mako, 'local:prey'), isTrue);
       expect(s.isLoaded(mako, 'local:other'), isFalse);
-      expect(s.obstacle(makoOutput, 'local:prey', values), isNull);
-      expect(s.obstacle(makoOutput, 'local:other', values), isNull);
+      expect(await s.obstacle(makoOutput, 'local:prey', values), isNull);
+      expect(await s.obstacle(makoOutput, 'local:other', values), isNull);
 
       values = values.under({'mako_output': '90'});
       await s.refresh();
@@ -457,7 +460,7 @@ void main() {
       final game = _game(kind: CatalogSourceKind.desktop);
       final s = session();
       expect(await s.prepare(game), same(game));
-      expect(s.obstacle(makoOutput, game.id, values), isNotNull);
+      expect(await s.obstacle(makoOutput, game.id, values), isNotNull);
       expect(s.isLoaded(mako, game.id), isFalse);
       expect(written, isEmpty);
     });
@@ -466,9 +469,12 @@ void main() {
       final game = _game(kind: CatalogSourceKind.steam, spec: _steam);
       final s = session();
       expect(await s.prepare(game), same(game));
-      expect(s.obstacle(makoOutput, game.id, values), 'Off for Steam games');
+      expect(
+        await s.obstacle(makoOutput, game.id, values),
+        'Off for Steam games',
+      );
       // Its own switch stays usable.
-      expect(s.obstacle(makoSteam, game.id, values), isNull);
+      expect(await s.obstacle(makoSteam, game.id, values), isNull);
 
       values = values.under({'mako_steam': 'on', 'fsr4_steam': 'on'});
       final spec = (await s.prepare(game)).launchSpec;
@@ -509,8 +515,8 @@ void main() {
         started.launchSpec.environment.keys,
         isNot(contains('PROTON_FSR4_UPGRADE')),
       );
-      expect(s.obstacle(fsr4Upgrade, started.id, values), isNotNull);
-      expect(s.obstacle(makoOutput, started.id, values), isNull);
+      expect(await s.obstacle(fsr4Upgrade, started.id, values), isNotNull);
+      expect(await s.obstacle(makoOutput, started.id, values), isNull);
     });
 
     test('Flatpak: off says so, its own switch stays usable', () async {
@@ -524,11 +530,11 @@ void main() {
       );
       expect(await s.prepare(game), same(game));
       expect(
-        s.obstacle(makoOutput, game.id, values),
+        await s.obstacle(makoOutput, game.id, values),
         'Off for Flatpak applications',
       );
       expect(
-        s.obstacle(makoFlatpak, game.id, values),
+        await s.obstacle(makoFlatpak, game.id, values),
         isNot('Off for Flatpak applications'),
       );
     });
@@ -548,7 +554,7 @@ void main() {
       final s = session();
       final game = _game();
       expect(await s.prepare(game), same(game));
-      expect(s.obstacle(makoLoad, game.id, values), isNull);
+      expect(await s.obstacle(makoLoad, game.id, values), isNull);
 
       values = const EnhancementValues({'mako': 'on'});
       await s.refresh();

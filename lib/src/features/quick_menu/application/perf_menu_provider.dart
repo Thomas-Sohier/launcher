@@ -58,17 +58,17 @@ final quickPinsProvider = Provider<ValueList<QuickPin>>((ref) {
 
 /// Pourquoi une option ajoutée au menu est sans effet sur le jeu au premier
 /// plan (clé d'`AppStrings`) ; nul si elle agit, ou agira à son prochain
-/// démarrage.
-final quickPinObstacleProvider = Provider.family<String?, EnhancementOption>((
-  ref,
-  option,
-) {
-  final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
-  if (appId == null) return null;
-  return ref
-      .read(enhancementSessionProvider)
-      .obstacle(option, appId, ref.watch(quickEnhancementsProvider));
-});
+/// démarrage. La réponse se lit sur le disque, à chaque ouverture du menu :
+/// `unwrapPrevious` écarte celle d'un autre jeu pendant une relecture.
+final quickPinObstacleProvider = FutureProvider.autoDispose
+    .family<String?, EnhancementOption>((ref, option) async {
+      final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
+      if (appId == null) return null;
+      final values = ref.watch(quickEnhancementsProvider);
+      return ref
+          .read(enhancementSessionProvider)
+          .obstacle(option, appId, values);
+    });
 
 /// Ce qu'il faut pour écrire dans le profil visé.
 typedef _ProfileTarget = ({

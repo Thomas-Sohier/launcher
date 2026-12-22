@@ -476,7 +476,11 @@ valeur en cours, et la place du libellé le plus large est réservée.
 `EnhancementOption`) et le met en œuvre derrière `EnhancementPort`.
 `enhancementRows()` en tire les lignes de *Paramètres › Graphismes*,
 `rowHelp()` la bulle d'aide (`features/help/`), `quickPinsProvider` les lignes
-ajoutées au menu rapide. Au lancement, `EnhancedProcess` enveloppe le
+ajoutées au menu rapide. Ce qui manque à la machine
+(`missingEnhancementsProvider`, relu par `refresh()` à l'ouverture d'un menu) et
+ce qui empêche une option d'agir (`quickPinObstacleProvider`) se lisent sur le
+disque sans bloquer l'interface ; le dernier résultat connu reste affiché
+pendant la relecture de la machine. Au lancement, `EnhancedProcess` enveloppe le
 `ProcessPort` : `EnhancementSession.prepare` applique les choix, puis `refresh`
 transmet les changements au jeu en cours. Pour un jeu Steam, le système remplit
 `ApplicationLaunchSpec.wrapper` et `environment` ; `SteamLaunchOptions`

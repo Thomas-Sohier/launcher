@@ -184,7 +184,7 @@ class SteamGameLauncher {
     final options = _options;
     if (options == null) return false;
     final waiting = Stopwatch()..start();
-    while (!options.wasRead(appId)) {
+    while (!await options.wasRead(appId)) {
       if (waiting.elapsed >= optionsTimeout) {
         await options.release(appId);
         return false;

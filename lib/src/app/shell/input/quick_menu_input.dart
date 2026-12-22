@@ -3,6 +3,7 @@
 // Opened by the quick-menu key from the home and above a running
 // application, where it never pauses it, or above the Guide menu.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
@@ -55,7 +56,7 @@ class QuickMenuInput extends ShellInput {
   Future<void> _open({bool onProfile = false}) async {
     final pressed = Stopwatch()..start();
     // One may have been installed since.
-    ref.invalidate(missingEnhancementsProvider);
+    final scanning = ref.read(missingEnhancementsProvider.notifier).refresh();
     final ctrl = lifecycle;
     // Read in parallel with the window opening; the last known values are
     // already in the notifier, so the first frame is not blank.
@@ -96,6 +97,7 @@ class QuickMenuInput extends ShellInput {
     );
     await Future.wait([
       loading ?? ref.read(quickSettingsProvider.notifier).load(),
+      scanning,
       ref.read(connectivityProvider.notifier).load(),
       ref.read(padSensorsProvider.notifier).load(),
       ref
@@ -253,7 +255,8 @@ class QuickMenuInput extends ShellInput {
     final QuickRow row;
     switch (menu.selected) {
       case QuickPin(:final option):
-        if (ref.read(quickPinObstacleProvider(option)) != null) {
+        final obstacle = ref.read(quickPinObstacleProvider(option));
+        if (obstacle.unwrapPrevious().value != null) {
           sfx(SoundEffect.boundary);
           return;
         }

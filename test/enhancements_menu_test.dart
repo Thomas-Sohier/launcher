@@ -40,25 +40,29 @@ class _Config extends ConfigNotifier {
 class _Port implements EnhancementPort {
   _Port(
     this.system, {
-    this.status = EnhancementStatus.detected,
+    this.state = EnhancementStatus.detected,
     this.flatpak = EnhancementStatus.detected,
   });
 
   @override
   final Enhancement system;
-  @override
-  final EnhancementStatus status;
+  EnhancementStatus state;
   final EnhancementStatus flatpak;
 
   final updates = <EnhancementValues>[];
   bool broken = false;
 
   @override
-  EnhancementStatus statusOf(EnhancementOption option) => flatpak;
+  Future<EnhancementStatus> status() async => state;
 
   @override
-  String? obstacle(ApplicationLaunchSpec spec, EnhancementValues values) =>
-      spec.executable == 'steam' ? 'Off for Steam games' : null;
+  Future<EnhancementStatus> statusOf(EnhancementOption option) async => flatpak;
+
+  @override
+  Future<String?> obstacle(
+    ApplicationLaunchSpec spec,
+    EnhancementValues values,
+  ) async => spec.executable == 'steam' ? 'Off for Steam games' : null;
 
   @override
   Future<ApplicationLaunchSpec> prepare(
@@ -95,7 +99,7 @@ void main() {
     EnhancementStatus status = EnhancementStatus.detected,
     EnhancementStatus flatpak = EnhancementStatus.detected,
   }) async {
-    port = _Port(mako, status: status, flatpak: flatpak);
+    port = _Port(mako, state: status, flatpak: flatpak);
     final container = ProviderContainer(
       overrides: [
         configProvider.overrideWith(() => _Config(settings)),
@@ -105,6 +109,7 @@ void main() {
     );
     addTearDown(container.dispose);
     await container.read(configProvider.future);
+    await container.read(missingEnhancementsProvider.notifier).refresh();
     return container;
   }
 
@@ -203,15 +208,51 @@ void main() {
     await steam.read(enhancementSessionProvider).prepare(game);
     await steam.read(perfMenuProvider.notifier).load(appId: game.id);
     // It stays, dimmed, and says why.
+    final row = quickRowViewProvider((
+      const QuickPin(makoOutput),
+      const AppStrings('en'),
+    ));
+    steam.listen(row, (_, _) {});
+    await pumpEventQueue();
     expect(steam.read(quickPinsProvider), const [QuickPin(makoOutput)]);
-    final view = steam.read(
-      quickRowViewProvider((
-        const QuickPin(makoOutput),
-        const AppStrings('en'),
-      )),
-    );
+    final view = steam.read(row);
     expect(view.blocked, isTrue);
     expect(view.detail, 'Off for Steam games');
+  });
+
+  test('the reason of one game is never shown for the next', () async {
+    final c = await open();
+    final perf = c.read(perfMenuProvider.notifier);
+    final steam = _game(CatalogSourceKind.steam);
+    await c.read(enhancementSessionProvider).prepare(steam);
+    await perf.load(appId: steam.id);
+    final blocked = <bool>[];
+    final row = quickRowViewProvider((
+      const QuickPin(makoOutput),
+      const AppStrings('en'),
+    ));
+    c.listen(row, (_, view) => blocked.add(view.blocked));
+    // Not looked up yet.
+    expect(c.read(row).blocked, isFalse);
+    await pumpEventQueue();
+    expect(c.read(row).blocked, isTrue);
+
+    blocked.clear();
+    await perf.load(appId: 'local:other');
+    await pumpEventQueue();
+    expect(c.read(row).blocked, isFalse);
+    expect(blocked, isNot(contains(true)));
+  });
+
+  test('what the machine lacks stays known while it is read again', () async {
+    final c = await open(status: EnhancementStatus.notInstalled);
+    final known = c.read(missingEnhancementsProvider);
+    expect(known, contains('mako'));
+    port.state = EnhancementStatus.detected;
+    final reading = c.read(missingEnhancementsProvider.notifier).refresh();
+    expect(c.read(missingEnhancementsProvider), known);
+    await reading;
+    expect(c.read(missingEnhancementsProvider), isNot(contains('mako')));
   });
 
   test('a missing part shows its status, A explains it', () async {

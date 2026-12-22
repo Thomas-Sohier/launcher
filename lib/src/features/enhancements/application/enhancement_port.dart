@@ -18,16 +18,19 @@ class EnhancementException implements Exception {
 abstract interface class EnhancementPort {
   Enhancement get system;
 
-  /// Whether the machine has what the system needs; cheap, read each time a
-  /// menu opens.
-  EnhancementStatus get status;
+  /// Whether the machine has what the system needs; read each time a menu
+  /// opens. Never throws.
+  Future<EnhancementStatus> status();
 
   /// The same for what [option] needs on top (`requirement`).
-  EnhancementStatus statusOf(EnhancementOption option);
+  Future<EnhancementStatus> statusOf(EnhancementOption option);
 
   /// Why the system cannot act on a program started by [spec] under [values],
-  /// as an AppStrings key; null when it can.
-  String? obstacle(ApplicationLaunchSpec spec, EnhancementValues values);
+  /// as an AppStrings key; null when it can. Never throws.
+  Future<String?> obstacle(
+    ApplicationLaunchSpec spec,
+    EnhancementValues values,
+  );
 
   /// [spec] with the system in it, or [spec] itself when [values] leave it
   /// out. Only for a [spec] without [obstacle]. Throws [EnhancementException].
@@ -49,14 +52,16 @@ class UnsupportedEnhancement implements EnhancementPort {
   final Enhancement system;
 
   @override
-  EnhancementStatus get status => EnhancementStatus.unsupported;
+  Future<EnhancementStatus> status() async => EnhancementStatus.unsupported;
 
   @override
-  EnhancementStatus statusOf(EnhancementOption option) => status;
+  Future<EnhancementStatus> statusOf(EnhancementOption option) => status();
 
   @override
-  String? obstacle(ApplicationLaunchSpec spec, EnhancementValues values) =>
-      status.label;
+  Future<String?> obstacle(
+    ApplicationLaunchSpec spec,
+    EnhancementValues values,
+  ) async => EnhancementStatus.unsupported.label;
 
   @override
   Future<ApplicationLaunchSpec> prepare(

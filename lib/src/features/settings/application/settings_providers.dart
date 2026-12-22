@@ -5,6 +5,8 @@
 // snapshot and exposes intent methods the shell/input router invoke; widgets
 // watch the derived providers. No I/O, no Sway, no FFI here.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
@@ -44,7 +46,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   void enter() {
     // One may have been installed since the last visit.
-    ref.invalidate(missingEnhancementsProvider);
+    unawaited(ref.read(missingEnhancementsProvider.notifier).refresh());
     state = const SettingsNavState();
   }
 

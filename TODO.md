@@ -527,15 +527,15 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   contrats, chemins en `package:path` et dossier d'état calculé à un seul
   endroit, `==` sur `PerfProfiles` et `LauncherViewsState`, tests du
   rechargement de la configuration et du menu Alimentation sans délai réel,
-  `options_*.png` au tableau des goldens.
+  `options_*.png` au tableau des goldens. Puis recherche de MAKO, d'`umu-run`,
+  des extensions Flatpak et du Proton d'un jeu (`config.vdf`) en asynchrone, et
+  exceptions écrites dans `AGENTS.md` (journal, `/proc` et cgroups,
+  `ApplicationLaunchSpec`).
 - [ ] **Audit des règles, reste à faire** :
-  - I/O et FFI synchrones sur l'isolate UI (consommation du jeu lue en
-    asynchrone depuis le 22/12/2026) : `steam_launch_options.dart`
-    (`config.vdf`), `linux_programs.dart`, Xlib (`linux_x11_session.dart`),
-    `log_sink.dart` (voulu : exception à écrire dans `AGENTS.md` ?) ;
-  - `proc_fs.dart` lit `Platform.isLinux` hors de `providers/` (chemin chaud,
-    laissé) ;
-  - `ApplicationLaunchSpec` (argv) traverse des contrats : exception à écrire ;
+  - FFI synchrone sur l'isolate UI : Xlib (`linux_x11_session.dart`), à passer
+    dans un isolate et à valider sur la Legion Go ;
+  - `sway_socket.dart` cherche la socket de Sway de façon synchrone, à la
+    connexion seulement ;
   - `FileSystemException` sort encore de `ConfigNotifier` ;
   - gardes `ref.mounted` testées seulement pour le temps de jeu.
 - [x] **`AppController` découpé (22/12/2026)** : il garde la session, ses

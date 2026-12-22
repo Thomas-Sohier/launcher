@@ -34,11 +34,11 @@ class EnhancementSession {
 
   /// Why [option] cannot act on the game [appId], started last; null when it
   /// can, or could at its next start.
-  String? obstacle(
+  Future<String?> obstacle(
     EnhancementOption option,
     String appId,
     EnhancementValues values,
-  ) {
+  ) async {
     final application = _application;
     if (application == null || _appId != appId) return null;
     final system = enhancementOf(option);
@@ -52,11 +52,11 @@ class EnhancementSession {
     );
   }
 
-  static String? _obstacle(
+  static Future<String?> _obstacle(
     EnhancementPort port,
     CatalogApplication application,
     EnhancementValues values,
-  ) => switch (application.source.kind) {
+  ) async => switch (application.source.kind) {
     // Mostly desktop software.
     CatalogSourceKind.desktop ||
     CatalogSourceKind.other => 'Not for this application',
@@ -75,8 +75,8 @@ class EnhancementSession {
     var spec = application.launchSpec;
     final loaded = <EnhancementPort>[];
     for (final port in _ports) {
-      if (port.status != EnhancementStatus.detected) continue;
-      if (_obstacle(port, application, values) case final reason?) {
+      if (await port.status() != EnhancementStatus.detected) continue;
+      if (await _obstacle(port, application, values) case final reason?) {
         Log.perf.info('${port.system.id} not for "${application.id}": $reason');
         continue;
       }
