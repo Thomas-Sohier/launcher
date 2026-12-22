@@ -239,8 +239,11 @@ gelé ou une manette confisquée.
   (**B**), la session est encore `_active`, en `stopping`.
 - Un groupe qui disparaît pendant une transition est retenu. La session est
   nettoyée dès que l'état revient à `running` ou `paused`.
+- Ce qui couvre le jeu est une seule valeur, `overlay_mode.dart` : rien, le
+  menu rapide ou le Guide. Jamais les deux à la fois.
 - L'ouverture du menu rapide n'est pas une opération Guide. Un appui Guide
-  l'attend, puis reprend la fenêtre et la manette.
+  l'attend, puis reprend la fenêtre et la manette. Entre les deux, le mode
+  `OverlayHandover` retient que la fenêtre est encore affichée.
 - L'ordre compte : isoler la manette → noter la session sur disque → geler →
   afficher le menu. Au retour : cacher → réveiller → afficher le jeu → rendre la
   manette.
