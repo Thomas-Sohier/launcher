@@ -269,6 +269,64 @@ void main() {
     await svc.dispose();
   });
 
+  test('rebonds du bouton Legion droit : un clic reste un clic', () async {
+    final src = FakeSource();
+    final passive = FakePassive();
+    var now = Duration.zero;
+    final svc = InputPlumberInputService(
+      source: src,
+      passiveKeys: passive,
+      elapsed: () => now,
+    );
+    final presses = <NavKey>[];
+    var releases = 0;
+    svc.onKey.listen((e) => e.pressed ? presses.add(e.key) : releases++);
+    var guides = 0;
+    svc.onGuide.listen((_) => guides++);
+    await svc.start([Binding.defaultGuide]);
+
+    Future<void> send(String action, List<int> gaps) async {
+      var value = 1.0;
+      for (final gap in gaps) {
+        now += Duration(milliseconds: gap);
+        src.controller.add(InputPlumberEvent(action, value));
+        await pumpEventQueue();
+        value = 1 - value;
+      }
+    }
+
+    // Un seul clic, tel qu'il a été relevé sur la console.
+    await send('ui_quick', [1000, 15, 7, 7, 9, 72, 12, 37]);
+    expect(presses, [NavKey.quickMenu]);
+    expect(releases, 1);
+
+    // Les appuis les plus rapides relevés passent tous.
+    presses.clear();
+    await send('ui_quick', [856, 72, 76, 72, 79, 80]);
+    expect(presses, hasLength(3));
+
+    await send('ui_guide', [1000, 15, 7, 60]);
+    expect(guides, 1);
+
+    // Un autre bouton n'est pas concerné.
+    presses.clear();
+    await send('ui_accept', [5, 50]);
+    expect(presses, [NavKey.a]);
+
+    // En jeu : l'appui vient de la manette virtuelle, le rebond du D-Bus.
+    presses.clear();
+    await svc.setApplicationForeground(foreground: true);
+    now += const Duration(seconds: 1);
+    passive.controller.add(const NavEvent(NavKey.quickMenu, pressed: true));
+    await pumpEventQueue();
+    now += const Duration(milliseconds: 15);
+    passive.controller.add(const NavEvent(NavKey.quickMenu, pressed: false));
+    await pumpEventQueue();
+    await send('ui_quick', [10, 60]);
+    expect(presses, [NavKey.quickMenu]);
+    await svc.dispose();
+  });
+
   test('touches passives : volume toujours, bouton droit seulement en jeu',
       () async {
     final src = FakeSource();

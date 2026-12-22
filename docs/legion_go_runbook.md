@@ -331,3 +331,17 @@ en quelques secondes (journal : `InputPlumber controller lost`, puis
   explicite de Thomas (vague D du plan).
 - Ne rien installer sur la console sans demander.
 - Ne jamais pousser sans qu'on le demande.
+
+## Rebond d'un bouton (un clic en vaut plusieurs)
+
+Relever ce qu'InputPlumber envoie, avec appuis (`1`) et relâchements (`0`) :
+
+```bash
+timeout 60 gdbus monitor --system --dest org.shadowblip.InputPlumber \
+  | grep --line-buffered InputEvent | while read -r l; do echo "$(date +%T.%3N) $l"; done
+```
+
+Le 22/12/2026, 3 clics sur 28 du bouton Legion droit rebondissaient : appui
+suivant 7 à 12 ms après le relâchement, contre 76 ms au moins pour un doigt
+rapide. Le launcher écarte tout appui à moins de 30 ms du relâchement du même
+bouton (`BounceFilter`, `packages/launcher_input_inputplumber`).

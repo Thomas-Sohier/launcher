@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_inputplumber/src/bounce_filter.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_action.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_source.dart';
 import 'package:logging/logging.dart';
@@ -30,9 +31,11 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       Duration(seconds: 8),
     ],
     DelayedCall delayed = Timer.new,
+    Duration Function()? elapsed,
   })  : _source = source,
         _passive = passiveKeys,
-        _delayed = delayed;
+        _delayed = delayed,
+        _bounces = BounceFilter(elapsed);
 
   final InputPlumberSource _source;
 
@@ -55,6 +58,10 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   final Duration settleDelay;
   final List<Duration> retryDelays;
   final DelayedCall _delayed;
+
+  /// Commun aux signaux D-Bus et aux touches passives : un même appui peut
+  /// commencer d'un côté et rebondir de l'autre.
+  final BounceFilter _bounces;
 
   /// Périphériques virtuels posés au démarrage et à chaque retour. Sans le client Steam, la
   /// manette `deck-uhid` (choisie par OpenGamepadUI) n'est lisible par
@@ -189,9 +196,11 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     _activity.add(null);
     switch (translation) {
       case NavTranslation(:final key):
+        if (_bounces.rejects(key, pressed: pressed)) return;
         pressed ? _held.add(key) : _held.remove(key);
         _nav.add(NavEvent(key, pressed: pressed));
       case GuideTranslation():
+        if (_bounces.rejects(#guide, pressed: pressed)) return;
         if (pressed) {
           _guide.add(
               _bindings.isNotEmpty ? _bindings.first : Binding.defaultGuide);
@@ -200,6 +209,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   }
 
   void _onPassive(NavEvent event) {
+    if (_bounces.rejects(event.key, pressed: event.pressed)) return;
     if (event.key == NavKey.quickMenu && !(_appForeground && !_isolated)) {
       return;
     }
