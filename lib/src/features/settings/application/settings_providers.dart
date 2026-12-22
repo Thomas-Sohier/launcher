@@ -160,7 +160,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
 /// Valeurs dynamiques pour l'écran de réglages.
 /// Filtré par .select() : ignore les modifications des autres réglages.
-final settingsViewProvider = Provider<SettingsView>((ref) {
+/// autoDispose : ne garde pas le flux réseau ouvert hors des Paramètres.
+final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
   final strings = ref.watch(stringsProvider);
   final rawGuide = ref.watch(settingsProvider.select((s) => s.guideBinding));
   final gamepadCount = ref.watch(gamepadCountProvider);

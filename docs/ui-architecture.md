@@ -1,5 +1,8 @@
 # Organisation de l'interface
 
+Pour découvrir le projet, commencer par [guide-developpeur.md](guide-developpeur.md) ;
+les comportements attendus sont dans [regles-de-gestion.md](regles-de-gestion.md).
+
 L'interface est rangée par fonctionnalité. Les widgets ne définissent ni enums de navigation ni modèles d'état. Les imports de modèles sont explicites ; les fichiers de widgets ne les réexportent pas.
 
 ```text
@@ -10,12 +13,15 @@ lib/src/
     input/                         NavigationInputRegion (clavier Flutter → NavKey)
     shell/
       shell_controller.dart        abonnements, choix de la surface, routes
+      session_follower.dart        historique et profil de performance suivis sur le cycle de vie
       shell_mode.dart              mode home/settings/controllers
       input/                       une classe par surface : HomeInput, OverlayInput,
-                                   SettingsInput/ControllersInput, modales
+                                   SettingsInput/ControllersInput, modales ;
+                                   TouchRouter (tactile)
   features/
     home/
-      models/                     FocusState (session conservée comprise), FocusRegion, DockAction
+      models/                     FocusState (session conservée comprise), FocusRegion, DockAction,
+                                  HomeLayout et StatusBarPrefs (réglages lus par l'accueil)
       application/                focus_provider.dart et sélecteurs
       presentation/
         home_container.dart       adaptateur Riverpod de la route
@@ -60,7 +66,8 @@ lib/src/
     theme/                        identité visuelle : LauncherTheme, LauncherStyle et ses rôles (voir « Thème »)
     notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart,
                                   level_osd_provider.dart / level_osd_layer.dart (OSD volume / luminosité)
-    widgets/                      FocusFrame (cadre de focus pulsé), aides boutons
+    widgets/                      FocusFrame (cadre de focus pulsé), aides boutons, ModalPanel,
+                                  PageHeaderBar, indicateurs de batterie
   providers/                      injection : services et sélection des backends
                                   (input, power, audio, game library,
                                   network, controller battery)
@@ -190,7 +197,7 @@ lieu de l'aperçu 2×2. Ses enfants suivent `byRecency`. Dans cette grille,
 qui appartient à quoi) est un état éphémère de `FocusState`, remis à *Tout* à
 chaque ouverture ou fermeture de dossier, et `currentEntries` l'applique ; le
 pied de page affiche « ‹ nom · nombre › ». L'historique (`launch_history.dart`) est alimenté par
-`ShellController` depuis le flux du contrôleur de cycle de vie, pas par un
+`SessionFollower` depuis le flux du contrôleur de cycle de vie, pas par un
 `ref.listen` : un provider que plus aucun widget n'écoute est mis en pause
 par Riverpod, et un lancement passerait inaperçu. Chaque entrée garde l'id, le
 titre affiché et l'instant du démarrage (`LaunchRecord`), ce qui donne deux
@@ -303,7 +310,7 @@ pour une modale ou le Guide, sa valeur de modèle : `PowerAction`,
 `OverlayChoice`…), le widget `Touchable` et `SwipeToNavigate` (un pas du D-pad
 par largeur d'élément). `TouchInput` est monté par `_ShellHost` (`main.dart`)
 et par la vue Guide (`GuideWindowContent`), branché sur
-`ShellController.touch` : un premier appui sélectionne (méthodes `select…` des
+`ShellController.touch`, qui délègue à `TouchRouter` : un premier appui sélectionne (méthodes `select…` des
 notifiers, nouvel état de la modale), un appui sur la sélection rejoue
 `navigate(NavKey.a)`, avec les mêmes garde-fous que les touches. La rangée et
 la grille calculent elles-mêmes la tuile sous le doigt : leurs tuiles bougent
@@ -407,7 +414,9 @@ tient sans défiler, de 1280x720 à 2560x1600.
 **Menu rapide — lignes.** `quickLines(...)` (`models/quick_menu_state.dart`)
 est la seule source des lignes visibles, pour le widget comme pour les touches :
 capacité absente = ligne masquée, blocage passager = raison sous la ligne
-(`rowBlockedReason`). *Avancé* déplié replie le bloc du haut en un résumé. Les
+(`rowBlockedReason`). Le panneau ne regarde que les lignes présentes et l'en-tête ;
+chaque ligne regarde sa valeur, donc un cran de volume ne reconstruit que la
+sienne (`test/quick_menu_rebuild_test.dart`). *Avancé* déplié replie le bloc du haut en un résumé. Les
 écritures de profil se suivent dans `PerfMenuNotifier.serialize`.
 
 **Répétition des directions maintenues.** Les backends manette ne donnent que

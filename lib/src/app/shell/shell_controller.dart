@@ -20,18 +20,17 @@ import 'package:switch_launcher/src/app/shell/input/page_input.dart';
 import 'package:switch_launcher/src/app/shell/input/power_button.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/app/shell/input/touch_router.dart';
+import 'package:switch_launcher/src/app/shell/session_follower.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
-import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
-import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
-import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
@@ -73,6 +72,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final CloseGameInput _closeGame;
   late final KeyRepeater _repeater;
   late final PowerButton _powerButton;
+  late final TouchRouter _touch;
 
   @override
   ShellMode build() {
@@ -87,6 +87,14 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _overlay = OverlayInput(ref, _quickMenu);
     _switchGame = SwitchGameInput(ref);
     _closeGame = CloseGameInput(ref);
+    _touch = TouchRouter(
+      ref,
+      navigate: navigate,
+      mode: () => state,
+      isTransitioning: _isLifecycleTransitioning,
+      isHomeBlocked: _isHomeBlockedByActiveApp,
+      quickMenu: _quickMenu,
+    );
     _repeater = KeyRepeater(onRepeat: navigate, surface: _repeatSurface);
     ref.onDispose(_repeater.cancel);
     _powerButton = PowerButton(onPress: _sleepFromPowerButton);
@@ -138,7 +146,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
     final ctrl = _lifecycle;
     if (ctrl != null) {
-      final history = ref.read(launchHistoryProvider.notifier);
+      final session = SessionFollower(ref, _quickMenu);
       subs
         ..add(ctrl.onSignal.listen(_onControllerSignal))
         // Typed launch failures arrive as fixed English sentences.
@@ -150,12 +158,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
             ),
           ),
         )
-        // Orders the home rows by last launch.
-        ..add(ctrl.onState.listen((_) => history.observe(ctrl.snapshot)))
-        // Applies the game's performance profile while it runs.
-        ..add(ctrl.onState.listen((_) => _applyPerfProfile(ctrl.snapshot)))
-        // Opens the game profile asked for during the launch.
-        ..add(ctrl.onState.listen((_) => _followProfileLatch(ctrl.snapshot)));
+        ..addAll(session.follow(ctrl));
     }
 
     ref.onDispose(() {
@@ -334,100 +337,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   // --- Tactile -------------------------------------------------------------
 
-  /// Touch screen and pointer (`shared/touch/`). A drawn button is its key; an
-  /// item is selected by a first tap, and a tap on the selection is A, as on
-  /// the console. Same gates as [navigate]: the surface that would own a key
-  /// owns the touch.
-  void touch(TouchTarget target) {
-    switch (target) {
-      case TouchKey(:final key):
-        navigate(key);
-      case final TouchItem item:
-        switch (_select(item)) {
-          case true:
-            _feedback.sfx(SoundEffect.move);
-          case false:
-            navigate(NavKey.a);
-          case null:
-            break;
-        }
-    }
-  }
-
-  /// True: the selection moved to [item]. False: [item] already was the
-  /// selection. Null: nothing on screen owns it (stale frame, busy surface).
-  bool? _select(TouchItem item) {
-    final lifecycle = _lifecycle;
-    if (_isLifecycleTransitioning(lifecycle)) {
-      return null;
-    }
-    final value = item.value;
-    final modal = ref.read(modalProvider);
-    if (modal != null) {
-      if (item.area != TouchArea.choice) return null;
-      if (value is QuickSegment) {
-        _quickMenu.selectProfile(value.profile);
-        return null;
-      }
-      final LauncherModal? next = switch ((modal, value)) {
-        (final QuickMenuState m, final QuickRow row) => m.at(row),
-        (PowerMenuState(), final PowerAction action) => PowerMenuState(action),
-        (final PowerConfirmState c, final PowerConfirmChoice choice) =>
-          PowerConfirmState(c.action, selected: choice),
-        (final OptionsMenuState m, final OptionsRow row)
-            when !m.detailsVisible && m.rows.contains(row) =>
-          m.copyWith(selected: row),
-        (final SessionSwitchState s, final SessionSwitchChoice choice) =>
-          s.copyWith(selected: choice),
-        (final SwitchGameState s, final int index)
-            when index < s.candidates.length =>
-          s.at(index),
-        (CloseGameState(), final CloseGameChoice choice) => CloseGameState(
-          choice,
-        ),
-        _ => null,
-      };
-      if (next == null) return null;
-      if (next == modal) return false;
-      ref.read(modalProvider.notifier).show(next);
-      return true;
-    }
-    final overlay = ref.read(overlayProvider);
-    if (state == ShellMode.home && overlay != null) {
-      if (value is! OverlayChoice) return null;
-      if (value == overlay) return false;
-      ref.read(overlayProvider.notifier).show(value);
-      return true;
-    }
-    if (_isHomeBlockedByActiveApp(lifecycle, null)) {
-      return null;
-    }
-    if (value is! int) return null;
-    switch ((state, item.area)) {
-      case (ShellMode.home, TouchArea.tile):
-        final focus = ref.read(focusProvider);
-        if (focus.isTilesRegion && focus.tileIndex == value) return false;
-        return ref.read(focusProvider.notifier).selectTile(value) ? true : null;
-      case (ShellMode.home, TouchArea.dock):
-        final focus = ref.read(focusProvider);
-        if (focus.isDockRegion && focus.dockIndex == value) return false;
-        return ref.read(focusProvider.notifier).selectDock(value) ? true : null;
-      case (ShellMode.settings, TouchArea.settingsCategory):
-        final nav = ref.read(settingsNavProvider);
-        if (!nav.onContent && nav.categoryIndex == value) return false;
-        return ref.read(settingsNavProvider.notifier).selectCategory(value)
-            ? true
-            : null;
-      case (ShellMode.settings, TouchArea.settingsRow):
-        final nav = ref.read(settingsNavProvider);
-        if (nav.onContent && nav.rowIndex == value) return false;
-        return ref.read(settingsNavProvider.notifier).selectRow(value)
-            ? true
-            : null;
-      default:
-        return null;
-    }
-  }
+  /// Touch screen and pointer: see [TouchRouter].
+  void touch(TouchTarget target) => _touch.touch(target);
 
   // --- Gestion des routes Settings / Controllers ----------------------------
 
@@ -498,35 +409,6 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     return ctrl != null &&
         ctrl.hasActive &&
         ctrl.guideState != GuideSessionState.retained;
-  }
-
-  /// `running`/`resuming` apply the game's profile; the end of the session
-  /// or the way back to the home restores the global one. Best effort.
-  void _applyPerfProfile(LifecycleSnapshot snapshot) {
-    final applier = ref.read(perfProfileApplierProvider);
-    if (snapshot.state.isTerminal) {
-      unawaited(applier.restore());
-    } else if (_lifecycle?.guideState != GuideSessionState.retained &&
-        (snapshot.state == LifecycleState.running ||
-            snapshot.state == LifecycleState.resuming)) {
-      unawaited(applier.apply(snapshot.applicationId));
-    }
-  }
-
-  /// Keeps the latched request while its game is starting, honours it once it
-  /// runs, and drops it when the launch ends any other way.
-  void _followProfileLatch(LifecycleSnapshot snapshot) {
-    final latched = ref.read(launchProfileLatchProvider);
-    if (latched == null) return;
-    final same = snapshot.applicationId == latched;
-    final starting =
-        snapshot.state == LifecycleState.starting ||
-        (snapshot.state == LifecycleState.stopped && snapshot.launching);
-    if (same && starting) return;
-    ref.read(launchProfileLatchProvider.notifier).drop();
-    if (same && snapshot.state == LifecycleState.running) {
-      _quickMenu.openOnProfile();
-    }
   }
 
   /// Back to the home route: the signal decides about the Guide.

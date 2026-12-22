@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
@@ -33,18 +34,33 @@ class OptionsMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(optionsMenuProvider);
-    if (state == null) return const SizedBox.shrink();
-    return LauncherStyleScope.modal(
-      child: Builder(builder: (context) => _panel(context, state)),
+    // Never the selection. `rows` is a fresh list: compared by value.
+    final view = ref.watch(
+      optionsMenuProvider.select(
+        (state) => state == null
+            ? null
+            : (
+                node: state.node,
+                details: state.detailsVisible,
+                rows: ValueList(state.rows),
+              ),
+      ),
+    );
+    if (view == null) return const SizedBox.shrink();
+    return ModalScope(
+      builder: (context) => _panel(context, view.node, view.details, view.rows),
     );
   }
 
-  Widget _panel(BuildContext context, OptionsMenuState state) {
+  Widget _panel(
+    BuildContext context,
+    CatalogApplication node,
+    bool details,
+    List<OptionsRow> rows,
+  ) {
     final strings = context.launcher.strings;
     final style = context.style;
     final modal = style.modal;
-    final details = state.detailsVisible;
 
     Widget line(String label, String value) => Padding(
       padding: modal.detailLinePadding,
@@ -66,8 +82,6 @@ class OptionsMenu extends ConsumerWidget {
         ],
       ),
     );
-
-    final node = state.node;
 
     return ModalPanel(
       header: ModalHeader(
@@ -122,7 +136,7 @@ class OptionsMenu extends ConsumerWidget {
           ),
           line('Identifier', node.id),
         ] else
-          for (final row in state.rows)
+          for (final row in rows)
             Touchable(
               target: TouchItem(TouchArea.choice, row),
               child: _OptionsItem(

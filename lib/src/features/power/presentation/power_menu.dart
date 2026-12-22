@@ -31,8 +31,9 @@ class PowerMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(powerMenuProvider) == null) return const SizedBox.shrink();
-    return LauncherStyleScope.modal(child: Builder(builder: _panel));
+    final open = ref.watch(powerMenuProvider.select((s) => s != null));
+    if (!open) return const SizedBox.shrink();
+    return ModalScope(builder: _panel);
   }
 
   Widget _panel(BuildContext context) {

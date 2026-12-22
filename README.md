@@ -356,6 +356,8 @@ dart run tool/play_sounds.dart                  # écouter les sons synthétisé
 | Document | Contenu |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Commandes, conventions de portabilité (`*Port`), workflow goldens |
+| [`docs/guide-developpeur.md`](docs/guide-developpeur.md) | **Point d'entrée pour développer** : architecture, état, règles de rebuild, recettes, pièges, tests |
+| [`docs/regles-de-gestion.md`](docs/regles-de-gestion.md) | Règles fonctionnelles numérotées (`RG-…`), avec le code et les tests concernés |
 | [`docs/ui-architecture.md`](docs/ui-architecture.md) | Organisation des écrans, système de thème (`context.style`) et journal (`shared/logging/`) |
 | [`docs/monorepo.md`](docs/monorepo.md) | Découpage des packages `packages/launcher_*` |
 | [`docs/guide-window.md`](docs/guide-window.md) | Fenêtre Guide (`gtk-layer-shell`) et isolation input |

@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -171,12 +172,13 @@ final launchHistoryProvider =
     );
 
 /// The ids of the history, most recent first: what orders the home rows.
+/// A [ValueList]: a history change that keeps the order notifies nobody.
 final launchOrderProvider = Provider<List<String>>(
-  (ref) => [
+  (ref) => ValueList([
     for (final record
         in ref.watch(launchHistoryProvider).value ?? const <LaunchRecord>[])
       record.id,
-  ],
+  ]),
 );
 
 /// The latest launch, for the line the home shows in the empty band under the

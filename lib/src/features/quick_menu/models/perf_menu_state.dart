@@ -44,4 +44,24 @@ class PerfMenuState {
     appTitle: appTitle,
     hasOverride: hasOverride ?? this.hasOverride,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      other is PerfMenuState &&
+      other.display == display &&
+      other.overlay == overlay &&
+      other.overlayAvailable == overlayAvailable &&
+      other.appId == appId &&
+      other.appTitle == appTitle &&
+      other.hasOverride == hasOverride;
+
+  @override
+  int get hashCode => Object.hash(
+    display,
+    overlay,
+    overlayAvailable,
+    appId,
+    appTitle,
+    hasOverride,
+  );
 }

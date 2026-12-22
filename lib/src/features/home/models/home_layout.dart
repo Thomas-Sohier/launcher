@@ -1,0 +1,51 @@
+import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+
+/// What the home screen layout reads from [Settings], status bar apart.
+@immutable
+class HomeLayout {
+  const HomeLayout({
+    this.background,
+    this.cornerRadiusFraction = 0.012,
+    this.overscanSafeAreaFraction = 0.05,
+    this.tileAspectRatio = 1.0,
+    this.uiScale = 1.0,
+    this.gridColumns = Settings.defaultGridColumns,
+  });
+
+  factory HomeLayout.fromSettings(Settings s) => HomeLayout(
+    background: s.background,
+    cornerRadiusFraction: s.cornerRadiusFraction,
+    overscanSafeAreaFraction: s.overscanSafeAreaFraction,
+    tileAspectRatio: s.tileAspectRatio,
+    uiScale: s.uiScale,
+    gridColumns: s.gridColumns,
+  );
+
+  final String? background;
+  final double cornerRadiusFraction;
+  final double overscanSafeAreaFraction;
+  final double tileAspectRatio;
+  final double uiScale;
+  final int gridColumns;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeLayout &&
+      other.background == background &&
+      other.cornerRadiusFraction == cornerRadiusFraction &&
+      other.overscanSafeAreaFraction == overscanSafeAreaFraction &&
+      other.tileAspectRatio == tileAspectRatio &&
+      other.uiScale == uiScale &&
+      other.gridColumns == gridColumns;
+
+  @override
+  int get hashCode => Object.hash(
+    background,
+    cornerRadiusFraction,
+    overscanSafeAreaFraction,
+    tileAspectRatio,
+    uiScale,
+    gridColumns,
+  );
+}

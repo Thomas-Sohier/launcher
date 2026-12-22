@@ -1,0 +1,264 @@
+# Guide du développeur
+
+Comment le launcher est construit, et comment le modifier sans rien casser.
+
+| Vous cherchez | Lisez |
+|---|---|
+| Ce que l'application doit faire | [regles-de-gestion.md](regles-de-gestion.md) |
+| Le détail des écrans, du thème, du journal | [ui-architecture.md](ui-architecture.md) |
+| Les packages natifs et d'entrée | [monorepo.md](monorepo.md) |
+| Les séquences pause / reprise / fermeture | [SPEC.md](SPEC.md) §6 |
+| Les commandes et conventions obligatoires | [AGENTS.md](../AGENTS.md) |
+
+## 1. Démarrer
+
+```bash
+export PATH="$HOME/flutter/bin:$PATH"
+flutter pub get
+flutter test                 # sans manette, sans Sway, sans console
+dart run tool/check.dart     # format + analyse + tous les tests : avant un commit
+```
+
+Pour *voir* l'interface sans machine cible, regarder les images de
+`test/goldens/`. Elles sont produites par `test/screenshot_test.dart` avec les
+vrais widgets.
+
+Par où entrer dans le code, dans cet ordre :
+
+1. `lib/main.dart` : ce qui est monté, et quand ;
+2. `lib/src/app/shell/shell_controller.dart` : où va chaque touche ;
+3. `lib/src/lifecycle/app_controller.dart` : la vie d'une application lancée ;
+4. `lib/src/features/home/presentation/home_container.dart` : un écran complet.
+
+## 2. Vue d'ensemble
+
+```mermaid
+flowchart TD
+  M[Manette, clavier, tactile] --> S[ShellController]
+  S -->|une surface par touche| I[HomeInput, OverlayInput, SettingsInput…]
+  I -->|intentions| N[Notifiers Riverpod]
+  I -->|lancer, reprendre, fermer| A[AppController]
+  N --> W[Widgets]
+  A -->|flux d'états| P[lifecycleSnapshotProvider]
+  P --> W
+  A -->|onState| F[SessionFollower]
+  F --> H[Historique et profils de performance]
+  N --> X[Ports]
+  A --> X
+  X --> L[Sway, gamescope, D-Bus, /sys…]
+```
+
+Quatre idées suffisent pour s'y retrouver :
+
+- **Une touche ne modifie jamais un widget.** Elle passe par le shell, qui
+  choisit *une* surface ; la surface appelle un notifier et joue un son.
+- **Un widget ne connaît ni l'OS ni le compositeur.** Il lit des providers.
+- **Tout ce qui touche au système est derrière un port** (`PowerPort`,
+  `NetworkPort`…), choisi à un seul endroit : `lib/src/providers/`.
+- **`AppController` n'est pas un notifier.** C'est une machine à états Dart
+  pure, qui publie des flux. Riverpod l'observe, il ne le pilote pas.
+
+### Démarrage
+
+`main()` monte `LauncherApp`, qui attend `bootstrapProvider` : la configuration
+d'abord, puis les entrées et le compositeur en parallèle, 5 s au plus. Un échec
+affiche un écran de diagnostic. Un compositeur absent n'est pas un échec : le
+launcher démarre, mais ne peut rien lancer.
+
+## 3. Où vit chaque état
+
+Avant d'ajouter un état, vérifier qu'il n'est pas déjà ici.
+
+| État | Propriétaire | Durée de vie |
+|---|---|---|
+| Réglages, applications ajoutées | `configProvider` → `settingsProvider` | disque |
+| Historique des lancements | `launchHistoryProvider` | disque |
+| Profils de performance | `perfProfilesProvider` | disque |
+| Page affichée | `shellControllerProvider` (`ShellMode`) | session |
+| Curseur de l'accueil, dossier ouvert, filtre | `focusProvider` | session |
+| Modale ouverte **et sa sélection** | `modalProvider` | tant qu'elle est ouverte |
+| Ligne du menu Guide | `overlayProvider` | tant qu'il est ouvert |
+| Position dans Paramètres | `settingsNavProvider`, `filePanelProvider` | session |
+| Application en cours | `AppController` → `lifecycleSnapshotProvider` | session |
+| Valeurs du menu rapide | `quickSettingsProvider`, `perfMenuProvider`, `connectivityProvider` | relues à chaque ouverture |
+| Réseau, batteries | `networkStatusProvider`, `batteryStatusProvider`, `controllerBatteriesProvider` | tant qu'un widget les affiche |
+| Message, indicateur de volume | `toastProvider`, `levelOsdProvider` | quelques secondes |
+
+Les providers dérivés (`sectionsProvider`, `retainedSessionProvider`,
+`homeLayoutProvider`, `statusBarPrefsProvider`…) **ne stockent rien** : ils
+calculent. Ne jamais recopier leur valeur dans un notifier.
+
+## 4. Écrire un widget qui ne se reconstruit pas pour rien
+
+La machine cible est une console sur batterie qui fait tourner un jeu. Un
+widget reconstruit inutilement ne se voit pas, il se paie.
+
+### Règles
+
+1. **Ne regarder que ce qu'on affiche.** `ref.watch(p.select((s) => s.champ))`,
+   pas `ref.watch(p)`.
+2. **Descendre l'abonnement.** Le conteneur ne regarde que la structure (quelles
+   lignes existent) ; chaque ligne regarde sa propre valeur et si elle est
+   sélectionnée.
+3. **Un `select` doit rendre une valeur comparable** : un nombre, une enum, un
+   record, une classe avec `==`. Une `List` ou une `Map` neuve est toujours
+   « différente » : l'envelopper dans `ValueList`, `ValueSet` ou `ValueMap`.
+4. **Un état a `==` et `hashCode`**, avec *tous* ses champs. Sinon, réécrire la
+   même valeur reconstruit tout l'écran.
+5. **Un besoin partiel = un petit type.** `HomeLayout` et `StatusBarPrefs` ne
+   portent que les champs utiles. Ne pas renvoyer un `Settings` à moitié
+   rempli : les autres champs liraient une valeur par défaut, sans erreur.
+
+### Exemple : une liste avec un curseur
+
+```dart
+class MyMenu extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Ouvert ou fermé seulement : déplacer le curseur ne passe pas ici.
+    final open = ref.watch(myMenuProvider.select((s) => s != null));
+    if (!open) return const SizedBox.shrink();
+    return ModalScope(
+      builder: (context) => ModalPanel(
+        body: [for (final row in MyRow.values) _Row(row)],
+      ),
+    );
+  }
+}
+
+class _Row extends ConsumerWidget {
+  const _Row(this.row);
+  final MyRow row;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Seules l'ancienne et la nouvelle ligne se reconstruisent.
+    final highlighted = ref.watch(
+      myMenuProvider.select((s) => s?.selected == row),
+    );
+    return ModalMenuItem(label: '…', highlighted: highlighted);
+  }
+}
+```
+
+### Le vérifier par un test
+
+`debugOnRebuildDirtyWidget` compte les reconstructions. Modèles à copier :
+`test/modal_rebuild_test.dart`, `test/quick_menu_rebuild_test.dart`,
+`test/home_rebuild_test.dart`.
+
+## 5. Pièges Riverpod déjà rencontrés
+
+| Piège | Conséquence | À faire |
+|---|---|---|
+| Un `Provider` permanent qui regarde un provider `autoDispose` | Il le garde en vie : le réseau restait écouté après avoir quitté Paramètres | Le mettre aussi en `autoDispose` |
+| Un `ref.listen` dans un provider que personne n'affiche | Riverpod 3 le met en pause : l'événement est manqué | S'abonner au flux Dart lui-même (`SessionFollower`, `ControllersErrorNotifier`) |
+| Un texte relatif (« il y a 2 h ») calculé dans `build` | Il reste figé | `MinuteTicker` autour du texte seul |
+| Un `Timer` + `setState` en haut d'un panneau | Tout le panneau se reconstruit à chaque tic | Isoler le texte qui change dans son widget |
+| `ref.watch(settingsProvider)` entier | Le moindre réglage relance le calcul | `select` |
+| `ref.watch` dans un gestionnaire de touche | Abonnement au mauvais endroit | `ref.read` |
+
+Les providers sont **écrits à la main** : pas de génération de code.
+
+## 6. Recettes
+
+### Ajouter un réglage
+
+1. `Settings` (`config/config_model.dart`) : constructeur, champ, `fromMap`
+   (avec sa valeur par défaut et ses bornes), `copyWith`, `merge`, `toMap`,
+   `==` et `hashCode`. **Un oubli dans `merge` ou `==` ne provoque aucune erreur
+   de compilation** : le réglage est juste perdu ou sans effet immédiat.
+2. La ligne dans `features/settings/models/settings_schema.dart`.
+3. L'action dans `SettingsRowAction` et `SettingsActions.execute`, ou un
+   `RowStepper` pour un nombre.
+4. S'il concerne l'accueil : `HomeLayout` ou `StatusBarPrefs`.
+5. La traduction dans `i18n/strings.dart` (la clé est le texte anglais).
+6. `config/config.example.toml`, le tableau du `README.md`, et un test.
+
+### Ajouter une modale
+
+1. Un état immuable `implements LauncherModal`, avec `moved` et `==`.
+2. Un provider de lecture : `modalSliceProvider<MonEtat>()`.
+3. Un widget sur le modèle du § 4, dans `ModalScope`.
+4. Une classe `…Input` dans `app/shell/input/modal_input.dart`.
+5. Un `case` dans `ShellController.navigate`, un autre dans `TouchRouter`.
+6. Monter le widget : au-dessus de l'accueil, ou dans `GuideOverlayContent`.
+
+### Ajouter une ligne au menu rapide
+
+`QuickRow` et `rowAvailable` (`models/quick_menu_state.dart`), sa valeur
+affichée (`quick_values.dart`), puis l'écriture dans `QuickMenuInput._adjust`.
+Un réglage propre au jeu demande aussi un champ dans `GamePerfProfile` et son
+application dans `PerfProfileApplier._write`.
+
+### Ajouter une source d'applications
+
+Une implémentation d'`AppSourcePort` dans `features/catalog/application/sources/`,
+un `CatalogSourceKind`, sa catégorie dans `LibraryFilter.categoryOf`, et son
+branchement dans `providers/app_source_providers.dart`.
+
+### Ajouter une plateforme ou une capacité système
+
+Suivre la checklist d'[AGENTS.md](../AGENTS.md) § Portabilité.
+
+### Chercher un composant avant d'en écrire un
+
+| Besoin | Composant (`shared/widgets/` sauf mention) |
+|---|---|
+| Panneau, dialogue de confirmation, ligne de menu | `modal_panel.dart` : `ModalScope`, `ModalPanel`, `ModalMenuItem`… |
+| Barre haute d'une page | `PageHeaderBar` |
+| Cadre de sélection | `FocusFrame` |
+| Rappels de boutons | `controller_hints.dart` |
+| Batteries | `battery_indicators.dart`, `controller_battery_glyph.dart` |
+| Heure ou durée qui avance | `MinuteTicker` |
+| Image d'application avec repli | `AppArtwork` |
+| Élément touchable | `Touchable` (`shared/touch/`) |
+
+Un composant utilisé par un seul écran reste dans cet écran.
+
+## 7. Cycle de vie : ce qu'il faut savoir avant d'y toucher
+
+`AppController` est la partie la plus délicate : une erreur peut laisser un jeu
+gelé ou une manette confisquée.
+
+- Les transitions permises sont dans `lifecycle_state.dart`. Une transition
+  illégale lève `FsmError` : c'est voulu.
+- **Après chaque `await`, revérifier `identical(_active, inst)`** : la session a
+  pu se fermer entre-temps.
+- L'ordre compte : isoler la manette → noter la session sur disque → geler →
+  afficher le menu. Au retour : cacher → réveiller → afficher le jeu → rendre la
+  manette.
+- Tout échec passe par `_failActive` ou `_teardown`, qui libèrent toujours la
+  manette.
+- Les tests n'utilisent ni vrai processus ni vrai compositeur : voir
+  `test/support/lifecycle_fakes.dart`.
+
+## 8. Tester
+
+| Type | Exemple |
+|---|---|
+| Règle pure | `library_filter_test.dart`, `settings_merge_test.dart` |
+| Navigation au bouton | `settings_navigation_test.dart`, `power_navigation_test.dart` |
+| Cycle de vie avec des faux ports | `lifecycle_controller_test.dart` |
+| Nombre de reconstructions | `modal_rebuild_test.dart` |
+| Écoutes fermées quand elles ne servent plus | `provider_disposal_test.dart` |
+| Rendu | `screenshot_test.dart` (images dans `test/goldens/`) |
+| Aucun style écrit à la main | `theme_debt_test.dart` |
+
+- Un bug corrigé vient avec un test qui échouait avant. Vérifier qu'il teste la
+  vraie donnée : un test du retrait d'application est resté vert malgré le bug,
+  parce qu'il enregistrait `start` là où l'application enregistre
+  `local:start`.
+- Ne régénérer les images (`--update-goldens`) qu'après avoir voulu et regardé
+  le changement.
+- **Jamais de vrai socket Unix ni de D-Bus dans un test** (AGENTS.md).
+
+Si `flutter test` se bloque sans rien afficher, le cache de compilation est
+peut-être abîmé : supprimer `build/test_cache`, il est régénéré.
+
+## 9. Avant de livrer
+
+- [ ] `dart run tool/check.dart --goldens` passe (sans `--goldens`, les captures ne sont pas comparées).
+- [ ] `pubspec.lock` n'a changé que si une dépendance a changé.
+- [ ] Règle modifiée → `regles-de-gestion.md`. Usage modifié → `README.md`.
+- [ ] Ce qui reste à essayer sur la console est dans `TODO.md`.

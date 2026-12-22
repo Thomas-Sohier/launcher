@@ -27,18 +27,26 @@ class SessionSwitchDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(sessionSwitchProvider);
-    if (state == null) return const SizedBox.shrink();
-    return ModalScope(builder: (context) => _panel(context, state));
+    final titles = ref.watch(
+      sessionSwitchProvider.select(
+        (state) => state == null
+            ? null
+            : (running: state.running.title, target: state.target.title),
+      ),
+    );
+    if (titles == null) return const SizedBox.shrink();
+    return ModalScope(
+      builder: (context) => _panel(context, titles.running, titles.target),
+    );
   }
 
-  Widget _panel(BuildContext context, SessionSwitchState state) {
+  Widget _panel(BuildContext context, String running, String target) {
     final strings = context.launcher.strings;
 
     return ModalConfirmDialog<SessionSwitchChoice>(
       panelKey: const ValueKey('session-switch-dialog'),
       title: strings.text('Close software?'),
-      message: strings.closeToStart(state.running.title, state.target.title),
+      message: strings.closeToStart(running, target),
       choices: SessionSwitchChoice.values,
       iconOf: (choice) => _icons[choice] ?? Icons.circle_outlined,
       labelOf: (choice) => strings.text(_labels[choice] ?? ''),
@@ -46,8 +54,6 @@ class SessionSwitchDialog extends ConsumerWidget {
       isSelected: (ref, choice) => ref.watch(
         sessionSwitchProvider.select((state) => state?.selected == choice),
       ),
-      cancelLabel: strings.text('Cancel'),
-      okLabel: strings.text('OK'),
     );
   }
 }

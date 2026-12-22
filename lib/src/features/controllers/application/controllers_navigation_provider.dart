@@ -27,6 +27,17 @@ class ControllersNavigationState {
         : testingDevicePath ?? this.testingDevicePath,
     learningGuide: learningGuide ?? this.learningGuide,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ControllersNavigationState &&
+      other.selectedIndex == selectedIndex &&
+      other.testingDevicePath == testingDevicePath &&
+      other.learningGuide == learningGuide;
+
+  @override
+  int get hashCode =>
+      Object.hash(selectedIndex, testingDevicePath, learningGuide);
 }
 
 final controllersNavigationProvider =

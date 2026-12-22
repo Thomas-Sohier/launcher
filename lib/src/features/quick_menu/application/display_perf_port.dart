@@ -50,6 +50,28 @@ class DisplayPerfState {
 
   /// Null quand la session n'expose pas le VRS.
   final VrsMode? vrs;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DisplayPerfState &&
+      other.fpsLimit == fpsLimit &&
+      other.refreshRate == refreshRate &&
+      other.scalingFilter == scalingFilter &&
+      other.scalingMode == scalingMode &&
+      other.sharpness == sharpness &&
+      other.allowTearing == allowTearing &&
+      other.vrs == vrs;
+
+  @override
+  int get hashCode => Object.hash(
+    fpsLimit,
+    refreshRate,
+    scalingFilter,
+    scalingMode,
+    sharpness,
+    allowTearing,
+    vrs,
+  );
 }
 
 class DisplayPerfException implements Exception {

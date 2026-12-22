@@ -48,6 +48,6 @@ void main() {
     expect(page.builds, builds);
     expect(rebuilt['_SettingsSidebar'], isNull);
     expect(rebuilt['_SettingsContentPane'], isNull);
-    expect(rebuilt['_SettingRowTile'], 1);
+    expect(rebuilt['SettingRowTile'], 1);
   });
 }

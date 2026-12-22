@@ -8,6 +8,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
+import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
@@ -25,21 +26,25 @@ class PowerConfirmDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(powerConfirmProvider);
-    if (state == null) return const SizedBox.shrink();
-    return ModalScope(builder: (context) => _panel(context, state));
+    // Never the selection: the rows select it themselves.
+    final pending = ref.watch(
+      powerConfirmProvider.select((state) => state?.action),
+    );
+    if (pending == null) return const SizedBox.shrink();
+    return ModalScope(builder: (context) => _panel(context, pending));
   }
 
-  Widget _panel(BuildContext context, PowerConfirmState state) {
+  Widget _panel(BuildContext context, PowerAction pending) {
     final strings = context.launcher.strings;
-    final action = strings.text(state.isPowerOff ? 'Power off' : 'Restart');
+    final isPowerOff = pending == PowerAction.powerOff;
+    final action = strings.text(isPowerOff ? 'Power off' : 'Restart');
 
     return ModalConfirmDialog<PowerConfirmChoice>(
       panelKey: const ValueKey('power-confirm-dialog'),
       title: strings.labelled('Confirm', action),
       titleColor: context.style.colors.danger,
       message: strings.text(
-        state.isPowerOff
+        isPowerOff
             ? 'The machine will shut down. The launcher follows.'
             : 'The machine will restart. The launcher follows.',
       ),
@@ -49,7 +54,7 @@ class PowerConfirmDialog extends ConsumerWidget {
       // when the panel is read from the couch.
       labelOf: (choice) => strings.text(
         choice == PowerConfirmChoice.confirm
-            ? state.isPowerOff
+            ? isPowerOff
                   ? 'Yes, shut down'
                   : 'Yes, restart'
             : _cancelLabel,
@@ -58,8 +63,6 @@ class PowerConfirmDialog extends ConsumerWidget {
       isSelected: (ref, choice) => ref.watch(
         powerConfirmProvider.select((state) => state?.selected == choice),
       ),
-      cancelLabel: strings.text('Cancel'),
-      okLabel: strings.text('OK'),
     );
   }
 }

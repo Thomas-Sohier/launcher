@@ -89,7 +89,9 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `DesktopEntries`/`FlatpakApps`.
 - [x] **Retrait d'une application manuelle** : son id reste dans
   `favorite_entries`/`hidden_entries` (`SettingsActions.removeApplication`),
-  contrairement à `removeFromList`.
+  contrairement à `removeFromList`. Le premier correctif comparait l'id nu à
+  des ids `local:<id>` et ne nettoyait rien ; corrigé, avec un test « masquer,
+  retirer, rajouter ».
 - [ ] **Message de `GameLibraryException` non traduit** à l'ajout d'une
   application (`SettingsActions.addApplication`).
 - [x] **`manualEntry` lit le `.desktop` par `File`** direct, sans lecture
@@ -476,6 +478,20 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   (`join('\u0000')`) sont remplacés par des providers qui rendent des
   `ValueSet` / `ValueList` (`lib/src/shared/collections/`), filtrés par
   l'égalité de contenu de Riverpod.
+
+- [x] **Revue des rebuilds et de l'état (22/12/2026)** : modales et menu rapide
+  abonnés ligne par ligne ; `TouchRouter` et `SessionFollower` sortis du shell ;
+  `HomeLayout` / `StatusBarPrefs` au lieu de `Settings` à moitié remplis ;
+  écoutes réseau et batteries fermées quand rien ne les affiche ; « il y a … »
+  du dernier lancement rafraîchi chaque minute ; erreur de la page *Manettes*
+  traduite et effacée quand la manette répond. Règles :
+  `docs/guide-developpeur.md` § 4 et 5.
+- [ ] **`Settings`** : ajouter un champ demande de le recopier à sept endroits,
+  et un oubli dans `merge` ou `==` ne se voit pas à la compilation. Un test qui
+  vérifie chaque champ (aller-retour TOML, `merge`, `==`) le rattraperait.
+- [ ] **Menu rapide agrandi (150 %)** : vérifier sur la cible que la ligne
+  sélectionnée reste visible en dépliant *Avancé* (défilement réécrit,
+  `QuickReveal`, sans test dédié pour ce cas).
 
 ## Environnement de dev Windows
 

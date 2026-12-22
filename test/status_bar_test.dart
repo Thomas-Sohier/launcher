@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/home/models/status_bar_prefs.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/features/network/application/linux_network.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
@@ -410,7 +411,7 @@ void main() {
             unit: ResponsiveMetrics.of(const Size(1920, 1080)).scale,
             child: Scaffold(
               body: StatusBar(
-                settings: settings,
+                prefs: StatusBarPrefs.fromSettings(settings),
                 metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
                 network: network,
                 batteries: batteries,

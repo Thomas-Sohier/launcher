@@ -7,6 +7,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
@@ -276,8 +277,6 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
     required this.labelOf,
     required this.destructive,
     required this.isSelected,
-    required this.cancelLabel,
-    required this.okLabel,
   });
 
   final Key panelKey;
@@ -291,12 +290,11 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
   final String Function(T choice) labelOf;
   final T destructive;
   final bool Function(WidgetRef ref, T choice) isSelected;
-  final String cancelLabel;
-  final String okLabel;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
+    final strings = context.launcher.strings;
     return ModalPanel(
       panelKey: panelKey,
       header: ModalHeader(
@@ -323,8 +321,8 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
           ),
       ],
       hints: [
-        ControllerHint(button: 'B', label: cancelLabel),
-        ControllerHint(button: 'A', label: okLabel),
+        ControllerHint(button: 'B', label: strings.text('Cancel')),
+        ControllerHint(button: 'A', label: strings.text('OK')),
       ],
     );
   }

@@ -30,6 +30,7 @@ import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
+import 'package:switch_launcher/src/shared/widgets/battery_indicators.dart';
 
 /// Home route; navigation subscriptions stay in the changing subtree.
 class HomeContainer extends ConsumerWidget {
@@ -77,7 +78,7 @@ class _HomeContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dock = ref.watch(focusProvider.select((s) => s.dock));
     return HomeScreen(
-      settings: ref.watch(homeLayoutSettingsProvider),
+      layout: ref.watch(homeLayoutProvider),
       selectedFolder: ref.watch(focusProvider.select((s) => s.currentFolder)),
       tilesBuilder: (metrics) => _FocusedTiles(metrics: metrics),
       dockBuilder: (metrics) => Dock(actions: dock, metrics: metrics),
@@ -94,9 +95,9 @@ class _StatusBarHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(statusBarSettingsProvider);
+    final prefs = ref.watch(statusBarPrefsProvider);
     return StatusBar(
-      settings: settings,
+      prefs: prefs,
       metrics: metrics,
       // Each item subscribes on its own: a battery tick rebuilds only it, and
       // a hidden item does not keep its poller running.
@@ -113,7 +114,7 @@ class _NetworkSlot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(statusBarSettingsProvider.select((s) => s.showNetwork))) {
+    if (!ref.watch(statusBarPrefsProvider.select((s) => s.showNetwork))) {
       return const SizedBox.shrink();
     }
     return NetworkStatusIcon(
@@ -129,7 +130,7 @@ class _OwnBatterySlot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(statusBarSettingsProvider.select((s) => s.showBattery))) {
+    if (!ref.watch(statusBarPrefsProvider.select((s) => s.showBattery))) {
       return const SizedBox.shrink();
     }
     final status = ref.watch(batteryStatusProvider);
@@ -154,7 +155,7 @@ class _ControllerBatteriesSlot extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(
-      statusBarSettingsProvider.select((s) => s.showControllerBattery),
+      statusBarPrefsProvider.select((s) => s.showControllerBattery),
     )) {
       return const SizedBox.shrink();
     }
@@ -209,7 +210,7 @@ class _HomeFooterHost extends ConsumerWidget {
       // A hidden battery keeps no poller running either.
       battery:
           ref.watch(
-            statusBarSettingsProvider.select((s) => s.showControllerBattery),
+            statusBarPrefsProvider.select((s) => s.showControllerBattery),
           )
           ? ref.watch(weakestControllerBatteryProvider)
           : null,

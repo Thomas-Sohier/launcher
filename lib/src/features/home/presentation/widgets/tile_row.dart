@@ -14,10 +14,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_cache.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 class TileRow extends StatefulWidget {
   const TileRow({
@@ -73,17 +70,8 @@ class _TileRowState extends State<TileRow> {
   @override
   Widget build(BuildContext context) {
     final m = widget.metrics;
-    final scope = context.launcher;
-    final home = context.style.home;
     final entries = widget.entries;
-    if (entries.isEmpty) {
-      return Center(
-        child: Text(
-          scope.strings.text('No apps configured'),
-          style: home.emptyRow,
-        ),
-      );
-    }
+    if (entries.isEmpty) return const NoAppsMessage();
 
     final step = m.tileSize + m.tileGap;
     final selected = widget.selectedIndex.clamp(0, entries.length - 1);
@@ -159,24 +147,16 @@ class _TileRowState extends State<TileRow> {
   Widget _positioned(int index, double step, {required bool selected}) {
     final m = widget.metrics;
     final entry = widget.entries[index];
-    return Positioned(
-      key: ValueKey(entry.id),
+    return _tiles.positioned(
+      entry: entry,
       left: index * step,
       top: m.titleBandHeight,
       width: m.tileSize,
       height: m.tileHeight,
-      child: FocusFrame(
-        active: selected && widget.focused,
-        radius: m.tileRadius,
-        child: _tiles.tile(
-          entry: entry,
-          width: m.tileSize,
-          height: m.tileHeight,
-          radius: m.tileRadius,
-          favorite: widget.favorites.contains(entry.id),
-          session: entry.id == widget.sessionId,
-        ),
-      ),
+      radius: m.tileRadius,
+      focused: selected && widget.focused,
+      favorite: widget.favorites.contains(entry.id),
+      session: entry.id == widget.sessionId,
     );
   }
 }

@@ -13,6 +13,8 @@ import 'package:launcher_input/launcher_input.dart';
 
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/home/models/home_layout.dart';
+import 'package:switch_launcher/src/features/home/models/status_bar_prefs.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -243,58 +245,15 @@ final favoriteEntryIdsProvider = Provider<ValueSet<String>>((ref) {
   return ValueSet(ref.watch(favoriteEntriesProvider));
 });
 
-/// Mise en page de l'accueil (hors barre d'état) : un record compare par
-/// valeur, le `Settings` n'est reconstruit que si l'un de ces champs change.
-final homeLayoutSettingsProvider = Provider<Settings>((ref) {
-  final layout = ref.watch(
-    settingsProvider.select(
-      (s) => (
-        s.background,
-        s.cornerRadiusFraction,
-        s.overscanSafeAreaFraction,
-        s.tileAspectRatio,
-        s.uiScale,
-        s.gridColumns,
-      ),
-    ),
-  );
-  return const Settings().copyWith(
-    background: layout.$1,
-    cornerRadiusFraction: layout.$2,
-    overscanSafeAreaFraction: layout.$3,
-    tileAspectRatio: layout.$4,
-    uiScale: layout.$5,
-    gridColumns: layout.$6,
-  );
-});
+/// Mise en page de l'accueil (hors barre d'état), comparée par valeur.
+final homeLayoutProvider = Provider<HomeLayout>(
+  (ref) => ref.watch(settingsProvider.select(HomeLayout.fromSettings)),
+);
 
 /// Réglages de la barre d'état uniquement (avatar inclus).
-final statusBarSettingsProvider = Provider<Settings>((ref) {
-  final bar = ref.watch(
-    settingsProvider.select(
-      (s) => (
-        s.userName,
-        s.avatar,
-        s.showClock,
-        s.clockFormat,
-        s.showDate,
-        s.showNetwork,
-        s.showBattery,
-        s.showControllerBattery,
-      ),
-    ),
-  );
-  return const Settings().copyWith(
-    userName: bar.$1,
-    avatar: bar.$2,
-    showClock: bar.$3,
-    clockFormat: bar.$4,
-    showDate: bar.$5,
-    showNetwork: bar.$6,
-    showBattery: bar.$7,
-    showControllerBattery: bar.$8,
-  );
-});
+final statusBarPrefsProvider = Provider<StatusBarPrefs>(
+  (ref) => ref.watch(settingsProvider.select(StatusBarPrefs.fromSettings)),
+);
 
 /// Localisation réactive, sans état global mutable.
 final stringsProvider = Provider<AppStrings>((ref) {

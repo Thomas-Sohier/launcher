@@ -4,8 +4,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/features/home/models/home_layout.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/last_launch_line.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -23,11 +23,12 @@ void main() {
     Widget child, {
     LaunchRecord? last,
     String language = 'fr',
+    DateTime Function()? clock,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          clockProvider.overrideWithValue(() => now),
+          clockProvider.overrideWithValue(clock ?? () => now),
           lastLaunchProvider.overrideWithValue(last),
         ],
         child: MaterialApp(
@@ -96,12 +97,31 @@ void main() {
     });
   });
 
+  testWidgets('the age follows the clock while the home stays idle', (
+    tester,
+  ) async {
+    var time = DateTime(2026, 10, 22, 12);
+    await pump(
+      tester,
+      line(),
+      clock: () => time,
+      last: LaunchRecord('a', title: 'Kodi', at: DateTime(2026, 10, 22, 10)),
+    );
+    expect(find.text('Dernier lancement : Kodi · il y a 2 h'), findsOneWidget);
+
+    time = DateTime(2026, 10, 22, 17);
+    await tester.pump(const Duration(minutes: 1));
+
+    expect(find.text('Dernier lancement : Kodi · il y a 7 h'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   group('band', () {
     // The real layout heights, so the band gets the room it really has.
     Widget home(Size size, {double uiScale = 1}) => MediaQuery(
       data: MediaQueryData(size: size),
       child: HomeScreen(
-        settings: Settings(uiScale: uiScale),
+        layout: HomeLayout(uiScale: uiScale),
         tilesBuilder: (_) => const SizedBox.expand(),
         dockBuilder: (m) => SizedBox(height: m.dockHeight),
         footerBuilder: (m) => SizedBox(height: m.footerHeight),

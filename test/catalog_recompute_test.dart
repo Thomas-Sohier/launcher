@@ -72,6 +72,25 @@ void main() {
     expect(identical(container.read(sectionsProvider), before), isFalse);
   });
 
+  test('relaunching the most recent application recomputes nothing', () async {
+    final container = await _setUp(const Settings(homeOrder: HomeOrder.recent));
+    final history = container.read(launchHistoryProvider.notifier);
+    await history.record('local:two');
+    await pumpEventQueue();
+    var orders = 0;
+    var computed = 0;
+    container.listen(launchOrderProvider, (_, _) => orders++);
+    container.listen(sectionsProvider, (_, _) => computed++);
+    final before = container.read(sectionsProvider);
+
+    await history.record('local:two');
+    await pumpEventQueue();
+
+    expect(orders, 0);
+    expect(computed, 0);
+    expect(identical(container.read(sectionsProvider), before), isTrue);
+  });
+
   test('pinning a favourite keeps the other rows as they were', () async {
     final container = await _setUp(const Settings());
     final before = container.read(sectionsProvider);

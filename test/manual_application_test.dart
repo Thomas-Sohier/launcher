@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -180,6 +181,7 @@ void main() {
       await container.read(configProvider.future);
       final actions = container.read(settingsActionsProvider);
       final id = manualEntryId('/apps/start.sh');
+      final nodeId = 'local:$id';
       await actions.addApplication('/apps/start.sh');
       await container
           .read(configProvider.notifier)
@@ -188,10 +190,10 @@ void main() {
                 .read(configProvider)
                 .value!
                 .settings
-                .copyWith(favoriteEntries: [id], hiddenEntryIds: {id}),
+                .copyWith(favoriteEntries: [nodeId], hiddenEntryIds: {nodeId}),
           );
       expect(container.read(configProvider).value!.settings.favoriteEntries, [
-        id,
+        nodeId,
       ]);
 
       await actions.removeApplication(id);
@@ -201,6 +203,34 @@ void main() {
       expect(settings.hiddenEntryIds, isEmpty);
     },
   );
+
+  test('a hidden application, removed then added again, is listed', () async {
+    final loader = ConfigLoader(explicitPath: '${dir.path}/config.toml');
+    final container = ProviderContainer(
+      overrides: [
+        configLoaderProvider.overrideWithValue(loader),
+        gameLibraryPortProvider.overrideWithValue(
+          LinuxGameLibrary(environment: const {}),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(configProvider.future);
+    final actions = container.read(settingsActionsProvider);
+    final id = manualEntryId('/apps/start.sh');
+    List<String> listed() => [
+      for (final app in container.read(catalogApplicationsProvider)) app.id,
+    ];
+
+    await actions.addApplication('/apps/start.sh');
+    await actions.removeFromList('local:$id');
+    expect(listed(), isNot(contains('local:$id')));
+
+    await actions.removeApplication(id);
+    await actions.addApplication('/apps/start.sh');
+
+    expect(listed(), contains('local:$id'));
+  });
 
   test('editing keeps the id: new file, options and image', () async {
     final loader = ConfigLoader(explicitPath: '${dir.path}/config.toml');

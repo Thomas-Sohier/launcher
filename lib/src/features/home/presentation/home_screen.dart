@@ -6,8 +6,8 @@
 // (main.dart) and AppController.
 
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/home/models/home_layout.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
@@ -16,7 +16,7 @@ import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
-    required this.settings,
+    required this.layout,
     required this.tilesBuilder,
     required this.dockBuilder,
     required this.footerBuilder,
@@ -25,7 +25,7 @@ class HomeScreen extends StatelessWidget {
     this.selectedFolder,
   });
 
-  final Settings settings;
+  final HomeLayout layout;
   final Widget Function(ResponsiveMetrics) tilesBuilder;
   final Widget Function(ResponsiveMetrics) dockBuilder;
   final Widget Function(ResponsiveMetrics) footerBuilder;
@@ -45,11 +45,11 @@ class HomeScreen extends StatelessWidget {
       builder: (context, constraints) {
         final metrics = ResponsiveMetrics.of(
           Size(constraints.maxWidth, constraints.maxHeight),
-          overscanFraction: settings.overscanSafeAreaFraction,
-          tileAspectRatio: settings.tileAspectRatio,
-          cornerRadiusFraction: settings.cornerRadiusFraction,
-          uiScale: settings.uiScale,
-          gridColumns: settings.gridColumns,
+          overscanFraction: layout.overscanSafeAreaFraction,
+          tileAspectRatio: layout.tileAspectRatio,
+          cornerRadiusFraction: layout.cornerRadiusFraction,
+          uiScale: layout.uiScale,
+          gridColumns: layout.gridColumns,
         );
         final folder = selectedFolder;
 
@@ -121,7 +121,7 @@ class HomeScreen extends StatelessWidget {
 
   Widget _background(LauncherScope scope) {
     final colors = scope.theme.colors;
-    final bg = settings.background;
+    final bg = layout.background;
     if (bg != null && bg.isNotEmpty) {
       return AppArtwork.path(
         path: bg,

@@ -46,29 +46,11 @@ class OverlayMenu extends ConsumerStatefulWidget {
 }
 
 class _OverlayMenuState extends ConsumerState<OverlayMenu> {
-  /// The header counts up while the menu is up: a session left paused for an
-  /// hour says so.
-  static const _tick = Duration(seconds: 30);
-
   late final DateTime _pausedSince =
       widget.pausedSince ?? ref.read(clockProvider)();
-  Timer? _timer;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(_tick, (_) => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      LauncherStyleScope.modal(child: Builder(builder: _panel));
+  Widget build(BuildContext context) => ModalScope(builder: _panel);
 
   Widget _panel(BuildContext context) {
     final scope = context.launcher;
@@ -76,16 +58,6 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
     final style = context.style;
     final modal = style.modal;
     final choices = ref.watch(overlayChoicesProvider);
-    final active = ref.watch(guideApplicationIdProvider);
-    // The launch record of the running application dates the session.
-    final startedAt = ref.watch(
-      launchHistoryProvider.select(
-        (history) => history.value
-            ?.where((record) => record.id == active)
-            .firstOrNull
-            ?.at,
-      ),
-    );
     // A realtime client is never stopped: do not claim it is.
     final keptPaused =
         ref.read(appControllerProvider)?.active?.isPausable ?? true;
@@ -107,12 +79,7 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
               style: style.text.dialogTitle,
             ),
             SizedBox(height: modal.titleGap),
-            Text(
-              _status(strings, startedAt),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.bodyMuted,
-            ),
+            _PausedStatus(pausedSince: _pausedSince),
           ],
         ),
       ),
@@ -131,13 +98,63 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
       ],
     );
   }
+}
+
+/// Ticking status line of the header: the only part the timer rebuilds.
+class _PausedStatus extends ConsumerStatefulWidget {
+  const _PausedStatus({required this.pausedSince});
+
+  final DateTime pausedSince;
+
+  @override
+  ConsumerState<_PausedStatus> createState() => _PausedStatusState();
+}
+
+class _PausedStatusState extends ConsumerState<_PausedStatus> {
+  /// The header counts up while the menu is up: a session left paused for an
+  /// hour says so.
+  static const _tick = Duration(seconds: 30);
+
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(_tick, (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = ref.watch(guideApplicationIdProvider);
+    // The launch record of the running application dates the session.
+    final startedAt = ref.watch(
+      launchHistoryProvider.select(
+        (history) => history.value
+            ?.where((record) => record.id == active)
+            .firstOrNull
+            ?.at,
+      ),
+    );
+    return Text(
+      _status(context.launcher.strings, startedAt),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: context.style.text.bodyMuted,
+    );
+  }
 
   /// "Paused for 12 min · session of 1 h 12": how long the game has been
   /// sitting there, and how long ago it was started. Under a minute the plain
   /// state is enough, and an unknown start is left out.
   String _status(AppStrings strings, DateTime? startedAt) {
     final now = ref.read(clockProvider)();
-    final paused = now.difference(_pausedSince);
+    final paused = now.difference(widget.pausedSince);
     final state = paused.inMinutes < 1
         ? strings.text('Paused')
         : '${strings.text('Paused for')} ${_span(paused)}';

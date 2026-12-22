@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/catalog/application/launch_history.
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
+import 'package:switch_launcher/src/shared/widgets/minute_ticker.dart';
 
 class LastLaunchLine extends ConsumerWidget {
   const LastLaunchLine({super.key});
@@ -23,11 +24,8 @@ class LastLaunchLine extends ConsumerWidget {
     final name = last.title ?? last.id;
     // An entry written before the history kept its time only has a name.
     final at = last.at;
-    final when = at == null
-        ? null
-        : strings.ago(at, ref.watch(clockProvider)());
     final size = style.home.statusSize;
-    return Row(
+    Widget line(String? when) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
@@ -48,6 +46,12 @@ class LastLaunchLine extends ConsumerWidget {
           ),
         ),
       ],
+    );
+    if (at == null) return line(null);
+    // "2 h ago" goes stale on an idle home: refreshed every minute.
+    return MinuteTicker(
+      now: ref.watch(clockProvider),
+      builder: (now) => line(strings.ago(at, now)),
     );
   }
 }

@@ -29,3 +29,14 @@ Les tests de captures utilisent maintenant les providers injectés, chargent une
 ## Mesure sur la cible
 
 Profiler une build Linux en mode profile : navigation continue au gamepad, ouverture du Guide, changement de section, jaquettes volumineuses et nombreuses applications. Observer séparément durée du thread UI, rasterisation, allocations et mémoire des images. Un `RepaintBoundary` isole la peinture ; il ne bloque pas les rebuilds et ne garantit pas une mise en cache GPU. Les compteurs de tests mesurent les builds/services, mais ne remplacent pas ce profilage. Éviter d'en ajouter partout sans mesure.
+
+## Seconde passe — 22 décembre 2026
+
+Audit des abonnements et de l'état, mesuré en comptant les widgets reconstruits
+dans un test (pas de mesure sur la console). Avant correction : 92 widgets pour
+un cran de volume dans le menu rapide, 47 pour un déplacement dans la
+confirmation d'alimentation ; l'accueil était déjà fin (26 par déplacement,
+aucune tuile). Le détail des changements est dans `TODO.md` § Architecture, les
+règles à suivre dans [guide-developpeur.md](guide-developpeur.md) § 4 et 5, et
+les tests `modal_rebuild_test.dart`, `quick_menu_rebuild_test.dart` et
+`provider_disposal_test.dart` empêchent un retour en arrière.

@@ -43,7 +43,7 @@ final controllerBatteriesProvider =
 /// the backend cannot tell, a controller of the same name takes it. A wired
 /// controller, or a driver without a power supply, simply has no entry.
 final controllerBatteriesByDeviceProvider =
-    Provider<Map<String, ControllerBattery>>((ref) {
+    Provider.autoDispose<Map<String, ControllerBattery>>((ref) {
       final batteries = ref.watch(controllerBatteriesProvider);
       final gamepads = ref.watch(connectedGamepadsProvider);
       if (batteries.isEmpty || gamepads.isEmpty) return ValueMap(const {});
@@ -69,12 +69,13 @@ final controllerBatteriesByDeviceProvider =
 
 /// The emptiest battery among the connected controllers, or null when none
 /// reports one: the footer shows it next to the gamepad glyph.
-final weakestControllerBatteryProvider = Provider<ControllerBattery?>((ref) {
-  final attached = ref.watch(controllerBatteriesByDeviceProvider);
-  final batteries = attached.values;
-  if (batteries.isEmpty) return null;
-  return batteries.reduce((a, b) => b.fill < a.fill ? b : a);
-});
+final weakestControllerBatteryProvider =
+    Provider.autoDispose<ControllerBattery?>((ref) {
+      final attached = ref.watch(controllerBatteriesByDeviceProvider);
+      final batteries = attached.values;
+      if (batteries.isEmpty) return null;
+      return batteries.reduce((a, b) => b.fill < a.fill ? b : a);
+    });
 
 /// Follows [ControllerBatteryPort] while the status bar listens.
 class ControllerBatteriesNotifier

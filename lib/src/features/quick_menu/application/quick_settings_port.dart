@@ -128,6 +128,26 @@ class QuickSettings {
     tdp: tdp ?? this.tdp,
     gpuClock: gpuClock ?? this.gpuClock,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      other is QuickSettings &&
+      other.brightness == brightness &&
+      other.volume == volume &&
+      listEquals(other.profiles, profiles) &&
+      other.profile == profile &&
+      other.tdp == tdp &&
+      other.gpuClock == gpuClock;
+
+  @override
+  int get hashCode => Object.hash(
+    brightness,
+    volume,
+    Object.hashAll(profiles),
+    profile,
+    tdp,
+    gpuClock,
+  );
 }
 
 enum QuickSetting { brightness, volume, performanceProfile, tdp, gpuClock }

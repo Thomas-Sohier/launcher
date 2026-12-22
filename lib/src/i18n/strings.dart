@@ -621,6 +621,12 @@ const _fr = <String, String>{
       'Les dossiers de jeux ne sont pas pris en charge sur cette plateforme',
   // Toasts.
   'Input error': 'Erreur d’entrée',
+  'Controller access denied. Add your user to the "input" group, then log in again.':
+      'Accès à la manette refusé. Ajoutez votre utilisateur au groupe « input », puis reconnectez-vous.',
+  'The controller device disappeared or its driver is unavailable.':
+      'La manette a disparu ou son pilote est indisponible.',
+  'Input device error. Check the controller driver (xpadneo on Linux).':
+      'Erreur de périphérique d’entrée. Vérifiez le pilote de la manette (xpadneo sous Linux).',
   'No controllers detected.': 'Aucune manette détectée.',
   'Cannot launch: Compositor unavailable.':
       'Lancement impossible : compositeur indisponible.',

@@ -14,7 +14,8 @@ class CloseGameDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(closeGameProvider) == null) return const SizedBox.shrink();
+    final open = ref.watch(closeGameProvider.select((s) => s != null));
+    if (!open) return const SizedBox.shrink();
     return ModalScope(builder: _panel);
   }
 
@@ -37,8 +38,6 @@ class CloseGameDialog extends ConsumerWidget {
       isSelected: (ref, choice) => ref.watch(
         closeGameProvider.select((state) => state?.selected == choice),
       ),
-      cancelLabel: strings.text('Cancel'),
-      okLabel: strings.text('OK'),
     );
   }
 }

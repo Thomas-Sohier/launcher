@@ -1,5 +1,9 @@
 # Architecture — 08. Riverpod 3 & minimisation des rebuilds
 
+> Historique. Depuis, `homeLayoutSettingsProvider` et `statusBarSettingsProvider`
+> sont devenus `homeLayoutProvider` (`HomeLayout`) et `statusBarPrefsProvider`
+> (`StatusBarPrefs`). Règles en vigueur : `docs/guide-developpeur.md` § 4 et 5.
+
 Projet sur `flutter_riverpod: ^3.0.0`.
 Objectif : éliminer les pollers/abonnements permanents, corriger l'oubli de
 `settings.avatar` dans `homeSettingsProvider`, et descendre la granularité des

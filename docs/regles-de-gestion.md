@@ -1,0 +1,208 @@
+# Règles de gestion
+
+Ce que le launcher doit faire, règle par règle, et où c'est écrit dans le code.
+À lire avant de changer un comportement ; pour savoir *comment* le code est
+construit, voir [guide-developpeur.md](guide-developpeur.md).
+
+- Chaque règle a un numéro stable (`RG-LAN-03`) : on peut le citer dans un
+  commit, un test ou un bug. Une règle supprimée garde son numéro, barré.
+- **Changer une règle = changer cette page dans le même commit.**
+- Si le code et cette page se contredisent, l'un des deux est un bug : trancher,
+  puis corriger. Ne pas aligner la page sur le code sans se poser la question.
+- Chemins relatifs à `lib/src/`, tests relatifs à `test/`.
+
+## Vocabulaire
+
+| Terme | Sens |
+|---|---|
+| **Application** | Tout ce qui se lance : jeu, émulateur, client de streaming, logiciel |
+| **Tuile** | Représentation d'une application ou d'un dossier sur l'accueil |
+| **Rangée** (section) | Ligne de tuiles de l'accueil ; **L/R** passe de l'une à l'autre |
+| **Session** | Une application lancée, de son démarrage à sa fermeture |
+| **Session conservée** (`retained`) | Session gardée pendant que l'accueil est utilisé |
+| **Menu Guide** | Panneau de gauche ouvert par le bouton Guide |
+| **Menu rapide** | Panneau de droite : luminosité, volume, radios, performance |
+| **Profil d'application** | `pausable`, `realtime` ou `background` : peut-on la geler ? |
+| **Profil de performance** | Réglages (TDP, images/s…) appliqués pendant un jeu |
+| **Modale** | Menu ou question posé par-dessus un écran |
+
+Les deux « profils » n'ont aucun rapport entre eux : `AppProfile` et
+`GamePerfProfile` dans le code.
+
+## 1. Lancement — `RG-LAN`
+
+Code : `lifecycle/app_controller.dart`, `app/shell/input/home_input.dart`.
+Tests : `lifecycle_controller_test.dart`, `launch_notice_test.dart`,
+`retained_session_navigation_test.dart`, `steam_process_launcher_test.dart`.
+
+| N° | Règle |
+|---|---|
+| RG-LAN-01 | **Une seule application à la fois.** Un lancement demandé pendant qu'une session existe, ou qu'un autre lancement est en cours, est refusé. |
+| RG-LAN-02 | Deux appuis sur **A** en moins de 300 ms sur l'accueil comptent pour un. |
+| RG-LAN-03 | Une application n'est « lancée » que lorsque **sa fenêtre est apparue**. Un processus sans fenêtre est encore en démarrage. |
+| RG-LAN-04 | Sans fenêtre au bout de `launch_timeout_ms` (8 s par défaut), le démarrage échoue : l'application est fermée et une erreur s'affiche. |
+| RG-LAN-05 | Un jeu Steam a deux attentes de 3 min : une pour que Steam démarre le jeu, une pour sa fenêtre (Proton peut compiler des shaders pendant plusieurs minutes). |
+| RG-LAN-06 | **B** pendant un démarrage l'abandonne, y compris quand on attend encore le client Steam. |
+| RG-LAN-07 | **Y** pendant un démarrage demande le profil de performance : il s'ouvre dès que le jeu tourne. La demande est oubliée si le démarrage échoue. |
+| RG-LAN-08 | Si l'application ouvre une nouvelle fenêtre après la première, la plus récente devient la sienne (cas d'un AppImage qui lance le vrai jeu). |
+| RG-LAN-09 | Sans compositeur disponible, l'accueil reste utilisable et **A** affiche une erreur. |
+
+## 2. Session, pause et reprise — `RG-SES`
+
+Code : `lifecycle/`, `app/shell/input/overlay_input.dart`. Séquences détaillées :
+[SPEC.md](SPEC.md) §6. Tests : `lifecycle_controller_test.dart`,
+`guide_menu_test.dart`, `lifecycle_test.dart`.
+
+| Profil d'application | Gelée (`SIGSTOP`) à l'ouverture du menu Guide ? | Exemple |
+|---|---|---|
+| `pausable` (défaut) | oui | jeu local, émulateur |
+| `realtime` | non, et elle reste affichée derrière le menu | Moonlight |
+| `background` | non | lecteur de musique |
+
+| `guide_action` | Effet du bouton Guide |
+|---|---|
+| `pause_menu` (défaut), `open_menu` | ouvre le menu Guide ; c'est le **profil** qui décide du gel |
+| `background` | retour à l'accueil, session conservée, sans menu |
+| `disconnect`, `close` | ferme l'application |
+
+| N° | Règle |
+|---|---|
+| RG-SES-01 | Le menu Guide ne s'ouvre qu'une fois la **manette isolée** du jeu. Si l'isolation échoue, le menu ne s'ouvre pas : un bouton ne doit jamais agir à la fois sur le menu et sur le jeu. |
+| RG-SES-02 | À la reprise, le jeu ne retrouve la manette qu'une fois **tous les boutons relâchés**. |
+| RG-SES-03 | Un appui sur Guide pendant une transition est ignoré. |
+| RG-SES-04 | *Retour au launcher* conserve la session. Sa tuile passe en tête de la rangée et prend le curseur ; elle est déplacée, pas dupliquée. |
+| RG-SES-05 | Avec une session conservée, **A** sur sa tuile la reprend ; **A** sur une autre demande confirmation avant de la fermer. |
+| RG-SES-06 | Si la fermeture demandée en RG-SES-05 échoue, **rien n'est lancé** et une erreur s'affiche. |
+| RG-SES-07 | *Changer de jeu* propose les 3 dernières applications lancées encore au catalogue, sauf celle en cours. S'il n'y en a aucune, la ligne disparaît. |
+| RG-SES-08 | Toute action qui fait perdre une session ou éteint la machine demande confirmation, *Annuler* étant sélectionné. Exceptions : *Fermer le logiciel* du menu Options et `guide_action = "close"` / `"disconnect"` ferment directement. |
+| RG-SES-09 | Fermer = réveiller si gelée, demander l'arrêt, puis forcer après `close_timeout_ms` (5 s par défaut). |
+| RG-SES-10 | Une application qui s'arrête seule ramène à l'accueil, sans message d'erreur. |
+| RG-SES-11 | **Une application ne reste jamais gelée par la faute du launcher.** La session en pause est notée sur disque *avant* le gel ; au démarrage suivant, elle est réveillée si c'est bien le même processus. Dans le doute, aucun signal n'est envoyé. |
+| RG-SES-12 | Un échec d'affichage du menu ne tue pas une application en bonne santé. Un échec de gel ou de réveil, si : son état n'est plus sûr. |
+
+## 3. Catalogue et accueil — `RG-CAT`
+
+Code : `features/catalog/`, `features/home/application/focus_provider.dart`.
+Tests : `favorites_test.dart`, `hidden_entries_test.dart`,
+`home_row_limit_test.dart`, `library_filter_test.dart`,
+`launch_history_test.dart`, `folder_grid_test.dart`.
+
+### Identité d'une tuile
+
+L'identifiant est `<source>:<id>` (`local:retroarch`, `steam:620`). **C'est lui
+qui est enregistré** dans `favorite_entries`, `hidden_entries`, l'historique et
+les profils de performance, jamais l'`id` nu de `config.toml`.
+
+| N° | Règle |
+|---|---|
+| RG-CAT-01 | Ordre des rangées : *Tout*, *Favoris*, sections de `config.toml`, *Jeux*, puis les sources installées. Une rangée vide n'apparaît pas ; seule la section vide du premier démarrage reste, pour porter le message « aucune application ». |
+| RG-CAT-02 | *Tout* n'existe que s'il y a au moins deux rangées, et jamais en mode dossiers. |
+| RG-CAT-03 | En mode dossiers (`folder_sources` non vide), une seule rangée *Accueil* : les dossiers, puis les applications non groupées. *Favoris* reste en tête. |
+| RG-CAT-04 | Chaque application appartient à **une seule** catégorie : *Steam*, *Émulation*, *Jeux PC*, *Applications* (Flatpak et `.desktop`) ou *Mes ajouts*. `LibraryFilter.categoryOf` est le seul endroit qui le décide. |
+| RG-CAT-05 | Tri par défaut (`home_order = "recent"`) : dernier lancement d'abord, puis les jamais lancées dans leur ordre d'origine. Un dossier prend le rang de son contenu le plus récent. |
+| RG-CAT-06 | Une rangée plus longue que `home_row_limit` est coupée et finit par *Tous les logiciels*. **Les favoris ne sont jamais coupés.** |
+| RG-CAT-07 | *Tous les logiciels* est toujours trié par dernier lancement, même avec `home_order = "config"`. Ses filtres vides sont sautés ; le filtre revient à *Tout* à chaque ouverture ou fermeture de dossier. |
+| RG-CAT-08 | Un favori reste aussi dans sa rangée d'origine. Un favori dont l'application a disparu est ignoré, pas effacé : il revient avec elle. |
+| RG-CAT-09 | *Retirer de la liste* masque la tuile et la retire des favoris. Rien n'est désinstallé. Pour l'afficher à nouveau, retirer son identifiant de `hidden_entries`. |
+| RG-CAT-10 | Supprimer une application ajoutée à la main efface aussi son favori et son masquage : la rajouter la rend de nouveau visible. |
+| RG-CAT-11 | Quand le catalogue change, le curseur **reste sur la même tuile** (retrouvée par identifiant), sinon sur la même position. |
+| RG-CAT-12 | Rouvrir un dossier replace le curseur sur la dernière tuile choisie. |
+
+### Historique
+
+| N° | Règle |
+|---|---|
+| RG-HIS-01 | Un lancement est noté quand l'application passe à `running`, une fois par session. Un démarrage raté ou une reprise ne comptent pas. |
+| RG-HIS-02 | 200 entrées au plus. Un fichier absent ou abîmé vaut un historique vide : il ne bloque jamais le démarrage. |
+| RG-HIS-03 | « Dernier lancement … il y a 2 h » se met à jour tout seul, chaque minute. |
+
+### Dossiers de jeux
+
+| N° | Règle |
+|---|---|
+| RG-JEU-01 | Chaque sous-dossier direct d'un dossier de jeux est **un** jeu. Un seul exécutable : le jeu prend le nom du dossier. Plusieurs : chacun garde le sien. |
+| RG-JEU-02 | Recherche sur 6 niveaux au plus. Fichiers cachés, installeurs, désinstalleurs, runtimes et anti-triche sont écartés (`game_scanner.dart`). |
+| RG-JEU-03 | Jaquette, par priorité : `cover`, `poster`, `boxart`, `folder`, nom du jeu ou de l'exécutable, `icon`. |
+| RG-JEU-04 | Retirer un dossier de jeux ne touche pas aux fichiers. |
+
+## 4. Entrées — `RG-ENT`
+
+Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
+`key_repeater_test.dart`, `power_button_test.dart`, `touch_input_test.dart`,
+`modal_slot_test.dart`.
+
+| N° | Règle |
+|---|---|
+| RG-ENT-01 | Une touche n'agit que sur **une** surface : la modale ouverte, sinon le menu Guide, sinon la page affichée. |
+| RG-ENT-02 | Quand un jeu occupe l'écran, l'accueil derrière lui ne réagit pas. |
+| RG-ENT-03 | Le volume et le bouton power agissent partout, même en jeu. |
+| RG-ENT-04 | Une seule modale à la fois ; en ouvrir une remplace la précédente. |
+| RG-ENT-05 | Guide ferme d'abord la modale ouverte. Exception : depuis le menu rapide en jeu, il passe directement au menu Guide. |
+| RG-ENT-06 | Sur la page *Manettes*, Guide sert au diagnostic et n'ouvre rien. |
+| RG-ENT-07 | Seules les directions se répètent quand on les maintient : 400 ms, puis toutes les 90 ms. La répétition s'arrête si la surface change. |
+| RG-ENT-08 | Bouton power = veille. Il est ignoré 5 s après, pour que l'appui qui réveille ne rendorme pas. |
+| RG-ENT-09 | Tactile : le premier appui sélectionne, le second vaut **A**. |
+| RG-ENT-10 | Un curseur en butée le signale par un son différent de celui du déplacement. |
+
+## 5. Menu rapide et profils de performance — `RG-PERF`
+
+Code : `features/quick_menu/`. Tests : `quick_menu_test.dart`,
+`perf_profile_test.dart`, `quick_settings_test.dart`.
+
+| N° | Règle |
+|---|---|
+| RG-PERF-01 | Le menu rapide **ne met jamais le jeu en pause** ; il isole seulement la manette. |
+| RG-PERF-02 | Chaque réglage s'applique tout de suite et s'enregistre : dans le profil du jeu s'il y en a un à l'écran, sinon dans le profil par défaut. Une session conservée compte comme « accueil ». |
+| RG-PERF-03 | Un champ non réglé dans le profil d'un jeu est **hérité** du profil par défaut, champ par champ. |
+| RG-PERF-04 | Le profil s'applique quand le jeu tourne ; à la fermeture ou au retour à l'accueil, le profil par défaut est rétabli. |
+| RG-PERF-05 | Ce que le profil par défaut ne fixe pas retrouve sa valeur d'avant le jeu. **Seuls les réglages modifiés sont rétablis.** La fréquence GPU repasse en automatique. |
+| RG-PERF-06 | Un réglage refusé par la machine n'empêche pas les autres et ne bloque jamais le jeu. |
+| RG-PERF-07 | Le TDP n'est réglable qu'en mode *Perso* : le modifier bascule dans ce mode. |
+| RG-PERF-08 | Une ligne que la machine ne propose pas est **masquée** ; une ligne bloquée pour l'instant reste visible et **dit pourquoi**. |
+| RG-PERF-09 | La netteté n'apparaît qu'avec les filtres FSR et NIS. |
+| RG-PERF-10 | **X** efface le profil du jeu ; il suit de nouveau le profil par défaut. |
+| RG-PERF-11 | Le mode avion n'est pas un réglage enregistré : il est actif quand toutes les radios connues sont coupées. |
+
+## 6. Batteries et notifications — `RG-NOT`
+
+Code : `app/low_battery_alerts.dart`,
+`features/battery/application/low_battery_tracker.dart`,
+`shared/notifications/`. Tests : `low_battery_test.dart`, `toast_test.dart`.
+
+| N° | Règle |
+|---|---|
+| RG-NOT-01 | Machine : une alerte **sous 15 %**, une autre à **5 %**, une seule fois chacune par décharge. Brancher réarme les deux. |
+| RG-NOT-02 | Manette : une alerte à 25 % ou moins (ou au niveau « faible » du pilote). Elle se réarme quand la manette est vue en charge ou rechargée, pas quand elle se déconnecte. |
+| RG-NOT-03 | Au-dessus d'un jeu, l'alerte s'affiche sans le mettre en pause ni lui prendre la manette. |
+| RG-NOT-04 | Un message à la fois, 4 s. Plusieurs alertes de batterie passent l'une après l'autre. |
+| RG-NOT-05 | Toute action refusée ou ratée donne un message d'erreur **traduit**. Rien n'échoue en silence. |
+
+## 7. Configuration et paramètres — `RG-CFG`
+
+Code : `config/`, `providers/config_providers.dart`, `features/settings/`.
+Tests : `config_test.dart`, `config_reload_test.dart`,
+`settings_merge_test.dart`, `settings_navigation_test.dart`.
+
+| N° | Règle |
+|---|---|
+| RG-CFG-01 | `config.toml` est la source de vérité et peut être modifié à la main. Il est créé au premier démarrage. |
+| RG-CFG-02 | Une modification externe est relue 300 ms après la dernière écriture. Un fichier invalide **ne remplace pas** la configuration en cours : une erreur s'affiche. |
+| RG-CFG-03 | Un réglage est actif dès qu'il est enregistré ; si l'écriture échoue, l'ancienne valeur reste et une erreur s'affiche. |
+| RG-CFG-04 | Deux enregistrements rapprochés ne s'écrasent pas : seuls les champs réellement modifiés sont repris. |
+| RG-CFG-05 | Une valeur hors limites est ramenée dans les limites : `ui_scale` 0,75–1,5, `home_row_limit` 6–100, `grid_columns` 3–10, `sound_volume` 0–1. |
+| RG-CFG-06 | Un réglage numérique se modifie en brouillon : **A** enregistre, **B** annule. Une valeur inchangée n'écrit rien. |
+| RG-CFG-07 | Les dossiers inconnus de cette version dans `folder_sources` sont conservés à l'enregistrement. |
+| RG-CFG-08 | Changer de langue confirme dans la langue choisie. |
+
+## 8. Où sont les données
+
+| Fichier | Contenu | Si absent ou illisible |
+|---|---|---|
+| `~/.config/switch-launcher/config.toml` | réglages, applications ajoutées, favoris, masquées | absent : recréé ; illisible en cours de route : RG-CFG-02 |
+| `$XDG_STATE_HOME/switch-launcher/history.json` | historique | historique vide |
+| `$XDG_STATE_HOME/switch-launcher/perf_profiles.json` | profils de performance | profils vides |
+| `$XDG_STATE_HOME/switch-launcher/launcher.log` | journal, tourné à 1 Mio | le launcher tourne sans |
+
+`$XDG_STATE_HOME` vaut `~/.local/state` par défaut. Ce qu'on peut vouloir écrire à
+la main va dans `config.toml` ; ce que le launcher note tout seul au fil des
+parties (historique, profils de performance) va dans `$XDG_STATE_HOME`.

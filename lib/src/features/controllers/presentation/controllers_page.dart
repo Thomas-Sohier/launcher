@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
+import 'package:switch_launcher/src/shared/widgets/page_header_bar.dart';
 
 /// Fournit au `builder` le snapshot d'entrées de la manette [eventPath].
 typedef ControllerInputBuilder =
@@ -68,7 +69,10 @@ class ControllersPage extends StatelessWidget {
             child: SafeArea(
               child: Column(
                 children: [
-                  const _Header(),
+                  const PageHeaderBar(
+                    icon: Icons.sports_esports_outlined,
+                    title: 'Controllers',
+                  ),
                   Expanded(
                     child: SingleChildScrollView(
                       padding: controllers.pagePadding,
@@ -147,36 +151,6 @@ class ControllersPage extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final settings = style.settings;
-    return Container(
-      height: settings.headerHeight,
-      margin: settings.barMargin,
-      padding: settings.headerPadding,
-      decoration: style.surfaces.headerBar,
-      child: Row(
-        children: [
-          Icon(
-            Icons.sports_esports_outlined,
-            color: style.colors.onSurface,
-            size: settings.headerIconSize,
-          ),
-          SizedBox(width: settings.headerGap),
-          Text(
-            context.launcher.strings.text('Controllers'),
-            style: style.text.screenTitle,
-          ),
-        ],
       ),
     );
   }

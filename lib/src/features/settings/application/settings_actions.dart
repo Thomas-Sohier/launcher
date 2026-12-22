@@ -430,6 +430,9 @@ class SettingsActions {
 
   /// Forgets the application [id]; the file itself is left alone.
   Future<void> removeApplication(String id) async {
+    // Favourites and hidden tiles hold catalogue node ids; the raw id is what
+    // older files may contain.
+    final listIds = {'local:$id', id};
     final title = ref.read(configProvider).value?.entryById(id)?.title ?? id;
     try {
       await ref
@@ -448,9 +451,9 @@ class SettingsActions {
             changeSettings: (settings) => settings.copyWith(
               favoriteEntries: [
                 for (final favorite in settings.favoriteEntries)
-                  if (favorite != id) favorite,
+                  if (!listIds.contains(favorite)) favorite,
               ],
-              hiddenEntryIds: {...settings.hiddenEntryIds}..remove(id),
+              hiddenEntryIds: settings.hiddenEntryIds.difference(listIds),
             ),
           );
       _toast(_strings.labelled('Application removed', title));

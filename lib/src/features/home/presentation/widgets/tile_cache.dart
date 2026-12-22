@@ -6,9 +6,12 @@
 // depend on their entry, size, favourite star and session flag, so an
 // identical widget instance is handed back and Flutter skips its subtree.
 
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 class TileCache {
   final _tiles = <String, _Cached>{};
@@ -38,7 +41,51 @@ class TileCache {
     return widget;
   }
 
+  /// The cached tile of [entry], placed in the stack and framed by the cursor.
+  Widget positioned({
+    required CatalogNode entry,
+    required double left,
+    required double top,
+    required double width,
+    required double height,
+    required double radius,
+    required bool focused,
+    required bool favorite,
+    required bool session,
+  }) => Positioned(
+    key: ValueKey(entry.id),
+    left: left,
+    top: top,
+    width: width,
+    height: height,
+    child: FocusFrame(
+      active: focused,
+      radius: radius,
+      child: tile(
+        entry: entry,
+        width: width,
+        height: height,
+        radius: radius,
+        favorite: favorite,
+        session: session,
+      ),
+    ),
+  );
+
   void clear() => _tiles.clear();
+}
+
+/// Shown in place of the tiles when there is nothing to launch.
+class NoAppsMessage extends StatelessWidget {
+  const NoAppsMessage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Text(
+      context.launcher.strings.text('No apps configured'),
+      style: context.style.home.emptyRow,
+    ),
+  );
 }
 
 class _Cached {
