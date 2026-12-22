@@ -176,6 +176,7 @@ class OverlayCoordinator {
       return;
     }
     if (!_isActive(inst)) {
+      // No hide here: the teardown asked for one after the show() above.
       await _input.release();
       return;
     }
@@ -228,6 +229,25 @@ class OverlayCoordinator {
       _publishGuideState(inst);
       _events.signal(ControllerSignal.home);
     } catch (error) {
+      if (!_isActive(inst)) {
+        Log.guide.warning(
+          'retaining "${inst.id}" failed after its end: $error',
+        );
+        await _releaseOrReport();
+        return;
+      }
+      // Still in front of the player: give it the input back, or leave them a
+      // menu. A paused one keeps the grab, as a retained session does.
+      if (inst.state == LifecycleState.running) {
+        if (!await _releaseOrReport()) {
+          if (_isActive(inst)) {
+            _report(LifecycleErrorKind.retainFailed, error, inst);
+          }
+          await _showGuideMenuAgain(inst);
+          return;
+        }
+        if (!_isActive(inst)) return;
+      }
       _overlay = _overlay.withGuide(GuideSessionState.error);
       _publishGuideState(inst);
       _report(LifecycleErrorKind.retainFailed, error, inst);
@@ -255,11 +275,13 @@ class OverlayCoordinator {
     await _releaseOrReport();
   }
 
-  Future<void> _releaseOrReport() async {
+  /// False when the grab may still be held.
+  Future<bool> _releaseOrReport() async {
     try {
-      await _input.release();
+      return await _input.release();
     } catch (error) {
       _report(LifecycleErrorKind.inputStuck, error);
+      return false;
     }
   }
 
@@ -390,7 +412,13 @@ class OverlayCoordinator {
         await _input.release();
         return;
       }
-      switch (await _pauser.resume(inst)) {
+      final resumed = await _pauser.resume(inst);
+      // An exit teardown may still be running: do not fail the session again.
+      if (!_isActive(inst)) {
+        await _releaseOrReport();
+        return;
+      }
+      switch (resumed) {
         case ResumeSucceeded():
           break;
         case ResumeSessionGone():
@@ -411,6 +439,7 @@ class OverlayCoordinator {
         await _showGuideMenuAgain(inst);
         return;
       }
+      if (!_isActive(inst)) return;
       _overlay = _overlay.withGuide(GuideSessionState.closed);
       _publishGuideState(inst);
       Log.guide.info(
@@ -453,12 +482,30 @@ class OverlayCoordinator {
   }
 
   Future<void> _showGuideMenuAgain(AppInstance inst) async {
+    if (!_isActive(inst)) {
+      await _releaseOrReport();
+      return;
+    }
     _overlay = _overlay.withGuide(GuideSessionState.open);
     _publishGuideState(inst);
     try {
       await _guideWindow?.show();
     } catch (_) {}
+    if (!_isActive(inst)) {
+      await _hideStaleWindow();
+      await _releaseOrReport();
+      return;
+    }
     _events.signal(ControllerSignal.guideMenu);
+  }
+
+  /// The session ended while its menu was being shown.
+  Future<void> _hideStaleWindow() async {
+    try {
+      await _guideWindow?.hide();
+    } catch (error) {
+      Log.guide.warning('could not hide the menu of an ended session: $error');
+    }
   }
 
   // --- Guide hand-off helpers ----------------------------------------------
@@ -505,7 +552,10 @@ class OverlayCoordinator {
     _events.signal(ControllerSignal.error);
   }
 
-  bool _isActive(AppInstance inst) => identical(_host.activeSession, inst);
+  /// False as soon as the session ends: its teardown keeps it registered for a
+  /// while, already stopped or failed.
+  bool _isActive(AppInstance inst) =>
+      identical(_host.activeSession, inst) && !inst.state.isTerminal;
 
   void _publishGuideState(AppInstance inst) => _events.state(inst.state);
 }

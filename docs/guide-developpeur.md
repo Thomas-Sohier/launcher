@@ -236,7 +236,10 @@ gelé ou une manette confisquée.
   illégale lève `FsmError` : c'est voulu.
 - **Après chaque `await`, revérifier que la session est toujours la même** : elle
   a pu se fermer entre-temps. `AppController` écrit `identical(_active, inst)`,
-  `OverlayCoordinator` écrit `_isActive(inst)`.
+  `OverlayCoordinator` écrit `_isActive(inst)`. Ce dernier est aussi faux dès
+  que la session est `stopped` ou `failed` : pendant son nettoyage, elle est
+  encore `_active`. Après la fin, plus rien n'est écrit, affiché ni publié pour
+  elle.
 - Pendant un démarrage, vérifier aussi l'état `starting` : pendant la fermeture
   (**B**), la session est encore `_active`, en `stopping`.
 - Un groupe qui disparaît pendant une transition est retenu. La session est

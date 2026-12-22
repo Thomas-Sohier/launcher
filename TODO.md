@@ -510,6 +510,15 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `launch_pipeline.dart`, `session_cleanup.dart`, `pause_controller.dart`,
   `display_waker.dart`, `paused_session_recovery.dart`,
   `overlay_coordinator.dart`. À valider sur la console.
+- [x] **Guide et fin de session : deux bugs (22/12/2026)** : un *Retour au
+  launcher* qui échoue rend la manette à l'application qui tourne encore (ou
+  réaffiche le menu Guide si elle ne peut pas être rendue) ; une session finie
+  pendant une opération du Guide ne laisse ni menu, ni état, ni erreur. Tests
+  dans `test/lifecycle_controller_test.dart`. À valider sur la console.
+- [ ] **Deux libérations de la manette en même temps** : le nettoyage d'une fin
+  de session peut libérer pendant qu'une libération du Guide est en cours. Avec
+  l'entrée evdev, la seconde reçoit `busy` et affiche à tort « manette
+  confisquée » (`GuideInputCoordinator.release`). InputPlumber le tolère.
 - [x] **Revue d'architecture (oct. 2026)** : audio derrière `SoundOutputPort`
   (plus de `Platform.is…` ni d'import ALSA hors du provider et de
   l'implémentation Linux) ; `ShellController` découpé en une classe par

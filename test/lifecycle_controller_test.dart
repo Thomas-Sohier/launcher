@@ -1755,6 +1755,263 @@ void main() {
       expect(controller.hasActive, isFalse);
     });
   });
+
+  group('retaining or returning can fail, or outlive its session', () {
+    late _FakeProcess process;
+    late _OnceIsolation isolation;
+    late _OnceWindow window;
+    late _OnceLauncher compositor;
+    late _FakeStore store;
+    late AppController controller;
+    late List<LifecycleError> errors;
+    late List<ControllerSignal> signals;
+
+    Future<void> start({
+      AppProfile profile = AppProfile.realtime,
+      _FakeStore? pausedStore,
+    }) async {
+      process = _FakeProcess();
+      isolation = _OnceIsolation();
+      window = _OnceWindow();
+      compositor = _OnceLauncher();
+      store = pausedStore ?? _FakeStore();
+      controller = _guided(
+        process,
+        store,
+        isolation,
+        window,
+        compositor: compositor,
+      );
+      addTearDown(controller.dispose);
+      errors = [];
+      signals = [];
+      controller.onError.listen(errors.add);
+      await controller.launch(
+        CatalogApplicationAdapter(
+          namespace: 'local',
+          sourceId: 'stream',
+          title: 'Stream',
+          source: const CatalogSource(kind: CatalogSourceKind.local),
+          launchSpec: ApplicationLaunchSpec(
+            executable: 'stream',
+            profile: profile,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      controller.onSignal.listen(signals.add);
+    }
+
+    Future<void> exitApp() async {
+      process.alive = false;
+      process.groupGone.complete();
+      process.exitLeader();
+      await pumpEventQueue();
+    }
+
+    Iterable<LifecycleErrorKind> kinds() => errors.map((e) => e.kind);
+
+    for (final (name, arm) in [
+      ('showLauncher()', () => compositor.failNext = true),
+      ('hide()', () => window.failNextHide = true),
+    ]) {
+      test('gives the input back when $name fails on a running app', () async {
+        await start();
+        arm();
+
+        await controller.retainSessionAtLauncher();
+        await pumpEventQueue();
+
+        expect(isolation.state, InputIsolationState.released);
+        expect(controller.state, LifecycleState.running);
+        expect(controller.guideState, GuideSessionState.error);
+        expect(kinds(), [LifecycleErrorKind.retainFailed]);
+        expect(signals, [ControllerSignal.error]);
+
+        await controller.handleGuide();
+        expect(controller.guideState, GuideSessionState.open);
+      });
+    }
+
+    for (final (name, arm) in [
+      ('refused', () => isolation.refuseNext = true),
+      ('throwing', () => isolation.throwNext = true),
+    ]) {
+      test('keeps the Guide menu when the release is $name', () async {
+        await start();
+        compositor.failNext = true;
+        arm();
+
+        await controller.retainSessionAtLauncher();
+        await pumpEventQueue();
+
+        expect(controller.guideState, GuideSessionState.open);
+        expect(window.visible, isTrue);
+        expect(isolation.state, isNot(InputIsolationState.released));
+        expect(kinds(), contains(LifecycleErrorKind.retainFailed));
+        expect(signals, [ControllerSignal.guideMenu]);
+      });
+    }
+
+    test('leaves a paused application frozen and the input held', () async {
+      await start(profile: AppProfile.pausable);
+      await controller.openGuideMenu();
+      compositor.failNext = true;
+
+      await controller.retainSessionAtLauncher();
+
+      expect(process.events, ['stop']);
+      expect(isolation.releaseCalls, 0);
+      expect(controller.state, LifecycleState.paused);
+      expect(controller.guideState, GuideSessionState.error);
+    });
+
+    /// The session is over: nothing of it is left on screen or published.
+    void expectNothingLeft({List<LifecycleErrorKind> reported = const []}) {
+      expect(controller.hasActive, isFalse);
+      expect(controller.guideState, GuideSessionState.closed);
+      expect(window.visible, isFalse);
+      expect(isolation.state, InputIsolationState.released);
+      expect(kinds(), reported);
+      expect(signals, [ControllerSignal.home]);
+    }
+
+    for (final (name, gate) in [
+      (
+        'hide()',
+        () {
+          window.failNextHide = true;
+          return window.hideGate = Completer<void>();
+        },
+      ),
+      (
+        'showLauncher()',
+        () {
+          compositor.failNext = true;
+          return compositor.gate = Completer<void>();
+        },
+      ),
+      (
+        'release()',
+        () {
+          compositor.failNext = true;
+          return isolation.gate = Completer<void>();
+        },
+      ),
+    ]) {
+      test('publishes nothing when the app exits during $name', () async {
+        await start();
+        final held = gate();
+        final retain = controller.retainSessionAtLauncher();
+        await pumpEventQueue();
+
+        await exitApp();
+        held.complete();
+        await retain;
+        await pumpEventQueue();
+
+        expectNothingLeft();
+      });
+    }
+
+    test('publishes nothing while the exit teardown still runs', () async {
+      final clear = _GatedClearStore();
+      await start(pausedStore: clear);
+      compositor.failNext = true;
+      final held = compositor.gate = Completer<void>();
+      final retain = controller.retainSessionAtLauncher();
+      await pumpEventQueue();
+
+      await exitApp();
+      held.complete();
+      await retain;
+      clear.gate.complete();
+      await pumpEventQueue();
+
+      expectNothingLeft();
+    });
+
+    test('does not fail a session whose teardown still runs', () async {
+      final clear = _GatedClearStore();
+      await start(pausedStore: clear);
+      await controller.openGuideMenu();
+      await pumpEventQueue();
+      signals.clear();
+      final held = window.hideGate = Completer<void>();
+      final back = controller.returnToSession();
+      await pumpEventQueue();
+
+      await exitApp();
+      held.complete();
+      await pumpEventQueue();
+      clear.gate.complete();
+      await back;
+      await pumpEventQueue();
+
+      expectNothingLeft();
+    });
+
+    for (final (name, refused) in [('refused', true), ('accepted', false)]) {
+      test('returning: exit during a release that is $name', () async {
+        await start();
+        await controller.openGuideMenu();
+        await pumpEventQueue();
+        signals.clear();
+        final held = isolation.gate = Completer<void>();
+        isolation.refuseNext = refused;
+        final back = controller.returnToSession();
+        await pumpEventQueue();
+
+        await exitApp();
+        held.complete();
+        await back;
+        await pumpEventQueue();
+
+        // The refusal itself is a fact, reported by the input coordinator.
+        expectNothingLeft(
+          reported: [if (refused) LifecycleErrorKind.inputStuck],
+        );
+      });
+    }
+
+    test('hides the menu shown again after the session ended', () async {
+      await start();
+      await controller.openGuideMenu();
+      await pumpEventQueue();
+      signals.clear();
+      isolation.refuseNext = true;
+      final held = window.showGate = Completer<void>();
+      final back = controller.returnToSession();
+      await pumpEventQueue();
+
+      await exitApp();
+      held.complete();
+      await back;
+      await pumpEventQueue();
+
+      expect(window.visible, isFalse);
+      expect(controller.guideState, GuideSessionState.closed);
+      expect(isolation.state, InputIsolationState.released);
+      expect(signals, [ControllerSignal.home]);
+    });
+
+    test('publishes no menu for a session ended during its show()', () async {
+      await start();
+      final held = window.showGate = Completer<void>();
+      final open = controller.openGuideMenu();
+      await pumpEventQueue();
+
+      await exitApp();
+      held.complete();
+      await open;
+      await pumpEventQueue();
+
+      expect(controller.guideState, GuideSessionState.closed);
+      expect(isolation.state, InputIsolationState.released);
+      expect(errors, isEmpty);
+      expect(signals, [ControllerSignal.home]);
+    });
+  });
 }
 
 class _ForegroundIsolation extends _FakeIsolation
@@ -1869,5 +2126,82 @@ class _LoggingWindow extends _FakeWindow {
   Future<void> hide() async {
     log.add('hide');
     if (failHide) throw StateError('hide failed');
+  }
+}
+
+/// One-shot controls, so that the exit teardown is not held or failed too.
+class _OnceWindow extends _FakeWindow {
+  Completer<void>? showGate;
+  Completer<void>? hideGate;
+  bool failNextHide = false;
+
+  /// Follows completion order, as a slow native adapter would.
+  bool visible = false;
+
+  @override
+  Future<void> show() async {
+    final gate = showGate;
+    showGate = null;
+    await gate?.future;
+    await super.show();
+    visible = true;
+  }
+
+  @override
+  Future<void> hide() async {
+    final gate = hideGate;
+    hideGate = null;
+    final fail = failNextHide;
+    failNextHide = false;
+    await gate?.future;
+    if (fail) throw StateError('hide failed');
+    await super.hide();
+    visible = false;
+  }
+}
+
+class _OnceLauncher extends _FakeCompositor {
+  Completer<void>? gate;
+  bool failNext = false;
+
+  @override
+  Future<void> showLauncher() async {
+    final held = gate;
+    gate = null;
+    final fail = failNext;
+    failNext = false;
+    await held?.future;
+    if (fail) throw const CompositorException('launcher window not found');
+    await super.showLauncher();
+  }
+}
+
+class _OnceIsolation extends _FakeIsolation {
+  Completer<void>? gate;
+  bool refuseNext = false;
+  bool throwNext = false;
+
+  @override
+  Future<InputIsolationResult> releaseIsolation({
+    Duration timeout = const Duration(seconds: 2),
+    int? generation,
+  }) async {
+    final held = gate;
+    gate = null;
+    final refuse = refuseNext;
+    refuseNext = false;
+    final fail = throwNext;
+    throwNext = false;
+    await held?.future;
+    if (fail) throw StateError('release failed');
+    if (!refuse) {
+      return super.releaseIsolation(timeout: timeout, generation: generation);
+    }
+    releaseCalls++;
+    return InputIsolationResult(
+      code: InputIsolationResultCode.timeout,
+      state: state,
+      generation: this.generation,
+    );
   }
 }

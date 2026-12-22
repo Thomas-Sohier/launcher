@@ -85,6 +85,7 @@ Code : `lifecycle/` (menu Guide et retour au jeu : `overlay_coordinator.dart`),
 | RG-SES-10 | Une application qui s'arrête seule ramène à l'accueil, sans message d'erreur. |
 | RG-SES-11 | **Une application ne reste jamais gelée par la faute du launcher.** La session en pause est notée sur disque *avant* le gel ; au démarrage suivant, elle est réveillée si c'est bien le même processus. Dans le doute, aucun signal n'est envoyé. |
 | RG-SES-12 | Un échec d'affichage du menu ne tue pas une application en bonne santé. Un échec de gel ou de réveil, si : son état n'est plus sûr. |
+| RG-SES-13 | Si *Retour au launcher* échoue alors que l'application tourne encore, elle reprend la manette et une erreur s'affiche. Si la manette ne peut pas être rendue, le menu Guide réapparaît. Une application gelée garde la manette isolée. |
 
 ## 3. Catalogue et accueil — `RG-CAT`
 
