@@ -1,5 +1,6 @@
-// Étapes de nettoyage d'une fin de session. Chacune est gardée : un échec ne
-// saute jamais la suivante. Les transitions d'état restent à [AppController].
+// Étapes de nettoyage d'une fin de session, une méthode par scénario. Chaque
+// étape est gardée : un échec ne saute jamais la suivante. Les transitions
+// d'état restent à [AppController].
 
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/guide_input_coordinator.dart';
@@ -45,25 +46,66 @@ class SessionCleanup {
   ])
   _report;
 
-  /// Le launcher reprend toujours l'écran ; les autres étapes sont au choix.
-  /// Avec [alreadyReported], un échec n'est que journalisé.
-  Future<void> run(
+  /// A launch that never reached the screen: only its process has to go.
+  /// Nothing was recorded or grabbed for it, and its failure is already shown.
+  Future<void> abortStartup(AppInstance inst) => _run(
+    inst,
+    terminate: true,
+    clearRecord: false,
+    hideGuide: false,
+    releaseIsolation: false,
+    reportFailures: false,
+    terminateLabel: 'Could not terminate failed launch',
+  );
+
+  /// The application left by itself: nothing to terminate, and no message is
+  /// on screen yet, so each failed step is reported.
+  Future<void> onNaturalExit(AppInstance inst) => _run(
+    inst,
+    terminate: false,
+    clearRecord: true,
+    hideGuide: true,
+    releaseIsolation: true,
+    reportFailures: true,
+    suffix: ' after exit',
+  );
+
+  /// The session is given up after a lifecycle failure. A cleanup step must
+  /// not replace the message of that failure.
+  Future<void> failActive(AppInstance inst) => _run(
+    inst,
+    terminate: true,
+    clearRecord: true,
+    hideGuide: true,
+    releaseIsolation: true,
+    reportFailures: false,
+    suffix: ' after lifecycle failure',
+  );
+
+  /// The launcher always takes the screen back. A controller left grabbed is
+  /// reported even without [reportFailures].
+  Future<void> _run(
     AppInstance inst, {
     required bool terminate,
-    required bool clearPersisted,
+    required bool clearRecord,
     required bool hideGuide,
     required bool releaseIsolation,
-    required bool alreadyReported,
+    required bool reportFailures,
     String suffix = '',
     String terminateLabel = 'Could not terminate application',
   }) async {
-    // A failed session already has its message: a cleanup step must not
-    // replace it, except a controller left grabbed.
+    // Only a session that ends without an error reports its cleanup failures,
+    // hence the signal named here.
+    Log.lifecycle.info(
+      'teardown "${inst.id}": terminate=$terminate hideGuide=$hideGuide '
+      'releaseIsolation=$releaseIsolation '
+      'signal=${reportFailures ? 'home' : 'error'}$suffix',
+    );
     void failed(String detail) {
-      if (alreadyReported) {
-        Log.lifecycle.warning(detail);
-      } else {
+      if (reportFailures) {
         _report(LifecycleErrorKind.cleanupFailed, detail, inst);
+      } else {
+        Log.lifecycle.warning(detail);
       }
     }
 
@@ -81,7 +123,7 @@ class SessionCleanup {
         failed('$terminateLabel: $e');
       }
     }
-    if (clearPersisted) {
+    if (clearRecord) {
       try {
         await _pausedStore.clear();
       } catch (e) {

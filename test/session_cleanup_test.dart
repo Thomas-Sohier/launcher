@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:logging/logging.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/guide_input_coordinator.dart';
@@ -140,42 +141,65 @@ void main() {
     );
   });
 
-  Future<void> run({bool everything = true, bool alreadyReported = false}) =>
-      cleanup.run(
-        inst,
-        terminate: everything,
-        clearPersisted: everything,
-        hideGuide: everything,
-        releaseIsolation: everything,
-        alreadyReported: alreadyReported,
-        suffix: ' after test',
-      );
+  /// Warnings logged while [body] runs.
+  Future<List<String>> warnings(Future<void> Function() body) async {
+    final messages = <String>[];
+    final subscription = Logger.root.onRecord
+        .where((record) => record.level == Level.WARNING)
+        .listen((record) => messages.add(record.message));
+    await body();
+    await subscription.cancel();
+    return messages;
+  }
 
-  test('runs the requested steps in order', () async {
-    await run();
+  test('runs every step in order', () async {
+    await cleanup.failActive(inst);
     expect(steps.calls, all);
     expect(reports, isEmpty);
     expect(input.held, isFalse);
   });
 
-  test('only the launcher comes back when nothing else is asked', () async {
-    await run(everything: false);
-    expect(steps.calls, ['showLauncher']);
+  test('an aborted startup only terminates and brings the launcher', () async {
+    await cleanup.abortStartup(inst);
+    expect(steps.calls, ['terminate', 'showLauncher']);
+    expect(reports, isEmpty);
     expect(input.held, isTrue);
+  });
+
+  test('an aborted startup only logs its failures', () async {
+    steps.failing.addAll(all);
+    final logged = await warnings(() => cleanup.abortStartup(inst));
+    expect(steps.calls, ['terminate', 'showLauncher']);
+    expect(reports, isEmpty);
+    expect(logged, [
+      'Could not terminate failed launch: Bad state: terminate failed',
+      'could not return to launcher: Bad state: showLauncher failed',
+    ]);
+  });
+
+  test('a natural exit cleans up without terminating', () async {
+    await cleanup.onNaturalExit(inst);
+    expect(steps.calls, ['hide', 'clear', 'showLauncher', 'release']);
+    expect(reports, isEmpty);
+    expect(input.held, isFalse);
   });
 
   test('a failing step never skips the next one', () async {
     steps.failing.addAll(all);
-    await run();
-    expect(steps.calls, all);
+    await cleanup.onNaturalExit(inst);
+    expect(steps.calls, ['hide', 'clear', 'showLauncher', 'release']);
     expect(reports.map((r) => r.$1), [
-      LifecycleErrorKind.cleanupFailed,
       LifecycleErrorKind.cleanupFailed,
       LifecycleErrorKind.cleanupFailed,
       LifecycleErrorKind.cleanupFailed,
       LifecycleErrorKind.inputStuck,
     ]);
-    expect(reports.first.$2, contains('could not hide Guide menu after test'));
+    expect(reports.map((r) => r.$2), [
+      'could not hide Guide menu after exit: Bad state: hide failed',
+      'could not clear paused session after exit: Bad state: clear failed',
+      'could not return to launcher after exit: Bad state: showLauncher failed',
+      startsWith(' after exit: '),
+    ]);
     expect(reports.first.$3, same(inst));
     expect(reports.last.$3, isNull);
   });
@@ -184,21 +208,31 @@ void main() {
     'an already reported failure only keeps the grabbed controller',
     () async {
       steps.failing.addAll(all);
-      await run(alreadyReported: true);
+      final logged = await warnings(() => cleanup.failActive(inst));
       expect(steps.calls, all);
       expect(reports.single.$1, LifecycleErrorKind.inputStuck);
+      expect(reports.single.$2, startsWith(' after lifecycle failure: '));
+      expect(logged, [
+        'could not hide Guide menu after lifecycle failure: '
+            'Bad state: hide failed',
+        'Could not terminate application: Bad state: terminate failed',
+        'could not clear paused session after lifecycle failure: '
+            'Bad state: clear failed',
+        'could not return to launcher after lifecycle failure: '
+            'Bad state: showLauncher failed',
+      ]);
     },
   );
 
   test('the close timeout is read when the process is terminated', () async {
     closeTimeout = const Duration(seconds: 7);
-    await run();
+    await cleanup.failActive(inst);
     expect(process.timeout, const Duration(seconds: 7));
   });
 
   test('the next steps wait for a slow termination', () async {
     process.gate = Completer<void>();
-    final running = run();
+    final running = cleanup.failActive(inst);
     await pumpEventQueue();
     expect(steps.calls, ['hide']);
     process.gate!.complete();

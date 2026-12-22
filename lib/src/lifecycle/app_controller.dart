@@ -274,14 +274,10 @@ class AppController {
     Log.lifecycle.warning('startup of "${inst.id}" failed: $reason');
     _emit(inst, LifecycleState.failed);
     _reportError(kind, reason, inst);
-    await _teardown(
+    await _endSession(
       inst,
-      terminate: true,
-      clearPersisted: false,
-      hideGuide: false,
-      releaseIsolation: false,
+      _cleanup.abortStartup,
       signal: ControllerSignal.error,
-      terminateLabel: 'Could not terminate failed launch',
     );
   }
 
@@ -830,14 +826,10 @@ class AppController {
         '"${inst.id}" exited by itself (pid=${inst.pid}, was ${inst.state.name})',
       );
       _emit(inst, LifecycleState.stopped);
-      await _teardown(
+      await _endSession(
         inst,
-        terminate: false,
-        clearPersisted: true,
-        hideGuide: true,
-        releaseIsolation: true,
+        _cleanup.onNaturalExit,
         signal: ControllerSignal.home,
-        suffix: ' after exit',
       );
     } catch (error, stackTrace) {
       _handleProcessExitError(inst, error, stackTrace);
@@ -996,45 +988,23 @@ class AppController {
     if (inst.state.canTransitionTo(LifecycleState.failed)) {
       _emit(inst, LifecycleState.failed);
     }
-    await _teardown(
+    await _endSession(
       inst,
-      terminate: true,
-      clearPersisted: true,
-      hideGuide: true,
-      releaseIsolation: true,
+      _cleanup.failActive,
       signal: ControllerSignal.error,
-      suffix: ' after lifecycle failure',
       markStopped: true,
     );
   }
 
-  /// Shared end of session: [SessionCleanup] runs the guarded steps, then
-  /// [_active] is always reset by [_finalize] and [signal] published.
-  Future<void> _teardown(
-    AppInstance inst, {
-    required bool terminate,
-    required bool clearPersisted,
-    required bool hideGuide,
-    required bool releaseIsolation,
+  /// Common tail of every [SessionCleanup] scenario: [_active] is always reset
+  /// by [_finalize], then [signal] published.
+  Future<void> _endSession(
+    AppInstance inst,
+    Future<void> Function(AppInstance inst) cleanUp, {
     required ControllerSignal signal,
-    String suffix = '',
-    String terminateLabel = 'Could not terminate application',
     bool markStopped = false,
   }) async {
-    Log.lifecycle.info(
-      'teardown "${inst.id}": terminate=$terminate hideGuide=$hideGuide '
-      'releaseIsolation=$releaseIsolation signal=${signal.name}$suffix',
-    );
-    await _cleanup.run(
-      inst,
-      terminate: terminate,
-      clearPersisted: clearPersisted,
-      hideGuide: hideGuide,
-      releaseIsolation: releaseIsolation,
-      alreadyReported: signal == ControllerSignal.error,
-      suffix: suffix,
-      terminateLabel: terminateLabel,
-    );
+    await cleanUp(inst);
     if (markStopped && inst.state.canTransitionTo(LifecycleState.stopped)) {
       _emit(inst, LifecycleState.stopped);
     }

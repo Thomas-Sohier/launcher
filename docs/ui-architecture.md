@@ -476,7 +476,7 @@ lifecycle/
   lifecycle_events.dart         flux sortants : états, signaux, erreurs
   launch_state.dart             lancement en cours : réservation, annulation, voile
   launch_pipeline.dart          lancement : processus, attente de la fenêtre, présentation
-  session_cleanup.dart          fin de session : étapes gardées une à une
+  session_cleanup.dart          fin de session subie : un scénario par cas
   pause_controller.dart         séquences de pause et de reprise
   display_waker.dart            réveil de l'écran sur activité manette, espacé
   window_tracker.dart           fenêtre ↔ processus (événements, repli toutes les secondes),

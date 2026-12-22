@@ -244,8 +244,16 @@ gelé ou une manette confisquée.
 - L'ordre compte : isoler la manette → noter la session sur disque → geler →
   afficher le menu. Au retour : cacher → réveiller → afficher le jeu → rendre la
   manette.
-- Tout échec passe par `_failActive` ou `_teardown`, qui libèrent toujours la
-  manette. Les étapes de nettoyage sont dans `session_cleanup.dart`.
+- Une fin de session subie suit l'un des trois scénarios de
+  `session_cleanup.dart` :
+  - `abortStartup` (démarrage raté) : arrête le processus. Ses échecs sont
+    seulement journalisés.
+  - `onNaturalExit` (le jeu s'est fermé seul) : efface la note, cache le menu et
+    rend la manette. Ses échecs sont signalés.
+  - `failActive` (échec en cours de session) : fait tout cela et arrête le
+    processus. Seule une manette restée confisquée est signalée.
+- Les trois finissent par `AppController._endSession`, qui oublie toujours la
+  session. La fermeture demandée (`closeActive`) a sa propre suite d'étapes.
 - Le lancement est dans `launch_pipeline.dart` : démarrer le processus,
   attendre la fenêtre, la présenter. Il rend un résultat ; `AppController`
   décide quoi faire. La session a pu changer entre les deux : revérifier avant
