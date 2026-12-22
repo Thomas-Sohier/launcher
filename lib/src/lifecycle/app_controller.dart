@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_error.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_events.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/lifecycle/pause_controller.dart';
 import 'package:switch_launcher/src/lifecycle/paused_session_recovery.dart';
 import 'package:switch_launcher/src/lifecycle/session_cleanup.dart';
 import 'package:switch_launcher/src/lifecycle/window_tracker.dart';
@@ -58,6 +59,13 @@ class AppController {
       closeTimeout: () => _options.closeTimeout,
       onReport: _reportError,
     );
+    _pauser = PauseController(
+      compositor: compositor,
+      process: process,
+      pausedStore: pausedStore,
+      emit: _emit,
+      isActive: (inst) => identical(_active, inst),
+    );
     _windowSub = _compositor.onWindow.listen(_onWindowEvent);
   }
 
@@ -68,6 +76,7 @@ class AppController {
   late final GuideInputCoordinator _guide;
   late final WindowTracker _windows;
   late final SessionCleanup _cleanup;
+  late final PauseController _pauser;
   final GuideWindowPort? _guideWindow;
 
   StreamSubscription<CompositorWindowEvent>? _windowSub;
@@ -416,12 +425,7 @@ class AppController {
 
     final wasRunning = inst.state == LifecycleState.running;
     if (wasRunning && inst.isPausable) {
-      if (!await _pauseForGuide(inst)) {
-        if (identical(_active, inst)) {
-          await _restoreInputAfterGuideFailure(inst);
-        }
-        return;
-      }
+      if (!await _pause(inst, context: 'Guide')) return;
     } else if (inst.entry.launchSpec.profile != AppProfile.realtime) {
       // A realtime client must remain on its current workspace: the
       // layer-shell surface is what puts Guide above it without switching
@@ -538,6 +542,10 @@ class AppController {
   Future<void> _abandonQuickWindow() async {
     if (!_quickWindowUp) return;
     await _hideQuickWindow();
+    await _releaseOrReport();
+  }
+
+  Future<void> _releaseOrReport() async {
     try {
       await _releaseInputIsolation();
     } catch (error) {
@@ -665,7 +673,7 @@ class AppController {
     if (inst == null || inst.state != LifecycleState.running) return;
     if (!inst.isPausable) return;
 
-    if (!await _pauseGroup(inst, context: 'pause')) return;
+    if (!await _pause(inst, context: 'pause')) return;
     _events.signal(ControllerSignal.pausedOverlay);
   }
 
@@ -695,40 +703,25 @@ class AppController {
         await _releaseInputIsolation();
         return;
       }
-      if (inst.state == LifecycleState.paused) {
-        _emit(inst, LifecycleState.resuming);
-        if (!_process.resume(inst.scope)) {
-          throw StateError('could not resume process group');
-        }
-        if (!_process.isAlive(inst.scope)) {
-          throw StateError('application exited while resuming');
-        }
-      }
-      if (!identical(_active, inst)) {
-        await _releaseInputIsolation();
-        return;
-      }
-      await _compositor.showApplication(inst.windowId);
-      if (!_process.isAlive(inst.scope)) {
-        throw StateError('application exited while returning to session');
-      }
-      if (inst.state == LifecycleState.resuming) {
-        await _clearPersisted();
-        _emit(inst, LifecycleState.running);
-      }
-      if (!identical(_active, inst)) {
-        await _releaseInputIsolation();
-        return;
+      switch (await _pauser.resume(inst)) {
+        case ResumeSucceeded():
+          break;
+        case ResumeSessionGone():
+          await _releaseInputIsolation();
+          return;
+        case ResumeSessionLost(:final error):
+          Log.lifecycle.warning('could not return to "${inst.id}": $error');
+          await _failReturn(inst, error);
+          return;
+        case ResumePresentationFailed(:final error):
+          Log.lifecycle.warning('could not return to "${inst.id}": $error');
+          await _reopenGuideMenu(inst, error);
+          return;
       }
       if (!await _releaseInputIsolation()) {
         // The worker keeps its grab after a release timeout. Leave the menu
         // actionable rather than pretending the application can receive input.
-        _guideState = GuideSessionState.open;
-        _publishGuideState(inst);
-        try {
-          await _guideWindow?.show();
-        } catch (_) {}
-        _events.signal(ControllerSignal.guideMenu);
+        await _showGuideMenuAgain(inst);
         return;
       }
       _guideState = GuideSessionState.closed;
@@ -751,25 +744,34 @@ class AppController {
       } catch (_) {
         processAlive = false;
       }
-      if (!processAlive ||
-          (inst.state == LifecycleState.resuming && identical(_active, inst))) {
-        await _failActive(
-          inst,
-          LifecycleErrorKind.returnFailed,
-          'application could not be restored safely: $error',
-        );
+      if (!processAlive) {
+        await _failReturn(inst, error);
       } else {
-        _reportError(LifecycleErrorKind.returnFailed, error, inst);
-        // The realtime process is healthy; keep the grab and the menu rather
-        // than killing it because focus/presentation failed.
-        _guideState = GuideSessionState.open;
-        _publishGuideState(inst);
-        try {
-          await _guideWindow?.show();
-        } catch (_) {}
-        _events.signal(ControllerSignal.guideMenu);
+        await _reopenGuideMenu(inst, error);
       }
     }
+  }
+
+  Future<void> _failReturn(AppInstance inst, Object error) => _failActive(
+    inst,
+    LifecycleErrorKind.returnFailed,
+    'application could not be restored safely: $error',
+  );
+
+  /// The process is healthy: keep the grab and the menu rather than killing
+  /// it because focus or presentation failed.
+  Future<void> _reopenGuideMenu(AppInstance inst, Object error) async {
+    _reportError(LifecycleErrorKind.returnFailed, error, inst);
+    await _showGuideMenuAgain(inst);
+  }
+
+  Future<void> _showGuideMenuAgain(AppInstance inst) async {
+    _guideState = GuideSessionState.open;
+    _publishGuideState(inst);
+    try {
+      await _guideWindow?.show();
+    } catch (_) {}
+    _events.signal(ControllerSignal.guideMenu);
   }
 
   // --- Close (§6.9) --------------------------------------------------------
@@ -1014,44 +1016,15 @@ class AppController {
 
   Future<bool> _releaseInputIsolation() => _guide.release();
 
-  Future<bool> _pauseForGuide(AppInstance inst) =>
-      _pauseGroup(inst, context: 'Guide');
-
-  /// Single pause sequence: pausing, persist, SIGSTOP, liveness check, return
-  /// to the launcher, paused. Any failure clears the persisted record (when it
-  /// was written) and fails the session via [_failActive].
-  Future<bool> _pauseGroup(AppInstance inst, {required String context}) async {
-    Log.lifecycle.info('pausing "${inst.id}" for $context (SIGSTOP)');
-    _emit(inst, LifecycleState.pausing);
-    if (!await _persistPaused(inst)) return false;
-    String? failure;
-    var kind = LifecycleErrorKind.pauseFailed;
-    try {
-      if (!_process.pause(inst.scope)) {
-        failure = 'could not stop process group';
-      } else if (!_process.isAlive(inst.scope)) {
-        failure = 'application exited while pausing';
-        kind = LifecycleErrorKind.appStopped;
-      }
-    } catch (error) {
-      failure = 'could not pause application for $context: $error';
-    }
-    if (failure == null) {
-      try {
-        await _returnToLauncher();
-        _emit(inst, LifecycleState.paused);
+  /// False when the pause failed: the session is then already torn down.
+  Future<bool> _pause(AppInstance inst, {required String context}) async {
+    switch (await _pauser.pause(inst, context: context)) {
+      case PauseSucceeded():
         return true;
-      } catch (error) {
-        failure = 'could not return to launcher after pause: $error';
-      }
+      case PauseFailed(:final kind, :final reason):
+        await _failActive(inst, kind, reason);
+        return false;
     }
-    try {
-      await _clearPersisted();
-    } catch (error) {
-      Log.lifecycle.warning('could not clear paused session: $error');
-    }
-    await _failActive(inst, kind, failure);
-    return false;
   }
 
   Future<void> _restoreInputAfterGuideFailure(
@@ -1065,41 +1038,30 @@ class AppController {
     // previous foreground state, but keep a paused app if releasing the grab
     // is not acknowledged: that is safer than a running app with lost input.
     if (!identical(_active, inst)) {
-      try {
-        await _releaseInputIsolation();
-      } catch (error) {
-        _reportError(LifecycleErrorKind.inputStuck, error);
-      }
+      await _releaseOrReport();
       return;
     }
     if (inst.state == LifecycleState.paused) {
-      try {
-        _emit(inst, LifecycleState.resuming);
-        if (!_process.resume(inst.scope) || !_process.isAlive(inst.scope)) {
-          throw StateError('could not resume application after Guide error');
-        }
-        await _compositor.showApplication(inst.windowId);
-        await _clearPersisted();
-        _emit(inst, LifecycleState.running);
-      } catch (error) {
-        Log.lifecycle.warning('could not restore after Guide error: $error');
-        if (identical(_active, inst)) {
+      switch (await _pauser.resume(inst)) {
+        case ResumeSucceeded():
+          break;
+        case ResumeSessionGone():
+          await _releaseOrReport();
+          return;
+        case ResumeSessionLost(:final error) ||
+            ResumePresentationFailed(:final error):
+          Log.lifecycle.warning('could not restore after Guide error: $error');
           await _failActive(
             inst,
             LifecycleErrorKind.returnFailed,
             'application could not be restored safely',
           );
           return;
-        }
       }
     }
     if (inst.state == LifecycleState.running) {
       await _hideQuickWindow();
-      try {
-        await _releaseInputIsolation();
-      } catch (error) {
-        _reportError(LifecycleErrorKind.inputStuck, error);
-      }
+      await _releaseOrReport();
       if (!identical(_active, inst)) return;
     }
     _guideState = GuideSessionState.error;
@@ -1194,20 +1156,6 @@ class AppController {
       _launch.dropVeil();
       _setForeground(false);
       _guideState = GuideSessionState.closed;
-    }
-  }
-
-  Future<bool> _persistPaused(AppInstance inst) async {
-    try {
-      await _pausedStore.write(inst.identity);
-      return true;
-    } catch (e) {
-      await _failActive(
-        inst,
-        LifecycleErrorKind.pauseFailed,
-        'paused session could not be persisted: $e',
-      );
-      return false;
     }
   }
 
