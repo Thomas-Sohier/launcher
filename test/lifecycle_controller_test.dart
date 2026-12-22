@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/display_perf
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_error.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -467,7 +468,7 @@ void main() {
     final sway = _FakeCompositor()..launcherWindowMissing = 1 << 30;
     final controller = _controller(_FakeProcess(), sway, _FakeStore());
     addTearDown(controller.dispose);
-    final errors = <String>[];
+    final errors = <LifecycleError>[];
     controller.onError.listen(errors.add);
 
     await controller.presentLauncher(
@@ -477,7 +478,7 @@ void main() {
     await pumpEventQueue();
 
     expect(sway.commands, isEmpty);
-    expect(errors.single, contains('Could not show the launcher at startup'));
+    expect(errors.single.kind, LifecycleErrorKind.homeUnavailable);
   });
 
   test('startup leaves the screen to a running session', () async {
@@ -993,7 +994,7 @@ void main() {
       'without emitting on the closed error stream (A1)', () async {
     final sway = _GatedFailingCompositor();
     final controller = _controller(_FakeProcess(), sway, _FakeStore());
-    final errors = <String>[];
+    final errors = <LifecycleError>[];
     controller.onError.listen(errors.add);
 
     final present = controller.presentLauncher(
@@ -1065,7 +1066,7 @@ void main() {
   test('dispose cancels a Steam launch that is still waiting (B5)', () async {
     final process = _WaitingProcess();
     final controller = _controller(process, _FakeCompositor(), _FakeStore());
-    final errors = <String>[];
+    final errors = <LifecycleError>[];
     controller.onError.listen(errors.add);
 
     final launch = controller.launch(_entry);
@@ -1131,6 +1132,61 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(signals.last, ControllerSignal.home);
   });
+
+  Future<List<LifecycleError>> errorsOf(
+    _FakeProcess process,
+    Future<void> Function(AppController controller) act,
+  ) async {
+    final controller = _controller(process, _FakeCompositor(), _FakeStore());
+    addTearDown(controller.dispose);
+    final errors = <LifecycleError>[];
+    controller.onError.listen(errors.add);
+    await act(controller);
+    await pumpEventQueue();
+    return errors;
+  }
+
+  test('a second A during a start is silent', () async {
+    final process = _WaitingProcess();
+    final errors = await errorsOf(process, (controller) async {
+      final launch = controller.launch(_entry);
+      await process.started.future;
+      await controller.launch(_entry);
+      controller.cancelPendingLaunch();
+      await launch;
+    });
+    expect(errors, isEmpty);
+  });
+
+  test('a launch over a running application says so', () async {
+    final errors = await errorsOf(_FakeProcess(), (controller) async {
+      await controller.launch(_entry);
+      await controller.launch(_entry);
+    });
+    expect(errors, [const LifecycleError(LifecycleErrorKind.alreadyRunning)]);
+  });
+
+  for (final (name, thrown, kind) in [
+    ('a spawn failure', StateError('boom'), LifecycleErrorKind.launchFailed),
+    (
+      'Steam on the desktop',
+      const ProcessLaunchException(ProcessLaunchFailure.steamElsewhere),
+      LifecycleErrorKind.steamElsewhere,
+    ),
+    (
+      'Steam not starting the game',
+      const ProcessLaunchException(ProcessLaunchFailure.steamNotStarted),
+      LifecycleErrorKind.steamNotStarted,
+    ),
+  ]) {
+    test('$name is published as a typed error', () async {
+      final errors = await errorsOf(
+        _ProbeProcess((_) => throw thrown),
+        (controller) => controller.launch(_entry),
+      );
+      expect(errors, [LifecycleError(kind, title: _entry.title)]);
+    });
+  }
 
   test('the quick menu needs a running application', () async {
     final isolation = _ForegroundIsolation();

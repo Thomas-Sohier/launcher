@@ -47,7 +47,8 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   pied de page suffit.
 - **Retour visuel & sonore** : voile « Démarrage… » pendant le lancement
   (**B** l'abandonne, y compris pendant l'attente du client Steam),
-  notifications claires en bas d'écran (succès / erreur, 4 s) et effets sonores
+  notifications claires en bas d'écran (succès / erreur, 4 s ; les échecs sont
+  dits en une phrase traduite, le détail va dans le journal) et effets sonores
   synthétisés (désactivables et réglables dans *Paramètres › Audio*).
 
 ### Lancer, mettre en pause et reprendre

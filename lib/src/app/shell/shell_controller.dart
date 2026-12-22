@@ -160,12 +160,11 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       final session = SessionFollower(ref, _quickMenu);
       subs
         ..add(ctrl.onSignal.listen(_onControllerSignal))
-        // Typed launch failures arrive as fixed English sentences.
         ..add(
           ctrl.onError.listen(
-            (m) => _feedback.say(
-              _feedback.strings.lifecycleError(m),
-              severity: ToastSeverity.error,
+            (e) => _feedback.say(
+              _feedback.strings.lifecycleError(e),
+              severity: e.isFailure ? ToastSeverity.error : ToastSeverity.info,
             ),
           ),
         )

@@ -34,11 +34,6 @@ class SteamGameLauncher {
        _exited = exited,
        _display = display;
 
-  /// English, translated by the UI (`AppStrings`).
-  static const elsewhereMessage =
-      'Steam is open on the desktop: close it to launch this game.';
-  static const failedMessage = 'Steam did not start the game.';
-
   final ProcFs _proc;
   final DetachedStarter _startDetached;
   final Future<void> Function(ProcessScope scope) _exited;
@@ -66,13 +61,13 @@ class SteamGameLauncher {
       Log.process.warning(
         'steam game $appId: client runs on another DISPLAY, refusing',
       );
-      throw const ProcessLaunchException(elsewhereMessage);
+      throw const ProcessLaunchException(ProcessLaunchFailure.steamElsewhere);
     }
     try {
       await _startDetached(spec.executable, spec.arguments, spec.cwd);
     } on ProcessException catch (e) {
       Log.process.severe('steam game $appId: cannot start the client', e);
-      throw const ProcessLaunchException(failedMessage);
+      throw const ProcessLaunchException(ProcessLaunchFailure.steamNotStarted);
     }
     final root = await _awaitReaper(appId, isCancelled);
     final scope = ProcessScope.tree(root);
@@ -104,7 +99,9 @@ class SteamGameLauncher {
         Log.process.severe(
           'steam game $appId: no reaper after ${startTimeout.inSeconds} s',
         );
-        throw const ProcessLaunchException(failedMessage);
+        throw const ProcessLaunchException(
+          ProcessLaunchFailure.steamNotStarted,
+        );
       }
       await Future<void>.delayed(pollInterval);
     }

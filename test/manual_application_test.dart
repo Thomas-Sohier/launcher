@@ -10,8 +10,10 @@ import 'package:switch_launcher/src/features/catalog/application/sources/desktop
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 void main() {
   late Directory dir;
@@ -170,6 +172,27 @@ void main() {
         throwsA(isA<GameLibraryException>()),
       );
     });
+  });
+
+  test('a refused .desktop is explained in French', () async {
+    final file = File('${dir.path}/x.desktop')
+      ..writeAsStringSync('[Desktop Entry]\nName=X\nExec=x\nNoDisplay=true\n');
+    final container = ProviderContainer(
+      overrides: [
+        stringsProvider.overrideWithValue(const AppStrings('fr')),
+        gameLibraryPortProvider.overrideWithValue(
+          LinuxGameLibrary(environment: const {}),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(settingsActionsProvider).addApplication(file.path);
+
+    expect(
+      container.read(toastProvider)?.message,
+      'Impossible d’ajouter l’application : Entrée .desktop non lançable',
+    );
   });
 
   test('adding then removing an application rewrites config.toml', () async {

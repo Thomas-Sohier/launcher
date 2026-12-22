@@ -6,7 +6,6 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
-import 'package:switch_launcher/src/lifecycle/linux/steam_game_launcher.dart';
 
 /// Records signals sent to single pids; every pid is alive until killed.
 class _Signals implements PosixSignals {
@@ -150,9 +149,9 @@ void main() {
       launcher().launch(game),
       throwsA(
         isA<ProcessLaunchException>().having(
-          (e) => e.message,
-          'message',
-          SteamGameLauncher.elsewhereMessage,
+          (e) => e.reason,
+          'reason',
+          ProcessLaunchFailure.steamElsewhere,
         ),
       ),
     );

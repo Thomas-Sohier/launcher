@@ -11,14 +11,16 @@ class GuideInputCoordinator {
   GuideInputCoordinator({
     required InputIsolationService? service,
     required Duration Function() timeout,
-    required void Function(String message) onError,
+    required void Function(String detail) onReleaseError,
   }) : _service = service,
        _timeout = timeout,
-       _onError = onError;
+       _onReleaseError = onReleaseError;
 
   final InputIsolationService? _service;
   final Duration Function() _timeout;
-  final void Function(String message) _onError;
+
+  /// A refused [acquire] is worded by its caller, which knows what failed.
+  final void Function(String detail) _onReleaseError;
 
   bool _held = false;
   int _generation = 0;
@@ -44,12 +46,12 @@ class GuideInputCoordinator {
         timeout: _timeout(),
       );
     } catch (error) {
-      _onError('Guide menu was not opened: input isolation error: $error');
+      Log.input.warning('input isolation error: $error');
       return false;
     }
     if (!result.acquired) {
-      _onError(
-        'Guide menu was not opened: input isolation failed (${result.code.name}).'
+      Log.input.warning(
+        'input isolation failed (${result.code.name}).'
         '${result.message == null ? '' : ' ${result.message}'}',
       );
       return false;
@@ -71,7 +73,7 @@ class GuideInputCoordinator {
       generation: _generation,
     );
     if (!result.released) {
-      _onError(
+      _onReleaseError(
         'Input isolation remains active (${result.code.name}).'
         '${result.message == null ? '' : ' ${result.message}'}',
       );

@@ -46,6 +46,7 @@ Tests : `lifecycle_controller_test.dart`, `launch_notice_test.dart`,
 | RG-LAN-07 | **Y** pendant un démarrage demande le profil de performance : il s'ouvre dès que le jeu tourne. La demande est oubliée si le démarrage échoue. |
 | RG-LAN-08 | Si l'application ouvre une nouvelle fenêtre après la première, la plus récente devient la sienne (cas d'un AppImage qui lance le vrai jeu). |
 | RG-LAN-09 | Sans compositeur disponible, l'accueil reste utilisable et **A** affiche une erreur. |
+| RG-LAN-10 | Un second **A** pendant un démarrage est ignoré sans message. |
 
 ## 2. Session, pause et reprise — `RG-SES`
 

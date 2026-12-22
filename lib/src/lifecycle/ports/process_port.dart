@@ -113,14 +113,22 @@ abstract interface class ProcessPort {
   Future<void> dispose();
 }
 
-/// The application could not be started (translated by the implementation).
-class ProcessLaunchException implements Exception {
-  const ProcessLaunchException(this.message);
+enum ProcessLaunchFailure {
+  /// The Steam client runs where its games cannot be shown.
+  steamElsewhere,
 
-  final String message;
+  /// Steam never started the game.
+  steamNotStarted,
+}
+
+/// The application could not be started, for a reason the player can be told.
+class ProcessLaunchException implements Exception {
+  const ProcessLaunchException(this.reason);
+
+  final ProcessLaunchFailure reason;
 
   @override
-  String toString() => 'ProcessLaunchException: $message';
+  String toString() => 'ProcessLaunchException: ${reason.name}';
 }
 
 /// The launch was abandoned through `isCancelled` before the app appeared.
