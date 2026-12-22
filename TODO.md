@@ -60,10 +60,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `AppSourcePort`, `SteamLibrary`, `FlatpakApps`, `DesktopEntries`, réglages
   `source_*`, ids `steam:`/`flatpak:`/`desktop:`, lancement Steam à la demande
   (`steam -silent steam://rungameid/<appid>`, `steamAppId` dans le spec).
-- [ ] **`close_steam_after_game` non appliqué** : le réglage existe (défaut
-  `true`) mais le cycle de vie ne ferme pas Steam. Le jeu est désormais suivi
-  par l'arbre de son reaper (`SteamGameLauncher`) ; reste, à sa fin,
-  `steam -shutdown` (seulement si c'est le launcher qui a démarré Steam).
+- [x] **`close_steam_after_game` appliqué** : `steam -shutdown` 5 s après la fin
+  du jeu, seulement si le launcher a démarré le client (`SteamGameLauncher`).
 - [ ] **Jeu Steam suivi par son reaper, à valider sur la cible** : lancement
   pendant une mise à jour du client, pause/reprise (SIGSTOP de l'arbre du
   reaper, Steam intact), fermeture depuis le Guide, retour à l'accueil quand
@@ -84,16 +82,17 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `options_menu.dart` contournent `strings.text`.
 - [x] **`appSourceEnabled` ignore un kind inconnu** (`_ => false`) en silence
   (`app_sources_provider.dart`).
-- [ ] **Doublon possible Ryujinx** : un `.desktop` Ryujinx/EmuDeck apparaîtrait
-  aussi dans « Applications » ; filtrer les lanceurs d'émulateurs côté
-  `DesktopEntries`/`FlatpakApps`.
+- [x] **Doublon Ryujinx** : ses entrées Flatpak et `.desktop` sont masquées tant
+  que la source *Émulation* liste des jeux (`withoutEmulatorLaunchers`).
 - [x] **Retrait d'une application manuelle** : son id reste dans
   `favorite_entries`/`hidden_entries` (`SettingsActions.removeApplication`),
   contrairement à `removeFromList`. Le premier correctif comparait l'id nu à
   des ids `local:<id>` et ne nettoyait rien ; corrigé, avec un test « masquer,
   retirer, rajouter ».
-- [ ] **Message de `GameLibraryException` non traduit** à l'ajout d'une
-  application (`SettingsActions.addApplication`).
+- [x] **Message de `GameLibraryException`** à l'ajout d'une application : traduit,
+  avec un test.
+- [ ] **Erreurs d'ajout hors `GameLibraryException`** (`FileSystemException`…) :
+  affichées brutes.
 - [x] **`manualEntry` lit le `.desktop` par `File`** direct, sans lecture
   injectable (`manual_application.dart`).
 - [x] **Panneau `FilePanel*` (ex-`GameFoldersPanel*`)** : renommé, le panneau sert aussi à l'image
@@ -101,17 +100,14 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [x] **Liste des pastilles du dock dupliquée** : `kDefaultDock`
   (`dock_action.dart`) et la liste littérale de `dockProvider`
   (`focus_provider.dart`).
-- [ ] **« Une application est déjà active » non traduit** : un second A
-  pendant un démarrage affiche ce message anglais brut ; dire « Démarrage en
-  cours » ou l'ignorer en silence.
+- [x] **Second A pendant un démarrage** : ignoré, dans le journal seulement.
 - [x] **Fermeture des ressources du compositeur dupliquée** dans
   `compositor_providers.dart` (`closeResources` et le `catch`).
 - [x] **Échec d'ouverture du second Xwayland silencieux** : journalisé
   (`[gamescope]`, `launcher.log`) ; aucun message à l'écran, les jeux Steam
   resteraient introuvables sans toast.
-- [ ] **Messages d'échec de lancement non traduits** : hors échecs Steam
-  (`ProcessLaunchException`, traduits), `AppController` publie des chaînes
-  anglaises brutes (`Failed to spawn …`) affichées en toast.
+- [x] **Messages d'échec du cycle de vie** : typés (`LifecycleError`), une phrase
+  courte par cas, le détail dans le journal.
 
 - [x] **Batterie dans la barre d'état** : `BatteryPort`, `LinuxBattery` (UPower), réglage `show_battery`.
 
@@ -342,10 +338,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   suivis. La luminosité a un uevent (`backlight`) ; `wpctl` n'a pas d'abonnement.
 - [ ] **Mesurer le gain mémoire/CPU** face à la session Steam d'origine
   (référence dans `BUGS.md`).
-- [ ] **Veille dans la session gamescope dédiée** : sans Steam, personne
-  n'assombrit ni n'éteint l'écran (ni gamescope ni steamos-manager). Le
-  launcher devra gérer lui-même le délai (luminosité logind, `wakeDisplay`
-  du compositeur gamescope aujourd'hui vide).
+- [x] **Écran au repos dans la session gamescope dédiée** : atténué puis éteint
+  par le launcher (`ScreenBlanker`, `screen_off_minutes`).
 - [ ] **gamescope (Legion Go, plan C1)** : focus effectif d'un jeu non-Steam via `GAMESCOPECTRL_BASELAYER_APPID` (appid `STEAM_GAME` 0x7F000001+ posé par le launcher) ; overlay Guide `STEAM_OVERLAY`=1 au-dessus d'un jeu plein écran (fenêtre Guide transparente) ; isolation des entrées pendant le Guide ; `GDK_BACKEND=x11` effectif dans la session ; gestionnaire d'erreurs Xlib appelé depuis les deux isolates (plantage confirmé, corrigé par `NativeCallable.listener`, à revalider) ; boucle d'événements X11 (création, `_NET_WM_PID` tardif, focus) ; runner (`gdk/gdkx.h`) jamais compilé.
 - [ ] **gamescope, fenêtres adoptées** : valider sur la Legion Go qu'une
   AppImage à frontend (Recompia → `pkp`) s'affiche seule au lancement, que le
@@ -422,10 +416,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   pour un binaire Wayland, un binaire XWayland et un `start.sh` GOG (le script
   reste-t-il parent du jeu, ou la fenêtre appartient-elle à un PID hors du
   groupe ?).
-- [ ] **Prey ajouté à la main, à valider sur la Legion Go** : trois échecs le
-  21/12/2026, `umu-run` partait sans préfixe ni Proton et téléchargeait en
-  boucle, coupé à 8 s. Corrigé (`manualLaunchSpec`), pas encore relancé sur la
-  console.
+- [x] **Prey ajouté à la main** : démarre sur la Legion Go (22/12/2026, fenêtre
+  du jeu en 5 s environ après celles de Wine).
 - [ ] **`umu-run` + FSR 4** sur la Legion Go (Prey GOG) : GE-Proton
   téléchargée au premier lancement sans faire expirer le démarrage, fenêtre
   retrouvée sous gamescope, FSR 4 INT8 réellement actif
@@ -490,9 +482,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   du dernier lancement rafraîchi chaque minute ; erreur de la page *Manettes*
   traduite et effacée quand la manette répond. Règles :
   `docs/guide-developpeur.md` § 4 et 5.
-- [ ] **`Settings`** : ajouter un champ demande de le recopier à sept endroits,
-  et un oubli dans `merge` ou `==` ne se voit pas à la compilation. Un test qui
-  vérifie chaque champ (aller-retour TOML, `merge`, `==`) le rattraperait.
+- [x] **`Settings`** : chaque champ est vérifié (TOML, `copyWith`, `merge`, `==`)
+  par `test/settings_merge_test.dart`, qui échoue si un champ y manque.
 - [ ] **Menu rapide agrandi (150 %)** : vérifier sur la cible que la ligne
   sélectionnée reste visible en dépliant *Avancé* (défilement réécrit,
   `QuickReveal`, sans test dédié pour ce cas).
@@ -618,8 +609,24 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   d'InputPlumber.
 - [x] **InputPlumber à 12,5 Hz** : installé le 22/12/2026, 5,8 % d'un cœur au
   lieu de 13 à 14 % (`BUGS.md`).
-- [ ] **Reprendre la manette quand InputPlumber redémarre** : reposer cibles et
-  mode d'interception au retour du service (`BUGS.md`).
+- [x] **Reprendre la manette quand InputPlumber redémarre** : cibles et mode
+  d'interception reposés au retour du service, essais bornés.
+- [ ] **Lot du 22/12/2026, à valider sur la Legion Go** :
+  - InputPlumber redémarré à l'accueil, en jeu et menu Guide ouvert :
+    `InterceptMode` 2 / 1 / 2, manette `xb360`, bouton Legion droit, tuiles pavé
+    et gyroscope, ligne « controller restored » au journal. En cas d'échec :
+    `steamosctl switch-to-game-mode`.
+  - Extinction de l'écran : atténuation puis extinction à l'accueil, réveil par
+    stick, A, volume, power et tactile sans action, veille puis réveil écran
+    allumé, jamais pendant un jeu, écran externe, arrêt du launcher écran éteint.
+  - Fermeture de Steam : client reconnu sous Bazzite, pas de fenêtre parasite,
+    deux jeux Steam enchaînés avant et après 5 s.
+  - Temps de jeu : veille en pleine partie non comptée, `play_time.json` écrit
+    quand la session s'arrête en jeu.
+  - Doublon Ryujinx : aucune tuile Ryujinx dans *Applications* (sinon noter
+    l'`Exec` ; AppImage et Flatpak Ryubing ne sont pas reconnus).
+- [ ] **Temps de jeu après un crash du launcher** : l'application dégelée n'est
+  pas réadoptée, son temps n'est plus compté.
 - [ ] **À essayer avant de l'ajouter aux menus** : VRS, capture d'écran
   (gamescope), définition de rendu par jeu (FSR ne sert que si le jeu tourne
   sous la définition de l'écran).

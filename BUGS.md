@@ -42,8 +42,7 @@ Constatés le 21/12/2026, lancement décrit dans `docs/legion_go_runbook.md` §4
   mais cette inhibition ne rallume pas un écran déjà éteint, et KDE ne voit
   pas la manette (InputPlumber en mode 2).
 - **Contournement** : `kscreen-doctor --dpms on` (runbook §5), ou toucher
-  l'écran. Voir aussi l'entrée « Veille dans la session gamescope dédiée » de
-  `TODO.md`.
+  l'écran.
 
 ## Legion Go, InputPlumber 0.86.1
 
@@ -64,15 +63,6 @@ Constatés le 21/12/2026, lancement décrit dans `docs/legion_go_runbook.md` §4
   `sample_rate: 12.5` dans les deux blocs `imu`. Mesuré après : 5,8 % d'un cœur
   au lieu de 13 à 14 %. La copie est à refaire si Bazzite met à jour le fichier
   d'origine. Le défaut est dans InputPlumber, pas encore signalé.
-
-### Manette perdue dans le launcher quand InputPlumber redémarre
-
-- **Symptôme** : après `systemctl restart inputplumber`, launcher ouvert, son
-  réglage n'est pas remis : `InterceptMode` à 0 et manette virtuelle
-  `xbox-elite` au lieu de `xb360` (relevé le 22/12/2026, trois minutes après).
-- **Cause** : `InputPlumberInputService` ne pose `SetTargetDevices` et le mode
-  d'interception qu'à son démarrage et ne suit pas le retour du service.
-- **Contournement** : relancer la session (`steamosctl switch-to-game-mode`).
 
 ### Couper le pavé tactile par `FilteredEvents` : noms à corriger
 

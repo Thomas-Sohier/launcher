@@ -58,7 +58,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_launching_profile_1920x1080.png` | même carte avec le profil du jeu : « 60 FPS · 15 W · FSR », rappel **Y** |
 | `toast_info_1920x1080.png`, `toast_error_1920x1080.png` | toast de confirmation (accent) et d'échec (rouge) par-dessus l'accueil |
 | `level_osd_volume_2560x1600.png` | indicateur de volume (OSD) en haut à gauche : icône, barre de niveau, « 45 % » |
-| `home_last_launch_1920x1080.png` | accueil avec historique : « Dernier lancement : RetroArch · il y a 2 h » dans la bande vide sous la rangée |
+| `home_last_launch_1920x1080.png` | accueil avec historique : « Dernier lancement : RetroArch · il y a 2 h · 12 h jouées » dans la bande vide sous la rangée |
 | `home_dock_1920x1080.png` | accueil, focus sur le dock |
 | `home_favorites_1920x1080.png` | accueil, rangée des favoris (Y) |
 | `home_all_software_1920x1080.png` | rangée coupée à la limite par défaut (12), tuile « Tous les logiciels » sélectionnée |
@@ -84,6 +84,7 @@ flutter test --update-goldens test/screenshot_test.dart
 | `settings_appearance_1920x1080.png` | Paramètres › Accueil, ligne « Ordre des tuiles » sélectionnée |
 | `settings_appearance_accent_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›` |
 | `settings_appearance_volume_1920x1080.png` | Paramètres › Audio, « Volume » sélectionné : barre de niveau, pourcentage, chevrons |
+| `settings_screen_off_1920x1080.png` | Paramètres › Affichage, « Extinction de l'écran » sélectionnée (session gamescope dédiée seulement) |
 | `settings_status_bar_1920x1080.png` | Paramètres › Accueil, section « Barre d'état », ligne « Horloge » sélectionnée |
 | `settings_row_limit_1920x1080.png` | Paramètres › Accueil, « Tuiles par rangée » en cours de réglage (chevrons, rappels ←/→, L/R, A, B) |
 | `settings_ui_scale_1920x1080.png` | Paramètres › Affichage, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
