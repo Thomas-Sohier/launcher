@@ -24,6 +24,7 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
+target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::EPOXY)
 if(GTK_LAYER_SHELL_FOUND)
   target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK_LAYER_SHELL)
   target_compile_definitions(${BINARY_NAME} PRIVATE HAVE_GTK_LAYER_SHELL=1)

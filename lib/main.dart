@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/frame_monitor.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/input/wake_shield.dart';
+import 'package:switch_launcher/src/app/launcher_binding.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/low_battery_alerts.dart';
 import 'package:switch_launcher/src/app/motion_gate.dart';
@@ -39,7 +40,7 @@ import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/widgets/freeze_when_hidden.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  LauncherBinding.ensureInitialized();
   _installLogging();
   final inputPlumber = await detectInputPlumber();
   // Audio is best-effort and off the boot path: the worker opens the sound
@@ -152,6 +153,7 @@ class _ShellHost extends ConsumerWidget {
     ref.watch(shellControllerProvider.notifier);
     ref.watch(lowBatteryAlertsProvider);
     ref.watch(frameMonitorProvider);
+    ref.watch(coveredMainViewProvider);
 
     final shell = ref.read(shellControllerProvider.notifier);
     return MotionGate(

@@ -23,7 +23,11 @@ abstract interface class OverlayHost {
   bool get isDisposed;
 
   /// False when the pause failed: the session is then already torn down.
-  Future<bool> pause(AppInstance inst, {required String context});
+  Future<bool> pause(
+    AppInstance inst, {
+    required String context,
+    required bool keepOnScreen,
+  });
 
   /// Ends the session after a failure.
   Future<void> fail(AppInstance inst, LifecycleErrorKind kind, String reason);
@@ -140,16 +144,26 @@ class OverlayCoordinator {
       return;
     }
 
+    // From the home, the menu stays on the home.
+    final above =
+        inst.inFront && (await _guideWindow?.drawsAboveApplication() ?? false);
+    if (!_isActive(inst)) {
+      await _input.release();
+      return;
+    }
     final wasRunning = inst.state == LifecycleState.running;
     if (wasRunning && inst.isPausable) {
-      if (!await _host.pause(inst, context: 'Guide')) return;
-    } else if (inst.entry.launchSpec.profile != AppProfile.realtime) {
+      if (!await _host.pause(inst, context: 'Guide', keepOnScreen: above)) {
+        return;
+      }
+    } else if (!above && inst.entry.launchSpec.profile != AppProfile.realtime) {
       // A realtime client must remain on its current workspace: the
       // layer-shell surface is what puts Guide above it without switching
       // away from the fullscreen stream. Paused/background local sessions
       // still return to the launcher workspace before showing the menu.
       try {
         await _compositor.showLauncher();
+        inst.inFront = false;
       } catch (error) {
         await _restoreInputAfterGuideFailure(
           inst,
@@ -168,6 +182,11 @@ class OverlayCoordinator {
     // available; it must not make the menu interactive before this point.
     try {
       await _guideWindow?.show();
+      if (above && _guideWindow?.visible == false && _isActive(inst)) {
+        // The menu is in the launcher after all: it has to be seen.
+        await _compositor.showLauncher();
+        inst.inFront = false;
+      }
     } catch (error) {
       await _restoreInputAfterGuideFailure(
         inst,
@@ -220,6 +239,7 @@ class OverlayCoordinator {
         return;
       }
       await _compositor.showLauncher();
+      inst.inFront = false;
       if (!_isActive(inst)) {
         await _input.release();
         return;

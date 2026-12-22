@@ -73,5 +73,12 @@ l'échelle avec des bandes noires (16:9 sur l'écran 16:10 de la Legion Go).
 fenêtre Guide sur leur moniteur, et les réajuste sur `size-changed` /
 `monitors-changed`. Après régénération de `linux/`, réajouter
 `screen_fit.cc` dans `linux/runner/CMakeLists.txt` et l'appel
-`if (screen_fit_under_gamescope()) screen_fit_to_monitor(window);` après
+`screen_fit_to_monitor(window)` (sous `screen_fit_under_gamescope`) après
 `gtk_window_set_default_size` dans `my_application.cc`.
+
+## Surimpression Wayland (option)
+
+`main.cc` ouvre le socket Wayland de gamescope avant `g_application_run`,
+`my_application.cc` place alors la fenêtre principale sur X11, et
+`linux/CMakeLists.txt` demande `epoxy` (lié dans `linux/runner/CMakeLists.txt`)
+pour libérer le contexte EGL de Flutter. Raisons : `docs/guide-window.md`.

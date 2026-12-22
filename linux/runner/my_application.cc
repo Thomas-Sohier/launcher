@@ -64,6 +64,10 @@ static void guide_method_call_cb(FlMethodChannel* channel,
       }
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
     }
+  } else if (g_strcmp0(method, "aboveApplicationsOnly") == 0) {
+    g_autoptr(FlValue) result = fl_value_new_bool(
+        guide_window_above_applications_only(self->guide_window));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
   } else if (g_strcmp0(method, "hide") == 0) {
     guide_window_hide(self->guide_window);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -88,11 +92,30 @@ static void create_channels(MyApplication* self) {
       self->guide_channel, guide_method_call_cb, self, nullptr);
 }
 
+// The default display is gamescope's Wayland socket (see main.cc): the main
+// window goes to X11, where gamescope can focus it. NULL when it already does.
+static GdkScreen* x11_screen_beside_overlay() {
+  if (g_strcmp0(g_getenv("SWITCH_LAUNCHER_WAYLAND_OVERLAY"), "1") != 0 ||
+      g_getenv("GAMESCOPE_WAYLAND_DISPLAY") == nullptr) {
+    return nullptr;
+  }
+#ifdef GDK_WINDOWING_X11
+  if (GDK_IS_X11_DISPLAY(gdk_display_get_default())) return nullptr;
+  gdk_set_allowed_backends("x11");
+  GdkDisplay* display = gdk_display_open(g_getenv("DISPLAY"));
+  if (display != nullptr) return gdk_display_get_default_screen(display);
+#endif
+  g_warning("Wayland overlay: no X11 display for the main window");
+  return nullptr;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  GdkScreen* x11_screen = x11_screen_beside_overlay();
+  if (x11_screen != nullptr) gtk_window_set_screen(window, x11_screen);
 
   // Use a header bar when running in GNOME as this is the common style used
   // by applications and is the setup most users will be using (e.g. Ubuntu
@@ -122,7 +145,10 @@ static void my_application_activate(GApplication* application) {
   }
 
   gtk_window_set_default_size(window, 1280, 720);
-  if (screen_fit_under_gamescope()) screen_fit_to_monitor(window);
+  if (screen_fit_under_gamescope(
+          gtk_widget_get_display(GTK_WIDGET(window)))) {
+    screen_fit_to_monitor(window);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -142,6 +168,9 @@ static void my_application_activate(GApplication* application) {
   // Requires the view to be realized so we can start rendering.
   g_signal_connect(view, "first-frame", G_CALLBACK(first_frame_cb), self);
   gtk_widget_realize(GTK_WIDGET(view));
+  if (x11_screen != nullptr) {
+    screen_fit_release_gl_around_paint(GTK_WIDGET(window));
+  }
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   create_channels(self);

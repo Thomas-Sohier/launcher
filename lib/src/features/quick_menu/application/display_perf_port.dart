@@ -95,6 +95,9 @@ abstract interface class DisplayPerfPort {
 
   Future<DisplayPerfState> read();
 
+  /// Fréquence (Hz) à laquelle l'écran tourne vraiment ; null = inconnue.
+  Future<int?> readActiveRate();
+
   /// Libère les ressources du backend.
   Future<void> dispose();
 
@@ -120,6 +123,8 @@ class UnsupportedDisplayPerf implements DisplayPerfPort {
 
   @override
   Future<DisplayPerfState> read() async => DisplayPerfState.unavailable;
+  @override
+  Future<int?> readActiveRate() async => null;
   @override
   Future<void> dispose() async {}
   @override

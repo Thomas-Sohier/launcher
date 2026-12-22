@@ -279,6 +279,18 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   la fréquence annoncée est la bonne (144 Hz, ou celle limitée par gamescope) et
   qu'une image du menu Guide, dessinée dans sa propre vue, est bien comptée ;
   puis relever les écrans qui dépassent le budget.
+  Relevé du 22/12/2026 : 144 Hz annoncés pour 60 réels. Le relevé prend
+  désormais la fréquence de gamescope (`DisplayPerfPort.readActiveRate`) ;
+  vérifier `at 60 Hz` avec la limite à 60.
+- [ ] **Surimpression Wayland des menus en jeu** (`docs/guide-window.md`) :
+  validée sur Nightjar le 22/12/2026 (menu rapide et menu Guide au-dessus du
+  jeu). Reste à vérifier : le toucher, les avis de batterie, un jeu Steam, et
+  Recompia à 15 W (avant : raster p95 37 à 92 ms, 15 à 30 images/s).
+- [ ] **Activer la surimpression par défaut** : `SWITCH_LAUNCHER_WAYLAND_OVERLAY`
+  n'est posée qu'à la main dans le fichier de session de la console ;
+  `deploy/install.sh bazzite` l'écraserait. Rendre aussi `libgtk-layer-shell-dev`
+  obligatoire au build : sans elle, l'option est ignorée sans erreur de
+  compilation.
 - [ ] **Écran de lancement sur la Legion Go** : fluidité du flou à valider sur
   la Legion Go (calculé une fois, puis agrandi). La barre de progression
   s'arrête désormais 12 s après que le jeu a l'écran : vérifier sur un jeu

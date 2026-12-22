@@ -96,7 +96,8 @@ static GdkMonitor* monitor_for_window(GtkWindow* main_window) {
 
 GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window) {
   GuideMode mode;
-  if (screen_fit_under_gamescope()) {
+  // The Wayland display, when main.cc opened one beside X11.
+  if (screen_fit_under_gamescope(gdk_display_get_default())) {
     mode = GUIDE_MODE_GAMESCOPE;
   } else {
 #ifndef HAVE_GTK_LAYER_SHELL
@@ -138,7 +139,11 @@ GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window) {
     gtk_layer_set_exclusive_zone(guide->window, 0);
     gtk_layer_set_keyboard_mode(guide->window,
                                 GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE);
-    gtk_layer_set_monitor(guide->window, monitor_for_window(main_window));
+    // A monitor of the X11 display means nothing on this one.
+    if (gtk_widget_get_display(GTK_WIDGET(main_window)) ==
+        gdk_display_get_default()) {
+      gtk_layer_set_monitor(guide->window, monitor_for_window(main_window));
+    }
   }
 #else
   (void)main_window;
@@ -172,6 +177,10 @@ GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window) {
   gtk_widget_show(GTK_WIDGET(guide->view));
   gtk_widget_realize(GTK_WIDGET(guide->window));
   gtk_widget_realize(GTK_WIDGET(guide->view));
+  if (gtk_widget_get_display(GTK_WIDGET(main_window)) !=
+      gdk_display_get_default()) {
+    screen_fit_release_gl_around_paint(GTK_WIDGET(guide->window));
+  }
 
 #ifdef GDK_WINDOWING_X11
   // Realized but unmapped: declare the overlay hidden from the start.
@@ -183,6 +192,11 @@ GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window) {
 
 int64_t guide_window_view_id(GuideWindow* window) {
   return window == nullptr ? -1 : fl_view_get_id(window->view);
+}
+
+gboolean guide_window_above_applications_only(GuideWindow* window) {
+  return window != nullptr && window->mode == GUIDE_MODE_LAYER_SHELL &&
+         g_getenv("GAMESCOPE_WAYLAND_DISPLAY") != nullptr;
 }
 
 static void guide_request(GuideWindow* window, gboolean notice) {

@@ -215,6 +215,16 @@ final applicationOnScreenProvider = Provider<bool>(
   ),
 );
 
+/// Vrai tant que le compositeur montre l'application, même figée sous le menu
+/// Guide : la fenêtre du launcher est alors cachée.
+final applicationInFrontProvider = Provider<bool>(
+  (ref) => ref.watch(
+    lifecycleSnapshotProvider.select(
+      (snapshot) => snapshot.value?.applicationInFront ?? false,
+    ),
+  ),
+);
+
 /// Application kept alive at the launcher by the Guide menu (Home), or null.
 /// The home row shows it as its first tile while the session is retained.
 final retainedSessionProvider = Provider<CatalogApplication?>((ref) {

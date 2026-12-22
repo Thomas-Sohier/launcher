@@ -161,6 +161,7 @@ class AppController {
             applicationId: instance.id,
             title: instance.entry.title,
             guideState: guideState,
+            applicationInFront: instance.inFront && instance.state.isActive,
             inputIsolationState:
                 _guide.service?.isolationState ?? InputIsolationState.released,
             inputIsolationGeneration: _guide.generation,
@@ -575,8 +576,16 @@ class AppController {
   Future<bool> _releaseInputIsolation() => _guide.release();
 
   /// False when the pause failed: the session is then already torn down.
-  Future<bool> _pause(AppInstance inst, {required String context}) async {
-    switch (await _pauser.pause(inst, context: context)) {
+  Future<bool> _pause(
+    AppInstance inst, {
+    required String context,
+    bool keepOnScreen = false,
+  }) async {
+    switch (await _pauser.pause(
+      inst,
+      context: context,
+      keepOnScreen: keepOnScreen,
+    )) {
       case PauseSucceeded():
         return true;
       case PauseFailed(:final kind, :final reason):
@@ -695,8 +704,11 @@ class _ControllerOverlayHost implements OverlayHost {
 
   // Both hand back the controller's own future: no extra turn is added.
   @override
-  Future<bool> pause(AppInstance inst, {required String context}) =>
-      _controller._pause(inst, context: context);
+  Future<bool> pause(
+    AppInstance inst, {
+    required String context,
+    required bool keepOnScreen,
+  }) => _controller._pause(inst, context: context, keepOnScreen: keepOnScreen);
 
   @override
   Future<void> fail(AppInstance inst, LifecycleErrorKind kind, String reason) =>

@@ -57,7 +57,8 @@ peuvent pas valider le forwarding réseau ni le focus d’un compositeur.
   expose le numéro de génération pour ignorer les réponses tardives.
 - La fenêtre native reste un port de présentation : elle ne pilote ni le
   cycle de vie ni la pause métier. `AppController` orchestre l'ordre
-  isolation → pause éventuelle → retour au launcher (`CompositorPort.showLauncher`) → affichage, puis masque la
+  isolation → pause éventuelle → retour au launcher (`CompositorPort.showLauncher`,
+  sauf si la fenêtre se dessine au-dessus de l'application) → affichage, puis masque la
   fenêtre avant le focus/reprise et la libération.
 - La capacité est explicitement limitée aux `/dev/input/event*` découverts.
   Elle ne bloque pas SDL, hidraw ou d'autres voies non
@@ -88,3 +89,53 @@ nativement dans `guide_window_new` — Dart et le canal
 La propriété est écrite via `gdk_property_change` (pas de lien direct libX11
 côté runner). La session doit forcer `GDK_BACKEND=x11` si `WAYLAND_DISPLAY`
 est aussi exporté. Non validé sur la cible : voir `TODO.md`.
+
+## Surimpression Wayland sous gamescope
+
+Désactivé par défaut, activé par `SWITCH_LAUNCHER_WAYLAND_OVERLAY=1`. Essayé
+sur la Legion Go le 22/12/2026 au-dessus de Nightjar à 10 W : raster p95 2,8 ms
+menu ouvert, 24 à 26 ms avant.
+
+Sous X11, Flutter relit chaque image par le processeur (`BUGS.md`). Le prototype
+fait de la fenêtre Guide une surface `layer-shell` sur le socket Wayland de
+gamescope (`GAMESCOPE_WAYLAND_DISPLAY`), où la texture est partagée sans copie :
+
+- `main.cc` ouvre ce socket comme écran GDK par défaut, puis remet
+  l'environnement en place : ni Dart ni les jeux ne le voient ;
+- la fenêtre principale reste en X11, gamescope ne donnant le focus par appid
+  qu'aux fenêtres X11 ;
+- GLX et EGL cohabitent sur le fil principal, qui ne peut pas passer de l'un à
+  l'autre tant qu'un contexte est actif. `screen_fit_release_gl_around_paint`
+  libère avant et après chaque dessin celui de GDK et celui que Flutter active
+  lui-même avec EGL en créant une vue. Sans cela, le premier dessin de l'accueil
+  après la création de la fenêtre fait planter GTK (constaté sur la Legion Go le
+  22/12/2026, menu rapide au-dessus de Nightjar) ;
+- gamescope 3.17 ne dessine pas cette surface quand le programme qui l'a créée
+  a le focus. Le menu Guide ouvert en jeu laisse donc l'application devant,
+  figée par `SIGSTOP` : gamescope garde sa dernière image, et le menu se dessine
+  par-dessus (`GuideWindowPort.drawsAboveApplication`). L'accueil ne revient
+  devant qu'avec *Accueil*, à la fermeture, ou si la fenêtre ne s'affiche pas ;
+- ouvert depuis l'accueil sur une session conservée, le menu Guide reste dessiné
+  dans la fenêtre principale. `AppInstance.inFront` dit lequel des deux est
+  devant.
+
+`tool/overlay_bench/run.sh` compare les deux chemins dans un Sway sans écran
+(construction : en-tête du script).
+
+Vaut pour les deux chemins : Flutter n'envoie aucune image d'une vue vide, et la
+fenêtre garderait celle du menu, revue un instant à l'ouverture suivante.
+`SurfaceTrace` y dessine toujours un pixel invisible ; le banc le vérifie.
+
+Mesure du 22/12/2026 sur le serveur de build, 2560x1600, Sway sans écran, menu
+animé, sans jeu (`tool/overlay_bench/run.sh`) :
+
+| Chemin | Images/s | Raster médian | p95 |
+|---|---|---|---|
+| X11 (actuel) | 22 | 27 ms | 46 ms |
+| Wayland (prototype) | 55 | 0,8 ms | 1,0 ms |
+
+Le raster ne compte plus l'attente du GPU sur le second chemin : comparer
+surtout les images par seconde.
+
+Construction : `libgtk-layer-shell-dev` ; à l'exécution, `libgtk-layer-shell.so.0`
+(déjà présente sur la Legion Go sous Bazzite).

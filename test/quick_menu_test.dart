@@ -85,6 +85,9 @@ class _Port implements QuickSettingsPort {
 }
 
 class _Display implements DisplayPerfPort {
+  @override
+  Future<int?> readActiveRate() async => null;
+
   _Display([
     this.filter = ScalingFilter.linear,
     this.fps = 0,

@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/diagnostics/frame_stats.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -52,9 +53,16 @@ final frameMonitorProvider = Provider<void>((ref) {
     stats.enter(context, fromFrame: during ? current : current + 1);
   }, fireImmediately: true);
 
-  void onTimings(List<FrameTiming> timings) {
-    final budget = frameBudget(_refreshRate());
-    for (final timing in timings) {
+  // Timings wait for the rate the screen really runs at: the one the engine
+  // announces stays at the panel's maximum when the compositor limits it.
+  final display = ref.read(displayPerfPortProvider);
+  final waiting = <FrameTiming>[];
+  var reading = false;
+  int? activeRate;
+
+  void drain() {
+    final budget = frameBudget(activeRate?.toDouble() ?? _refreshRate());
+    for (final timing in waiting) {
       stats.add((
         number: timing.frameNumber,
         start: Duration(
@@ -64,11 +72,26 @@ final frameMonitorProvider = Provider<void>((ref) {
         raster: timing.rasterDuration,
       ), budget);
     }
+    waiting.clear();
+  }
+
+  Future<void> onTimings(List<FrameTiming> timings) async {
+    waiting.addAll(timings);
+    if (reading) return;
+    reading = true;
+    try {
+      activeRate = await display.readActiveRate();
+    } on Object catch (e) {
+      Log.frames.fine('screen rate not read', e);
+    }
+    reading = false;
+    if (ref.mounted) drain();
   }
 
   SchedulerBinding.instance.addTimingsCallback(onTimings);
   ref.onDispose(() {
     SchedulerBinding.instance.removeTimingsCallback(onTimings);
+    drain();
     stats.flush();
   });
 });

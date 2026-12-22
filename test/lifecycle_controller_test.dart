@@ -177,14 +177,30 @@ class _FakeWindow implements GuideWindowPort {
   final events = <String>[];
   bool failShow = false;
 
+  /// Drawn above the application, which then keeps the screen.
+  bool above = false;
+
+  /// [show] draws the menu in the launcher instead.
+  bool fallsBack = false;
+
+  @override
+  bool visible = false;
+
+  @override
+  Future<bool> drawsAboveApplication() async => above;
+
   @override
   Future<void> show() async {
     events.add('show');
     if (failShow) throw StateError('window unavailable');
+    visible = !fallsBack;
   }
 
   @override
-  Future<void> hide() async => events.add('hide');
+  Future<void> hide() async {
+    events.add('hide');
+    visible = false;
+  }
 }
 
 class _FakeCompositor implements CompositorPort {
@@ -649,6 +665,77 @@ void main() {
     await controller.returnToSession();
     expect(controller.state, LifecycleState.running);
     expect(process.events, ['stop', 'continue']);
+  });
+
+  group('a Guide window drawn above the application', () {
+    late _FakeProcess process;
+    late _FakeCompositor compositor;
+    late _FakeWindow window;
+    late AppController controller;
+
+    setUp(() async {
+      process = _FakeProcess();
+      compositor = _FakeCompositor();
+      window = _FakeWindow()..above = true;
+      controller = AppController(
+        compositor: compositor,
+        options: _options,
+        process: process,
+        pausedStore: _FakeStore(),
+        inputIsolation: _FakeIsolation(),
+        guideWindow: window,
+      );
+      addTearDown(controller.dispose);
+      await controller.launch(_entry);
+    });
+
+    int launcherShown() =>
+        compositor.commands.where((c) => c == 'showLauncher').length;
+
+    test('the frozen game stays on screen under the menu', () async {
+      await controller.openGuideMenu();
+      expect(controller.state, LifecycleState.paused);
+      expect(controller.guideState, GuideSessionState.open);
+      expect(process.events, ['stop']);
+      expect(window.visible, isTrue);
+      expect(launcherShown(), 0);
+      expect(controller.snapshot.applicationInFront, isTrue);
+
+      await controller.returnToSession();
+      expect(controller.state, LifecycleState.running);
+      expect(process.events, ['stop', 'continue']);
+      expect(launcherShown(), 0);
+    });
+
+    test(
+      'Home brings the launcher back, and the menu then stays there',
+      () async {
+        await controller.openGuideMenu();
+        await controller.retainSessionAtLauncher();
+        expect(window.visible, isFalse);
+        expect(launcherShown(), 1);
+        expect(controller.snapshot.applicationInFront, isFalse);
+
+        await controller.openGuideMenu();
+        expect(controller.snapshot.applicationInFront, isFalse);
+
+        await controller.returnToSession();
+        expect(controller.snapshot.applicationInFront, isTrue);
+        await controller.openGuideMenu();
+        expect(controller.snapshot.applicationInFront, isTrue);
+      },
+    );
+
+    test(
+      'a window that does not come up leaves the menu in the launcher',
+      () async {
+        window.fallsBack = true;
+        await controller.openGuideMenu();
+        expect(controller.guideState, GuideSessionState.open);
+        expect(launcherShown(), 1);
+        expect(controller.snapshot.applicationInFront, isFalse);
+      },
+    );
   });
 
   test(
@@ -2136,9 +2223,6 @@ class _OnceWindow extends _FakeWindow {
   Completer<void>? showGate;
   Completer<void>? hideGate;
   bool failNextHide = false;
-
-  /// Follows completion order, as a slow native adapter would.
-  bool visible = false;
 
   @override
   Future<void> show() async {

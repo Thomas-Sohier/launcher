@@ -38,6 +38,18 @@ class FocusFeedback {
   }
 }
 
+/// Holds the pulse of the frames below on the accent: above a game, every frame
+/// drawn is taken from it. The short motions (pop, press, bump) stay.
+class FocusPulseOff extends InheritedWidget {
+  const FocusPulseOff({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FocusPulseOff>() != null;
+
+  @override
+  bool updateShouldNotify(FocusPulseOff oldWidget) => false;
+}
+
 /// Keeps the frames below from answering (a modal on its way out).
 class FocusFeedbackMute extends InheritedWidget {
   const FocusFeedbackMute({

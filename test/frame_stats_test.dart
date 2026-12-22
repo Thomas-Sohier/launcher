@@ -7,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:switch_launcher/src/app/frame_monitor.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/diagnostics/frame_stats.dart';
 
 const _budget = Duration(milliseconds: 10);
@@ -184,4 +186,52 @@ void main() {
     expect(lines.single, startsWith('home: 1 frames'));
     expect(lines.single, contains('1 over'));
   });
+
+  testWidgets('the budget is the rate the screen really runs at', (
+    tester,
+  ) async {
+    final lines = <String>[];
+    final level = Logger.root.level;
+    Logger.root.level = Level.FINE;
+    final subscription = Logger.root.onRecord
+        .where((record) => record.loggerName == 'frames')
+        .listen((record) => lines.add(record.message));
+    addTearDown(() {
+      Logger.root.level = level;
+      return subscription.cancel();
+    });
+    final container = ProviderContainer(
+      overrides: [
+        lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
+        appControllerProvider.overrideWithValue(null),
+        displayPerfPortProvider.overrideWithValue(const _Display(48)),
+      ],
+    );
+    container.read(frameMonitorProvider);
+    tester.binding.platformDispatcher.onReportTimings!([
+      FrameTiming(
+        vsyncStart: 0,
+        buildStart: 0,
+        buildFinish: 1000,
+        rasterStart: 1000,
+        rasterFinish: 19000,
+        rasterFinishWallTime: 19000,
+        frameNumber: 1000,
+      ),
+    ]);
+    await tester.pump();
+    container.dispose();
+    await tester.pump();
+    expect(lines.single, contains('at 48 Hz'));
+    expect(lines.single, contains('0 over'));
+  });
+}
+
+class _Display extends UnsupportedDisplayPerf {
+  const _Display(this.rate);
+
+  final int rate;
+
+  @override
+  Future<int?> readActiveRate() async => rate;
 }

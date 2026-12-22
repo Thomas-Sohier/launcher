@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
+import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_snapshot.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 
 class _FakeGuideWindow implements GuideWindowPlatform {
   int createCalls = 0;
@@ -17,6 +21,11 @@ class _FakeGuideWindow implements GuideWindowPlatform {
     return 42;
   }
 
+  bool aboveOnly = false;
+
+  @override
+  Future<bool> aboveApplicationsOnly() async => aboveOnly;
+
   @override
   Future<void> show() async => showCalls++;
 
@@ -27,6 +36,18 @@ class _FakeGuideWindow implements GuideWindowPlatform {
 
   @override
   Future<void> hide() async => hideCalls++;
+}
+
+class _Controller extends Fake implements AppController {
+  bool inFront = false;
+
+  @override
+  LifecycleSnapshot get snapshot => LifecycleSnapshot(
+    state: LifecycleState.paused,
+    applicationId: 'a',
+    title: 'A',
+    applicationInFront: inFront,
+  );
 }
 
 void main() {
@@ -97,6 +118,40 @@ void main() {
     expect(platform.hideCalls, 1);
     expect(container.read(launcherViewsProvider).nativeGuideVisible, isTrue);
   });
+
+  test(
+    'a window drawn above applications only leaves the launcher alone',
+    () async {
+      final platform = _FakeGuideWindow()..aboveOnly = true;
+      final controller = _Controller();
+      final container = ProviderContainer(
+        overrides: [
+          guideWindowPlatformProvider.overrideWithValue(platform),
+          appControllerProvider.overrideWithValue(controller),
+        ],
+      );
+      addTearDown(container.dispose);
+      final views = container.read(launcherViewsProvider.notifier);
+      bool visible() =>
+          container.read(launcherViewsProvider).nativeGuideVisible;
+
+      expect(await views.drawsAboveApplication(), isTrue);
+      // Guide menu opened from the home: the launcher has the screen.
+      await views.show();
+      expect(platform.showCalls, 0);
+      expect(visible(), isFalse);
+
+      // Above the application, then the launcher comes back to the front.
+      controller.inFront = true;
+      await views.show();
+      expect(platform.showCalls, 1);
+      expect(visible(), isTrue);
+      controller.inFront = false;
+      await views.show();
+      expect(platform.hideCalls, 1);
+      expect(visible(), isFalse);
+    },
+  );
 
   test('view states are equal by value', () {
     const state = LauncherViewsState(guideViewId: 1, guideVisible: true);

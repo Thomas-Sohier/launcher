@@ -16,6 +16,7 @@ class LifecycleSnapshot {
     this.inputIsolationState = InputIsolationState.released,
     this.inputIsolationGeneration = 0,
     this.launching = false,
+    this.applicationInFront = false,
   });
 
   final LifecycleState state;
@@ -32,6 +33,10 @@ class LifecycleSnapshot {
   /// screen yet.
   final bool launching;
 
+  /// The compositor shows the application, running or frozen, and not the
+  /// launcher. A menu may be drawn above it.
+  final bool applicationInFront;
+
   /// The application owns the screen: nothing of the launcher is visible,
   /// except a quick menu opened above it.
   bool get applicationOnScreen =>
@@ -46,11 +51,13 @@ class LifecycleSnapshot {
       guideState == other.guideState &&
       inputIsolationState == other.inputIsolationState &&
       inputIsolationGeneration == other.inputIsolationGeneration &&
-      launching == other.launching;
+      launching == other.launching &&
+      applicationInFront == other.applicationInFront;
 
   @override
   int get hashCode => Object.hash(
     launching,
+    applicationInFront,
     state,
     applicationId,
     title,

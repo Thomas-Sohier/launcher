@@ -32,6 +32,7 @@ class LinuxDisplayPerf implements DisplayPerfPort {
   static const tearingAtom = 'GAMESCOPE_ALLOW_TEARING';
   static const pidAtom = 'GAMESCOPE_PID';
   static const externalAtom = 'GAMESCOPE_DISPLAY_IS_EXTERNAL';
+  static const activeRateAtom = 'GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK';
 
   /// Null quand la session n'exporte pas le fichier VRS.
   final String? vrsConfigPath;
@@ -106,6 +107,12 @@ class LinuxDisplayPerf implements DisplayPerfPort {
       vrs: r[6] as VrsMode?,
       screenRates: r[7]! as List<int>,
     );
+  }
+
+  @override
+  Future<int?> readActiveRate() async {
+    final hz = await _get(activeRateAtom, 0);
+    return hz == null || hz <= 0 ? null : hz;
   }
 
   /// gamescope ne publie pas ces fréquences : elles sont dans ses arguments,

@@ -36,6 +36,12 @@ class _Window implements GuideWindowPort {
   final _Steps steps;
 
   @override
+  bool get visible => false;
+
+  @override
+  Future<bool> drawsAboveApplication() async => false;
+
+  @override
   Future<void> show() => steps.run('show');
 
   @override

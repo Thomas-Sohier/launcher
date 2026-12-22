@@ -25,6 +25,12 @@ GuideWindow* guide_window_new(FlEngine* engine, GtkWindow* main_window);
 /** Returns the Flutter view id to use with dart:ui's PlatformDispatcher. */
 int64_t guide_window_view_id(GuideWindow* window);
 
+/**
+ * TRUE when the compositor only draws the window above other programs: gamescope
+ * leaves out a layer-shell surface while its own client has the focus.
+ */
+gboolean guide_window_above_applications_only(GuideWindow* window);
+
 /** Requests visibility. The window is only shown after an explicit request. */
 void guide_window_show(GuideWindow* window);
 

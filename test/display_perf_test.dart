@@ -117,6 +117,14 @@ void main() {
       expect((await p.read()).sharpness, 20);
     });
 
+    test('the active rate is what gamescope reports, else unknown', () async {
+      expect(await make().readActiveRate(), isNull);
+      x11.props[LinuxDisplayPerf.activeRateAtom] = [60];
+      expect(await make().readActiveRate(), 60);
+      x11.fail = true;
+      expect(await make().readActiveRate(), isNull);
+    });
+
     test('an unreachable session reads as nothing', () async {
       final s = await LinuxDisplayPerf(
         openSession: () async => throw const X11Exception('no display'),

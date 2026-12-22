@@ -53,6 +53,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
     value: 1,
   );
   var _animate = true;
+  var _pulses = true;
 
   late final AnimationController _lift = AnimationController.unbounded(
     vsync: this,
@@ -77,6 +78,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
     _pop.duration = focus.pop;
     // Accessibility setting, also used by widget tests to settle frames.
     _animate = context.motion.enabled;
+    _pulses = !FocusPulseOff.of(context);
     _sync(popIn: false);
     if (!_animate) {
       _lift.value = widget.active ? 1 : 0;
@@ -171,7 +173,9 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
       _pop.value = 1;
       return;
     }
-    if (popIn || !_pulse.isAnimating) {
+    if (!_pulses) {
+      _pulse.value = 0;
+    } else if (popIn || !_pulse.isAnimating) {
       _pulse
         ..value = 0
         ..repeat(reverse: true, count: _pulsePasses);

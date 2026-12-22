@@ -10,6 +10,9 @@ import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 class _Display implements DisplayPerfPort {
+  @override
+  Future<int?> readActiveRate() async => null;
+
   _Display(this.log);
   final List<String> log;
   bool failFps = false;

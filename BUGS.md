@@ -87,3 +87,32 @@ dans le journal d'InputPlumber) : toujours relire la propriété après écritur
 - **À essayer** : une veille de 15 min sur batterie, console posée, puis relire
   `/sys/power/suspend_stats/{last_hw_sleep,total_hw_sleep}` (0 après une veille
   de 25 s, trop courte pour conclure).
+
+## Legion Go, partie de Recompia du 22/12/2026 (build `15f8634`)
+
+### Menu rapide lent par-dessus un jeu
+
+- **Symptôme** : 15 à 30 images/s menu ouvert, à 60 Hz. Raster p95 de 37 à
+  92 ms, build de 2 à 5 ms le plus souvent. Même menu depuis l'accueil :
+  raster p95 9,8 ms.
+  Menu Guide, jeu gelé : 19 ms.
+- **Cause principale** (lue dans le moteur Flutter du serveur de build, pas
+  profilée) : sous X11, donc dans gamescope, `fl_view_renderer.cc` ne partage
+  pas la texture avec GTK. `fl_compositor_opengl.cc` relit chaque image par
+  `glReadPixels`, puis GTK la renvoie au GPU : 16 Mo par vue en 2560×1600. La
+  lecture attend que le GPU ait fini, d'où un coût qui grimpe avec le jeu.
+- **Corrigé avec la surimpression Wayland** (`docs/guide-window.md`), active sur
+  la Legion Go mais pas par défaut (`SWITCH_LAUNCHER_WAYLAND_OVERLAY=1`). Sur
+  Nightjar à 10 W : menu rapide, raster p95 2,8 ms et 1 image sur 93 hors
+  budget ; menu Guide, 1 sur 119. Pas encore mesuré sur Recompia à 15 W.
+- **Reste** :
+  1. sans cette option, la relecture coûte toujours 26 ms par image (37 images/s
+     sur Nightjar), même avec l'accueil caché non dessiné (`CoveredMainView`) et
+     le contour fixe (`FocusPulseOff`) ;
+  2. la fenêtre principale reste en X11 : l'accueil, et les menus ouverts depuis
+     l'accueil, passent encore par la relecture (raster p95 25 à 40 ms relevé
+     le 22/12/2026) ;
+  3. la vue du Guide, une fois créée, est redessinée avec chaque image de
+     l'accueil ;
+  4. le halo du contour est un trait flouté, que le chemin rapide d'Impeller
+     (formes pleines seulement) ne prend pas.

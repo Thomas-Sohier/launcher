@@ -130,8 +130,10 @@ grep '\[frames\]' ~/.local/state/switch-launcher/launcher.log | tail -40
   `settings`, `controllers`, `guide menu`, `quick menu`. Les autres fenêtres
   (Alimentation, options…) comptent pour l'écran qu'elles couvrent.
 - `over` : images dont le build (fil Dart) ou le raster (fil GPU) dépasse le
-  budget, tiré de la fréquence que l'écran annonce (60 Hz sinon). Vérifier les
-  `Hz` de la ligne : une fréquence inattendue fausse le compte.
+  budget, tiré de la fréquence que gamescope applique, sinon de celle que
+  l'écran annonce (60 Hz à défaut). Vérifier les `Hz` de la ligne contre
+  `DISPLAY=:0 xprop -root GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK`. Les builds
+  jusqu'à `15f8634` comptent toujours à 144 Hz.
 - `p95` à 0,25 ms près ; `in … s` va de la première à la dernière image
   comptée, repos compris.
 - En `info`, seules les tranches avec au moins une image hors budget sont
@@ -141,6 +143,13 @@ grep '\[frames\]' ~/.local/state/switch-launcher/launcher.log | tail -40
   les images (menu Guide ouvert après une heure de jeu). La tranche en cours est
   perdue si le launcher est tué.
 - Seul un build *release* donne des temps exploitables.
+
+**FPS d'un jeu** : le launcher ne les mesure pas. Recompia les écrit toutes les
+10 s dans son propre journal (parties précédentes dans `pkp.log.prev*`) :
+
+```bash
+grep -E 'hitch: [0-9]+ frames in|session summary' ~/Games/Pokopia/Recompia-*/pkp.log
+```
 
 ## 4. Lancer un essai
 

@@ -444,7 +444,7 @@ son enfant tel quel : les tests de widgets et les goldens ne changent pas.
 
 ## Focus et sons
 
-Tout élément sélectionnable porte `FocusFrame` (`launcher_ui`, `focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `LauncherFocusStyle.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`packages/launcher_ui/test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour ; le soulèvement, la pression et le rebond sont des transformations de peinture (ni reconstruction ni mise en page de l'enfant), voir « Mouvement ». La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
+Tout élément sélectionnable porte `FocusFrame` (`launcher_ui`, `focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `LauncherFocusStyle.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`packages/launcher_ui/test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour ; le soulèvement, la pression et le rebond sont des transformations de peinture (ni reconstruction ni mise en page de l'enfant), voir « Mouvement ». Dans la fenêtre Guide, donc au-dessus d'un jeu, `FocusPulseOff` la remplace par la couleur d'accent fixe : chaque image dessinée y est prise au jeu. La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
 
 Les sons sont déclenchés par les classes de surface (`app/shell/input/`) selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker et surcharge le provider. Les tests restent ainsi silencieux sans configuration. Le worker écrit dans un `SoundOutputPort` (ALSA sur Linux via `LinuxSoundOutput`, repli muet ailleurs), choisi par `platformSoundOutput()` dans `providers/audio_providers.dart`.
 
@@ -582,6 +582,16 @@ pleine construction. `test/freeze_when_hidden_test.dart` vérifie qu'aucune imag
 n'est demandée pendant dix minutes de jeu. Les
 événements bruts d'une manette (`InputService.onInput`) ne traversent les
 isolates que si la page Manettes les écoute.
+
+**Fenêtre principale couverte.** Flutter redessine toutes les vues à chaque
+image. Quand la fenêtre Guide est affichée au-dessus d'une application que le
+compositeur montre (`applicationInFrontProvider`), `LauncherBinding`
+(`app/launcher_binding.dart`, mixin `CoveredMainView`) n'envoie plus l'image de
+la fenêtre principale au moteur ; construction et mise en page continuent. Une
+dernière image part quand elle est couverte, une autre si sa taille change, une
+autre à la fin. Pas quand le launcher est devant :
+l'accueil se voit alors derrière le voile. `test/launcher_binding_test.dart` compte
+les images envoyées.
 
 **Alertes de batterie.** `lowBatteryAlertsProvider` (`app/low_battery_alerts.dart`)
 suit UPower et, en jeu, les seuls uevents du noyau pour les manettes

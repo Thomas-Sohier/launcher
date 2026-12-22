@@ -32,6 +32,38 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
   });
 
+  testWidgets('above a game the outline pops in, then rests at once', (
+    tester,
+  ) async {
+    final theme = LauncherTheme(accent: const Color(0xFF00C3E3));
+    Future<void> pump({required bool active}) => tester.pumpWidget(
+      MaterialApp(
+        home: LauncherUiScope(
+          theme: theme,
+          child: LauncherStyleScope(
+            unit: 1,
+            child: FocusPulseOff(
+              child: Center(
+                child: FocusFrame(
+                  active: active,
+                  child: const SizedBox.square(dimension: 100),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await pump(active: false);
+    await tester.pumpAndSettle();
+    await pump(active: true);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'pop');
+    await tester.pump(theme.at(1).focus.pop);
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'no pulse');
+  });
+
   testWidgets('only the last focused frame answers, then everything rests', (
     tester,
   ) async {

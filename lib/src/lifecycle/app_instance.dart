@@ -43,6 +43,9 @@ class AppInstance {
   void attachWindow(CompositorWindow window) => _window = window;
   void detachWindow() => _window = null;
 
+  /// The compositor shows it, running or frozen, and not the launcher.
+  bool inFront = true;
+
   LifecycleState get state => _state;
   LifecycleState _state;
 

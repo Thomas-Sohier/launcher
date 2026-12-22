@@ -53,6 +53,7 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # System-level dependencies.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+pkg_check_modules(EPOXY REQUIRED IMPORTED_TARGET epoxy)
 # gtk-layer-shell is optional at build time so the same source still builds a
 # testable mono-window fallback on machines without the native development
 # package. The target kiosk build should install libgtk-layer-shell-dev.

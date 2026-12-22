@@ -75,7 +75,13 @@ class PauseController {
 
   /// The record is written before SIGSTOP, so that a crash in between never
   /// leaves a frozen application nobody knows about.
-  Future<PauseResult> pause(AppInstance inst, {required String context}) async {
+  ///
+  /// With [keepOnScreen] the frozen application stays in front.
+  Future<PauseResult> pause(
+    AppInstance inst, {
+    required String context,
+    bool keepOnScreen = false,
+  }) async {
     Log.lifecycle.info('pausing "${inst.id}" for $context (SIGSTOP)');
     _emit(inst, LifecycleState.pausing);
     try {
@@ -100,7 +106,10 @@ class PauseController {
     }
     if (failure == null) {
       try {
-        await _compositor.showLauncher();
+        if (!keepOnScreen) {
+          await _compositor.showLauncher();
+          inst.inFront = false;
+        }
         _emit(inst, LifecycleState.paused);
         return const PauseSucceeded();
       } catch (error) {
@@ -129,6 +138,7 @@ class PauseController {
         }
       }
       await _compositor.showApplication(inst.windowId);
+      inst.inFront = true;
       if (!_isActive(inst)) return const ResumeSessionGone();
       if (!_process.isAlive(inst.scope)) {
         throw StateError('application exited while returning to session');
