@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -16,7 +15,7 @@ void main() {
     // Profile: "Name" is informational, the picture rows follow.
     expect(navigation.intoContent(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 1);
-    expect(kSettingsSchema[0].rows[1].action, SettingsRowAction.cycleAvatar);
+    expect(kSettingsSchema[0].rows[1].editor, isNotNull);
 
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 2);
@@ -35,15 +34,6 @@ void main() {
     );
     expect(controllers.rows[1].action, SettingsRowAction.openControllers);
     expect(controllers.selectableRowIndexes, [0, 1]);
-  });
-
-  test('appearance choices cycle and recover from custom values', () {
-    expect(nextAccentChoice(const Color(0xFF00E5FF)).label, 'Blue');
-    expect(nextAccentChoice(const Color(0xFF123456)).label, 'Cyan');
-    expect(nextTileRatioChoice(16 / 9).label, '3:2');
-    expect(nextTileRatioChoice(1.234).label, '16:9');
-    expect(nextVolumeChoice(.7), .8);
-    expect(nextVolumeChoice(1), .2);
   });
 
   test('the library opens the manager of the applications added by hand', () {
@@ -104,7 +94,7 @@ void main() {
       [for (final row in rows) row.label],
       ['Language', 'Accent colour', 'Interface size', 'Tile shape'],
     );
-    expect(rows[2].stepper, isNotNull);
+    expect(rows.every((row) => row.editor != null), isTrue);
     for (var row = 1; row < rows.length; row++) {
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, row);
@@ -127,14 +117,15 @@ void main() {
       expect(navigation.intoContent(), isTrue);
       // The "Grid" heading (0) is skipped.
       expect(container.read(settingsNavProvider).rowIndex, 1);
-      expect(home.rows[3].stepper, isNotNull);
-      expect(home.rows[4].stepper, isNotNull);
+      for (final row in [1, 2, 3, 4, 6]) {
+        expect(home.rows[row].editor, isNotNull);
+      }
       // The "Status bar" heading (5) and the "Dock" heading (11) are skipped.
       for (final (row, action) in [
-        (2, SettingsRowAction.toggleHomeOrder),
+        (2, null),
         (3, null),
         (4, null),
-        (6, SettingsRowAction.cycleClock),
+        (6, null),
         (7, SettingsRowAction.toggleDate),
         (8, SettingsRowAction.toggleNetwork),
         (9, SettingsRowAction.toggleBattery),
@@ -195,23 +186,26 @@ void main() {
     });
   });
 
-  test('rows opening a screen, cycling or depending on another say so', () {
-    RowDef row(String label) => [
-      for (final cat in kSettingsSchema) ...cat.rows,
-    ].firstWhere((r) => r.label == label);
-    expect(row('Picture').cycles, isTrue);
-    for (final label in [
-      'Choose a picture…',
-      'Connected controllers',
-      'Game folders',
-      'Added applications',
-    ]) {
-      expect(row(label).navigates, isTrue, reason: label);
-    }
-    const steamOff = Settings(steamSource: false);
-    expect(row('Close Steam after the game').isEnabled(steamOff), isFalse);
-    expect(row('Tile order').description, isNotNull);
-  });
+  test(
+    'rows opening a screen, edited in place or depending on another say so',
+    () {
+      RowDef row(String label) => [
+        for (final cat in kSettingsSchema) ...cat.rows,
+      ].firstWhere((r) => r.label == label);
+      expect(row('Picture').editor, isNotNull);
+      for (final label in [
+        'Choose a picture…',
+        'Connected controllers',
+        'Game folders',
+        'Added applications',
+      ]) {
+        expect(row(label).navigates, isTrue, reason: label);
+      }
+      const steamOff = Settings(steamSource: false);
+      expect(row('Close Steam after the game').isEnabled(steamOff), isFalse);
+      expect(row('Tile order').description, isNotNull);
+    },
+  );
 
   test('every section heading is translated', () {
     const french = AppStrings('fr');

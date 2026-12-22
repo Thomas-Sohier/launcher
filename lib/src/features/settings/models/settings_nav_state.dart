@@ -16,7 +16,7 @@ class SettingsNavState {
   final bool onContent;
   final bool learning;
 
-  /// Value of the numeric row being set, not saved yet; null when no row
+  /// Editor position of the value being set, not saved yet; null when no row
   /// holds the focus.
   final int? editValue;
 

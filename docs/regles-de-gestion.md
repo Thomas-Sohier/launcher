@@ -201,7 +201,7 @@ Tests : `config_test.dart`, `config_reload_test.dart`,
 | RG-CFG-03 | Un réglage est actif dès qu'il est enregistré ; si l'écriture échoue, l'ancienne valeur reste et une erreur s'affiche. |
 | RG-CFG-04 | Deux enregistrements rapprochés ne s'écrasent pas : seuls les champs réellement modifiés sont repris. |
 | RG-CFG-05 | Une valeur hors limites est ramenée dans les limites : `ui_scale` 0,75–1,5, `home_row_limit` 6–100, `grid_columns` 3–10, `sound_volume` 0–1. |
-| RG-CFG-06 | Un réglage numérique se modifie en brouillon : **A** enregistre, **B** annule. Une valeur inchangée n'écrit rien. |
+| RG-CFG-06 | Un réglage à plusieurs valeurs (nombre ou liste) se modifie en brouillon : **A** entre dans la ligne, **←/→** changent, **A** enregistre, **B** annule. Une valeur inchangée n'écrit rien ; une valeur hors liste est conservée. Un interrupteur bascule dès **A**. |
 | RG-CFG-07 | Les dossiers inconnus de cette version dans `folder_sources` sont conservés à l'enregistrement. |
 | RG-CFG-08 | Changer de langue confirme dans la langue choisie. |
 

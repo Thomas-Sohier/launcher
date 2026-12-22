@@ -65,9 +65,9 @@ class SettingsInput extends ShellInput {
           sfx(
             notifier.intoContent() ? SoundEffect.select : SoundEffect.boundary,
           );
-        } else if (nav.row.stepper case final stepper?) {
+        } else if (nav.row.editor case final editor?) {
           sfx(SoundEffect.select);
-          notifier.startEditing(stepper.read(ref.read(settingsProvider)));
+          notifier.startEditing(editor.position(ref.read(settingsProvider)));
         } else {
           switch (nav.row.action) {
             // "Connected controllers" leads to the Controllers page: the row's
@@ -95,8 +95,8 @@ class SettingsInput extends ShellInput {
     }
   }
 
-  /// A numeric row holds the focus: ←/→ move the value by a step, L/R by a
-  /// large one, A saves it and B puts the saved value back.
+  /// A row holds the focus: ←/→ move the value by a step, L/R by a large one
+  /// (numbers only), A saves it and B puts the saved value back.
   void _edit(NavKey key, SettingsNavState nav, int value) {
     final notifier = ref.read(settingsNavProvider.notifier);
     switch (key) {
@@ -113,7 +113,7 @@ class SettingsInput extends ShellInput {
       case NavKey.a:
         sfx(SoundEffect.select);
         notifier.stopEditing();
-        run(ref.read(settingsActionsProvider).saveStepper(nav.row, value));
+        run(ref.read(settingsActionsProvider).saveEdit(nav.row, value));
       case NavKey.b:
         sfx(SoundEffect.back);
         notifier.stopEditing();

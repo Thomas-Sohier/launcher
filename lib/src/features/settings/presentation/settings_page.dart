@@ -423,7 +423,14 @@ class _SettingRowHost extends ConsumerWidget {
       isSelected: isSelected,
       view: view,
       settings: settings,
-      value: def.value?.call(view, settings, strings) ?? '',
+      value: switch (def.editor) {
+        final editor? => editor.label(
+          settings,
+          editor.position(settings),
+          strings,
+        ),
+        null => def.value?.call(view, settings, strings) ?? '',
+      },
       editValue: isSelected ? editValue : null,
       enabled: def.isEnabled(settings),
       showRule: next != null && !next.isSectionHeading,
@@ -498,7 +505,7 @@ class _SettingsHintBar extends StatelessWidget {
     if (!row.isSelectable) return null;
     if (row.navigates) return 'Open';
     if (row.isCommand) return 'Run';
-    if (row.stepper != null) return 'Adjust';
+    if (row.editor != null) return 'Adjust';
     return 'Change';
   }
 
@@ -506,8 +513,10 @@ class _SettingsHintBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = context.launcher.strings;
     final gap = SizedBox(width: context.style.settings.footerHintGap);
-    if (nav.row.stepper case final stepper? when nav.editing) {
-      final large = stepper.format(stepper.largeStep);
+    if (nav.row.editor case final editor? when nav.editing) {
+      final large = editor.largeStep == 0
+          ? null
+          : editor.label(settings, editor.largeStep, strings);
       return ControllerHintBar(
         children: [
           ControllerHint(
@@ -515,10 +524,12 @@ class _SettingsHintBar extends StatelessWidget {
             label: strings.text('Adjust'),
           ),
           gap,
-          ControllerHint(button: 'L', label: '−$large'),
-          gap,
-          ControllerHint(button: 'R', label: '+$large'),
-          gap,
+          if (large != null) ...[
+            ControllerHint(button: 'L', label: '−$large'),
+            gap,
+            ControllerHint(button: 'R', label: '+$large'),
+            gap,
+          ],
           const ControllerHint(button: 'A', label: 'OK'),
           gap,
           ControllerHint(button: 'B', label: strings.text('Cancel')),

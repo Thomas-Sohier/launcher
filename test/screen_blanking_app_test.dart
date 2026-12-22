@@ -132,12 +132,6 @@ void main() {
       expect(read('never'), 5);
     });
 
-    test('cycles through the choices', () {
-      expect(nextScreenOffChoice(0), 2);
-      expect(nextScreenOffChoice(5), 10);
-      expect(nextScreenOffChoice(30), 0);
-    });
-
     test('the row exists only where the launcher blanks', () {
       final display = kSettingsSchema.firstWhere((c) => c.title == 'Display');
       final row = display.rows.indexWhere((r) => r.label == 'Screen off');

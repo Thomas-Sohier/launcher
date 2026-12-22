@@ -171,8 +171,9 @@ Les providers sont **écrits à la main** : pas de génération de code.
    `test/settings_merge_test.dart` échoue tant que le champ n'a pas sa ligne
    dans `_fields` et sa place à chacun de ces endroits.
 2. La ligne dans `features/settings/models/settings_schema.dart`.
-3. L'action dans `SettingsRowAction` et `SettingsActions.execute`, ou un
-   `RowStepper` pour un nombre.
+3. Pour un interrupteur ou une commande : l'action dans `SettingsRowAction` et
+   `SettingsActions.execute`. Pour une valeur à plusieurs choix : un
+   `NumberEditor` ou un `ChoiceEditor` dans la ligne du schéma.
 4. S'il concerne l'accueil : `HomeLayout` ou `StatusBarPrefs`.
 5. La traduction dans `i18n/strings.dart` (la clé est le texte anglais).
 6. `config/config.example.toml`, le tableau du `README.md`, et un test.

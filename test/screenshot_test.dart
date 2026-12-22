@@ -1248,7 +1248,18 @@ void main() {
       'settings_status_bar_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 3, rowIndex: 5, onContent: true),
+      settings(categoryIndex: 3, rowIndex: 6, onContent: true),
+    ),
+  );
+  testWidgets(
+    'Accent colour being set 1920x1080',
+    (t) => capture(
+      t,
+      'settings_accent_editing_1920x1080',
+      1920,
+      1080,
+      // Editor position 2 (Purple) over the stored cyan.
+      settings(categoryIndex: 2, rowIndex: 1, onContent: true, editValue: 2),
     ),
   );
   testWidgets(

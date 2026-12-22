@@ -52,6 +52,7 @@ class SettingsStyle {
   double get sidebarGap => 20 * unit;
   double get chevronSize => 27 * unit;
   double get valueChevronSize => 24 * unit;
+  double get stepperTextMinWidth => 52 * unit;
   double get contentHorizontalPadding => 52 * unit;
   double get contentTopPadding => 38 * unit;
   double get contentBottomPadding => 30 * unit;
@@ -202,10 +203,9 @@ class SettingsStyle {
     border: Border.all(color: colors.accent, width: focusBorderWidth),
   );
 
-  /// Chevron of a row value: invisible (or [faint] for a stepper) until the row
-  /// holds the focus.
-  Color valueChevron({required bool shown, bool faint = false}) =>
-      shown ? colors.accent : colors.muted.withValues(alpha: faint ? .35 : 0);
+  /// Chevron of an editable row value: dimmed until the row holds the focus.
+  Color valueChevron({required bool lit}) =>
+      lit ? colors.accent : colors.muted.withValues(alpha: .35);
 
   /// Chevron beside a value being stepped: dimmed at the bounds.
   Color stepperChevron({required bool enabled}) =>

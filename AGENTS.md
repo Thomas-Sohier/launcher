@@ -78,11 +78,12 @@ flutter test --update-goldens test/screenshot_test.dart
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes (pastille de batterie par manette quand le pilote la rapporte) |
-| `settings_profile_1920x1080.png` | Paramètres › Profil : nom, image de profil (cycle des couleurs prédéfinies), entrée « Choisir une image… » |
+| `settings_profile_1920x1080.png` | Paramètres › Profil : nom, image de profil (liste des couleurs prédéfinies), entrée « Choisir une image… » |
 | `settings_profile_picture_1920x1080.png` | Paramètres › Profil › Choisir une image… : navigateur en mode image (images avant sous-dossiers, pas de « Utiliser ce dossier ») |
 | `settings_application_editor_1920x1080.png` | Paramètres › Bibliothèque › une application ajoutée : éditeur (commande, image, bouton Guide sélectionné, plein écran, retrait) |
 | `settings_appearance_1920x1080.png` | Paramètres › Accueil, ligne « Ordre des tuiles » sélectionnée |
 | `settings_appearance_accent_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›` |
+| `settings_accent_editing_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » en cours de réglage : pastille violette et `‹ Purple ›` sur le cyan enregistré, rappels ←/→, A, B sans L/R |
 | `settings_appearance_volume_1920x1080.png` | Paramètres › Audio, « Volume » sélectionné : barre de niveau, pourcentage, chevrons |
 | `settings_screen_off_1920x1080.png` | Paramètres › Affichage, « Extinction de l'écran » sélectionnée (session gamescope dédiée seulement) |
 | `settings_status_bar_1920x1080.png` | Paramètres › Accueil, section « Barre d'état », ligne « Horloge » sélectionnée |

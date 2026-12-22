@@ -239,8 +239,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   (fréquences, durées), jamais écoutés. Ajuster dans
   `lib/src/features/audio/application/sound_synth.dart` ; audition via
   `dart run tool/play_sounds.dart`.
-- [x] **Volume dans les Paramètres** : ligne « Volume » (20 % → 100 %) dans
-  Apparence.
+- [x] **Volume dans les Paramètres** : ligne « Volume » (5 % → 100 %, pas de
+  5 %) dans *Paramètres › Audio*.
 - [x] **Choix de la sortie ALSA** : clé `sound_device`, lue au démarrage.
 - [ ] **Son de démarrage** : absent.
 - [ ] **HDMI** : la coupure du premier son n'est qu'atténuée (2,5 s de

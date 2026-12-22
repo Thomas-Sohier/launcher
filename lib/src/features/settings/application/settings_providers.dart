@@ -41,12 +41,13 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     screenBlanking: ref.read(screenPowerPortProvider).isSupported,
   );
 
-  /// Learning and setting a number keep the focus where it is.
+  /// Learning and setting a value keep the focus where it is.
   bool get _busy => state.learning || state.editing;
 
-  /// Holds the focus on the selected numeric row, starting from [value].
+  /// Holds the focus on the selected row, starting from position [value] of
+  /// its editor.
   bool startEditing(int value) {
-    if (_busy || !state.onContent || state.row.stepper == null) return false;
+    if (_busy || !state.onContent || state.row.editor == null) return false;
     state = state.copyWith(editValue: value);
     return true;
   }
@@ -54,15 +55,16 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   /// Moves the value being set by [direction] steps, large ones when
   /// [large]; false at the bound.
   bool adjust(int direction, {bool large = false}) {
-    final (value, stepper) = (state.editValue, state.row.stepper);
-    if (value == null || stepper == null) return false;
-    final next = stepper.move(value, direction, large: large);
+    final (value, editor) = (state.editValue, state.row.editor);
+    if (value == null || editor == null) return false;
+    final settings = ref.read(settingsProvider);
+    final next = editor.move(settings, value, direction, large: large);
     if (next == value) return false;
     state = state.copyWith(editValue: next);
     return true;
   }
 
-  /// Lets go of the numeric row; the caller saves the value or drops it.
+  /// Lets go of the edited row; the caller saves the value or drops it.
   void stopEditing() => state = state.copyWith(clearEditValue: true);
 
   bool up() {

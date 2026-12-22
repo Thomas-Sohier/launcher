@@ -31,8 +31,8 @@ class SettingRowTile extends StatelessWidget {
   final SettingsView view;
   final Settings settings;
 
-  /// Value being set with the arrows, shown between chevrons that fade at
-  /// the bounds; null when the row does not hold the focus.
+  /// Editor position being set with the arrows, shown between chevrons that
+  /// fade at the bounds; null when the row does not hold the focus.
   final int? editValue;
 
   @override
@@ -48,17 +48,24 @@ class SettingRowTile extends StatelessWidget {
       enabled: enabled,
       showRule: showRule,
       navigates: def.navigates,
-      value: _value(),
+      value: _value(context),
     );
   }
 
-  Widget _value() {
-    if ((editValue, def.stepper) case (final edited?, final stepper?)) {
+  Widget _value(BuildContext context) {
+    final editor = def.editor;
+    if ((editValue, editor) case (final edited?, final editor?)) {
+      final strings = context.launcher.strings;
+      // The illustration follows the value being set.
+      final preview = editor.write(settings, edited);
       return ValueStepper(
-        text: stepper.format(edited),
-        widestText: stepper.format(stepper.max),
-        canDecrease: edited > stepper.min,
-        canIncrease: edited < stepper.max,
+        text: editor.label(settings, edited, strings),
+        widestTexts: editor.labels(settings, strings),
+        canDecrease: edited > editor.min(settings),
+        canIncrease: edited < editor.max(settings),
+        level: def.level?.call(preview),
+        swatch: def.swatch?.call(preview),
+        previewRatio: _previewRatio(preview),
       );
     }
     if (def.toggle case final on?) {
@@ -68,15 +75,15 @@ class SettingRowTile extends StatelessWidget {
       text: value,
       level: def.level?.call(settings),
       swatch: def.swatch?.call(settings),
-      previewRatio: switch (def.preview) {
-        final preview? => preview(settings) ?? 16 / 9,
-        null => null,
-      },
-      chevrons: (def.cycles || def.stepper != null) && def.isSelectable,
-      // At rest a stepper shows faint chevrons: ←/→ set it once entered.
-      faintChevrons: def.stepper != null,
+      previewRatio: _previewRatio(settings),
+      chevrons: editor != null,
       selected: isSelected,
       readOnly: !def.isSelectable,
     );
   }
+
+  double? _previewRatio(Settings settings) => switch (def.preview) {
+    final preview? => preview(settings) ?? 16 / 9,
+    null => null,
+  };
 }

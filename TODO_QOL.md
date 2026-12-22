@@ -71,12 +71,12 @@ système et passent par un contrat (`AGENTS.md`, § Portabilité).
 
 - [x] **Valeurs en texte brut** : chaque ligne dit ce qu'elle contient sans
   le nommer. `RowDef` porte la décoration (`toggle`, `swatch`, `level`,
-  `preview`, `cycles`) : les réglages marche/arrêt affichent un interrupteur
+  `preview`, `editor`) : les réglages marche/arrêt affichent un interrupteur
   (pastille qui glisse, accent quand c'est actif), la couleur d'accentuation
   sa pastille, le volume une barre de niveau suivie du pourcentage, la forme
-  des tuiles un rectangle au rapport choisi, et toute valeur qui défile
-  d'une liste se cadre de chevrons `‹ valeur ›` (place réservée, chevrons
-  allumés avec le focus, jamais de valeur qui saute).
+  des tuiles un rectangle au rapport choisi, et toute valeur à plusieurs
+  choix se cadre de chevrons `‹ valeur ›` (atténués au repos, allumés avec le
+  focus ; **A** entre dans la ligne, **←/→**, **A** enregistre, **B** annule).
 - [x] **Taille de l'interface** : `ui_scale` (75–150 %) réglable dans
   *Paramètres › Apparence* et appliqué à tous les écrans.
 - [ ] **Catégorie Affichage** : `overscan_safe_area_fraction` seulement en

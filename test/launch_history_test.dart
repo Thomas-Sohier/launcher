@@ -16,7 +16,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -355,11 +355,14 @@ void main() {
       final actions = container.read(settingsActionsProvider);
       expect(folder(), ['local:c', 'local:a', 'local:b']);
 
-      await actions.execute(SettingsRowAction.toggleHomeOrder);
+      final row = [
+        for (final category in kSettingsSchema) ...category.rows,
+      ].firstWhere((r) => r.label == 'Tile order');
+      await actions.saveEdit(row, HomeOrder.config.index);
       expect(container.read(settingsProvider).homeOrder, HomeOrder.config);
       expect(folder(), ['local:a', 'local:b', 'local:c']);
 
-      await actions.execute(SettingsRowAction.toggleHomeOrder);
+      await actions.saveEdit(row, HomeOrder.recent.index);
       expect(container.read(settingsProvider).homeOrder, HomeOrder.recent);
       expect(folder(), ['local:c', 'local:a', 'local:b']);
     });

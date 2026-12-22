@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_organiz
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/editing/row_editor.dart';
 
 import 'settings_row_action.dart';
 import 'settings_view.dart';
@@ -17,8 +18,7 @@ class RowDef {
     this.label, {
     this.value,
     this.action,
-    this.stepper,
-    this.cycles = false,
+    this.editor,
     this.swatch,
     this.toggle,
     this.level,
@@ -34,14 +34,10 @@ class RowDef {
   final RowValue? value;
   final SettingsRowAction? action;
 
-  /// A numeric setting: A holds the focus on the row, the arrows change the
-  /// value, A saves it and B puts it back.
-  final RowStepper? stepper;
+  /// A multi-value setting: A holds the focus on the row, the arrows change
+  /// the value, A saves it and B puts it back. Its label replaces [value].
+  final RowEditor<Settings>? editor;
   final bool isSectionHeading;
-
-  /// The action walks through a list: the focused row frames its value with
-  /// chevrons so the value reads as scrollable.
-  final bool cycles;
 
   /// The action opens a sub-screen or panel rather than changing a value.
   final bool navigates;
@@ -79,41 +75,8 @@ class RowDef {
 
   /// Informational rows and section headings are skipped by controller focus.
   bool get isSelectable =>
-      (action != null || stepper != null) && !isSectionHeading;
+      (action != null || editor != null) && !isSectionHeading;
 }
-
-/// A whole number set from the controller, between [min] and [max]: ←/→
-/// move it by [step], L/R by [largeStep].
-class RowStepper {
-  const RowStepper({
-    required this.min,
-    required this.max,
-    required this.read,
-    required this.write,
-    this.step = 1,
-    this.largeStep = 10,
-    this.format = _plain,
-  });
-  final int min;
-  final int max;
-  final int step;
-  final int largeStep;
-  final int Function(Settings settings) read;
-  final Settings Function(Settings settings, int value) write;
-
-  /// How the value reads on the row and in the confirmation toast.
-  final String Function(int value) format;
-
-  static String _plain(int value) => '$value';
-
-  /// [value] moved by [direction] steps (large ones when [large]), kept
-  /// within [min]..[max].
-  int move(int value, int direction, {bool large = false}) =>
-      (value + direction * (large ? largeStep : step)).clamp(min, max);
-}
-
-/// Interface size row, in percent of the screen-height scaling.
-String uiScaleLabel(int percent) => '$percent %';
 
 class CatDef {
   const CatDef(this.title, this.icon, this.rows, {this.browsable = false});
@@ -161,53 +124,10 @@ const settingsTileRatioChoices = <({String label, double ratio})>[
   (label: 'Square', ratio: 1),
 ];
 
-String accentChoiceLabel(Color color, AppStrings strings) =>
-    settingsAccentChoices
-        .where((choice) => choice.color == color)
-        .map((choice) => strings.text(choice.label))
-        .firstOrNull ??
-    strings.text('Custom');
-
-String tileRatioChoiceLabel(double ratio, AppStrings strings) =>
-    settingsTileRatioChoices
-        .where((choice) => (choice.ratio - ratio).abs() < .01)
-        .map((choice) => strings.text(choice.label))
-        .firstOrNull ??
-    strings.text('Custom');
-
-({String label, Color color}) nextAccentChoice(Color currentColor) {
-  final current = settingsAccentChoices.indexWhere(
-    (choice) => choice.color == currentColor,
-  );
-  return settingsAccentChoices[(current + 1) % settingsAccentChoices.length];
-}
-
-({String label, double ratio}) nextTileRatioChoice(double currentRatio) {
-  final current = settingsTileRatioChoices.indexWhere(
-    (choice) => (choice.ratio - currentRatio).abs() < .01,
-  );
-  return settingsTileRatioChoices[(current + 1) %
-      settingsTileRatioChoices.length];
-}
+String percentLabel(int percent, AppStrings strings) => '$percent %';
 
 String screenOffLabel(int minutes, AppStrings strings) =>
     minutes == 0 ? strings.text('Never') : '$minutes min';
-
-int nextScreenOffChoice(int current) {
-  const choices = Settings.screenOffChoices;
-  return choices[(choices.indexOf(current) + 1) % choices.length];
-}
-
-/// Volume steps offered by Settings; `sound_volume` may hold any value.
-const settingsVolumeChoices = <double>[.2, .4, .6, .8, 1];
-
-String volumeLabel(double volume) => '${(volume * 100).round()} %';
-
-/// The next step above [current], wrapping to the quietest one.
-double nextVolumeChoice(double current) => settingsVolumeChoices.firstWhere(
-  (choice) => choice > current + .01,
-  orElse: () => settingsVolumeChoices.first,
-);
 
 String folderSourcesLabel(Set<String> sources, AppStrings strings) {
   final grouped = CatalogOrganizer.grouped(sources);
@@ -224,32 +144,103 @@ String homeOrderLabel(HomeOrder order, AppStrings strings) =>
       HomeOrder.config => 'Configuration',
     });
 
-/// Clock row: 24-hour, then 12-hour, then hidden.
-String clockLabel(Settings s, AppStrings strings) => strings.text(
-  !s.showClock
-      ? 'Hidden'
-      : switch (s.clockFormat) {
-          ClockFormat.h24 => '24-hour',
-          ClockFormat.h12 => '12-hour',
-        },
+/// Clock row choices; null hides the clock.
+const _clockChoices = <ClockFormat?>[ClockFormat.h24, ClockFormat.h12, null];
+
+String _clockChoiceLabel(ClockFormat? format, AppStrings strings) =>
+    strings.text(switch (format) {
+      null => 'Hidden',
+      ClockFormat.h24 => '24-hour',
+      ClockFormat.h12 => '12-hour',
+    });
+
+const _languageLabels = {'auto': 'Automatic', 'fr': 'French', 'en': 'English'};
+
+/// The avatars the Picture row offers; a picture or another colour is custom.
+final _avatarChoices = <ProfileAvatar>[
+  const AutomaticAvatar(),
+  for (final preset in profileAvatarPresets) ColourAvatar(preset.color),
+];
+
+final _avatarEditor = ChoiceEditor<Settings, ProfileAvatar>(
+  options: _avatarChoices,
+  isCurrent: (s, avatar) => parseProfileAvatar(s.avatar) == avatar,
+  apply: (s, avatar) => s.copyWith(
+    avatar: encodeProfileAvatar(avatar),
+    clearAvatar: avatar is AutomaticAvatar,
+  ),
+  optionLabel: profileAvatarLabel,
+  customLabel: (s, strings) =>
+      profileAvatarLabel(parseProfileAvatar(s.avatar), strings),
 );
 
-Settings nextClockChoice(Settings s) => !s.showClock
-    ? s.copyWith(showClock: true, clockFormat: ClockFormat.h24)
-    : s.clockFormat == ClockFormat.h24
-    ? s.copyWith(clockFormat: ClockFormat.h12)
-    : s.copyWith(showClock: false);
+final _languageEditor = ChoiceEditor<Settings, String>(
+  options: _languageLabels.keys.toList(),
+  isCurrent: (s, language) => s.language == language,
+  apply: (s, language) => s.copyWith(language: language),
+  optionLabel: (language, strings) => strings.text(_languageLabels[language]!),
+);
+
+final _accentEditor = ChoiceEditor<Settings, ({String label, Color color})>(
+  options: settingsAccentChoices,
+  isCurrent: (s, choice) => s.accent == choice.color,
+  apply: (s, choice) => s.copyWith(accent: choice.color),
+  optionLabel: (choice, strings) => strings.text(choice.label),
+);
+
+final _tileRatioEditor = ChoiceEditor<Settings, ({String label, double ratio})>(
+  options: settingsTileRatioChoices,
+  isCurrent: (s, choice) => (choice.ratio - s.tileAspectRatio).abs() < .01,
+  apply: (s, choice) => s.copyWith(tileAspectRatio: choice.ratio),
+  optionLabel: (choice, strings) => strings.text(choice.label),
+);
+
+final _screenOffEditor = ChoiceEditor<Settings, int>(
+  options: Settings.screenOffChoices,
+  isCurrent: (s, minutes) => s.screenOffMinutes == minutes,
+  apply: (s, minutes) => s.copyWith(screenOffMinutes: minutes),
+  optionLabel: screenOffLabel,
+  customLabel: (s, strings) => screenOffLabel(s.screenOffMinutes, strings),
+);
+
+/// None, or every source; any other mix is custom. Folder names this version
+/// does not know are kept by both.
+final _folderSourcesEditor = ChoiceEditor<Settings, bool>(
+  options: const [false, true],
+  isCurrent: (s, all) =>
+      CatalogOrganizer.grouped(s.folderSources).length ==
+      (all ? LibraryFilter.folders.length : 0),
+  apply: (s, all) => s.copyWith(
+    folderSources: {
+      ...s.folderSources.where((name) => !CatalogOrganizer.isKnown(name)),
+      if (all) ...LibraryFilter.folders.map((category) => category.name),
+    },
+  ),
+  optionLabel: (all, strings) => strings.text(all ? 'All sources' : 'None'),
+  customLabel: (s, strings) => folderSourcesLabel(s.folderSources, strings),
+);
+
+final _homeOrderEditor = ChoiceEditor<Settings, HomeOrder>(
+  options: HomeOrder.values,
+  isCurrent: (s, order) => s.homeOrder == order,
+  apply: (s, order) => s.copyWith(homeOrder: order),
+  optionLabel: homeOrderLabel,
+);
+
+final _clockEditor = ChoiceEditor<Settings, ClockFormat?>(
+  options: _clockChoices,
+  isCurrent: (s, format) =>
+      format == null ? !s.showClock : s.showClock && s.clockFormat == format,
+  apply: (s, format) => format == null
+      ? s.copyWith(showClock: false)
+      : s.copyWith(showClock: true, clockFormat: format),
+  optionLabel: _clockChoiceLabel,
+);
 
 final List<CatDef> kSettingsSchema = [
   CatDef('Profile', Icons.account_circle_outlined, [
     RowDef('Name', value: (v, s, strings) => s.userName),
-    RowDef(
-      'Picture',
-      value: (v, s, strings) =>
-          profileAvatarLabel(parseProfileAvatar(s.avatar), strings),
-      action: SettingsRowAction.cycleAvatar,
-      cycles: true,
-    ),
+    RowDef('Picture', editor: _avatarEditor),
     RowDef(
       'Choose a picture…',
       value: (v, s, strings) => strings.text('Browse'),
@@ -323,49 +314,28 @@ final List<CatDef> kSettingsSchema = [
     ),
   ]),
   CatDef('Display', Icons.palette_outlined, [
-    RowDef(
-      'Language',
-      value: (v, s, strings) => switch (s.language) {
-        'fr' => strings.text('French'),
-        'en' => strings.text('English'),
-        _ => strings.text('Automatic'),
-      },
-      action: SettingsRowAction.cycleLanguage,
-      cycles: true,
-    ),
-    RowDef(
-      'Accent colour',
-      value: (v, s, strings) => accentChoiceLabel(s.accent, strings),
-      action: SettingsRowAction.cycleAccent,
-      cycles: true,
-      swatch: (s) => s.accent,
-    ),
+    RowDef('Language', editor: _languageEditor),
+    RowDef('Accent colour', editor: _accentEditor, swatch: (s) => s.accent),
     RowDef(
       'Interface size',
-      value: (v, s, strings) => uiScaleLabel((s.uiScale * 100).round()),
-      stepper: RowStepper(
-        min: (Settings.minUiScale * 100).round(),
-        max: (Settings.maxUiScale * 100).round(),
+      editor: NumberEditor<Settings>(
+        minimum: (Settings.minUiScale * 100).round(),
+        maximum: (Settings.maxUiScale * 100).round(),
         step: 5,
         largeStep: 25,
-        format: uiScaleLabel,
+        format: percentLabel,
         read: (s) => (s.uiScale * 100).round(),
-        write: (s, percent) => s.copyWith(uiScale: percent / 100),
+        apply: (s, percent) => s.copyWith(uiScale: percent / 100),
       ),
     ),
     RowDef(
       'Tile shape',
-      value: (v, s, strings) =>
-          tileRatioChoiceLabel(s.tileAspectRatio, strings),
-      action: SettingsRowAction.cycleTileRatio,
-      cycles: true,
+      editor: _tileRatioEditor,
       preview: (s) => s.tileAspectRatio,
     ),
     RowDef(
       'Screen off',
-      value: (v, s, strings) => screenOffLabel(s.screenOffMinutes, strings),
-      action: SettingsRowAction.cycleScreenOff,
-      cycles: true,
+      editor: _screenOffEditor,
       needsScreenBlanking: true,
       description: 'Idle time on the home screen; the machine stays awake',
     ),
@@ -374,46 +344,35 @@ final List<CatDef> kSettingsSchema = [
     const RowDef('Grid', isSectionHeading: true),
     RowDef(
       'Folder organisation',
-      value: (v, s, strings) => folderSourcesLabel(s.folderSources, strings),
-      action: SettingsRowAction.cycleFolderSources,
-      cycles: true,
+      editor: _folderSourcesEditor,
       description: 'Sources shown as a folder tile on the home screen',
     ),
     RowDef(
       'Tile order',
-      value: (v, s, strings) => homeOrderLabel(s.homeOrder, strings),
-      action: SettingsRowAction.toggleHomeOrder,
-      cycles: true,
+      editor: _homeOrderEditor,
       description: 'Last launched first, or the order of the configuration',
     ),
     RowDef(
       'Tiles per row',
-      value: (v, s, strings) => '${s.homeRowLimit}',
-      stepper: RowStepper(
-        min: Settings.minHomeRowLimit,
-        max: Settings.maxHomeRowLimit,
+      editor: NumberEditor<Settings>(
+        minimum: Settings.minHomeRowLimit,
+        maximum: Settings.maxHomeRowLimit,
         read: (s) => s.homeRowLimit,
-        write: (s, limit) => s.copyWith(homeRowLimit: limit),
+        apply: (s, limit) => s.copyWith(homeRowLimit: limit),
       ),
     ),
     RowDef(
       'Grid columns',
-      value: (v, s, strings) => '${s.gridColumns}',
       description: 'Tiles per row in a folder and in All software',
-      stepper: RowStepper(
-        min: Settings.minGridColumns,
-        max: Settings.maxGridColumns,
+      editor: NumberEditor<Settings>(
+        minimum: Settings.minGridColumns,
+        maximum: Settings.maxGridColumns,
         read: (s) => s.gridColumns,
-        write: (s, columns) => s.copyWith(gridColumns: columns),
+        apply: (s, columns) => s.copyWith(gridColumns: columns),
       ),
     ),
     const RowDef('Status bar', isSectionHeading: true),
-    RowDef(
-      'Clock',
-      value: (v, s, strings) => clockLabel(s, strings),
-      action: SettingsRowAction.cycleClock,
-      cycles: true,
-    ),
+    RowDef('Clock', editor: _clockEditor),
     RowDef(
       'Date',
       action: SettingsRowAction.toggleDate,
@@ -449,9 +408,15 @@ final List<CatDef> kSettingsSchema = [
     ),
     RowDef(
       'Volume',
-      value: (v, s, strings) => volumeLabel(s.soundVolume),
-      action: SettingsRowAction.cycleSoundVolume,
-      cycles: true,
+      editor: NumberEditor<Settings>(
+        minimum: 5,
+        maximum: 100,
+        step: 5,
+        largeStep: 20,
+        format: percentLabel,
+        read: (s) => (s.soundVolume * 100).round(),
+        apply: (s, percent) => s.copyWith(soundVolume: percent / 100),
+      ),
       level: (s) => s.soundVolume,
       enabledWhen: (s) => s.soundEffects,
     ),

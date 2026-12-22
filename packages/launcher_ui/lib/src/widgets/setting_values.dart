@@ -16,7 +16,6 @@ class SettingValue extends StatelessWidget {
     this.swatch,
     this.previewRatio,
     this.chevrons = false,
-    this.faintChevrons = false,
     this.selected = false,
     this.readOnly = false,
   });
@@ -32,51 +31,50 @@ class SettingValue extends StatelessWidget {
   /// Aspect ratio of a [ShapePreview].
   final double? previewRatio;
 
-  /// The value changes in place.
+  /// The arrows change the value once the row is entered: dimmed chevrons
+  /// frame it, lit while the row is selected.
   final bool chevrons;
-
-  /// The chevrons stay visible, dimmed, while the row is not selected.
-  final bool faintChevrons;
   final bool selected;
   final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final gap = SizedBox(width: style.settings.valuePartGap);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (level case final level?) ...[LevelBar(fraction: level), gap],
-        if (swatch case final swatch?) ...[ColourSwatch(color: swatch), gap],
-        if (previewRatio case final ratio?) ...[
-          ShapePreview(ratio: ratio),
-          gap,
-        ],
-        // The chevrons keep their room when the row is not focused, so the
-        // value does not jump as the cursor moves.
-        if (chevrons)
-          _Chevron(left: true, shown: selected, faint: faintChevrons),
+        ..._illustration(context, level, swatch, previewRatio),
+        if (chevrons) _Chevron(left: true, lit: selected),
         Text(
           text,
           style: readOnly ? style.text.valueReadOnly : style.text.value,
         ),
-        if (chevrons)
-          _Chevron(left: false, shown: selected, faint: faintChevrons),
+        if (chevrons) _Chevron(left: false, lit: selected),
       ],
     );
   }
 }
 
-/// A row value that walks through a list: the chevron marks it as a value
-/// that changes in place, and lights up with the focus.
-class _Chevron extends StatelessWidget {
-  const _Chevron({required this.left, required this.shown, this.faint = false});
-  final bool left;
-  final bool shown;
+/// What illustrates a value, before its chevrons.
+List<Widget> _illustration(
+  BuildContext context,
+  double? level,
+  Color? swatch,
+  double? previewRatio,
+) {
+  final gap = SizedBox(width: context.style.settings.valuePartGap);
+  return [
+    if (level != null) ...[LevelBar(fraction: level), gap],
+    if (swatch != null) ...[ColourSwatch(color: swatch), gap],
+    if (previewRatio != null) ...[ShapePreview(ratio: previewRatio), gap],
+  ];
+}
 
-  /// Stays visible, dimmed, while the row is not focused.
-  final bool faint;
+/// Marks a row value that the arrows change once the row is entered.
+class _Chevron extends StatelessWidget {
+  const _Chevron({required this.left, required this.lit});
+  final bool left;
+  final bool lit;
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +82,7 @@ class _Chevron extends StatelessWidget {
     return Icon(
       left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
       size: settings.valueChevronSize,
-      color: settings.valueChevron(shown: shown, faint: faint),
+      color: settings.valueChevron(lit: lit),
     );
   }
 }
@@ -177,17 +175,26 @@ class ValueStepper extends StatelessWidget {
   const ValueStepper({
     super.key,
     required this.text,
-    required this.widestText,
+    required this.widestTexts,
     required this.canDecrease,
     required this.canIncrease,
+    this.level,
+    this.swatch,
+    this.previewRatio,
   });
 
   final String text;
 
-  /// Text of the largest value: the room kept, so the chevrons do not move.
-  final String widestText;
+  /// Texts the value can take: the room of the widest one is kept, so nothing
+  /// moves while the value changes.
+  final List<String> widestTexts;
   final bool canDecrease;
   final bool canIncrease;
+
+  /// As on [SettingValue], following the value being set.
+  final double? level;
+  final Color? swatch;
+  final double? previewRatio;
 
   @override
   Widget build(BuildContext context) {
@@ -205,10 +212,26 @@ class ValueStepper extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        ..._illustration(context, level, swatch, previewRatio),
         chevron(Icons.chevron_left_rounded, NavKey.left, canDecrease),
-        SizedBox(
-          width: size * widestText.length * .5,
-          child: Text(text, textAlign: TextAlign.center, style: textStyle),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: style.settings.stepperTextMinWidth,
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              for (final widest in widestTexts)
+                Visibility(
+                  visible: false,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Text(widest, style: textStyle),
+                ),
+              Text(text, style: textStyle),
+            ],
+          ),
         ),
         chevron(Icons.chevron_right_rounded, NavKey.right, canIncrease),
       ],

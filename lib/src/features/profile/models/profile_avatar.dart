@@ -88,21 +88,6 @@ String? encodeProfileAvatar(ProfileAvatar avatar) => switch (avatar) {
   ImageAvatar(:final path) => path,
 };
 
-/// The next avatar in the row's cycle: automatic, the presets in order, then
-/// automatic again. A picture has no place in the cycle, so A on it goes back
-/// to [AutomaticAvatar].
-ProfileAvatar nextProfileAvatar(ProfileAvatar current) {
-  const presets = profileAvatarPresets;
-  if (current is ImageAvatar) return const AutomaticAvatar();
-  final index = current is ColourAvatar
-      ? presets.indexWhere((preset) => preset.color == current.color)
-      : -1;
-  // Automatic, and a colour outside the presets, restart the cycle.
-  if (index < 0) return ColourAvatar(presets.first.color);
-  if (index == presets.length - 1) return const AutomaticAvatar();
-  return ColourAvatar(presets[index + 1].color);
-}
-
 /// What the *Picture* row reads: the preset's name, `Automatic`, or the
 /// picture's file name.
 String profileAvatarLabel(ProfileAvatar avatar, AppStrings strings) =>

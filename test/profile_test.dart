@@ -15,7 +15,7 @@ import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
@@ -89,8 +89,6 @@ class _Config extends ConfigNotifier {
   );
 }
 
-const _colours = ['Coral', 'Amber', 'Green', 'Blue', 'Violet', 'Pink'];
-
 /// Saving writes `config.toml` for real: wait for the write to land.
 Future<void> _saved(bool Function() done) async {
   for (var i = 0; i < 100 && !done(); i++) {
@@ -142,21 +140,6 @@ void main() {
       expect(
         encodeProfileAvatar(const ImageAvatar('photos/me.png')),
         'photos/me.png',
-      );
-    });
-
-    test('the row cycles automatic, the presets, then automatic again', () {
-      ProfileAvatar avatar = const AutomaticAvatar();
-      final labels = <String>[];
-      for (var i = 0; i < _colours.length + 1; i++) {
-        avatar = nextProfileAvatar(avatar);
-        labels.add(profileAvatarLabel(avatar, const AppStrings('en')));
-      }
-      expect(labels, [..._colours, 'Automatic']);
-      // A picture has no place in the cycle: the next step goes automatic.
-      expect(
-        nextProfileAvatar(const ImageAvatar('me.png')),
-        const AutomaticAvatar(),
       );
     });
 
@@ -329,10 +312,11 @@ void main() {
       );
     });
 
-    test('the row cycles the preset colours and writes the key', () async {
+    test('the row walks the preset colours and writes the key', () async {
       final container = await _container(const Settings());
       final actions = container.read(settingsActionsProvider);
-      await actions.execute(SettingsRowAction.cycleAvatar);
+      final row = kSettingsSchema.first.rows[1];
+      await actions.saveEdit(row, 1);
       await _saved(() => container.read(settingsProvider).avatar != null);
       expect(
         parseProfileAvatar(container.read(settingsProvider).avatar),
@@ -340,12 +324,9 @@ void main() {
       );
 
       // Back to automatic: the key leaves the configuration.
-      var settings = container.read(settingsProvider);
-      for (var i = 0; i < _colours.length; i++) {
-        await actions.execute(SettingsRowAction.cycleAvatar);
-        await pumpEventQueue();
-      }
-      settings = container.read(settingsProvider);
+      await actions.saveEdit(row, 0);
+      await pumpEventQueue();
+      final settings = container.read(settingsProvider);
       expect(settings.avatar, isNull);
       expect(settings.toMap().containsKey('avatar'), isFalse);
     });

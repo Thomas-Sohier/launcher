@@ -380,15 +380,19 @@ void main() {
       );
     });
 
-    test('the clock row cycles 24-hour, 12-hour, hidden', () {
+    test('the clock row offers 24-hour, 12-hour, hidden', () {
       const strings = AppStrings('en');
-      var settings = const Settings();
-      final labels = <String>[];
-      for (var i = 0; i < 4; i++) {
-        labels.add(clockLabel(settings, strings));
-        settings = nextClockChoice(settings);
-      }
-      expect(labels, ['24-hour', '12-hour', 'Hidden', '24-hour']);
+      final editor = [
+        for (final category in kSettingsSchema) ...category.rows,
+      ].firstWhere((r) => r.label == 'Clock').editor!;
+      const settings = Settings();
+      expect(editor.labels(settings, strings), [
+        '24-hour',
+        '12-hour',
+        'Hidden',
+      ]);
+      expect(editor.write(settings, 2).showClock, isFalse);
+      expect(editor.position(editor.write(settings, 1)), 1);
     });
   });
 

@@ -351,16 +351,27 @@ Tout élément sélectionnable porte `FocusFrame` (`launcher_ui`, `focus_frame.d
 
 Les sons sont déclenchés par les classes de surface (`app/shell/input/`) selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker et surcharge le provider. Les tests restent ainsi silencieux sans configuration. Le worker écrit dans un `SoundOutputPort` (ALSA sur Linux via `LinuxSoundOutput`, repli muet ailleurs), choisi par `platformSoundOutput()` dans `providers/audio_providers.dart`.
 
-## Réglages numériques
+## Réglages à plusieurs valeurs
 
 Une ligne de Paramètres porte soit une action (`SettingsRowAction`, exécutée
-par **A**), soit un `RowStepper` (bornes, lecture et écriture dans
-`Settings`). Sur un stepper, **A** passe `SettingsNavState.editValue` à la
-valeur enregistrée : tant qu'elle est non nulle, `SettingsInput` route ←/→
-(±1) et L/R (±10) vers `SettingsNavNotifier.adjust`, et les déplacements du
-notifier sont bloqués. **A** appelle `SettingsActions.saveStepper` (rien
-n'est écrit si la valeur n'a pas changé), **B** abandonne le brouillon. La
-ligne affiche le brouillon entre deux chevrons, éteints aux bornes.
+par **A** : interrupteurs, commandes, sous-écrans, bouton Guide), soit un
+`RowEditor<Settings>` (`lib/src/shared/editing/row_editor.dart`). L'éditeur
+voit la valeur comme une position entière entre `min` et `max` :
+
+- `NumberEditor<S>` : un nombre, `step` et `largeStep` (L/R) ;
+- `ChoiceEditor<S, T>` : une liste d'options nommées, bornée aux deux bouts,
+  sans grand pas. Une valeur enregistrée hors liste occupe la position -1
+  (libellé *Personnalisé* ou le sien) et l'écrire ne change rien.
+
+`S` est libre (`Settings`, une entrée de menu…). Sur une telle ligne, **A**
+passe `SettingsNavState.editValue` à la position enregistrée : tant qu'elle
+est non nulle, `SettingsInput` route ←/→ et L/R vers
+`SettingsNavNotifier.adjust`, et les déplacements du notifier sont bloqués.
+**A** appelle `SettingsActions.saveEdit` (rien n'est écrit si la position n'a
+pas changé ; un changement de langue confirme dans la nouvelle langue), **B**
+abandonne le brouillon. La ligne affiche le brouillon entre deux chevrons,
+éteints aux bornes (`ValueStepper`) ; pastille, forme et niveau suivent la
+valeur en cours, et la place du libellé le plus large est réservée.
 
 ## Compositeur
 

@@ -1,0 +1,189 @@
+// Settings rows with several values: one way of editing them, A to enter,
+// ←/→ to change, A to save, B to cancel.
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+
+void main() {
+  RowDef row(String label) => [
+    for (final category in kSettingsSchema) ...category.rows,
+  ].firstWhere((r) => r.label == label);
+
+  /// Settings open with the cursor on the row [label].
+  Future<(ProviderContainer, _Config, void Function(NavKey))> open(
+    String label, [
+    Settings settings = const Settings(),
+  ]) async {
+    final config = _Config(settings);
+    final container = ProviderContainer(
+      overrides: [
+        configProvider.overrideWith(() => config),
+        assetsRootProvider.overrideWithValue('/unused'),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(configProvider.future);
+    container.read(shellControllerProvider.notifier).openSettings();
+    final category = kSettingsSchema.indexWhere(
+      (c) => c.rows.any((r) => r.label == label),
+    );
+    final index = kSettingsSchema[category].rows.indexWhere(
+      (r) => r.label == label,
+    );
+    final nav = container.read(settingsNavProvider.notifier);
+    nav.selectCategory(category);
+    nav.intoContent();
+    if (container.read(settingsNavProvider).rowIndex != index) {
+      expect(nav.selectRow(index), isTrue, reason: label);
+    }
+    return (
+      container,
+      config,
+      container.read(shellControllerProvider.notifier).navigate,
+    );
+  }
+
+  int? edited(ProviderContainer c) => c.read(settingsNavProvider).editValue;
+
+  test(
+    'a list is entered, walked, clamped, cancelled and saved once',
+    () async {
+      final (container, config, press) = await open('Accent colour');
+
+      press(NavKey.a);
+      expect(edited(container), 0);
+      press(NavKey.left);
+      press(NavKey.l);
+      press(NavKey.r);
+      expect(edited(container), 0);
+      for (var i = 0; i < 20; i++) {
+        press(NavKey.right);
+      }
+      expect(edited(container), settingsAccentChoices.length - 1);
+      press(NavKey.b);
+      await pumpEventQueue();
+      expect(edited(container), isNull);
+      expect(config.saved, isEmpty);
+
+      press(NavKey.a);
+      expect(edited(container), 0);
+      press(NavKey.right);
+      expect(config.saved, isEmpty);
+      press(NavKey.a);
+      await pumpEventQueue();
+      expect(edited(container), isNull);
+      expect(config.saved.single.accent, settingsAccentChoices[1].color);
+    },
+  );
+
+  test('a custom value is shown, kept, and only replaced on purpose', () async {
+    const custom = Settings(
+      folderSources: {'steam', 'from-a-newer-version'},
+      avatar: 'photos/me.png',
+    );
+    const strings = AppStrings('en');
+    final picture = row('Picture').editor!;
+    expect(picture.position(custom), -1);
+    expect(picture.label(custom, -1, strings), 'me.png');
+
+    final (container, config, press) = await open(
+      'Folder organisation',
+      custom,
+    );
+    press(NavKey.a);
+    expect(edited(container), -1);
+    press(NavKey.a);
+    await pumpEventQueue();
+    expect(config.saved, isEmpty);
+
+    // Away and back to the custom value: still nothing to write.
+    press(NavKey.a);
+    press(NavKey.right);
+    press(NavKey.left);
+    press(NavKey.left);
+    expect(edited(container), -1);
+    press(NavKey.a);
+    await pumpEventQueue();
+    expect(config.saved, isEmpty);
+
+    press(NavKey.a);
+    press(NavKey.right);
+    press(NavKey.a);
+    await pumpEventQueue();
+    // "None" keeps the names this version does not know.
+    expect(config.saved.single.folderSources, {'from-a-newer-version'});
+  });
+
+  test('the volume is a number, 5 to 100 %, by 5 or 20', () async {
+    final (container, config, press) = await open(
+      'Volume',
+      const Settings(soundVolume: .73),
+    );
+    press(NavKey.a);
+    expect(edited(container), 73);
+    press(NavKey.right);
+    expect(edited(container), 78);
+    press(NavKey.r);
+    press(NavKey.r);
+    expect(edited(container), 100);
+    for (var i = 0; i < 6; i++) {
+      press(NavKey.l);
+    }
+    expect(edited(container), 5);
+    press(NavKey.a);
+    await pumpEventQueue();
+    expect(config.saved.single.soundVolume, .05);
+  });
+
+  test('no multi-value row changes on a single A', () async {
+    var checked = 0;
+    for (final category in kSettingsSchema) {
+      for (final def in category.rows) {
+        if (def.editor != null) {
+          expect(def.action, isNull, reason: def.label);
+          if (def.needsScreenBlanking) continue;
+          final (container, config, press) = await open(def.label);
+          press(NavKey.a);
+          await pumpEventQueue();
+          expect(edited(container), isNotNull, reason: def.label);
+          expect(config.saved, isEmpty, reason: def.label);
+          checked++;
+        } else if (def.action != null && def.value != null) {
+          // What still acts at once shows no list: it opens, runs or learns.
+          expect(
+            def.navigates ||
+                def.isCommand ||
+                def.action == SettingsRowAction.reassignGuide,
+            isTrue,
+            reason: def.label,
+          );
+        }
+      }
+    }
+    expect(checked, greaterThanOrEqualTo(11));
+  });
+}
+
+class _Config extends ConfigNotifier {
+  _Config(this.initial);
+
+  final Settings initial;
+  final saved = <Settings>[];
+
+  @override
+  Future<LauncherConfig> build() async =>
+      LauncherConfig(settings: initial, sections: const []);
+
+  @override
+  Future<void> saveSettings(Settings settings) async {
+    saved.add(settings);
+    state = AsyncData(LauncherConfig(settings: settings, sections: const []));
+  }
+}

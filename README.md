@@ -144,7 +144,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 | **B** | Retour / fermer un menu |
 | **X** | Menu *Options* de la tuile (*Informations*, *Retirer*, *Fermer*) |
 | **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) ; dans le menu Guide, le menu rapide et pendant un démarrage : profil du jeu |
-| **L / R** ou **+ / −** | Changer de section (ou de bloc dans le menu rapide, ou de filtre dans *Tous les logiciels* ; pas de ±10 / ±25 % sur les réglages numériques) |
+| **L / R** ou **+ / −** | Changer de section (ou de bloc dans le menu rapide, ou de filtre dans *Tous les logiciels* ; grand pas sur les réglages numériques des *Paramètres*) |
 | **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
 | **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
 | **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
@@ -153,6 +153,20 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 
 > 💡 **Astuce** : si une application utilise déjà le bouton Guide, configurez
 > un **combo** (ex. View+Menu) ou un **appui long** dans *Paramètres › Manettes*.
+
+### Modifier un réglage
+
+- **Interrupteur** (oui/non) : **A** le bascule tout de suite.
+- **Valeur à plusieurs choix** (image de profil, langue, couleur, taille, forme
+  des tuiles, extinction de l'écran, dossiers, ordre et nombre de tuiles,
+  colonnes, horloge, volume) : **A** entre dans la ligne, **← / →** changent la
+  valeur, **A** enregistre, **B** annule. Les listes s'arrêtent à leurs deux
+  bouts. Sur les nombres, **L / R** font un grand pas : ±10 (tuiles, colonnes),
+  ±25 % (taille de l'interface, par pas de 5 %), ±20 % (volume, de 5 à 100 %
+  par pas de 5 %).
+- Une valeur écrite à la main dans `config.toml` hors de la liste s'affiche
+  *Personnalisé* (ou sous son propre nom) et reste tant qu'on n'en valide pas
+  une autre.
 
 ---
 

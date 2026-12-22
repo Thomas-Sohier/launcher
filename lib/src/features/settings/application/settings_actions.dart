@@ -5,14 +5,11 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
-import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
-import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
-import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
@@ -52,45 +49,6 @@ class SettingsActions {
         if (!_input.canLearn) return _fail(_strings.cannotLearnGuide);
         _input.learnNext();
         ref.read(settingsNavProvider.notifier).setLearning(true);
-      case SettingsRowAction.cycleLanguage:
-        final settings = ref.read(settingsProvider);
-        const choices = ['auto', 'fr', 'en'];
-        final index = choices.indexOf(settings.language);
-        final language = choices[(index + 1) % choices.length];
-        // Confirm in the language just chosen.
-        final strings = AppStrings(language);
-        await _save(
-          settings.copyWith(language: language),
-          strings.labelled(
-            'Language',
-            strings.text(switch (language) {
-              'fr' => 'French',
-              'en' => 'English',
-              _ => 'Automatic',
-            }),
-          ),
-        );
-      case SettingsRowAction.cycleAccent:
-        final settings = ref.read(settingsProvider);
-        final next = nextAccentChoice(settings.accent);
-        await _save(
-          settings.copyWith(accent: next.color),
-          _strings.labelled('Accent colour', _strings.text(next.label)),
-        );
-      case SettingsRowAction.cycleTileRatio:
-        final settings = ref.read(settingsProvider);
-        final next = nextTileRatioChoice(settings.tileAspectRatio);
-        await _save(
-          settings.copyWith(tileAspectRatio: next.ratio),
-          _strings.labelled('Tile shape', _strings.text(next.label)),
-        );
-      case SettingsRowAction.cycleScreenOff:
-        final settings = ref.read(settingsProvider);
-        final minutes = nextScreenOffChoice(settings.screenOffMinutes);
-        await _save(
-          settings.copyWith(screenOffMinutes: minutes),
-          _strings.labelled('Screen off', screenOffLabel(minutes, _strings)),
-        );
       case SettingsRowAction.toggleSoundEffects:
         final settings = ref.read(settingsProvider);
         final enabled = !settings.soundEffects;
@@ -100,30 +58,6 @@ class SettingsActions {
             'Sound effects',
             _strings.text(enabled ? 'On' : 'Off'),
           ),
-        );
-      case SettingsRowAction.cycleSoundVolume:
-        final settings = ref.read(settingsProvider);
-        final volume = nextVolumeChoice(settings.soundVolume);
-        await _save(
-          settings.copyWith(soundVolume: volume),
-          _strings.labelled('Volume', volumeLabel(volume)),
-        );
-      case SettingsRowAction.cycleFolderSources:
-        await _cycleFolderSources();
-      case SettingsRowAction.toggleHomeOrder:
-        final settings = ref.read(settingsProvider);
-        final order = settings.homeOrder == HomeOrder.recent
-            ? HomeOrder.config
-            : HomeOrder.recent;
-        await _save(
-          settings.copyWith(homeOrder: order),
-          _strings.labelled('Tile order', homeOrderLabel(order, _strings)),
-        );
-      case SettingsRowAction.cycleClock:
-        final settings = nextClockChoice(ref.read(settingsProvider));
-        await _save(
-          settings,
-          _strings.labelled('Clock', clockLabel(settings, _strings)),
         );
       case SettingsRowAction.toggleDate:
         final settings = ref.read(settingsProvider);
@@ -175,16 +109,6 @@ class SettingsActions {
         // Leaving Settings is the shell's business: `SettingsInput` routes this
         // intent instead of running a side effect here.
         break;
-      case SettingsRowAction.cycleAvatar:
-        final settings = ref.read(settingsProvider);
-        final next = nextProfileAvatar(parseProfileAvatar(settings.avatar));
-        await _save(
-          settings.copyWith(
-            avatar: encodeProfileAvatar(next),
-            clearAvatar: next is AutomaticAvatar,
-          ),
-          _strings.labelled('Picture', profileAvatarLabel(next, _strings)),
-        );
       case SettingsRowAction.pickAvatarPicture:
         ref.read(filePanelProvider.notifier).pickPicture();
       case SettingsRowAction.manageGameFolders:
@@ -307,15 +231,20 @@ class SettingsActions {
     );
   }
 
-  /// Saves the [value] set on the numeric [row]; an unchanged value writes
-  /// nothing.
-  Future<void> saveStepper(RowDef row, int value) async {
-    final stepper = row.stepper;
+  /// Saves the value set on [row], at [position] of its editor; an unchanged
+  /// value writes nothing.
+  Future<void> saveEdit(RowDef row, int position) async {
+    final editor = row.editor;
     final settings = ref.read(settingsProvider);
-    if (stepper == null || stepper.read(settings) == value) return;
+    if (editor == null || editor.position(settings) == position) return;
+    final next = editor.write(settings, position);
+    // A new language confirms in that language.
+    final strings = next.language == settings.language
+        ? _strings
+        : AppStrings(next.language);
     await _save(
-      stepper.write(settings, value),
-      _strings.labelled(row.label, stepper.format(value)),
+      next,
+      strings.labelled(row.label, editor.label(settings, position, strings)),
     );
   }
 
@@ -525,23 +454,5 @@ class SettingsActions {
     } catch (error) {
       _fail(_strings.labelled('Could not save setting', error));
     }
-  }
-
-  Future<void> _cycleFolderSources() async {
-    final settings = ref.read(settingsProvider);
-    final all = LibraryFilter.folders.map((category) => category.name);
-    final grouped = CatalogOrganizer.grouped(settings.folderSources);
-    // None, then every source; names this version does not know are kept.
-    final unknown = settings.folderSources.where(
-      (s) => !CatalogOrganizer.isKnown(s),
-    );
-    final folderSources = {...unknown, if (grouped.isEmpty) ...all};
-    await _save(
-      settings.copyWith(folderSources: folderSources),
-      _strings.labelled(
-        'Folder organisation',
-        folderSourcesLabel(folderSources, _strings),
-      ),
-    );
   }
 }
