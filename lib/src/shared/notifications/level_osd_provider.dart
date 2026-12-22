@@ -6,12 +6,14 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Which level the indicator shows.
 enum LevelKind { volume, brightness }
 
 /// A level between 0 and 1.
+@immutable
 class LevelOsd {
   const LevelOsd(this.kind, this.value);
 

@@ -8,8 +8,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-
-import 'libc.dart';
+import 'package:launcher_linux_ffi/src/libc.dart';
 
 const int _oCloexec = 0x80000;
 const int _chunk = 4096;

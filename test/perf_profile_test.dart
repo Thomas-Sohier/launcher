@@ -36,7 +36,8 @@ class _Display implements DisplayPerfPort {
   @override
   Future<void> setSharpness(int l) async => log.add('sharp:$l');
   @override
-  Future<void> setAllowTearing(bool a) async => log.add('tear:$a');
+  Future<void> setAllowTearing({required bool allow}) async =>
+      log.add('tear:$allow');
   @override
   Future<void> setVrs(VrsMode m) async => log.add('vrs:$m');
 
@@ -119,10 +120,12 @@ void main() {
     test('disabled override and disabled global are ignored', () {
       final p = PerfProfiles(
         global: const GamePerfProfile(fpsLimit: 60),
-        apps: {'a': const GamePerfProfile(fpsLimit: 30).withEnabled(false)},
+        apps: {
+          'a': const GamePerfProfile(fpsLimit: 30).withEnabled(enabled: false),
+        },
       );
       expect(p.effectiveFor('a').fpsLimit, 60);
-      final off = p.withGlobal(p.global.withEnabled(false));
+      final off = p.withGlobal(p.global.withEnabled(enabled: false));
       expect(off.effectiveFor('a').isEmpty, isTrue);
     });
   });

@@ -9,8 +9,7 @@ import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
-
-import 'libc.dart';
+import 'package:launcher_linux_ffi/src/libc.dart';
 
 const int _pollin = 0x1;
 const int _pollerr = 0x8;

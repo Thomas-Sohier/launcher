@@ -2,9 +2,8 @@
 // (SettingsStyle); what is specific to it — device cards, status chips, input
 // test widgets, the controller battery badge — is here.
 
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'launcher_colors.dart';
 
 @immutable
 class ControllersStyle {

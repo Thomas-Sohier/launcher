@@ -10,11 +10,10 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_linux/src/input_isolate.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
 import 'package:launcher_linux_ffi/fd_wait.dart';
 import 'package:logging/logging.dart';
-
-import 'input_isolate.dart';
 
 final _log = Logger('input');
 
@@ -336,7 +335,6 @@ class LinuxInputService implements InputService {
       case InputMsg.ready:
         _cmd = raw['port'] as SendPort;
         if (!_started.isCompleted) _started.complete();
-        break;
 
       case InputMsg.guide:
         try {
@@ -345,7 +343,6 @@ class LinuxInputService implements InputService {
         } catch (e) {
           _dispatchError('Malformed Guide binding received from isolate: $e');
         }
-        break;
 
       case InputMsg.learned:
         try {
@@ -354,7 +351,6 @@ class LinuxInputService implements InputService {
         } catch (e) {
           _dispatchError('Malformed learned binding received: $e');
         }
-        break;
 
       case InputMsg.devices:
         final rawList = raw['list'] as List;
@@ -380,7 +376,6 @@ class LinuxInputService implements InputService {
 
         _currentDevices = List.unmodifiable(list);
         _devices.add(_currentDevices);
-        break;
 
       case InputMsg.key:
         // Supporte la transmission directe d'objet NavKey (O(1)) ou de String par fallback
@@ -391,8 +386,7 @@ class LinuxInputService implements InputService {
         } else {
           nav = NavKey.values.byName(keyData as String);
         }
-        _nav.add(NavEvent(nav, raw['pressed'] as bool));
-        break;
+        _nav.add(NavEvent(nav, pressed: raw['pressed'] as bool));
 
       case InputMsg.input:
         final timestamp = raw['timestamp'] as int?;
@@ -407,15 +401,12 @@ class LinuxInputService implements InputService {
               ? null
               : DateTime.fromMillisecondsSinceEpoch(timestamp),
         ));
-        break;
 
       case InputMsg.activity:
         _activity.add(null);
-        break;
 
       case InputMsg.error:
         _dispatchError(raw['message'] as String);
-        break;
 
       case InputMsg.isolationStatus:
         final statusRequest = raw['request'] as int?;
@@ -435,7 +426,6 @@ class LinuxInputService implements InputService {
           message: raw['message'] as String?,
           devices: _currentDevices,
         ));
-        break;
 
       case InputMsg.isolationResult:
         final request = raw['request'] as int?;
@@ -465,7 +455,6 @@ class LinuxInputService implements InputService {
           generation: _isolationGeneration,
           message: raw['message'] as String?,
         ));
-        break;
     }
   }
 

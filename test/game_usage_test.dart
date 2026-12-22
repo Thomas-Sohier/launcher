@@ -30,7 +30,7 @@ class _Usage implements UsagePort {
     cpuTime: Duration.zero,
     memoryBytes: 2 * _giga,
   );
-  var reads = 0;
+  int reads = 0;
 
   @override
   int get processorCount => 4;

@@ -20,7 +20,7 @@ abstract class StreamFollowingNotifier<T> extends Notifier<T> {
   T build() {
     final open = source;
     StreamSubscription<T>? subscription;
-    void follow(bool hidden) {
+    void follow({required bool hidden}) {
       if (hidden) {
         subscription?.cancel();
         subscription = null;
@@ -32,8 +32,8 @@ abstract class StreamFollowingNotifier<T> extends Notifier<T> {
       }
     }
 
-    ref.listen(launcherUiHiddenProvider, (_, hidden) => follow(hidden));
-    follow(ref.read(launcherUiHiddenProvider));
+    ref.listen(launcherUiHiddenProvider, (_, hidden) => follow(hidden: hidden));
+    follow(hidden: ref.read(launcherUiHiddenProvider));
     ref.onDispose(() => subscription?.cancel());
     return initial;
   }

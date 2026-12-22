@@ -57,7 +57,7 @@ Future<void> main(List<String> arguments) async {
 void _play(String device, List<SoundEffect> effects) {
   final AlsaPlayback pcm;
   try {
-    pcm = AlsaPlayback.open(device: device, sampleRate: kSoundSampleRate);
+    pcm = AlsaPlayback.open(device: device);
   } catch (error) {
     stderr.writeln(error);
     exitCode = 1;

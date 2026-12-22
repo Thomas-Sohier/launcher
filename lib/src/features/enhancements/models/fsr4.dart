@@ -8,10 +8,10 @@ const fsr4Upgrade = EnhancementOption.toggle(
   label: 'Replace FSR 3.1 with FSR 4',
   description: 'In Windows games that offer FSR 3.1',
   help: [
-    'Proton downloads the FSR 4 library and hands it to the game in place of '
-        'its own FSR 3.1.',
-    'Then turn FSR on in the game’s own graphics settings: a game without '
-        'FSR 3.1 does not change.',
+    ('Proton downloads the FSR 4 library and hands it to the game in place of '
+        'its own FSR 3.1.'),
+    ('Then turn FSR on in the game’s own graphics settings: a game without '
+        'FSR 3.1 does not change.'),
   ],
   icon: Icons.auto_awesome_rounded,
 );
@@ -21,8 +21,8 @@ const fsr4Indicator = EnhancementOption.toggle(
   label: 'Show the FSR indicator',
   description: 'A mark in the game tells which version is running',
   help: [
-    'FSR writes its version in a corner of the picture: the simplest way to '
-        'check that FSR 4 really is running.',
+    ('FSR writes its version in a corner of the picture: the simplest way to '
+        'check that FSR 4 really is running.'),
     'Turn it off once you have checked.',
   ],
   icon: Icons.verified_rounded,
@@ -34,9 +34,9 @@ const fsr4Steam = EnhancementOption.toggle(
   label: 'FSR 4 in Steam games',
   description: 'Those that use GE-Proton',
   help: [
-    'The launcher adds one command to the launch options of the game, before '
+    ('The launcher adds one command to the launch options of the game, before '
         'your own. It writes it when Steam is closed, after a copy of the '
-        'file.',
+        'file.'),
     'Choose GE-Proton in Steam: properties of the game, Compatibility.',
   ],
   icon: Icons.sports_esports_outlined,
@@ -47,11 +47,11 @@ const fsr4 = Enhancement(
   id: 'fsr4',
   name: 'FSR 4',
   help: [
-    'The game draws a smaller picture and FSR 4 rebuilds it at the size of the '
+    ('The game draws a smaller picture and FSR 4 rebuilds it at the size of the '
         'screen: a sharper picture than FSR 3.1, or more frames for the same '
-        'picture.',
-    'It covers the Windows games of your folders and those added by hand. '
-        'Steam games have their own switch.',
+        'picture.'),
+    ('It covers the Windows games of your folders and those added by hand. '
+        'Steam games have their own switch.'),
   ],
   requirement:
       'FSR 4 goes through umu-run: install it, then write '

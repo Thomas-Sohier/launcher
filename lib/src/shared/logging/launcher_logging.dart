@@ -7,9 +7,8 @@
 import 'dart:async';
 
 import 'package:logging/logging.dart';
-
-import 'log_format.dart';
-import 'log_sink.dart';
+import 'package:switch_launcher/src/shared/logging/log_format.dart';
+import 'package:switch_launcher/src/shared/logging/log_sink.dart';
 
 export 'log.dart';
 export 'log_format.dart';
@@ -50,13 +49,15 @@ final class LauncherLogging {
           const StderrLogSink(),
           RotatingFileLogSink(path: defaultLogFilePath(environment)),
         ];
-    final subscription = Logger.root.onRecord.listen((record) {
-      final line = formatLogRecord(record);
-      for (final sink in active) {
-        sink.write(line);
-      }
-    });
-    return _current = LauncherLogging._(subscription, active);
+    return _current = LauncherLogging._(
+      Logger.root.onRecord.listen((record) {
+        final line = formatLogRecord(record);
+        for (final sink in active) {
+          sink.write(line);
+        }
+      }),
+      active,
+    );
   }
 
   static LauncherLogging? _current;

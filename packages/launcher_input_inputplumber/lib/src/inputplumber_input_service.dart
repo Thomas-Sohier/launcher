@@ -4,10 +4,9 @@
 import 'dart:async';
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_inputplumber/src/inputplumber_action.dart';
+import 'package:launcher_input_inputplumber/src/inputplumber_source.dart';
 import 'package:logging/logging.dart';
-
-import 'inputplumber_action.dart';
-import 'inputplumber_source.dart';
 
 final _log = Logger('input');
 
@@ -191,7 +190,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     switch (translation) {
       case NavTranslation(:final key):
         pressed ? _held.add(key) : _held.remove(key);
-        _nav.add(NavEvent(key, pressed));
+        _nav.add(NavEvent(key, pressed: pressed));
       case GuideTranslation():
         if (pressed) {
           _guide.add(
@@ -230,7 +229,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     final held = [..._held];
     _held.clear();
     for (final key in held) {
-      _nav.add(NavEvent(key, false));
+      _nav.add(NavEvent(key, pressed: false));
     }
   }
 
@@ -328,7 +327,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   }
 
   @override
-  Future<void> setApplicationForeground(bool foreground) async {
+  Future<void> setApplicationForeground({required bool foreground}) async {
     if (_disposed || !_started || _appForeground == foreground) return;
     _appForeground = foreground;
     try {

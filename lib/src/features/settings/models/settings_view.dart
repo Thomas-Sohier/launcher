@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 
+@immutable
 class SettingsView {
   const SettingsView({
     required this.guideBinding,

@@ -26,14 +26,11 @@ void main() {
   // machine sleeps, which is what the holdoff relies on.
   var now = Duration.zero;
 
-  PowerButton make() => PowerButton(
-    onPress: () => fired.add('sleep'),
-    monotonic: () => now,
-    holdoff: const Duration(seconds: 5),
-  );
+  PowerButton make() =>
+      PowerButton(onPress: () => fired.add('sleep'), monotonic: () => now);
 
-  const down = NavEvent(NavKey.power, true);
-  const up = NavEvent(NavKey.power, false);
+  const down = NavEvent(NavKey.power, pressed: true);
+  const up = NavEvent(NavKey.power, pressed: false);
 
   setUp(() {
     fired = [];
@@ -66,8 +63,8 @@ void main() {
 
   test('other keys are ignored', () {
     make()
-      ..handle(const NavEvent(NavKey.a, true))
-      ..handle(const NavEvent(NavKey.a, false));
+      ..handle(const NavEvent(NavKey.a, pressed: true))
+      ..handle(const NavEvent(NavKey.a, pressed: false));
     expect(fired, isEmpty);
   });
 

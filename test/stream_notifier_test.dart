@@ -62,7 +62,7 @@ void main() {
     await pumpEventQueue();
     container
         .read(modalProvider.notifier)
-        .show(const QuickMenuState(QuickRow.volume));
+        .show(const QuickMenuState(selected: QuickRow.volume));
     await pumpEventQueue();
     expect(events.hasListener, isTrue);
     container.read(modalProvider.notifier).hide();

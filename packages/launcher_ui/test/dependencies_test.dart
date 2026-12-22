@@ -2,13 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The package stays presentational: no state management, nothing of the
-/// application.
+/// The package stays presentational: no state management, no system access,
+/// nothing of the application.
 void main() {
-  test('lib/ imports neither Riverpod nor the application', () {
+  test('lib/ imports no state management, system access or application code', () {
     final forbidden = RegExp(
       r'''^\s*(import|export)\s+['"]'''
-      r'''(package:(flutter_riverpod|hooks_riverpod|riverpod|switch_launcher)/'''
+      r'''(package:(flutter_riverpod|hooks_riverpod|riverpod|go_router|dbus|switch_launcher)/'''
+      r'''|dart:(io|ffi)['"]'''
       r'''|(\.\./){3,})''',
     );
     final violations = <String>[];

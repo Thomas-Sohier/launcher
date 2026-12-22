@@ -41,10 +41,7 @@ class GuideInputCoordinator {
     late final InputIsolationResult result;
     final timer = Stopwatch()..start();
     try {
-      result = await service.acquireIsolation(
-        requirements: const InputIsolationRequirements(),
-        timeout: _timeout(),
-      );
+      result = await service.acquireIsolation(timeout: _timeout());
     } catch (error) {
       Log.input.warning('input isolation error: $error');
       return false;

@@ -79,11 +79,11 @@ class QuickMenuInput extends ShellInput {
     }
     final target = overGuide || onProfile;
     final initial = target
-        ? QuickMenuState(QuickRow.performance, false, _loaded)
+        ? QuickMenuState(selected: QuickRow.performance, loaded: _loaded)
         : QuickMenuState(
-            _last?.selected ?? QuickRow.brightness,
-            _last?.advancedOpen ?? false,
-            _loaded,
+            selected: _last?.selected ?? QuickRow.brightness,
+            advancedOpen: _last?.advancedOpen ?? false,
+            loaded: _loaded,
           );
     final game = !retained && ctrl != null && ctrl.hasActive
         ? ctrl.snapshot

@@ -3,7 +3,7 @@
 import 'dart:ffi' as ffi;
 import 'dart:io';
 
-import 'libc.dart';
+import 'package:launcher_linux_ffi/src/libc.dart';
 
 class Signals {
   static const int sigkill = 9;

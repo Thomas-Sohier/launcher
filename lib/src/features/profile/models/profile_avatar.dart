@@ -12,11 +12,13 @@
 
 import 'dart:ui' show Color;
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 
 /// What the round profile picture on the status bar shows.
+@immutable
 sealed class ProfileAvatar {
   const ProfileAvatar();
 }

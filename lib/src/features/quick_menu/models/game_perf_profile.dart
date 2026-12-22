@@ -124,8 +124,8 @@ class GamePerfProfile {
     enhancements: enhancements,
   );
 
-  GamePerfProfile withEnabled(bool value) => GamePerfProfile(
-    enabled: value,
+  GamePerfProfile withEnabled({required bool enabled}) => GamePerfProfile(
+    enabled: enabled,
     fpsLimit: fpsLimit,
     refreshRate: refreshRate,
     scalingMode: scalingMode,
@@ -142,7 +142,7 @@ class GamePerfProfile {
 
   GamePerfProfile withEnhancement(String key, String value) => GamePerfProfile(
     enhancements: {key: value},
-  ).over(this).withEnabled(enabled);
+  ).over(this).withEnabled(enabled: enabled);
 
   Map<String, Object?> _fieldsJson() => {
     'enabled': enabled,

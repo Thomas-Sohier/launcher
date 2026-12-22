@@ -16,6 +16,13 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 
 class _Network implements NetworkPort {
+  _Network() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => controller.close();
+
   final controller = StreamController<NetworkStatus>.broadcast();
 
   @override
@@ -23,6 +30,13 @@ class _Network implements NetworkPort {
 }
 
 class _Batteries implements ControllerBatteryPort {
+  _Batteries() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => controller.close();
+
   final controller = StreamController<List<ControllerBattery>>.broadcast();
 
   @override

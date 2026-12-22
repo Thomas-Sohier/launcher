@@ -260,7 +260,7 @@ Avant toute création (widget, provider, service, utilitaire, modèle) :
 
 Complète § Portabilité (contrats `*Port`, sélection dans `providers/`).
 
-- **`launcher_ui` est purement présentationnel** : aucune dépendance à Riverpod, `go_router`, `dbus`, `dart:io` ou `dart:ffi`. Seule exception existante : `File` pour afficher une image dont le chemin est déjà résolu (`artwork_image.dart`, `launch_screen.dart`).
+- **`launcher_ui` est purement présentationnel** : aucune dépendance à Riverpod, `go_router`, `dbus`, `dart:io` ou `dart:ffi`. Les widgets qui affichent une image reçoivent un `ImageProvider` ; l’application le construit (`lib/src/shared/assets/asset_path.dart`).
 - **`launcher_input` reste abstrait** : aucun import des implémentations Linux/Windows/InputPlumber/FFI.
 - **Zéro appel OS dans l'UI** : pas de `dart:io`, `dart:ffi`, `dbus` ou commande système dans un widget. Tout passe par un service injecté derrière une interface.
 - **Compatibilité multi-plateforme** : ne pas casser le build Windows (`launcher_input_windows`) avec des imports Linux/FFI hors des packages dédiés.

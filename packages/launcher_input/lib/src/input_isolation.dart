@@ -1,4 +1,4 @@
-import 'input_device_info.dart';
+import 'package:launcher_input/src/input_device_info.dart';
 
 /// Phase of the exclusive input hand-off.
 enum InputIsolationState { released, acquiring, acquired, releasing, failed }
@@ -149,5 +149,5 @@ abstract class InputIsolationService {
 /// (InputPlumber règle alors son mode d'interception). Les autres backends
 /// l'ignorent.
 abstract interface class InputForegroundAware {
-  Future<void> setApplicationForeground(bool foreground);
+  Future<void> setApplicationForeground({required bool foreground});
 }

@@ -4,12 +4,11 @@
 // thumbnails already built.
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/touch/touch_input.dart';
+import 'package:launcher_ui/src/widgets/focus_frame.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_motion.dart';
-import '../theme/launcher_style.dart';
-import '../touch/touch_input.dart';
-import 'focus_frame.dart';
 
 /// A comfortable row of a list: thumbnail, title over a quiet line, and a
 /// chevron when it opens a page.

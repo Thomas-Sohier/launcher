@@ -15,7 +15,7 @@ class _FakeSessionManager implements SessionManagerSource {
   _FakeSessionManager({this.fails = false});
 
   final bool fails;
-  var switched = 0;
+  int switched = 0;
 
   @override
   Future<bool> hasSessionManagement() async {
@@ -31,7 +31,7 @@ class _FakeSessionManager implements SessionManagerSource {
 }
 
 class _Desktop implements DesktopModePort {
-  const _Desktop(this.available);
+  const _Desktop({required this.available});
   final bool available;
 
   @override
@@ -47,7 +47,7 @@ Future<List<DockAction>> _dock({
 }) async {
   final container = ProviderContainer(
     overrides: [
-      desktopModePortProvider.overrideWithValue(_Desktop(available)),
+      desktopModePortProvider.overrideWithValue(_Desktop(available: available)),
       settingsProvider.overrideWithValue(Settings(showDesktopButton: shown)),
     ],
   );

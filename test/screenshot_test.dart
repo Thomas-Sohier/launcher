@@ -89,6 +89,7 @@ import 'package:switch_launcher/src/providers/controller_battery_providers.dart'
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -140,11 +141,7 @@ MenuEntry _entry(_App a) => MenuEntry(
 LauncherConfig _sampleConfig() {
   // Keep captures deterministic: the live clock belongs to the target UI, not
   // to visual regression fixtures.
-  const settings = Settings(
-    userName: 'Thomas',
-    showClock: false,
-    accent: Color(0xFF00E5FF),
-  );
+  const settings = Settings(userName: 'Thomas', showClock: false);
   return LauncherConfig(
     settings: settings,
     sections: [
@@ -400,7 +397,7 @@ void main() {
       if (launchArtwork != null) {
         await precacheImage(
           LaunchScreen.artworkProvider(
-            launchArtwork,
+            fileImage(launchArtwork)!,
             theme.at(ModalStyle.unitFor(h, uiScale)).launch,
             1,
           ),
@@ -490,7 +487,7 @@ void main() {
   Widget launchingHome() => _homePreview(
     settings: config.settings,
     theme: theme,
-    focus: FocusState(sections: config.sections, tileIndex: 0),
+    focus: FocusState(sections: config.sections),
     assetsRoot: '/nonexistent',
     launching: 'RetroArch',
   );
@@ -515,7 +512,6 @@ void main() {
     return FocusState(
       sections: [section],
       folderPath: opened ? const ['folder:mine'] : const [],
-      tileIndex: 0,
       tilesPerRow: ResponsiveMetrics.of(const Size(1920, 1080)).gridColumns,
     );
   }
@@ -692,7 +688,7 @@ void main() {
         _homePreview(
           settings: config.settings,
           theme: theme,
-          focus: FocusState(sections: config.sections, tileIndex: 0),
+          focus: FocusState(sections: config.sections),
           assetsRoot: '/nonexistent',
         ),
         Positioned.fill(child: _OptionsHost(details: details)),
@@ -792,7 +788,6 @@ void main() {
     return scoped(
       ControllersPage(
         devices: const [device],
-        selectedIndex: 0,
         testingDevicePath: device.eventPath,
         inputStates: const {
           '/dev/input/event12': ControllerInputSnapshot(
@@ -1061,7 +1056,7 @@ void main() {
       ),
       Positioned.fill(
         child: _QuickMenuHost(
-          menu: QuickMenuState(selected, advancedOpen),
+          menu: QuickMenuState(selected: selected, advancedOpen: advancedOpen),
           inGame: inGame,
           pins: pins,
           obstacle: obstacle,
@@ -1251,7 +1246,7 @@ void main() {
         child: _homePreview(
           settings: config.settings,
           theme: theme,
-          focus: FocusState(sections: config.sections, tileIndex: 0),
+          focus: FocusState(sections: config.sections),
           assetsRoot: '/nonexistent',
           launching: 'Prey',
         ),
@@ -1286,7 +1281,7 @@ void main() {
         child: _homePreview(
           settings: config.settings,
           theme: theme,
-          focus: FocusState(sections: config.sections, tileIndex: 0),
+          focus: FocusState(sections: config.sections),
           assetsRoot: '/nonexistent',
           launching: 'Afterglow',
           launchingArtwork: Uri.file(_landscapeArt),
@@ -1307,7 +1302,7 @@ void main() {
       _homePreview(
         settings: config.settings.copyWith(uiScale: 1.5),
         theme: theme,
-        focus: FocusState(sections: config.sections, tileIndex: 0),
+        focus: FocusState(sections: config.sections),
         assetsRoot: '/nonexistent',
         launching:
             'Afterglow: The Extraordinarily Long Chronicles of the Last '
@@ -1930,7 +1925,6 @@ void main() {
       TextKeyboardModel(
         text: 'PC',
         maxLength: 6,
-        alphabet: KeyboardAlphabet.qwerty,
       ).cycleShift().cycleShift().focus(5, 4),
     ),
   ]) {
@@ -1949,12 +1943,7 @@ void main() {
             title: name.contains('symbols') ? 'Arguments' : 'Nom',
             maxLength: keyboard.maxLength,
           ),
-          page: settings(
-            onContent: true,
-            categoryIndex: 0,
-            uiScale: uiScale,
-            screenSize: size,
-          ),
+          page: settings(onContent: true, uiScale: uiScale, screenSize: size),
         ),
         settle: const Duration(milliseconds: 500),
       ),
@@ -2261,8 +2250,8 @@ class _QuickMenuHost extends StatelessWidget {
         quickSettingsProvider.overrideWith(_FixedQuickSettings.new),
         connectivityProvider.overrideWith(_FixedConnectivity.new),
         padSensorsProvider.overrideWith(_FixedSensors.new),
-        perfMenuProvider.overrideWith(() => _FixedPerfMenu(inGame)),
-        gameUsageProvider.overrideWith(() => _FixedUsage(inGame)),
+        perfMenuProvider.overrideWith(() => _FixedPerfMenu(inGame: inGame)),
+        gameUsageProvider.overrideWith(() => _FixedUsage(inGame: inGame)),
       ],
       child: const LauncherScopeHost(child: QuickMenu()),
     );
@@ -2270,7 +2259,7 @@ class _QuickMenuHost extends StatelessWidget {
 }
 
 class _FixedPerfMenu extends PerfMenuNotifier {
-  _FixedPerfMenu(this.inGame);
+  _FixedPerfMenu({required this.inGame});
   final bool inGame;
 
   @override
@@ -2289,7 +2278,7 @@ class _FixedPerfMenu extends PerfMenuNotifier {
 }
 
 class _FixedUsage extends GameUsageNotifier {
-  _FixedUsage(this.inGame);
+  _FixedUsage({required this.inGame});
   final bool inGame;
 
   @override

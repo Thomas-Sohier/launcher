@@ -74,9 +74,9 @@ class TextEntryInput extends ShellInput {
       case NavKey.y:
         _edit((k) => k.space());
       case NavKey.l:
-        cursor(_entry.edit((k) => k.moveCaret(-1)));
+        cursor(moved: _entry.edit((k) => k.moveCaret(-1)));
       case NavKey.r:
-        cursor(_entry.edit((k) => k.moveCaret(1)));
+        cursor(moved: _entry.edit((k) => k.moveCaret(1)));
       case NavKey.plus:
         _submit();
       case NavKey.minus:
@@ -140,13 +140,13 @@ class TextEntryInput extends ShellInput {
       case LogicalKeyboardKey.delete:
         _edit((k) => k.deleteForward());
       case LogicalKeyboardKey.arrowLeft:
-        cursor(_entry.edit((k) => k.moveCaret(-1)));
+        cursor(moved: _entry.edit((k) => k.moveCaret(-1)));
       case LogicalKeyboardKey.arrowRight:
-        cursor(_entry.edit((k) => k.moveCaret(1)));
+        cursor(moved: _entry.edit((k) => k.moveCaret(1)));
       case LogicalKeyboardKey.home:
-        cursor(_entry.edit((k) => k.moveCaret(-k.length)));
+        cursor(moved: _entry.edit((k) => k.moveCaret(-k.length)));
       case LogicalKeyboardKey.end:
-        cursor(_entry.edit((k) => k.moveCaret(k.length)));
+        cursor(moved: _entry.edit((k) => k.moveCaret(k.length)));
       default:
         if (printable) _edit((k) => k.insert(character));
     }
@@ -154,7 +154,7 @@ class TextEntryInput extends ShellInput {
   }
 
   void _move(KeyDirection direction) =>
-      cursor(_entry.edit((k) => k.move(direction)));
+      cursor(moved: _entry.edit((k) => k.move(direction)));
 
   void _edit(TextKeyboardModel Function(TextKeyboardModel) change) =>
       sfx(_entry.edit(change) ? SoundEffect.select : SoundEffect.boundary);

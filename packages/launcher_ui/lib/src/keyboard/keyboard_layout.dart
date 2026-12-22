@@ -96,7 +96,8 @@ abstract final class KeyboardLayout {
       ),
     };
     List<VirtualKey> row(String keys) => _chars([
-      for (final key in keys.split(' ')) shifted ? key.toUpperCase() : key,
+      for (final key in keys.split(' '))
+        if (shifted) key.toUpperCase() else key,
     ]);
     return [
       _digitRow,

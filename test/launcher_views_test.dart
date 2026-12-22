@@ -11,7 +11,9 @@ class _FakeGuideWindow implements GuideWindowPlatform {
   @override
   Future<int> create() async {
     createCalls++;
-    if (createError case final error?) throw error;
+    if (createError case final error?) {
+      Error.throwWithStackTrace(error, StackTrace.current);
+    }
     return 42;
   }
 

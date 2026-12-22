@@ -3,10 +3,9 @@
 // back to what is underneath: the shell routes them from its state, not from
 // what is painted. The way in belongs to [ModalPanel].
 
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/widgets/focus_feedback.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_motion.dart';
-import 'focus_feedback.dart';
 
 class ModalPresence extends StatefulWidget {
   const ModalPresence({super.key, required this.child});

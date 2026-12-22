@@ -66,7 +66,7 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
   }, onError: (Object _) {});
 
   StreamSubscription<List<ControllerBattery>>? controllers;
-  void followControllers(bool hidden) {
+  void followControllers({required bool hidden}) {
     controllers?.cancel();
     controllers = ref
         .read(controllerBatteryPortProvider)
@@ -84,9 +84,9 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
 
   ref.listen(
     launcherUiHiddenProvider,
-    (_, hidden) => followControllers(hidden),
+    (_, hidden) => followControllers(hidden: hidden),
   );
-  followControllers(ref.read(launcherUiHiddenProvider));
+  followControllers(hidden: ref.read(launcherUiHiddenProvider));
 
   ref.onDispose(() {
     timer?.cancel();

@@ -1208,7 +1208,9 @@ void main() {
   ]) {
     test('$name is published as a typed error', () async {
       final errors = await errorsOf(
-        _ProbeProcess((_) => throw thrown),
+        _ProbeProcess(
+          (_) => Error.throwWithStackTrace(thrown, StackTrace.current),
+        ),
         (controller) => controller.launch(_entry),
       );
       expect(errors, [LifecycleError(kind, title: _entry.title)]);
@@ -2019,8 +2021,8 @@ class _ForegroundIsolation extends _FakeIsolation
   final foreground = <bool>[];
 
   @override
-  Future<void> setApplicationForeground(bool value) async =>
-      foreground.add(value);
+  Future<void> setApplicationForeground({required bool foreground}) async =>
+      this.foreground.add(foreground);
 }
 
 class _ProbeProcess extends _FakeProcess {

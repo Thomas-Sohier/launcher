@@ -47,21 +47,18 @@ class X11SessionGroup {
   /// Flux fusionné des sessions (avec leur index), créé une seule fois et
   /// fermé par [close].
   Stream<(int, X11Event)> get events {
-    final existing = _merged;
-    if (existing != null) return existing.stream;
-    late StreamController<(int, X11Event)> merged;
-    merged = StreamController<(int, X11Event)>.broadcast(
-      onListen: () {
-        for (var i = 0; i < _sessions.length; i++) {
-          _subscriptions.add(
-            _sessions[i].events.listen((e) => merged.add((i, e))),
-          );
-        }
-      },
+    return (_merged ??= StreamController<(int, X11Event)>.broadcast(
+      onListen: _follow,
       onCancel: _cancelSubscriptions,
-    );
-    _merged = merged;
-    return merged.stream;
+    )).stream;
+  }
+
+  void _follow() {
+    final add = _merged?.add;
+    if (add == null) return;
+    for (var i = 0; i < _sessions.length; i++) {
+      _subscriptions.add(_sessions[i].events.listen((e) => add((i, e))));
+    }
   }
 
   Future<void> _cancelSubscriptions() async {
@@ -73,10 +70,9 @@ class X11SessionGroup {
   }
 
   Future<void> close() async {
-    final merged = _merged;
-    _merged = null;
     await _cancelSubscriptions();
-    if (merged != null && !merged.isClosed) await merged.close();
+    await _merged?.close();
+    _merged = null;
     for (final session in _sessions) {
       await session.close();
     }

@@ -7,8 +7,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
-
-import 'keyboard_layout.dart';
+import 'package:launcher_ui/src/keyboard/keyboard_layout.dart';
 
 enum KeyDirection { up, down, left, right }
 

@@ -5,12 +5,11 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_organiz
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
+import 'package:switch_launcher/src/features/settings/models/enhancement_rows.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_view.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';
-
-import 'enhancement_rows.dart';
-import 'settings_row_action.dart';
-import 'settings_view.dart';
 
 typedef RowValue =
     String Function(SettingsView v, Settings s, AppStrings strings);

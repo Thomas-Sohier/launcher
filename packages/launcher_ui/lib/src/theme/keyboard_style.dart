@@ -2,8 +2,7 @@
 // when the panel would not fit the screen (large interface on a small one).
 
 import 'package:flutter/widgets.dart';
-
-import 'launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
 
 @immutable
 class KeyboardStyle {

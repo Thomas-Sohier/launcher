@@ -88,8 +88,7 @@ class SwayCommandClient {
           _failConnection(error, stackTrace);
         }
       },
-      onError: (Object err, StackTrace stackTrace) =>
-          _failConnection(err, stackTrace),
+      onError: _failConnection,
       onDone: () => _failConnection(
         const SocketException('Sway command socket closed'),
         StackTrace.current,
@@ -106,8 +105,7 @@ class SwayCommandClient {
   final Queue<Completer<String>> _pendingRequests = Queue<Completer<String>>();
 
   static Future<SwayCommandClient> connect(String socketPath) async {
-    final socket = await _connect(socketPath);
-    return SwayCommandClient._(socket);
+    return SwayCommandClient._(await _connect(socketPath));
   }
 
   void _handleReply(SwayFrame frame) {
@@ -224,12 +222,11 @@ class SwayEventClient {
     String socketPath,
     List<String> events,
   ) async {
-    final socket = await _connect(socketPath);
+    final client = SwayEventClient._(await _connect(socketPath));
     Log.sway.info('event socket connected, subscribing to $events');
-    final client = SwayEventClient._(socket);
     final parser = SwayFrameParser();
 
-    client._subscription = socket.listen(
+    client._subscription = client._socket.listen(
       (chunk) {
         try {
           for (final frame in parser.add(chunk)) {
@@ -243,11 +240,12 @@ class SwayEventClient {
         const SocketException('Sway event socket closed'),
         StackTrace.current,
       ),
-      onError: (Object error, StackTrace stackTrace) =>
-          client._notifySocketError(error, stackTrace),
+      onError: client._notifySocketError,
     );
 
-    socket.add(encodeSwayFrame(SwayMsgType.subscribe, jsonEncode(events)));
+    client._socket.add(
+      encodeSwayFrame(SwayMsgType.subscribe, jsonEncode(events)),
+    );
     try {
       final ok = await client._subscriptionAck.future.timeout(
         const Duration(seconds: 5),

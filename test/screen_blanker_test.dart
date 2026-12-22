@@ -172,11 +172,11 @@ void main() {
 
   test('nothing happens away from the home; the delay restarts there', () {
     _run((rig) {
-      rig.blanker.setAtHome(false);
+      rig.blanker.setAtHome(atHome: false);
       rig.wait(const Duration(hours: 1));
       expect(rig.writes, isEmpty);
       expect(rig.switches, isEmpty);
-      rig.blanker.setAtHome(true);
+      rig.blanker.setAtHome(atHome: true);
       rig.wait(_dimAt - _sec);
       expect(rig.writes, isEmpty);
       rig.wait(const Duration(seconds: 31));
@@ -187,7 +187,7 @@ void main() {
   test('leaving the home while off switches the screen back on', () {
     _run((rig) {
       rig.wait(_delay);
-      rig.blanker.setAtHome(false);
+      rig.blanker.setAtHome(atHome: false);
       rig.wait(_sec);
       expect(rig.switches, [false, true]);
       expect(rig.brightness, 0.8);

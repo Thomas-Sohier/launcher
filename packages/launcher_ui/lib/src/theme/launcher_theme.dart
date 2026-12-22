@@ -12,10 +12,9 @@
 //     per-screen metrics. Widgets read it with `context.style`; the
 //     multiplication by the unit happens there, once, never in a widget.
 
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'launcher_colors.dart';
-import 'launcher_style.dart';
 
 @immutable
 class LauncherTheme {

@@ -33,7 +33,17 @@ class _Runner {
 }
 
 class _FakePort implements ConnectivityPort {
-  var status = const ConnectivityStatus(wifi: true, bluetooth: true);
+  _FakePort() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => changes.close();
+
+  ConnectivityStatus status = const ConnectivityStatus(
+    wifi: true,
+    bluetooth: true,
+  );
   final calls = <String>[];
   bool fail = false;
 
@@ -51,19 +61,19 @@ class _FakePort implements ConnectivityPort {
   }
 
   @override
-  Future<void> setWifi(bool on) async {
+  Future<void> setWifi({required bool on}) async {
     _apply('wifi', on, RadioKind.wifi);
     status = status.copyWith(wifi: on);
   }
 
   @override
-  Future<void> setBluetooth(bool on) async {
+  Future<void> setBluetooth({required bool on}) async {
     _apply('bt', on, RadioKind.bluetooth);
     status = status.copyWith(bluetooth: on);
   }
 
   @override
-  Future<void> setAirplaneMode(bool on) async {
+  Future<void> setAirplaneMode({required bool on}) async {
     _apply('air', on, RadioKind.airplane);
     status = ConnectivityStatus(wifi: !on, bluetooth: !on);
   }
@@ -76,12 +86,12 @@ void main() {
       () async {
         final runner = _Runner();
         final port = LinuxConnectivity(runner: runner.call);
-        await port.setWifi(false);
-        await port.setWifi(true);
-        await port.setBluetooth(false);
-        await port.setBluetooth(true);
-        await port.setAirplaneMode(true);
-        await port.setAirplaneMode(false);
+        await port.setWifi(on: false);
+        await port.setWifi(on: true);
+        await port.setBluetooth(on: false);
+        await port.setBluetooth(on: true);
+        await port.setAirplaneMode(on: true);
+        await port.setAirplaneMode(on: false);
         expect(runner.calls, [
           ['nmcli', 'radio', 'wifi', 'off'],
           ['nmcli', 'radio', 'wifi', 'on'],
@@ -97,7 +107,7 @@ void main() {
       final runner = _Runner()..exitCode = 1;
       final port = LinuxConnectivity(runner: runner.call);
       await expectLater(
-        port.setWifi(true),
+        port.setWifi(on: true),
         throwsA(
           isA<ConnectivityException>()
               .having((e) => e.radio, 'radio', RadioKind.wifi)
@@ -106,11 +116,11 @@ void main() {
       );
       runner.throwing = const ProcessException('rfkill', []);
       await expectLater(
-        port.setBluetooth(true),
+        port.setBluetooth(on: true),
         throwsA(isA<ConnectivityException>()),
       );
       await expectLater(
-        port.setAirplaneMode(true),
+        port.setAirplaneMode(on: true),
         throwsA(
           isA<ConnectivityException>().having(
             (e) => e.radio,
@@ -205,7 +215,7 @@ void main() {
     const port = UnsupportedConnectivity();
     expect(await port.read(), ConnectivityStatus.unavailable);
     await expectLater(
-      port.setWifi(true),
+      port.setWifi(on: true),
       throwsA(isA<ConnectivityException>()),
     );
   });
@@ -286,13 +296,11 @@ void main() {
     });
 
     test('with no radio the rows are greyed out and skipped', () {
-      const none = ConnectivityStatus.unavailable;
       expect(
         rowEnabled(
           QuickRow.wifi,
           QuickSettings.unavailable,
           const PerfMenuState(),
-          none,
         ),
         isFalse,
       );

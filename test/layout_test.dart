@@ -5,12 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 
-ResponsiveMetrics metricsFor(double w, double h) => ResponsiveMetrics.of(
-  Size(w, h),
-  overscanFraction: 0.05,
-  tileAspectRatio: 1.0,
-  cornerRadiusFraction: 0.14,
-);
+ResponsiveMetrics metricsFor(double w, double h) =>
+    ResponsiveMetrics.of(Size(w, h), cornerRadiusFraction: 0.14);
 
 LauncherStyle styleFor(ResponsiveMetrics m) =>
     LauncherTheme(accent: const Color(0xFF00E5FF)).at(m.scale);

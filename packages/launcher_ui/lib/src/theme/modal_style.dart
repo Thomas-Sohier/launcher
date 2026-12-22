@@ -2,8 +2,7 @@
 // quick menu, toast — at the screen's unit.
 
 import 'package:flutter/widgets.dart';
-
-import 'launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
 
 @immutable
 class ModalStyle {

@@ -1,4 +1,4 @@
-import 'input_event.dart';
+import 'package:launcher_input/src/input_event.dart';
 
 /// Événement brut associé au périphérique qui l'a produit.
 ///

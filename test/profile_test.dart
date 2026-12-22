@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -260,7 +261,7 @@ void main() {
         ),
       );
       final panel = container.read(filePanelProvider.notifier);
-      panel.open(FolderPicker.avatar);
+      unawaited(panel.open(FolderPicker.avatar));
       await pumpEventQueue();
       expect(container.read(filePanelProvider)!.atRoots, isTrue);
 
@@ -282,7 +283,7 @@ void main() {
     test('B goes up the folders, then closes the picker', () async {
       final container = await _container(const Settings());
       final panel = container.read(filePanelProvider.notifier);
-      panel.open(FolderPicker.avatar);
+      unawaited(panel.open(FolderPicker.avatar));
       await pumpEventQueue();
       await panel.browse('/home/kiosk');
       panel.back();

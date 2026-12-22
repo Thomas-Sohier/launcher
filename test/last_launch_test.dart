@@ -170,7 +170,6 @@ void main() {
         footerBuilder: (m) => SizedBox(height: m.footerHeight),
         statusBuilder: (m) => SizedBox(height: m.statusBarHeight),
         bandBuilder: (_) => const Text('BAND'),
-        selectedFolder: null,
       ),
     );
 

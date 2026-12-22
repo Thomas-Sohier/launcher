@@ -46,7 +46,9 @@ class _Scopes implements ScopeManager {
   @override
   Future<void> create(String unit, int pid, {String? boundTo}) async {
     calls.add('create $unit $pid boundTo=$boundTo');
-    if (failure case final failure?) throw failure;
+    if (failure case final failure?) {
+      Error.throwWithStackTrace(failure, StackTrace.current);
+    }
     await move?.call(unit, {pid});
   }
 

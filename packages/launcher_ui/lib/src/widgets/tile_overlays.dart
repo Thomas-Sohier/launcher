@@ -1,8 +1,7 @@
 // Small pills drawn over a tile, driven by `HomeStyle` tokens.
 
+import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_style.dart';
 
 class TileBadge extends StatelessWidget {
   const TileBadge({super.key, required this.text, required this.size});

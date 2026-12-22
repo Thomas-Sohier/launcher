@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 
 /// Unmodifiable [Set] equal to any other [ValueSet] with the same elements,
 /// whatever their order.
+@immutable
 final class ValueSet<E> extends UnmodifiableSetView<E> {
   ValueSet(Iterable<E> elements) : super(Set<E>.unmodifiable(elements));
 
@@ -25,6 +26,7 @@ final class ValueSet<E> extends UnmodifiableSetView<E> {
 
 /// Unmodifiable [List] equal to any other [ValueList] with the same elements
 /// in the same order.
+@immutable
 final class ValueList<E> extends UnmodifiableListView<E> {
   ValueList(Iterable<E> elements) : super(List<E>.unmodifiable(elements));
 
@@ -38,6 +40,7 @@ final class ValueList<E> extends UnmodifiableListView<E> {
 }
 
 /// Unmodifiable [Map] equal to any other [ValueMap] with the same entries.
+@immutable
 final class ValueMap<K, V> extends UnmodifiableMapView<K, V> {
   ValueMap(Map<K, V> entries) : super(Map<K, V>.unmodifiable(entries));
 

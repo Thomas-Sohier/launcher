@@ -3,10 +3,9 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:launcher_gamescope/src/x11_session.dart';
+import 'package:launcher_gamescope/src/x_connection.dart';
 import 'package:launcher_linux_ffi/fd_wait.dart';
-
-import 'x11_session.dart';
-import 'x_connection.dart';
 
 /// Messages de l'isolate vers la session. L'arrêt de l'isolate, voulu ou non,
 /// est annoncé par `null` (`onExit`).

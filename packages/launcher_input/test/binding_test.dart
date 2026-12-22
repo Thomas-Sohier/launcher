@@ -48,9 +48,7 @@ void main() {
       final d = BindingDetector(
         [
           Binding(
-              kind: BindingKind.longPress,
-              codes: const [GamepadCode.btnMode],
-              longPress: const Duration(milliseconds: 600))
+              kind: BindingKind.longPress, codes: const [GamepadCode.btnMode])
         ],
         nowMs: () => now,
       );
@@ -100,7 +98,6 @@ void main() {
     final binding = Binding(
       kind: BindingKind.longPress,
       codes: const [GamepadCode.btnMode],
-      longPress: const Duration(milliseconds: 600),
     );
     final detector = BindingDetector([binding], nowMs: () => now);
     expect(detector.untilTick, isNull);

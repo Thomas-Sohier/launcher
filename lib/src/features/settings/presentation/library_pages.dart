@@ -48,7 +48,7 @@ class ApplicationsList extends StatelessWidget {
               ),
             )
           : null,
-      row: (index, selected, showRule) {
+      row: (index, {required selected, required showRule}) {
         if (index == 0) {
           return LibraryRow(
             leading: const LibraryIcon(Icons.add, accent: true),
@@ -99,7 +99,7 @@ class GameFoldersList extends StatelessWidget {
               ),
             )
           : null,
-      row: (index, selected, showRule) {
+      row: (index, {required selected, required showRule}) {
         if (index == 0) {
           return LibraryRow(
             leading: const LibraryIcon(Icons.add, accent: true),
@@ -139,7 +139,12 @@ class _ListPage extends ConsumerStatefulWidget {
   final String storageKey;
   final Widget heading;
   final int count;
-  final Widget Function(int index, bool selected, bool showRule) row;
+  final Widget Function(
+    int index, {
+    required bool selected,
+    required bool showRule,
+  })
+  row;
 
   /// Shown under the rows while there is nothing but "Add…".
   final Widget? empty;
@@ -244,7 +249,12 @@ class _RowHost extends ConsumerWidget {
   final SettingsNavState? fixedNav;
   final int index;
   final bool showRule;
-  final Widget Function(int index, bool selected, bool showRule) row;
+  final Widget Function(
+    int index, {
+    required bool selected,
+    required bool showRule,
+  })
+  row;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -258,7 +268,7 @@ class _RowHost extends ConsumerWidget {
           );
     return Touchable(
       target: TouchItem(TouchArea.settingsRow, index),
-      child: row(index, selected, showRule),
+      child: row(index, selected: selected, showRule: showRule),
     );
   }
 }

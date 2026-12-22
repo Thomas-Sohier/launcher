@@ -233,9 +233,7 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
-          settingsProvider.overrideWithValue(
-            const Settings(showClock: false, userName: 'Kiosk'),
-          ),
+          settingsProvider.overrideWithValue(const Settings(showClock: false)),
           sectionsProvider.overrideWithValue([
             CatalogNodeSection(name: 'Accueil', entries: [_folder(tiles)]),
           ]),

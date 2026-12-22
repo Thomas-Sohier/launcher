@@ -4,9 +4,8 @@
 import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
-
-import 'x11_session.dart';
-import 'xlib.dart';
+import 'package:launcher_gamescope/src/x11_session.dart';
+import 'package:launcher_gamescope/src/xlib.dart';
 
 // Constantes Xlib (X.h).
 const int _xaCardinal = 6;

@@ -46,20 +46,22 @@ class _App {
   }) async {
     var done = false;
     String? value;
-    container
-        .read(textEntryProvider.notifier)
-        .open(
-          TextEntryRequest(
-            title: 'Name',
-            initialText: initialText,
-            maxLength: maxLength,
-            allowEmpty: allowEmpty,
-          ),
-        )
-        .then((answer) {
-          done = true;
-          value = answer;
-        });
+    unawaited(
+      container
+          .read(textEntryProvider.notifier)
+          .open(
+            TextEntryRequest(
+              title: 'Name',
+              initialText: initialText,
+              maxLength: maxLength,
+              allowEmpty: allowEmpty,
+            ),
+          )
+          .then((answer) {
+            done = true;
+            value = answer;
+          }),
+    );
     await tester.pumpAndSettle();
     return () => (done: done, value: value);
   }
@@ -297,9 +299,11 @@ void main() {
       (ref) => TextEntryInput(ref, monotonic: () => now),
     );
     final keys = container.read(handler);
-    container
-        .read(textEntryProvider.notifier)
-        .open(const TextEntryRequest(title: 'Name', initialText: 'abc'));
+    unawaited(
+      container
+          .read(textEntryProvider.notifier)
+          .open(const TextEntryRequest(title: 'Name', initialText: 'abc')),
+    );
     String text() => container.read(textEntryProvider)!.keyboard.text;
 
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -310,9 +314,11 @@ void main() {
     );
     keys.handle(NavKey.b);
     expect(container.read(textEntryProvider), isNull);
-    container
-        .read(textEntryProvider.notifier)
-        .open(const TextEntryRequest(title: 'Name', initialText: 'abc'));
+    unawaited(
+      container
+          .read(textEntryProvider.notifier)
+          .open(const TextEntryRequest(title: 'Name', initialText: 'abc')),
+    );
     now += const Duration(milliseconds: 10);
     keys.handleKey(backspace);
     expect(text(), 'abc', reason: 'the echo of the pad’s B');
@@ -333,7 +339,12 @@ class _GuideController extends AppController {
           launchTimeout: Duration(milliseconds: 10),
           closeTimeout: Duration(milliseconds: 10),
         ),
-      );
+      ) {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => signals.close();
 
   final signals = StreamController<ControllerSignal>.broadcast();
 

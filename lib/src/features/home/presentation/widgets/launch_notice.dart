@@ -14,6 +14,7 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_label
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 
@@ -70,7 +71,8 @@ class LaunchNotice extends ConsumerWidget {
     final filter = profile.scalingFilter;
     return [
       if (mode != null && mode != customProfile) quickModeLabel(strings, mode),
-      if (fps != null) fps == 0 ? strings.text('Unlimited FPS') : '$fps FPS',
+      if (fps != null)
+        if (fps == 0) strings.text('Unlimited FPS') else '$fps FPS',
       // Outside the custom mode the power limit is not applied.
       if (profile.tdpWatts case final watts?
           when mode == null || mode == customProfile)
@@ -114,9 +116,8 @@ class LaunchNotice extends ConsumerWidget {
                     handedOver: handedOver,
                     title: snapshot,
                     status: strings.text('Starting…'),
-                    artworkPath: AppArtwork.resolve(
-                      context.launcher.assetsRoot,
-                      artwork,
+                    artwork: fileImage(
+                      AppArtwork.resolve(context.launcher.assetsRoot, artwork),
                     ),
                     fallback: LayoutBuilder(
                       builder: (context, constraints) => AppPlaceholderCover(

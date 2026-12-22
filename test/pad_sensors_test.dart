@@ -90,6 +90,13 @@ class _Source implements InputPlumberFilterSource {
 }
 
 class _Port implements PadSensorsPort {
+  _Port() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => controller.close();
+
   PadSensors state = const PadSensors(touchpad: true, gyroscope: false);
   final calls = <String>[];
   bool fail = false;

@@ -1,9 +1,8 @@
 // Generated cover for an application without artwork: gradient derived from
 // the title, centred monogram and a caption on a stable baseline.
 
+import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_style.dart';
 
 class AppPlaceholderCover extends StatelessWidget {
   const AppPlaceholderCover({

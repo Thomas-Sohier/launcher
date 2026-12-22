@@ -1,5 +1,6 @@
 // Actions métier de l'écran Settings. Le shell ne fait que router l'intention.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart' show StringCharacters;
@@ -56,7 +57,7 @@ class SettingsActions {
       case SettingsRowAction.reassignGuide:
         if (!_input.canLearn) return _fail(_strings.cannotLearnGuide);
         _input.learnNext();
-        ref.read(settingsNavProvider.notifier).setLearning(true);
+        ref.read(settingsNavProvider.notifier).setLearning(learning: true);
       case SettingsRowAction.toggleSoundEffects:
         final settings = ref.read(settingsProvider);
         final enabled = !settings.soundEffects;
@@ -128,7 +129,9 @@ class SettingsActions {
         // intent instead of running a side effect here.
         break;
       case SettingsRowAction.pickAvatarPicture:
-        ref.read(filePanelProvider.notifier).open(FolderPicker.avatar);
+        unawaited(
+          ref.read(filePanelProvider.notifier).open(FolderPicker.avatar),
+        );
       case SettingsRowAction.manageGameFolders:
         ref.read(settingsNavProvider.notifier).openGameFolders();
       case SettingsRowAction.rescanGameFolders:
@@ -238,7 +241,7 @@ class SettingsActions {
       _fail(_strings.labelled('Guide learned but could not be saved', error));
     } finally {
       if (clearSettingsLearning) {
-        ref.read(settingsNavProvider.notifier).setLearning(false);
+        ref.read(settingsNavProvider.notifier).setLearning(learning: false);
       }
     }
   }
@@ -533,7 +536,7 @@ class SettingsActions {
           name: section.name,
           entries: [
             for (final entry in section.entries)
-              entry.id == id ? change(entry) : entry,
+              if (entry.id == id) change(entry) else entry,
           ],
         ),
     ],

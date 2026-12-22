@@ -78,7 +78,7 @@ void main() {
       await p.setScalingFilter(ScalingFilter.fsr);
       await p.setScalingMode(ScalingMode.integer);
       await p.setSharpness(99);
-      await p.setAllowTearing(true);
+      await p.setAllowTearing(allow: true);
       expect(x11.writes.map((w) => '${w.$1}=${w.$2}').toList(), [
         'GAMESCOPE_FPS_LIMIT=[40]',
         'GAMESCOPE_DYNAMIC_REFRESH=[144]',

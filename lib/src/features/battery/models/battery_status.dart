@@ -1,7 +1,10 @@
 // The machine's own battery, as the status bar sees it.
 
+import 'package:flutter/foundation.dart';
+
 enum BatteryCharge { discharging, charging, full }
 
+@immutable
 class BatteryStatus {
   const BatteryStatus({
     required this.percent,

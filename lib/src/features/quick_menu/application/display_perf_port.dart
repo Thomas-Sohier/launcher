@@ -108,7 +108,7 @@ abstract interface class DisplayPerfPort {
 
   /// 0..[maxSharpness], [maxSharpness] = le plus net.
   Future<void> setSharpness(int level);
-  Future<void> setAllowTearing(bool allow);
+  Future<void> setAllowTearing({required bool allow});
   Future<void> setVrs(VrsMode mode);
 }
 
@@ -141,7 +141,7 @@ class UnsupportedDisplayPerf implements DisplayPerfPort {
   Future<void> setSharpness(int level) async =>
       throw const DisplayPerfException(DisplayPerfSetting.sharpness, reason);
   @override
-  Future<void> setAllowTearing(bool allow) async =>
+  Future<void> setAllowTearing({required bool allow}) async =>
       throw const DisplayPerfException(DisplayPerfSetting.allowTearing, reason);
   @override
   Future<void> setVrs(VrsMode mode) async =>

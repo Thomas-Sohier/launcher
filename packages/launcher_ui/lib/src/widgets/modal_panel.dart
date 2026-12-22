@@ -5,14 +5,13 @@
 // button hints inside the panel. Each modal only supplies its own header, body
 // and hints; the choice rows are `ModalMenuItem`.
 
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/touch/touch_input.dart';
+import 'package:launcher_ui/src/widgets/controller_hints.dart';
+import 'package:launcher_ui/src/widgets/focus_frame.dart';
+import 'package:launcher_ui/src/widgets/rule.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_motion.dart';
-import '../theme/launcher_style.dart';
-import '../touch/touch_input.dart';
-import 'controller_hints.dart';
-import 'focus_frame.dart';
-import 'rule.dart';
 
 /// Mounts [LauncherStyleScope.modal] and hands the scoped context to [builder]
 /// (the scope is only readable below itself).
@@ -382,7 +381,7 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
   final Widget Function(
     BuildContext context,
     T choice,
-    Widget Function(bool highlighted) item,
+    Widget Function({required bool highlighted}) item,
   )
   choiceBuilder;
 
@@ -408,7 +407,7 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
               builder: (context) => choiceBuilder(
                 context,
                 choice,
-                (highlighted) => ModalMenuItem(
+                ({required highlighted}) => ModalMenuItem(
                   icon: iconOf(choice),
                   label: labelOf(choice),
                   highlighted: highlighted,

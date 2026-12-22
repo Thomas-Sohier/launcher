@@ -5,10 +5,9 @@
 // `DecoratedBox`. A one-off look belongs in the style of its own screen, not
 // in the widget.
 
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_radii.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'launcher_colors.dart';
-import 'launcher_radii.dart';
 
 /// What a key of the virtual keyboard is: a character, an action on the text,
 /// an action that is on (shift), or the validation.

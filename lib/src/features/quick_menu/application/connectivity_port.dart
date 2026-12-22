@@ -60,11 +60,11 @@ abstract interface class ConnectivityPort {
   Stream<ConnectivityStatus> watch();
 
   /// Lèvent [ConnectivityException].
-  Future<void> setWifi(bool on);
-  Future<void> setBluetooth(bool on);
+  Future<void> setWifi({required bool on});
+  Future<void> setBluetooth({required bool on});
 
   /// Mode avion : coupe (ou rétablit) toutes les radios d'un coup.
-  Future<void> setAirplaneMode(bool on);
+  Future<void> setAirplaneMode({required bool on});
 }
 
 /// Plateformes sans backend : rien n'est lisible, tout échec est expliqué.
@@ -80,14 +80,14 @@ class UnsupportedConnectivity implements ConnectivityPort {
   Stream<ConnectivityStatus> watch() => const Stream.empty();
 
   @override
-  Future<void> setWifi(bool on) async =>
+  Future<void> setWifi({required bool on}) async =>
       throw const ConnectivityException(RadioKind.wifi, reason);
 
   @override
-  Future<void> setBluetooth(bool on) async =>
+  Future<void> setBluetooth({required bool on}) async =>
       throw const ConnectivityException(RadioKind.bluetooth, reason);
 
   @override
-  Future<void> setAirplaneMode(bool on) async =>
+  Future<void> setAirplaneMode({required bool on}) async =>
       throw const ConnectivityException(RadioKind.airplane, reason);
 }

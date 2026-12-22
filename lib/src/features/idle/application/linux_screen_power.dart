@@ -28,7 +28,7 @@ class LinuxScreenPower implements ScreenPowerPort {
   /// Fixed argv; `1` puts the screen to sleep.
   static List<List<String>> argv({required bool on}) => [
     for (final screen in const ['internal', 'external'])
-      ['gamescopectl', 'drm_sleep_${screen}_screen', on ? '0' : '1'],
+      ['gamescopectl', 'drm_sleep_${screen}_screen', if (on) '0' else '1'],
   ];
 
   @override
@@ -40,7 +40,7 @@ class LinuxScreenPower implements ScreenPowerPort {
   /// Both screens are asked even when the first one fails: switching on must
   /// not leave the other one dark.
   @override
-  Future<void> setOn(bool on) async {
+  Future<void> setOn({required bool on}) async {
     CommandException? failure;
     for (final command in argv(on: on)) {
       try {

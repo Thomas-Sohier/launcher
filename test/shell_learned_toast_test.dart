@@ -22,7 +22,9 @@ class _FakeConfig extends ConfigNotifier {
 
   @override
   Future<void> saveGuideBinding(Binding learned) async {
-    if (failure case final error?) throw error;
+    if (failure case final error?) {
+      Error.throwWithStackTrace(error, StackTrace.current);
+    }
   }
 }
 

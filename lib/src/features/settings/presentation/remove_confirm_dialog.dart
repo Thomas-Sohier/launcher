@@ -47,7 +47,9 @@ class RemoveConfirmDialog extends ConsumerWidget {
       confirmLabel: strings.text('OK'),
       choiceBuilder: (context, choice, item) => Consumer(
         builder: (context, ref, _) => item(
-          ref.watch(removeConfirmProvider.select((s) => s?.selected == choice)),
+          highlighted: ref.watch(
+            removeConfirmProvider.select((s) => s?.selected == choice),
+          ),
         ),
       ),
     );

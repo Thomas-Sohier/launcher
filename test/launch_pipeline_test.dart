@@ -22,7 +22,9 @@ class _Process extends NoProcessPort {
     bool Function()? isCancelled,
   }) async {
     cancelled = isCancelled;
-    if (refusal case final error?) throw error;
+    if (refusal case final error?) {
+      Error.throwWithStackTrace(error, StackTrace.current);
+    }
     final session = pausedInstance(application);
     return ProcessLaunch(process: session.process, scope: session.scope);
   }
@@ -39,7 +41,7 @@ class _Compositor extends NoopCompositor {
   bool hasWindow = true;
   bool failPresentation = false;
   String? closeDuring;
-  var starting = true;
+  bool starting = true;
   final presented = <int>[];
 
   @override

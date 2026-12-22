@@ -1,13 +1,12 @@
 // The value widgets a settings row shows.
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/launcher_ui_scope.dart';
+import 'package:launcher_ui/src/touch/touch_input.dart';
+import 'package:launcher_ui/src/widgets/content_switcher.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_motion.dart';
-import '../theme/launcher_style.dart';
-import '../theme/launcher_ui_scope.dart';
-import '../touch/touch_input.dart';
-import 'content_switcher.dart';
 
 /// A value at rest: its text, preceded by what illustrates it (level, colour,
 /// shape) and framed by chevrons when the arrows change it.
@@ -215,19 +214,20 @@ class ValueStepper extends StatelessWidget {
     final style = context.style;
     final textStyle = style.text.valueEdit;
     final size = (textStyle.fontSize ?? 20) * 1.3;
-    Widget chevron(IconData icon, NavKey key, bool enabled) => Touchable(
-      target: TouchKey(key),
-      child: Icon(
-        icon,
-        size: size,
-        color: style.settings.stepperChevron(enabled: enabled),
-      ),
-    );
+    Widget chevron(IconData icon, NavKey key, {required bool enabled}) =>
+        Touchable(
+          target: TouchKey(key),
+          child: Icon(
+            icon,
+            size: size,
+            color: style.settings.stepperChevron(enabled: enabled),
+          ),
+        );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         ..._illustration(context, level, swatch, previewRatio),
-        chevron(Icons.chevron_left_rounded, NavKey.left, canDecrease),
+        chevron(Icons.chevron_left_rounded, NavKey.left, enabled: canDecrease),
         ConstrainedBox(
           constraints: BoxConstraints(
             minWidth: style.settings.stepperTextMinWidth,
@@ -257,7 +257,11 @@ class ValueStepper extends StatelessWidget {
             ],
           ),
         ),
-        chevron(Icons.chevron_right_rounded, NavKey.right, canIncrease),
+        chevron(
+          Icons.chevron_right_rounded,
+          NavKey.right,
+          enabled: canIncrease,
+        ),
       ],
     );
   }

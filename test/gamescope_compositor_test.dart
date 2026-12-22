@@ -16,7 +16,12 @@ const _launcherPid = 100;
 
 /// Session X11 factice : propriétés en mémoire, aucun serveur ni libX11.
 class _FakeX11 implements X11Session {
-  _FakeX11([this.root = _root]);
+  _FakeX11([this.root = _root]) {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => controller.close();
 
   final int root;
 

@@ -11,9 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
-
-import 'dock_action.dart';
-import 'focus_region.dart';
+import 'package:switch_launcher/src/features/home/models/dock_action.dart';
+import 'package:switch_launcher/src/features/home/models/focus_region.dart';
 
 export 'dock_action.dart';
 export 'focus_region.dart';

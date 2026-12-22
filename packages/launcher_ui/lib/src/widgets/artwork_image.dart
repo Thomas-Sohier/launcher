@@ -1,15 +1,13 @@
-// An image file, decoded at the displayed size, with a fallback when there is
+// An image, decoded at the displayed size, with a fallback when there is
 // none or the file is missing (no existsSync(): the framework reports a missing
 // file through errorBuilder).
-
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
 class ArtworkImage extends StatelessWidget {
   const ArtworkImage({
     super.key,
-    required this.path,
+    required this.image,
     required this.fallback,
     this.width,
     this.height,
@@ -17,8 +15,8 @@ class ArtworkImage extends StatelessWidget {
     this.fit = BoxFit.cover,
   });
 
-  /// Resolved file path; null shows [fallback].
-  final String? path;
+  /// What to decode; null shows [fallback].
+  final ImageProvider? image;
 
   /// Displayed width: the image is decoded at this size (full size when null).
   final double? width;
@@ -29,17 +27,20 @@ class ArtworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final path = this.path;
-    if (path == null) return _clip(fallback);
+    final image = this.image;
+    if (image == null) return _clip(fallback);
     final width = this.width;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return _clip(
-      Image.file(
-        File(path),
+      Image(
+        image: ResizeImage.resizeIfNeeded(
+          width == null ? null : (width * dpr).round(),
+          null,
+          image,
+        ),
         fit: fit,
         width: height == null ? null : width,
         height: height,
-        cacheWidth: width == null ? null : (width * dpr).round(),
         errorBuilder: (_, __, ___) => fallback,
       ),
     );

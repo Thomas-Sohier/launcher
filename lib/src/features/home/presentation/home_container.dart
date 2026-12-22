@@ -216,7 +216,7 @@ class _HomeFooterHost extends ConsumerWidget {
           )
           ? ref.watch(weakestControllerBatteryProvider)
           : null,
-      sectionName: ref.watch(focusProvider.select((s) => _sectionLabel(s))),
+      sectionName: ref.watch(focusProvider.select(_sectionLabel)),
       canSwitchSection:
           filter == null &&
           ref.watch(focusProvider.select((s) => s.sections.length > 1)),

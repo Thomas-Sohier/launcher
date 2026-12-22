@@ -71,7 +71,7 @@ final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
   if (!screen.isSupported) return blanker;
   ref.listen(
     lifecycleSnapshotProvider.select((s) => _atHome(s.value)),
-    (_, atHome) => blanker.setAtHome(atHome),
+    (_, atHome) => blanker.setAtHome(atHome: atHome),
     fireImmediately: true,
   );
   ref.listen(settingsProvider.select((s) => s.screenOffMinutes), (_, minutes) {

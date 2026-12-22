@@ -28,7 +28,6 @@ class SettingsContainer extends ConsumerWidget {
           SettingsPage(
             // Navigation is subscribed to by the sidebar/content/footer hosts,
             // not here: moving the cursor must not rebuild the page composition.
-            nav: null,
             // The About rows report the display the kiosk runs on: only the
             // screen knows its size, so the page hands it in.
             view: ref

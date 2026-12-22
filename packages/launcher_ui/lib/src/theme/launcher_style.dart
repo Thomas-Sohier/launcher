@@ -21,21 +21,20 @@
 //   controllers controllers_style.dart Controllers screen
 //   keyboard    keyboard_style.dart    virtual keyboard
 
+import 'package:launcher_ui/src/theme/controllers_style.dart';
+import 'package:launcher_ui/src/theme/home_style.dart';
+import 'package:launcher_ui/src/theme/keyboard_style.dart';
+import 'package:launcher_ui/src/theme/launch_style.dart';
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_focus.dart';
+import 'package:launcher_ui/src/theme/launcher_radii.dart';
+import 'package:launcher_ui/src/theme/launcher_surfaces.dart';
+import 'package:launcher_ui/src/theme/launcher_text.dart';
+import 'package:launcher_ui/src/theme/launcher_theme.dart';
+import 'package:launcher_ui/src/theme/launcher_ui_scope.dart';
+import 'package:launcher_ui/src/theme/modal_style.dart';
+import 'package:launcher_ui/src/theme/settings_style.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'controllers_style.dart';
-import 'home_style.dart';
-import 'keyboard_style.dart';
-import 'launch_style.dart';
-import 'launcher_colors.dart';
-import 'launcher_focus.dart';
-import 'launcher_radii.dart';
-import 'launcher_surfaces.dart';
-import 'launcher_text.dart';
-import 'launcher_theme.dart';
-import 'launcher_ui_scope.dart';
-import 'modal_style.dart';
-import 'settings_style.dart';
 
 @immutable
 class LauncherStyle {

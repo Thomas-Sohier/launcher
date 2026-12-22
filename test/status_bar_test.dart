@@ -215,12 +215,15 @@ void main() {
         ..iface('eth0')
         ..defaultRoute('eth0');
       final changes = StreamController<void>();
+      addTearDown(changes.close);
       final seen = StreamController<NetworkStatus>();
+      addTearDown(seen.close);
       final subscription = LinuxNetwork(
         root: tree.root,
         changes: () => changes.stream,
       ).watch().listen(seen.add);
       final statuses = StreamIterator(seen.stream);
+      addTearDown(statuses.cancel);
 
       expect(await statuses.moveNext(), isTrue);
       expect(statuses.current, const NetworkWired());
@@ -334,12 +337,15 @@ void main() {
 
     test('a controller connected shows on the next uevent', () async {
       final changes = StreamController<void>();
+      addTearDown(changes.close);
       final seen = StreamController<List<ControllerBattery>>();
+      addTearDown(seen.close);
       final subscription = LinuxControllerBattery(
         root: tree.root,
         changes: () => changes.stream,
       ).watch().listen(seen.add);
       final readings = StreamIterator(seen.stream);
+      addTearDown(readings.cancel);
 
       expect(await readings.moveNext(), isTrue);
       expect(readings.current, isEmpty);

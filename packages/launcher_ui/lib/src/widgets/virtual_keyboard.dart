@@ -3,17 +3,16 @@
 // only — the state is a [TextKeyboardModel] and every word arrives translated.
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/src/keyboard/keyboard_layout.dart';
+import 'package:launcher_ui/src/keyboard/text_keyboard_model.dart';
+import 'package:launcher_ui/src/theme/keyboard_style.dart';
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/launcher_surfaces.dart';
+import 'package:launcher_ui/src/touch/touch_input.dart';
+import 'package:launcher_ui/src/widgets/controller_hints.dart';
+import 'package:launcher_ui/src/widgets/focus_frame.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../keyboard/keyboard_layout.dart';
-import '../keyboard/text_keyboard_model.dart';
-import '../theme/keyboard_style.dart';
-import '../theme/launcher_motion.dart';
-import '../theme/launcher_style.dart';
-import '../theme/launcher_surfaces.dart';
-import '../touch/touch_input.dart';
-import 'controller_hints.dart';
-import 'focus_frame.dart';
 
 /// The words of the keyboard, translated by the application.
 @immutable

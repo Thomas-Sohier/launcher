@@ -1,8 +1,8 @@
-import 'binding.dart';
-import 'device_input_event.dart';
-import 'input_device_info.dart';
-import 'input_isolation.dart';
-import 'navigation.dart';
+import 'package:launcher_input/src/binding.dart';
+import 'package:launcher_input/src/device_input_event.dart';
+import 'package:launcher_input/src/input_device_info.dart';
+import 'package:launcher_input/src/input_isolation.dart';
+import 'package:launcher_input/src/navigation.dart';
 
 /// Input boundary consumed by the application. No Flutter, Riverpod or FFI.
 /// Services are single-use: start once and dispose when their owner is released.

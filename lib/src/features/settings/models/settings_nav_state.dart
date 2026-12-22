@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'settings_schema.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 
 /// A page opened from a category, shown in the content pane in its place.
 @immutable

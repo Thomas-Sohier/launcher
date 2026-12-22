@@ -90,8 +90,8 @@ void main() {
     test('switches both screens with a fixed argv', () async {
       final resume = _Resume();
       final port = LinuxScreenPower(runner: run, resume: resume);
-      await port.setOn(false);
-      await port.setOn(true);
+      await port.setOn(on: false);
+      await port.setOn(on: true);
       expect(calls, [
         ['gamescopectl', 'drm_sleep_internal_screen', '1'],
         ['gamescopectl', 'drm_sleep_external_screen', '1'],
@@ -105,7 +105,10 @@ void main() {
     test('a failure is typed, the other screen still asked', () async {
       code = 1;
       final port = LinuxScreenPower(runner: run, resume: _Resume());
-      await expectLater(port.setOn(true), throwsA(isA<ScreenPowerException>()));
+      await expectLater(
+        port.setOn(on: true),
+        throwsA(isA<ScreenPowerException>()),
+      );
       expect(calls, hasLength(2));
     });
   });

@@ -80,11 +80,13 @@ class SoundEffects {
         onExit: exit.sendPort,
       );
       errors.listen((error) => Log.audio.severe('Audio worker error: $error'));
-      exit.first.then((_) {
-        _worker = null;
-        errors.close();
-        if (!_exited.isCompleted) _exited.complete();
-      });
+      unawaited(
+        exit.first.then((_) {
+          _worker = null;
+          errors.close();
+          if (!_exited.isCompleted) _exited.complete();
+        }),
+      );
 
       final reply = await handshake.first.timeout(_startTimeout);
       if (reply is! SendPort) {

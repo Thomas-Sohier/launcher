@@ -28,11 +28,7 @@ void main() {
     test('a message leaves on its own', () {
       fakeAsync((async) {
         final container = ProviderContainer(
-          overrides: [
-            toastProvider.overrideWith(
-              () => ToastNotifier(duration: const Duration(seconds: 4)),
-            ),
-          ],
+          overrides: [toastProvider.overrideWith(ToastNotifier.new)],
         );
         addTearDown(container.dispose);
         container.read(toastProvider.notifier).show('Saved');
@@ -48,11 +44,7 @@ void main() {
     test('a newer message restarts the timer of the older one', () {
       fakeAsync((async) {
         final container = ProviderContainer(
-          overrides: [
-            toastProvider.overrideWith(
-              () => ToastNotifier(duration: const Duration(seconds: 4)),
-            ),
-          ],
+          overrides: [toastProvider.overrideWith(ToastNotifier.new)],
         );
         addTearDown(container.dispose);
         final notifier = container.read(toastProvider.notifier);

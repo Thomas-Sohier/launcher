@@ -11,13 +11,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/src/theme/launcher_focus.dart';
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/launcher_ui_scope.dart';
+import 'package:launcher_ui/src/widgets/focus_feedback.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_focus.dart';
-import '../theme/launcher_motion.dart';
-import '../theme/launcher_style.dart';
-import '../theme/launcher_ui_scope.dart';
-import 'focus_feedback.dart';
 
 class FocusFrame extends StatefulWidget {
   const FocusFrame({

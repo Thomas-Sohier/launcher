@@ -32,21 +32,27 @@ class HomeInput extends ShellInput {
     final focus = ref.read(focusProvider.notifier);
     switch (key) {
       case NavKey.left:
-        cursor(focus.left());
+        cursor(moved: focus.left());
       case NavKey.right:
-        cursor(focus.right());
+        cursor(moved: focus.right());
       case NavKey.up:
-        cursor(focus.up());
+        cursor(moved: focus.up());
       case NavKey.down:
-        cursor(focus.down());
+        cursor(moved: focus.down());
       case NavKey.l:
       case NavKey.minus:
         section(
-          _inLibrary ? focus.cycleLibraryFilter(-1) : focus.previousSection(),
+          changed: _inLibrary
+              ? focus.cycleLibraryFilter(-1)
+              : focus.previousSection(),
         );
       case NavKey.r:
       case NavKey.plus:
-        section(_inLibrary ? focus.cycleLibraryFilter(1) : focus.nextSection());
+        section(
+          changed: _inLibrary
+              ? focus.cycleLibraryFilter(1)
+              : focus.nextSection(),
+        );
       case NavKey.a:
         _throttledConfirm();
       case NavKey.b:

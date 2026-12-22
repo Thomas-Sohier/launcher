@@ -51,14 +51,7 @@ void main() {
     final controllers = _Controllers();
     final container = ProviderContainer(
       overrides: [
-        settingsProvider.overrideWithValue(
-          const Settings(
-            showClock: true,
-            showNetwork: true,
-            showBattery: true,
-            showControllerBattery: true,
-          ),
-        ),
+        settingsProvider.overrideWithValue(const Settings()),
         sectionsProvider.overrideWithValue(const []),
         batteryStatusProvider.overrideWith(() => battery),
         networkStatusProvider.overrideWith(() => network),
@@ -115,7 +108,7 @@ void main() {
     final battery = _Battery();
     final container = ProviderContainer(
       overrides: [
-        settingsProvider.overrideWithValue(const Settings(showBattery: true)),
+        settingsProvider.overrideWithValue(const Settings()),
         sectionsProvider.overrideWithValue(const []),
         batteryStatusProvider.overrideWith(() => battery),
         assetsRootProvider.overrideWithValue('/unused'),

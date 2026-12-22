@@ -5,9 +5,8 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';
-
-import 'settings_schema.dart';
 
 /// Per system: its name, what it is for, then its options (left out while the
 /// machine lacks the system; the first row says why).

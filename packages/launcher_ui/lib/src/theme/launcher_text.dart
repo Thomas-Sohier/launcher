@@ -6,10 +6,9 @@
 // changes only its colour for a state (`copyWith(color: colors.accent)`):
 // no `fontSize`, `fontWeight` or `TextStyle(` outside the theme layer.
 
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_theme.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'launcher_colors.dart';
-import 'launcher_theme.dart';
 
 @immutable
 class LauncherText {

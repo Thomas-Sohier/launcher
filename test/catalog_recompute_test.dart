@@ -64,7 +64,7 @@ void main() {
   });
 
   test('a new history recomputes sections in recent order', () async {
-    final container = await _setUp(const Settings(homeOrder: HomeOrder.recent));
+    final container = await _setUp(const Settings());
     final before = container.read(sectionsProvider);
 
     await container.read(launchHistoryProvider.notifier).record('local:two');
@@ -73,7 +73,7 @@ void main() {
   });
 
   test('relaunching the most recent application recomputes nothing', () async {
-    final container = await _setUp(const Settings(homeOrder: HomeOrder.recent));
+    final container = await _setUp(const Settings());
     final history = container.read(launchHistoryProvider.notifier);
     await history.record('local:two');
     await pumpEventQueue();

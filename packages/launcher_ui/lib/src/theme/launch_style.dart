@@ -2,8 +2,7 @@
 // (the modal unit: screen height times the interface size).
 
 import 'package:flutter/widgets.dart';
-
-import 'launcher_colors.dart';
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
 
 @immutable
 class LaunchStyle {

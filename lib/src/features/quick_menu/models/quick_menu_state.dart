@@ -183,11 +183,11 @@ List<List<QuickItem>> quickLines(
 /// The quick menu while it is up.
 @immutable
 class QuickMenuState implements LauncherModal {
-  const QuickMenuState([
+  const QuickMenuState({
     this.selected = QuickRow.brightness,
     this.advancedOpen = false,
     this.loaded = true,
-  ]);
+  });
 
   final QuickItem selected;
   final bool advancedOpen;
@@ -201,9 +201,9 @@ class QuickMenuState implements LauncherModal {
     bool? advancedOpen,
     bool? loaded,
   }) => QuickMenuState(
-    selected ?? this.selected,
-    advancedOpen ?? this.advancedOpen,
-    loaded ?? this.loaded,
+    selected: selected ?? this.selected,
+    advancedOpen: advancedOpen ?? this.advancedOpen,
+    loaded: loaded ?? this.loaded,
   );
 
   QuickMenuState at(QuickItem row) => copyWith(selected: row);

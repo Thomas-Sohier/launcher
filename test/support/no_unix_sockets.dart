@@ -26,9 +26,9 @@ final class NoUnixSocketsOverrides extends IOOverrides {
 
   @override
   Future<Socket> socketConnect(
-    host,
+    Object? host,
     int port, {
-    sourceAddress,
+    Object? sourceAddress,
     int sourcePort = 0,
     Duration? timeout,
   }) {
@@ -44,9 +44,9 @@ final class NoUnixSocketsOverrides extends IOOverrides {
 
   @override
   Future<ConnectionTask<Socket>> socketStartConnect(
-    host,
+    Object? host,
     int port, {
-    sourceAddress,
+    Object? sourceAddress,
     int sourcePort = 0,
   }) {
     if (_isUnix(host) || _isUnix(sourceAddress)) _refuse(host);
@@ -60,7 +60,7 @@ final class NoUnixSocketsOverrides extends IOOverrides {
 
   @override
   Future<ServerSocket> serverSocketBind(
-    address,
+    Object? address,
     int port, {
     int backlog = 0,
     bool v6Only = false,

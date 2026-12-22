@@ -26,7 +26,7 @@ class ControllersContainer extends ConsumerWidget {
         devices: detectedDevices,
         selectedIndex: navigation.selectedIndex,
         testingDevicePath: navigation.testingDevicePath,
-        inputBuilder: (path, builder) => _InputHost(path, builder),
+        inputBuilder: _InputHost.new,
         batteries: batteries,
         onSelect: ref.read(controllersNavigationProvider.notifier).select,
         onTestDevice: ref

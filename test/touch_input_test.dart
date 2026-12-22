@@ -53,9 +53,7 @@ void main() {
     test('a first tap selects a row, a second one activates it', () async {
       final container = await _shell();
       final shell = container.read(shellControllerProvider.notifier);
-      container
-          .read(modalProvider.notifier)
-          .show(const PowerMenuState(PowerAction.sleep));
+      container.read(modalProvider.notifier).show(const PowerMenuState());
 
       shell.touch(const TouchItem(TouchArea.choice, PowerAction.powerOff));
       expect(
@@ -72,9 +70,7 @@ void main() {
 
     test('a drawn B closes the modal', () async {
       final container = await _shell();
-      container
-          .read(modalProvider.notifier)
-          .show(const PowerMenuState(PowerAction.sleep));
+      container.read(modalProvider.notifier).show(const PowerMenuState());
 
       container
           .read(shellControllerProvider.notifier)
@@ -85,7 +81,7 @@ void main() {
 
     test('a value of another surface is ignored', () async {
       final container = await _shell();
-      const menu = PowerMenuState(PowerAction.sleep);
+      const menu = PowerMenuState();
       container.read(modalProvider.notifier).show(menu);
 
       container

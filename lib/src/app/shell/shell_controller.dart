@@ -35,7 +35,6 @@ import 'package:switch_launcher/src/features/idle/application/screen_blanker.dar
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
-import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
@@ -439,7 +438,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _closeTextEntry();
     final nav = ref.read(settingsNavProvider);
     if (nav.learning) _input.cancelLearn();
-    ref.read(settingsNavProvider.notifier).setLearning(false);
+    ref.read(settingsNavProvider.notifier).setLearning(learning: false);
     ref.read(filePanelProvider.notifier).hide();
     ref.read(settingsNavProvider.notifier)
       ..dismissPrompt()
@@ -459,7 +458,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       case ControllerSignal.guideMenu:
         _feedback.sfx(SoundEffect.menuOpen);
         _leavePage();
-        ref.read(overlayProvider.notifier).show(OverlayChoice.resume);
+        ref.read(overlayProvider.notifier).show();
       case ControllerSignal.home:
       case ControllerSignal.error:
         // `home` also ends a return to the game, which keeps its profile.

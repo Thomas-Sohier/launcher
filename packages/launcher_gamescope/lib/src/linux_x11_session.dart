@@ -5,9 +5,9 @@
 // événements. La bibliothèque n'est chargée qu'à l'appel de
 // [LinuxX11Session.open].
 
-import 'x11_event_reader.dart';
-import 'x11_session.dart';
-import 'x_connection.dart';
+import 'package:launcher_gamescope/src/x11_event_reader.dart';
+import 'package:launcher_gamescope/src/x11_session.dart';
+import 'package:launcher_gamescope/src/x_connection.dart';
 
 /// Session X11 réelle. Les opérations sont synchrones côté Xlib ; l'API est
 /// asynchrone pour rester interchangeable avec d'autres implémentations.

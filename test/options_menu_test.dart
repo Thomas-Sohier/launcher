@@ -20,7 +20,6 @@ CatalogApplicationAdapter _app({String id = 'one', String title = 'One'}) =>
       launchSpec: ApplicationLaunchSpec(
         executable: '/usr/bin/$id',
         arguments: const ['--fullscreen'],
-        profile: AppProfile.pausable,
       ),
     );
 

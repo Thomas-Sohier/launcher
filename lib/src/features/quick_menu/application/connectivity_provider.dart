@@ -49,11 +49,11 @@ class ConnectivityNotifier extends Notifier<ConnectivityStatus> {
         case QuickRow.wifi:
           final next = on ?? !(s.wifi ?? false);
           state = s.copyWith(wifi: next);
-          await _port.setWifi(next);
+          await _port.setWifi(on: next);
         case QuickRow.bluetooth:
           final next = on ?? !(s.bluetooth ?? false);
           state = s.copyWith(bluetooth: next);
-          await _port.setBluetooth(next);
+          await _port.setBluetooth(on: next);
         case QuickRow.airplane:
           // Airplane mode on = every radio off.
           final enable = on ?? !(s.airplane ?? false);
@@ -61,7 +61,7 @@ class ConnectivityNotifier extends Notifier<ConnectivityStatus> {
             wifi: s.wifi == null ? null : !enable,
             bluetooth: s.bluetooth == null ? null : !enable,
           );
-          await _port.setAirplaneMode(enable);
+          await _port.setAirplaneMode(on: enable);
         default:
           return;
       }

@@ -7,15 +7,13 @@
 // thing that moves, inside its own repaint boundary, and it comes to rest once
 // the application has the screen: the launch screen stays mounted behind it.
 
-import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:launcher_ui/src/theme/launch_style.dart';
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/widgets/controller_hints.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launch_style.dart';
-import '../theme/launcher_motion.dart';
-import '../theme/launcher_style.dart';
-import 'controller_hints.dart';
 
 /// Fills the space it is given. Needs a [LauncherStyleScope.modal] above.
 class LaunchScreen extends StatefulWidget {
@@ -23,7 +21,7 @@ class LaunchScreen extends StatefulWidget {
     super.key,
     required this.title,
     required this.status,
-    required this.artworkPath,
+    required this.artwork,
     required this.fallback,
     required this.hints,
     this.profile,
@@ -36,9 +34,9 @@ class LaunchScreen extends StatefulWidget {
   /// "Starting…", under the title.
   final String status;
 
-  /// Resolved file path of the artwork; null, or a file that cannot be read,
-  /// shows [fallback] over the placeholder cover colours of [title].
-  final String? artworkPath;
+  /// The artwork; null, or one that cannot be read, shows [fallback] over the
+  /// placeholder cover colours of [title].
+  final ImageProvider? artwork;
 
   /// Cover drawn in place of the artwork, in a square box.
   final Widget fallback;
@@ -57,13 +55,13 @@ class LaunchScreen extends StatefulWidget {
   /// Right-aligned at the bottom: put the one that must not move last.
   final List<ControllerHint> hints;
 
-  /// What the screen decodes for [path], to warm the image cache with.
+  /// What the screen decodes for [artwork], to warm the image cache with.
   static ImageProvider artworkProvider(
-    String path,
+    ImageProvider artwork,
     LaunchStyle style,
     double devicePixelRatio,
   ) => ResizeImage(
-    FileImage(File(path)),
+    artwork,
     width: (style.artworkMaxWidth * devicePixelRatio).round(),
     height: (style.artworkMaxHeight * devicePixelRatio).round(),
     policy: ResizeImagePolicy.fit,
@@ -89,19 +87,19 @@ class _LaunchScreenState extends State<LaunchScreen> {
   @override
   void didUpdateWidget(LaunchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.artworkPath != widget.artworkPath) _resolve();
+    if (oldWidget.artwork != widget.artwork) _resolve();
   }
 
   void _resolve() {
-    final path = widget.artworkPath;
-    if (path == null) {
+    final artwork = widget.artwork;
+    if (artwork == null) {
       _unlisten();
       _release();
       _failed = false;
       return;
     }
     final stream = LaunchScreen.artworkProvider(
-      path,
+      artwork,
       context.style.launch,
       MediaQuery.devicePixelRatioOf(context),
     ).resolve(createLocalImageConfiguration(context));
@@ -184,7 +182,7 @@ class _LaunchScreenState extends State<LaunchScreen> {
     super.dispose();
   }
 
-  bool get _usesFallback => widget.artworkPath == null || _failed;
+  bool get _usesFallback => widget.artwork == null || _failed;
 
   @override
   Widget build(BuildContext context) {
@@ -206,11 +204,7 @@ class _LaunchScreenState extends State<LaunchScreen> {
                     decoration: style.home.placeholderCoverFor(widget.title),
                   )
                 else if (_backdrop case final backdrop?)
-                  RawImage(
-                    image: backdrop,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.medium,
-                  ),
+                  RawImage(image: backdrop, fit: BoxFit.cover),
                 DecoratedBox(decoration: launch.shade),
               ],
             ),
@@ -333,11 +327,7 @@ class _LaunchScreenState extends State<LaunchScreen> {
                     borderRadius: launch.artworkBorder,
                     child: _usesFallback
                         ? widget.fallback
-                        : RawImage(
-                            image: image,
-                            fit: BoxFit.cover,
-                            filterQuality: FilterQuality.medium,
-                          ),
+                        : RawImage(image: image, fit: BoxFit.cover),
                   ),
                 ),
               ),

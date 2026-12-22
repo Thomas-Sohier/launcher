@@ -26,6 +26,13 @@ const _duration = Duration(seconds: 4);
 final _gameOnScreen = StateProvider<bool>((_) => false);
 
 class _Battery implements BatteryPort {
+  _Battery() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => events.close();
+
   final events = StreamController<BatteryStatus?>.broadcast(sync: true);
 
   @override
@@ -38,6 +45,13 @@ class _Battery implements BatteryPort {
 class _Controllers implements ControllerBatteryPort {
   final periodic = <bool>[];
   StreamController<List<ControllerBattery>>? events;
+
+  _Controllers() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes the controller of the last [watch].
+  Future<void> closeSinks() async => events?.close();
 
   @override
   Stream<List<ControllerBattery>> watch({bool periodic = true}) {
@@ -204,7 +218,7 @@ void main() {
       await start(tester, inGame: true);
       container
           .read(modalProvider.notifier)
-          .show(const QuickMenuState(QuickRow.volume));
+          .show(const QuickMenuState(selected: QuickRow.volume));
       battery.events.add(_at(14));
       await tester.pump();
       expect(container.read(toastProvider), isNotNull);
@@ -231,7 +245,7 @@ void main() {
       // The quick menu over the game brings the UI back.
       container
           .read(modalProvider.notifier)
-          .show(const QuickMenuState(QuickRow.volume));
+          .show(const QuickMenuState(selected: QuickRow.volume));
       await tester.pump(const Duration(milliseconds: 1));
       expect(container.read(launcherUiHiddenProvider), isFalse);
       expect(controllers.periodic.last, isTrue);

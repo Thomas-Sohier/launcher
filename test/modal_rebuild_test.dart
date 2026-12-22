@@ -114,7 +114,7 @@ void main() {
     await expectModal(
       tester,
       const PowerMenu(),
-      open: const PowerMenuState(PowerAction.sleep),
+      open: const PowerMenuState(),
       moved: const PowerMenuState(PowerAction.restart),
       from: 'Sleep',
       to: 'Restart',

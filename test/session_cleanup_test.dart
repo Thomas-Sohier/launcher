@@ -213,13 +213,13 @@ void main() {
       expect(reports.single.$1, LifecycleErrorKind.inputStuck);
       expect(reports.single.$2, startsWith(' after lifecycle failure: '));
       expect(logged, [
-        'could not hide Guide menu after lifecycle failure: '
-            'Bad state: hide failed',
+        ('could not hide Guide menu after lifecycle failure: '
+            'Bad state: hide failed'),
         'Could not terminate application: Bad state: terminate failed',
-        'could not clear paused session after lifecycle failure: '
-            'Bad state: clear failed',
-        'could not return to launcher after lifecycle failure: '
-            'Bad state: showLauncher failed',
+        ('could not clear paused session after lifecycle failure: '
+            'Bad state: clear failed'),
+        ('could not return to launcher after lifecycle failure: '
+            'Bad state: showLauncher failed'),
       ]);
     },
   );

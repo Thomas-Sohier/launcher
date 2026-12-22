@@ -18,9 +18,8 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-
-import 'fd_wait.dart';
-import 'libc.dart';
+import 'package:launcher_linux_ffi/src/fd_wait.dart';
+import 'package:launcher_linux_ffi/src/libc.dart';
 
 const int _afNetlink = 16;
 const int _sockRaw = 3;

@@ -21,17 +21,17 @@ Map<String, dynamic> _tree() => {
               'pid': 12345,
               'app_id': 'streamer',
               'window_properties': {'class': 'streamer'},
-              'nodes': [],
-              'floating_nodes': [],
+              'nodes': <Object?>[],
+              'floating_nodes': <Object?>[],
             },
           ],
-          'floating_nodes': [],
+          'floating_nodes': <Object?>[],
         },
       ],
-      'floating_nodes': [],
+      'floating_nodes': <Object?>[],
     },
   ],
-  'floating_nodes': [],
+  'floating_nodes': <Object?>[],
 };
 
 void main() {

@@ -5,8 +5,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:launcher_input/launcher_input.dart';
-
-import 'libc.dart';
+import 'package:launcher_linux_ffi/src/libc.dart';
 
 const int kInputEventSize = 24;
 const int _kEventsBatchCount = 64;

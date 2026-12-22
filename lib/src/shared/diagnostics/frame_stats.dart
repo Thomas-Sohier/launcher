@@ -134,8 +134,8 @@ class _Slice {
   final Duration budget;
   final Duration first;
   Duration last;
-  var frames = 0;
-  var overBudget = 0;
+  int frames = 0;
+  int overBudget = 0;
   final build = _Histogram();
   final raster = _Histogram();
 

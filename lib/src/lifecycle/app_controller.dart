@@ -510,7 +510,9 @@ class AppController {
     final Object? service = _guide.service;
     if (service is InputForegroundAware) {
       unawaited(
-        service.setApplicationForeground(foreground).catchError((Object _) {}),
+        service
+            .setApplicationForeground(foreground: foreground)
+            .catchError((Object _) {}),
       );
     }
   }

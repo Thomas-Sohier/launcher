@@ -13,11 +13,11 @@ void main() {
   group('KernelUevent.parse', () {
     test('reads the header and the properties of a battery change', () {
       final uevent = KernelUevent.parse(_datagram([
-        'change@/devices/virtual/misc/uhid/0005:045E:0B13.0004/power_supply/'
-            'xpadneo-battery',
+        ('change@/devices/virtual/misc/uhid/0005:045E:0B13.0004/power_supply/'
+            'xpadneo-battery'),
         'ACTION=change',
-        'DEVPATH=/devices/virtual/misc/uhid/0005:045E:0B13.0004/power_supply/'
-            'xpadneo-battery',
+        ('DEVPATH=/devices/virtual/misc/uhid/0005:045E:0B13.0004/power_supply/'
+            'xpadneo-battery'),
         'SUBSYSTEM=power_supply',
         'POWER_SUPPLY_CAPACITY=80',
         'SEQNUM=4242',

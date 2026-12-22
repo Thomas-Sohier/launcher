@@ -9,6 +9,13 @@ import 'package:switch_launcher/src/sway/sway_socket.dart';
 
 /// Faux client IPC : aucun socket.
 class _FakeIpc implements SwayIpc {
+  _FakeIpc() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => events.close();
+
   final events = StreamController<SwayWindowEvent>.broadcast();
   final sent = <String>[];
   final results = <bool>[];
@@ -51,10 +58,10 @@ void main() {
     await _make(ipc).presentApplication(7, fullscreen: true);
     await _make(ipc).presentApplication(8, fullscreen: false);
     expect(ipc.sent, [
-      '[con_id=7] move to workspace number 2; [con_id=7] fullscreen enable; '
-          'workspace number 2; [con_id=7] focus',
-      '[con_id=8] move to workspace number 2; workspace number 2; '
-          '[con_id=8] focus',
+      ('[con_id=7] move to workspace number 2; [con_id=7] fullscreen enable; '
+          'workspace number 2; [con_id=7] focus'),
+      ('[con_id=8] move to workspace number 2; workspace number 2; '
+          '[con_id=8] focus'),
     ]);
   });
 
@@ -131,7 +138,7 @@ void main() {
 
   test('no socket is announced nor found', () {
     final empty = Directory.systemTemp.createTempSync('no-sway');
-    addTearDown(() => empty.deleteSync());
+    addTearDown(empty.deleteSync);
     expect(
       resolveSwaySocketPath({
         'SWAYSOCK': '${empty.path}/gone.sock',

@@ -21,25 +21,31 @@ class _Config extends ConfigNotifier {
 void main() {
   group('ValueSet', () {
     test('equal by content, whatever the order', () {
-      expect(ValueSet(['a', 'b']), ValueSet(['b', 'a']));
-      expect(ValueSet(['a', 'b']).hashCode, ValueSet(['b', 'a']).hashCode);
-      expect(ValueSet(['a']), isNot(ValueSet(['a', 'b'])));
+      expect(ValueSet(const ['a', 'b']), ValueSet(const ['b', 'a']));
+      expect(
+        ValueSet(const ['a', 'b']).hashCode,
+        ValueSet(const ['b', 'a']).hashCode,
+      );
+      expect(ValueSet(const ['a']), isNot(ValueSet(const ['a', 'b'])));
     });
 
     test('is unmodifiable', () {
-      expect(() => ValueSet(['a']).add('b'), throwsUnsupportedError);
+      expect(() => ValueSet(const ['a']).add('b'), throwsUnsupportedError);
     });
   });
 
   group('ValueList', () {
     test('equal by content and order', () {
-      expect(ValueList(['a', 'b']), ValueList(['a', 'b']));
-      expect(ValueList(['a', 'b']).hashCode, ValueList(['a', 'b']).hashCode);
-      expect(ValueList(['a', 'b']), isNot(ValueList(['b', 'a'])));
+      expect(ValueList(const ['a', 'b']), ValueList(const ['a', 'b']));
+      expect(
+        ValueList(const ['a', 'b']).hashCode,
+        ValueList(const ['a', 'b']).hashCode,
+      );
+      expect(ValueList(const ['a', 'b']), isNot(ValueList(const ['b', 'a'])));
     });
 
     test('is unmodifiable', () {
-      expect(() => ValueList(['a']).add('b'), throwsUnsupportedError);
+      expect(() => ValueList(const ['a']).add('b'), throwsUnsupportedError);
     });
   });
 

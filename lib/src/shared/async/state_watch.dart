@@ -107,6 +107,8 @@ Stream<T> watchState<T>({
       settleTimer?.cancel();
       pollTimer?.cancel();
       await subscription?.cancel();
+      // Single subscription: nobody can listen again.
+      unawaited(controller.close());
     },
   );
   return controller.stream;

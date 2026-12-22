@@ -29,7 +29,7 @@ enum NavKey {
 
 /// Événement de navigation normalisé pour l'UI et le Shell.
 class NavEvent {
-  const NavEvent(this.key, this.pressed);
+  const NavEvent(this.key, {required this.pressed});
   final NavKey key;
   final bool pressed;
   bool get isDown => pressed;

@@ -58,7 +58,7 @@ class AppArtwork extends StatelessWidget {
     // An animated image is not decoded behind a game.
     enabled: !FreezeWhenHidden.frozen(context),
     child: ArtworkImage(
-      path: _resolve(context),
+      image: fileImage(_resolve(context)),
       fallback: fallback,
       width: width,
       height: height,

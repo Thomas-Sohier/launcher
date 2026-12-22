@@ -6,8 +6,8 @@ import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'dart:isolate';
 
-import 'fd_wait.dart';
-import 'libc.dart';
+import 'package:launcher_linux_ffi/src/fd_wait.dart';
+import 'package:launcher_linux_ffi/src/libc.dart';
 
 /// Waits for processes to exit, each on a worker isolate asleep in poll().
 class ProcessExits {
@@ -42,7 +42,7 @@ class ProcessExits {
     } catch (_) {
       return false;
     } finally {
-      _waits.remove(wake);
+      unawaited(_waits.remove(wake));
       _PidfdFfi.instance!.close(fd);
       wake.close();
     }

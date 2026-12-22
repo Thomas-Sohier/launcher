@@ -23,7 +23,7 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 // Public compatibility export; catalog aggregation is implemented in the
 // catalog layer, not in this configuration service.
 export 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart'
-    show sectionsProvider, catalogSectionsProvider;
+    show catalogSectionsProvider, sectionsProvider;
 
 /// Configuration par défaut injectée à la première exécution si aucun fichier n'existe.
 const String kDefaultConfig = '''

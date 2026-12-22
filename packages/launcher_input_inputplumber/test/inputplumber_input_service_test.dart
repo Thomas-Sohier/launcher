@@ -5,6 +5,16 @@ import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
 import 'package:test/test.dart';
 
 class FakeSource implements InputPlumberSource {
+  FakeSource() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() async {
+    await controller.close();
+    await links.close();
+  }
+
   final controller = StreamController<InputPlumberEvent>.broadcast();
   final modes = <int>[];
   final activations = <InterceptActivation>[];
@@ -138,6 +148,13 @@ class FakeClock {
 Future<void> pump() => Future<void>.delayed(Duration.zero);
 
 class FakePassive implements PassiveKeySource {
+  FakePassive() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  Future<void> closeSinks() => controller.close();
+
   final controller = StreamController<NavEvent>.broadcast();
   bool closed = false;
   @override
@@ -207,7 +224,7 @@ void main() {
     await svc.start([]);
     expect(src.modes, [InterceptMode.always]);
 
-    await svc.setApplicationForeground(true);
+    await svc.setApplicationForeground(foreground: true);
     expect(src.modes.last, InterceptMode.pass);
     // InputPlumber keeps a single activation: the Guide, never overwritten.
     expect(src.activations.map((a) => a.target), [
@@ -229,7 +246,7 @@ void main() {
     expect(released.released, isTrue);
     expect(src.modes.last, InterceptMode.pass);
 
-    await svc.setApplicationForeground(false);
+    await svc.setApplicationForeground(foreground: false);
     expect(src.modes.last, InterceptMode.always);
 
     await svc.dispose();
@@ -261,7 +278,7 @@ void main() {
     final keys = <NavKey>[];
     svc.onKey.listen((e) => keys.add(e.key));
     Future<void> press(NavKey k) async {
-      passive.controller.add(NavEvent(k, true));
+      passive.controller.add(NavEvent(k, pressed: true));
       await Future<void>.delayed(Duration.zero);
     }
 
@@ -271,7 +288,7 @@ void main() {
     await press(NavKey.volumeUp);
     expect(keys, [NavKey.volumeUp]);
 
-    await svc.setApplicationForeground(true);
+    await svc.setApplicationForeground(foreground: true);
     await press(NavKey.quickMenu);
     await press(NavKey.volumeDown);
     expect(keys, [NavKey.volumeUp, NavKey.quickMenu, NavKey.volumeDown]);
@@ -330,7 +347,7 @@ void main() {
     });
 
     test('en jeu : mode 1 et activation reposés', () async {
-      await svc.setApplicationForeground(true);
+      await svc.setApplicationForeground(foreground: true);
       src.activations.clear();
       await restart();
       await clock.drain();
@@ -340,7 +357,7 @@ void main() {
     });
 
     test('en jeu : un Guide pendant la relecture n\'est pas annulé', () async {
-      await svc.setApplicationForeground(true);
+      await svc.setApplicationForeground(foreground: true);
       await restart();
       await clock.next();
       src.mode = InterceptMode.always;
@@ -350,7 +367,7 @@ void main() {
     });
 
     test('pendant l\'isolation : mode 2, génération conservée', () async {
-      await svc.setApplicationForeground(true);
+      await svc.setApplicationForeground(foreground: true);
       final acquired = await svc.acquireIsolation();
       await restart();
       await clock.drain();
@@ -363,7 +380,7 @@ void main() {
     });
 
     test('isolation demandée pendant la coupure : échec net', () async {
-      await svc.setApplicationForeground(true);
+      await svc.setApplicationForeground(foreground: true);
       await link(InputPlumberLink.lost);
       src.gone = true;
       final result = await svc.acquireIsolation();
@@ -381,7 +398,7 @@ void main() {
         () async {
       await link(InputPlumberLink.lost);
       src.gone = true;
-      await svc.setApplicationForeground(true);
+      await svc.setApplicationForeground(foreground: true);
       src
         ..gone = false
         ..reset();

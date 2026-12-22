@@ -8,9 +8,9 @@ const makoLoad = EnhancementOption.toggle(
   label: 'Load MAKO in games',
   description: 'Needed before the game starts; the rest changes while playing',
   help: [
-    'MAKO has to be in place when the game starts. Once it is, frame '
+    ('MAKO has to be in place when the game starts. Once it is, frame '
         'generation can be changed, paused and resumed without leaving the '
-        'game.',
+        'game.'),
     'If a game no longer starts, turn this off before starting it again.',
   ],
   icon: Icons.layers_rounded,
@@ -21,13 +21,13 @@ const makoOutput = EnhancementOption(
   label: 'Frame generation',
   description: 'A frame rate to reach, or a fixed multiplier',
   help: [
-    'A target (60, 90, 120 FPS or the screen’s rate): MAKO varies the frames it '
+    ('A target (60, 90, 120 FPS or the screen’s rate): MAKO varies the frames it '
         'adds to reach it, up to ×3. For an even motion the game draws at most '
-        'half of the target: 60 frames for 120.',
-    'A multiplier (×2, ×3, ×4): every frame of the game gives that many on '
-        'screen. ×2 is the most reliable start.',
-    'The frame rate limit of the quick menu counts generated frames: at ×2 '
-        'with a limit of 60, the game draws 30.',
+        'half of the target: 60 frames for 120.'),
+    ('A multiplier (×2, ×3, ×4): every frame of the game gives that many on '
+        'screen. ×2 is the most reliable start.'),
+    ('The frame rate limit of the quick menu counts generated frames: at ×2 '
+        'with a limit of 60, the game draws 30.'),
   ],
   icon: Icons.animation_rounded,
   choices: [
@@ -51,8 +51,8 @@ const makoQuality = EnhancementOption(
   label: 'Generation quality',
   description: 'Fewer artefacts, or less work for the GPU',
   help: [
-    'Quality reduces the artefacts of fast turns. Performance leaves more of '
-        'the GPU to the game.',
+    ('Quality reduces the artefacts of fast turns. Performance leaves more of '
+        'the GPU to the game.'),
   ],
   icon: Icons.high_quality_rounded,
   choices: [
@@ -71,8 +71,8 @@ const makoOverlay = EnhancementOption.toggle(
   label: 'MAKO readings',
   description: 'Drawn and generated frames, over the game',
   help: [
-    'Shows separately the frames drawn by the game and those MAKO adds. Useful '
-        'to check that generation works.',
+    ('Shows separately the frames drawn by the game and those MAKO adds. Useful '
+        'to check that generation works.'),
   ],
   icon: Icons.query_stats_rounded,
   needs: makoLoad,
@@ -84,11 +84,11 @@ const makoFlatpak = EnhancementOption.toggle(
   label: 'Flatpak applications too',
   description: 'Flatpak games and emulators',
   help: [
-    'A Flatpak application is isolated: it needs MAKO’s own extension, of the '
-        'same version as its runtime (24.08, 25.08…).',
-    'Every Flatpak application started from here is then concerned, not only '
+    ('A Flatpak application is isolated: it needs MAKO’s own extension, of the '
+        'same version as its runtime (24.08, 25.08…).'),
+    ('Every Flatpak application started from here is then concerned, not only '
         'games. Added to the quick menu, the setting can be changed for one '
-        'game.',
+        'game.'),
   ],
   icon: Icons.inventory_2_outlined,
   needs: makoLoad,
@@ -102,12 +102,12 @@ const makoSteam = EnhancementOption.toggle(
   label: 'MAKO in Steam games',
   description: 'Better chosen game by game, from the quick menu',
   help: [
-    'The launcher adds one command to the launch options of the game, before '
+    ('The launcher adds one command to the launch options of the game, before '
         'your own. It writes it when Steam is closed, after a copy of the '
-        'file.',
-    'Avoid it in online games: an anti-cheat may reject what is loaded into '
+        'file.'),
+    ('Avoid it in online games: an anti-cheat may reject what is loaded into '
         'the game. Added to the quick menu, the setting can be changed for one '
-        'game.',
+        'game.'),
   ],
   icon: Icons.sports_esports_outlined,
   needs: makoLoad,
@@ -117,13 +117,13 @@ const mako = Enhancement(
   id: 'mako',
   name: 'MAKO',
   help: [
-    'MAKO adds computed frames between those the game draws. Motion looks '
-        'smoother, for some GPU power and a little more input lag.',
-    'It suits a game that already holds 40 FPS or more by itself: below that, '
-        'the picture shows artefacts.',
-    'It covers the games of your folders, those added by hand and emulators, '
+    ('MAKO adds computed frames between those the game draws. Motion looks '
+        'smoother, for some GPU power and a little more input lag.'),
+    ('It suits a game that already holds 40 FPS or more by itself: below that, '
+        'the picture shows artefacts.'),
+    ('It covers the games of your folders, those added by hand and emulators, '
         'if they use Vulkan (to choose in the emulator; Windows games do). '
-        'Steam and Flatpak have their own switch.',
+        'Steam and Flatpak have their own switch.'),
   ],
   requirement:
       'Not installed: in Desktop mode, run the MAKO Renderer installer '

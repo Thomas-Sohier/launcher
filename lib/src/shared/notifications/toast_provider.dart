@@ -7,6 +7,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What a toast is telling the player.
@@ -19,6 +20,7 @@ enum ToastSeverity {
 }
 
 /// A message and how to read it.
+@immutable
 class Toast {
   const Toast(this.message, {this.severity = ToastSeverity.info});
 

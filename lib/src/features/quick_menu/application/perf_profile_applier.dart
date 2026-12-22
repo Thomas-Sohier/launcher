@@ -206,7 +206,7 @@ class PerfProfileApplier {
     await set(PerfField.sharpness, (v) => display.setSharpness(v as int));
     await set(
       PerfField.allowTearing,
-      (v) => display.setAllowTearing(v as bool),
+      (v) => display.setAllowTearing(allow: v as bool),
     );
     await set(PerfField.vrs, (v) => display.setVrs(v as VrsMode));
     await set(

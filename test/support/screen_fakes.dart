@@ -23,7 +23,7 @@ class FakeScreenPower implements ScreenPowerPort {
   Stream<void> get onResume => _resumed.stream;
 
   @override
-  Future<void> setOn(bool on) async {
+  Future<void> setOn({required bool on}) async {
     switches.add(on);
     if (on ? failOn : failOff) {
       throw const ScreenPowerException('gamescopectl failed');

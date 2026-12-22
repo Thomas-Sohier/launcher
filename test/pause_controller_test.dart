@@ -14,7 +14,7 @@ class _Steps {
   final calls = <String>[];
   final failing = <String>{};
   String? vanishDuring;
-  var active = true;
+  bool active = true;
 
   void run(String step) {
     calls.add(step);
@@ -38,7 +38,7 @@ class _Compositor extends NoopCompositor {
 class _Process implements ProcessPort {
   _Process(this.steps);
   final _Steps steps;
-  var signalled = true;
+  bool signalled = true;
 
   /// Answers of the successive liveness checks, then true.
   final alive = <bool>[];

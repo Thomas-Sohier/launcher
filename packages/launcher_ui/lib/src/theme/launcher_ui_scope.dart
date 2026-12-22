@@ -2,9 +2,8 @@
 // size. The application mounts it; [LauncherStyleScope] reads it.
 
 import 'package:flutter/widgets.dart';
-
-import '../widgets/focus_feedback.dart';
-import 'launcher_theme.dart';
+import 'package:launcher_ui/src/theme/launcher_theme.dart';
+import 'package:launcher_ui/src/widgets/focus_feedback.dart';
 
 class LauncherUiScope extends InheritedWidget {
   const LauncherUiScope({

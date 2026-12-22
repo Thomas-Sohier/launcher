@@ -7,6 +7,13 @@ import 'package:switch_launcher/src/shared/async/state_watch.dart';
 
 /// A state read by [watchState], with a fake event source.
 class _Source {
+  _Source() {
+    addTearDown(closeSinks);
+  }
+
+  /// Closes what this fake created.
+  void closeSinks() => unawaited(changes.close());
+
   int value = 0;
   int reads = 0;
   final changes = StreamController<void>();
@@ -125,12 +132,13 @@ void main() {
       var list = [1];
       final values = <List<int>>[];
       final changes = StreamController<void>();
+      addTearDown(changes.close);
       watchState(
         read: () async => list,
         changes: changes.stream,
         pollEvery: (_) => null,
         fallback: const Duration(seconds: 5),
-        equals: listEquals,
+        equals: listEquals<int>,
       ).listen(values.add);
       async.flushMicrotasks();
       list = [1];

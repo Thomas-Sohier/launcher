@@ -62,11 +62,11 @@ class ShellInput {
   }
 
   /// Cursor feedback: a tick when it moved, a bump against the end.
-  void cursor(bool moved) =>
+  void cursor({required bool moved}) =>
       sfx(moved ? SoundEffect.move : SoundEffect.boundary);
 
   /// Section or filter feedback: a chime when it changed, a bump otherwise.
-  void section(bool changed) =>
+  void section({required bool changed}) =>
       sfx(changed ? SoundEffect.section : SoundEffect.boundary);
 
   /// A confirmation or progress note; [ToastSeverity.error] for a refusal or

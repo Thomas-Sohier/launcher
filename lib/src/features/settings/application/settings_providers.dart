@@ -295,7 +295,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     return true;
   }
 
-  void setLearning(bool v) => state = state.copyWith(learning: v);
+  void setLearning({required bool learning}) =>
+      state = state.copyWith(learning: learning);
 }
 
 /// Valeurs dynamiques pour l'écran de réglages.

@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 
 /// État des entrées de la manette sélectionnée, alimenté par les événements
 /// bruts sans faire dépendre le widget du backend Linux.
+@immutable
 class ControllerInputSnapshot {
   const ControllerInputSnapshot({
     this.buttons = const <int>{},

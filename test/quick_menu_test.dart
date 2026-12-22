@@ -114,7 +114,7 @@ class _Display implements DisplayPerfPort {
   @override
   Future<void> setScalingMode(ScalingMode m) async {}
   @override
-  Future<void> setAllowTearing(bool a) async {}
+  Future<void> setAllowTearing({required bool allow}) async {}
   @override
   Future<void> setVrs(VrsMode m) async {}
 
@@ -194,7 +194,10 @@ class _Running extends AppController {
 }
 
 class _Radios implements ConnectivityPort {
-  var status = const ConnectivityStatus(wifi: true, bluetooth: true);
+  ConnectivityStatus status = const ConnectivityStatus(
+    wifi: true,
+    bluetooth: true,
+  );
   final calls = <String>[];
 
   @override
@@ -202,19 +205,20 @@ class _Radios implements ConnectivityPort {
   @override
   Stream<ConnectivityStatus> watch() => const Stream.empty();
   @override
-  Future<void> setWifi(bool on) async {
+  Future<void> setWifi({required bool on}) async {
     calls.add('wifi:$on');
     status = status.copyWith(wifi: on);
   }
 
   @override
-  Future<void> setBluetooth(bool on) async {
+  Future<void> setBluetooth({required bool on}) async {
     calls.add('bt:$on');
     status = status.copyWith(bluetooth: on);
   }
 
   @override
-  Future<void> setAirplaneMode(bool on) async => calls.add('air:$on');
+  Future<void> setAirplaneMode({required bool on}) async =>
+      calls.add('air:$on');
 }
 
 void main() {

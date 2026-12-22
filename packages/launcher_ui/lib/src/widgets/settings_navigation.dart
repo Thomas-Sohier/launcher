@@ -1,10 +1,9 @@
 // The sidebar item and the headings of a settings page.
 
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/widgets/focus_frame.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_motion.dart';
-import '../theme/launcher_style.dart';
-import 'focus_frame.dart';
 
 /// One category of the sidebar.
 class SidebarItem extends StatelessWidget {

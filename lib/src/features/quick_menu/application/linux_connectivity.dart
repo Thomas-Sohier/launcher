@@ -41,18 +41,18 @@ class LinuxConnectivity implements ConnectivityPort {
   final String _root;
   final Stream<void> Function() _changes;
 
-  static List<String> wifiSetArgv(bool on) => [
+  static List<String> wifiSetArgv({required bool on}) => [
     'nmcli',
     'radio',
     'wifi',
     if (on) 'on' else 'off',
   ];
-  static List<String> bluetoothSetArgv(bool on) => [
+  static List<String> bluetoothSetArgv({required bool on}) => [
     'rfkill',
     if (on) 'unblock' else 'block',
     'bluetooth',
   ];
-  static List<String> airplaneSetArgv(bool on) => [
+  static List<String> airplaneSetArgv({required bool on}) => [
     'rfkill',
     if (on) 'block' else 'unblock',
     'all',
@@ -111,20 +111,20 @@ class LinuxConnectivity implements ConnectivityPort {
   }
 
   @override
-  Future<void> setWifi(bool on) =>
-      _set(RadioKind.wifi, wifiSetArgv(on), 'Wi-Fi could not be switched');
+  Future<void> setWifi({required bool on}) =>
+      _set(RadioKind.wifi, wifiSetArgv(on: on), 'Wi-Fi could not be switched');
 
   @override
-  Future<void> setBluetooth(bool on) => _set(
+  Future<void> setBluetooth({required bool on}) => _set(
     RadioKind.bluetooth,
-    bluetoothSetArgv(on),
+    bluetoothSetArgv(on: on),
     'Bluetooth could not be switched',
   );
 
   @override
-  Future<void> setAirplaneMode(bool on) => _set(
+  Future<void> setAirplaneMode({required bool on}) => _set(
     RadioKind.airplane,
-    airplaneSetArgv(on),
+    airplaneSetArgv(on: on),
     'Airplane mode could not be switched',
   );
 

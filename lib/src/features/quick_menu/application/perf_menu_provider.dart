@@ -178,7 +178,7 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
       final current = profiles.apps[id] ?? GamePerfProfile.empty;
       await notifier.setApp(
         id,
-        current.withEnabled(true).withField(field, value),
+        current.withEnabled(enabled: true).withField(field, value),
       );
       state = state.copyWith(hasOverride: true);
     } else {
@@ -271,7 +271,9 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
               .read(perfProfilesProvider.notifier)
               .setApp(
                 id,
-                current.withEnabled(true).withEnhancement(option.key, next),
+                current
+                    .withEnabled(enabled: true)
+                    .withEnhancement(option.key, next),
               );
           state = state.copyWith(hasOverride: true);
         } else {

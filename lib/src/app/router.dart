@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:launcher_ui/launcher_ui.dart';
-import 'routes/route_containers.dart';
+import 'package:switch_launcher/src/app/routes/route_containers.dart';
 
 /// Routeur principal de l'application.
 final goRouterProvider = Provider<GoRouter>((ref) {

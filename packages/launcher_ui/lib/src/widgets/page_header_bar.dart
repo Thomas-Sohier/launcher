@@ -1,6 +1,5 @@
+import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_style.dart';
 
 /// Top bar of the full-screen pages: icon and title.
 class PageHeaderBar extends StatelessWidget {

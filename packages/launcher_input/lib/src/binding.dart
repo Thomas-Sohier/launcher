@@ -13,10 +13,9 @@
 // timers of its own beyond a monotonic clock hook) so it is unit-testable.
 
 import 'package:collection/collection.dart';
+import 'package:launcher_input/src/gamepad_code.dart';
+import 'package:launcher_input/src/input_event.dart';
 import 'package:meta/meta.dart';
-
-import 'gamepad_code.dart';
-import 'input_event.dart';
 
 enum BindingKind { simple, combo, longPress }
 
@@ -44,13 +43,11 @@ class Binding {
           throw ArgumentError(
               '$kind binding requires exactly 1 key code, got ${codes.length}');
         }
-        break;
       case BindingKind.combo:
         if (codes.length < 2) {
           throw ArgumentError(
               'Combo binding requires at least 2 key codes, got ${codes.length}');
         }
-        break;
     }
   }
 
@@ -215,14 +212,12 @@ class BindingDetector {
           case BindingKind.simple:
             // codes[0] au lieu de codes.single (évite les exceptions et checks inutiles)
             if (b.codes[0] == e.code) return b;
-            break;
           case BindingKind.combo:
             if (b.codes.contains(e.code) && b.codes.every(_pressed.contains)) {
               if (_firedThisHold.add(b)) {
                 return b;
               }
             }
-            break;
           case BindingKind.longPress:
             break; // Pris en compte lors du tick
         }
@@ -313,7 +308,6 @@ class BindingLearner {
         return Binding(
           kind: BindingKind.longPress,
           codes: [codes.first],
-          longPress: const Duration(milliseconds: 600),
         );
       }
       return Binding(kind: BindingKind.simple, codes: [codes.first]);

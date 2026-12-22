@@ -98,7 +98,7 @@ class ScreenBlanker {
   }
 
   /// False while an application is in the foreground or starting.
-  void setAtHome(bool atHome) {
+  void setAtHome({required bool atHome}) {
     if (atHome == _atHome) return;
     _atHome = atHome;
     _restart();
@@ -200,7 +200,7 @@ class ScreenBlanker {
       // Woken before the command ran.
       if (!on && _stage != _Stage.off) return;
       try {
-        await _screen.setOn(on);
+        await _screen.setOn(on: on);
       } on Object catch (e) {
         Log.app.warning('screen: switch ${on ? 'on' : 'off'} failed', e);
         if (on) {
@@ -216,7 +216,7 @@ class ScreenBlanker {
   /// no new attempt before the next activity.
   Future<void> _abandon() async {
     try {
-      await _screen.setOn(true);
+      await _screen.setOn(on: true);
     } on Object catch (e) {
       Log.app.warning('screen: switch on failed', e);
       _stuckOff = true;

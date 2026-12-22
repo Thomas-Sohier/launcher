@@ -20,7 +20,7 @@ abstract interface class ScreenPowerPort {
   Stream<void> get onResume;
 
   /// Throws [ScreenPowerException].
-  Future<void> setOn(bool on);
+  Future<void> setOn({required bool on});
 
   Future<void> dispose();
 }
@@ -35,7 +35,7 @@ class UnsupportedScreenPower implements ScreenPowerPort {
   Stream<void> get onResume => const Stream.empty();
 
   @override
-  Future<void> setOn(bool on) async =>
+  Future<void> setOn({required bool on}) async =>
       throw const ScreenPowerException('Screen power is not available');
 
   @override

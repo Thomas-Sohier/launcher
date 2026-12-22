@@ -37,26 +37,26 @@ class SettingsInput extends ShellInput {
       if (key == NavKey.b) {
         sfx(SoundEffect.back);
         input.cancelLearn();
-        notifier.setLearning(false);
+        notifier.setLearning(learning: false);
       }
       return;
     }
 
     switch (key) {
       case NavKey.up:
-        cursor(notifier.up());
+        cursor(moved: notifier.up());
       case NavKey.down:
-        cursor(notifier.down());
+        cursor(moved: notifier.down());
       case NavKey.left:
         // On a sub-page, left goes back one level, not to the sidebar.
         if (nav.subPage != null) {
           sfx(SoundEffect.back);
           notifier.closeSubPage();
         } else {
-          cursor(notifier.backToSidebar());
+          cursor(moved: notifier.backToSidebar());
         }
       case NavKey.right:
-        cursor(notifier.intoContent());
+        cursor(moved: notifier.intoContent());
       case NavKey.l:
       case NavKey.minus:
         sfx(SoundEffect.section);
@@ -228,15 +228,15 @@ class SettingsInput extends ShellInput {
     final notifier = ref.read(settingsNavProvider.notifier);
     switch (key) {
       case NavKey.left:
-        cursor(notifier.adjust(-1));
+        cursor(moved: notifier.adjust(-1));
       case NavKey.right:
-        cursor(notifier.adjust(1));
+        cursor(moved: notifier.adjust(1));
       case NavKey.l:
       case NavKey.minus:
-        cursor(notifier.adjust(-1, large: true));
+        cursor(moved: notifier.adjust(-1, large: true));
       case NavKey.r:
       case NavKey.plus:
-        cursor(notifier.adjust(1, large: true));
+        cursor(moved: notifier.adjust(1, large: true));
       case NavKey.a:
         sfx(SoundEffect.select);
         notifier.stopEditing();
@@ -269,9 +269,9 @@ class FileBrowserInput extends ShellInput {
     final notifier = ref.read(filePanelProvider.notifier);
     switch (key) {
       case NavKey.up:
-        cursor(notifier.move(-1));
+        cursor(moved: notifier.move(-1));
       case NavKey.down:
-        cursor(notifier.move(1));
+        cursor(moved: notifier.move(1));
       case NavKey.a:
         _activate(panel);
       case NavKey.b:
@@ -353,9 +353,9 @@ class ControllersInput extends ShellInput {
     final navigation = ref.read(controllersNavigationProvider);
     switch (key) {
       case NavKey.up:
-        cursor(nav.up());
+        cursor(moved: nav.up());
       case NavKey.down:
-        cursor(nav.down());
+        cursor(moved: nav.down());
       case NavKey.a:
         if (ref.read(controllersDevicesProvider).isEmpty) {
           sfx(SoundEffect.boundary);

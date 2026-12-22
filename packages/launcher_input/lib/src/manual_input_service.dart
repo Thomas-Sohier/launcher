@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'binding.dart';
-import 'device_input_event.dart';
-import 'input_device_info.dart';
-import 'input_isolation.dart';
-import 'input_service.dart';
-import 'navigation.dart';
+import 'package:launcher_input/src/binding.dart';
+import 'package:launcher_input/src/device_input_event.dart';
+import 'package:launcher_input/src/input_device_info.dart';
+import 'package:launcher_input/src/input_isolation.dart';
+import 'package:launcher_input/src/input_service.dart';
+import 'package:launcher_input/src/navigation.dart';
 
 /// Explicit event injection for previews, tests and platform adapters.
 /// Does not discover hardware or pretend to implement a Windows gamepad driver.
@@ -131,7 +131,7 @@ class ManualInputService implements InputService {
 
   void sendKey(NavKey key, {bool pressed = true}) {
     _checkActive();
-    _keys.add(NavEvent(key, pressed));
+    _keys.add(NavEvent(key, pressed: pressed));
     _activity.add(null);
   }
 

@@ -38,7 +38,7 @@ class CloseGameDialog extends ConsumerWidget {
       confirmLabel: strings.text('OK'),
       choiceBuilder: (context, choice, item) => Consumer(
         builder: (context, ref, _) => item(
-          ref.watch(
+          highlighted: ref.watch(
             closeGameProvider.select((state) => state?.selected == choice),
           ),
         ),

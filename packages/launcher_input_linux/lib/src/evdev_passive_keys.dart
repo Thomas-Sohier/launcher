@@ -10,10 +10,9 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_linux/src/input_hotplug.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
 import 'package:launcher_linux_ffi/fd_wait.dart';
-
-import 'input_hotplug.dart';
 
 /// Les périphériques dont le nom correspond à l'expression [name] traduisent
 /// [keys] (code EV_KEY → touche).
@@ -58,7 +57,7 @@ class EvdevPassiveKeySource implements PassiveKeySource {
     inbox.listen((message) {
       switch (message) {
         case [final int key, final int value] when !_events.isClosed:
-          _events.add(NavEvent(NavKey.values[key], value == 1));
+          _events.add(NavEvent(NavKey.values[key], pressed: value == 1));
         case null:
           finish();
       }

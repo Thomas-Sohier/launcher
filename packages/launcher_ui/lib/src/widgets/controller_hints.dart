@@ -1,9 +1,8 @@
+import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/touch/touch_input.dart';
+import 'package:launcher_ui/src/widgets/content_switcher.dart';
+import 'package:launcher_ui/src/widgets/rule.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_style.dart';
-import '../touch/touch_input.dart';
-import 'content_switcher.dart';
-import 'rule.dart';
 
 /// A controller glyph used by the footer and modal hints: a filled disc with
 /// the button letter cut out, or a rounded pill for shoulder buttons.

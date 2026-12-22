@@ -141,6 +141,7 @@ void main() {
         tester,
         initial: snapshot(LifecycleState.starting),
       );
+      addTearDown(events.close);
       events.add(snapshot(LifecycleState.running));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -161,6 +162,7 @@ void main() {
         tester,
         initial: snapshot(LifecycleState.starting),
       );
+      addTearDown(events.close);
       // A long start never comes to rest.
       await tester.pump(const Duration(seconds: 60));
       expect(tester.binding.hasScheduledFrame, isTrue);
@@ -184,7 +186,7 @@ void main() {
     });
 
     testWidgets('stays out of the way without a session', (tester) async {
-      await pump(tester, initial: null);
+      await pump(tester);
       expect(find.byType(LaunchProgressBar), findsNothing);
       expect(find.text('Démarrage…'), findsNothing);
       await tester.pumpWidget(const SizedBox());
@@ -197,6 +199,7 @@ void main() {
         tester,
         initial: snapshot(LifecycleState.starting),
       );
+      addTearDown(events.close);
       events.add(snapshot(LifecycleState.stopping, launching: false));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -361,6 +364,7 @@ void main() {
         initial: snapshot(LifecycleState.starting),
         animations: false,
       );
+      addTearDown(events.close);
       expect(find.byType(LaunchProgressBar), findsOneWidget);
       expect(tester.hasRunningAnimations, isFalse);
       events.add(snapshot(LifecycleState.running, launching: false));

@@ -4,8 +4,7 @@
 import 'dart:async';
 
 import 'package:dbus/dbus.dart';
-
-import 'inputplumber_source.dart';
+import 'package:launcher_input_inputplumber/src/inputplumber_source.dart';
 
 const _service = 'org.shadowblip.InputPlumber';
 const _defaultComposite = '/org/shadowblip/InputPlumber/CompositeDevice0';

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:logging/logging.dart';
+import 'package:meta/meta.dart';
 
 final _log = Logger('input');
 
@@ -74,10 +75,10 @@ List<NavEvent> windowsAxisNavigationEvents({
   required NavKey positive,
 }) {
   final events = <NavEvent>[];
-  if (previous < 0 && next >= 0) events.add(NavEvent(negative, false));
-  if (previous > 0 && next <= 0) events.add(NavEvent(positive, false));
-  if (next < 0 && previous >= 0) events.add(NavEvent(negative, true));
-  if (next > 0 && previous <= 0) events.add(NavEvent(positive, true));
+  if (previous < 0 && next >= 0) events.add(NavEvent(negative, pressed: false));
+  if (previous > 0 && next <= 0) events.add(NavEvent(positive, pressed: false));
+  if (next < 0 && previous >= 0) events.add(NavEvent(negative, pressed: true));
+  if (next > 0 && previous <= 0) events.add(NavEvent(positive, pressed: true));
   return events;
 }
 
@@ -366,7 +367,7 @@ class WindowsInputService implements InputService {
     if (!_bindingCodes.contains(event.code)) {
       final nav = _codeToNav[event.code];
       if (nav != null && !event.isRepeat) {
-        _keyEvents.add(NavEvent(nav, event.isPress));
+        _keyEvents.add(NavEvent(nav, pressed: event.isPress));
       }
     }
   }
@@ -450,6 +451,7 @@ class WindowsInputService implements InputService {
   }
 }
 
+@immutable
 class _XInputState {
   const _XInputState({
     required this.buttons,

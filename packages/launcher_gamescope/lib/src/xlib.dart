@@ -4,8 +4,7 @@ import 'dart:ffi';
 import 'dart:io' show Platform;
 
 import 'package:ffi/ffi.dart';
-
-import 'x11_session.dart';
+import 'package:launcher_gamescope/src/x11_session.dart';
 
 typedef _OpenDisplayC = Pointer<Void> Function(Pointer<Utf8>);
 typedef OpenDisplayD = Pointer<Void> Function(Pointer<Utf8>);

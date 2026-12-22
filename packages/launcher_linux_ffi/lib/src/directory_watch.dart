@@ -8,9 +8,8 @@ import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
-
-import 'fd_wait.dart';
-import 'libc.dart';
+import 'package:launcher_linux_ffi/src/fd_wait.dart';
+import 'package:launcher_linux_ffi/src/libc.dart';
 
 const int _inNonblock = 0x800;
 const int _inCloexec = 0x80000;

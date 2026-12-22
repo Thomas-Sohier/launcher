@@ -40,10 +40,11 @@ class LinuxDisplayPerf implements DisplayPerfPort {
   final CommandRunner _run;
   Future<X11Session>? _session;
 
-  Future<X11Session> _x11() => _session ??= _open().catchError((Object e) {
-    _session = null;
-    throw e;
-  });
+  Future<X11Session> _x11() =>
+      _session ??= _open().catchError((Object e, StackTrace s) {
+        _session = null;
+        Error.throwWithStackTrace(e, s);
+      });
 
   @override
   Future<void> dispose() async {
@@ -193,7 +194,7 @@ class LinuxDisplayPerf implements DisplayPerfPort {
       _set(DisplayPerfSetting.sharpness, sharpnessAtom, _flipSharpness(level)!);
 
   @override
-  Future<void> setAllowTearing(bool allow) =>
+  Future<void> setAllowTearing({required bool allow}) =>
       _set(DisplayPerfSetting.allowTearing, tearingAtom, allow ? 1 : 0);
 
   @override

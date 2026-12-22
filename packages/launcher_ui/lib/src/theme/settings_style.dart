@@ -2,9 +2,8 @@
 // its frame), expressed at the 1080p reference and resolved at the screen's
 // unit: every getter below is already multiplied.
 
+import 'package:launcher_ui/src/theme/launcher_colors.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'launcher_colors.dart';
 
 @immutable
 class SettingsStyle {

@@ -123,9 +123,7 @@ void main() {
       final (container, power) = await setUp();
       final shell = container.read(shellControllerProvider.notifier);
 
-      container
-          .read(modalProvider.notifier)
-          .show(const PowerMenuState(PowerAction.sleep));
+      container.read(modalProvider.notifier).show(const PowerMenuState());
       shell.navigate(NavKey.a);
 
       expect(power.executed, [PowerAction.sleep]);

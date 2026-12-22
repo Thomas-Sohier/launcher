@@ -26,6 +26,7 @@ enum TouchArea {
 }
 
 /// What a finger hit.
+@immutable
 sealed class TouchTarget {
   const TouchTarget();
 }

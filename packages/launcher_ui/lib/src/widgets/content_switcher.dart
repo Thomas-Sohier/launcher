@@ -3,10 +3,9 @@
 // at once, so nothing is built twice and the child keeps its state (a scroll
 // controller, global keys). Paint only: no layout animation.
 
+import 'package:launcher_ui/src/theme/launcher_motion.dart';
+import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/launcher_motion.dart';
-import '../theme/launcher_style.dart';
 
 class ContentSwitcher extends StatefulWidget {
   const ContentSwitcher({

@@ -68,8 +68,8 @@ void main() {
             ..physicalSize = size;
           addTearDown(tester.view.reset);
           final menu = QuickMenuState(
-            open ? QuickRow.sharpness : QuickRow.advanced,
-            open,
+            selected: open ? QuickRow.sharpness : QuickRow.advanced,
+            advancedOpen: open,
           );
           await tester.pumpWidget(
             ProviderScope(

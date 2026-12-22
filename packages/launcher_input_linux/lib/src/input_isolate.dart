@@ -9,15 +9,13 @@
 // eventfd after each message) or when a long press is due.
 
 import 'dart:async';
-
 import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_linux/src/input_discovery.dart';
+import 'package:launcher_input_linux/src/input_hotplug.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
 import 'package:launcher_linux_ffi/fd_wait.dart';
-
-import 'input_discovery.dart';
-import 'input_hotplug.dart';
 
 /// Message tags (isolate -> main).
 class InputMsg {
@@ -147,31 +145,22 @@ class _InputLoop {
           _out.send(
               {'tag': InputMsg.error, 'message': 'setBindings error: $e'});
         }
-        break;
       case InputCmd.learn:
         _learner = BindingLearner();
-        break;
       case InputCmd.cancelLearn:
         _learner = null;
-        break;
       case InputCmd.rescan:
         _openDevices();
-        break;
       case InputCmd.acquireIsolation:
         unawaited(_acquireIsolation(raw));
-        break;
       case InputCmd.releaseIsolation:
         unawaited(_releaseIsolation(raw));
-        break;
       case InputCmd.cancelIsolation:
         _cancelIsolation(raw);
-        break;
       case InputCmd.rawInput:
         _rawInput = raw['enabled'] as bool;
-        break;
       case InputCmd.shutdown:
         _running = false;
-        break;
     }
   }
 
@@ -631,25 +620,21 @@ class _InputLoop {
       case _absHat0x:
         _emitDiscreteAxis(e.value, _lastHatX, NavKey.left, NavKey.right);
         _lastHatX = e.value;
-        break;
       case _absHat0y:
         _emitDiscreteAxis(e.value, _lastHatY, NavKey.up, NavKey.down);
         _lastHatY = e.value;
-        break;
       case _absX:
         final current = _normalizeStick(e.value);
         if (current != _lastStickX) {
           _emitDiscreteAxis(current, _lastStickX, NavKey.left, NavKey.right);
           _lastStickX = current;
         }
-        break;
       case _absY:
         final current = _normalizeStick(e.value);
         if (current != _lastStickY) {
           _emitDiscreteAxis(current, _lastStickY, NavKey.up, NavKey.down);
           _lastStickY = current;
         }
-        break;
     }
   }
 
