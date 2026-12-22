@@ -240,16 +240,20 @@ class AppController {
     _emit(inst, LifecycleState.starting);
     _watchExit(inst);
 
+    // False once closed, even while the close is still terminating the group.
+    bool starting() =>
+        identical(_active, inst) && inst.state == LifecycleState.starting;
+
     try {
       final window = await _windows.waitFor(
         inst,
         timeout: inst.scope.isTree
             ? _options.steamWindowTimeout
             : _options.launchTimeout,
-        isCancelled: () => _disposed || !identical(_active, inst),
+        isCancelled: () => _disposed || !starting(),
       );
-      // closeActive() may have completed while the compositor was being polled.
-      if (!identical(_active, inst)) return;
+      // closeActive() may have run while the compositor was being polled.
+      if (!starting()) return;
       if (window == null) {
         Log.lifecycle.warning(
           'no window for pid=${inst.pid} ${inst.scope} after '
@@ -274,6 +278,7 @@ class AppController {
         window.id,
         fullscreen: entry.launchSpec.fullscreen,
       );
+      if (!starting()) return await _returnAfterAbandonedStart();
 
       Log.lifecycle.info(
         'presented "${inst.id}" (${launching.elapsedMilliseconds} ms since launch)',
@@ -282,15 +287,24 @@ class AppController {
       _setForeground(true);
     } catch (e, st) {
       Log.lifecycle.severe('launch "${entry.id}": setup failed', e, st);
-      if (identical(_active, inst)) {
-        await _failStartup(
-          inst,
-          LifecycleErrorKind.launchFailed,
-          'lifecycle setup failed: $e',
-        );
-      }
+      if (!starting()) return await _returnAfterAbandonedStart();
+      await _failStartup(
+        inst,
+        LifecycleErrorKind.launchFailed,
+        'lifecycle setup failed: $e',
+      );
     } finally {
       _launch.release();
+    }
+  }
+
+  /// A presentation that outlived its session may have left the launcher.
+  Future<void> _returnAfterAbandonedStart() async {
+    if (_disposed) return;
+    try {
+      await _returnToLauncher();
+    } catch (error) {
+      _reportError(LifecycleErrorKind.homeUnavailable, error);
     }
   }
 
@@ -338,16 +352,17 @@ class AppController {
     );
 
     // Guide pressed over the quick menu: from here the Guide path owns the
-    // window and the input the quick menu held.
-    _quickMenuOpen = false;
-
+    // window and the input the quick menu held. A close keeps the flag, so
+    // that closeActive() knows there is a window to hide.
     switch (inst.entry.launchSpec.guideAction) {
       case GuideAction.pauseMenu:
       case GuideAction.openMenu:
+        _quickMenuOpen = false;
         await openGuideMenu();
       case GuideAction.background:
         // Keep the old action's meaning: return to the launcher without
         // opening UI. A live realtime client is still isolated from it.
+        _quickMenuOpen = false;
         await retainSessionAtLauncher();
       case GuideAction.disconnect:
       case GuideAction.close:
@@ -361,6 +376,8 @@ class AppController {
   /// The operation is single-flight, so a held Guide button cannot open two
   /// sessions or let a late native response affect a new one.
   Future<void> openGuideMenu() => _guide.runSingleFlight(() async {
+    if (_quickMenuOpening != null) await _settleQuickMenu();
+    if (_disposed) return;
     final inst = _active;
     if (inst == null ||
         (inst.state != LifecycleState.running &&
@@ -448,6 +465,8 @@ class AppController {
   /// Leaves the menu visible state but deliberately keeps the session and its
   /// input grab. Guide can open it again; no remote session is stopped here.
   Future<void> retainSessionAtLauncher() => _guide.runAfterCurrent(() async {
+    if (_quickMenuOpening != null) await _settleQuickMenu();
+    if (_disposed) return;
     final inst = _active;
     if (inst == null || inst.state.isTransitioning) return;
     await _retainSessionAtLauncher(inst);
@@ -514,32 +533,80 @@ class AppController {
         inst.state != LifecycleState.running ||
         _guide.busy ||
         _guideState != GuideSessionState.closed ||
-        _quickMenuOpen) {
+        _quickMenuOpen ||
+        _quickMenuOpening != null) {
       return false;
     }
+    final opening = _openQuickMenu(inst);
+    _quickMenuOpening = opening;
+    try {
+      return await opening;
+    } finally {
+      _quickMenuOpening = null;
+    }
+  }
+
+  /// The opening in flight. It is not a Guide operation, so that a Guide press
+  /// is not dropped: the Guide waits for it, then takes over.
+  Future<bool>? _quickMenuOpening;
+
+  Future<void> _settleQuickMenu() async {
+    try {
+      await _quickMenuOpening;
+    } catch (error) {
+      Log.quickMenu.warning('quick menu opening failed: $error');
+    }
+  }
+
+  Future<bool> _openQuickMenu(AppInstance inst) async {
+    // The Guide took over meanwhile: it owns the window and the input.
+    bool guideTookOver() =>
+        _guide.busy || _guideState != GuideSessionState.closed;
+    bool sessionGone() =>
+        _disposed ||
+        !identical(_active, inst) ||
+        inst.state != LifecycleState.running;
+
     final opening = Stopwatch()..start();
     Log.quickMenu.info('quick menu requested over "${inst.id}"');
     if (!await _acquireInputIsolation()) {
-      _reportError(
-        LifecycleErrorKind.quickMenuUnavailable,
-        'input isolation not acquired',
-        inst,
-      );
+      if (!guideTookOver()) {
+        _reportError(
+          LifecycleErrorKind.quickMenuUnavailable,
+          'input isolation not acquired',
+          inst,
+        );
+      }
       return false;
     }
-    try {
-      await _guideWindow?.show();
-    } catch (error) {
-      _reportError(LifecycleErrorKind.quickMenuUnavailable, error, inst);
+    var shown = false;
+    Object? showError;
+    if (!sessionGone() && !guideTookOver()) {
+      try {
+        await _guideWindow?.show();
+        shown = true;
+      } catch (error) {
+        showError = error;
+      }
+    }
+    // Checked first: a Guide waiting on a gone session will not use the grab.
+    if (sessionGone()) {
+      if (shown) {
+        try {
+          await _guideWindow?.hide();
+        } catch (error) {
+          _reportError(LifecycleErrorKind.quickMenuStuck, error);
+        }
+      }
       await _releaseInputIsolation();
       return false;
     }
-    if (!identical(_active, inst)) {
+    if (guideTookOver()) return false;
+    if (showError != null) {
+      _reportError(LifecycleErrorKind.quickMenuUnavailable, showError, inst);
       await _releaseInputIsolation();
       return false;
     }
-    // The Guide took over meanwhile: it owns the window and the input.
-    if (_guide.busy || _guideState != GuideSessionState.closed) return false;
     _quickMenuOpen = true;
     _launch.dropVeil();
     _events.state(inst.state);
@@ -683,22 +750,25 @@ class AppController {
     // Runs after an in-flight Guide operation instead of dropping the request.
     await _guide.waitIdle();
     final inst = _active;
-    if (inst == null || inst.state.isTransitioning) return;
-    if (inst.state != LifecycleState.starting &&
-        inst.state != LifecycleState.running &&
-        inst.state != LifecycleState.paused) {
-      return;
-    }
+    bool closable() =>
+        identical(_active, inst) &&
+        (inst?.state == LifecycleState.starting ||
+            inst?.state == LifecycleState.running ||
+            inst?.state == LifecycleState.paused);
+    if (inst == null || !closable()) return;
 
     // Never tear down a healthy process because the presentation failed. A
     // close requested from the menu must first make the menu non-visible.
-    if (guideSessionActive) {
+    if (guideSessionActive || _quickMenuOpen) {
       try {
         await _guideWindow?.hide();
       } catch (error) {
         _reportError(LifecycleErrorKind.closeFailed, error, inst);
         return;
       }
+      _quickMenuOpen = false;
+      // Another close or a natural exit may have run meanwhile.
+      if (!closable()) return;
     }
 
     if (inst.state == LifecycleState.paused) {
@@ -750,6 +820,9 @@ class AppController {
 
   // --- Natural termination / crash watching (§6.9) -------------------------
 
+  /// Session whose group disappeared during a transition.
+  AppInstance? _exitDeferred;
+
   void _watchExit(AppInstance inst) {
     inst.process.exitCode.then<void>(
       (_) => _handleNaturalExit(inst),
@@ -766,6 +839,11 @@ class AppController {
       await _process.exited(inst.scope);
 
       if (_disposed || _active != inst) return;
+      // Nobody will look again: remember it until the state settles.
+      if (inst.state.isTransitioning) {
+        _exitDeferred = inst;
+        return;
+      }
       if (inst.state != LifecycleState.running &&
           inst.state != LifecycleState.paused) {
         return;
@@ -1066,6 +1144,12 @@ class AppController {
       '"${inst.id}" ${from.name} -> ${to.name} (pid=${inst.pid})',
     );
     _events.state(inst.state);
+    if (identical(_exitDeferred, inst) &&
+        (to == LifecycleState.running || to == LifecycleState.paused)) {
+      _exitDeferred = null;
+      // After the Guide operation, so that it cannot show over the teardown.
+      unawaited(_guide.waitIdle().then((_) => _handleNaturalExit(inst)));
+    }
   }
 
   void _publishGuideState(AppInstance inst) => _events.state(inst.state);
@@ -1073,6 +1157,7 @@ class AppController {
   void _finalize(AppInstance inst) {
     if (identical(_active, inst)) {
       _active = null;
+      _exitDeferred = null;
       _quickMenuOpen = false;
       _launch.dropVeil();
       _setForeground(false);
@@ -1107,6 +1192,7 @@ class AppController {
         Log.lifecycle.warning('Guide operation failed while disposing: $error');
       }
     }
+    await _settleQuickMenu();
     await _windowSub?.cancel();
     try {
       await _guideWindow?.hide();

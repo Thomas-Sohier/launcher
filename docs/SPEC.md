@@ -213,6 +213,8 @@ avec `failed` comme état terminal pour un lancement ou une transition irrécup�
 
 Pendant une transition (`starting`, `pausing`, `resuming`, `stopping`), les nouveaux événements Guide sont ignorés afin d’éviter les courses d’état.
 
+**B** pendant `starting` ferme l’application et revient à l’accueil, sans erreur. Si le groupe de processus disparaît pendant `starting`, `pausing` ou `resuming`, la session est nettoyée dès que l’état est stable. Un appui Guide pendant l’ouverture du menu rapide l’emporte : le menu Guide s’ouvre et garde l’isolation.
+
 ### 6.3 Registre runtime
 
 Le registre en mémoire contient au minimum :

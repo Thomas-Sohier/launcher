@@ -44,7 +44,7 @@ class _FakeProcess implements ProcessPort {
   final groupGone = Completer<void>();
   bool stopSucceeds = true;
   bool continueSucceeds = true;
-  late final _FakeProcessHandle handle;
+  late _FakeProcessHandle handle;
   final events = <String>[];
 
   @override
@@ -1229,6 +1229,379 @@ void main() {
     expect(await controller.openQuickMenu(), isFalse);
     expect(isolation.events, isEmpty);
   });
+
+  group('B during a start (RG-LAN-06)', () {
+    late _GatedTerminate process;
+    late AppController controller;
+    late List<LifecycleError> errors;
+    late List<ControllerSignal> signals;
+    late List<LifecycleState> states;
+
+    void start(_FakeCompositor compositor) {
+      process = _GatedTerminate();
+      controller = _controller(process, compositor, _FakeStore());
+      addTearDown(controller.dispose);
+      errors = [];
+      signals = [];
+      states = [];
+      controller.onError.listen(errors.add);
+      controller.onSignal.listen(signals.add);
+      controller.onState.listen(states.add);
+    }
+
+    Future<void> expectCleanClose() async {
+      await pumpEventQueue();
+      expect(process.events, ['terminate']);
+      expect(controller.hasActive, isFalse);
+      expect(errors, isEmpty);
+      expect(states, isNot(contains(LifecycleState.running)));
+      expect(signals.where((s) => s == ControllerSignal.home), hasLength(1));
+      expect(signals, isNot(contains(ControllerSignal.error)));
+      // The next launch is accepted.
+      process.alive = true;
+      final again = controller.launch(_entry);
+      expect(controller.hasPendingLaunch, isTrue);
+      await pumpEventQueue();
+      expect(process.launches, 2);
+      await controller.closeActive();
+      await again;
+    }
+
+    test('closes while the window is awaited', () async {
+      final compositor = _LateWindowCompositor();
+      start(compositor);
+      final launch = controller.launch(_entry);
+      await pumpEventQueue();
+      expect(controller.state, LifecycleState.starting);
+
+      final close = controller.closeActive();
+      await pumpEventQueue();
+      expect(controller.state, LifecycleState.stopping);
+      await controller.closeActive(); // already stopping: no-op
+      // The launch notices the end of the leader while terminate still runs.
+      process.exitLeader();
+      await launch;
+      process.gate.complete();
+      await close;
+
+      await expectCleanClose();
+    });
+
+    for (final (name, presentFails) in [('succeeds', false), ('fails', true)]) {
+      test('closes while the window is presented, which $name during '
+          'terminate', () async {
+        final compositor = _GatedPresentCompositor()..fail = presentFails;
+        start(compositor);
+        final launch = controller.launch(_entry);
+        await pumpEventQueue();
+
+        final close = controller.closeActive();
+        await pumpEventQueue();
+        expect(controller.state, LifecycleState.stopping);
+        compositor.gate.complete();
+        await launch;
+        expect(controller.state, LifecycleState.stopping);
+        process.gate.complete();
+        await close;
+
+        await expectCleanClose();
+      });
+    }
+
+    test('a presentation ending after the close leaves the launcher on '
+        'screen', () async {
+      final compositor = _GatedPresentCompositor();
+      start(compositor);
+      process.gate.complete();
+      final launch = controller.launch(_entry);
+      await pumpEventQueue();
+      await controller.closeActive();
+      compositor.gate.complete();
+      await launch;
+
+      expect(compositor.commands.last, 'showLauncher');
+      await expectCleanClose();
+    });
+  });
+
+  group('a group that exits during a transition is torn down once', () {
+    void exit(_FakeProcess process) {
+      process.alive = false;
+      process.groupGone.complete();
+      process.exitLeader();
+    }
+
+    int launcherShown(_FakeCompositor compositor) =>
+        compositor.commands.where((c) => c == 'showLauncher').length;
+
+    test('while starting', () async {
+      final process = _FakeProcess();
+      final compositor = _GatedPresentCompositor();
+      final controller = _controller(process, compositor, _FakeStore());
+      addTearDown(controller.dispose);
+      final errors = <LifecycleError>[];
+      final signals = <ControllerSignal>[];
+      controller.onError.listen(errors.add);
+      controller.onSignal.listen(signals.add);
+      final launch = controller.launch(_entry);
+      await pumpEventQueue();
+
+      exit(process);
+      await pumpEventQueue();
+      compositor.gate.complete();
+      await launch;
+      await pumpEventQueue();
+
+      expect(controller.hasActive, isFalse);
+      expect(errors, isEmpty);
+      expect(signals.where((s) => s == ControllerSignal.home), hasLength(1));
+      expect(launcherShown(compositor), 1);
+    });
+
+    for (final (name, viaGuide) in [('pause()', false), ('the Guide', true)]) {
+      test('while pausing from $name', () async {
+        final process = _FakeProcess();
+        final compositor = _GatedLauncherCompositor();
+        final store = _FakeStore();
+        final isolation = _FakeIsolation();
+        final window = _FakeWindow();
+        final controller = _guided(
+          process,
+          store,
+          isolation,
+          window,
+          compositor: compositor,
+        );
+        addTearDown(controller.dispose);
+        final signals = <ControllerSignal>[];
+        controller.onSignal.listen(signals.add);
+        await controller.launch(_entry);
+
+        final pause = viaGuide
+            ? controller.openGuideMenu()
+            : controller.pause();
+        await pumpEventQueue();
+        expect(controller.state, LifecycleState.pausing);
+        exit(process);
+        await pumpEventQueue();
+        compositor.gate.complete();
+        await pause;
+        await pumpEventQueue();
+
+        expect(controller.hasActive, isFalse);
+        expect(controller.guideState, GuideSessionState.closed);
+        expect(store.record, isNull);
+        expect(isolation.state, InputIsolationState.released);
+        if (viaGuide) expect(window.events, ['show', 'hide']);
+        expect(signals.where((s) => s == ControllerSignal.home), hasLength(1));
+        expect(signals.last, ControllerSignal.home);
+        // One for the pause, one for the teardown.
+        expect(launcherShown(compositor), 2);
+      });
+    }
+
+    test('while resuming', () async {
+      final process = _FakeProcess();
+      final compositor = _FakeCompositor();
+      final store = _GatedClearStore();
+      final isolation = _FakeIsolation();
+      final window = _FakeWindow();
+      final controller = _guided(
+        process,
+        store,
+        isolation,
+        window,
+        compositor: compositor,
+      );
+      addTearDown(controller.dispose);
+      final errors = <LifecycleError>[];
+      controller.onError.listen(errors.add);
+      await controller.launch(_entry);
+      await controller.openGuideMenu();
+
+      final back = controller.returnToSession();
+      await pumpEventQueue();
+      expect(controller.state, LifecycleState.resuming);
+      exit(process);
+      await pumpEventQueue();
+      store.gate.complete();
+      await back;
+      await pumpEventQueue();
+
+      expect(controller.hasActive, isFalse);
+      expect(controller.guideState, GuideSessionState.closed);
+      expect(isolation.state, InputIsolationState.released);
+      expect(window.events.last, 'hide');
+      expect(errors, isEmpty);
+      expect(launcherShown(compositor), 2);
+    });
+  });
+
+  group('Guide while the quick menu is opening', () {
+    late _FakeProcess process;
+    late _FakeIsolation isolation;
+    late _GatedFirstShow window;
+    late AppController controller;
+    late List<LifecycleError> errors;
+
+    Future<void> start({
+      _FakeIsolation? input,
+      bool gateShow = false,
+      CatalogApplication entry = _entry,
+    }) async {
+      process = _FakeProcess();
+      isolation = input ?? _FakeIsolation();
+      window = _GatedFirstShow();
+      if (!gateShow) window.gate.complete();
+      controller = _guided(process, _FakeStore(), isolation, window);
+      addTearDown(controller.dispose);
+      errors = [];
+      controller.onError.listen(errors.add);
+      await controller.launch(entry);
+    }
+
+    void expectGuideOpen() {
+      expect(controller.guideState, GuideSessionState.open);
+      expect(controller.quickMenuOpen, isFalse);
+      expect(controller.inputIsolationHeld, isTrue);
+      expect(isolation.events, ['acquire']);
+      expect(errors, isEmpty);
+    }
+
+    test('during the acquisition: one grab, one show', () async {
+      final input = _GatedIsolation();
+      await start(input: input);
+      final quick = controller.openQuickMenu();
+      final first = controller.handleGuide();
+      final second = controller.handleGuide();
+      await pumpEventQueue();
+      input.gate.complete();
+
+      expect(await quick, isFalse);
+      await Future.wait([first, second]);
+      expectGuideOpen();
+      expect(window.events, ['show']);
+    });
+
+    for (final (name, fails) in [('succeeds', false), ('fails', true)]) {
+      test('during a show which $name: the Guide keeps the grab', () async {
+        await start(gateShow: true);
+        window.failFirst = fails;
+        final quick = controller.openQuickMenu();
+        await pumpEventQueue();
+        final guide = controller.handleGuide();
+        await pumpEventQueue();
+        window.gate.complete();
+
+        expect(await quick, isFalse);
+        await guide;
+        expectGuideOpen();
+        expect(window.events, isNot(contains('hide')));
+      });
+    }
+
+    for (final (phase, gateShow) in [('acquiring', false), ('showing', true)]) {
+      Future<(Future<bool>, void Function())> opening() async {
+        final input = _GatedIsolation();
+        if (gateShow) input.gate.complete();
+        await start(input: input, gateShow: gateShow);
+        final quick = controller.openQuickMenu();
+        await pumpEventQueue();
+        return (quick, gateShow ? window.gate.complete : input.gate.complete);
+      }
+
+      void expectNothingHeld() {
+        expect(controller.quickMenuOpen, isFalse);
+        expect(isolation.state, InputIsolationState.released);
+        expect(window.events.lastOrNull, isNot('show'));
+      }
+
+      test('a close while $phase leaves nothing behind', () async {
+        final (quick, finish) = await opening();
+        await controller.closeActive();
+        finish();
+        expect(await quick, isFalse);
+        expectNothingHeld();
+      });
+
+      test('an exit while $phase accepts the next launch', () async {
+        final (quick, finish) = await opening();
+        process.alive = false;
+        process.groupGone.complete();
+        process.exitLeader();
+        await pumpEventQueue();
+        process.alive = true;
+        await controller.launch(_entry);
+        finish();
+        expect(await quick, isFalse);
+        expect(process.launches, 2);
+        expect(controller.state, LifecycleState.running);
+        expectNothingHeld();
+      });
+
+      test('a dispose while $phase leaves nothing behind', () async {
+        final (quick, finish) = await opening();
+        final disposed = controller.dispose();
+        await pumpEventQueue();
+        finish();
+        await disposed;
+        expect(await quick, isFalse);
+        expectNothingHeld();
+      });
+    }
+  });
+
+  group('closing with the quick menu open hides the window', () {
+    CatalogApplication app(GuideAction action) => CatalogApplicationAdapter(
+      namespace: 'local',
+      sourceId: 'stream-client',
+      title: 'Remote Game',
+      source: const CatalogSource(kind: CatalogSourceKind.local),
+      launchSpec: ApplicationLaunchSpec(
+        executable: 'stream-client',
+        guideAction: action,
+      ),
+    );
+
+    for (final (name, action, close) in [
+      (
+        'Guide set to close',
+        GuideAction.close,
+        (AppController c) => c.handleGuide(),
+      ),
+      (
+        'Guide set to disconnect',
+        GuideAction.disconnect,
+        (AppController c) => c.handleGuide(),
+      ),
+      (
+        'closeActive()',
+        GuideAction.close,
+        (AppController c) => c.closeActive(),
+      ),
+    ]) {
+      test(name, () async {
+        final isolation = _FakeIsolation();
+        final window = _FakeWindow();
+        final controller = _guided(
+          _FakeProcess(),
+          _FakeStore(),
+          isolation,
+          window,
+        );
+        addTearDown(controller.dispose);
+        await controller.launch(app(action));
+        expect(await controller.openQuickMenu(), isTrue);
+
+        await close(controller);
+
+        expect(controller.hasActive, isFalse);
+        expect(controller.quickMenuOpen, isFalse);
+        expect(window.events, ['show', 'hide']);
+        expect(isolation.events, ['acquire', 'release']);
+      });
+    }
+  });
 }
 
 class _ForegroundIsolation extends _FakeIsolation
@@ -1252,5 +1625,74 @@ class _ProbeProcess extends _FakeProcess {
   }) {
     onLaunch(isCancelled!);
     return super.launch(application, isCancelled: isCancelled);
+  }
+}
+
+/// `presentApplication()` waits for [gate], then fails when [fail].
+class _GatedPresentCompositor extends _FakeCompositor {
+  final gate = Completer<void>();
+  bool fail = false;
+
+  @override
+  Future<void> presentApplication(
+    int windowId, {
+    required bool fullscreen,
+  }) async {
+    await gate.future;
+    if (fail) throw const CompositorException('window is gone');
+    await super.presentApplication(windowId, fullscreen: fullscreen);
+  }
+}
+
+class _GatedLauncherCompositor extends _FakeCompositor {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> showLauncher() async {
+    await gate.future;
+    await super.showLauncher();
+  }
+}
+
+class _GatedClearStore extends _FakeStore {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> clear() async {
+    await gate.future;
+    await super.clear();
+  }
+}
+
+class _GatedIsolation extends _FakeIsolation {
+  final gate = Completer<void>();
+
+  @override
+  Future<InputIsolationResult> acquireIsolation({
+    InputIsolationRequirements requirements =
+        const InputIsolationRequirements(),
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    final result = super.acquireIsolation(
+      requirements: requirements,
+      timeout: timeout,
+    );
+    await gate.future;
+    return result;
+  }
+}
+
+/// Only the first show() waits for [gate], and fails when [failFirst].
+class _GatedFirstShow extends _FakeWindow {
+  final gate = Completer<void>();
+  bool failFirst = false;
+
+  @override
+  Future<void> show() async {
+    final first = !events.contains('show');
+    await super.show();
+    if (!first) return;
+    await gate.future;
+    if (failFirst) throw StateError('window unavailable');
   }
 }

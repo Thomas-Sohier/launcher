@@ -235,6 +235,12 @@ gelé ou une manette confisquée.
   illégale lève `FsmError` : c'est voulu.
 - **Après chaque `await`, revérifier `identical(_active, inst)`** : la session a
   pu se fermer entre-temps.
+- Pendant un démarrage, vérifier aussi l'état `starting` : pendant la fermeture
+  (**B**), la session est encore `_active`, en `stopping`.
+- Un groupe qui disparaît pendant une transition est retenu. La session est
+  nettoyée dès que l'état revient à `running` ou `paused`.
+- L'ouverture du menu rapide n'est pas une opération Guide. Un appui Guide
+  l'attend, puis reprend la fenêtre et la manette.
 - L'ordre compte : isoler la manette → noter la session sur disque → geler →
   afficher le menu. Au retour : cacher → réveiller → afficher le jeu → rendre la
   manette.
