@@ -502,6 +502,12 @@ const _fr = <String, String>{
   'Reset': 'Réinitialiser',
   'Collapse': 'Replier',
   'Airplane': 'Avion',
+  'Touchpad': 'Pavé tactile',
+  'Gyroscope': 'Gyroscope',
+  'The touchpad could not be switched': 'Impossible de changer le pavé tactile',
+  'The gyroscope could not be switched': 'Impossible de changer le gyroscope',
+  'Controller sensors cannot be switched on this machine':
+      'Les capteurs de la manette ne sont pas réglables sur cette machine',
   'Game profile': 'Profil du jeu',
   'Close game': 'Fermer le jeu',
   'Close game?': 'Fermer le jeu ?',

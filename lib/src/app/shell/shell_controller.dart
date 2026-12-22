@@ -33,6 +33,7 @@ import 'package:switch_launcher/src/features/overlay/models/close_game_state.dar
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
@@ -137,6 +138,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         _feedback.toast(message);
       }),
     ];
+
+    // Puts the player's touchpad and gyroscope choice back for the session.
+    ref.read(padSensorsKeeperProvider);
 
     // The Guide surface replaces whichever modal was up on the home. Its own
     // modals are opened while it keeps its selection, so they survive.

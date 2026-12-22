@@ -18,6 +18,8 @@ const quickIcons = <QuickRow, IconData>{
   QuickRow.wifi: Icons.wifi_rounded,
   QuickRow.bluetooth: Icons.bluetooth_rounded,
   QuickRow.airplane: Icons.airplanemode_active_rounded,
+  QuickRow.touchpad: Icons.touch_app_rounded,
+  QuickRow.gyroscope: Icons.screen_rotation_rounded,
   QuickRow.performance: Icons.speed_rounded,
   QuickRow.fpsLimit: Icons.timer_rounded,
   QuickRow.scalingFilter: Icons.aspect_ratio_rounded,
@@ -34,6 +36,8 @@ const quickRowLabels = <QuickRow, String>{
   QuickRow.wifi: 'Wi-Fi',
   QuickRow.bluetooth: 'Bluetooth',
   QuickRow.airplane: 'Airplane',
+  QuickRow.touchpad: 'Touchpad',
+  QuickRow.gyroscope: 'Gyroscope',
   QuickRow.performance: 'Mode',
   QuickRow.fpsLimit: 'Frame rate',
   QuickRow.scalingFilter: 'Image',
@@ -104,6 +108,8 @@ class _Values {
       QuickRow.wifi ||
       QuickRow.bluetooth ||
       QuickRow.airplane ||
+      QuickRow.touchpad ||
+      QuickRow.gyroscope ||
       QuickRow.performance ||
       QuickRow.advanced => '',
     };

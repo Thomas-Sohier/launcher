@@ -236,6 +236,28 @@ celui de l'hôte : le launcher le retrouve par la ligne `NSpid:` de
 `/proc/<pid>/status` (`ProcessPort.windowPids`). Pour le vérifier :
 `grep NSpid /proc/$(pgrep -f /app/)/status`.
 
+## 5 bis. Services coupés sur la console
+
+Coupés le 22/12/2026 à la demande de Thomas, inutiles sans Steam ni KDE :
+`gamemode-news-hook` (actualités du mode jeu de Steam) et
+`kunifiedpush-distributor` (notifications poussées de KDE). Ils sont masqués
+pour l'utilisateur seulement, sans `sudo` :
+
+```bash
+systemctl --user mask --now gamemode-news-hook.service kunifiedpush-distributor.service
+systemctl --user reset-failed gamemode-news-hook   # son arrêt le laisse « failed »
+
+# Revenir en arrière (les relance à la prochaine session) :
+systemctl --user unmask gamemode-news-hook.service kunifiedpush-distributor.service
+```
+
+`ModemManager` (modems 4G/5G, la console n'en a pas) est désactivé au niveau du
+système ; pour le remettre : `sudo systemctl enable --now ModemManager`. `sudo`
+demande le mot de passe : c'est à Thomas de lancer ces commandes.
+
+Après un redémarrage d'InputPlumber, relancer la session du launcher
+(`steamosctl switch-to-game-mode`), sinon il perd la manette (`BUGS.md`).
+
 ## 6. À ne pas faire
 
 - Ne pas créer l'override de session

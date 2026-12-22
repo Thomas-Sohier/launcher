@@ -1,5 +1,5 @@
 // Keys of the quick menu: one panel, up / down between lines, left / right to
-// adjust (or to move along the radio tiles), Y to the game profile.
+// adjust (or to move along the tiles), Y to the game profile.
 // Opened by the quick-menu key from the home and above a running
 // application, where it never pauses it, or above the Guide menu.
 
@@ -10,6 +10,8 @@ import 'package:switch_launcher/src/features/overlay/application/overlay_provide
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
@@ -91,6 +93,7 @@ class QuickMenuInput extends ShellInput {
     await Future.wait([
       loading ?? ref.read(quickSettingsProvider.notifier).load(),
       ref.read(connectivityProvider.notifier).load(),
+      ref.read(padSensorsProvider.notifier).load(),
       ref
           .read(perfMenuProvider.notifier)
           .load(appId: game?.applicationId, appTitle: game?.title),
@@ -113,6 +116,7 @@ class QuickMenuInput extends ShellInput {
     ref.read(quickSettingsProvider),
     ref.read(perfMenuProvider),
     ref.read(connectivityProvider),
+    sensors: ref.read(padSensorsProvider),
     advancedOpen: menu.advancedOpen,
   );
 
@@ -145,7 +149,7 @@ class QuickMenuInput extends ShellInput {
           ),
         );
       case NavKey.a:
-        if (menu.selected.isRadio) run(_radio(menu.selected));
+        if (menu.selected.isTile) run(_toggle(menu.selected));
         if (menu.selected == QuickRow.advanced) {
           _advanced(menu, !menu.advancedOpen);
         }
@@ -153,7 +157,7 @@ class QuickMenuInput extends ShellInput {
         run(_reset());
       case NavKey.left || NavKey.right:
         final direction = key == NavKey.right ? 1 : -1;
-        if (menu.selected.isRadio) {
+        if (menu.selected.isTile) {
           _move(menu, menu.sideways(direction, lines));
         } else if (menu.selected == QuickRow.advanced) {
           _advanced(menu, direction > 0);
@@ -262,6 +266,8 @@ class QuickMenuInput extends ShellInput {
         case QuickRow.wifi ||
             QuickRow.bluetooth ||
             QuickRow.airplane ||
+            QuickRow.touchpad ||
+            QuickRow.gyroscope ||
             QuickRow.advanced:
           break; // never adjusted
         case QuickRow.brightness || QuickRow.volume:
@@ -302,12 +308,18 @@ class QuickMenuInput extends ShellInput {
     }
   }
 
-  /// A on a radio tile flips it.
-  Future<void> _radio(QuickRow row) async {
+  /// A on a tile flips it.
+  Future<void> _toggle(QuickRow row) async {
     sfx(SoundEffect.move);
     try {
-      await ref.read(connectivityProvider.notifier).set(row);
+      if (row.sensor case final sensor?) {
+        await ref.read(padSensorsProvider.notifier).toggle(sensor);
+      } else {
+        await ref.read(connectivityProvider.notifier).set(row);
+      }
     } on ConnectivityException catch (error) {
+      _failed(error.message);
+    } on PadSensorsException catch (error) {
       _failed(error.message);
     }
   }

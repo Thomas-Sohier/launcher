@@ -44,3 +44,41 @@ Constatés le 21/12/2026, lancement décrit dans `docs/legion_go_runbook.md` §4
 - **Contournement** : `kscreen-doctor --dpms on` (runbook §5), ou toucher
   l'écran. Voir aussi l'entrée « Veille dans la session gamescope dédiée » de
   `TODO.md`.
+
+## Legion Go, InputPlumber 0.86.1
+
+### 13 % d'un cœur en continu, manette au repos
+
+- **Symptôme** : `inputplumber` prend 13 à 14 % d'un cœur sans aucun appui
+  (mesuré le 22/12/2026). Deux threads, identifiés comme ceux de
+  l'accéléromètre et du gyroscope de l'écran, font environ 55 % de son temps
+  CPU depuis le démarrage.
+- **Cause** (lue dans le code, cohérente avec les mesures) : InputPlumber
+  demande 200 Hz à ces capteurs, le noyau n'accorde que 12,5 Hz, mais la boucle
+  garde le rythme demandé et force une lecture à chaque tour : ~380 réveils par
+  seconde et par thread. Ces mouvements sont en plus filtrés par défaut quand
+  le module `hid_lenovo_go` est chargé, ce qui est le cas.
+- **Contournement en place** (installé par Thomas le 22/12/2026) : copie de
+  `/usr/share/inputplumber/devices/50-legion_go.yaml` dans
+  `/etc/inputplumber/devices.d/` (même nom, prioritaire) avec
+  `sample_rate: 12.5` dans les deux blocs `imu`. Mesuré après : 5,8 % d'un cœur
+  au lieu de 13 à 14 %. La copie est à refaire si Bazzite met à jour le fichier
+  d'origine. Le défaut est dans InputPlumber, pas encore signalé.
+
+### Manette perdue dans le launcher quand InputPlumber redémarre
+
+- **Symptôme** : après `systemctl restart inputplumber`, launcher ouvert, son
+  réglage n'est pas remis : `InterceptMode` à 0 et manette virtuelle
+  `xbox-elite` au lieu de `xb360` (relevé le 22/12/2026, trois minutes après).
+- **Cause** : `InputPlumberInputService` ne pose `SetTargetDevices` et le mode
+  d'interception qu'à son démarrage et ne suit pas le retour du service.
+- **Contournement** : relancer la session (`steamosctl switch-to-game-mode`).
+
+### Couper le pavé tactile par `FilteredEvents` : noms à corriger
+
+La propriété `FilteredEvents` de `CompositeDevice0` s'écrit sans `sudo`, mais
+elle remplace tout le filtre, et deux des noms annoncés par `FilterableEvents`
+sont refusés tels quels : écrire `Touchpad:RightPad:Motion` au lieu de
+`Touchpad:RightPad:Touch:Motion` (même règle pour `Button:Press`). Une entrée
+invalide peut aussi être refusée en silence (code de retour 0, erreur seulement
+dans le journal d'InputPlumber) : toujours relire la propriété après écriture.

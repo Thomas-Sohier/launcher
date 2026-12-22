@@ -50,6 +50,7 @@ busctl --user get-property $M.TdpLimit1 TdpLimit
 - [ ] Batterie de la manette sans fil affichée, si elle la donne.
 - [ ] Luminosité et volume changent vraiment.
 - [ ] Wi-Fi, Bluetooth et Avion basculent, puis reviennent.
+- [ ] Pavé tactile et Gyroscope basculent et gardent leur état après une veille.
 - [ ] Le menu rouvre sur la dernière ligne utilisée.
 - [ ] Tout tient à l'écran, *Avancé* ouvert compris.
 - [ ] Tactile : tuiles, choix du mode, curseurs.

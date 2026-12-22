@@ -1,5 +1,5 @@
 // Quick menu: one console-style panel on the right edge. Brightness, volume
-// and the radio tiles, then the performance profile of the game (or the
+// and the toggle tiles, then the performance profile of the game (or the
 // default one) with its advanced settings folded away. Same language as the
 // Guide panel (graphite, shared focus frame, button hints). A row the machine
 // cannot offer is not drawn; which rows exist is decided by `quickLines`.
@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
@@ -31,6 +32,7 @@ final _structureProvider = Provider.autoDispose((ref) {
     ref.watch(quickSettingsProvider),
     perf,
     ref.watch(connectivityProvider),
+    sensors: ref.watch(padSensorsProvider),
     advancedOpen: advancedOpen,
   );
   return (
@@ -54,7 +56,7 @@ class QuickMenu extends ConsumerWidget {
                 advancedOpen: m.advancedOpen,
                 loaded: m.loaded,
                 inProfile: m.selected.inProfile,
-                onRadio: m.selected.isRadio,
+                onTile: m.selected.isTile,
                 onAdvanced: m.selected == QuickRow.advanced,
               ),
       ),
@@ -71,8 +73,8 @@ class QuickMenu extends ConsumerWidget {
         final strings = context.launcher.strings;
         final style = context.style;
         final modal = style.modal;
-        Widget line(List<QuickRow> rows) => rows.first.isRadio
-            ? QuickRadioTiles(rows: rows, layout: layout)
+        Widget line(List<QuickRow> rows) => rows.first.isTile
+            ? QuickToggleTiles(rows: rows, layout: layout)
             : QuickRowItem(
                 row: rows.first,
                 open: menu.advancedOpen,
@@ -148,7 +150,7 @@ class QuickMenu extends ConsumerWidget {
               ),
             if (hasOverride)
               ControllerHint(button: 'X', label: strings.text('Reset')),
-            if (menu.onRadio)
+            if (menu.onTile)
               ControllerHint(button: 'A', label: strings.text('Toggle')),
             if (menu.onAdvanced)
               ControllerHint(

@@ -49,6 +49,8 @@ import 'package:switch_launcher/src/features/power/presentation/power_menu.dart'
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
@@ -1632,6 +1634,11 @@ class _FixedConnectivity extends ConnectivityNotifier {
       const ConnectivityStatus(wifi: true, bluetooth: false);
 }
 
+class _FixedSensors extends PadSensorsNotifier {
+  @override
+  PadSensors build() => const PadSensors(touchpad: true, gyroscope: false);
+}
+
 class _QuickMenuHost extends StatelessWidget {
   const _QuickMenuHost({required this.menu, required this.inGame});
 
@@ -1651,6 +1658,7 @@ class _QuickMenuHost extends StatelessWidget {
         ..._stripBatteries,
         quickSettingsProvider.overrideWith(_FixedQuickSettings.new),
         connectivityProvider.overrideWith(_FixedConnectivity.new),
+        padSensorsProvider.overrideWith(_FixedSensors.new),
         perfMenuProvider.overrideWith(() => _FixedPerfMenu(inGame)),
       ],
       child: const LauncherScopeHost(child: QuickMenu()),

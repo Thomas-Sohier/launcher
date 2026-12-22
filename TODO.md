@@ -595,6 +595,23 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   baisse (pas d'alerte avant le retour au launcher).
 - [ ] **Netteté déjà enregistrée** : une valeur écrite dans `perf_profiles.json`
   avant l'inversion se lit à l'envers ; pas de migration, la régler à nouveau.
+- [ ] **Pavé tactile à faire fonctionner** : constaté le 22/12/2026 par Thomas,
+  il ne marche ni dans KDE ni dans les autres applications. InputPlumber le lit
+  (`hidraw1`) et expose une souris virtuelle ; chercher où les mouvements se
+  perdent (profil InputPlumber, cible `touchpad` absente de nos
+  `targetDevices`, `InterceptMode`).
+- [ ] **Émulation DualShock / DualSense** : la manette virtuelle Xbox 360 n'a ni
+  gyroscope ni pavé tactile. Essayer une cible InputPlumber qui en a (`ds5`…),
+  au choix ou par jeu, et revalider boutons, vibrations, Guide + A du bouton
+  Legion droit et Ryujinx (`motion_backend`). D'ici là, la tuile *Gyroscope*
+  n'a pas d'effet en jeu.
+- [ ] **Tuiles *Pavé tactile* et *Gyroscope*, à valider sur la Legion Go** :
+  bascule réelle, choix remis après une veille et après un redémarrage
+  d'InputPlumber.
+- [x] **InputPlumber à 12,5 Hz** : installé le 22/12/2026, 5,8 % d'un cœur au
+  lieu de 13 à 14 % (`BUGS.md`).
+- [ ] **Reprendre la manette quand InputPlumber redémarre** : reposer cibles et
+  mode d'interception au retour du service (`BUGS.md`).
 - [ ] **À essayer avant de l'ajouter aux menus** : VRS, capture d'écran
   (gamescope), définition de rendu par jeu (FSR ne sert que si le jeu tourne
   sous la définition de l'écran).

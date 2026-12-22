@@ -135,6 +135,9 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
         case QuickRow.wifi || QuickRow.bluetooth || QuickRow.airplane:
           // Radios belong to ConnectivityNotifier.
           return;
+        case QuickRow.touchpad || QuickRow.gyroscope:
+          // Sensors belong to PadSensorsNotifier.
+          return;
         case QuickRow.advanced:
           return;
         case QuickRow.overlay ||

@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
@@ -33,6 +35,11 @@ class _Radios extends ConnectivityNotifier {
   @override
   ConnectivityStatus build() =>
       const ConnectivityStatus(wifi: true, bluetooth: true);
+}
+
+class _Sensors extends PadSensorsNotifier {
+  @override
+  PadSensors build() => const PadSensors(touchpad: true, gyroscope: false);
 }
 
 class _Perf extends PerfMenuNotifier {
@@ -70,6 +77,7 @@ void main() {
                 quickMenuStateProvider.overrideWithValue(menu),
                 quickSettingsProvider.overrideWith(_Settings.new),
                 connectivityProvider.overrideWith(_Radios.new),
+                padSensorsProvider.overrideWith(_Sensors.new),
                 perfMenuProvider.overrideWith(_Perf.new),
               ],
               child: MaterialApp(

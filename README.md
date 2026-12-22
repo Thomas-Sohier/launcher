@@ -60,7 +60,10 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   `steamos-manager` (affichée uniquement si disponible).
 - **Menu rapide (Legion Go)** : panneau à droite, sans onglets ; le jeu continue
   derrière. En haut, luminosité, volume et tuiles **Wi-Fi**, **Bluetooth** et
-  **Avion** (**A** bascule ; avion = toutes les radios coupées). En dessous, le
+  **Avion** (**A** bascule ; avion = toutes les radios coupées), puis **Pavé
+  tactile** et **Gyroscope** (avec InputPlumber seulement ; choix mémorisé et
+  remis après une veille ou un redémarrage). Le gyroscope n'arrive pas encore
+  aux jeux : la manette virtuelle Xbox 360 n'en a pas. En dessous, le
   profil de performance : *Mode* (Éco, Équilibré, Perf, Perso), *Images/s*,
   *Image* (filtre d'agrandissement : FSR, NIS…), *Stats* (mangoapp) et, sous
   *Avancé*, puissance (TDP), fréquence GPU et netteté (0 à 20, 20 = le plus

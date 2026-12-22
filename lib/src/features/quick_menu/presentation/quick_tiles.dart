@@ -1,10 +1,11 @@
-// The radio tiles of the quick menu, and the one-line summary of the upper
+// The toggle tiles of the quick menu (radios, controller sensors), and the one-line summary of the upper
 // block while the advanced settings are open.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_reveal.dart';
@@ -14,9 +15,9 @@ import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
-/// The radios as toggle tiles on one line.
-class QuickRadioTiles extends StatelessWidget {
-  const QuickRadioTiles({super.key, required this.rows, required this.layout});
+/// The rows of one line as toggle tiles.
+class QuickToggleTiles extends StatelessWidget {
+  const QuickToggleTiles({super.key, required this.rows, required this.layout});
 
   final List<QuickRow> rows;
 
@@ -59,17 +60,20 @@ class _Tile extends ConsumerWidget {
     final highlighted = ref.watch(
       quickMenuProvider.select((current) => current == row),
     );
-    final on = ref.watch(
-      connectivityProvider.select(
-        (radios) =>
-            switch (row) {
-              QuickRow.wifi => radios.wifi,
-              QuickRow.bluetooth => radios.bluetooth,
-              _ => radios.airplane,
-            } ??
-            false,
-      ),
-    );
+    final sensor = row.sensor;
+    final on =
+        (sensor != null
+            ? ref.watch(padSensorsProvider.select((all) => all[sensor]))
+            : ref.watch(
+                connectivityProvider.select(
+                  (radios) => switch (row) {
+                    QuickRow.wifi => radios.wifi,
+                    QuickRow.bluetooth => radios.bluetooth,
+                    _ => radios.airplane,
+                  },
+                ),
+              )) ??
+        false;
     final style = context.style;
     final modal = style.modal;
     final strings = context.launcher.strings;

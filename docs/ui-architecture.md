@@ -388,6 +388,7 @@ un backend attend un événement du noyau, il ne vérifie pas à intervalle fixe
 | Réseau, batteries des manettes | netlink | 5 s, 15 s |
 | Wi-Fi, Bluetooth, mode avion | uevent `rfkill`, menu ouvert seulement | 3 s |
 | Batterie de la machine | signal D-Bus UPower | — |
+| Retour de la manette (InputPlumber) | signaux D-Bus `PropertiesChanged`, `NameOwnerChanged` | — |
 
 Restent sondés, faute d'événement fiable : le signal Wi-Fi et la charge des manettes (30 s),
 la fenêtre d'une application et le reaper de Steam pendant un lancement.
@@ -456,3 +457,17 @@ masque les tuiles. Sélection dans
 `providers/connectivity_providers.dart` ; état optimiste puis relu dans
 `ConnectivityNotifier`. Les trois tuiles (`QuickRow.wifi/bluetooth/airplane`)
 partagent une ligne du menu rapide.
+
+**Menu rapide — capteurs de la manette.** `PadSensorsPort`
+(`quick_menu/application/pad_sensors_port.dart`) : `read()`, `set(PadSensor, on:)`,
+`resets`. Implémentation `InputPlumberPadSensors`, sur la propriété D-Bus
+`FilteredEvents` (sans root) lue et écrite par `InputPlumberFilterSource`
+(package `launcher_input_inputplumber`) : chaque écriture remplace tout le
+filtre, ne nomme que des capacités annoncées, puis est relue, car un refus
+d'InputPlumber n'apparaît que dans son journal. `PadSensorsKeeper`, créé par le
+shell, remet le choix enregistré (`pad_sensors.json`, à côté de
+`perf_profiles.json`) au démarrage et 1,5 s après chaque `resets`. Les deux
+tuiles (`QuickRow.touchpad/gyroscope`) ont leur propre ligne ; sans
+InputPlumber, `UnsupportedPadSensors` les masque. Le filtre agit après la
+lecture du capteur : il ne réduit pas le travail d'InputPlumber au repos.
+Sélection dans `providers/pad_sensors_providers.dart`.

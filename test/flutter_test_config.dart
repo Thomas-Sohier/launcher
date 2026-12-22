@@ -11,6 +11,8 @@ import 'package:switch_launcher/src/features/idle/application/screen_idle_port.d
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
@@ -21,6 +23,7 @@ import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
@@ -49,6 +52,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createQuickSettingsPort = () => const UnsupportedQuickSettings();
   // ...nor runs nmcli or rfkill.
   createConnectivityPort = () => const UnsupportedConnectivity();
+  // ...nor filters the developer's controller, nor reads their choice.
+  createPadSensorsPort = ({required inputPlumber}) =>
+      const UnsupportedPadSensors();
+  PadSensorsStore.createDefault = MemoryPadSensorsStore.new;
   // ...nor opens an X11 session or writes the mangoapp file.
   createDisplayPerfPort = () => const UnsupportedDisplayPerf();
   createPerfOverlayPort = () => const UnsupportedPerfOverlay();

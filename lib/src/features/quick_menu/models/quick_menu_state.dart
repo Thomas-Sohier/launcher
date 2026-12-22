@@ -4,19 +4,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
-/// Every row, in display order. The three radios share one line; the rows from
-/// [performance] on form the profile section, [tdp] and after sit under
-/// [advanced].
+/// Every row, in display order. The three radios share one line, the two
+/// controller sensors the next; the rows from [performance] on form the profile
+/// section, [tdp] and after sit under [advanced].
 enum QuickRow {
   brightness,
   volume,
   wifi,
   bluetooth,
   airplane,
+  touchpad,
+  gyroscope,
   performance,
   fpsLimit,
   scalingFilter,
@@ -27,6 +30,16 @@ enum QuickRow {
   sharpness;
 
   bool get isRadio => this == wifi || this == bluetooth || this == airplane;
+
+  /// The controller sensor behind this row, if any.
+  PadSensor? get sensor => switch (this) {
+    touchpad => PadSensor.touchpad,
+    gyroscope => PadSensor.gyroscope,
+    _ => null,
+  };
+
+  /// Drawn as a tile, switched with A.
+  bool get isTile => isRadio || sensor != null;
 
   /// Part of the game (or default) profile.
   bool get inProfile => index >= performance.index;
@@ -55,18 +68,21 @@ bool rowAvailable(
   QuickSettings s,
   PerfMenuState p, [
   ConnectivityStatus radios = ConnectivityStatus.unavailable,
+  PadSensors sensors = PadSensors.unavailable,
 ]) => switch (row) {
   QuickRow.brightness => s.brightness != null,
   QuickRow.volume => s.volume != null,
   QuickRow.wifi => radios.wifi != null,
   QuickRow.bluetooth => radios.bluetooth != null,
   QuickRow.airplane => radios.airplane != null,
+  QuickRow.touchpad => sensors.touchpad != null,
+  QuickRow.gyroscope => sensors.gyroscope != null,
   QuickRow.performance => s.profiles.isNotEmpty,
   QuickRow.fpsLimit => p.display.fpsLimit != null,
   QuickRow.scalingFilter => p.display.scalingFilter != null,
   QuickRow.overlay => p.overlayAvailable,
   QuickRow.advanced => QuickRow.values.any(
-    (r) => r.isAdvanced && rowAvailable(r, s, p, radios),
+    (r) => r.isAdvanced && rowAvailable(r, s, p, radios, sensors),
   ),
   // Outside the custom profile, adjusting it switches to that profile first.
   QuickRow.tdp => s.tdp != null || s.profiles.contains(customProfile),
@@ -95,26 +111,35 @@ bool rowEnabled(
   QuickSettings s,
   PerfMenuState p, [
   ConnectivityStatus radios = ConnectivityStatus.unavailable,
-]) => rowAvailable(row, s, p, radios) && rowBlockedReason(row, s, p) == null;
+  PadSensors sensors = PadSensors.unavailable,
+]) =>
+    rowAvailable(row, s, p, radios, sensors) &&
+    rowBlockedReason(row, s, p) == null;
 
-/// The lines on screen, top to bottom; only the radio line has several rows.
+/// The lines on screen, top to bottom; only the tile lines have several rows.
 List<List<QuickRow>> quickLines(
   QuickSettings s,
   PerfMenuState p,
   ConnectivityStatus radios, {
+  PadSensors sensors = PadSensors.unavailable,
   required bool advancedOpen,
 }) {
   bool shown(QuickRow row) =>
-      (advancedOpen || !row.isAdvanced) && rowAvailable(row, s, p, radios);
-  final tiles = [
-    for (final row in QuickRow.values)
-      if (row.isRadio && shown(row)) row,
-  ];
+      (advancedOpen || !row.isAdvanced) &&
+      rowAvailable(row, s, p, radios, sensors);
+  final radioTiles = QuickRow.values
+      .where((row) => row.isRadio && shown(row))
+      .toList();
+  final sensorTiles = QuickRow.values
+      .where((row) => row.sensor != null && shown(row))
+      .toList();
   return [
     for (final row in QuickRow.values)
-      if (row == QuickRow.wifi && tiles.isNotEmpty)
-        tiles
-      else if (!row.isRadio && shown(row))
+      if (row == QuickRow.wifi && radioTiles.isNotEmpty)
+        radioTiles
+      else if (row == QuickRow.touchpad && sensorTiles.isNotEmpty)
+        sensorTiles
+      else if (!row.isTile && shown(row))
         [row],
   ];
 }
