@@ -1,0 +1,12 @@
+include: ../../analysis_options.yaml
+
+linter:
+  rules:
+    # Autorise le miroir exact des symboles, structs et constantes C Xlib/Linux.
+    camel_case_types: false
+    constant_identifier_names: false
+    non_constant_identifier_names: false
+    # Autorise les typedefs privés Native* / Dart* utilisés avec lookupFunction.
+    avoid_private_typedef_functions: false
+    # Évite les faux positifs sur les signatures de wrappers bas niveau.
+    avoid_positional_boolean_parameters: false

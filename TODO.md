@@ -564,6 +564,13 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   sélectionnée reste visible en dépliant *Avancé* (défilement réécrit,
   `QuickReveal`, sans test dédié pour ce cas).
 
+- [ ] **Mise en conformité avec les nouvelles règles d'analyse** (2026-12-22) :
+  `flutter analyze` donne 355 signalements (63 erreurs, 6 avertissements,
+  286 infos), donc `tool/check.dart` échoue. Erreurs :
+  `avoid_equals_and_hash_code_on_mutable_classes` (28, `@immutable` manquant),
+  `close_sinks` (26, dont 22 dans les tests), `unawaited_futures` (8),
+  `cancel_subscriptions` (1). Infos : surtout `always_use_package_imports` (134).
+
 ## Environnement de dev Windows
 
 - [ ] **Écran bleu `afunix.sys` pendant les tests** : sous Windows 11 24H2

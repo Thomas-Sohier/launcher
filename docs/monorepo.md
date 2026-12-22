@@ -71,6 +71,8 @@ de la machine ; aucun golden n'est régénéré automatiquement. Les commandes
 Flutter habituelles restent disponibles. `flutter test` à la racine ne remplace
 pas les tests des packages, désormais rangés dans leurs propres dossiers.
 
+Les règles d'analyse de la racine (`analysis_options.yaml`) valent pour tous les packages. `launcher_linux_ffi`, `launcher_gamescope` et `launcher_input_windows` ont leur propre fichier, qui l'inclut et lève seulement les règles de nommage C et de signatures bas niveau.
+
 Pour tester uniquement les bindings, depuis `packages/launcher_input` : `dart test`. Cela fonctionne sous Windows sans runner Flutter ni libc Linux. Les tests FFI vérifient le rejet des appels natifs hors Linux ; les tests marqués Linux nécessitent la cible. Le hotplug, les axes, les permissions evdev et la fermeture effective des descripteurs restent à vérifier sur Linux avec matériel.
 
 ## Injection d'un backend

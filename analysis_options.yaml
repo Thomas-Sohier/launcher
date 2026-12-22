@@ -2,11 +2,40 @@ include: package:flutter_lints/flutter.yaml
 
 analyzer:
   language:
+    # Zéro dynamic implicite, zéro type générique brut (List au lieu de List<T>).
     strict-casts: true
+    strict-inference: true
     strict-raw-types: true
+
   errors:
-    # FFI + isolate message maps use dynamic deliberately.
-    avoid_dynamic_calls: ignore
+    # Typage & contrat Dart
+    missing_required_param: error
+    missing_return: error
+    invalid_assignment: error
+    always_declare_return_types: error
+    avoid_dynamic_calls: error
+
+    # Immutabilité & modèles d'état (sans codegen)
+    must_be_immutable: error
+    avoid_equals_and_hash_code_on_mutable_classes: error
+    hash_and_equals: error
+
+    # Sécurité async, D-Bus, streams & isolation d'entrées
+    unawaited_futures: error
+    cancel_subscriptions: error
+    close_sinks: error
+    empty_catches: error
+    use_build_context_synchronously: error
+
+    # Frontières du workspace & hygiène
+    depend_on_referenced_packages: error
+    avoid_print: error
+    unused_import: error
+    invalid_use_of_protected_member: error
+    invalid_use_of_visible_for_testing_member: error
+    dead_code: warning
+
+  # Sorties de build et runners générés par Flutter.
   exclude:
     - build/**
     - linux/**
@@ -18,7 +47,60 @@ analyzer:
 
 linter:
   rules:
-    prefer_final_locals: true
-    prefer_const_constructors: true
-    directives_ordering: true
-    require_trailing_commas: false
+    # --- Immutabilité & états propres (Dart 3 natif) ---
+    - prefer_final_fields
+    - prefer_final_locals
+    - prefer_final_in_for_each
+    - prefer_const_constructors
+    - prefer_const_constructors_in_immutables
+    - prefer_const_declarations
+    - prefer_const_literals_to_create_immutables
+    - unnecessary_const
+    - avoid_equals_and_hash_code_on_mutable_classes
+    - hash_and_equals
+    - avoid_positional_boolean_parameters
+    - use_enums
+    - exhaustive_cases
+
+    # --- Typage strict & Dart 3.9+ ---
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - strict_top_level_inference
+    - type_annotate_public_apis
+    - collection_methods_unrelated_type
+    - use_super_parameters
+    - unnecessary_breaks
+
+    # --- Async, erreurs & ressources système ---
+    - unawaited_futures
+    - cancel_subscriptions
+    - close_sinks
+    - empty_catches
+    - only_throw_errors
+    - avoid_void_async
+    - unnecessary_await_in_return
+    - use_build_context_synchronously
+
+    # --- Workspace, imports & logging ---
+    - always_use_package_imports
+    - depend_on_referenced_packages
+    - directives_ordering
+    - combinators_ordering
+    - avoid_print
+    - avoid_type_to_string
+    - avoid_redundant_argument_values
+    - literal_only_boolean_expressions
+    - no_adjacent_strings_in_list
+    - unnecessary_lambdas
+    - eol_at_end_of_file
+
+    # --- Performance & hygiène Flutter (60–144 FPS) ---
+    - avoid_unnecessary_containers
+    - no_logic_in_create_state
+    - prefer_if_elements_to_conditional_expressions
+    - sized_box_for_whitespace
+    - sized_box_shrink_expand
+    - sort_child_properties_last
+    - use_colored_box
+    - use_decorated_box
+    - use_key_in_widget_constructors

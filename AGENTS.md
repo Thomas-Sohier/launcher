@@ -7,7 +7,7 @@ session kiosk Sway.
 
 > Doc produit complète : `README.md`. Spécification : `docs/SPEC.md`.
 > Ce fichier couvre **comment lancer, builder et tester**, plus les règles de
-> tenue de la documentation.
+> code, de portabilité et de tenue de la documentation.
 
 ## Toolchain
 
@@ -16,7 +16,7 @@ session kiosk Sway.
   ```bash
   export PATH="$HOME/flutter/bin:$PATH"
   ```
-- SDK Dart ≥ 3.6 / Flutter ≥ 3.27 (requis par `Color.withValues()`).
+- SDK Dart ≥ 3.9 / Flutter ≥ 3.47 (requis par la `ViewCollection` du Guide).
 - Le compilateur C (clang/cmake/ninja, via apt) n'est nécessaire que pour le
   **build Linux natif**, pas pour les tests.
 - Le dossier `linux/` (runner GTK) est généré, partiellement git-ignoré. S'il
@@ -30,7 +30,7 @@ export PATH="$HOME/flutter/bin:$PATH"
 
 flutter pub get              # dépendances (après clone / changement pubspec)
 dart run tool/check.dart     # tout : format + analyze + tests packages + tests app
-flutter analyze              # lint seul (analysis_options.yaml, strict-casts)
+flutter analyze              # lint seul (analysis_options.yaml : casts, inférence et types stricts)
 flutter test                 # tests de logique pure (pas de matériel/Sway)
 flutter build linux --release
 ```
@@ -231,6 +231,94 @@ aux `Platform.is…` dans tout le code.
    `docs/monorepo.md` si un package apparaît.
 5. `TODO.md` pour ce qui reste à valider sur la cible (matériel,
    permissions).
+
+## Règles de code
+
+### Contexte & stack verrouillée
+
+Launcher **controller-first** (style Nintendo Switch Home) pour **Linux (Sway / Gamescope / Bazzite sur Legion Go)** avec menu **Guide résident** (`ViewCollection` sur moteur partagé, Flutter 3.47+ / Dart 3.9+) isolant les entrées et mettant en pause les apps locales compatibles.
+
+**Workspace (`packages/`)** :
+- `launcher_ui` : thème, motion, police `Nunito` (400–800) et widgets présentationnels purs.
+- `launcher_input` : contrats abstraits d'entrées manette.
+- `launcher_input_linux` / `launcher_input_windows` / `launcher_input_inputplumber` : implémentations d'entrées par plateforme/backend.
+- `launcher_gamescope` : intégration Gamescope.
+- `launcher_linux_ffi` : bindings natifs Linux FFI.
+
+**Packages racine déjà disponibles (ne pas dupliquer)** : `flutter_riverpod` ^3.0.0 (pur, sans codegen), `go_router` ^18.0.1, `material_ui` ^1.2.0, `dbus`, `toml`, `path`, `crypto`, `logging` (`lib/src/shared/logging/`), `fake_async` (tests).
+**Interdit** d'ajouter une dépendance (`freezed`, `equatable`, `logger`, `dio`, etc.) sans validation explicite.
+
+### Vérifier et réutiliser avant de coder
+
+Avant toute création (widget, provider, service, utilitaire, modèle) :
+1. Vérifier `packages/launcher_ui` et `material_ui` pour les widgets, tokens, animations et styles `Nunito`.
+2. Vérifier `lib/src/shared/` (dont `logging/`) et les services/caches existants (ex : cache d'artwork content-addressed via `crypto`).
+3. Vérifier si la responsabilité appartient à un package du workspace plutôt qu'à l'app racine.
+4. Si l'existant couvre le besoin à 80 %, le généraliser proprement au lieu de dupliquer.
+
+### Frontières du workspace & cross-platform
+
+Complète § Portabilité (contrats `*Port`, sélection dans `providers/`).
+
+- **`launcher_ui` est purement présentationnel** : aucune dépendance à Riverpod, `go_router`, `dbus`, `dart:io` ou `dart:ffi`. Seule exception existante : `File` pour afficher une image dont le chemin est déjà résolu (`artwork_image.dart`, `launch_screen.dart`).
+- **`launcher_input` reste abstrait** : aucun import des implémentations Linux/Windows/InputPlumber/FFI.
+- **Zéro appel OS dans l'UI** : pas de `dart:io`, `dart:ffi`, `dbus` ou commande système dans un widget. Tout passe par un service injecté derrière une interface.
+- **Compatibilité multi-plateforme** : ne pas casser le build Windows (`launcher_input_windows`) avec des imports Linux/FFI hors des packages dédiés.
+- **Sway / Gamescope / Desktop dev** : ne jamais supposer X11 ni la présence permanente de Gamescope, InputPlumber ou d'un matériel Legion Go.
+- Utiliser `package:path` pour tous les chemins (jamais de concaténation `'$a/$b'`).
+
+### Riverpod 3, DI, immutabilité & états propres
+
+**Riverpod & `setState`**
+- **Riverpod obligatoire** pour tout état métier, matériel, asynchrone, status bar, Guide ou partagé.
+- Utiliser uniquement les APIs Riverpod 3 (`Notifier`, `AsyncNotifier`, `StreamProvider`, `Provider`) — jamais `StateProvider` ni `StateNotifier` (`legacy.dart`).
+- `setState` est **strictement réservé** aux mini-widgets feuilles sans descendant dépendant (état purement visuel/éphémère).
+- Cibler les rebuilds avec `ref.watch(p.select((s) => s.field))`. Utiliser `ref.read` dans tous les callbacks.
+- Après tout `await` dans un `Notifier`/`AsyncNotifier`, vérifier `if (!ref.mounted) return;` avant de modifier `state`.
+
+**Injection de dépendance (DI)**
+- Tous les services (matériel, InputPlumber, Gamescope, D-Bus, FFI, TOML, cache artwork, pause processus) sont fournis via des `Provider` typés par leur interface abstraite.
+- **Interdit** d'instancier un service concret dans un widget ou un Notifier. Tout doit être overridable via `ProviderScope(overrides: [...])`.
+
+**Objets d'état explicites (zéro booléen ambigu)**
+- **Interdit** d'empiler des booléens (`isLoading`, `hasError`, `isPaused`, `isSupported`) créant des états impossibles.
+- **Obligatoire** : modéliser les états par `sealed class` Dart 3 (ou `AsyncValue`) consommée par `switch` exhaustif.
+- Avec l'auto-retry de Riverpod 3, un matériel absent/non supporté doit retourner un état typé (`Unsupported`) plutôt que de lever une exception à répétition.
+
+**Immutabilité stricte (Dart 3 natif)**
+- Tous les modèles, configs TOML parsées et états sont `@immutable`, champs `final`, constructeurs `const` dès que possible.
+- Implémenter `operator ==` et `hashCode` sur les états custom (et `copyWith` uniquement sur les modèles mutables logiquement). **Attention aux collections** : ne jamais comparer deux `List`/`Map`/`Set` avec `==` ; utiliser `listEquals`/`mapEquals`/`setEquals` + `Object.hashAll` (ou comparaison élémentaire dans les packages pur Dart).
+- Ne jamais muter une collection en place dans un état : exposer des collections immuables (`List.unmodifiable` / `Map.unmodifiable`) ou recréer par copie.
+
+### Guide (`ViewCollection`), matériel, FFI & performance
+
+**Multi-vues (`ViewCollection`) & navigation (`go_router`)**
+- Le moteur peut exécuter plusieurs `FlutterView` simultanément (Home + Guide) : ne jamais supposer une fenêtre unique ni un focus global partagé sans distinction de vue.
+- **Isolation d'entrées & pause d'apps** : garantir la restauration du routage d'entrées et la reprise des processus mis en pause (`try / finally` + `ref.onDispose`) même en cas d'erreur.
+- Utiliser `go_router` pour la navigation d'écrans (pas de `Navigator.push` concurrent) et garder le bouton retour manette (B) cohérent avec la pile de routes / fermeture du Guide.
+
+**Pilotage matériel & FFI**
+- **Zéro I/O ou FFI synchrone sur l'isolate UI** : interdire `Process.runSync`, `File.readAsStringSync` et appels FFI bloquants pouvant provoquer des drops en 60–144 FPS.
+- **Bornage systématique** : valider et clamper toute valeur avant écriture matérielle/FFI (TDP, luminosité, volume, RGB, rafraîchissement), qu'elle vienne de l'UI ou du TOML.
+- **Debounce / throttle** : tout réglage continu à la manette doit débouncer/throttler les appels D-Bus/FFI/`Process`, avec retour visuel immédiat puis réconciliation avec l'état réel de l'OS.
+- **Source de vérité OS** : privilégier les signaux D-Bus ; limiter le polling de la barre d'état aux widgets visibles et le couper en arrière-plan / jeu actif.
+- **Mémoire & ressources** : dans `launcher_linux_ffi`, libérer toute allocation native en `try / finally` (`Arena`/`calloc.free`) et vérifier `nullptr`/`errno`. Fermer les clients D-Bus, timers et `StreamSubscription` dans `ref.onDispose`.
+
+**UX manette, config, assets & logs**
+- **Controller-first** : réutiliser le pipeline `launcher_input` / focus existant. Tout élément interactif doit être navigable à la manette (le tactile reste un bonus, jamais l'unique moyen).
+- **Config TOML** : résolue depuis `~/.config/switch-launcher/` (respecter `XDG_CONFIG_HOME` via le résolveur existant, `ConfigLoader`). Un TOML absent ou malformé ne doit **jamais** faire crasher le kiosk : appliquer des valeurs par défaut sûres et logger.
+- **Assets & RAM** : placeholders sous `assets/icons/`, jaquettes toujours décodées avec `cacheWidth` ou `cacheHeight`, `const` partout, animations suspendues quand la fenêtre perd le focus.
+- **Logs** : utiliser exclusivement `logging` via `lib/src/shared/logging/`. **Zéro `print()` / `debugPrint()`**, zéro `catch (e) {}` vide, zéro `dynamic` (hors décodage brut immédiatement typé), zéro `// ignore:` sans justification.
+
+### Tests & validation (Pub workspace)
+
+- **Temps virtuel obligatoire** : utiliser `fake_async` pour tout test de polling (status bar), debounce matériel ou timer — aucun `Future.delayed` réel.
+- Mocker tous les backends OS/D-Bus/FFI/InputPlumber/Gamescope/TOML via overrides Riverpod ; tester les états `Unsupported`/`Failure`, le cleanup `onDispose` et le focus manette.
+- **Avant de conclure**, exécuter sur la racine **et chaque package modifié dans `packages/`** (`dart run tool/check.dart` enchaîne le tout, format en lecture seule) :
+  1. `dart format .`
+  2. `flutter analyze` (ou `dart analyze` pour les packages pur Dart) → **0 erreur, 0 warning**.
+  3. `flutter test` à la racine et dans les packages Flutter modifiés ; `dart test` dans les packages pur Dart modifiés.
+- **Règles d'analyse** : `analysis_options.yaml` à la racine vaut pour tout le workspace. Les packages FFI (`launcher_linux_ffi`, `launcher_gamescope`, `launcher_input_windows`) l'incluent et n'y lèvent que les règles de nommage C et de signatures bas niveau.
 
 ## Git & workflow
 
