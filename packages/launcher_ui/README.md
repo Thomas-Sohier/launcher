@@ -9,6 +9,10 @@ L'application monte un `LauncherUiScope` (thème, taille d'interface) ; chaque
 `context.style`. `context.motion` donne les durées et les courbes
 d'animation, nulles quand `MediaQuery.disableAnimations` est vrai.
 
+Le clavier virtuel tient en trois pièces : `TextKeyboardModel` (état pur,
+testé sans widget), `KeyboardLayout` (AZERTY, QWERTY, symboles) et
+`VirtualKeyboard` (panneau, champ et curseur, rappels manette).
+
 API : `package:launcher_ui/launcher_ui.dart`.
 
 Tests : `flutter test` depuis ce dossier après `flutter pub get` à la racine.

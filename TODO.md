@@ -68,9 +68,13 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   on quitte le jeu, fenêtre trouvée par PID de l'arbre (Proton). `ProcessPort.launch(isCancelled:)` permet d'annuler l'attente du jeu (3 min
   max), branché sur `_disposed` dans `AppController`. Refus quand
   le Steam de KDE tourne (gamescope imbriqué en mode Bureau).
-- [ ] **Clavier virtuel à la manette** : saisir ou corriger le titre et les
-  arguments d'une application ajoutée à la main (Paramètres › Bibliothèque › Mes ajouts) ;
-  en attendant, titre déduit du fichier, modifiable dans `config.toml`.
+- [ ] **Clavier virtuel à la manette** : le clavier existe (`VirtualKeyboard`,
+  `textEntryProvider`, voir `docs/ui-architecture.md` § Clavier virtuel). Reste
+  à le brancher sur les lignes des Paramètres : nom, arguments, dossier de
+  travail, badge et sous-titre d'une application ajoutée, nom du profil.
+  À valider sur la cible : lisibilité à 150 % sur la Legion Go, saisie AltGr et
+  touches mortes (^ puis e) d'un clavier physique, qui ne passent pas par la
+  composition de texte du système.
 - [x] **Couches : `AllSoftwareFolder` dans la couche application** : le
   modèle `focus_state.dart` importe `catalog_order.dart` pour le tester ;
   déplacer `AllSoftwareFolder` dans les modèles du catalogue.

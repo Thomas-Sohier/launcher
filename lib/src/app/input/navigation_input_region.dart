@@ -13,12 +13,17 @@ class NavigationInputRegion extends StatelessWidget {
     required this.onNavigate,
     required this.child,
     this.intercept,
+    this.capture,
   });
 
   final ValueChanged<NavKey> onNavigate;
 
   /// Sees every key first; true consumes it (a press waking the screen).
   final bool Function(NavKey? key, KeyEvent event)? intercept;
+
+  /// Takes a key as typed text (the virtual keyboard), before it is read as
+  /// navigation; true consumes it.
+  final bool Function(KeyEvent event)? capture;
   final Widget child;
 
   static final _bindings = <LogicalKeyboardKey, NavKey>{
@@ -46,6 +51,7 @@ class NavigationInputRegion extends StatelessWidget {
       if (intercept?.call(_bindings[event.logicalKey], event) ?? false) {
         return KeyEventResult.handled;
       }
+      if (capture?.call(event) ?? false) return KeyEventResult.handled;
       final keyboard = HardwareKeyboard.instance;
       if (keyboard.isControlPressed ||
           keyboard.isAltPressed ||

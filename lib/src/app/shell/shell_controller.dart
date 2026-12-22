@@ -22,6 +22,7 @@ import 'package:switch_launcher/src/app/shell/input/page_input.dart';
 import 'package:switch_launcher/src/app/shell/input/power_button.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/app/shell/input/text_entry_input.dart';
 import 'package:switch_launcher/src/app/shell/input/touch_router.dart';
 import 'package:switch_launcher/src/app/shell/session_follower.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
@@ -42,6 +43,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -73,6 +75,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final QuickMenuInput _quickMenu;
   late final SwitchGameInput _switchGame;
   late final CloseGameInput _closeGame;
+  late final TextEntryInput _textEntry;
   late final KeyRepeater _repeater;
   late final PowerButton _powerButton;
   late final TouchRouter _touch;
@@ -91,6 +94,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _overlay = OverlayInput(ref, _quickMenu);
     _switchGame = SwitchGameInput(ref);
     _closeGame = CloseGameInput(ref);
+    _textEntry = TextEntryInput(ref);
     _touch = TouchRouter(
       ref,
       navigate: navigate,
@@ -98,8 +102,15 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       isTransitioning: _isLifecycleTransitioning,
       isHomeBlocked: _isHomeBlockedByActiveApp,
       quickMenu: _quickMenu,
+      textEntry: _textEntry,
     );
-    _repeater = KeyRepeater(onRepeat: navigate, surface: _repeatSurface);
+    _repeater = KeyRepeater(
+      onRepeat: navigate,
+      surface: _repeatSurface,
+      repeats: (key) => ref.read(textEntryProvider) == null
+          ? KeyRepeater.repeatable.contains(key)
+          : TextEntryInput.repeatable.contains(key),
+    );
     ref.onDispose(_repeater.cancel);
     _powerButton = PowerButton(onPress: _sleepFromPowerButton);
 
@@ -227,6 +238,11 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     };
   }
 
+  /// A hardware keyboard event while the virtual keyboard is open, which
+  /// types into it; false: the usual handling applies.
+  bool typeKey(KeyEvent event) =>
+      ref.read(textEntryProvider) != null && _textEntry.handleKey(event);
+
   /// Press of the power button: sleep, as on a console.
   void _sleepFromPowerButton() {
     Log.app.info('power button: sleep');
@@ -241,6 +257,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     if (_isLifecycleTransitioning(lifecycle) ||
         _isHomeBlockedByActiveApp(lifecycle, overlay)) {
       return null;
+    }
+    if (ref.read(textEntryProvider) != null) {
+      return ('text entry', ref.read(textEntryProvider.notifier).session);
     }
     return (state, ref.read(modalProvider)?.runtimeType, overlay != null);
   }
@@ -276,6 +295,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     if (_isLifecycleTransitioning(lifecycle)) {
       return;
     }
+    // The virtual keyboard is above everything and owns every other key.
+    if (ref.read(textEntryProvider) != null) return _textEntry.handle(key);
     // A modal is above everything else, retained sessions included.
     if (key == NavKey.quickMenu) {
       Log.quickMenu.info(
@@ -367,6 +388,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   @override
   void openControllers() {
+    _closeTextEntry();
     _home.resetConfirm();
     ref.read(overlayProvider.notifier).hide();
     Log.app.info('route: controllers');
@@ -377,6 +399,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   @override
   void leaveControllers() {
+    _closeTextEntry();
     _home.resetConfirm();
     state = ShellMode.home;
     _router.go('/');
@@ -384,6 +407,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   @override
   void openSettings() {
+    _closeTextEntry();
     ref.read(settingsNavProvider.notifier).enter();
     ref.read(filePanelProvider.notifier).hide();
     ref.read(overlayProvider.notifier).hide();
@@ -395,6 +419,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   @override
   void leaveSettings() {
+    _closeTextEntry();
     final nav = ref.read(settingsNavProvider);
     if (nav.learning) _input.cancelLearn();
     ref.read(settingsNavProvider.notifier).setLearning(false);
@@ -406,8 +431,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   void _onControllerSignal(ControllerSignal s) {
     Log.lifecycle.fine('controller signal: ${s.name}');
     // A structural signal dismisses the modal: Power, tile Options or the
-    // close-session prompt.
+    // close-session prompt. The virtual keyboard gives the keys back too.
     _modal.hide();
+    _closeTextEntry();
     switch (s) {
       case ControllerSignal.pausedOverlay:
       case ControllerSignal.guideMenu:
@@ -426,6 +452,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         break;
     }
   }
+
+  void _closeTextEntry() => ref.read(textEntryProvider.notifier).cancel();
 
   bool get _applicationOnScreen {
     final ctrl = _lifecycle;

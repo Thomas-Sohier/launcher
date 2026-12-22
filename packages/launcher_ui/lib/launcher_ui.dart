@@ -1,8 +1,11 @@
 /// Theme, motion and presentational widgets of the launcher.
 library;
 
+export 'src/keyboard/keyboard_layout.dart';
+export 'src/keyboard/text_keyboard_model.dart';
 export 'src/theme/controllers_style.dart';
 export 'src/theme/home_style.dart';
+export 'src/theme/keyboard_style.dart';
 export 'src/theme/launcher_colors.dart';
 export 'src/theme/launcher_focus.dart';
 export 'src/theme/launcher_motion.dart';
@@ -26,3 +29,4 @@ export 'src/widgets/setting_row.dart';
 export 'src/widgets/setting_values.dart';
 export 'src/widgets/settings_navigation.dart';
 export 'src/widgets/tile_overlays.dart';
+export 'src/widgets/virtual_keyboard.dart';

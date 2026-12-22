@@ -19,6 +19,9 @@ class AppStrings {
 
   String text(String english) => isFrench ? (_fr[english] ?? english) : english;
 
+  /// The virtual keyboard's A button (« Type » alone is a kind of file).
+  String get typeAction => isFrench ? 'Saisir' : 'Type';
+
   /// `Label: value`, with the French space before the colon.
   /// The custom performance mode, short enough for a segment.
   String get customModeShort => isFrench ? 'Perso' : 'Custom';
@@ -582,6 +585,15 @@ const _fr = <String, String>{
       'Chaque jeu trouvé dans ces dossiers a sa tuile sur l’accueil.',
   'Game folders are not supported on this platform':
       'Les dossiers de jeux ne sont pas pris en charge sur cette plateforme',
+  // Virtual keyboard.
+  'Delete': 'Effacer',
+  'Space': 'Espace',
+  'Cursor': 'Curseur',
+  'Symbols': 'Symboles',
+  'Letters': 'Lettres',
+  'Shift': 'Majuscules',
+  'Cursor left': 'Curseur à gauche',
+  'Cursor right': 'Curseur à droite',
   // Toasts.
   'Input error': 'Erreur d’entrée',
   'Controller access denied. Add your user to the "input" group, then log in again.':

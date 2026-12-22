@@ -10,14 +10,15 @@ lib/src/
   app/
     router.dart                    configuration GoRouter
     routes/route_containers.dart   exports des conteneurs utilisés par le routeur
-    input/                         NavigationInputRegion (clavier Flutter → NavKey)
+    input/                         NavigationInputRegion (clavier Flutter → NavKey,
+                                   ou texte saisi quand le clavier virtuel est ouvert)
     shell/
       shell_controller.dart        abonnements, choix de la surface, routes
       session_follower.dart        historique et profil de performance suivis sur le cycle de vie
       shell_mode.dart              mode home/settings/controllers
       input/                       une classe par surface : HomeInput, OverlayInput,
                                    SettingsInput/ControllersInput, modales ;
-                                   TouchRouter (tactile)
+                                   TouchRouter (tactile), TextEntryInput (clavier virtuel)
   features/
     home/
       models/                     FocusState (session conservée comprise), FocusRegion, DockAction,
@@ -327,6 +328,30 @@ Le `NavigationInputRegion` de l'application (`lib/src/app/input/`) adapte les to
 | Page précédente / Page suivante | Section ou catégorie précédente / suivante |
 
 Les flèches acceptent la répétition du clavier. Confirmer et revenir agissent uniquement au premier appui. Les combinaisons Ctrl, Alt ou Meta et les champs de texte gardent leurs touches. Échap sur l'accueil conserve le comportement du bouton B du gamepad, sans quitter le launcher. La capture globale du Guide pour une application Linux au premier plan reste gérée par evdev.
+
+## Clavier virtuel
+
+Tout texte se demande par
+`ref.read(textEntryProvider.notifier).open(TextEntryRequest(...))`
+(`features/text_entry/`), qui rend un `Future<String?>` : le texte validé, ou
+`null` si le clavier est fermé autrement (**B**, Échap, Guide, changement de
+page, nouvelle demande). Le titre et l'indication sont passés traduits.
+
+- **Modèle et dessin** dans `launcher_ui` : `TextKeyboardModel` (texte,
+  curseur compté en graphèmes, couche, majuscules, touche visée ; immuable, une
+  intention sans effet rend la même instance), `KeyboardLayout` (grille de 13
+  colonnes) et `VirtualKeyboard`. Son unité est celle des modales, réduite si
+  le panneau ne tient pas en hauteur (`KeyboardStyle.unitFor`).
+- **Affichage** : `TextEntryLayer`, monté par `_ShellHost` au-dessus de la page
+  et sous les toasts.
+- **Entrées** : tant qu'il est ouvert, `ShellController.navigate` envoie tout à
+  `TextEntryInput` avant les modales (volume et power exceptés), et
+  `NavigationInputRegion.capture` lui donne les événements du clavier physique
+  avant leur lecture comme navigation. Une même touche reçue des deux sources
+  en moins de 40 ms ne compte qu'une fois. `KeyRepeater` répète alors aussi
+  **X**, **L** et **R**.
+- **Fermeture** : le shell l'annule à chaque changement de page et à chaque
+  signal du cycle de vie (Guide compris).
 
 ## Tactile
 

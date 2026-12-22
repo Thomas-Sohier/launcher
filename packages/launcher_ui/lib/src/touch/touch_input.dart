@@ -14,7 +14,16 @@ import 'package:flutter/widgets.dart';
 import 'package:launcher_input/launcher_input.dart';
 
 /// Where an indexed item lives; a modal's rows carry their own value instead.
-enum TouchArea { tile, dock, settingsCategory, settingsRow, choice }
+enum TouchArea {
+  tile,
+  dock,
+  settingsCategory,
+  settingsRow,
+  choice,
+
+  /// A key of the virtual keyboard; the value is its `(row, column)`.
+  keyboard,
+}
 
 /// What a finger hit.
 sealed class TouchTarget {

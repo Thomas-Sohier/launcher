@@ -18,11 +18,13 @@
 //   modal       modal_style.dart       Guide, Power, Options, quick menu, toast
 //   home        home_style.dart        home screen, dock, tiles
 //   controllers controllers_style.dart Controllers screen
+//   keyboard    keyboard_style.dart    virtual keyboard
 
 import 'package:material_ui/material_ui.dart';
 
 import 'controllers_style.dart';
 import 'home_style.dart';
+import 'keyboard_style.dart';
 import 'launcher_colors.dart';
 import 'launcher_focus.dart';
 import 'launcher_radii.dart';
@@ -54,6 +56,7 @@ class LauncherStyle {
   late final ModalStyle modal = ModalStyle(unit, colors);
   late final HomeStyle home = HomeStyle(unit, colors);
   late final ControllersStyle controllers = ControllersStyle(unit, colors);
+  late final KeyboardStyle keyboard = KeyboardStyle(unit, colors);
 
   @override
   bool operator ==(Object other) =>

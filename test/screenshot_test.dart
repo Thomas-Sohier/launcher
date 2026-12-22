@@ -68,6 +68,8 @@ import 'package:switch_launcher/src/features/session_switch/models/switch_game_s
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_layer.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -1425,6 +1427,109 @@ void main() {
       ),
     ),
   );
+
+  TextEntryState entry(
+    TextKeyboardModel keyboard, {
+    String title = 'Arguments',
+    int? maxLength,
+  }) => TextEntryState(
+    TextEntryRequest(
+      title: title,
+      maxLength: maxLength,
+      placeholder: title == 'Nom' ? 'Nom de l’application' : 'Aucun argument',
+    ),
+    keyboard,
+  );
+
+  for (final (name, size, uiScale, keyboard) in [
+    (
+      'keyboard_letters_1920x1080',
+      const Size(1920, 1080),
+      1.0,
+      TextKeyboardModel(
+        text: 'Les Aventures de Zoé',
+        maxLength: 40,
+        alphabet: KeyboardAlphabet.azerty,
+      ).focus(2, 1),
+    ),
+    (
+      'keyboard_symbols_1920x1080',
+      const Size(1920, 1080),
+      1.0,
+      TextKeyboardModel(
+        text:
+            'run --branch=stable --arch=x86_64 --command=retroarch '
+            '--file-forwarding org.libretro.RetroArch @@ \$HOME/roms @@',
+        alphabet: KeyboardAlphabet.azerty,
+      ).toggleLayer().focus(1, 0),
+    ),
+    (
+      'keyboard_ui_scale_150_1280x720',
+      const Size(1280, 720),
+      1.5,
+      TextKeyboardModel(alphabet: KeyboardAlphabet.azerty),
+    ),
+    (
+      'keyboard_shift_2560x1600',
+      const Size(2560, 1600),
+      1.0,
+      TextKeyboardModel(
+        text: 'PC',
+        maxLength: 6,
+        alphabet: KeyboardAlphabet.qwerty,
+      ).cycleShift().cycleShift().focus(5, 4),
+    ),
+  ]) {
+    testWidgets(
+      'virtual keyboard $name',
+      (t) => capture(
+        t,
+        name,
+        size.width,
+        size.height,
+        _keyboardPreview(
+          theme: theme,
+          uiScale: uiScale,
+          entry: entry(
+            keyboard,
+            title: name.contains('symbols') ? 'Arguments' : 'Nom',
+            maxLength: keyboard.maxLength,
+          ),
+          page: settings(
+            onContent: true,
+            categoryIndex: 0,
+            uiScale: uiScale,
+            screenSize: size,
+          ),
+        ),
+        settle: const Duration(milliseconds: 500),
+      ),
+    );
+  }
+}
+
+/// The virtual keyboard frozen over Settings, as the shell draws it.
+Widget _keyboardPreview({
+  required LauncherTheme theme,
+  required TextEntryState entry,
+  required Widget page,
+  double uiScale = 1,
+}) => ProviderScope(
+  overrides: [
+    themeProvider.overrideWithValue(theme),
+    stringsProvider.overrideWithValue(const AppStrings('fr')),
+    settingsProvider.overrideWithValue(Settings(uiScale: uiScale)),
+    assetsRootProvider.overrideWithValue('/nonexistent'),
+    textEntryProvider.overrideWith(() => _FixedTextEntry(entry)),
+  ],
+  child: Stack(fit: StackFit.expand, children: [page, const TextEntryLayer()]),
+);
+
+class _FixedTextEntry extends TextEntryNotifier {
+  _FixedTextEntry(this.entry);
+  final TextEntryState entry;
+  @override
+  TextEntryState? build() => entry;
 }
 
 class _OverlayHost extends StatelessWidget {
