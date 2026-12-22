@@ -54,6 +54,7 @@ import 'package:switch_launcher/src/features/power/presentation/power_menu.dart'
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
@@ -2102,6 +2103,7 @@ class _QuickMenuHost extends StatelessWidget {
         connectivityProvider.overrideWith(_FixedConnectivity.new),
         padSensorsProvider.overrideWith(_FixedSensors.new),
         perfMenuProvider.overrideWith(() => _FixedPerfMenu(inGame)),
+        gameUsageProvider.overrideWith(() => _FixedUsage(inGame)),
       ],
       child: const LauncherScopeHost(child: QuickMenu()),
     );
@@ -2125,6 +2127,15 @@ class _FixedPerfMenu extends PerfMenuNotifier {
     appTitle: inGame ? 'Prey' : null,
     hasOverride: inGame,
   );
+}
+
+class _FixedUsage extends GameUsageNotifier {
+  _FixedUsage(this.inGame);
+  final bool inGame;
+
+  @override
+  GameUsage? build() =>
+      inGame ? const GameUsage(cpuPercent: 23, memoryBytes: 4509715661) : null;
 }
 
 class _PowerHost extends StatelessWidget {

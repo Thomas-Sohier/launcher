@@ -194,6 +194,7 @@ Le launcher est la **source de vérité du cycle de vie**. Chaque application in
 - Lancement via `Process.start` (Dart), avec création d’un **nouveau groupe de processus** (`setsid` ou mécanisme équivalent).
 - Le leader fournit le PID initial ; le groupe fournit le **PGID de contrôle**.
 - L’application est ensuite déplacée dans un scope systemd à elle : pause, reprise et arrêt passent par ce cgroup (`cgroup.freeze`, `cgroup.kill`). Sans lui, tout passe par les signaux.
+- En jeu, le menu rapide affiche, en lecture seule, le processeur (part de tous les cœurs) et la mémoire (`memory.current` moins `inactive_file`) lus dans ce cgroup. Sans lui, rien n’est affiché.
 - Les signaux de cycle de vie sont envoyés au groupe : `kill(-pgid, SIGSTOP/SIGCONT/SIGTERM/SIGKILL)`.
 - Les descendants doivent rester dans ce groupe. Les applications qui daemonisent ou s’échappent volontairement du groupe ne sont pas supportées en V1.
 - La disparition du processus leader ne suffit pas à conclure à la fin de l’application : tant que le groupe contient des processus actifs, l’application reste considérée comme active.

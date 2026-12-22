@@ -170,7 +170,8 @@ Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
 ## 5. Menu rapide et profils de performance — `RG-PERF`
 
 Code : `features/quick_menu/`. Tests : `quick_menu_test.dart`,
-`perf_profile_test.dart`, `quick_settings_test.dart`, `pad_sensors_test.dart`.
+`perf_profile_test.dart`, `quick_settings_test.dart`, `pad_sensors_test.dart`,
+`game_usage_test.dart`.
 
 | N° | Règle |
 |---|---|
@@ -187,6 +188,7 @@ Code : `features/quick_menu/`. Tests : `quick_menu_test.dart`,
 | RG-PERF-11 | Le mode avion n'est pas un réglage enregistré : il est actif quand toutes les radios connues sont coupées. |
 | RG-PERF-12 | Le pavé tactile et le gyroscope sont des réglages de la **console**, pas du profil d'un jeu. Le choix est enregistré, puis remis au démarrage et à chaque retour de la manette (veille, redémarrage d'InputPlumber). |
 | RG-PERF-13 | Un capteur jamais réglé dans le menu garde l'état donné par la console ; un changement refusé affiche un message et n'est pas enregistré. |
+| RG-PERF-14 | En jeu, le menu rapide montre le processeur (part de **tous** les cœurs) et la mémoire du jeu, en lecture seule. Un chiffre inconnu est absent (aucune ligne s'ils le sont tous) ; rien depuis l'accueil. |
 
 ## 6. Batteries et notifications — `RG-NOT`
 

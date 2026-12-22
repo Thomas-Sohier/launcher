@@ -348,6 +348,11 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   jeu Flatpak gelé dans le scope de Flatpak (non essayé, Flatpak absent du
   poste de dev), veille avec un jeu en pause, passage au Bureau avec un jeu en
   pause. Commandes dans `docs/legion_go_runbook.md` § *Cgroup d'un jeu*.
+- [x] **Consommation du jeu dans le menu rapide** : processeur et mémoire lus
+  dans son cgroup (`CgroupUsage`).
+- [ ] **Consommation, à valider sur la Legion Go** : contrôleur `memory` actif
+  sur Bazzite, chiffres cohérents avec `systemd-cgtop --user`
+  (`docs/legion_go_tests.md` § 10).
 - [ ] **CPU au repos** : ~57 % d'un cœur à l'accueil, causé par la pulsation
   infinie du cadre de focus. Pulsation bornée à ~5 s après chaque arrivée du
   focus, **à mesurer sur la cible** (`top`, accueil sans entrée).

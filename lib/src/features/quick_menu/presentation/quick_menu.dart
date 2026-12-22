@@ -9,12 +9,14 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_row.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_tiles.dart';
+import 'package:switch_launcher/src/features/quick_menu/presentation/quick_usage.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -63,8 +65,10 @@ class QuickMenu extends ConsumerWidget {
       _structureProvider,
     );
     ref.watch(connectivityFollowerProvider);
+    // Only its appearing: each reading rebuilds its own line.
+    final usage = ref.watch(gameUsageProvider.select((u) => u != null));
     // Advanced settings and new lines move the rows: reveal the selection.
-    final layout = (menu.advancedOpen, lines);
+    final layout = (menu.advancedOpen, lines, usage);
     final panel = ModalScope(
       builder: (context) {
         final strings = context.launcher.strings;
@@ -120,6 +124,7 @@ class QuickMenu extends ConsumerWidget {
                 appTitle: appTitle,
                 hasOverride: hasOverride,
               ),
+              const QuickGameUsage(),
               if (profile.isEmpty)
                 Padding(
                   padding: modal.sectionPadding,

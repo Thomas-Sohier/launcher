@@ -110,6 +110,10 @@ class ModalStyle {
 
   EdgeInsets get sectionPadding =>
       EdgeInsets.fromLTRB(40 * unit, 12 * unit, 40 * unit, 8 * unit);
+
+  /// The game's consumption, under its profile header.
+  EdgeInsets get usagePadding =>
+      EdgeInsets.fromLTRB(40 * unit, 0, 40 * unit, 6 * unit);
   EdgeInsets get chipPadding =>
       EdgeInsets.symmetric(horizontal: 12 * unit, vertical: 2 * unit);
 
