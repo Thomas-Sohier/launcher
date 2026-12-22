@@ -41,6 +41,9 @@ busctl --user get-property $M.TdpLimit1 TdpLimit
 - [ ] Quitter le jeu **depuis son propre menu** ramène tout de suite à l'accueil
       (Steam et non-Steam).
 - [ ] Volume + / − : un seul cran par appui, à l'accueil et en jeu.
+- [ ] Après les essais, `grep '\[frames\]'` dans le journal : les `Hz` sont ceux
+      de l'écran ; noter les écrans avec des images hors budget
+      ([runbook](legion_go_runbook.md#lire-les-logs-du-launcher)).
 
 ## 2. Menu de droite (Legion R), en jeu
 

@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/app/frame_monitor.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/input/wake_shield.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
@@ -147,6 +148,7 @@ class _ShellHost extends ConsumerWidget {
     // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
     ref.watch(shellControllerProvider.notifier);
     ref.watch(lowBatteryAlertsProvider);
+    ref.watch(frameMonitorProvider);
 
     final shell = ref.read(shellControllerProvider.notifier);
     return MotionGate(

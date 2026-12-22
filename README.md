@@ -393,6 +393,8 @@ l'ancien contenu passe dans `launcher.log.1`.
 
 ```bash
 tail -f ~/.local/state/switch-launcher/launcher.log
+# images hors budget, par écran (lecture : docs/legion_go_runbook.md)
+grep '\[frames\]' ~/.local/state/switch-launcher/launcher.log | tail -20
 grep -E "\[(lifecycle|process|gamescope)\]" ~/.local/state/switch-launcher/launcher.log | tail -50
 ```
 
