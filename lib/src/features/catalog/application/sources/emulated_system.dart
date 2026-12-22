@@ -6,20 +6,42 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
 /// A way to start an emulator, tried in order until one is installed.
 abstract class EmulatorCandidate {
-  const EmulatorCandidate();
+  const EmulatorCandidate(this.emulator);
+
+  /// The program behind it, shared by all the ways to start it.
+  final String emulator;
 
   /// The argv prefix (the ROM path is appended), or null when not installed.
   Future<List<String>?> command(SourceEnvironment environment);
+
+  /// Whether [argv] starts this candidate. Exact program names only: a
+  /// look-alike (`RyujinxSaveManager`) is another application.
+  bool starts(List<String> argv);
 }
 
 /// A script or binary at a fixed place below `$HOME`.
 class HomeEmulator extends EmulatorCandidate {
-  const HomeEmulator(this.relativePath);
+  const HomeEmulator(
+    this.relativePath, {
+    required String emulator,
+    this.wrappers = const {},
+  }) : super(emulator);
 
   final String relativePath;
+
+  /// Other scripts starting it (EmuDeck launchers), only used to recognise
+  /// their shortcuts.
+  final Set<String> wrappers;
+
+  @override
+  bool starts(List<String> argv) => {
+    relativePath,
+    ...wrappers,
+  }.map(p.posix.basename).contains(p.basename(argv.first));
 
   @override
   Future<List<String>?> command(SourceEnvironment environment) async {
@@ -30,9 +52,12 @@ class HomeEmulator extends EmulatorCandidate {
 
 /// A program found by name in `PATH`.
 class PathEmulator extends EmulatorCandidate {
-  const PathEmulator(this.name);
+  const PathEmulator(this.name, {required String emulator}) : super(emulator);
 
   final String name;
+
+  @override
+  bool starts(List<String> argv) => p.basename(argv.first) == name;
 
   @override
   Future<List<String>?> command(SourceEnvironment environment) async {
@@ -45,9 +70,17 @@ class PathEmulator extends EmulatorCandidate {
 
 /// A Flatpak, detected through the `.desktop` file it exports.
 class FlatpakEmulator extends EmulatorCandidate {
-  const FlatpakEmulator(this.appId);
+  const FlatpakEmulator(this.appId, {required String emulator})
+    : super(emulator);
 
   final String appId;
+
+  @override
+  bool starts(List<String> argv) =>
+      argv.length > 2 &&
+      p.basename(argv[0]) == 'flatpak' &&
+      argv[1] == 'run' &&
+      argv[2] == appId;
 
   @override
   Future<List<String>?> command(SourceEnvironment environment) async {
@@ -109,10 +142,48 @@ const emulatedSystems = [
     folder: 'switch',
     extensions: {'.nsp', '.xci', '.nca', '.nro'},
     emulators: [
-      HomeEmulator('Applications/publish/Ryujinx.sh'),
-      PathEmulator('Ryujinx'),
-      FlatpakEmulator('org.ryujinx.Ryujinx'),
+      HomeEmulator(
+        'Applications/publish/Ryujinx.sh',
+        emulator: 'ryujinx',
+        wrappers: {'Emulation/tools/launchers/ryujinx.sh'},
+      ),
+      PathEmulator('Ryujinx', emulator: 'ryujinx'),
+      FlatpakEmulator('org.ryujinx.Ryujinx', emulator: 'ryujinx'),
     ],
     cover: switchCover,
   ),
 ];
+
+/// [applications] without the Flatpak and `.desktop` tiles of an emulator that
+/// [CatalogSourceKind.emulation] tiles already start. Without such a tile the
+/// emulator stays listed, or nothing would reach it anymore.
+List<CatalogApplication> withoutEmulatorLaunchers(
+  List<CatalogApplication> applications, {
+  List<EmulatedSystem> systems = emulatedSystems,
+}) {
+  final candidates = [for (final system in systems) ...system.emulators];
+  Iterable<String> emulatorsOf(CatalogApplication application) {
+    final spec = application.launchSpec;
+    var argv = [spec.executable, ...spec.arguments];
+    // `env VAR=value program`, as some `.desktop` files do.
+    if (p.basename(argv.first) == 'env') {
+      argv = argv.skip(1).skipWhile((arg) => arg.contains('=')).toList();
+    }
+    if (argv.isEmpty) return const [];
+    return candidates.where((c) => c.starts(argv)).map((c) => c.emulator);
+  }
+
+  final used = {
+    for (final application in applications)
+      if (application.source.kind == CatalogSourceKind.emulation)
+        ...emulatorsOf(application),
+  };
+  if (used.isEmpty) return applications;
+  bool duplicate(CatalogApplication application) =>
+      (application.source.kind == CatalogSourceKind.flatpak ||
+          application.source.kind == CatalogSourceKind.desktop) &&
+      emulatorsOf(application).any(used.contains);
+  return applications
+      .where((application) => !duplicate(application))
+      .toList(growable: false);
+}

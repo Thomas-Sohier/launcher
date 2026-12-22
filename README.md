@@ -105,7 +105,10 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   - **Flatpak** & **entrées `.desktop`** : détection automatique sans doublon.
   - **Émulation (EmuDeck)** : ROMs Nintendo Switch (`~/Emulation/roms/switch/`)
     lancées via Ryujinx si présent (jaquettes téléchargées une seule fois dans
-    `~/.local/share/switch-launcher/covers/switch/`).
+    `~/.local/share/switch-launcher/covers/switch/`). Tant que cette source
+    liste des jeux, les entrées Flatpak et `.desktop` de Ryujinx (EmuDeck
+    compris) sont masquées dans *Applications* ; une entrée ajoutée à la main
+    reste.
 - **Options de tuile (X)** : *Informations*, *Retirer de la liste* (ajoute l'id
   dans `hidden_entries`) et *Fermer le logiciel* (si en cours).
 

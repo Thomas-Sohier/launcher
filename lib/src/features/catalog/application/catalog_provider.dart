@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_order.d
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/emulated_system.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
@@ -63,11 +64,15 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
       .watch(gamesCatalogProvider)
       .where((application) => !hidden.contains(application.id))
       .toList(growable: false);
-  // Installed applications: Steam, Flatpak, `.desktop` entries and emulated games.
-  final installed = ref
-      .watch(appSourcesCatalogProvider)
-      .where((application) => !hidden.contains(application.id))
-      .toList(growable: false);
+  // Installed applications: Steam, Flatpak, `.desktop` entries and emulated
+  // games. An emulator whose games are listed is not listed again; hand-added
+  // entries are elsewhere (`local`) and always stay.
+  final installed = withoutEmulatorLaunchers(
+    ref
+        .watch(appSourcesCatalogProvider)
+        .where((application) => !hidden.contains(application.id))
+        .toList(growable: false),
+  );
   // The seeded configuration contains an empty "Apps" section. Keep it when
   // there is no catalogue at all (so the empty-state UI remains meaningful),
   // but do not let it hide the games section once one exists.

@@ -107,6 +107,7 @@ les profils de performance, jamais l'`id` nu de `config.toml`.
 | RG-CAT-10 | Supprimer une application ajoutée à la main efface aussi son favori et son masquage : la rajouter la rend de nouveau visible. |
 | RG-CAT-11 | Quand le catalogue change, le curseur **reste sur la même tuile** (retrouvée par identifiant), sinon sur la même position. |
 | RG-CAT-12 | Rouvrir un dossier replace le curseur sur la dernière tuile choisie. |
+| RG-CAT-13 | Un émulateur dont la source *Émulation* liste au moins un jeu (non retiré) n'est pas répété parmi les Flatpak et les `.desktop`. Source désactivée ou sans jeu : il reste listé. Une application ajoutée à la main n'est jamais masquée. |
 
 ### Historique
 

@@ -10,8 +10,11 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
+import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entries.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/emulated_system.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/emulator_library.dart';
+import 'package:switch_launcher/src/features/catalog/application/sources/flatpak_apps.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
@@ -27,8 +30,8 @@ void main() {
   });
   tearDown(() => root.deleteSync(recursive: true));
 
-  void touch(String relative) =>
-      File(p.join(root.path, relative)).createSync(recursive: true);
+  File touch(String relative) =>
+      File(p.join(root.path, relative))..createSync(recursive: true);
   void roms() {
     for (final name in [
       'Mario Kart 8 Deluxe [0100152000022000].nsp',
@@ -126,6 +129,113 @@ void main() {
     }, (c) => c.label).organize(apps);
     expect(nodes.single.id, 'folder:emulation');
     expect((nodes.single as CatalogFolder).children, hasLength(3));
+  });
+
+  group('emulator launchers', () {
+    const flatpakId = 'org.ryujinx.Ryujinx';
+
+    void desktop(String file, String exec) =>
+        touch('home/.local/share/applications/$file.desktop').writeAsStringSync(
+          '[Desktop Entry]\nType=Application\nName=$file\nExec=$exec\n',
+        );
+
+    void flatpak() =>
+        touch(
+          'home/.local/share/flatpak/exports/share/applications/'
+          '$flatpakId.desktop',
+        ).writeAsStringSync(
+          '[Desktop Entry]\nType=Application\nName=Ryujinx\nExec=run\n',
+        );
+
+    /// Ids of the whole catalogue, emulated games aside.
+    Future<Set<String>> others([
+      Settings settings = const Settings(desktopSource: true),
+    ]) async {
+      final env = SourceEnvironment(
+        home: home,
+        dataHome: p.join(home, '.local/share'),
+        dataDirs: const [],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          appSourcePortsProvider.overrideWithValue([
+            FlatpakApps(env),
+            DesktopEntries(env),
+            library(),
+          ]),
+          appSourceCacheRootProvider.overrideWithValue(p.join(root.path, 'c')),
+          settingsProvider.overrideWith((ref) => settings),
+        ],
+      );
+      addTearDown(container.dispose);
+      for (final kind in installedSourceKinds) {
+        await container.read(appSourceTilesProvider(kind).future);
+      }
+      return {
+        for (final app in container.read(catalogApplicationsProvider))
+          if (app.source.kind != CatalogSourceKind.emulation) app.id,
+      };
+    }
+
+    test('hidden while its games are listed: script, EmuDeck, PATH', () async {
+      roms();
+      touch('home/$ryujinx');
+      desktop('emudeck', '$home/Emulation/tools/launchers/ryujinx.sh %f');
+      desktop('script', '$home/$ryujinx %f');
+      desktop('env', 'env DOTNET_X=1 Ryujinx.sh %f');
+      desktop('path', '/usr/bin/Ryujinx');
+      expect(await others(), isEmpty);
+    });
+
+    test('the Flatpak is hidden too', () async {
+      roms();
+      flatpak();
+      expect(await others(), isEmpty);
+    });
+
+    test('kept when the source is off or has no game', () async {
+      touch('home/$ryujinx');
+      flatpak();
+      desktop('path', 'Ryujinx');
+      const listed = {'flatpak:$flatpakId', 'desktop:path.desktop'};
+      expect(await others(), listed);
+      roms();
+      expect(
+        await others(
+          const Settings(desktopSource: true, emulationSource: false),
+        ),
+        listed,
+      );
+    });
+
+    test('kept when every emulated game is removed from the list', () async {
+      roms();
+      touch('home/$ryujinx');
+      desktop('path', 'Ryujinx');
+      final games = await library().scan();
+      expect(
+        await others(
+          Settings(
+            desktopSource: true,
+            hiddenEntryIds: {
+              for (final game in games) 'emulation:${game.sourceId}',
+            },
+          ),
+        ),
+        {'desktop:path.desktop'},
+      );
+    });
+
+    test('look-alikes stay', () async {
+      roms();
+      touch('home/$ryujinx');
+      desktop('manager', 'RyujinxSaveManager');
+      desktop('other', '/opt/ryujinx-tools/run.sh Ryujinx');
+      expect(await others(), {
+        'desktop:manager.desktop',
+        'desktop:other.desktop',
+      });
+    });
   });
 
   test('source_emulation defaults on and round-trips', () {
