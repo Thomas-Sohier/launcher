@@ -379,6 +379,7 @@ const _fr = <String, String>{
   'Tile order': 'Ordre des tuiles',
   'Tiles per row': 'Tuiles par rangée',
   'Interface size': 'Taille de l’interface',
+  'Animations': 'Animations',
   'Adjust': 'Ajuster',
   'Launching': 'Lancement',
   'Starting…': 'Démarrage…',

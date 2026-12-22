@@ -12,6 +12,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/feedback_providers.dart';
 
 class LauncherScope extends InheritedWidget {
   /// Also mounts the [LauncherUiScope] the theme reads.
@@ -21,10 +22,19 @@ class LauncherScope extends InheritedWidget {
     required this.strings,
     required this.assetsRoot,
     this.uiScale = 1,
+    this.feedback,
     required Widget child,
   }) : super(
-         child: LauncherUiScope(theme: theme, uiScale: uiScale, child: child),
+         child: LauncherUiScope(
+           theme: theme,
+           uiScale: uiScale,
+           feedback: feedback,
+           child: child,
+         ),
        );
+
+  /// Press and bump signals for the focus frames.
+  final FocusFeedback? feedback;
 
   final LauncherTheme theme;
   final AppStrings strings;
@@ -50,7 +60,8 @@ class LauncherScope extends InheritedWidget {
       theme != oldWidget.theme ||
       strings.language != oldWidget.strings.language ||
       assetsRoot != oldWidget.assetsRoot ||
-      uiScale != oldWidget.uiScale;
+      uiScale != oldWidget.uiScale ||
+      feedback != oldWidget.feedback;
 }
 
 extension LauncherScopeContext on BuildContext {
@@ -69,6 +80,7 @@ class LauncherScopeHost extends ConsumerWidget {
     strings: ref.watch(stringsProvider),
     assetsRoot: ref.watch(assetsRootProvider),
     uiScale: ref.watch(settingsProvider.select((s) => s.uiScale)),
+    feedback: ref.watch(focusFeedbackProvider),
     child: child,
   );
 }

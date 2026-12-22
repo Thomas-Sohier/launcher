@@ -1,13 +1,23 @@
 // The console selection frame: a cyan outline drawn just outside the focused
 // element, with a slow colour pulse and a short "pop" when focus arrives.
+// The frame and its child can also lift while focused, go down when
+// activated and nudge against an edge ([FocusFeedback]); those are paint
+// transforms: nothing is rebuilt or laid out again.
 // The pulse breathes a few times then rests, so an idle screen draws nothing.
 // Shared by the home tiles, the dock, the Guide menu and the settings lists so
 // every screen speaks the same focus language.
 
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/launcher_focus.dart';
+import '../theme/launcher_motion.dart';
 import '../theme/launcher_style.dart';
+import '../theme/launcher_ui_scope.dart';
+import 'focus_feedback.dart';
 
 class FocusFrame extends StatefulWidget {
   const FocusFrame({
@@ -16,7 +26,12 @@ class FocusFrame extends StatefulWidget {
     required this.child,
     this.radius = 0,
     this.circle = false,
+    this.lift = 1,
   });
+
+  /// Scale of the frame and child while focused; 1 leaves them flat. Kept for
+  /// elements with room around them (tiles, dock): a list row must not grow.
+  final double lift;
 
   final bool active;
 
@@ -40,6 +55,20 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
   );
   var _animate = true;
 
+  late final AnimationController _lift = AnimationController.unbounded(
+    vsync: this,
+    value: widget.active ? 1 : 0,
+  );
+  late final AnimationController _impulse = AnimationController(
+    vsync: this,
+    value: 1,
+  );
+  var _impulseKind = FocusImpulse.press;
+  NavKey? _impulseKey;
+  FocusFeedback? _feedback;
+  FocusFeedback? _attached;
+  var _muted = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -48,14 +77,91 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
     _pulsePasses = focus.pulsePasses;
     _pop.duration = focus.pop;
     // Accessibility setting, also used by widget tests to settle frames.
-    _animate = !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    _animate = context.motion.enabled;
     _sync(popIn: false);
+    if (!_animate) {
+      _lift.value = widget.active ? 1 : 0;
+      _impulse.value = 1;
+    }
+    _feedback = context
+        .dependOnInheritedWidgetOfExactType<LauncherUiScope>()
+        ?.feedback;
+    _muted = FocusFeedbackMute.of(context);
+    _syncFeedback();
+  }
+
+  /// Takes the signals while focused and on top. Only on a change: the order
+  /// of attachment says which frame answers.
+  void _syncFeedback() {
+    final next = widget.active && !_muted ? _feedback : null;
+    if (identical(next, _attached)) return;
+    _attached?.detach(_onImpulse);
+    _attached = next;
+    next?.attach(_onImpulse);
+  }
+
+  void _onImpulse(FocusImpulse impulse, NavKey? key) {
+    if (!mounted || !_animate) return;
+    final motion = context.motion;
+    _impulseKind = impulse;
+    _impulseKey = key;
+    _impulse.duration = impulse == FocusImpulse.press
+        ? motion.press
+        : motion.bump;
+    _impulse.forward(from: 0);
+  }
+
+  void _moveLift() {
+    final motion = context.motion;
+    if (widget.active) {
+      _lift.animateTo(1, duration: motion.fast, curve: motion.emphasised);
+    } else {
+      _impulse.value = 1;
+      _lift.animateTo(0, duration: motion.fast, curve: motion.standard);
+    }
+  }
+
+  /// The transform of frame and child at [size]; null at rest and flat.
+  Matrix4? _transform(Size size) {
+    var scale = 1 + (widget.lift - 1) * _lift.value;
+    var offset = Offset.zero;
+    if (_impulse.value < 1) {
+      final focus = context.style.focus;
+      final wave = math.sin(math.pi * Curves.easeOut.transform(_impulse.value));
+      switch (_impulseKind) {
+        case FocusImpulse.press:
+          // The same few units on every element, whatever its size.
+          final depth = math.min(
+            .05,
+            2 * focus.pressInset / math.max(1.0, size.longestSide),
+          );
+          scale *= 1 - depth * wave;
+        case FocusImpulse.bump:
+          final towards = switch (_impulseKey) {
+            NavKey.left || NavKey.l || NavKey.minus => const Offset(-1, 0),
+            NavKey.up => const Offset(0, -1),
+            NavKey.down => const Offset(0, 1),
+            _ => const Offset(1, 0),
+          };
+          offset = towards * (focus.nudge * wave);
+      }
+    }
+    if (scale == 1 && offset == Offset.zero) return null;
+    final center = size.center(Offset.zero);
+    return Matrix4.identity()
+      ..translateByDouble(center.dx + offset.dx, center.dy + offset.dy, 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1)
+      ..translateByDouble(-center.dx, -center.dy, 0, 1);
   }
 
   @override
   void didUpdateWidget(covariant FocusFrame oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.active != widget.active) _sync(popIn: widget.active);
+    if (oldWidget.active != widget.active) {
+      _sync(popIn: widget.active);
+      _moveLift();
+      _syncFeedback();
+    }
   }
 
   void _sync({required bool popIn}) {
@@ -76,8 +182,11 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _attached?.detach(_onImpulse);
     _pulse.dispose();
     _pop.dispose();
+    _lift.dispose();
+    _impulse.dispose();
     super.dispose();
   }
 
@@ -86,16 +195,20 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
     // The boundary keeps the frame's animation frames out of the parent's
     // layer: only the outline is re-recorded, never the screen around it.
     return RepaintBoundary(
-      child: CustomPaint(
-        foregroundPainter: _FramePainter(
-          active: widget.active,
-          focus: context.style.focus,
-          radius: widget.radius,
-          circle: widget.circle,
-          pulse: _pulse,
-          pop: _pop,
+      child: _PaintMotion(
+        repaint: Listenable.merge([_lift, _impulse]),
+        transform: _transform,
+        child: CustomPaint(
+          foregroundPainter: _FramePainter(
+            active: widget.active,
+            focus: context.style.focus,
+            radius: widget.radius,
+            circle: widget.circle,
+            pulse: _pulse,
+            pop: _pop,
+          ),
+          child: RepaintBoundary(child: widget.child),
         ),
-        child: RepaintBoundary(child: widget.child),
       ),
     );
   }
@@ -161,4 +274,78 @@ class _FramePainter extends CustomPainter {
       old.focus != focus ||
       old.radius != radius ||
       old.circle != circle;
+}
+
+/// Paints its child under a transform read at each paint: an animation only
+/// recomposites, the child is neither rebuilt nor laid out.
+class _PaintMotion extends SingleChildRenderObjectWidget {
+  const _PaintMotion({
+    required this.repaint,
+    required this.transform,
+    required super.child,
+  });
+
+  final Listenable repaint;
+  final Matrix4? Function(Size size) transform;
+
+  @override
+  _RenderPaintMotion createRenderObject(BuildContext context) =>
+      _RenderPaintMotion(repaint, transform);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPaintMotion renderer) {
+    renderer.update(repaint, transform);
+  }
+}
+
+class _RenderPaintMotion extends RenderProxyBox {
+  _RenderPaintMotion(this._repaint, this._transform);
+
+  Listenable _repaint;
+  Matrix4? Function(Size size) _transform;
+
+  void update(Listenable repaint, Matrix4? Function(Size size) transform) {
+    if (attached) {
+      _repaint.removeListener(markNeedsPaint);
+      repaint.addListener(markNeedsPaint);
+    }
+    _repaint = repaint;
+    _transform = transform;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _repaint.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _repaint.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final matrix = _transform(size);
+    if (matrix == null) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      matrix,
+      super.paint,
+      oldLayer: layer as TransformLayer?,
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final matrix = _transform(size);
+    if (matrix != null) transform.multiply(matrix);
+  }
 }

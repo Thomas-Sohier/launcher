@@ -214,7 +214,10 @@ Suivre la checklist d'[AGENTS.md](../AGENTS.md) § Portabilité.
 | Rappels de boutons | `controller_hints.dart` |
 | Ligne de réglage, interrupteur, niveau, pastille, stepper | `SettingRow`, `ToggleSwitch`, `LevelBar`, `ColourSwatch`, `ValueStepper` |
 | Catégorie et titres d'une page de réglages | `SidebarItem`, `CategoryHeading`, `SectionHeading` |
-| Durées et courbes d'animation | `context.motion` |
+| Durées et courbes d'animation | `context.motion` (jamais de `Duration` écrite) |
+| Entrée d'un contenu qui en remplace un autre | `ContentSwitcher` |
+| Sortie en fondu d'une modale | `ModalPresence` |
+| Pression et butée sur l'élément visé | `FocusFeedback` (voir `docs/ui-architecture.md` § Thème) |
 | Batteries | `battery_indicators.dart`, `controller_battery_glyph.dart` (application, `shared/widgets/`) |
 | Heure ou durée qui avance | `MinuteTicker` (application, `shared/widgets/`) |
 | Image d'application avec repli | `AppArtwork` (application, `shared/widgets/`) |

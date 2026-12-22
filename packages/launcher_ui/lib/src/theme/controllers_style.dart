@@ -105,7 +105,6 @@ class ControllersStyle {
 
   // --- Button and stick indicators ------------------------------------------
 
-  final Duration indicatorAnimation = const Duration(milliseconds: 100);
   double get keyWidth => 40 * unit;
   double get keyHeight => 34 * unit;
   BoxDecoration keyCap({required bool pressed}) => BoxDecoration(

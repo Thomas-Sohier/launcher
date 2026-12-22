@@ -490,7 +490,7 @@ class _ButtonIndicator extends StatelessWidget {
     final style = context.style;
     final controllers = style.controllers;
     return AnimatedContainer(
-      duration: controllers.indicatorAnimation,
+      duration: context.motion.fast,
       width: controllers.keyWidth,
       height: controllers.keyHeight,
       alignment: Alignment.center,

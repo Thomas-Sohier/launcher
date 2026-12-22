@@ -50,6 +50,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/feedback_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -295,6 +296,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     if (_isLifecycleTransitioning(lifecycle)) {
       return;
     }
+    // Before the key acts: A presses the element under the cursor, not what
+    // it is about to open.
+    final feedback = ref.read(focusFeedbackProvider)..lastKey = key;
+    if (key == NavKey.a) feedback.press();
     // The virtual keyboard is above everything and owns every other key.
     if (ref.read(textEntryProvider) != null) return _textEntry.handle(key);
     // A modal is above everything else, retained sessions included.

@@ -57,16 +57,19 @@ class TileCache {
     top: top,
     width: width,
     height: height,
-    child: FocusFrame(
-      active: focused,
-      radius: radius,
-      child: tile(
-        entry: entry,
-        width: width,
-        height: height,
+    child: Builder(
+      builder: (context) => FocusFrame(
+        active: focused,
         radius: radius,
-        favorite: favorite,
-        session: session,
+        lift: context.style.focus.tileLift,
+        child: tile(
+          entry: entry,
+          width: width,
+          height: height,
+          radius: radius,
+          favorite: favorite,
+          session: session,
+        ),
       ),
     ),
   );

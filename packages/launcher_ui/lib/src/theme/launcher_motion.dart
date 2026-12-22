@@ -1,8 +1,9 @@
 // Motion, by role: the durations and curves of the interface's animations.
 //
-// `MediaQuery.disableAnimations` is the one switch for "animations off":
-// every duration is then zero, so a widget animating through `context.motion`
-// needs no condition of its own.
+// `MediaQuery.disableAnimations` is the one switch for "animations off" (the
+// app sets it from the `animations` setting, the system accessibility flag
+// still wins): every duration is then zero, so a widget animating through
+// `context.motion` needs no condition of its own.
 
 import 'package:flutter/widgets.dart';
 
@@ -15,23 +16,35 @@ class LauncherMotion {
   Duration _of(int milliseconds) =>
       enabled ? Duration(milliseconds: milliseconds) : Duration.zero;
 
-  /// Feedback on the element itself: a press, a selection.
+  /// The focus and the selection moving: lift, row background, labels.
   Duration get fast => _of(120);
 
-  /// A value or a small element moving: a switch, a row unfolding.
-  Duration get medium => _of(200);
+  /// Press-down and release of the activated element.
+  Duration get press => _of(150);
+
+  /// Something leaving: a closing modal, a toast going away.
+  Duration get exit => _of(140);
+
+  /// A value or a small element moving: a switch, a level, a scroll.
+  Duration get medium => _of(180);
+
+  /// The cursor bumping against an edge.
+  Duration get bump => _of(220);
 
   /// A panel or an overlay coming in.
-  Duration get slow => _of(360);
+  Duration get slow => _of(220);
 
   /// From one page to another.
-  Duration get page => _of(280);
+  Duration get page => _of(260);
 
   /// Default easing: quick to leave, settles gently.
   Curve get standard => Curves.easeOutCubic;
 
   /// Draws the eye: overshoots slightly before settling.
   Curve get emphasised => Curves.easeOutBack;
+
+  /// For what leaves.
+  Curve get leaving => Curves.easeInCubic;
 
   @override
   bool operator ==(Object other) =>
@@ -46,4 +59,17 @@ extension LauncherMotionContext on BuildContext {
   LauncherMotion get motion => LauncherMotion(
     enabled: !(MediaQuery.maybeDisableAnimationsOf(this) ?? false),
   );
+}
+
+/// Scrolling under the motion setting.
+extension MotionScroll on ScrollController {
+  /// Animates to [offset]; jumps there when animations are off (`animateTo`
+  /// rejects a zero duration).
+  void scrollTo(double offset, {required LauncherMotion motion}) {
+    if (motion.enabled) {
+      animateTo(offset, duration: motion.medium, curve: motion.standard);
+    } else {
+      jumpTo(offset);
+    }
+  }
 }

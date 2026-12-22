@@ -3,8 +3,11 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/launcher_motion.dart';
 import '../theme/launcher_style.dart';
+import '../theme/launcher_ui_scope.dart';
 import '../touch/touch_input.dart';
+import 'content_switcher.dart';
 
 /// A value at rest: its text, preceded by what illustrates it (level, colour,
 /// shape) and framed by chevrons when the arrows change it.
@@ -96,7 +99,8 @@ class ToggleSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.style.settings;
     return AnimatedContainer(
-      duration: settings.rowAnimation,
+      duration: context.motion.medium,
+      curve: context.motion.standard,
       width: settings.toggleWidth,
       height: settings.toggleHeight,
       padding: EdgeInsets.all(settings.toggleInset),
@@ -142,9 +146,15 @@ class LevelBar extends StatelessWidget {
       height: settings.levelHeight,
       alignment: Alignment.centerLeft,
       decoration: settings.levelTrack,
-      child: FractionallySizedBox(
-        widthFactor: fraction.clamp(0.0, 1.0),
-        heightFactor: 1,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: fraction.clamp(0.0, 1.0)),
+        duration: context.motion.medium,
+        curve: context.motion.standard,
+        builder: (context, width, child) => FractionallySizedBox(
+          widthFactor: width,
+          heightFactor: 1,
+          child: child,
+        ),
         child: DecoratedBox(decoration: settings.levelFill),
       ),
     );
@@ -229,7 +239,17 @@ class ValueStepper extends StatelessWidget {
                   maintainState: true,
                   child: Text(widest, style: textStyle),
                 ),
-              Text(text, style: textStyle),
+              // Comes in from the side of the arrow that changed it.
+              ContentSwitcher(
+                value: text,
+                axis: Axis.horizontal,
+                direction:
+                    LauncherUiScope.of(context).feedback?.lastKey == NavKey.left
+                    ? -1
+                    : 1,
+                from: .2,
+                child: Text(text, style: textStyle),
+              ),
             ],
           ),
         ),

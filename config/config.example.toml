@@ -24,6 +24,9 @@ tile_aspect_ratio      = 1.0         # square by default (Switch replica)
 corner_radius_fraction = 0.012       # near-square corners like the console
 overscan_safe_area_fraction = 0.05   # TV overscan margin (~5%)
 
+# Micro-animations (focus, press, pages, menus); false: everything is instant.
+animations = true
+
 # Navigation sounds (§5.4): synthesised at startup, played through ALSA.
 sound_effects = true
 sound_volume  = 0.7                  # 0.0 – 1.0

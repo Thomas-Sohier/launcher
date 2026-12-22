@@ -38,10 +38,14 @@ class LauncherTheme {
   static const fontFamily = 'Nunito';
 
   /// This theme resolved at [unit] (1 = the 1080p reference).
-  LauncherStyle at(double unit) => LauncherStyle(this, unit);
+  LauncherStyle at(double unit, {bool animate = true}) =>
+      LauncherStyle(this, unit, animate: animate);
 
   static ThemeData _materialFor(LauncherColors colors) => ThemeData(
     useMaterial3: true,
+    // No ink ripple: the press feedback is the focus frame's, and it obeys
+    // the motion setting.
+    splashFactory: NoSplash.splashFactory,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: colors.background,
     colorScheme: ColorScheme.fromSeed(

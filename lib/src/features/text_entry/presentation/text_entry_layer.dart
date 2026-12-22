@@ -13,7 +13,10 @@ class TextEntryLayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final entry = ref.watch(textEntryProvider);
-    if (entry == null) return const SizedBox.shrink();
+    return ModalPresence(child: entry == null ? null : _keyboard(entry));
+  }
+
+  Widget _keyboard(TextEntryState entry) {
     return LauncherScopeHost(
       // Mounted above the pages' Scaffold: gives the texts their defaults.
       child: Material(

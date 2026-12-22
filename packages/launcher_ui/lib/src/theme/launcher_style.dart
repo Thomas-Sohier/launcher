@@ -29,6 +29,7 @@ import 'keyboard_style.dart';
 import 'launch_style.dart';
 import 'launcher_colors.dart';
 import 'launcher_focus.dart';
+import 'launcher_motion.dart';
 import 'launcher_radii.dart';
 import 'launcher_surfaces.dart';
 import 'launcher_text.dart';
@@ -39,7 +40,14 @@ import 'settings_style.dart';
 
 @immutable
 class LauncherStyle {
-  LauncherStyle(this.theme, this.unit);
+  LauncherStyle(this.theme, this.unit, {this.animate = true});
+
+  /// False when animations are off; only for the metrics a screen reads as
+  /// durations (widgets use `context.motion`).
+  final bool animate;
+
+  /// How far new content travels when it replaces other content.
+  double get contentShift => 28 * unit;
 
   final LauncherTheme theme;
 
@@ -54,7 +62,11 @@ class LauncherStyle {
   late final LauncherRadii radii = LauncherRadii(unit);
   late final LauncherSurfaces surfaces = LauncherSurfaces(unit, colors);
   late final LauncherFocusStyle focus = LauncherFocusStyle(unit, colors);
-  late final SettingsStyle settings = SettingsStyle(unit, colors);
+  late final SettingsStyle settings = SettingsStyle(
+    unit,
+    colors,
+    animate: animate,
+  );
   late final ModalStyle modal = ModalStyle(unit, colors);
   late final HomeStyle home = HomeStyle(unit, colors);
   late final LaunchStyle launch = LaunchStyle(unit, colors);
@@ -63,10 +75,13 @@ class LauncherStyle {
 
   @override
   bool operator ==(Object other) =>
-      other is LauncherStyle && other.theme == theme && other.unit == unit;
+      other is LauncherStyle &&
+      other.theme == theme &&
+      other.unit == unit &&
+      other.animate == animate;
 
   @override
-  int get hashCode => Object.hash(theme, unit);
+  int get hashCode => Object.hash(theme, unit, animate);
 }
 
 /// Provides a [LauncherStyle] to the subtree.
@@ -110,8 +125,11 @@ class LauncherStyleScope extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = LauncherUiScope.of(context);
-    Widget inherit(double unit) =>
-        _InheritedLauncherStyle(style: scope.theme.at(unit), child: child);
+    final animate = context.motion.enabled;
+    Widget inherit(double unit) => _InheritedLauncherStyle(
+      style: scope.theme.at(unit, animate: animate),
+      child: child,
+    );
     return switch (_kind) {
       _UnitKind.explicit => inherit(unit),
       _UnitKind.modal => inherit(

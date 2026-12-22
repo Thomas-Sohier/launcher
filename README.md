@@ -18,6 +18,12 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   embarquée (**Nunito**), échelle automatique selon la hauteur d'écran et
   réglage manuel de **75 % à 150 %** (*Paramètres › Affichage › Taille de
   l'interface*).
+- **Micro-animations de console** : la tuile ou le bouton du dock visé se
+  soulève, l'élément validé s'enfonce un instant, le curseur rebondit contre un
+  bord, les pages, menus et panneaux entrent en fondu ou en glissant (150 à
+  260 ms, sans jamais retarder la manette). *Paramètres › Affichage ›
+  Animations* les coupe toutes ; l'option d'accessibilité du système les coupe
+  aussi.
 - **Rangée *Tout*** : vue par défaut de l'accueil, toutes les applications en
   une rangée, en tête du cycle **L/R** (Tout → Favoris → Apps, Émulation…).
   Présente dès qu'il y a au moins deux rangées, absente en mode dossiers
@@ -320,6 +326,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 |---|---|---|
 | `accent` | `"#00E5FF"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Affichage* : cyan, bleu, violet, vert, orange, rouge, blanc) |
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
+| `animations` | `true` | Micro-animations de l'interface (*Paramètres › Affichage › Animations*) ; `false` : tout est instantané |
 | `screen_off_minutes` | `5` | Extinction de l'écran au repos à l'accueil, en session de jeu gamescope : `0` (jamais), `2`, `5`, `10`, `15` ou `30` ; une autre valeur est ramenée à la plus proche |
 | `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
 | `home_row_limit` | `12` | Tuiles avant *Tous les logiciels* (`6` à `100`) |

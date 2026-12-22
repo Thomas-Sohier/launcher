@@ -29,8 +29,11 @@ class PowerConfirmDialog extends ConsumerWidget {
     final pending = ref.watch(
       powerConfirmProvider.select((state) => state?.action),
     );
-    if (pending == null) return const SizedBox.shrink();
-    return ModalScope(builder: (context) => _panel(context, pending));
+    return ModalPresence(
+      child: pending == null
+          ? null
+          : ModalScope(builder: (context) => _panel(context, pending)),
+    );
   }
 
   Widget _panel(BuildContext context, PowerAction pending) {

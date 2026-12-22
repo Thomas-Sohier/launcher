@@ -325,6 +325,7 @@ class Settings {
     this.closeSteamAfterGame = true,
     this.fsr4Upgrade = false,
     this.language = 'auto',
+    this.animations = true,
     this.soundEffects = true,
     this.soundVolume = 0.7,
     this.soundDevice = 'default',
@@ -440,6 +441,10 @@ class Settings {
   final String language;
 
   /// Navigation sounds (§5.4), synthesised and played through ALSA.
+  /// Micro-animations of the interface; false also when the system asks to
+  /// disable them.
+  final bool animations;
+
   final bool soundEffects;
 
   /// Linear gain of the navigation sounds, from 0 to 1.
@@ -545,6 +550,7 @@ class Settings {
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
           : 'auto',
+      animations: (m['animations'] as bool?) ?? true,
       soundEffects: (m['sound_effects'] as bool?) ?? true,
       soundVolume: ((m['sound_volume'] as num?)?.toDouble() ?? 0.7).clamp(
         0.0,
@@ -599,6 +605,7 @@ class Settings {
     bool? closeSteamAfterGame,
     bool? fsr4Upgrade,
     String? language,
+    bool? animations,
     bool? soundEffects,
     double? soundVolume,
     String? soundDevice,
@@ -644,6 +651,7 @@ class Settings {
       closeSteamAfterGame: closeSteamAfterGame ?? this.closeSteamAfterGame,
       fsr4Upgrade: fsr4Upgrade ?? this.fsr4Upgrade,
       language: language ?? this.language,
+      animations: animations ?? this.animations,
       soundEffects: soundEffects ?? this.soundEffects,
       soundVolume: soundVolume ?? this.soundVolume,
       soundDevice: soundDevice ?? this.soundDevice,
@@ -703,6 +711,7 @@ class Settings {
       closeSteamAfterGame: pick((s) => s.closeSteamAfterGame),
       fsr4Upgrade: pick((s) => s.fsr4Upgrade),
       language: pick((s) => s.language),
+      animations: pick((s) => s.animations),
       soundEffects: pick((s) => s.soundEffects),
       soundVolume: pick((s) => s.soundVolume),
       soundDevice: pick((s) => s.soundDevice),
@@ -752,6 +761,7 @@ class Settings {
       'close_steam_after_game': closeSteamAfterGame,
       'fsr4_upgrade': fsr4Upgrade,
       'language': language,
+      'animations': animations,
       'sound_effects': soundEffects,
       'sound_volume': soundVolume,
       'sound_device': soundDevice,
@@ -806,6 +816,7 @@ class Settings {
           closeSteamAfterGame == other.closeSteamAfterGame &&
           fsr4Upgrade == other.fsr4Upgrade &&
           language == other.language &&
+          animations == other.animations &&
           soundEffects == other.soundEffects &&
           soundVolume == other.soundVolume &&
           soundDevice == other.soundDevice &&
@@ -850,6 +861,7 @@ class Settings {
     closeSteamAfterGame,
     fsr4Upgrade,
     language,
+    animations,
     soundEffects,
     soundVolume,
     soundDevice,

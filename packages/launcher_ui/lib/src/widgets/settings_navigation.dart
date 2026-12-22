@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/launcher_motion.dart';
 import '../theme/launcher_style.dart';
 import 'focus_frame.dart';
 
@@ -35,7 +36,7 @@ class SidebarItem extends StatelessWidget {
         active: focused,
         radius: style.radii.row,
         child: AnimatedContainer(
-          duration: settings.sidebarAnimation,
+          duration: context.motion.fast,
           height: settings.sidebarItemHeight,
           padding: settings.sidebarItemPadding,
           decoration: style.surfaces.listRow(focused: focused),
@@ -43,7 +44,7 @@ class SidebarItem extends StatelessWidget {
             children: [
               // Console marker for the open category.
               AnimatedContainer(
-                duration: settings.sidebarAnimation,
+                duration: context.motion.fast,
                 width: settings.currentMarkerWidth,
                 height: settings.currentMarkerHeight,
                 decoration: settings.currentMarker(current: isCurrent),

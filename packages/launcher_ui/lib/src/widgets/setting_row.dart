@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/launcher_motion.dart';
 import '../theme/launcher_style.dart';
 import 'focus_frame.dart';
 
@@ -47,7 +48,7 @@ class SettingRow extends StatelessWidget {
           active: selected,
           radius: style.radii.row,
           child: AnimatedContainer(
-            duration: metrics.rowAnimation,
+            duration: context.motion.fast,
             constraints: BoxConstraints(minHeight: metrics.rowHeight),
             padding: metrics.rowPadding,
             decoration: style.surfaces.listRow(focused: selected),

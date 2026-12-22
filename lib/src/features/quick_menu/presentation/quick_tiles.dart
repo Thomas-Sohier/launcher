@@ -79,7 +79,7 @@ class _Tile extends ConsumerWidget {
       active: highlighted,
       radius: style.radii.small,
       child: AnimatedContainer(
-        duration: modal.animation,
+        duration: context.motion.fast,
         height: modal.tileHeight,
         decoration: style.surfaces.quickTile(on: on),
         child: Column(

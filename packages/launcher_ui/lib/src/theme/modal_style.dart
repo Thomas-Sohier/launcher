@@ -16,6 +16,9 @@ class ModalStyle {
 
   /// Unit of a modal given the screen [height] and the interface size chosen
   /// by the user.
+  /// Scale a centred dialog grows from as it comes in.
+  double get entranceScale => .96;
+
   static double unitFor(double height, double uiScale) =>
       (height / referenceHeight).clamp(.7, 1.6) * uiScale;
 
@@ -149,8 +152,6 @@ class ModalStyle {
       EdgeInsets.symmetric(horizontal: 26 * unit, vertical: 14 * unit);
   double get toastIconSize => 26 * unit;
   double get toastIconGap => 14 * unit;
-  final Duration toastEnter = const Duration(milliseconds: 200);
-  final Duration toastExit = const Duration(milliseconds: 150);
 
   // --- Level indicator (volume / brightness OSD) ----------------------------
 
@@ -163,6 +164,4 @@ class ModalStyle {
   double get osdGap => 14 * unit;
 
   // --- Motion ---------------------------------------------------------------
-
-  final Duration animation = const Duration(milliseconds: 140);
 }

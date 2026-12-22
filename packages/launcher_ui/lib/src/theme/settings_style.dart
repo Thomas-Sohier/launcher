@@ -5,10 +5,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'launcher_colors.dart';
+import 'launcher_motion.dart';
 
 @immutable
 class SettingsStyle {
-  const SettingsStyle(this.unit, this.colors);
+  const SettingsStyle(this.unit, this.colors, {this.animate = true});
+
+  final bool animate;
 
   final double unit;
   final LauncherColors colors;
@@ -213,9 +216,10 @@ class SettingsStyle {
 
   // --- Motion ---------------------------------------------------------------
 
-  final Duration sidebarAnimation = const Duration(milliseconds: 140);
-  final Duration rowAnimation = const Duration(milliseconds: 120);
-  final Duration scrollAnimation = const Duration(milliseconds: 140);
+  /// Scroll to the focused row. Never zero: `ScrollController.animateTo`
+  /// rejects it, so "animations off" is one microsecond.
+  Duration get scrollAnimation =>
+      animate ? const LauncherMotion().medium : const Duration(microseconds: 1);
 
   /// Rows listed before the folder browser scrolls.
   final int folderVisibleRows = 7;

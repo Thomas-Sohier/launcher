@@ -34,9 +34,13 @@ class SessionSwitchDialog extends ConsumerWidget {
             : (running: state.running.title, target: state.target.title),
       ),
     );
-    if (titles == null) return const SizedBox.shrink();
-    return ModalScope(
-      builder: (context) => _panel(context, titles.running, titles.target),
+    return ModalPresence(
+      child: titles == null
+          ? null
+          : ModalScope(
+              builder: (context) =>
+                  _panel(context, titles.running, titles.target),
+            ),
     );
   }
 

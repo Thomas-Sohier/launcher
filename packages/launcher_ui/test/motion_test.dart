@@ -24,6 +24,9 @@ void main() {
 
   List<Duration> durations(LauncherMotion m) => [
     m.fast,
+    m.press,
+    m.exit,
+    m.bump,
     m.medium,
     m.slow,
     m.page,

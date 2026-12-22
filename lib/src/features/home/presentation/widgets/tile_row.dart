@@ -43,8 +43,6 @@ class TileRow extends StatefulWidget {
 }
 
 class _TileRowState extends State<TileRow> {
-  static const _scroll = Duration(milliseconds: 200);
-
   final _tiles = TileCache();
 
   /// Index of the first fully visible tile; only moves when the selection
@@ -88,8 +86,8 @@ class _TileRowState extends State<TileRow> {
           clipper: const _HorizontalRowClip(),
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: target, end: target),
-            duration: _scroll,
-            curve: Curves.easeOutCubic,
+            duration: context.motion.medium,
+            curve: context.motion.standard,
             builder: (context, offset, child) =>
                 Transform.translate(offset: Offset(offset, 0), child: child),
             // Prebuilt child: the tiles are not rebuilt on animation ticks.

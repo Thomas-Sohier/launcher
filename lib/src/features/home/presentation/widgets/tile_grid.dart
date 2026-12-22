@@ -42,8 +42,6 @@ class TileGrid extends StatefulWidget {
 }
 
 class _TileGridState extends State<TileGrid> {
-  static const _scroll = Duration(milliseconds: 200);
-
   final _tiles = TileCache();
 
   /// First visible row; only moves when the selection would leave the screen.
@@ -119,11 +117,11 @@ class _TileGridState extends State<TileGrid> {
                 columns: columns,
                 count: entries.length,
                 child: ClipRect(
-                  clipper: const _VerticalGridClip(),
+                  clipper: _VerticalGridClip(m.gridRowInset),
                   child: TweenAnimationBuilder<double>(
                     tween: Tween<double>(begin: top, end: top),
-                    duration: _scroll,
-                    curve: Curves.easeOutCubic,
+                    duration: context.motion.medium,
+                    curve: context.motion.standard,
                     builder: (context, offset, child) => Transform.translate(
                       offset: Offset(0, offset),
                       child: child,
@@ -132,18 +130,27 @@ class _TileGridState extends State<TileGrid> {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        for (var row = _firstRow; row <= lastRow; row++)
-                          for (var col = 0; col < columns; col++)
-                            if (row * columns + col < entries.length)
-                              _positioned(
+                        // The selected tile last: it paints above its
+                        // neighbours.
+                        for (final i in [
+                          for (var row = _firstRow; row <= lastRow; row++)
+                            for (var col = 0; col < columns; col++)
+                              if (row * columns + col != selected &&
+                                  row * columns + col < entries.length)
                                 row * columns + col,
-                                column: col,
-                                row: row,
-                                stepX: stepX,
-                                stepY: stepY,
-                                tileWidth: tileWidth,
-                                selected: row * columns + col == selected,
-                              ),
+                          if (selected ~/ columns >= _firstRow &&
+                              selected ~/ columns <= lastRow)
+                            selected,
+                        ])
+                          _positioned(
+                            i,
+                            column: i % columns,
+                            row: i ~/ columns,
+                            stepX: stepX,
+                            stepY: stepY,
+                            tileWidth: tileWidth,
+                            selected: i == selected,
+                          ),
                       ],
                     ),
                   ),
@@ -182,16 +189,24 @@ class _TileGridState extends State<TileGrid> {
 }
 
 class _VerticalGridClip extends CustomClipper<Rect> {
-  const _VerticalGridClip();
+  const _VerticalGridClip(this.slack);
+
+  /// Room above and below for the lifted tile and its frame; under the gap
+  /// between rows, so the next row never shows.
+  final double slack;
 
   // The grid scrolls vertically, so the horizontal slack keeps the focus frame
   // and its glow visible on the edge tiles.
   @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(-size.width, 0, size.width * 3, size.height);
+  Rect getClip(Size size) => Rect.fromLTWH(
+    -size.width,
+    -slack,
+    size.width * 3,
+    size.height + 2 * slack,
+  );
 
   @override
-  bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;
+  bool shouldReclip(_VerticalGridClip oldClipper) => oldClipper.slack != slack;
 }
 
 /// Reports the grid tile under a tap and turns a vertical swipe into ↑/↓.
