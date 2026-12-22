@@ -393,6 +393,11 @@ are not recreated. A file that can no longer be read (invalid TOML) does not
 replace the current config: a *Configuration not reloaded* error toast appears and
 the log gives the details. The launcher's own saves trigger nothing.
 
+If the file is already invalid at startup, the launcher starts with the default
+settings and an *Invalid configuration, defaults used* toast; your own tiles come
+back as soon as the file is fixed, without a restart. If a setting is saved in the
+meantime, the invalid file is first copied to `config.toml.invalid`.
+
 ```bash
 # From another machine: change the accent color of the target
 ssh <target> "sed -i 's/^accent *=.*/accent = \"#FF4081\"/' ~/.config/switch-launcher/config.toml"

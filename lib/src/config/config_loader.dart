@@ -30,6 +30,10 @@ class ConfigLoader {
   /// still holds it is the launcher's own write, not an outside edit.
   String? _lastText;
 
+  /// The file on disk could not be read or parsed: [save] keeps a copy of it
+  /// before replacing it.
+  bool _damaged = false;
+
   /// Chemin résolu vers ~/.config/{appName}/config.toml (ou $XDG_CONFIG_HOME/{appName}/config.toml).
   String get configPath {
     final explicit = _explicitPath;
@@ -52,14 +56,17 @@ class ConfigLoader {
       Log.config.warning('config not found: $configPath');
       throw FileSystemException('Config file not found', configPath);
     }
+    _damaged = true;
     final text = await file.readAsString();
     _lastText = text;
     return _parse(text);
   }
 
   LauncherConfig _parse(String text) {
+    _damaged = true;
     final doc = TomlDocument.parse(text).toMap();
     final config = LauncherConfig.fromMap(doc);
+    _damaged = false;
     Log.config.info(
       'config loaded: $configPath (${config.sections.length} sections)',
     );
@@ -98,11 +105,18 @@ class ConfigLoader {
       path.split(Platform.pathSeparator).last.split('/').last;
 
   /// Écrit l'intégralité de la configuration [config] en TOML dans ~/.config/{appName}/config.toml.
-  /// L'écriture est atomique (fichier temporaire + rename POSIX).
+  /// L'écriture est atomique (fichier temporaire + rename POSIX). Un fichier
+  /// illisible est d'abord copié dans `config.toml.invalid` ; si la copie
+  /// échoue, rien n'est écrit.
   Future<void> save(LauncherConfig config) async {
     final tomlString = TomlDocument.fromMap(config.toMap()).toString();
     final file = File(configPath);
+    if (_damaged && await file.exists()) {
+      final copy = await file.copy('$configPath.invalid');
+      Log.config.warning('invalid config kept as ${copy.path}');
+    }
     await _atomicWrite(file, tomlString);
+    _damaged = false;
     Log.config.info('config saved: $configPath');
   }
 

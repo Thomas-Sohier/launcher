@@ -409,6 +409,12 @@ remplace pas la config en cours : toast d'erreur *Configuration non
 rechargée*, et le journal donne le détail. Les sauvegardes du launcher
 lui-même ne déclenchent rien.
 
+Si le fichier est déjà invalide au démarrage, le launcher démarre avec les
+réglages par défaut et un toast *Configuration invalide, valeurs par défaut
+utilisées* ; vos tuiles reviennent dès que le fichier est corrigé, sans
+redémarrage. Si un réglage est enregistré entre-temps, le fichier invalide est
+d'abord copié dans `config.toml.invalid`.
+
 ```bash
 # Depuis un autre poste : changer la couleur d'accentuation de la cible
 ssh <cible> "sed -i 's/^accent *=.*/accent = \"#FF4081\"/' ~/.config/switch-launcher/config.toml"

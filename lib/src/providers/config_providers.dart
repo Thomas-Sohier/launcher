@@ -61,13 +61,27 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
     return next;
   }
 
+  /// Pourquoi la configuration du disque n'a pas servi au démarrage ; nul si
+  /// elle a été lue. Le shell l'annonce une fois l'interface affichée.
+  Object? get startupError => _startupError;
+  Object? _startupError;
+
   @override
   Future<LauncherConfig> build() async {
-    // 1. Initialise le fichier par défaut si inexistant dans ~/.config/{appName}/
-    await _loader.seedIfMissing(kDefaultConfig);
+    _startupError = null;
+    LauncherConfig config;
+    try {
+      // 1. Initialise le fichier par défaut si inexistant dans ~/.config/{appName}/
+      await _loader.seedIfMissing(kDefaultConfig);
 
-    // 2. Charge et parse le fichier TOML
-    final config = await _loader.load();
+      // 2. Charge et parse le fichier TOML
+      config = await _loader.load();
+    } catch (e, st) {
+      // Une faute dans le fichier ne doit pas empêcher le kiosk de démarrer.
+      Log.config.severe('config unusable, starting with the defaults', e, st);
+      _startupError = e;
+      config = LauncherConfig(settings: const Settings(), sections: const []);
+    }
 
     // 3. Recharge à chaud les modifications faites hors du launcher.
     _watchFile();

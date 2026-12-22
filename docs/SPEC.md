@@ -501,6 +501,7 @@ la reprise de veille et à l'arrêt.
 
 - **Décision v1 : TOML** (typé, lisible, éditable à la main ; parsable côté Flutter via package). JSON/INI ne sont pas retenus pour V1.
 - Config utilisateur en `~/.config/<app>/config.toml`, séparée des assets par défaut.
+- Un fichier invalide n'empêche jamais le démarrage : valeurs par défaut, toast et journal ; il est copié dans `config.toml.invalid` avant tout enregistrement.
 
 ### Schéma indicatif
 ```toml

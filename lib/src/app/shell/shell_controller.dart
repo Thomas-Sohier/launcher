@@ -207,6 +207,16 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     final warning = ref.read(compositorWarningProvider);
     if (warning != null) {
       scheduleMicrotask(() => _feedback.error(warning));
+    } else if (ref.read(configProvider.notifier).startupError
+        case final error?) {
+      scheduleMicrotask(
+        () => _feedback.error(
+          _feedback.strings.labelled(
+            'Invalid configuration, defaults used',
+            '$error'.split('\n').first,
+          ),
+        ),
+      );
     }
 
     return ShellMode.home;
