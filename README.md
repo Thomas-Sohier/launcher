@@ -330,7 +330,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Launcher mal placé sous Sway | Patch `app_id = fl_launcher` ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) |
 | Texte flou | `swaymsg -t get_outputs` : laisser `scale 1` dans Sway et utiliser *Taille de l'interface* |
 | Écran du launcher ou fenêtre vide alors que le jeu tourne (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` puis `xprop -id <fenêtre du jeu> STEAM_GAME` : la fenêtre du jeu doit porter l'appid de la base layer. Le launcher le pose sur toute fenêtre ouverte par le groupe de process de l'appli (frontend d'AppImage qui lance le vrai jeu) ; voir [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |
-| Jeu Linux / `.exe` qui ne démarre pas | Bit `+x`, partition non `noexec`, dépendances (`ldd`), ou `exe_runner` présent dans le `PATH` du service |
+| Jeu Linux / `.exe` qui ne démarre pas | Bit `+x`, partition non `noexec`, dépendances (`ldd`), ou `exe_runner` présent dans le `PATH` du service. Avec `umu-run`, le premier démarrage peut télécharger GE-Proton : la fenêtre est attendue 3 minutes |
 | Jeu ou jaquette absents | Dossier dans `game_folders`, profondeur ≤ 6, image nommée `cover`/`poster`/`boxart`/`folder`/nom du jeu/`icon` (PNG/JPEG/WebP), puis *Analyser à nouveau* |
 | Menu Alimentation sans effet | Règle polkit `/etc/polkit-1/rules.d/50-switch-launcher.rules` installée par `./deploy/install.sh system` |
 | Batterie de manette absente | Pilote exposant `/sys/class/power_supply/*` de portée `Device` (ex. `xpadneo` en Bluetooth) |

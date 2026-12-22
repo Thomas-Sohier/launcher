@@ -4,11 +4,13 @@ import 'package:switch_launcher/src/features/catalog/application/app_sources_pro
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
 
 final catalogServiceCallCounterProvider = Provider<ServiceCallCounter>(
@@ -33,6 +35,7 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
   // Tiles removed from the list through the Options menu: the config keeps the
   // entry, the catalogue skips it.
   final hidden = ref.watch(hiddenEntryIdsProvider);
+  final library = ref.watch(gameLibraryPortProvider);
   CatalogApplicationAdapter localApplication(MenuEntry entry) =>
       CatalogApplicationAdapter(
         namespace: 'local',
@@ -42,7 +45,7 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
         subtitle: entry.subtitle,
         badge: entry.badge,
         artwork: entry.artwork,
-        launchSpec: entry.launchSpec,
+        launchSpec: manualLaunchSpec(entry, library),
       );
   final configuredLocal = configured
       .map(

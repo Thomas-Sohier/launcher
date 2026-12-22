@@ -82,3 +82,18 @@ sont refusés tels quels : écrire `Touchpad:RightPad:Motion` au lieu de
 `Touchpad:RightPad:Touch:Motion` (même règle pour `Button:Press`). Une entrée
 invalide peut aussi être refusée en silence (code de retour 0, erreur seulement
 dans le journal d'InputPlumber) : toujours relire la propriété après écriture.
+
+## Legion Go, relevé des journaux du 22/12/2026
+
+### Réveil tout seul pendant la veille, cause inconnue
+
+- **Constat de Thomas** : le 21/12/2026, la console endormie s'est rallumée
+  seule ; il l'a éteinte à la main, sans exclure un appui involontaire. D'où les
+  démarrages complets de 19:28:57 et 22:26:43 après les veilles de 19:24:08 et
+  20:49:33. Le journal de la seconde s'arrête sur `PM: suspend entry (s2idle)` :
+  l'extinction forcée a pu perdre les lignes du réveil.
+- **À faire si cela recommence** : ne pas l'éteindre, et lire tout de suite
+  `/sys/power/pm_wakeup_irq`, `/sys/class/wakeup/*/` et `journalctl -k -b`.
+- **À essayer** : une veille de 15 min sur batterie, console posée, puis relire
+  `/sys/power/suspend_stats/{last_hw_sleep,total_hw_sleep}` (0 après une veille
+  de 25 s, trop courte pour conclure).

@@ -142,16 +142,19 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
 
   /// With `umu-run`, each game gets its own Wine prefix under
   /// `~/Games/umu/` and the latest GE-Proton, which umu downloads itself;
-  /// a `PROTONPATH` already set in the environment wins.
+  /// a `PROTONPATH` or an FSR 4 library already set in the environment wins.
   Map<String, String> _umuEnvironment(GameExecutable game) {
     if (p.basename(windowsRunner) != 'umu-run') return const {};
     final home = _environment['HOME'];
-    final name = p.basename(game.directory ?? p.dirname(game.path));
+    final directory = game.directory;
+    // Added by hand: its folder is often a build folder (`Release`) that two
+    // games would share.
+    final name = directory == null ? game.title : p.basename(directory);
     return {
       if (home != null) 'WINEPREFIX': p.join(home, 'Games', 'umu', name),
       'GAMEID': 'umu-default',
       if (!_environment.containsKey('PROTONPATH')) 'PROTONPATH': 'GE-Proton',
-      if (fsr4Upgrade) ...{
+      if (fsr4Upgrade && !_environment.containsKey('PROTON_FSR4_UPGRADE')) ...{
         'PROTON_FSR4_UPGRADE': '1',
         'PROTON_FSR4_RDNA3_UPGRADE': '1',
       },

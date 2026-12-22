@@ -422,6 +422,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   pour un binaire Wayland, un binaire XWayland et un `start.sh` GOG (le script
   reste-t-il parent du jeu, ou la fenêtre appartient-elle à un PID hors du
   groupe ?).
+- [ ] **Prey ajouté à la main, à valider sur la Legion Go** : trois échecs le
+  21/12/2026, `umu-run` partait sans préfixe ni Proton et téléchargeait en
+  boucle, coupé à 8 s. Corrigé (`manualLaunchSpec`), pas encore relancé sur la
+  console.
 - [ ] **`umu-run` + FSR 4** sur la Legion Go (Prey GOG) : GE-Proton
   téléchargée au premier lancement sans faire expirer le démarrage, fenêtre
   retrouvée sous gamescope, FSR 4 INT8 réellement actif

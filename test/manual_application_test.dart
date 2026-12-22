@@ -7,7 +7,6 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
@@ -61,6 +60,43 @@ void main() {
       expect(entry.exec, 'wine');
       expect(entry.args, ['/apps/Doom.exe']);
       expect(entry.type, EntryType.x11);
+    });
+
+    test('a .exe added by hand starts like a game that was found', () async {
+      final library = LinuxGameLibrary(
+        windowsRunner: '/usr/bin/umu-run',
+        environment: const {'HOME': '/home/u'},
+      );
+      final entry = await manualEntry(
+        '/games/Prey/x64/Release/Prey.exe',
+        library,
+      );
+      // What survives config.toml.
+      final reloaded = MenuEntry.fromMap(entry.toMap());
+
+      final spec = manualLaunchSpec(reloaded, library);
+
+      expect(spec.environment, {
+        'WINEPREFIX': '/home/u/Games/umu/Prey',
+        'GAMEID': 'umu-default',
+        'PROTONPATH': 'GE-Proton',
+      });
+      expect(spec.processTree, isTrue);
+      expect(spec.arguments, ['/games/Prey/x64/Release/Prey.exe']);
+      expect(spec.cwd, '/games/Prey/x64/Release');
+    });
+
+    test('another runner or a native program keeps its own command', () {
+      final library = LinuxGameLibrary(
+        windowsRunner: 'umu-run',
+        environment: const {'HOME': '/home/u'},
+      );
+      for (final entry in const [
+        MenuEntry(id: 'a', title: 'A', exec: 'wine', args: ['/a.exe']),
+        MenuEntry(id: 'b', title: 'B', exec: '/b.sh'),
+      ]) {
+        expect(manualLaunchSpec(entry, library), entry.launchSpec);
+      }
     });
 
     test(

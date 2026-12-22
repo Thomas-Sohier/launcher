@@ -255,6 +255,17 @@ systemctl --user unmask gamemode-news-hook.service kunifiedpush-distributor.serv
 système ; pour le remettre : `sudo systemctl enable --now ModemManager`. `sudo`
 demande le mot de passe : c'est à Thomas de lancer ces commandes.
 
+InputPlumber journalise en `debug` d'origine (7 400 lignes en 32 min). Pour
+passer à `warn`, au prochain démarrage de la console :
+
+```bash
+sudo mkdir -p /etc/systemd/system/inputplumber.service.d
+printf '[Service]\nEnvironment=LOG_LEVEL=warn\n' | sudo tee /etc/systemd/system/inputplumber.service.d/10-log.conf
+```
+
+Supprimer ce fichier pour retrouver les traces, utiles pour un problème de
+manette ou de filtre d'événements.
+
 Après un redémarrage d'InputPlumber, relancer la session du launcher
 (`steamosctl switch-to-game-mode`), sinon il perd la manette (`BUGS.md`).
 

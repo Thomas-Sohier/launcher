@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 
@@ -64,5 +65,32 @@ Future<MenuEntry> manualEntry(
     args: spec.arguments,
     cwd: spec.cwd,
     type: spec.type,
+  );
+}
+
+/// How [entry] is started. `config.toml` keeps its command only: when that is
+/// what [library] uses for a `.exe`, the environment (Wine prefix, Proton) and
+/// the way the process is followed come from there, as for a game it found.
+ApplicationLaunchSpec manualLaunchSpec(
+  MenuEntry entry,
+  GameLibraryPort library,
+) {
+  final spec = entry.launchSpec;
+  final path = entry.args.firstOrNull;
+  if (path == null || p.extension(path).toLowerCase() != '.exe') return spec;
+  final game = library.launchSpec(
+    GameExecutable(path: path, title: p.basenameWithoutExtension(path)),
+  );
+  if (game.executable != spec.executable) return spec;
+  return ApplicationLaunchSpec(
+    executable: spec.executable,
+    arguments: spec.arguments,
+    cwd: spec.cwd,
+    fullscreen: spec.fullscreen,
+    type: spec.type,
+    profile: spec.profile,
+    guideAction: spec.guideAction,
+    environment: game.environment,
+    processTree: game.processTree,
   );
 }

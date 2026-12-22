@@ -468,6 +468,15 @@ void main() {
         ).launchSpec(game).environment,
         {'WINEPREFIX': '/home/u/Games/umu/Prey', 'GAMEID': 'umu-default'},
       );
+      // So does an FSR 4 library chosen for the session.
+      expect(
+        LinuxGameLibrary(
+          windowsRunner: 'umu-run',
+          fsr4Upgrade: true,
+          environment: {'HOME': '/home/u', 'PROTON_FSR4_UPGRADE': '/fsr4.dll'},
+        ).launchSpec(game).environment.keys,
+        ['WINEPREFIX', 'GAMEID', 'PROTONPATH'],
+      );
       // Plain wine is left alone.
       expect(
         LinuxGameLibrary(
