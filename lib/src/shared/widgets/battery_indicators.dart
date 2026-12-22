@@ -1,10 +1,10 @@
 // Battery indicators, shared by the home status bar and the side panels.
 
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 
 /// The machine's battery: level icon, bolt when charging, red when low.

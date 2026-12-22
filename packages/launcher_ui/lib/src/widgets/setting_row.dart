@@ -1,0 +1,80 @@
+// The layout of one settings row.
+
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/launcher_style.dart';
+import 'focus_frame.dart';
+
+/// One settings row: label, description, and [value] at the end.
+class SettingRow extends StatelessWidget {
+  const SettingRow({
+    super.key,
+    required this.label,
+    this.description,
+    required this.selected,
+    this.enabled = true,
+    this.showRule = true,
+    this.navigates = false,
+    required this.value,
+  });
+
+  final String label;
+
+  /// Line under the label; the caller passes it only when it should show.
+  final String? description;
+  final bool selected;
+  final bool enabled;
+
+  /// Hairline under the row; left out before a section heading and at the
+  /// end of the list.
+  final bool showRule;
+
+  /// The row opens another view: a chevron follows the value.
+  final bool navigates;
+
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final metrics = style.settings;
+    return Opacity(
+      opacity: enabled ? 1 : metrics.disabledRowOpacity,
+      child: Container(
+        decoration: showRule ? style.surfaces.rowRule : null,
+        padding: metrics.rowMargin,
+        child: FocusFrame(
+          active: selected,
+          radius: style.radii.row,
+          child: AnimatedContainer(
+            duration: metrics.rowAnimation,
+            constraints: BoxConstraints(minHeight: metrics.rowHeight),
+            padding: metrics.rowPadding,
+            decoration: style.surfaces.listRow(focused: selected),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: style.text.listItem),
+                      if (description case final description?)
+                        Text(description, style: style.text.bodyMuted),
+                    ],
+                  ),
+                ),
+                value,
+                if (navigates)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: metrics.navigateChevronSize,
+                    color: style.colors.muted,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

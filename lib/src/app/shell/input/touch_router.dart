@@ -1,6 +1,7 @@
 // Touch and pointer routing: what a tap means on the surface that owns it.
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
@@ -19,7 +20,6 @@ import 'package:switch_launcher/src/features/session_switch/models/switch_game_s
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 class TouchRouter extends ShellInput {
   TouchRouter(
@@ -40,7 +40,7 @@ class TouchRouter extends ShellInput {
   final bool Function(AppController? lifecycle, Object? overlay) isHomeBlocked;
   final QuickMenuInput quickMenu;
 
-  /// Touch screen and pointer (`shared/touch/`). A drawn button is its key; an
+  /// Touch screen and pointer (`launcher_ui`). A drawn button is its key; an
   /// item is selected by a first tap, and a tap on the selection is A, as on
   /// the console. Same gates as [navigate]: the surface that would own a key
   /// owns the touch.

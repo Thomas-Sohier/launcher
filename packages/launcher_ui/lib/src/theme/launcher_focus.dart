@@ -1,7 +1,8 @@
 // The pulsing selection frame, expressed at the screen's unit.
 
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
+
+import 'launcher_colors.dart';
 
 @immutable
 class LauncherFocusStyle {

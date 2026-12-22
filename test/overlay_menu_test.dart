@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
@@ -11,7 +12,6 @@ import 'package:switch_launcher/src/features/overlay/presentation/overlay_menu.d
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// The smallest valid PNG: enough for the decoder to accept the cover.

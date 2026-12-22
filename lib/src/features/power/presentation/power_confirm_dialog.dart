@@ -6,13 +6,12 @@
 // a double press of A cannot take the machine down.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class PowerConfirmDialog extends ConsumerWidget {
   const PowerConfirmDialog({super.key});
@@ -60,8 +59,14 @@ class PowerConfirmDialog extends ConsumerWidget {
             : _cancelLabel,
       ),
       destructive: PowerConfirmChoice.confirm,
-      isSelected: (ref, choice) => ref.watch(
-        powerConfirmProvider.select((state) => state?.selected == choice),
+      cancelLabel: strings.text('Cancel'),
+      confirmLabel: strings.text('OK'),
+      choiceBuilder: (context, choice, item) => Consumer(
+        builder: (context, ref, _) => item(
+          ref.watch(
+            powerConfirmProvider.select((state) => state?.selected == choice),
+          ),
+        ),
       ),
     );
   }

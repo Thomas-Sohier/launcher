@@ -1,6 +1,7 @@
 // Riverpod adapters subscribe close to the UI that changes. Services stay in providers.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -28,7 +29,6 @@ import 'package:switch_launcher/src/providers/controller_battery_providers.dart'
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 import 'package:switch_launcher/src/shared/widgets/battery_indicators.dart';
 

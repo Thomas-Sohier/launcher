@@ -5,14 +5,11 @@
 // button hints underneath. Only the entries differ: sleep, restart, power off.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
-import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class PowerMenu extends ConsumerWidget {
   const PowerMenu({super.key});

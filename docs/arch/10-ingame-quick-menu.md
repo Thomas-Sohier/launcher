@@ -60,9 +60,9 @@ FPS, taux de rafraîchissement, scaling/FSR, VRS, HUD de perf).
   **plein écran** avec visuel RGBA transparent même quand seul le panneau
   latéral droit (`modal.sidePanelWidth`) est affiché. Gamescope compose donc
   une surface 4MP+ par-dessus le jeu à chaque frame animée.
-- `lib/src/shared/theme/launcher_surfaces.dart` (lignes 45–53) : ombre
+- `packages/launcher_ui/lib/src/theme/launcher_surfaces.dart` (lignes 45–53) : ombre
   `BoxShadow(blurRadius: 40 * unit)` sur toute la hauteur du panneau.
-- `lib/src/shared/widgets/focus_frame.dart` (lignes 134–141) : `MaskFilter.blur`
+- `packages/launcher_ui/lib/src/widgets/focus_frame.dart` (lignes 134–141) : `MaskFilter.blur`
   recalculé pendant les 2 `AnimationController` (`_pulse` + `_pop`).
 - `lib/src/features/quick_menu/presentation/quick_menu.dart` (ligne 46) :
   `ref.watch(quickSettingsProvider)` reconstruit toute la `Column` à chaque

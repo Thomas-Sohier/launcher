@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+
+import '../theme/launcher_style.dart';
 
 /// Full-width horizontal rule between the header, the list and the footer of
 /// a panel.

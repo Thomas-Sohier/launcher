@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
@@ -6,8 +7,6 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/tile_titl
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 CatalogApplicationAdapter _app(String id, String title) =>
     CatalogApplicationAdapter(

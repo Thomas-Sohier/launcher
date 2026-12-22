@@ -6,8 +6,9 @@
 // in the widget.
 
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_radii.dart';
+
+import 'launcher_colors.dart';
+import 'launcher_radii.dart';
 
 @immutable
 class LauncherSurfaces {

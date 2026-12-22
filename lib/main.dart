@@ -13,6 +13,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
@@ -32,7 +33,6 @@ import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

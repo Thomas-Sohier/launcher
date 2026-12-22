@@ -3,6 +3,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
@@ -12,8 +13,6 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/last_laun
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 void main() {

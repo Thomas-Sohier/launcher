@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 
-/// Top bar of the full-screen pages: icon and translated title.
+import '../theme/launcher_style.dart';
+
+/// Top bar of the full-screen pages: icon and title.
 class PageHeaderBar extends StatelessWidget {
   const PageHeaderBar({super.key, required this.icon, required this.title});
 
   final IconData icon;
 
-  /// English key, translated here.
+  /// Already translated.
   final String title;
 
   @override
@@ -28,10 +28,7 @@ class PageHeaderBar extends StatelessWidget {
             size: settings.headerIconSize,
           ),
           SizedBox(width: settings.headerGap),
-          Text(
-            context.launcher.strings.text(title),
-            style: style.text.screenTitle,
-          ),
+          Text(title, style: style.text.screenTitle),
         ],
       ),
     );

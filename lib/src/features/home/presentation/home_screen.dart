@@ -5,12 +5,12 @@
 // Pure presentation — all input handling and lifecycle live in the shell
 // (main.dart) and AppController.
 
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/models/home_layout.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
 
 class HomeScreen extends StatelessWidget {

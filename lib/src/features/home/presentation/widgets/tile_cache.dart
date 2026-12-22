@@ -6,12 +6,11 @@
 // depend on their entry, size, favourite star and session flag, so an
 // identical widget instance is handed back and Flutter skips its subtree.
 
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 class TileCache {
   final _tiles = <String, _Cached>{};

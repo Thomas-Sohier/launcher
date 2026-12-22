@@ -1,13 +1,10 @@
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
-import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/page_header_bar.dart';
 
 /// Fournit au `builder` le snapshot d'entrées de la manette [eventPath].
 typedef ControllerInputBuilder =
@@ -69,9 +66,9 @@ class ControllersPage extends StatelessWidget {
             child: SafeArea(
               child: Column(
                 children: [
-                  const PageHeaderBar(
+                  PageHeaderBar(
                     icon: Icons.sports_esports_outlined,
-                    title: 'Controllers',
+                    title: context.launcher.strings.text('Controllers'),
                   ),
                   Expanded(
                     child: SingleChildScrollView(

@@ -4,6 +4,7 @@
 // looks stuck and the player presses A again.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
@@ -13,9 +14,6 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class LaunchNotice extends ConsumerWidget {
   const LaunchNotice({super.key});

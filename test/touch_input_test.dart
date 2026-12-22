@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -18,7 +19,6 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 class _RecordingPower implements PowerPort {
   final executed = <PowerAction>[];

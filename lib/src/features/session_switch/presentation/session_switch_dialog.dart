@@ -6,11 +6,11 @@
 // that will be closed and the application that will start.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 class SessionSwitchDialog extends ConsumerWidget {
   const SessionSwitchDialog({super.key});
@@ -51,8 +51,14 @@ class SessionSwitchDialog extends ConsumerWidget {
       iconOf: (choice) => _icons[choice] ?? Icons.circle_outlined,
       labelOf: (choice) => strings.text(_labels[choice] ?? ''),
       destructive: SessionSwitchChoice.close,
-      isSelected: (ref, choice) => ref.watch(
-        sessionSwitchProvider.select((state) => state?.selected == choice),
+      cancelLabel: strings.text('Cancel'),
+      confirmLabel: strings.text('OK'),
+      choiceBuilder: (context, choice, item) => Consumer(
+        builder: (context, ref, _) => item(
+          ref.watch(
+            sessionSwitchProvider.select((state) => state?.selected == choice),
+          ),
+        ),
       ),
     );
   }

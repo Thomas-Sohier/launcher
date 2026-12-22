@@ -1,6 +1,7 @@
 // Layer 5 — Settings page (§5.5, §7), Nintendo Switch-inspired layout.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
@@ -11,12 +12,6 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/theme/settings_style.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
-import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/page_header_bar.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -51,9 +46,9 @@ class SettingsPage extends StatelessWidget {
               child: SafeArea(
                 child: Column(
                   children: [
-                    const PageHeaderBar(
+                    PageHeaderBar(
                       icon: Icons.settings_outlined,
-                      title: 'System Settings',
+                      title: context.launcher.strings.text('System Settings'),
                     ),
                     Expanded(
                       // Stretched: the content pane fills the height and its
@@ -186,76 +181,14 @@ class _SettingsSidebar extends StatelessWidget {
           final cat = kSettingsSchema[i];
           return Touchable(
             target: TouchItem(TouchArea.settingsCategory, i),
-            child: _SidebarItem(
-              title: cat.title,
+            child: SidebarItem(
+              title: context.launcher.strings.text(cat.title),
               icon: cat.icon,
               isCurrent: i == selectedCategory,
               dimmed: i == selectedCategory && onContent,
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _SidebarItem extends StatelessWidget {
-  const _SidebarItem({
-    required this.title,
-    required this.icon,
-    required this.isCurrent,
-    required this.dimmed,
-  });
-  final String title;
-  final IconData icon;
-  final bool isCurrent;
-  final bool dimmed;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final settings = style.settings;
-    final colors = style.colors;
-    final focused = isCurrent && !dimmed;
-    return Padding(
-      padding: settings.sidebarItemMargin,
-      child: FocusFrame(
-        active: focused,
-        radius: style.radii.row,
-        child: AnimatedContainer(
-          duration: settings.sidebarAnimation,
-          height: settings.sidebarItemHeight,
-          padding: settings.sidebarItemPadding,
-          decoration: style.surfaces.listRow(focused: focused),
-          child: Row(
-            children: [
-              // Console marker for the open category.
-              AnimatedContainer(
-                duration: settings.sidebarAnimation,
-                width: settings.currentMarkerWidth,
-                height: settings.currentMarkerHeight,
-                decoration: settings.currentMarker(current: isCurrent),
-              ),
-              SizedBox(width: settings.sidebarMarkerGap),
-              Icon(
-                icon,
-                size: settings.sidebarIconSize,
-                color: isCurrent ? colors.accent : colors.muted,
-              ),
-              SizedBox(width: settings.sidebarGap),
-              Expanded(
-                child: Text(
-                  context.launcher.strings.text(title),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.text.listItem.copyWith(
-                    color: isCurrent ? colors.accent : colors.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -401,7 +334,10 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _CategoryHeading(cat: cat),
+                CategoryHeading(
+                  icon: cat.icon,
+                  title: context.launcher.strings.text(cat.title),
+                ),
                 for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
                   if (cat.rows[rowIndex].isShown(
                     screenBlanking: widget.view.screenBlanking,
@@ -465,7 +401,10 @@ class _SettingRowHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final def = cat.rows[rowIndex];
-    if (def.isSectionHeading) return _SectionHeading(label: def.label);
+    final strings = context.launcher.strings;
+    if (def.isSectionHeading) {
+      return SectionHeading(label: strings.text(def.label));
+    }
     final fixed = fixedNav;
     final (isSelected, editValue) = fixed != null
         ? (fixed.onContent && fixed.rowIndex == rowIndex, fixed.editValue)
@@ -475,7 +414,6 @@ class _SettingRowHost extends ConsumerWidget {
               return (selected, selected ? n.editValue : null);
             }),
           );
-    final strings = context.launcher.strings;
     final next = cat.rows
         .skip(rowIndex + 1)
         .where((row) => row.isShown(screenBlanking: view.screenBlanking))
@@ -496,51 +434,6 @@ class _SettingRowHost extends ConsumerWidget {
             child: tile,
           )
         : tile;
-  }
-}
-
-class _CategoryHeading extends StatelessWidget {
-  const _CategoryHeading({required this.cat});
-  final CatDef cat;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final settings = style.settings;
-    return Padding(
-      padding: EdgeInsets.only(bottom: settings.headingBottomPadding),
-      child: Row(
-        children: [
-          Icon(
-            cat.icon,
-            color: style.colors.accent,
-            size: settings.headingIconSize,
-          ),
-          SizedBox(width: settings.headingGap),
-          Text(
-            context.launcher.strings.text(cat.title),
-            style: style.text.categoryTitle,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    return Padding(
-      padding: style.settings.sectionHeadingPadding,
-      child: Text(
-        context.launcher.strings.text(label).toUpperCase(),
-        style: style.text.sectionLabel,
-      ),
-    );
   }
 }
 

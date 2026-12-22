@@ -3,6 +3,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
@@ -11,9 +12,6 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_reveal.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
 
 /// The rows of one line as toggle tiles.
 class QuickToggleTiles extends StatelessWidget {

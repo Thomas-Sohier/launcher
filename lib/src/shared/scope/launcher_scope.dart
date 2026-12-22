@@ -8,20 +8,23 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 class LauncherScope extends InheritedWidget {
-  const LauncherScope({
+  /// Also mounts the [LauncherUiScope] the theme reads.
+  LauncherScope({
     super.key,
     required this.theme,
     required this.strings,
     required this.assetsRoot,
     this.uiScale = 1,
-    required super.child,
-  });
+    required Widget child,
+  }) : super(
+         child: LauncherUiScope(theme: theme, uiScale: uiScale, child: child),
+       );
 
   final LauncherTheme theme;
   final AppStrings strings;

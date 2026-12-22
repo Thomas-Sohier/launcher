@@ -27,7 +27,7 @@ nouvelles features.
 
 ---
 
-## [x] `D1` — Unifier la famille des modales (`shared/widgets/modal_panel.dart`)
+## [x] `D1` — Unifier la famille des modales (`packages/launcher_ui/lib/src/widgets/modal_panel.dart`)
 
 ### Constat vérifié
 Six overlays / modales dupliquent la même coquille visuelle et des lignes quasi
@@ -47,7 +47,7 @@ Duplications précises :
 5. `launch_notice.dart` (ligne 25) et `toast_layer.dart` (lignes 24–25) répètent aussi l'enveloppe `LauncherStyleScope.modal` (+ `LauncherScopeHost` pour `toast_layer`).
 
 ### Actions
-1. Créer `lib/src/shared/widgets/modal_panel.dart` avec :
+1. Créer `packages/launcher_ui/lib/src/widgets/modal_panel.dart` avec :
    - `ModalPanel` : enveloppe `LauncherStyleScope.modal`, voile `scrim`, centrage (ou alignement optionnel pour `QuickMenu`), `Container` `modal.panelWidth` / `style.surfaces.panel`, option `footer: ModalHintFooter(...)`.
    - `ModalHeader` : icône (ou leading libre pour la jaquette d'`OverlayMenu`), titre, `Rule()` optionnelle.
    - `ModalMenuItem` : ligne réutilisable (`icon`, `label`, `highlighted`, `destructive`). Chaque menu garde son micro-`select` sur son propre provider.
@@ -56,7 +56,7 @@ Duplications précises :
 3. Trancher l'emplacement du footer d'`OptionsMenu` : le passer sur `ModalHintFooter` dans le panneau pour uniformiser toutes les modales (et mettre à jour les goldens `options_*.png` si présents).
 
 ### Réalisé
-`ModalPanel` / `ModalHeader` / `ModalMenuItem` dans `shared/widgets/modal_panel.dart` (le panneau se monte sous `LauncherStyleScope.modal`, posé par chaque modale) ; Power, confirmation, SessionSwitch, Guide et Options migrés, footer d'Options désormais dans le panneau (goldens `options_*` à regénérer après revue). `ModalConfirmDialog<T>` (corps binaire, sélection via `isSelected(ref, choice)`) utilisé par `PowerConfirmDialog` et `SessionSwitchDialog` ; `ModalScope` (scope `modal` + `Builder`) et `ModalScrim` (voile + alignement) ; `ModalPanel(side: true)` pour `QuickMenu` ; `launch_notice` (`ModalScrim` à `scrimLaunch`) et `toast_layer` (`ModalScope`) migrés.
+`ModalPanel` / `ModalHeader` / `ModalMenuItem` dans `packages/launcher_ui/lib/src/widgets/modal_panel.dart` (le panneau se monte sous `LauncherStyleScope.modal`, posé par chaque modale) ; Power, confirmation, SessionSwitch, Guide et Options migrés, footer d'Options désormais dans le panneau (goldens `options_*` à regénérer après revue). `ModalConfirmDialog<T>` (corps binaire, sélection via `isSelected(ref, choice)`) utilisé par `PowerConfirmDialog` et `SessionSwitchDialog` ; `ModalScope` (scope `modal` + `Builder`) et `ModalScrim` (voile + alignement) ; `ModalPanel(side: true)` pour `QuickMenu` ; `launch_notice` (`ModalScrim` à `scrimLaunch`) et `toast_layer` (`ModalScope`) migrés.
 
 ### Vérification
 - Aucun style hors `context.style` (`test/theme_debt_test.dart`).

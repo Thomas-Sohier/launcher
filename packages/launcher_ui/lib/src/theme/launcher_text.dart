@@ -7,8 +7,9 @@
 // no `fontSize`, `fontWeight` or `TextStyle(` outside the theme layer.
 
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
+
+import 'launcher_colors.dart';
+import 'launcher_theme.dart';
 
 @immutable
 class LauncherText {

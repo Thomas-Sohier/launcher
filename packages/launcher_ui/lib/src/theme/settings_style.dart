@@ -3,7 +3,8 @@
 // unit: every getter below is already multiplied.
 
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
+
+import 'launcher_colors.dart';
 
 @immutable
 class SettingsStyle {

@@ -6,11 +6,10 @@
 // the danger colour and a broken circle for a refusal.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 /// Reactive display layer of [toastProvider], with a Switch-like slide in.
 class ToastLayer extends ConsumerWidget {

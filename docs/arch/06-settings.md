@@ -3,12 +3,12 @@
 Périmètre : `lib/src/features/settings/models/settings_schema.dart` (`432` lignes),
 `lib/src/features/settings/presentation/settings_page.dart` (`758` lignes),
 `lib/src/features/settings/application/settings_providers.dart` (`204` lignes),
-`lib/src/shared/theme/settings_style.dart` (`217` lignes),
+`packages/launcher_ui/lib/src/theme/settings_style.dart` (`217` lignes),
 `lib/src/i18n/strings.dart`.
 
 > **Validation (machine avec Flutter/Dart)** : `dart run tool/check.dart`.
 > Tout style, couleur, espacement et décoration **doit** passer par
-> `context.style` (`lib/src/shared/theme/settings_style.dart`) ; vérifié par
+> `context.style` (`packages/launcher_ui/lib/src/theme/settings_style.dart`) ; vérifié par
 > `test/theme_debt_test.dart`.
 >
 > **Note goldens** : les PNG `test/goldens/settings_*.png` actuels affichent
@@ -70,7 +70,7 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
 - **Vérification** : modèle pur sans dépendance Flutter widget/Riverpod ; `dart run tool/check.dart` vert.
 
 ### [x] S3 — Différencier visuellement les types de lignes et aérer les sections
-- **Fichiers** : `lib/src/features/settings/presentation/settings_page.dart` (lignes 321–348, 398–527, 625–667), `lib/src/shared/theme/settings_style.dart` (lignes 126–136).
+- **Fichiers** : `lib/src/features/settings/presentation/settings_page.dart` (lignes 321–348, 398–527, 625–667), `packages/launcher_ui/lib/src/theme/settings_style.dart` (lignes 126–136).
 - **Problèmes** :
   1. Navigation, action immédiate, cycle et lecture seule ont un habillage trop proche (pas de chevron `›` de navigation pour les sous-pages).
   2. Les steppers (`Interface size`, `Tiles per row`) ne montrent aucun repère indiquant qu'ils se règlent avec `←/→` tant qu'on n'est pas entré en édition.

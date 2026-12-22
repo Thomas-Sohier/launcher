@@ -13,23 +13,25 @@
 //   space/radii launcher_radii.dart  shared spacing and corner radii
 //   surfaces    launcher_surfaces.dart panel, card, rows, pills, shadows
 //   focus       launcher_focus.dart    the pulsing selection frame
+//   motion      launcher_motion.dart   durations and curves (context.motion)
 //   settings    settings_style.dart    Settings and Controllers screens
 //   modal       modal_style.dart       Guide, Power, Options, quick menu, toast
 //   home        home_style.dart        home screen, dock, tiles
 //   controllers controllers_style.dart Controllers screen
 
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/controllers_style.dart';
-import 'package:switch_launcher/src/shared/theme/home_style.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_colors.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_focus.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_radii.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_surfaces.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_text.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
-import 'package:switch_launcher/src/shared/theme/modal_style.dart';
-import 'package:switch_launcher/src/shared/theme/settings_style.dart';
+
+import 'controllers_style.dart';
+import 'home_style.dart';
+import 'launcher_colors.dart';
+import 'launcher_focus.dart';
+import 'launcher_radii.dart';
+import 'launcher_surfaces.dart';
+import 'launcher_text.dart';
+import 'launcher_theme.dart';
+import 'launcher_ui_scope.dart';
+import 'modal_style.dart';
+import 'settings_style.dart';
 
 @immutable
 class LauncherStyle {
@@ -101,7 +103,7 @@ class LauncherStyleScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = context.launcher;
+    final scope = LauncherUiScope.of(context);
     Widget inherit(double unit) =>
         _InheritedLauncherStyle(style: scope.theme.at(unit), child: child);
     return switch (_kind) {

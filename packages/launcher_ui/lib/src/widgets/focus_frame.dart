@@ -6,8 +6,8 @@
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:switch_launcher/src/shared/theme/launcher_focus.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import '../theme/launcher_focus.dart';
+import '../theme/launcher_style.dart';
 
 class FocusFrame extends StatefulWidget {
   const FocusFrame({

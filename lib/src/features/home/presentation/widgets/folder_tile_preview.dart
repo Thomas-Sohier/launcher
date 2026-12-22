@@ -1,12 +1,11 @@
 // Content of a folder tile: a 2x2 preview of its children (the last cell
 // holds the count) or, for "All software" / empty folders, a glyph.
 
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
-import 'package:switch_launcher/src/shared/widgets/tile_overlays.dart';
 
 class FolderTilePreview extends StatelessWidget {
   const FolderTilePreview({

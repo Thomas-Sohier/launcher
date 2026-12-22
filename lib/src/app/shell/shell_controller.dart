@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell/input/home_input.dart';
 import 'package:switch_launcher/src/app/shell/input/key_repeater.dart';
@@ -52,7 +53,6 @@ import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
 final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(

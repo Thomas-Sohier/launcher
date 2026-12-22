@@ -5,14 +5,13 @@
 // button hints inside the panel. Each modal only supplies its own header, body
 // and hints; the choice rows are `ModalMenuItem`.
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
-import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/focus_frame.dart';
-import 'package:switch_launcher/src/shared/widgets/rule.dart';
+
+import '../theme/launcher_style.dart';
+import '../touch/touch_input.dart';
+import 'controller_hints.dart';
+import 'focus_frame.dart';
+import 'rule.dart';
 
 /// Mounts [LauncherStyleScope.modal] and hands the scoped context to [builder]
 /// (the scope is only readable below itself).
@@ -264,7 +263,9 @@ class ModalMenuItem extends StatelessWidget {
 
 /// Binary prompt body shared by the Power and session-switch confirmations:
 /// warning header, [message], then one [ModalMenuItem] per choice. The caller
-/// owns the selection through [isSelected] (a `ref.watch(provider.select(..))`).
+/// owns the selection through [choiceBuilder]: it calls `item` with whether
+/// the choice is highlighted, from whatever it watches, so that moving the
+/// cursor rebuilds the rows only.
 class ModalConfirmDialog<T extends Object> extends StatelessWidget {
   const ModalConfirmDialog({
     super.key,
@@ -276,7 +277,9 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
     required this.iconOf,
     required this.labelOf,
     required this.destructive,
-    required this.isSelected,
+    required this.cancelLabel,
+    required this.confirmLabel,
+    required this.choiceBuilder,
   });
 
   final Key panelKey;
@@ -289,12 +292,20 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
   final IconData Function(T choice) iconOf;
   final String Function(T choice) labelOf;
   final T destructive;
-  final bool Function(WidgetRef ref, T choice) isSelected;
+
+  /// Labels of the B and A hints.
+  final String cancelLabel;
+  final String confirmLabel;
+  final Widget Function(
+    BuildContext context,
+    T choice,
+    Widget Function(bool highlighted) item,
+  )
+  choiceBuilder;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final strings = context.launcher.strings;
     return ModalPanel(
       panelKey: panelKey,
       header: ModalHeader(
@@ -310,19 +321,23 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
         for (final choice in choices)
           Touchable(
             target: TouchItem(TouchArea.choice, choice),
-            child: Consumer(
-              builder: (context, ref, _) => ModalMenuItem(
-                icon: iconOf(choice),
-                label: labelOf(choice),
-                highlighted: isSelected(ref, choice),
-                destructive: choice == destructive,
+            child: Builder(
+              builder: (context) => choiceBuilder(
+                context,
+                choice,
+                (highlighted) => ModalMenuItem(
+                  icon: iconOf(choice),
+                  label: labelOf(choice),
+                  highlighted: highlighted,
+                  destructive: choice == destructive,
+                ),
               ),
             ),
           ),
       ],
       hints: [
-        ControllerHint(button: 'B', label: strings.text('Cancel')),
-        ControllerHint(button: 'A', label: strings.text('OK')),
+        ControllerHint(button: 'B', label: cancelLabel),
+        ControllerHint(button: 'A', label: confirmLabel),
       ],
     );
   }

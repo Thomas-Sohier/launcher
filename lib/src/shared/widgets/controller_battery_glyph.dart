@@ -2,11 +2,10 @@
 // footer and the Controllers page: a horizontal battery, red when low, with a
 // bolt while charging.
 
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
 
 /// Just the battery: outline, charge, bolt. The caller adds its own gamepad
 /// glyph, so the status bar and the footer stay free to draw theirs.

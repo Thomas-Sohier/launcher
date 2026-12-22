@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
-
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/home/models/home_layout.dart';
@@ -19,7 +19,6 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 // Public compatibility export; catalog aggregation is implemented in the
 // catalog layer, not in this configuration service.

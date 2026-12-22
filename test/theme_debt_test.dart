@@ -3,19 +3,24 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Garde-fou « tout passe par le thème » : aucun widget ne compose son style à
-/// la main. Tailles de police, couleurs, opacités, décorations, rayons, ombres
-/// et multiplications par l'unité responsive vivent dans `lib/src/shared/theme/`
+/// la main, dans l'application comme dans `packages/launcher_ui`. Tailles de
+/// police, couleurs, opacités, décorations, rayons, ombres et multiplications
+/// par l'unité responsive vivent dans `packages/launcher_ui/lib/src/theme/`
 /// (voir docs/ui-architecture.md, « Thème »). Les widgets lisent
 /// `context.style` (`colors`, `text`, `surfaces`, `space`, `radii`, et les
 /// métriques de leur écran) et ne changent au plus que la couleur d'un rôle
 /// de texte (`copyWith(color: …)`).
 void main() {
-  test('aucun style composé à la main hors de lib/src/shared/theme/', () {
+  test('aucun style composé à la main hors du thème de launcher_ui', () {
     final violations = <String>[];
-    for (final file in Directory('lib').listSync(recursive: true)) {
+    final files = [
+      for (final root in ['lib', 'packages/launcher_ui/lib'])
+        ...Directory(root).listSync(recursive: true),
+    ];
+    for (final file in files) {
       if (file is! File || !file.path.endsWith('.dart')) continue;
       final path = file.path.replaceAll(r'\', '/');
-      if (path.startsWith('lib/src/shared/theme/')) continue;
+      if (path.startsWith('packages/launcher_ui/lib/src/theme/')) continue;
       final lines = file.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];

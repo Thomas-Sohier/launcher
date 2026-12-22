@@ -63,14 +63,21 @@ lib/src/
     layout/                       ResponsiveMetrics
     modal/                        modalProvider : l'emplacement unique des modales
     scope/                        LauncherScope : thème, traductions, dossier d'assets, taille de l'interface
-    theme/                        identité visuelle : LauncherTheme, LauncherStyle et ses rôles (voir « Thème »)
     notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart,
                                   level_osd_provider.dart / level_osd_layer.dart (OSD volume / luminosité)
-    widgets/                      FocusFrame (cadre de focus pulsé), aides boutons, ModalPanel,
-                                  PageHeaderBar, indicateurs de batterie
+    widgets/                      widgets liés à un modèle : AppArtwork (résout le chemin),
+                                  indicateurs de batterie, MinuteTicker
   providers/                      injection : services et sélection des backends
                                   (input, power, audio, game library,
                                   network, controller battery)
+
+packages/launcher_ui/lib/src/     présentation, sans Riverpod ni import de l'application
+  theme/                          LauncherTheme, LauncherStyle et ses rôles, LauncherMotion,
+                                  LauncherUiScope (voir « Thème »)
+  touch/                          Touchable, TouchInput, TouchTarget
+  widgets/                        FocusFrame (cadre de focus pulsé), aides boutons, ModalPanel,
+                                  PageHeaderBar, ligne de réglage et ses valeurs, navigation
+                                  des Paramètres, pastilles de tuile, jaquettes
 ```
 
 Les modales (Power, Options, « Fermer le logiciel ? », confirmation de
@@ -134,7 +141,7 @@ dossier », et **A** sur une image rend son chemin à `SettingsActions`
 l'appelant qui persiste.
 
 Les rappels **B** / **A** d'une modale sont dans son panneau
-(`ModalHintFooter`, `shared/widgets/controller_hints.dart`), séparés de la
+(`ModalHintFooter`, `launcher_ui`, `controller_hints.dart`), séparés de la
 liste par un filet : posés dessous, ils croisaient les pastilles du dock dans
 la composition de repli.
 
@@ -157,7 +164,7 @@ ouvert.
 
 L'accueil a deux vues qui partagent la même tuile (`widgets/catalog_tile.dart`,
 `CatalogTile` : `AppArtwork` / `AppPlaceholderCover` / `FolderTilePreview` +
-pastilles de `shared/widgets/tile_overlays.dart` ; titre sélectionné via
+pastilles de `tile_overlays.dart` (`launcher_ui`) ; titre sélectionné via
 `TileTitleBand`, bandeau fixe hors du scroll, centré sur sa tuile, jamais plus
 large qu'elle (2 lignes au plus, puis « … »), ancré `ResponsiveMetrics.titleGap`
 au-dessus de la tuile et borné à la zone sûre) : `tile_row.dart` pour la rangée console (les tuiles sont mises en cache par `tile_cache.dart` : un déplacement du curseur ne les reconstruit pas), et
@@ -215,13 +222,13 @@ trois lignes de texte : `bandBuilder` est un emplacement, pas un drawer.
 
 Règle : **aucun style à la main dans un widget**. Tailles de police, couleurs,
 opacités, décorations, rayons, ombres, espacements et multiplications par
-l'unité responsive vivent dans `lib/src/shared/theme/` ; un widget lit un rôle
+l'unité responsive vivent dans `packages/launcher_ui/lib/src/theme/` ; un widget lit un rôle
 nommé et ne change au plus que la couleur d'un rôle de texte
 (`style.text.listItem.copyWith(color: style.colors.accent)`). Le garde-fou
 `test/theme_debt_test.dart` fait échouer la suite sur `fontSize:`, `TextStyle(`,
 `Colors.*` / `Color(0x…)`, `.withValues(` / `withOpacity`, `BoxDecoration(`,
 `BoxShadow(`, `BorderRadius.circular(` et `* unit` / `* scale` hors du dossier
-thème. Ses exceptions sont listées avec leur raison (`_exceptions`) : la
+thème, dans `lib/` comme dans `packages/launcher_ui/lib/`. Ses exceptions sont listées avec leur raison (`_exceptions`) : la
 géométrie de mise en page de `ResponsiveMetrics`, l'écran de secours de
 `main.dart` (affiché avant tout thème), et les palettes qui sont des données
 choisies par l'utilisateur (accents, images de profil, accent par défaut).
@@ -232,7 +239,8 @@ Deux niveaux, comme `UiTokens` / `AppTheme` du dépôt *kontrole* :
   recréée quand l'accent change. Elle fabrique le `ThemeData` Material
   (`ColorScheme.fromSeed`, `TextTheme` de référence 1080p) et y enregistre
   `LauncherColors` en `ThemeExtension` (`Theme.of(context).extension`). Elle est
-  portée par `LauncherScope` (`context.launcher.theme`).
+  portée par `LauncherUiScope` (avec la taille d'interface), que `LauncherScope`
+  monte dans l'application (`context.launcher.theme`).
 - **`LauncherStyle`** (`launcher_style.dart`) : ce thème résolu à **une** unité
   (1 = référence 1080p). C'est là, et seulement là, que l'unité multiplie : les
   valeurs livrées aux widgets sont finies. Un `LauncherStyleScope` à la racine
@@ -245,6 +253,7 @@ Deux niveaux, comme `UiTokens` / `AppTheme` du dépôt *kontrole* :
 | `launcher_surfaces.dart` | `LauncherSurfaces` : décorations partagées — `panel` (carte modale avec ombre), `menuRow` / `listRow` (ligne focalisée), `rowRule`, `headerBar` / `footerBar`, `learningCard`, `toast`. |
 | `launcher_radii.dart` | `LauncherRadii` : rayons partagés (`small`, `row`, `panel`, `toast`, `pill`). |
 | `launcher_focus.dart` | `LauncherFocusStyle` : géométrie, couleurs et mouvement du cadre de focus. |
+| `launcher_motion.dart` | `LauncherMotion` (`context.motion`) : durées `fast`, `medium`, `slow`, `page` et courbes `standard`, `emphasised`. |
 | `settings_style.dart`, `controllers_style.dart`, `modal_style.dart`, `home_style.dart` | Métriques et décorations propres à un écran (hauteur de ligne, marges, pastille, jaquette…), en getters déjà multipliés ; aussi la formule de l'unité de l'écran (`SettingsStyle.unitFor`, `ModalStyle.unitFor`). |
 
 Les trois façons de monter l'unité : `LauncherStyleScope(unit: metrics.scale)`
@@ -252,7 +261,20 @@ pour l'accueil, `LauncherStyleScope.modal` (hauteur de l'écran × `uiScale`)
 pour le Guide, les menus, les dialogues, le toast et l'écran de lancement,
 `LauncherStyleScope.settings` (hauteur disponible × `uiScale`) pour Paramètres
 et Manettes. Les widgets de modale se montent eux-mêmes dans leur scope, ce qui
-laisse les tests et les captures les poser sous un simple `LauncherScope`.
+laisse les tests et les captures les poser sous un simple `LauncherScope`
+(`LauncherUiScope` dans les tests du package).
+
+**Mouvement.** `MediaQuery.disableAnimations` est le seul interrupteur
+« animations coupées » : `context.motion` rend alors des durées nulles. Toute
+nouvelle animation passe par ce rôle. Les durées plus anciennes restent dans
+les styles d'écran (`SettingsStyle.rowAnimation`, `ModalStyle.animation`…) et
+ne suivent pas encore l'interrupteur.
+
+**Frontière du package.** Un widget de `launcher_ui` reçoit des textes déjà
+traduits, des chemins déjà résolus et des valeurs simples ; l'application
+l'adapte (`SettingRowTile` pour une ligne du schéma, `AppArtwork` pour une
+jaquette). `packages/launcher_ui/test/dependencies_test.dart` refuse un import
+de Riverpod ou de l'application.
 
 Ajouter un style : le rôle d'abord, dans le fichier thème qui lui correspond
 (partagé → `launcher_text` / `launcher_surfaces` / `launcher_colors` ; propre à
@@ -309,7 +331,7 @@ Les flèches acceptent la répétition du clavier. Confirmer et revenir agissent
 ## Tactile
 
 Le tactile ne crée aucune intention : il passe par le shell comme une touche.
-`shared/touch/touch_input.dart` définit `TouchTarget` (`TouchKey` : un bouton
+`touch_input.dart` (`launcher_ui`) définit `TouchTarget` (`TouchKey` : un bouton
 dessiné ou un geste ; `TouchItem` : un élément d'une `TouchArea`, son index ou,
 pour une modale ou le Guide, sa valeur de modèle : `PowerAction`,
 `OverlayChoice`…), le widget `Touchable` et `SwipeToNavigate` (un pas du D-pad
@@ -325,7 +347,7 @@ son enfant tel quel : les tests de widgets et les goldens ne changent pas.
 
 ## Focus et sons
 
-Tout élément sélectionnable porte `FocusFrame` (`shared/widgets/focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `LauncherFocusStyle.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour. La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
+Tout élément sélectionnable porte `FocusFrame` (`launcher_ui`, `focus_frame.dart`) : contour cyan dessiné hors de l'élément, pulsation lente et léger rebond à l'arrivée du focus. La pulsation dure `LauncherFocusStyle.pulsePasses` demi-respirations (≈ 5 s) puis se pose sur la couleur d'accent : un écran au repos ne demande plus aucune image (`packages/launcher_ui/test/focus_frame_test.dart`). Le cadre a sa propre `RepaintBoundary`, son animation ne redessine que le contour. La pulsation se fige aussi quand `MediaQuery.disableAnimations` est actif, ce que les tests utilisant `pumpAndSettle` activent via `FakeAccessibilityFeatures(disableAnimations: true)`.
 
 Les sons sont déclenchés par les classes de surface (`app/shell/input/`) selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker et surcharge le provider. Les tests restent ainsi silencieux sans configuration. Le worker écrit dans un `SoundOutputPort` (ALSA sur Linux via `LinuxSoundOutput`, repli muet ailleurs), choisi par `platformSoundOutput()` dans `providers/audio_providers.dart`.
 

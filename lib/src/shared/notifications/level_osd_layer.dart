@@ -3,11 +3,10 @@
 // menu's level bar.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 /// Reactive display layer of [levelOsdProvider].
 class LevelOsdLayer extends ConsumerWidget {

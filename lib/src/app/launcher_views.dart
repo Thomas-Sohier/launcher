@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
@@ -18,7 +19,6 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/touch/touch_input.dart';
 
 // Keep the view service API available to existing consumers of this file.
 export 'guide_window.dart';

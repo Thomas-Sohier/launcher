@@ -1,11 +1,11 @@
 // The "close the game?" confirmation, drawn above the Guide menu.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
 
 final closeGameProvider = modalSliceProvider<CloseGameState>();
 
@@ -35,8 +35,14 @@ class CloseGameDialog extends ConsumerWidget {
         CloseGameChoice.close => 'Close game',
       }),
       destructive: CloseGameChoice.close,
-      isSelected: (ref, choice) => ref.watch(
-        closeGameProvider.select((state) => state?.selected == choice),
+      cancelLabel: strings.text('Cancel'),
+      confirmLabel: strings.text('OK'),
+      choiceBuilder: (context, choice, item) => Consumer(
+        builder: (context, ref, _) => item(
+          ref.watch(
+            closeGameProvider.select((state) => state?.selected == choice),
+          ),
+        ),
       ),
     );
   }

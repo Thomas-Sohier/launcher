@@ -5,6 +5,7 @@
 // cannot offer is not drawn; which rows exist is decided by `quickLines`.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
@@ -16,10 +17,6 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_row.d
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_tiles.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/widgets/controller_hints.dart';
-import 'package:switch_launcher/src/shared/widgets/modal_panel.dart';
-import 'package:switch_launcher/src/shared/widgets/rule.dart';
 
 /// What the panel itself depends on: which lines exist and the profile header.
 /// Values are watched by each line.

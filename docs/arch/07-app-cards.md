@@ -6,8 +6,8 @@ Périmètre :
 - `lib/src/features/home/presentation/widgets/tile_grid.dart` (`270` lignes)
 - `lib/src/features/overlay/presentation/overlay_menu.dart` (`276` lignes)
 - `lib/src/features/home/presentation/widgets/launch_notice.dart` (`85` lignes)
-- `lib/src/shared/theme/home_style.dart` (`190` lignes)
-- `lib/src/shared/theme/launcher_text.dart` (`183` lignes)
+- `packages/launcher_ui/lib/src/theme/home_style.dart` (`190` lignes)
+- `packages/launcher_ui/lib/src/theme/launcher_text.dart` (`183` lignes)
 
 > **Validation (machine avec Flutter/Dart)** : `dart run tool/check.dart`.
 > Tout style, couleur, espacement, rayon et texte **doit** venir de
@@ -23,7 +23,7 @@ Périmètre :
 1. **`U1` en premier** (tokens dans `HomeStyle` + nettoyage `LauncherText`).
 2. **Parallèle possible après `U1`** :
    - Agent A : **`U2`** (`TileTitleBand` + `tile_row.dart` + `tile_grid.dart`).
-   - Agent B : **`U3 + U4`** (`AppArtwork` + `AppPlaceholderCover` dans `shared/widgets/`).
+   - Agent B : **`U3 + U4`** (`AppArtwork` dans `shared/widgets/` + `AppPlaceholderCover` dans `packages/launcher_ui`).
 3. **Ensuite** : **`U5`** (`tile_overlays.dart` + `folder_tile_preview.dart` + allègement de `catalog_tile.dart`, brancher `U3` et `U4` dans `CatalogTile` et `OverlayMenu`).
 4. **Optionnel** : **`U6`** (`AppIdentityHeader` partagé entre `OverlayMenu` et `LaunchNotice`).
 
@@ -34,7 +34,7 @@ Périmètre :
 ---
 
 ### [x] U1 — Centraliser les tokens de tuiles dans `HomeStyle` et nettoyer `LauncherText`
-- **Fichiers** : `lib/src/shared/theme/home_style.dart`, `lib/src/shared/theme/launcher_text.dart` (lignes 149–160).
+- **Fichiers** : `packages/launcher_ui/lib/src/theme/home_style.dart`, `packages/launcher_ui/lib/src/theme/launcher_text.dart` (lignes 149–160).
 - **Problèmes** :
   1. De nombreux ratios et espacements de tuiles vivent en dur dans `catalog_tile.dart` (`height * .045`, `.07`, `.11`, `.36`, `.44`, `gap * 1.6`, `size * .5`, `.25`, `.35`, `.22`…).
   2. La génération du dégradé placeholder (`HSVColor.fromAHSV(...)`) est inline dans `catalog_tile.dart:240–243`.
@@ -71,7 +71,7 @@ Périmètre :
 - **Vérification** : tests unitaires/widgets avec URI `null`, `file://`, asset relatif, et fichier introuvable (bascule vers `fallback` sans erreur).
 
 ### [x] U4 — Extraire `AppPlaceholderCover` (layout anti-collision & ligne de base stable)
-- **Fichiers** : nouveau `lib/src/shared/widgets/app_placeholder_cover.dart`, `lib/src/shared/theme/home_style.dart`.
+- **Fichiers** : nouveau `packages/launcher_ui/lib/src/widgets/app_placeholder_cover.dart`, `packages/launcher_ui/lib/src/theme/home_style.dart`.
 - **Problèmes** (`catalog_tile.dart:239–277`, visibles sur `home_1920x1080.png` et `home_folder_local_after_click_1920x1080.png`) :
   1. Le monogramme est centré dans tout le cadre tandis que le titre est en `Positioned` en bas : risque de proximité/collision sur les tuiles `16:9` ou petites tuiles de grille (`PPSSPP`, `mGBA`).
   2. La hauteur du titre interne change selon que `entry.badge` est nul ou non (`Firefox` plus bas que `RetroArch`/`Kodi`), cassant l'alignement horizontal entre tuiles voisines.
@@ -84,7 +84,7 @@ Périmètre :
 
 ### [x] U5 — Découper `catalog_tile.dart` en composants atomiques
 - **Fichiers** :
-  - nouveau `lib/src/shared/widgets/tile_overlays.dart` (`TileBadge`, `SessionIndicator`, `FavoriteStar` pilotés par `HomeStyle`)
+  - nouveau `packages/launcher_ui/lib/src/widgets/tile_overlays.dart` (`TileBadge`, `SessionIndicator`, `FavoriteStar` pilotés par `HomeStyle`)
   - nouveau `lib/src/features/home/presentation/widgets/folder_tile_preview.dart` (aperçu 2×2 ou icône pour `CatalogFolder` / `AllSoftwareFolder`)
   - `lib/src/features/home/presentation/widgets/catalog_tile.dart` (allégé en assembleur ~80 lignes)
 - **Problème** : `catalog_tile.dart` (`359` lignes) mélange 6 responsabilités et des ratios magiques.

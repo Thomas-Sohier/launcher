@@ -52,6 +52,8 @@ Future<void> main(List<String> arguments) async {
   ]) {
     await run('dart', ['test'], directory: 'packages/$package');
   }
+  // A Flutter package: its tests need the Flutter engine.
+  await run('flutter', ['test', '--no-pub'], directory: 'packages/launcher_ui');
   final tests =
       Directory('test')
           .listSync()

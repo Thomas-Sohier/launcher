@@ -130,9 +130,12 @@ Pas de « je documenterai après » : une doc périmée est un bug.
 - **Autres docs** : `docs/SPEC.md` (spécification), `docs/ui-architecture.md`,
   `docs/monorepo.md`, `docs/*_PLAN.md` quand le périmètre concerné bouge.
 - **Aucun style à la main dans un widget** : texte, couleur, décoration, rayon,
-  ombre et espacement viennent de `context.style` (`lib/src/shared/theme/`,
-  détail dans `docs/ui-architecture.md` § Thème). Un besoin non couvert = un
+  ombre et espacement viennent de `context.style`
+  (`packages/launcher_ui/lib/src/theme/`, détail dans `docs/ui-architecture.md` § Thème). Un besoin non couvert = un
   nouveau rôle dans le thème ; `test/theme_debt_test.dart` le vérifie.
+- **Widgets partagés dans `packages/launcher_ui`** : présentation seule (textes
+  traduits, chemins résolus, valeurs simples), sans Riverpod ni import de
+  l'application ; l'application les compose.
 - **Renommages / chemins / commandes** : chercher toutes les mentions
   (`rg 'ancien-nom'`) et les corriger partout, y compris dans ce fichier.
 - Une commande, un chemin de fichier ou un chiffre cité dans la doc doit être

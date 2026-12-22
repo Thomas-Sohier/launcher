@@ -1,8 +1,8 @@
-# Workspace Flutter et packages d'entrée
+# Workspace Flutter et packages
 
 Le dépôt utilise les [Pub workspaces](https://dart.dev/tools/pub/workspaces), disponibles depuis Dart 3.6. Une seule résolution de dépendances et un seul `pubspec.lock` à la racine couvrent l'application et les packages Dart locaux. Les versions déclarées dans les dépendances sont résolues vers les membres du workspace, sans `dependency_overrides` ni outil de bootstrap supplémentaire.
 
-L'application reste à la racine : `flutter run`, les runners natifs, les assets et les scripts de déploiement gardent leurs chemins. Les packages extraits sont en Dart pur et ne dépendent ni de Flutter ni de Riverpod.
+L'application reste à la racine : `flutter run`, les runners natifs, les assets et les scripts de déploiement gardent leurs chemins. Les packages système sont en Dart pur ; `launcher_ui`, la présentation, est un package Flutter. Aucun ne dépend de Riverpod ni de l'application.
 
 ```text
 ./                              switch_launcher, application Flutter
@@ -13,6 +13,7 @@ packages/
   launcher_input_windows/       backend XInput Windows, WindowsInputService
   launcher_gamescope/              contrat X11Session et FFI libX11 (pilotage de gamescope)
   launcher_input_inputplumber/  backend InputPlumber (D-Bus), InputPlumberInputService
+  launcher_ui/                  thème, motion et widgets de présentation (Flutter)
 tool/check.dart                 format, analyse et tests du workspace
 ```
 
@@ -25,6 +26,8 @@ flowchart TD
   App --> Windows[launcher_input_windows]
   App --> Gamescope[launcher_gamescope]
   App --> Plumber[launcher_input_inputplumber]
+  App --> Ui[launcher_ui]
+  Ui --> Core
   Plumber --> Core
   App --> Native[launcher_linux_ffi : posix_signals, process_exit, alsa, netlink]
   Gamescope --> Native
@@ -37,6 +40,7 @@ flowchart TD
 - **`launcher_input`** : `InputService`, `PassiveKeySource`, `NavKey`, `NavEvent`, `InputDeviceInfo`, `InputEvent`, codes, bindings, détecteur et apprentissage. Aucune bibliothèque native, aucun accès disque et aucune dépendance au launcher. Les codes numériques conservent la convention evdev existante pour préserver les configurations TOML ; un autre backend doit traduire ses codes vers cette convention. `ManualInputService` permet d'injecter des événements, sans simuler une détection de matériel.
 - **`launcher_linux_ffi`** : seuls fichiers important `dart:ffi` et `package:ffi`. `EvdevDevice` possède ses descripteurs et buffers, et peut demander au noyau de ne livrer que certaines touches (`listenOnlyToKeys`, `EVIOCSMASK`). `fd_wait.dart` est la façon commune de dormir : `FdPoller` (`poll()` sur plusieurs descripteurs, sans délai), `WakeSignal` (`eventfd` qui réveille l'isolate pour une commande ou l'arrêt) et `DirectoryWatch` (inotify). `process_exit.dart` (`ProcessExits`) annonce la fin d'un processus par `pidfd`. L'API publique ne transmet aucun pointeur. Les événements retournés sont les valeurs Dart du package de contrats. `posix_signals.dart` fournit les signaux au service de lancement, indépendamment du backend d'entrée. `alsa.dart` (`AlsaPlayback`) ouvre un PCM libasound en lecture S16 bloquante pour les effets sonores ; l'application ne l'atteint que par `LinuxSoundOutput` (`features/audio/application/linux_sound_output.dart`), l'implémentation Linux du contrat `SoundOutputPort`, qui traduit `AlsaException` en `SoundOutputException`. `netlink.dart` ouvre les sockets `NETLINK_ROUTE` (groupes liens + routes IPv4/IPv6) et `NETLINK_KOBJECT_UEVENT` (uevents noyau, émetteur vérifié = noyau) ; `NetlinkSocket` est la primitive bloquante, `KernelEvents.networkChanges()` / `deviceChanges(subsystem)` des `Stream<void>` (« relis l'état ») lus sur un isolate qui dort dans `poll()` sans délai et qu'un `eventfd` réveille à l'annulation. Le package regroupe tout le FFI Linux, pas seulement l'entrée : evdev sert `launcher_input_linux`, les signaux le cycle de vie, ALSA l'audio, netlink la barre d'état. Le fusionner dans `launcher_input_linux` ferait dépendre le lancement de processus et l'audio du backend d'entrée. Les bibliothèques natives sont chargées lors des appels, pas à l'import. L'ABI evdev actuelle exige Linux 64 bits.
 - **`launcher_input_inputplumber`** : implémente `InputService` par les signaux `org.shadowblip.Input.DBusDevice.InputEvent` d'InputPlumber (actions `ui_*` → `NavKey`, `ui_guide` → Guide, `ui_quick` → `NavKey.quickMenu`) et réalise l'isolation par `InterceptMode` (`always` quand le launcher a la main ou pendant une isolation, `pass` + `SetInterceptActivation` pendant une application), en rétablissant le mode initial à la fermeture. La frontière D-Bus est `InputPlumberSource` (injectée ; `DBusInputPlumberSource`, comme `DBusInputPlumberFilterSource`, crée un client D-Bus et n'est jamais instanciée par un test). `InputPlumberFilterSource` lit et écrit le filtre d'événements par source, pour les tuiles *Pavé tactile* et *Gyroscope*. Implémente aussi `InputForegroundAware`, que `AppController` notifie. Pose au démarrage les périphériques virtuels `xb360`, `keyboard`, `mouse` (`SetTargetDevices`) : la manette `deck-uhid` laissée par OpenGamepadUI n'est lisible par aucune appli sans le client Steam. Suit aussi `InputPlumberSource.link` (nom D-Bus, `InterfacesAdded` / `InterfacesRemoved` de la manette composite ; `SourceDevicePaths` seulement si elle était perdue) : à la coupure, les directions tenues sont relâchées ; au retour, après 1 s, il relit les chemins D-Bus, repose les cibles (seulement si elles diffèrent : `SetTargetDevices` recrée les manettes) et le mode correspondant à l'état courant, puis vérifie après 1, 2, 4 et 8 s (quatre écritures au plus, ensuite une erreur à l'écran et attente du prochain signal). Aucun sondage. Reçoit en option une `PassiveKeySource` : volume transmis toujours, `NavKey.quickMenu` (Guide de la manette virtuelle) seulement en mode `pass` hors isolation.
+- **`launcher_ui`** : thème (`LauncherTheme`, `LauncherStyle`, `LauncherMotion`), `LauncherUiScope`, tactile et widgets de présentation. Dépend de Flutter, `material_ui` et `launcher_input` (`NavKey`, pour le tactile). Ni Riverpod, ni traductions, ni configuration : textes, chemins et valeurs arrivent prêts ; les polices restent déclarées par l'application (voir `docs/ui-architecture.md` § Thème).
 - **Journal** : `launcher_input_linux`, `launcher_input_windows` et `launcher_input_inputplumber` journalisent via `Logger('input')` de `package:logging` (dépendance directe) ; l'application branche les destinations (`lib/src/shared/logging/`, voir `docs/ui-architecture.md`). Les packages n'importent rien de l'application.
 - **`launcher_input_linux`** : implémente `InputService`, découvre `/dev/input` et `/sys`, orchestre l'isolate et traduit les événements en navigation. Le protocole entre isolates et la découverte restent privés sous `lib/src`. L'isolate dort dans `poll()` sans délai : une manette, un changement dans `/dev/input` (`InputHotplug`), une commande du service (`WakeSignal`) ou l'échéance d'un appui long le réveille. À la fermeture, le service laisse le worker libérer ses ressources avant un arrêt forcé de secours. `EvdevPassiveKeySource` lit, sur son propre isolate et sans grab, les nœuds dont le nom correspond à une `PassiveKeyRule`, filtrés par le noyau aux seules touches de la règle (les sticks d'un jeu ne le réveillent pas), et émet des `NavEvent`.
 - **`launcher_input_windows`** : implémente `InputService` avec XInput, charge la DLL Windows à la demande, sonde les quatre slots XInput et traduit boutons/stick vers les mêmes codes et flux. Le backend reste indépendant de Flutter et Riverpod.
@@ -60,7 +64,8 @@ dart run tool/check.dart --goldens
 
 La commande de contrôle vérifie le formatage (`dart format --output=none
 --set-exit-if-changed`, sans jamais réécrire de fichier), lance l'analyse, les
-tests Dart de chaque package et les tests Flutter de l'application. Les
+tests de chaque package (`flutter test` pour `launcher_ui`, `dart test` pour les
+autres) et les tests Flutter de l'application. Les
 comparaisons de captures sont opt-in (`--goldens`) car elles dépendent du rendu
 de la machine ; aucun golden n'est régénéré automatiquement. Les commandes
 Flutter habituelles restent disponibles. `flutter test` à la racine ne remplace

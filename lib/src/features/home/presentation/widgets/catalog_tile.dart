@@ -4,18 +4,15 @@
 // cover) -> positioned overlays. Nothing here knows where an application
 // comes from: the folder case is driven by the `CatalogFolder` type alone.
 
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/folder_tile_preview.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
-import 'package:switch_launcher/src/shared/widgets/app_placeholder_cover.dart';
-import 'package:switch_launcher/src/shared/widgets/tile_overlays.dart';
 
 export 'package:switch_launcher/src/features/home/presentation/widgets/tile_title_band.dart'
     show SelectedTitle;
-export 'package:switch_launcher/src/shared/widgets/tile_overlays.dart';
 
 class CatalogTile extends StatelessWidget {
   const CatalogTile({
@@ -84,7 +81,10 @@ class CatalogTile extends StatelessWidget {
               Positioned(
                 left: inset,
                 top: inset,
-                child: SessionIndicator(size: home.badgeSize),
+                child: SessionIndicator(
+                  label: context.launcher.strings.text('Paused'),
+                  size: home.badgeSize,
+                ),
               ),
           ],
         ),

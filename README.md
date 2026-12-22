@@ -387,7 +387,7 @@ dart run tool/play_sounds.dart                  # écouter les sons synthétisé
 | [`docs/guide-developpeur.md`](docs/guide-developpeur.md) | **Point d'entrée pour développer** : architecture, état, règles de rebuild, recettes, pièges, tests |
 | [`docs/regles-de-gestion.md`](docs/regles-de-gestion.md) | Règles fonctionnelles numérotées (`RG-…`), avec le code et les tests concernés |
 | [`docs/ui-architecture.md`](docs/ui-architecture.md) | Organisation des écrans, système de thème (`context.style`) et journal (`shared/logging/`) |
-| [`docs/monorepo.md`](docs/monorepo.md) | Découpage des packages `packages/launcher_*` |
+| [`docs/monorepo.md`](docs/monorepo.md) | Découpage des packages `packages/launcher_*` (entrée, système, `launcher_ui`) |
 | [`docs/guide-window.md`](docs/guide-window.md) | Fenêtre Guide (`gtk-layer-shell`) et isolation input |
 | [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) | Déploiement, test et restauration sur Legion Go / Bazzite |
 | [`docs/legion_go_tests.md`](docs/legion_go_tests.md) | Essais réels à dérouler sur la Legion Go (cases à cocher, relevés de watts et de mémoire) |

@@ -2,9 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_theme.dart';
 
 ResponsiveMetrics metricsFor(double w, double h) => ResponsiveMetrics.of(
   Size(w, h),

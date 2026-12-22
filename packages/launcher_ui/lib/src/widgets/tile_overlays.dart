@@ -2,8 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/theme/launcher_style.dart';
+import '../theme/launcher_style.dart';
 
 class TileBadge extends StatelessWidget {
   const TileBadge({super.key, required this.text, required this.size});
@@ -29,8 +28,9 @@ class TileBadge extends StatelessWidget {
 
 /// Pill on the retained session's tile: the local application is paused.
 class SessionIndicator extends StatelessWidget {
-  const SessionIndicator({super.key, required this.size});
+  const SessionIndicator({super.key, required this.label, required this.size});
 
+  final String label;
   final double size;
 
   @override
@@ -51,10 +51,7 @@ class SessionIndicator extends StatelessWidget {
               size: home.sessionIconSize(size),
             ),
             SizedBox(width: home.sessionIconGap(size)),
-            Text(
-              context.launcher.strings.text('Paused'),
-              style: home.pillText(size),
-            ),
+            Text(label, style: home.pillText(size)),
           ],
         ),
       ),

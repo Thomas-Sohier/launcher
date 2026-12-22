@@ -1,11 +1,7 @@
-// Application artwork: URI -> file -> decoded at the displayed size, with a
-// fallback when there is none or the file is missing (no existsSync(): the
-// framework reports a missing file through errorBuilder).
+// Application artwork: URI or configured path -> file, then [ArtworkImage].
 
-import 'dart:io';
-
+import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -42,34 +38,24 @@ class AppArtwork extends StatelessWidget {
   final Widget fallback;
   final BoxFit fit;
 
-  @override
-  Widget build(BuildContext context) {
-    final artwork = this.artwork;
-    final String path;
-    if (filePath != null) {
-      path = resolveAssetPath(context.launcher.assetsRoot, filePath!);
-    } else if (artwork == null) {
-      return _clip(fallback);
-    } else {
-      path = artwork.scheme == 'file'
-          ? artwork.toFilePath()
-          : resolveAssetPath(context.launcher.assetsRoot, artwork.toString());
+  String? _resolve(BuildContext context) {
+    if (filePath case final path?) {
+      return resolveAssetPath(context.launcher.assetsRoot, path);
     }
-    final width = this.width;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    return _clip(
-      Image.file(
-        File(path),
-        fit: fit,
-        width: height == null ? null : width,
-        height: height,
-        cacheWidth: width == null ? null : (width * dpr).round(),
-        errorBuilder: (_, __, ___) => fallback,
-      ),
-    );
+    final artwork = this.artwork;
+    if (artwork == null) return null;
+    return artwork.scheme == 'file'
+        ? artwork.toFilePath()
+        : resolveAssetPath(context.launcher.assetsRoot, artwork.toString());
   }
 
-  Widget _clip(Widget child) => borderRadius == null
-      ? child
-      : ClipRRect(borderRadius: borderRadius!, child: child);
+  @override
+  Widget build(BuildContext context) => ArtworkImage(
+    path: _resolve(context),
+    fallback: fallback,
+    width: width,
+    height: height,
+    borderRadius: borderRadius,
+    fit: fit,
+  );
 }
