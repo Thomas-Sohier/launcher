@@ -402,6 +402,8 @@ class AppController {
         'input isolation not acquired',
         inst,
       );
+      await _abandonQuickWindow();
+      if (!identical(_active, inst)) return;
       _guideState = GuideSessionState.error;
       _publishGuideState(inst);
       _events.signal(ControllerSignal.error);
@@ -456,6 +458,7 @@ class AppController {
       await _releaseInputIsolation();
       return;
     }
+    _quickWindowUp = false;
     _guideState = GuideSessionState.open;
     _publishGuideState(inst);
     Log.guide.info('Guide menu open over "${inst.id}" (${inst.state.name})');
@@ -480,12 +483,15 @@ class AppController {
         'input isolation not acquired',
         inst,
       );
+      await _abandonQuickWindow();
+      if (!identical(_active, inst)) return;
       _guideState = GuideSessionState.error;
       _publishGuideState(inst);
       _events.signal(ControllerSignal.error);
       return;
     }
     try {
+      _quickWindowUp = false;
       await _guideWindow?.hide();
       if (!identical(_active, inst)) {
         await _releaseInputIsolation();
@@ -512,6 +518,32 @@ class AppController {
 
   bool _quickMenuOpen = false;
   bool get quickMenuOpen => _quickMenuOpen;
+
+  /// The quick menu has shown the window and nothing has taken or hidden it
+  /// yet. Outlives [_quickMenuOpen] while the Guide takes over.
+  bool _quickWindowUp = false;
+
+  Future<void> _hideQuickWindow() async {
+    if (!_quickWindowUp) return;
+    _quickWindowUp = false;
+    try {
+      await _guideWindow?.hide();
+    } catch (error) {
+      _reportError(LifecycleErrorKind.quickMenuStuck, error);
+    }
+  }
+
+  /// A takeover without the grab: hide the quick menu's window, then give the
+  /// input back to the application.
+  Future<void> _abandonQuickWindow() async {
+    if (!_quickWindowUp) return;
+    await _hideQuickWindow();
+    try {
+      await _releaseInputIsolation();
+    } catch (error) {
+      _reportError(LifecycleErrorKind.inputStuck, error);
+    }
+  }
 
   /// Tells a backend that tunes its interception (InputPlumber) whether an
   /// application owns the screen. Backends without the notion ignore it.
@@ -585,19 +617,14 @@ class AppController {
       try {
         await _guideWindow?.show();
         shown = true;
+        _quickWindowUp = true;
       } catch (error) {
         showError = error;
       }
     }
     // Checked first: a Guide waiting on a gone session will not use the grab.
     if (sessionGone()) {
-      if (shown) {
-        try {
-          await _guideWindow?.hide();
-        } catch (error) {
-          _reportError(LifecycleErrorKind.quickMenuStuck, error);
-        }
-      }
+      if (shown) await _hideQuickWindow();
       await _releaseInputIsolation();
       return false;
     }
@@ -620,6 +647,7 @@ class AppController {
     if (!_quickMenuOpen) return;
     Log.quickMenu.info('quick menu closing');
     _quickMenuOpen = false;
+    _quickWindowUp = false;
     try {
       await _guideWindow?.hide();
     } catch (error) {
@@ -767,6 +795,7 @@ class AppController {
         return;
       }
       _quickMenuOpen = false;
+      _quickWindowUp = false;
       // Another close or a natural exit may have run meanwhile.
       if (!closable()) return;
     }
@@ -1065,11 +1094,13 @@ class AppController {
       }
     }
     if (inst.state == LifecycleState.running) {
+      await _hideQuickWindow();
       try {
         await _releaseInputIsolation();
       } catch (error) {
         _reportError(LifecycleErrorKind.inputStuck, error);
       }
+      if (!identical(_active, inst)) return;
     }
     _guideState = GuideSessionState.error;
     _publishGuideState(inst);
@@ -1159,6 +1190,7 @@ class AppController {
       _active = null;
       _exitDeferred = null;
       _quickMenuOpen = false;
+      _quickWindowUp = false;
       _launch.dropVeil();
       _setForeground(false);
       _guideState = GuideSessionState.closed;

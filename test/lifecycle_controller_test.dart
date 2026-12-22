@@ -1602,6 +1602,159 @@ void main() {
       });
     }
   });
+
+  group('a Guide failing over the quick menu hides its window first', () {
+    late _FakeProcess process;
+    late _FakeIsolation isolation;
+    late _LoggingWindow window;
+    late _FakeCompositor compositor;
+    late AppController controller;
+    late List<LifecycleError> errors;
+
+    Future<void> start({
+      AppProfile profile = AppProfile.pausable,
+      GuideAction action = GuideAction.pauseMenu,
+    }) async {
+      process = _FakeProcess();
+      isolation = _FakeIsolation();
+      window = _LoggingWindow(isolation.events);
+      compositor = _FakeCompositor();
+      controller = _guided(
+        process,
+        _FakeStore(),
+        isolation,
+        window,
+        compositor: compositor,
+      );
+      addTearDown(controller.dispose);
+      errors = [];
+      controller.onError.listen(errors.add);
+      await controller.launch(
+        CatalogApplicationAdapter(
+          namespace: 'local',
+          sourceId: 'game',
+          title: 'Game',
+          source: const CatalogSource(kind: CatalogSourceKind.local),
+          launchSpec: ApplicationLaunchSpec(
+            executable: 'game',
+            profile: profile,
+            guideAction: action,
+          ),
+        ),
+      );
+    }
+
+    void expectHiddenThenReleased(List<String> events) {
+      expect(isolation.events, events);
+      expect(isolation.state, InputIsolationState.released);
+      expect(controller.state, LifecycleState.running);
+      expect(controller.guideState, GuideSessionState.error);
+    }
+
+    test('when its own show() fails', () async {
+      await start();
+      expect(await controller.openQuickMenu(), isTrue);
+      window.failShow = true;
+
+      await controller.handleGuide();
+
+      expectHiddenThenReleased(['acquire', 'show', 'show', 'hide', 'release']);
+    });
+
+    test('when the launcher cannot be shown', () async {
+      await start(profile: AppProfile.background);
+      expect(await controller.openQuickMenu(), isTrue);
+      compositor.launcherWindowMissing = 1;
+
+      await controller.handleGuide();
+
+      expectHiddenThenReleased(['acquire', 'show', 'hide', 'release']);
+    });
+
+    test('when the quick menu was still opening', () async {
+      await start(profile: AppProfile.background);
+      window.gate = Completer<void>();
+      final quick = controller.openQuickMenu();
+      await pumpEventQueue();
+      compositor.launcherWindowMissing = 1;
+      final guide = controller.handleGuide();
+      window.gate!.complete();
+
+      expect(await quick, isFalse);
+      await guide;
+
+      expectHiddenThenReleased(['acquire', 'show', 'hide', 'release']);
+    });
+
+    for (final (name, action) in [
+      ('the Guide menu', GuideAction.pauseMenu),
+      ('a retained session', GuideAction.background),
+    ]) {
+      test('when the grab is lost before $name', () async {
+        await start(action: action);
+        expect(await controller.openQuickMenu(), isTrue);
+        isolation
+          ..state = InputIsolationState.failed
+          ..acquireCode = InputIsolationResultCode.unsupported;
+
+        await controller.handleGuide();
+
+        expectHiddenThenReleased([
+          'acquire',
+          'show',
+          'acquire',
+          'hide',
+          'release',
+        ]);
+      });
+    }
+
+    test('and releases even when hide() fails', () async {
+      await start(profile: AppProfile.background);
+      expect(await controller.openQuickMenu(), isTrue);
+      window.failHide = true;
+      compositor.launcherWindowMissing = 1;
+
+      await controller.handleGuide();
+      await pumpEventQueue();
+
+      expectHiddenThenReleased(['acquire', 'show', 'hide', 'release']);
+      expect(
+        errors.map((e) => e.kind),
+        contains(LifecycleErrorKind.quickMenuStuck),
+      );
+    });
+
+    test('once when the session fails', () async {
+      await start();
+      expect(await controller.openQuickMenu(), isTrue);
+      process.stopSucceeds = false;
+
+      await controller.handleGuide();
+
+      expect(isolation.events, ['acquire', 'show', 'hide', 'release']);
+      expect(controller.hasActive, isFalse);
+    });
+
+    test('once when the session exits during the opening', () async {
+      await start(profile: AppProfile.background);
+      expect(await controller.openQuickMenu(), isTrue);
+      final guide = controller.handleGuide();
+      process.alive = false;
+      process.groupGone.complete();
+      process.exitLeader();
+      await guide;
+      await pumpEventQueue();
+
+      expect(isolation.events.where((e) => e == 'hide'), hasLength(1));
+      expect(
+        isolation.events.indexOf('hide'),
+        lessThan(isolation.events.indexOf('release')),
+      );
+      expect(isolation.state, InputIsolationState.released);
+      expect(controller.hasActive, isFalse);
+    });
+  });
 }
 
 class _ForegroundIsolation extends _FakeIsolation
@@ -1694,5 +1847,27 @@ class _GatedFirstShow extends _FakeWindow {
     if (!first) return;
     await gate.future;
     if (failFirst) throw StateError('window unavailable');
+  }
+}
+
+/// Writes into the isolation log, to check the order of hide and release.
+class _LoggingWindow extends _FakeWindow {
+  _LoggingWindow(this.log);
+
+  final List<String> log;
+  Completer<void>? gate;
+  bool failHide = false;
+
+  @override
+  Future<void> show() async {
+    log.add('show');
+    await super.show();
+    await gate?.future;
+  }
+
+  @override
+  Future<void> hide() async {
+    log.add('hide');
+    if (failHide) throw StateError('hide failed');
   }
 }

@@ -243,8 +243,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [x] **Cycle de vie : quatre bugs (22/12/2026)** : **B** pendant un démarrage
   ferme l'application ; un groupe disparu pendant une transition ne reste plus
   « en cours » ; Guide pendant l'ouverture du menu rapide ne prend la manette
-  qu'une fois ; fermer depuis le menu rapide cache sa fenêtre. Un test par cas
-  dans `test/lifecycle_controller_test.dart`. À valider sur la cible.
+  qu'une fois ; fermer depuis le menu rapide cache sa fenêtre ; un Guide qui
+  échoue par-dessus le menu rapide cache sa fenêtre avant de rendre la manette.
+  Un test par cas dans `test/lifecycle_controller_test.dart`. À valider sur la
+  cible.
 
 ## Sons
 
