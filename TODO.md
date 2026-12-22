@@ -541,6 +541,11 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `e6db416` le lancement d'applications était désactivé sous Sway. Corrigé et
   vérifié contre un vrai Sway headless (lancement, pause, reprise,
   récupération après crash).
+- [ ] **`AppController.dispose()` pendant une opération** : `dispose()`
+  n'attend que l'opération Guide. Une fermeture (ou un lancement) encore en
+  cours reprend ensuite, publie un état sur un flux fermé (`Bad state: Cannot
+  add new events after calling close`) et s'interrompt avant la fin du
+  nettoyage.
 - [ ] **À valider sur la Legion Go après le découpage du cycle de vie** (testé
   sous gamescope avec des faux seulement) : lancement d'un jeu Steam (second
   Xwayland), Guide, retour au jeu, fermeture, réglages d'affichage du menu

@@ -238,7 +238,8 @@ gelé ou une manette confisquée.
   afficher le menu. Au retour : cacher → réveiller → afficher le jeu → rendre la
   manette.
 - Tout échec passe par `_failActive` ou `_teardown`, qui libèrent toujours la
-  manette.
+  manette. Les étapes de nettoyage sont dans `session_cleanup.dart` ; les
+  transitions d'état restent dans `AppController`.
 - Les tests n'utilisent ni vrai processus ni vrai compositeur : voir
   `test/support/lifecycle_fakes.dart`.
 

@@ -9,15 +9,20 @@ import 'dart:async';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
+import 'package:switch_launcher/src/lifecycle/display_waker.dart';
 import 'package:switch_launcher/src/lifecycle/guide_input_coordinator.dart';
+import 'package:switch_launcher/src/lifecycle/launch_state.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_error.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_events.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/lifecycle/paused_session_recovery.dart';
+import 'package:switch_launcher/src/lifecycle/session_cleanup.dart';
 import 'package:switch_launcher/src/lifecycle/window_tracker.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
-enum ControllerSignal { home, guideMenu, pausedOverlay, launching, error }
+export 'package:switch_launcher/src/lifecycle/lifecycle_events.dart'
+    show ControllerSignal;
 
 class AppController {
   AppController({
@@ -44,6 +49,15 @@ class AppController {
       // Polled: a toast per attempt would only repeat what the launch says.
       onError: Log.lifecycle.warning,
     );
+    _cleanup = SessionCleanup(
+      compositor: compositor,
+      process: process,
+      pausedStore: pausedStore,
+      guideWindow: guideWindow,
+      input: _guide,
+      closeTimeout: () => _options.closeTimeout,
+      onReport: _reportError,
+    );
     _windowSub = _compositor.onWindow.listen(_onWindowEvent);
   }
 
@@ -53,6 +67,7 @@ class AppController {
   final PausedSessionStore _pausedStore;
   late final GuideInputCoordinator _guide;
   late final WindowTracker _windows;
+  late final SessionCleanup _cleanup;
   final GuideWindowPort? _guideWindow;
 
   StreamSubscription<CompositorWindowEvent>? _windowSub;
@@ -71,32 +86,26 @@ class AppController {
   bool get hasActive => _active != null;
   LifecycleState get state => _active?.state ?? LifecycleState.stopped;
 
-  /// Launch requested, process not followed yet (Steam client starting).
-  CatalogApplication? _pending;
-
-  /// B pressed while [_pending]: the process port gives up at its next poll.
-  bool _launchCancelled = false;
+  final _launch = LaunchState();
 
   /// A launch waiting for its process (Steam client starting).
-  bool get hasPendingLaunch => _active == null && _pending != null;
+  bool get hasPendingLaunch => _active == null && _launch.pending != null;
 
   /// Gives up a launch still waiting for its process; no-op otherwise.
+  /// The process port notices at its next poll.
   void cancelPendingLaunch() {
-    if (hasPendingLaunch) _launchCancelled = true;
+    if (hasPendingLaunch) _launch.cancel();
   }
-
-  /// See [LifecycleSnapshot.launching].
-  bool _veil = false;
 
   bool get _veiled {
     final inst = _active;
-    if (inst == null) return _pending != null;
+    if (inst == null) return _launch.pending != null;
     final showing =
         inst.state == LifecycleState.starting ||
         inst.state == LifecycleState.running;
     // Pure: the veil is cleared explicitly when the Guide or quick menu opens
     // (it never returns once the player is back at the launcher).
-    return _veil &&
+    return _launch.veil &&
         showing &&
         _guideState == GuideSessionState.closed &&
         !_quickMenuOpen;
@@ -104,7 +113,7 @@ class AppController {
 
   LifecycleSnapshot get snapshot {
     final instance = _active;
-    final pending = _pending;
+    final pending = _launch.pending;
     if (instance == null && pending != null) {
       return LifecycleSnapshot(
         state: LifecycleState.stopped,
@@ -131,14 +140,12 @@ class AppController {
           );
   }
 
-  final _stateCtrl = StreamController<LifecycleState>.broadcast();
-  final _signalCtrl = StreamController<ControllerSignal>.broadcast();
-  final _errorCtrl = StreamController<LifecycleError>.broadcast();
+  final _events = LifecycleEvents();
   bool _disposed = false;
 
-  Stream<LifecycleState> get onState => _stateCtrl.stream;
-  Stream<ControllerSignal> get onSignal => _signalCtrl.stream;
-  Stream<LifecycleError> get onError => _errorCtrl.stream;
+  Stream<LifecycleState> get onState => _events.states;
+  Stream<ControllerSignal> get onSignal => _events.signals;
+  Stream<LifecycleError> get onError => _events.errors;
 
   /// Met à jour uniquement les paramètres nécessaires au cycle de vie.
   void updateOptions(LifecycleOptions next) {
@@ -147,31 +154,23 @@ class AppController {
 
   // --- Launch (§6.5) -------------------------------------------------------
 
-  bool _launchReserved = false;
-
-  /// Les erreurs destinées à l'UI sont aussi journalisées (une seule source).
   void _reportError(
     LifecycleErrorKind kind,
     Object detail, [
     AppInstance? inst,
     String? title,
   ]) {
-    Log.lifecycle.warning('${kind.name}: $detail');
-    if (!_errorCtrl.isClosed) {
-      _errorCtrl.add(
-        LifecycleError(kind, title: title ?? inst?.entry.title ?? ''),
-      );
-    }
+    _events.error(kind, detail, title: title ?? inst?.entry.title ?? '');
   }
 
   Future<void> launch(CatalogApplication entry) async {
-    if (_active != null || _launchReserved || _guide.busy) {
+    if (_active != null || _launch.reserved || _guide.busy) {
       Log.lifecycle.warning(
         'launch "${entry.id}" ignored: active=${_active?.id} '
-        'reserved=$_launchReserved guideBusy=${_guide.busy}',
+        'reserved=${_launch.reserved} guideBusy=${_guide.busy}',
       );
       // A second A while starting is not worth a message.
-      if (_active != null && !_launchReserved) {
+      if (_active != null && !_launch.reserved) {
         _reportError(
           LifecycleErrorKind.alreadyRunning,
           'launch "${entry.id}" refused',
@@ -181,17 +180,14 @@ class AppController {
     }
     // Réserver avant le premier await : deux pressions A ne peuvent pas
     // créer deux sessions concurrentes.
-    _launchReserved = true;
+    _launch.begin(entry);
     final launching = Stopwatch()..start();
     Log.lifecycle.info(
       'launch "${entry.id}" (${entry.title}), profile=${entry.launchSpec.profile.name} '
       'fullscreen=${entry.launchSpec.fullscreen} steam=${entry.launchSpec.steamAppId}',
     );
-    _pending = entry;
-    _launchCancelled = false;
-    _veil = true;
-    _stateCtrl.add(LifecycleState.stopped);
-    _signalCtrl.add(ControllerSignal.launching);
+    _events.state(LifecycleState.stopped);
+    _events.signal(ControllerSignal.launching);
 
     late AppInstance inst;
     try {
@@ -199,19 +195,19 @@ class AppController {
         entry: entry,
         launch: await _process.launch(
           entry,
-          isCancelled: () => _disposed || _launchCancelled,
+          isCancelled: () => _disposed || _launch.cancelled,
         ),
       );
     } on ProcessLaunchCancelledException {
       Log.lifecycle.info(
         'launch "${entry.id}" cancelled before the process was followed',
       );
-      _launchReserved = false;
+      _launch.release();
       _clearPending();
-      if (!_disposed) _signalCtrl.add(ControllerSignal.home);
+      if (!_disposed) _events.signal(ControllerSignal.home);
       return;
     } on ProcessLaunchException catch (e) {
-      _launchReserved = false;
+      _launch.release();
       _clearPending();
       _reportError(
         switch (e.reason) {
@@ -224,19 +220,19 @@ class AppController {
         null,
         entry.title,
       );
-      _signalCtrl.add(ControllerSignal.home);
+      _events.signal(ControllerSignal.home);
       return;
     } catch (e, st) {
       Log.lifecycle.severe('launch "${entry.id}": spawn failed', e, st);
-      _launchReserved = false;
+      _launch.release();
       _clearPending();
       _reportError(LifecycleErrorKind.launchFailed, e, null, entry.title);
-      _signalCtrl.add(ControllerSignal.home);
+      _events.signal(ControllerSignal.home);
       return;
     }
 
     _active = inst;
-    _pending = null;
+    _launch.followed();
     Log.lifecycle.info(
       'process followed: pid=${inst.pid} ${inst.scope} '
       '(${launching.elapsedMilliseconds} ms since launch)',
@@ -294,7 +290,7 @@ class AppController {
         );
       }
     } finally {
-      _launchReserved = false;
+      _launch.release();
     }
   }
 
@@ -321,10 +317,9 @@ class AppController {
   }
 
   void _clearPending() {
-    _pending = null;
-    _veil = false;
+    _launch.abandon();
     // A launch cancelled by dispose() unwinds after the streams are closed.
-    if (!_disposed) _stateCtrl.add(LifecycleState.stopped);
+    if (!_disposed) _events.state(LifecycleState.stopped);
   }
 
   // --- Guide button dispatch (§6.11, §6.12) --------------------------------
@@ -381,7 +376,7 @@ class AppController {
   });
 
   Future<void> _openGuideMenu(AppInstance inst) async {
-    _veil = false;
+    _launch.dropVeil();
     _guideState = GuideSessionState.acquiring;
     _publishGuideState(inst);
     if (!await _acquireInputIsolation()) {
@@ -392,7 +387,7 @@ class AppController {
       );
       _guideState = GuideSessionState.error;
       _publishGuideState(inst);
-      _signalCtrl.add(ControllerSignal.error);
+      _events.signal(ControllerSignal.error);
       return;
     }
     if (!identical(_active, inst)) {
@@ -447,7 +442,7 @@ class AppController {
     _guideState = GuideSessionState.open;
     _publishGuideState(inst);
     Log.guide.info('Guide menu open over "${inst.id}" (${inst.state.name})');
-    _signalCtrl.add(ControllerSignal.guideMenu);
+    _events.signal(ControllerSignal.guideMenu);
   }
 
   /// Leaves the menu visible state but deliberately keeps the session and its
@@ -468,7 +463,7 @@ class AppController {
       );
       _guideState = GuideSessionState.error;
       _publishGuideState(inst);
-      _signalCtrl.add(ControllerSignal.error);
+      _events.signal(ControllerSignal.error);
       return;
     }
     try {
@@ -485,12 +480,12 @@ class AppController {
       _guideState = GuideSessionState.retained;
       Log.guide.info('session "${inst.id}" retained at the launcher');
       _publishGuideState(inst);
-      _signalCtrl.add(ControllerSignal.home);
+      _events.signal(ControllerSignal.home);
     } catch (error) {
       _guideState = GuideSessionState.error;
       _publishGuideState(inst);
       _reportError(LifecycleErrorKind.retainFailed, error, inst);
-      _signalCtrl.add(ControllerSignal.error);
+      _events.signal(ControllerSignal.error);
     }
   }
 
@@ -546,8 +541,8 @@ class AppController {
     // The Guide took over meanwhile: it owns the window and the input.
     if (_guide.busy || _guideState != GuideSessionState.closed) return false;
     _quickMenuOpen = true;
-    _veil = false;
-    _stateCtrl.add(inst.state);
+    _launch.dropVeil();
+    _events.state(inst.state);
     Log.quickMenu.info(
       'quick menu open after ${opening.elapsedMilliseconds} ms',
     );
@@ -576,7 +571,7 @@ class AppController {
     if (!inst.isPausable) return;
 
     if (!await _pauseGroup(inst, context: 'pause')) return;
-    _signalCtrl.add(ControllerSignal.pausedOverlay);
+    _events.signal(ControllerSignal.pausedOverlay);
   }
 
   Future<void> resume() => returnToSession();
@@ -638,7 +633,7 @@ class AppController {
         try {
           await _guideWindow?.show();
         } catch (_) {}
-        _signalCtrl.add(ControllerSignal.guideMenu);
+        _events.signal(ControllerSignal.guideMenu);
         return;
       }
       _guideState = GuideSessionState.closed;
@@ -646,7 +641,7 @@ class AppController {
       Log.guide.info(
         'back in "${inst.id}" (${inst.state.name}) after ${returning.elapsedMilliseconds} ms',
       );
-      _signalCtrl.add(ControllerSignal.home);
+      _events.signal(ControllerSignal.home);
     } catch (error) {
       if (!identical(_active, inst)) {
         try {
@@ -677,7 +672,7 @@ class AppController {
         try {
           await _guideWindow?.show();
         } catch (_) {}
-        _signalCtrl.add(ControllerSignal.guideMenu);
+        _events.signal(ControllerSignal.guideMenu);
       }
     }
   }
@@ -750,7 +745,7 @@ class AppController {
     _publishGuideState(inst);
     _finalize(inst);
     Log.lifecycle.info('"${inst.id}" closed');
-    _signalCtrl.add(ControllerSignal.home);
+    _events.signal(ControllerSignal.home);
   }
 
   // --- Natural termination / crash watching (§6.9) -------------------------
@@ -855,16 +850,9 @@ class AppController {
 
   // --- Display wake on controller activity (§8, Annexe A) ------------------
 
-  DateTime _lastWake = DateTime.fromMillisecondsSinceEpoch(0);
+  late final _waker = DisplayWaker(_compositor);
 
-  Future<void> wakeDisplay() async {
-    final now = DateTime.now();
-    if (now.difference(_lastWake) < const Duration(seconds: 5)) return;
-    _lastWake = now;
-    try {
-      await _compositor.wakeDisplay();
-    } catch (_) {}
-  }
+  Future<void> wakeDisplay() => _waker.wake();
 
   // --- Startup ---------------------------------------------------------------
 
@@ -1007,7 +995,7 @@ class AppController {
     }
     _guideState = GuideSessionState.error;
     _publishGuideState(inst);
-    _signalCtrl.add(ControllerSignal.error);
+    _events.signal(ControllerSignal.error);
   }
 
   // --- Helpers -------------------------------------------------------------
@@ -1036,9 +1024,8 @@ class AppController {
     );
   }
 
-  /// Shared end-of-session cleanup. Every step is independently guarded so a
-  /// failure never skips the next one; input isolation is always released
-  /// (when requested) and [_active] always reset by [_finalize].
+  /// Shared end of session: [SessionCleanup] runs the guarded steps, then
+  /// [_active] is always reset by [_finalize] and [signal] published.
   Future<void> _teardown(
     AppInstance inst, {
     required bool terminate,
@@ -1054,55 +1041,22 @@ class AppController {
       'teardown "${inst.id}": terminate=$terminate hideGuide=$hideGuide '
       'releaseIsolation=$releaseIsolation signal=${signal.name}$suffix',
     );
-    // A failed session already has its message: a cleanup step must not
-    // replace it, except a controller left grabbed.
-    void failed(Object detail) {
-      if (signal == ControllerSignal.error) {
-        Log.lifecycle.warning(detail);
-      } else {
-        _reportError(LifecycleErrorKind.cleanupFailed, detail, inst);
-      }
-    }
-
-    if (hideGuide) {
-      try {
-        await _guideWindow?.hide();
-      } catch (e) {
-        failed('could not hide Guide menu$suffix: $e');
-      }
-    }
-    if (terminate) {
-      try {
-        await _process.terminate(inst.scope, _options.closeTimeout);
-      } catch (e) {
-        failed('$terminateLabel: $e');
-      }
-    }
-    if (clearPersisted) {
-      try {
-        await _clearPersisted();
-      } catch (e) {
-        failed('could not clear paused session$suffix: $e');
-      }
-    }
-    try {
-      await _returnToLauncher();
-    } catch (e) {
-      failed('could not return to launcher$suffix: $e');
-    }
-    if (releaseIsolation) {
-      try {
-        await _releaseInputIsolation();
-      } catch (e) {
-        _reportError(LifecycleErrorKind.inputStuck, '$suffix: $e');
-      }
-    }
+    await _cleanup.run(
+      inst,
+      terminate: terminate,
+      clearPersisted: clearPersisted,
+      hideGuide: hideGuide,
+      releaseIsolation: releaseIsolation,
+      alreadyReported: signal == ControllerSignal.error,
+      suffix: suffix,
+      terminateLabel: terminateLabel,
+    );
     if (markStopped && inst.state.canTransitionTo(LifecycleState.stopped)) {
       _emit(inst, LifecycleState.stopped);
     }
     _finalize(inst);
     Log.lifecycle.info('teardown "${inst.id}" done');
-    _signalCtrl.add(signal);
+    _events.signal(signal);
   }
 
   void _emit(AppInstance inst, LifecycleState to) {
@@ -1111,16 +1065,16 @@ class AppController {
     Log.lifecycle.info(
       '"${inst.id}" ${from.name} -> ${to.name} (pid=${inst.pid})',
     );
-    _stateCtrl.add(inst.state);
+    _events.state(inst.state);
   }
 
-  void _publishGuideState(AppInstance inst) => _stateCtrl.add(inst.state);
+  void _publishGuideState(AppInstance inst) => _events.state(inst.state);
 
   void _finalize(AppInstance inst) {
     if (identical(_active, inst)) {
       _active = null;
       _quickMenuOpen = false;
-      _veil = false;
+      _launch.dropVeil();
       _setForeground(false);
       _guideState = GuideSessionState.closed;
     }
@@ -1167,8 +1121,6 @@ class AppController {
       }
     }
     await _compositor.close();
-    await _stateCtrl.close();
-    await _signalCtrl.close();
-    await _errorCtrl.close();
+    await _events.close();
   }
 }

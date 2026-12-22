@@ -470,6 +470,10 @@ reste alors null, l'accueil navigable et le lancement désactivé
 ```text
 lifecycle/
   app_controller.dart           machine à états d'une application, sans rien de Linux
+  lifecycle_events.dart         flux sortants : états, signaux, erreurs
+  launch_state.dart             lancement en cours : réservation, annulation, voile
+  session_cleanup.dart          fin de session : étapes gardées une à une
+  display_waker.dart            réveil de l'écran sur activité manette, espacé
   window_tracker.dart           fenêtre ↔ processus (événements, repli toutes les secondes)
   paused_session_recovery.dart  réveil d'une application gelée après un crash
   guide_input_coordinator.dart  isolation de l'entrée, opérations Guide sérialisées
