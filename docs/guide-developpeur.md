@@ -167,7 +167,9 @@ Les providers sont **écrits à la main** : pas de génération de code.
 1. `Settings` (`config/config_model.dart`) : constructeur, champ, `fromMap`
    (avec sa valeur par défaut et ses bornes), `copyWith`, `merge`, `toMap`,
    `==` et `hashCode`. **Un oubli dans `merge` ou `==` ne provoque aucune erreur
-   de compilation** : le réglage est juste perdu ou sans effet immédiat.
+   de compilation** : le réglage est juste perdu ou sans effet immédiat ;
+   `test/settings_merge_test.dart` échoue tant que le champ n'a pas sa ligne
+   dans `_fields` et sa place à chacun de ces endroits.
 2. La ligne dans `features/settings/models/settings_schema.dart`.
 3. L'action dans `SettingsRowAction` et `SettingsActions.execute`, ou un
    `RowStepper` pour un nombre.
