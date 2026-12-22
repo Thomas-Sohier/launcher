@@ -32,6 +32,7 @@ class DisplayPerfState {
     this.sharpness,
     this.allowTearing,
     this.vrs,
+    this.screenRates = const [],
   });
 
   static const unavailable = DisplayPerfState();
@@ -51,6 +52,9 @@ class DisplayPerfState {
   /// Null quand la session n'expose pas le VRS.
   final VrsMode? vrs;
 
+  /// Fréquences (Hz) entre lesquelles l'écran bascule ; vide = inconnues.
+  final List<int> screenRates;
+
   @override
   bool operator ==(Object other) =>
       other is DisplayPerfState &&
@@ -60,7 +64,8 @@ class DisplayPerfState {
       other.scalingMode == scalingMode &&
       other.sharpness == sharpness &&
       other.allowTearing == allowTearing &&
-      other.vrs == vrs;
+      other.vrs == vrs &&
+      listEquals(other.screenRates, screenRates);
 
   @override
   int get hashCode => Object.hash(
@@ -71,6 +76,7 @@ class DisplayPerfState {
     sharpness,
     allowTearing,
     vrs,
+    Object.hashAll(screenRates),
   );
 }
 

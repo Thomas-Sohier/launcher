@@ -17,7 +17,16 @@ final perfMenuProvider = NotifierProvider<PerfMenuNotifier, PerfMenuState>(
 
 class PerfMenuNotifier extends Notifier<PerfMenuState> {
   /// Limites d'images proposées ; 0 = pas de limite.
-  static const fpsPresets = [0, 30, 40, 45, 60, 72, 90, 120, 144];
+  static const fpsPresets = [0, 30, 40, 45, 48, 60, 72, 90, 120, 144];
+
+  /// Celles que l'écran tient exactement : chaque image y reste un nombre
+  /// entier de rafraîchissements. Toutes quand ses fréquences sont inconnues.
+  static List<int> fpsPresetsFor(List<int> screenRates) => screenRates.isEmpty
+      ? fpsPresets
+      : [
+          for (final fps in fpsPresets)
+            if (fps == 0 || screenRates.any((hz) => hz % fps == 0)) fps,
+        ];
 
   @override
   PerfMenuState build() => PerfMenuState.unavailable;
@@ -142,7 +151,11 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
       case QuickRow.fpsLimit:
         final current = s.display.fpsLimit;
         if (current == null) return;
-        final next = _nextPreset(current, direction);
+        final next = _nextPreset(
+          fpsPresetsFor(s.display.screenRates),
+          current,
+          direction,
+        );
         if (next == current) return;
         await prepare();
         await _display.setFpsLimit(next);
@@ -179,11 +192,11 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
   }
 
   /// Preset suivant (ou précédent) sans retour à la ligne.
-  static int _nextPreset(int current, int direction) {
+  static int _nextPreset(List<int> presets, int current, int direction) {
     if (direction > 0) {
-      return fpsPresets.firstWhere((p) => p > current, orElse: () => current);
+      return presets.firstWhere((p) => p > current, orElse: () => current);
     }
-    return fpsPresets.lastWhere((p) => p < current, orElse: () => current);
+    return presets.lastWhere((p) => p < current, orElse: () => current);
   }
 
   static DisplayPerfState _with(
@@ -199,5 +212,6 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     sharpness: sharpness ?? d.sharpness,
     allowTearing: d.allowTearing,
     vrs: d.vrs,
+    screenRates: d.screenRates,
   );
 }

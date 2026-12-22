@@ -3,10 +3,13 @@
 // 3.17), et fichier `$RADV_FORCE_VRS_CONFIG_FILE` pour le VRS. La session X11
 // et l'accès disque sont injectés ; la traduction vers le contrat est pure.
 
+import 'dart:io';
+
 import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_perf_overlay.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
 class LinuxDisplayPerf implements DisplayPerfPort {
   LinuxDisplayPerf({
@@ -14,9 +17,11 @@ class LinuxDisplayPerf implements DisplayPerfPort {
     this.vrsConfigPath,
     PerfFileWriter? writer,
     PerfFileReader? reader,
+    CommandRunner? runner,
   }) : _open = openSession,
        _write = writer ?? writePerfFile,
-       _read = reader ?? readPerfFile;
+       _read = reader ?? readPerfFile,
+       _run = runner ?? Process.run;
 
   static const fpsLimitAtom = 'GAMESCOPE_FPS_LIMIT';
   static const refreshAtom = 'GAMESCOPE_DYNAMIC_REFRESH';
@@ -24,12 +29,15 @@ class LinuxDisplayPerf implements DisplayPerfPort {
   static const scalerAtom = 'GAMESCOPE_NEW_SCALING_SCALER';
   static const sharpnessAtom = 'GAMESCOPE_SHARPNESS';
   static const tearingAtom = 'GAMESCOPE_ALLOW_TEARING';
+  static const pidAtom = 'GAMESCOPE_PID';
+  static const externalAtom = 'GAMESCOPE_DISPLAY_IS_EXTERNAL';
 
   /// Null quand la session n'exporte pas le fichier VRS.
   final String? vrsConfigPath;
   final Future<X11Session> Function() _open;
   final PerfFileWriter _write;
   final PerfFileReader _read;
+  final CommandRunner _run;
   Future<X11Session>? _session;
 
   Future<X11Session> _x11() => _session ??= _open().catchError((Object e) {
@@ -81,6 +89,7 @@ class LinuxDisplayPerf implements DisplayPerfPort {
       _get(sharpnessAtom, _defaultRawSharpness),
       _get(tearingAtom, 0),
       _readVrs(),
+      _readScreenRates(),
     ]);
     final filter = r[2] as int?;
     final scaler = r[3] as int?;
@@ -93,7 +102,32 @@ class LinuxDisplayPerf implements DisplayPerfPort {
       sharpness: _flipSharpness(r[4] as int?),
       allowTearing: tearing == null ? null : tearing != 0,
       vrs: r[6] as VrsMode?,
+      screenRates: r[7]! as List<int>,
     );
+  }
+
+  /// gamescope ne publie pas ces fréquences : elles sont dans ses arguments,
+  /// et ne valent que pour l'écran intégré.
+  Future<List<int>> _readScreenRates() async {
+    final pid = await _get(pidAtom, 0);
+    if (pid == null || pid == 0 || await _get(externalAtom, 0) != 0) {
+      return const [];
+    }
+    try {
+      return parseScreenRates(await _read('/proc/$pid/cmdline') ?? '');
+    } on Object {
+      return const [];
+    }
+  }
+
+  static List<int> parseScreenRates(String cmdline) {
+    final args = cmdline.split('\x00');
+    final i = args.indexOf('--custom-refresh-rates');
+    if (i < 0 || i + 1 >= args.length) return const [];
+    return [
+      for (final rate in args[i + 1].split(','))
+        if (int.tryParse(rate) case final hz? when hz > 0) hz,
+    ];
   }
 
   static const _defaultRawSharpness = 2;
@@ -127,9 +161,20 @@ class LinuxDisplayPerf implements DisplayPerfPort {
     VrsMode.x2 => '2x2',
   };
 
+  /// gamescope 3.17 oublie la propriété à l'image suivante : seule sa commande
+  /// tient. Elle passe aussi l'écran à une fréquence multiple de la limite
+  /// quand il en a une. La propriété, écrite ensuite, sert à relire la valeur.
   @override
-  Future<void> setFpsLimit(int fps) =>
-      _set(DisplayPerfSetting.fpsLimit, fpsLimitAtom, fps.clamp(0, 1000));
+  Future<void> setFpsLimit(int fps) async {
+    final value = fps.clamp(0, 1000);
+    try {
+      await _run.checked(['gamescopectl', 'debug_set_fps_limit', '$value']);
+    } on CommandException catch (e) {
+      Log.perf.warning('display fpsLimit = $value failed', e);
+      throw DisplayPerfException(DisplayPerfSetting.fpsLimit, e.message);
+    }
+    await _set(DisplayPerfSetting.fpsLimit, fpsLimitAtom, value);
+  }
 
   @override
   Future<void> setRefreshRate(int hz) =>

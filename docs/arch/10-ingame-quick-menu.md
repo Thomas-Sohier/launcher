@@ -171,7 +171,9 @@ Relevé en lecture seule. Atomes listés par `strings` sur le binaire, car la co
 - Présents : `GAMESCOPE_FPS_LIMIT`, `GAMESCOPE_ALLOW_TEARING`, `GAMESCOPE_SCALING_FILTER`, `GAMESCOPE_NEW_SCALING_FILTER`, `GAMESCOPE_NEW_SCALING_SCALER`, `GAMESCOPE_SHARPNESS`, `GAMESCOPE_FSR_SHARPNESS`, `GAMESCOPE_FSR_FEEDBACK`, `GAMESCOPE_EXTERNAL_OVERLAY`, `GAMESCOPE_DYNAMIC_REFRESH`, `GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK`, `GAMESCOPE_VRR_CAPABLE`, `GAMESCOPE_VRR_ENABLED`, `GAMESCOPE_VRR_FEEDBACK`, `GAMESCOPE_LOW_LATENCY`, `GAMESCOPE_COLOR_NIGHT_MODE`, `GAMESCOPE_MANGOAPP_MSG_TYPE`.
 - **Pas d'atome `REFRESH` ni `VRS`.** Le taux de rafraîchissement passe par `GAMESCOPE_DYNAMIC_REFRESH`, à confirmer en session de jeu. Le quirk Legion Go déclare `CUSTOM_REFRESH_RATES=60,144`.
 - Le VRS ne passe pas par gamescope : la session écrit `1x1` ou `2x2` dans le fichier `$RADV_FORCE_VRS_CONFIG_FILE` (Mesa, mktemp dans `/tmp`, variable exportée à la session, donc héritée par le launcher).
-- La limite FPS existe aussi en fichier : `$GAMESCOPE_LIMITER_FILE`.
+- `$GAMESCOPE_LIMITER_FILE` n'est pas un réglage : gamescope y écrit 1 quand la limite est active, pour les jeux.
+- **La limite FPS passe par `gamescopectl debug_set_fps_limit <n>`** (0 = aucune). gamescope 3.17 remet la propriété `GAMESCOPE_FPS_LIMIT` à zéro en interne à chaque image (`_update_app_target_refresh_cycle`, encore vrai en 3.17.2) ; le launcher ne l'écrit plus que pour relire la valeur. La commande choisit aussi la fréquence d'écran : 60 → écran à 60 Hz. Vérifié sur Prey : `GAMESCOPE_LIMITER_FEEDBACK` = 1.
+- **Paliers proposés** : gamescope ne garde qu'une image sur N ; à 60/144 Hz, 40 et 45 donneraient 48, 90 et 120 rien. Le menu ne propose que les diviseurs des fréquences lues dans `--custom-refresh-rates` (`/proc/<GAMESCOPE_PID>/cmdline`), et tous les paliers sur un écran externe ou si l'option manque.
 
 **steamos-manager** (bus utilisateur, `com.steampowered.SteamOSManager1`) :
 - `PerformanceProfile1` : profils `low-power`, `balanced`, `performance`, `custom`. Défaut suggéré `custom`, actuel `performance`.
@@ -187,7 +189,8 @@ Relevé en lecture seule. Atomes listés par `strings` sur le binaire, car la co
 
 **Reste à mesurer en session de jeu** (manipulation physique requise) :
 - le point 4 (latence d'ouverture) ;
-- l'effet réel de `GAMESCOPE_DYNAMIC_REFRESH` et de `GAMESCOPE_FPS_LIMIT` ;
+- l'effet réel de `GAMESCOPE_DYNAMIC_REFRESH` (`GAMESCOPE_FPS_LIMIT` : mesuré
+  le 22/12/2026, sans effet, voir ci-dessous) ;
 - la réécriture à chaud du fichier mangoapp ;
 - l'apparition de `TdpLimit1` en profil `custom`.
 

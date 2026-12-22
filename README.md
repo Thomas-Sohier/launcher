@@ -64,7 +64,9 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   tactile** et **Gyroscope** (avec InputPlumber seulement ; choix mémorisé et
   remis après une veille ou un redémarrage). Le gyroscope n'arrive pas encore
   aux jeux : la manette virtuelle Xbox 360 n'en a pas. En dessous, le
-  profil de performance : *Mode* (Éco, Équilibré, Perf, Perso), *Images/s*,
+  profil de performance : *Mode* (Éco, Équilibré, Perf, Perso), *Images/s*
+  (seulement les limites que l'écran tient exactement : 30, 48, 60, 72 et 144
+  sur la Legion Go),
   *Image* (filtre d'agrandissement : FSR, NIS…), *Stats* (mangoapp) et, sous
   *Avancé*, puissance (TDP), fréquence GPU et netteté (0 à 20, 20 = le plus
   net ; avec FSR ou NIS seulement). Régler le TDP passe tout seul en *Perso*.

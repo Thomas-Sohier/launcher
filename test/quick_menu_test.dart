@@ -82,13 +82,23 @@ class _Port implements QuickSettingsPort {
 }
 
 class _Display implements DisplayPerfPort {
-  _Display([this.filter = ScalingFilter.linear]);
+  _Display([
+    this.filter = ScalingFilter.linear,
+    this.fps = 0,
+    this.screenRates = const [],
+  ]);
   final ScalingFilter filter;
+  final int fps;
+  final List<int> screenRates;
   final calls = <String>[];
 
   @override
-  Future<DisplayPerfState> read() async =>
-      DisplayPerfState(fpsLimit: 0, scalingFilter: filter, sharpness: 5);
+  Future<DisplayPerfState> read() async => DisplayPerfState(
+    fpsLimit: fps,
+    scalingFilter: filter,
+    sharpness: 5,
+    screenRates: screenRates,
+  );
   @override
   Future<void> setFpsLimit(int fps) async => calls.add('fps:$fps');
   @override
@@ -502,6 +512,18 @@ void main() {
     final global = (await c.read(perfProfilesProvider.future)).global;
     expect(global.fpsLimit, 45);
     expect(global.tdpWatts, 18);
+  });
+
+  test('the frame limit only offers what the screen holds exactly', () async {
+    // 45 was saved before: it is no longer offered, but still a start.
+    final display = _Display(ScalingFilter.linear, 45, const [60, 144]);
+    final (_, _, shell) = await setUp(display: display);
+    await press(shell, [NavKey.quickMenu, ...toFps]);
+    await press(shell, List.filled(5, NavKey.right));
+    expect(display.calls, ['fps:48', 'fps:60', 'fps:72', 'fps:144']);
+    display.calls.clear();
+    await press(shell, List.filled(6, NavKey.left));
+    expect(display.calls, ['fps:72', 'fps:60', 'fps:48', 'fps:30', 'fps:0']);
   });
 
   test('adjusting the TDP switches to the custom profile first', () async {

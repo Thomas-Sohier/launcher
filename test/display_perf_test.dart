@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
@@ -43,6 +44,13 @@ void main() {
     late _X11 x11;
     late Map<String, String> files;
     late int opens;
+    late List<String> commands;
+    late int exitCode;
+
+    Future<ProcessResult> run(String executable, List<String> args) async {
+      commands.add([executable, ...args].join(' '));
+      return ProcessResult(0, exitCode, '', 'no gamescope');
+    }
 
     LinuxDisplayPerf make({String? vrs = '/tmp/vrs'}) => LinuxDisplayPerf(
       openSession: () async {
@@ -52,12 +60,15 @@ void main() {
       vrsConfigPath: vrs,
       writer: (p, c) async => files[p] = c,
       reader: (p) async => files[p],
+      runner: run,
     );
 
     setUp(() {
       x11 = _X11();
       files = {};
       opens = 0;
+      commands = [];
+      exitCode = 0;
     });
 
     test('writes the documented atoms on the root window', () async {
@@ -127,6 +138,45 @@ void main() {
       );
     });
 
+    test('the frame limit goes through gamescopectl, 0 lifts it', () async {
+      final p = make();
+      await p.setFpsLimit(60);
+      await p.setFpsLimit(0);
+      expect(commands, [
+        'gamescopectl debug_set_fps_limit 60',
+        'gamescopectl debug_set_fps_limit 0',
+      ]);
+      expect((await p.read()).fpsLimit, 0);
+    });
+
+    test('a refused frame limit is reported and not read back', () async {
+      exitCode = 1;
+      final p = make();
+      await expectLater(
+        p.setFpsLimit(60),
+        throwsA(
+          isA<DisplayPerfException>().having(
+            (e) => e.setting,
+            'setting',
+            DisplayPerfSetting.fpsLimit,
+          ),
+        ),
+      );
+      expect((await p.read()).fpsLimit, 0);
+    });
+
+    test('screen rates come from the arguments of gamescope', () async {
+      expect((await make().read()).screenRates, isEmpty);
+      x11.props['GAMESCOPE_PID'] = [7];
+      expect((await make().read()).screenRates, isEmpty);
+      files['/proc/7/cmdline'] =
+          'gamescope\x00--custom-refresh-rates\x0060,144\x00--steam\x00';
+      expect((await make().read()).screenRates, [60, 144]);
+      // They describe the built-in panel only.
+      x11.props['GAMESCOPE_DISPLAY_IS_EXTERNAL'] = [1];
+      expect((await make().read()).screenRates, isEmpty);
+    });
+
     test('X11 failure becomes a typed exception, reads degrade', () async {
       x11.fail = true;
       final p = make();
@@ -150,6 +200,7 @@ void main() {
           if (attempts++ == 0) throw const X11Exception('no display');
           return x11;
         },
+        runner: run,
       );
       await expectLater(
         p.setFpsLimit(30),

@@ -25,7 +25,8 @@ Valeurs réellement en place, à lire pendant un jeu (sur la console, par SSH) :
 
 ```bash
 # Propriétés absentes = valeurs par défaut de gamescope
-DISPLAY=:0 xprop -root GAMESCOPE_FPS_LIMIT GAMESCOPE_NEW_SCALING_FILTER GAMESCOPE_SHARPNESS
+# Limite d'images réellement active : GAMESCOPE_LIMITER_FEEDBACK = 1
+DISPLAY=:0 xprop -root GAMESCOPE_FPS_LIMIT GAMESCOPE_LIMITER_FEEDBACK GAMESCOPE_NEW_SCALING_FILTER GAMESCOPE_SHARPNESS
 # Profil de puissance, puis TDP (n'existe qu'en « Perso »)
 M='com.steampowered.SteamOSManager1 /com/steampowered/SteamOSManager1 com.steampowered.SteamOSManager1'
 busctl --user get-property $M.PerformanceProfile1 PerformanceProfile
@@ -64,7 +65,8 @@ Lignes absentes ou bloquées (les noter, avec la raison affichée) :
 Mettre *Stats* sur « Détaillé » pour voir l'effet.
 
 - [ ] **Stats** : chaque niveau change l'affichage sans relancer le jeu.
-- [ ] **Images/s** : 30, 40, 60 respectés par le compteur ; « FPS illimités » libère.
+- [ ] **Images/s** : 30, 48, 60, 72, 144 proposés et respectés par le compteur ;
+      « FPS illimités » libère.
 - [ ] **Mode** : Éco, Équilibré, Perf et Perso changent les watts affichés.
 - [ ] **TDP** depuis un autre mode que Perso : passe seul en Perso, sans message
       d'erreur. Délai constaté : … s (limite : 2 s)
