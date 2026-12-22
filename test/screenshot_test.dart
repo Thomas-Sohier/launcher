@@ -708,6 +708,7 @@ void main() {
     String? address,
     Size screenSize = const Size(1920, 1080),
     List<MenuEntry> applications = const [],
+    bool screenBlanking = false,
   }) {
     return scoped(
       uiScale: uiScale,
@@ -727,6 +728,7 @@ void main() {
           address: address,
           screenSize: screenSize,
           applications: applications,
+          screenBlanking: screenBlanking,
         ),
         settings: config.settings.copyWith(
           gameFolders: const ['/home/thomas/Games', '/media/thomas/USB/Jeux'],
@@ -1295,6 +1297,21 @@ void main() {
       1280,
       720,
       settings(categoryIndex: 2, rowIndex: 2, onContent: true, uiScale: 1.5),
+    ),
+  );
+  testWidgets(
+    'Display settings, screen off selected 1920x1080',
+    (t) => capture(
+      t,
+      'settings_screen_off_1920x1080',
+      1920,
+      1080,
+      settings(
+        categoryIndex: 2,
+        rowIndex: 4,
+        onContent: true,
+        screenBlanking: true,
+      ),
     ),
   );
   testWidgets(

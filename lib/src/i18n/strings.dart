@@ -312,6 +312,10 @@ const _fr = <String, String>{
   'Brightness control is not available':
       'Réglage de la luminosité indisponible',
   'No backlight found': 'Aucun rétroéclairage trouvé',
+  'Screen off': 'Extinction de l’écran',
+  'Never': 'Jamais',
+  'Idle time on the home screen; the machine stays awake':
+      'Inactivité à l’accueil ; la machine ne se met pas en veille',
   'steamos-manager is not available': 'steamos-manager est indisponible',
   'System Settings': 'Paramètres système',
   'Language': 'Langue',

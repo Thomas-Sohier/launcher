@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
@@ -35,8 +36,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   void enter() => state = const SettingsNavState();
 
   /// Rows of [category] that can take the focus: inactive ones are skipped.
-  List<int> _selectable(CatDef category) =>
-      category.selectableRowIndexesFor(ref.read(settingsProvider));
+  List<int> _selectable(CatDef category) => category.selectableRowIndexesFor(
+    ref.read(settingsProvider),
+    screenBlanking: ref.read(screenPowerPortProvider).isSupported,
+  );
 
   /// Learning and setting a number keep the focus where it is.
   bool get _busy => state.learning || state.editing;
@@ -207,5 +210,6 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     // Loading and failure both leave the machine's rows empty, never wrong.
     system: system.value ?? const SystemInfo(),
     address: address,
+    screenBlanking: ref.watch(screenPowerPortProvider).isSupported,
   );
 });

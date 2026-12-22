@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Watches the termination signals for the lifetime of the app. Read once by
@@ -28,6 +29,15 @@ final terminationHandlerProvider = Provider<void>((ref) {
     if (stopping) return;
     stopping = true;
     Log.app.info('termination: $signal, shutting down');
+    try {
+      // Screen on and brightness back before anything that could hang.
+      await ref
+          .read(screenBlankerProvider)
+          .dispose()
+          .timeout(const Duration(seconds: 2));
+    } catch (e) {
+      Log.app.warning('termination: screen restore failed', e);
+    }
     try {
       // The game in progress: its time is only saved every few minutes.
       await ref

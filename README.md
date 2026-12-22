@@ -62,6 +62,14 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   confirmation (*Annuler* sélectionné par défaut).
 - **Menu Alimentation** : *Veille*, *Redémarrer* et *Éteindre* (avec
   confirmation pour les deux dernières).
+- **Extinction de l'écran (session de jeu gamescope)** : à l'accueil, sans
+  application au premier plan, l'écran s'atténue puis s'éteint après le délai de
+  *Paramètres › Affichage › Extinction de l'écran* (atténuation 30 s avant). La
+  console n'est pas mise en veille. L'appui qui rallume un écran éteint ne fait
+  rien d'autre ; pendant l'atténuation, les commandes agissent normalement. Une
+  session conservée *En pause* n'empêche pas l'extinction. Ailleurs (Sway, KDE,
+  gamescope imbriqué, Windows, macOS), le système gère son écran et le réglage
+  n'est pas affiché.
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
 - **Menu rapide (Legion Go)** : panneau à droite, sans onglets ; le jeu continue
@@ -268,6 +276,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 |---|---|---|
 | `accent` | `"#00E5FF"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Affichage* : cyan, bleu, violet, vert, orange, rouge, blanc) |
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
+| `screen_off_minutes` | `5` | Extinction de l'écran au repos à l'accueil, en session de jeu gamescope : `0` (jamais), `2`, `5`, `10`, `15` ou `30` ; une autre valeur est ramenée à la plus proche |
 | `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
 | `home_row_limit` | `12` | Tuiles avant *Tous les logiciels* (`6` à `100`) |
 | `grid_columns` | `5` | Colonnes de la grille d'un dossier ouvert et de *Tous les logiciels* (`3` à `10`, *Paramètres › Accueil › Colonnes de la grille*) |
@@ -339,6 +348,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 |---|---|
 | Manette perdue après un redémarrage d'InputPlumber | Le launcher la reprend seul en quelques secondes ; sinon relancer la session (`steamosctl switch-to-game-mode`) |
 | Bouton Guide non détecté | Permissions `/dev/input/event*` (groupe `input` ou règle udev) et binding appris dans *Paramètres › Manettes* |
+| L'écran ne s'éteint pas au repos (session de jeu) | La ligne *Extinction de l'écran* n'apparaît qu'avec `XDG_CURRENT_DESKTOP=gamescope` dans l'environnement du launcher ; sinon, `launcher.log` (`screen:`) et `gamescopectl drm_sleep_internal_screen 1` / `0` à la main |
 | Launcher mal placé sous Sway | Patch `app_id = fl_launcher` ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) |
 | Texte flou | `swaymsg -t get_outputs` : laisser `scale 1` dans Sway et utiliser *Taille de l'interface* |
 | Écran du launcher ou fenêtre vide alors que le jeu tourne (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` puis `xprop -id <fenêtre du jeu> STEAM_GAME` : la fenêtre du jeu doit porter l'appid de la base layer. Le launcher le pose sur toute fenêtre ouverte par le groupe de process de l'appli (frontend d'AppImage qui lance le vrai jeu) ; voir [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |

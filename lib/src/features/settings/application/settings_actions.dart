@@ -84,6 +84,13 @@ class SettingsActions {
           settings.copyWith(tileAspectRatio: next.ratio),
           _strings.labelled('Tile shape', _strings.text(next.label)),
         );
+      case SettingsRowAction.cycleScreenOff:
+        final settings = ref.read(settingsProvider);
+        final minutes = nextScreenOffChoice(settings.screenOffMinutes);
+        await _save(
+          settings.copyWith(screenOffMinutes: minutes),
+          _strings.labelled('Screen off', screenOffLabel(minutes, _strings)),
+        );
       case SettingsRowAction.toggleSoundEffects:
         final settings = ref.read(settingsProvider);
         final enabled = !settings.soundEffects;

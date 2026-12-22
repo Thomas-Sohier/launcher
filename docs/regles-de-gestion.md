@@ -148,6 +148,8 @@ Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
 | RG-ENT-09 | Tactile : le premier appui sélectionne, le second vaut **A**. |
 | RG-ENT-10 | Un curseur en butée le signale par un son différent de celui du déplacement. |
 | RG-ENT-11 | Si le service de manette redémarre (InputPlumber), le launcher la **reprend seul**, avec l'isolation qui correspond à la situation du moment (launcher, menu ou jeu) ; aucune touche ne reste enfoncée. |
+| RG-ENT-12 | En session de jeu gamescope, l'écran d'un accueil au repos s'atténue 30 s avant le délai choisi, puis s'éteint ; jamais avec une application au premier plan ou en démarrage. La machine ne dort pas. |
+| RG-ENT-13 | L'appui qui rallume un écran éteint ne fait rien d'autre, relâchement et répétition compris. Sur un écran seulement atténué, il agit. |
 
 ## 5. Menu rapide et profils de performance — `RG-PERF`
 

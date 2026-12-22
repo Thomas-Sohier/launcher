@@ -328,6 +328,7 @@ class Settings {
     this.soundEffects = true,
     this.soundVolume = 0.7,
     this.soundDevice = 'default',
+    this.screenOffMinutes = defaultScreenOffMinutes,
   }) : _fallbackBindings = fallbackBindings,
        _folderSources = folderSources,
        _hiddenEntryIds = hiddenEntryIds,
@@ -447,6 +448,22 @@ class Settings {
   /// ALSA PCM the sounds are played on; read once at startup.
   final String soundDevice;
 
+  /// Idle minutes on the home before the screen goes off (`screen_off_minutes`,
+  /// 0 = never), one of [screenOffChoices]. Only where the launcher blanks the
+  /// screen itself (dedicated gamescope session).
+  final int screenOffMinutes;
+  static const defaultScreenOffMinutes = 5;
+  static const screenOffChoices = [0, 2, 5, 10, 15, 30];
+
+  /// A hand-written value snaps to the nearest offered delay.
+  static int _screenOffFrom(Object? value) {
+    if (value is! num || value < 0) return defaultScreenOffMinutes;
+    if (value == 0) return 0;
+    return screenOffChoices
+        .skip(1)
+        .reduce((a, b) => (a - value).abs() <= (b - value).abs() ? a : b);
+  }
+
   factory Settings.fromMap(Map<String, dynamic> m) {
     Duration ms(String key, Duration fallback) {
       final v = m[key];
@@ -537,6 +554,7 @@ class Settings {
         final String device when device.trim().isNotEmpty => device.trim(),
         _ => 'default',
       },
+      screenOffMinutes: _screenOffFrom(m['screen_off_minutes']),
     );
   }
 
@@ -584,6 +602,7 @@ class Settings {
     bool? soundEffects,
     double? soundVolume,
     String? soundDevice,
+    int? screenOffMinutes,
   }) {
     return Settings(
       background: background ?? this.background,
@@ -628,6 +647,7 @@ class Settings {
       soundEffects: soundEffects ?? this.soundEffects,
       soundVolume: soundVolume ?? this.soundVolume,
       soundDevice: soundDevice ?? this.soundDevice,
+      screenOffMinutes: screenOffMinutes ?? this.screenOffMinutes,
     );
   }
 
@@ -686,6 +706,7 @@ class Settings {
       soundEffects: pick((s) => s.soundEffects),
       soundVolume: pick((s) => s.soundVolume),
       soundDevice: pick((s) => s.soundDevice),
+      screenOffMinutes: pick((s) => s.screenOffMinutes),
     );
   }
 
@@ -734,6 +755,7 @@ class Settings {
       'sound_effects': soundEffects,
       'sound_volume': soundVolume,
       'sound_device': soundDevice,
+      'screen_off_minutes': screenOffMinutes,
     };
   }
 
@@ -786,7 +808,8 @@ class Settings {
           language == other.language &&
           soundEffects == other.soundEffects &&
           soundVolume == other.soundVolume &&
-          soundDevice == other.soundDevice;
+          soundDevice == other.soundDevice &&
+          screenOffMinutes == other.screenOffMinutes;
 
   @override
   int get hashCode => Object.hashAll([
@@ -830,6 +853,7 @@ class Settings {
     soundEffects,
     soundVolume,
     soundDevice,
+    screenOffMinutes,
   ]);
 }
 

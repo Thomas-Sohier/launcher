@@ -447,6 +447,20 @@ sur l'horloge monotone (`Stopwatch`), qui n'avance pas pendant la veille :
 l'appui qui réveille la machine ne la rendort pas. Backend evdev (Sway) : pas
 de règle, le compositeur garde la main.
 
+**Écran au repos.** `features/idle/` porte deux rôles distincts :
+`ScreenIdlePort` empêche un bureau d'assombrir l'écran, `ScreenPowerPort`
+(`linux_screen_power.dart` : `gamescopectl drm_sleep_{internal,external}_screen`,
+retour de veille par le signal logind `PrepareForSleep`) l'éteint en session
+gamescope dédiée (`isDedicatedGamescopeSession`, choix dans
+`providers/screen_idle_providers.dart`, repli `UnsupportedScreenPower`).
+`ScreenBlanker` tient le délai avec une seule minuterie, réarmée depuis la
+dernière activité ; la luminosité passe par `QuickSettingsPort`
+(`readBrightness` / `setBrightness`), sans être écrasée si elle a changé entre
+temps, et le menu rapide attend `restoring` avant de la lire. L'appui qui
+réveille est avalé à trois entrées : `ShellController._onNav` / Guide (manette),
+`NavigationInputRegion.intercept` (clavier) et `WakeShield` (tactile, souris).
+`SIGTERM` rallume l'écran avant le reste (`termination_providers.dart`).
+
 **Menu rapide — radios.** `ConnectivityPort` (`quick_menu/application/connectivity_port.dart`)
 expose `read()` / `watch()` / `setWifi` / `setBluetooth` / `setAirplaneMode` et ses propres
 types (`ConnectivityStatus`, `ConnectivityException`). Linux

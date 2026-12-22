@@ -1,11 +1,20 @@
-// Keeps the screen awake while the controller is in use (see
-// features/idle). The only place that knows which idle backends exist.
+// The screen of an idle launcher (see features/idle): keeping it awake on a
+// desktop, blanking it in the dedicated game session. The only place that
+// knows which idle backends exist.
 
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/idle/application/linux_screen_idle.dart';
+import 'package:switch_launcher/src/features/idle/application/linux_screen_power.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
+import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 
 ScreenIdlePort platformScreenIdle() {
   if (Platform.isLinux) return LinuxScreenIdle();
@@ -20,4 +29,53 @@ final screenIdlePortProvider = Provider<ScreenIdlePort>((ref) {
   final port = createScreenIdlePort();
   ref.onDispose(port.dispose);
   return port;
+});
+
+ScreenPowerPort platformScreenPower() {
+  if (Platform.isLinux && isDedicatedGamescopeSession(Platform.environment)) {
+    return LinuxScreenPower();
+  }
+  return const UnsupportedScreenPower();
+}
+
+/// Default factory, swapped by `test/flutter_test_config.dart`.
+ScreenPowerPort Function() createScreenPowerPort = platformScreenPower;
+
+/// Disposed by [screenBlankerProvider], which restores the screen first.
+final screenPowerPortProvider = Provider<ScreenPowerPort>(
+  (_) => createScreenPowerPort(),
+);
+
+/// Monotonic clock of the blanking delay; null: the process stopwatch.
+final idleClockProvider = Provider<Duration Function()?>((_) => null);
+
+/// The launcher owns the screen: no application on it nor about to be. A
+/// session retained behind the home does not count.
+bool _atHome(LifecycleSnapshot? snapshot) =>
+    snapshot == null ||
+    (!snapshot.launching &&
+        (snapshot.state.isTerminal ||
+            snapshot.guideState == GuideSessionState.retained));
+
+final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
+  final quick = ref.watch(quickSettingsPortProvider);
+  final screen = ref.watch(screenPowerPortProvider);
+  final blanker = ScreenBlanker(
+    screen: screen,
+    readBrightness: quick.readBrightness,
+    writeBrightness: quick.setBrightness,
+    monotonic: ref.watch(idleClockProvider),
+  );
+  ref.onDispose(blanker.dispose);
+  // Elsewhere the blanker stays inert: nothing to follow.
+  if (!screen.isSupported) return blanker;
+  ref.listen(
+    lifecycleSnapshotProvider.select((s) => _atHome(s.value)),
+    (_, atHome) => blanker.setAtHome(atHome),
+    fireImmediately: true,
+  );
+  ref.listen(settingsProvider.select((s) => s.screenOffMinutes), (_, minutes) {
+    blanker.setDelay(minutes == 0 ? null : Duration(minutes: minutes));
+  }, fireImmediately: true);
+  return blanker;
 });

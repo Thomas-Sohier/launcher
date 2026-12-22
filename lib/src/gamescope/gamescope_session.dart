@@ -16,3 +16,16 @@ String? nextXwaylandDisplay(
   final next = int.parse(current.group(1)!) + 1;
   return socketExists('/tmp/.X11-unix/X$next') ? ':$next' : null;
 }
+
+/// La session de jeu dédiée (sans bureau dessous) : ses fichiers de session
+/// déclarent `DesktopNames=gamescope`. Un gamescope imbriqué garde le nom du
+/// bureau hôte, qui gère alors lui-même la veille de l'écran.
+bool isDedicatedGamescopeSession(Map<String, String> environment) {
+  if (!isGamescopeSession(environment)) return false;
+  final desktops = (environment['XDG_CURRENT_DESKTOP'] ?? '')
+      .toLowerCase()
+      .split(':')
+      .where((name) => name.isNotEmpty);
+  if (desktops.isEmpty) return environment['SWAYSOCK']?.isEmpty ?? true;
+  return desktops.contains('gamescope');
+}

@@ -41,6 +41,9 @@ class _Port implements QuickSettingsPort {
   bool failVolume = false;
 
   @override
+  Future<double?> readBrightness() async => 0.5;
+
+  @override
   Future<QuickSettings> read() async => QuickSettings(
     brightness: 0.5,
     volume: 0.4,

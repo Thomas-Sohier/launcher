@@ -5,6 +5,7 @@ enum SettingsRowAction {
   cycleLanguage,
   cycleAccent,
   cycleTileRatio,
+  cycleScreenOff,
   cycleFolderSources,
   toggleHomeOrder,
   toggleSoundEffects,

@@ -186,6 +186,19 @@ Pour un essai sans mise en veille, les clés `DimDisplayWhenIdle=false`,
 coupent ces délais ; garder une copie (`powerdevilrc.bak`) et la remettre
 après l'essai (vu le 21/12/2026).
 
+**Extinction de l'écran en session de jeu** : le launcher l'éteint avec les
+ConVar de gamescope, seulement si `XDG_CURRENT_DESKTOP` vaut `gamescope`. Pour
+vérifier l'environnement, puis rallumer à la main un écran resté noir :
+
+```bash
+tr '\0' '\n' < /proc/$(pgrep -x switch_launcher)/environ | grep -E 'XDG_CURRENT_DESKTOP|GAMESCOPE_WAYLAND'
+gamescopectl drm_sleep_internal_screen 0
+gamescopectl drm_sleep_external_screen 0
+```
+
+Depuis SSH, `gamescopectl` a besoin de `XDG_RUNTIME_DIR=/run/user/1000` et
+`GAMESCOPE_WAYLAND_DISPLAY=gamescope-0`.
+
 **Bouton power en session de jeu** : `/etc/systemd/logind.conf.d/deck.conf`
 (image Bazzite) contient `HandlePowerKey=ignore`, car Steam gère le bouton.
 Dans la session du launcher, c'est le launcher qui le lit (`Power Button`,

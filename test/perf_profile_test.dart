@@ -48,6 +48,8 @@ class _Quick implements QuickSettingsPort {
   _Quick(this.log);
   final List<String> log;
   @override
+  Future<double?> readBrightness() async => null;
+  @override
   Future<QuickSettings> read() async => QuickSettings(
     profiles: const ['balanced', 'custom'],
     profile: profile,

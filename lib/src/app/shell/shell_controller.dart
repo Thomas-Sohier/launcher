@@ -8,6 +8,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -27,6 +28,7 @@ import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
@@ -74,6 +76,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final KeyRepeater _repeater;
   late final PowerButton _powerButton;
   late final TouchRouter _touch;
+  late ScreenBlanker _blanker;
 
   @override
   ShellMode build() {
@@ -100,6 +103,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     ref.onDispose(_repeater.cancel);
     _powerButton = PowerButton(onPress: _sleepFromPowerButton);
 
+    _blanker = ref.watch(screenBlankerProvider);
+
     final input = _feedback.input;
     final subs = <StreamSubscription<dynamic>>[
       input.onKey.listen(
@@ -110,6 +115,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       // Guide is a diagnostic input while the Controllers route is visible;
       // it must not trigger the global lifecycle action behind that page.
       input.onGuide.listen((_) {
+        if (_blanker.press(#guide)) return;
         Log.guide.info(
           'Guide event (mode=${state.name}, modal=${ref.read(modalProvider)?.runtimeType}, '
           'lifecycle=${_lifecycle == null ? 'none' : _lifecycle!.state.name})',
@@ -131,6 +137,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       input.onActivity.listen((_) {
         _lifecycle?.wakeDisplay();
         ref.read(screenIdlePortProvider).reportActivity();
+        _blanker.activity();
       }),
       input.onLearned.listen(_onLearned),
       input.onError.listen((message) {
@@ -198,6 +205,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   // --- Routage des entrées Gamepad (§5.2) ------------------------------------
 
   void _onNav(NavEvent e) {
+    // The press that wakes a blanked screen does nothing else.
+    if (e.isDown ? _blanker.press(e.key) : _blanker.release(e.key)) return;
     // The power button sleeps the machine from any surface, even in a game.
     if (e.key == NavKey.power) {
       _powerButton.handle(e);
@@ -206,6 +215,17 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     if (e.isDown) navigate(e.key); // Press edge only
     // A held direction repeats in the launcher, never towards a game.
     _repeater.handle(e);
+  }
+
+  /// A hardware keyboard event, before it is read as navigation; true: it
+  /// only woke the screen. [key] is null for a key without a mapping.
+  bool wakeKey(NavKey? key, KeyEvent event) {
+    final id = key ?? event.physicalKey;
+    return switch (event) {
+      KeyDownEvent() => _blanker.press(id),
+      KeyUpEvent() => _blanker.release(id),
+      _ => _blanker.repeat(id),
+    };
   }
 
   /// Press of the power button: sleep, as on a console.

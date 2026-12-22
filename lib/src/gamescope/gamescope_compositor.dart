@@ -230,7 +230,8 @@ class GamescopeCompositor implements CompositorPort {
     await _setBaseLayer(gamescopeLauncherAppId);
   });
 
-  /// Gamescope rallume l'écran lui-même (pas de DPMS côté client) : sans effet.
+  /// Sans effet : l'écran n'est éteint que par le launcher, qui le rallume
+  /// lui-même (`features/idle/`).
   @override
   Future<void> wakeDisplay() async {}
 

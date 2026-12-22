@@ -330,7 +330,10 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final nav = _nav;
     final cat = _cat;
     final rowIndex = nav.rowIndex;
-    final selectable = cat.selectableRowIndexesFor(widget.settings);
+    final selectable = cat.selectableRowIndexesFor(
+      widget.settings,
+      screenBlanking: widget.view.screenBlanking,
+    );
     final duration = animate
         ? context.style.settings.scrollAnimation
         : Duration.zero;
@@ -381,7 +384,10 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
   @override
   Widget build(BuildContext context) {
     final cat = _cat;
-    final selectable = cat.selectableRowIndexesFor(widget.settings);
+    final selectable = cat.selectableRowIndexesFor(
+      widget.settings,
+      screenBlanking: widget.view.screenBlanking,
+    );
     if (_rowKeys.length != cat.rows.length) {
       _rowKeys = List.generate(cat.rows.length, (_) => GlobalKey());
     }
@@ -397,17 +403,20 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
               children: [
                 _CategoryHeading(cat: cat),
                 for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
-                  KeyedSubtree(
-                    key: _rowKeys[rowIndex],
-                    child: _SettingRowHost(
-                      fixedNav: widget.fixedNav,
-                      cat: cat,
-                      rowIndex: rowIndex,
-                      selectable: selectable.contains(rowIndex),
-                      view: widget.view,
-                      settings: widget.settings,
+                  if (cat.rows[rowIndex].isShown(
+                    screenBlanking: widget.view.screenBlanking,
+                  ))
+                    KeyedSubtree(
+                      key: _rowKeys[rowIndex],
+                      child: _SettingRowHost(
+                        fixedNav: widget.fixedNav,
+                        cat: cat,
+                        rowIndex: rowIndex,
+                        selectable: selectable.contains(rowIndex),
+                        view: widget.view,
+                        settings: widget.settings,
+                      ),
                     ),
-                  ),
               ],
             ),
           ),
@@ -467,7 +476,10 @@ class _SettingRowHost extends ConsumerWidget {
             }),
           );
     final strings = context.launcher.strings;
-    final next = rowIndex + 1 < cat.rows.length ? cat.rows[rowIndex + 1] : null;
+    final next = cat.rows
+        .skip(rowIndex + 1)
+        .where((row) => row.isShown(screenBlanking: view.screenBlanking))
+        .firstOrNull;
     final tile = SettingRowTile(
       def: def,
       isSelected: isSelected,

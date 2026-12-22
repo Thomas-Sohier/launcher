@@ -96,6 +96,10 @@ final _fields =
         set: (s) => s.copyWith(overscanSafeAreaFraction: .1),
         get: (s) => s.overscanSafeAreaFraction,
       ),
+      'screenOffMinutes': (
+        set: (s) => s.copyWith(screenOffMinutes: 15),
+        get: (s) => s.screenOffMinutes,
+      ),
       'uiScale': (set: (s) => s.copyWith(uiScale: 1.25), get: (s) => s.uiScale),
       'folderSources': (
         set: (s) => s.copyWith(folderSources: {'steam'}),

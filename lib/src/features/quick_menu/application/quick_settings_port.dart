@@ -183,6 +183,9 @@ Future<TdpRange?> waitForTdp(QuickSettingsPort port, Delay delay) async {
 
 abstract interface class QuickSettingsPort {
   Future<QuickSettings> read();
+
+  /// La luminosité seule (0..1), nulle sans rétroéclairage.
+  Future<double?> readBrightness();
   Future<void> setBrightness(double value);
   Future<void> setVolume(double value);
   Future<void> setPerformanceProfile(String id);
@@ -211,6 +214,8 @@ class UnsupportedQuickSettings implements QuickSettingsPort {
 
   @override
   Future<QuickSettings> read() async => QuickSettings.unavailable;
+  @override
+  Future<double?> readBrightness() async => null;
   @override
   Future<void> dispose() async {}
   @override

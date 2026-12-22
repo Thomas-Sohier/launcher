@@ -93,7 +93,13 @@ void main() {
     navigation.down();
     expect(container.read(settingsNavProvider).category.title, 'Display');
     expect(navigation.intoContent(), isTrue);
-    final rows = container.read(settingsNavProvider).category.rows;
+    // Without screen blanking, its row is neither shown nor focusable.
+    final rows = container
+        .read(settingsNavProvider)
+        .category
+        .rows
+        .where((row) => row.isShown(screenBlanking: false))
+        .toList();
     expect(
       [for (final row in rows) row.label],
       ['Language', 'Accent colour', 'Interface size', 'Tile shape'],

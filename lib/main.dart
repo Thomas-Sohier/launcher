@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
+import 'package:switch_launcher/src/app/input/wake_shield.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/low_battery_alerts.dart';
 import 'package:switch_launcher/src/app/router.dart';
@@ -27,6 +28,7 @@ import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
@@ -145,26 +147,30 @@ class _ShellHost extends ConsumerWidget {
     final shell = ref.read(shellControllerProvider.notifier);
     return NavigationInputRegion(
       onNavigate: shell.navigate,
-      child: TouchInput(
-        onTouch: shell.touch,
-        child: Stack(
-          children: [
-            if (child != null) child!,
-            // RepaintBoundary limite les invalidations de peinture du toast ; il ne
-            // constitue pas une garantie de build ou de cache raster.
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: RepaintBoundary(child: ToastLayer()),
-            ),
-            // Volume / brightness indicator, top left (the volume keys' side).
-            const Positioned(
-              left: 0,
-              top: 0,
-              child: RepaintBoundary(child: LevelOsdLayer()),
-            ),
-          ],
+      intercept: shell.wakeKey,
+      child: WakeShield(
+        blanker: ref.watch(screenBlankerProvider),
+        child: TouchInput(
+          onTouch: shell.touch,
+          child: Stack(
+            children: [
+              if (child != null) child!,
+              // RepaintBoundary limite les invalidations de peinture du toast ; il ne
+              // constitue pas une garantie de build ou de cache raster.
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: RepaintBoundary(child: ToastLayer()),
+              ),
+              // Volume / brightness indicator, top left (the volume keys' side).
+              const Positioned(
+                left: 0,
+                top: 0,
+                child: RepaintBoundary(child: LevelOsdLayer()),
+              ),
+            ],
+          ),
         ),
       ),
     );

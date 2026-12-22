@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/catalog/application/play_time.dart'
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -65,6 +66,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   PerfProfileStore.createDefault = MemoryPerfProfileStore.new;
   // ...nor holds an idle inhibition on the session bus.
   createScreenIdlePort = () => const UnsupportedScreenIdle();
+  // ...nor switches their screens off.
+  createScreenPowerPort = () => const UnsupportedScreenPower();
   // ...nor asks steamos-manager whether a desktop session exists.
   createDesktopModePort = () => const UnsupportedDesktopMode();
   await testMain();

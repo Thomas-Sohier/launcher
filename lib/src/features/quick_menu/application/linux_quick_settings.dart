@@ -89,6 +89,9 @@ class LinuxQuickSettings implements QuickSettingsPort {
     }
   }
 
+  @override
+  Future<double?> readBrightness() => _readBrightness();
+
   Future<double?> _readBrightness() async {
     try {
       final b = await _backlight.read();

@@ -28,6 +28,7 @@ class RowDef {
     this.isCommand = false,
     this.description,
     this.enabledWhen,
+    this.needsScreenBlanking = false,
   });
   final String label;
   final RowValue? value;
@@ -54,6 +55,12 @@ class RowDef {
   /// The row only has an effect while this holds (volume needs sound
   /// effects); null means always.
   final bool Function(Settings settings)? enabledWhen;
+
+  /// Shown only where the launcher blanks the screen itself.
+  final bool needsScreenBlanking;
+
+  bool isShown({required bool screenBlanking}) =>
+      screenBlanking || !needsScreenBlanking;
 
   /// Whether the row is active under [settings].
   bool isEnabled(Settings settings) => enabledWhen?.call(settings) ?? true;
@@ -126,9 +133,14 @@ class CatDef {
 
   /// [selectableRowIndexes] without the rows that are inactive under
   /// [settings] (`enabledWhen`): the focus skips them.
-  List<int> selectableRowIndexesFor(Settings settings) => [
+  List<int> selectableRowIndexesFor(
+    Settings settings, {
+    bool screenBlanking = false,
+  }) => [
     for (final i in selectableRowIndexes)
-      if (rows[i].isEnabled(settings)) i,
+      if (rows[i].isEnabled(settings) &&
+          rows[i].isShown(screenBlanking: screenBlanking))
+        i,
   ];
 }
 
@@ -176,6 +188,14 @@ String tileRatioChoiceLabel(double ratio, AppStrings strings) =>
   );
   return settingsTileRatioChoices[(current + 1) %
       settingsTileRatioChoices.length];
+}
+
+String screenOffLabel(int minutes, AppStrings strings) =>
+    minutes == 0 ? strings.text('Never') : '$minutes min';
+
+int nextScreenOffChoice(int current) {
+  const choices = Settings.screenOffChoices;
+  return choices[(choices.indexOf(current) + 1) % choices.length];
 }
 
 /// Volume steps offered by Settings; `sound_volume` may hold any value.
@@ -342,6 +362,14 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.cycleTileRatio,
       cycles: true,
       preview: (s) => s.tileAspectRatio,
+    ),
+    RowDef(
+      'Screen off',
+      value: (v, s, strings) => screenOffLabel(s.screenOffMinutes, strings),
+      action: SettingsRowAction.cycleScreenOff,
+      cycles: true,
+      needsScreenBlanking: true,
+      description: 'Idle time on the home screen; the machine stays awake',
     ),
   ]),
   CatDef('Home', Icons.home_outlined, [

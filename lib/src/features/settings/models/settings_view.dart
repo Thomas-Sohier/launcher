@@ -14,6 +14,7 @@ class SettingsView {
     this.system = const SystemInfo(),
     this.address,
     this.screenSize,
+    this.screenBlanking = false,
   });
 
   final Binding guideBinding;
@@ -39,6 +40,9 @@ class SettingsView {
   /// hands it in ([withScreenSize]) instead of the port guessing.
   final Size? screenSize;
 
+  /// The launcher switches the idle screen off itself here.
+  final bool screenBlanking;
+
   @override
   bool operator ==(Object other) =>
       other is SettingsView &&
@@ -49,7 +53,8 @@ class SettingsView {
       listEquals(applications, other.applications) &&
       system == other.system &&
       address == other.address &&
-      screenSize == other.screenSize;
+      screenSize == other.screenSize &&
+      screenBlanking == other.screenBlanking;
 
   @override
   int get hashCode => Object.hash(
@@ -61,6 +66,7 @@ class SettingsView {
     system,
     address,
     screenSize,
+    screenBlanking,
   );
 
   /// Same view, told the screen it is drawn on.
@@ -73,5 +79,6 @@ class SettingsView {
     system: system,
     address: address,
     screenSize: size,
+    screenBlanking: screenBlanking,
   );
 }

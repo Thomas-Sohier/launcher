@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
+import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
@@ -34,6 +35,9 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
       (((from ?? 0) + direction * step).clamp(0.0, 1.0) * 100).round() / 100;
 
   Future<void> load() async {
+    // Never show the dimmed level of an idle screen as the player's setting.
+    final restoring = ref.read(screenBlankerProvider).restoring;
+    if (restoring != null) await restoring;
     try {
       state = await _port.read();
     } on Object catch (e) {
@@ -95,6 +99,11 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
 
   /// Moves [row] by [direction] (-1 / +1). Throws [QuickSettingsException].
   Future<void> adjust(QuickRow row, int direction) async {
+    // The idle restoration must not overwrite this change.
+    final restoring = row == QuickRow.brightness
+        ? ref.read(screenBlankerProvider).restoring
+        : null;
+    if (restoring != null) await restoring;
     final s = state;
     Log.quickMenu.fine('adjust ${row.name} ($direction)');
     try {
