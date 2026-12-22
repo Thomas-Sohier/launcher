@@ -115,6 +115,9 @@ les profils de performance, jamais l'`id` nu de `config.toml`.
 | RG-HIS-01 | Un lancement est noté quand l'application passe à `running`, une fois par session. Un démarrage raté ou une reprise ne comptent pas. |
 | RG-HIS-02 | 200 entrées au plus. Un fichier absent ou abîmé vaut un historique vide : il ne bloque jamais le démarrage. |
 | RG-HIS-03 | « Dernier lancement … il y a 2 h » se met à jour tout seul, chaque minute. |
+| RG-HIS-04 | Le temps de jeu d'une application ne compte que lorsqu'elle tourne à l'écran (menu rapide compris, menu Guide compris sur un flux `realtime`) : ni démarrage, ni pause, ni session laissée à l'accueil, ni veille. |
+| RG-HIS-05 | Il est enregistré à chaque pause et fin, et toutes les 5 min en jeu. Il n'est pas plafonné comme l'historique et survit au retrait d'une application. Une application dégelée après un crash du launcher n'est plus comptée. |
+| RG-HIS-06 | Affichage sur la ligne *Dernier lancement* : rien sous 1 min, « 25 min jouées », « 1 h 30 jouées », heures entières à partir de 10 h. |
 
 ### Dossiers de jeux
 
@@ -202,9 +205,10 @@ Tests : `config_test.dart`, `config_reload_test.dart`,
 |---|---|---|
 | `~/.config/switch-launcher/config.toml` | réglages, applications ajoutées, favoris, masquées | absent : recréé ; illisible en cours de route : RG-CFG-02 |
 | `$XDG_STATE_HOME/switch-launcher/history.json` | historique | historique vide |
+| `$XDG_STATE_HOME/switch-launcher/play_time.json` | temps de jeu par application | aucun temps joué |
 | `$XDG_STATE_HOME/switch-launcher/perf_profiles.json` | profils de performance | profils vides |
 | `$XDG_STATE_HOME/switch-launcher/launcher.log` | journal, tourné à 1 Mio | le launcher tourne sans |
 
 `$XDG_STATE_HOME` vaut `~/.local/state` par défaut. Ce qu'on peut vouloir écrire à
 la main va dans `config.toml` ; ce que le launcher note tout seul au fil des
-parties (historique, profils de performance) va dans `$XDG_STATE_HOME`.
+parties (historique, temps de jeu, profils de performance) va dans `$XDG_STATE_HOME`.

@@ -27,6 +27,12 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 - **Dernier lancement** : les rangées placent par défaut les applications les
   plus récentes en premier (désactivable via *Ordre des tuiles* → *Configuration*).
   L'historique est stocké dans `$XDG_STATE_HOME/switch-launcher/history.json`.
+- **Temps de jeu** : la ligne *Dernier lancement* ajoute le temps cumulé de
+  cette application (« 25 min jouées », « 1 h 30 jouées », heures entières à
+  partir de 10 h ; rien sous une minute). Seul compte le temps où elle tourne à
+  l'écran : ni le démarrage, ni la pause, ni une session laissée à l'accueil,
+  ni la veille. Stocké dans `$XDG_STATE_HOME/switch-launcher/play_time.json`,
+  enregistré à chaque pause et fin, et toutes les 5 min en jeu.
 - **Dossiers** : regroupez vos applications par source (*Steam*, *Émulation*,
   *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Accueil ›
   Grille*.

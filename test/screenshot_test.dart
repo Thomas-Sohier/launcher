@@ -20,6 +20,7 @@ import 'package:switch_launcher/src/features/battery/presentation/system_status_
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
@@ -417,6 +418,7 @@ void main() {
     theme: theme,
     focus: FocusState(sections: config.sections, tileIndex: 1),
     assetsRoot: '/nonexistent',
+    playTime: const {'retroarch': Duration(hours: 12, minutes: 40)},
     history: [
       LaunchRecord(
         'retroarch',
@@ -1485,8 +1487,10 @@ Widget _homePreview({
   List<InputDeviceInfo> gamepads = const [],
   String? launching,
   List<LaunchRecord> history = const [],
+  Map<String, Duration> playTime = const {},
 }) => ProviderScope(
   overrides: [
+    playTimeStoreProvider.overrideWithValue(MemoryPlayTimeStore(playTime)),
     launchHistoryStoreProvider.overrideWithValue(
       MemoryLaunchHistoryStore.records(history),
     ),

@@ -191,6 +191,19 @@ class AppStrings {
     return shortDate(at);
   }
 
+  /// Time played: "25 min jouées", "1 h 30 jouées", whole hours from 10 h.
+  /// Null under a minute.
+  String? played(Duration time) {
+    if (time.inMinutes < 1) return null;
+    final minutes = time.inMinutes % 60;
+    final span = time.inHours < 1
+        ? '${time.inMinutes} min'
+        : time.inHours >= 10 || minutes == 0
+        ? '${time.inHours} h'
+        : '${time.inHours} h ${'$minutes'.padLeft(2, '0')}';
+    return isFrench ? '$span jouées' : '$span played';
+  }
+
   /// Uptime: "3 j 4 h", "5 h 12 min", "12 min".
   String uptime(Duration up) {
     if (up.inMinutes < 1) {

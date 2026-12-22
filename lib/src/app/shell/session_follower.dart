@@ -5,6 +5,8 @@ import 'dart:async';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -16,15 +18,25 @@ import 'package:switch_launcher/src/providers/perf_providers.dart';
 /// would be missed.
 class SessionFollower extends ShellInput {
   SessionFollower(super.ref, this.quickMenu)
-    : _history = ref.read(launchHistoryProvider.notifier);
+    : _history = ref.read(launchHistoryProvider.notifier),
+      _playTime = ref.read(playTimeProvider.notifier);
 
   final QuickMenuInput quickMenu;
   final LaunchHistoryNotifier _history;
+  final PlayTimeNotifier _playTime;
 
   /// The subscriptions to cancel with the shell's.
   List<StreamSubscription<dynamic>> follow(AppController ctrl) => [
     // Orders the home rows by last launch.
     ctrl.onState.listen((_) => _history.observe(ctrl.snapshot)),
+    // Counts the time played.
+    ctrl.onState.listen(
+      (_) => _playTime.observe(
+        ctrl.snapshot,
+        menuOverApplication:
+            ctrl.active?.entry.launchSpec.profile == AppProfile.realtime,
+      ),
+    ),
     // Applies the game's performance profile while it runs.
     ctrl.onState.listen((_) => _applyPerfProfile(ctrl.snapshot)),
     // Opens the game profile asked for during the launch.

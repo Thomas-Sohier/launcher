@@ -203,7 +203,12 @@ par Riverpod, et un lancement passerait inaperçu. Chaque entrée garde l'id, le
 titre affiché et l'instant du démarrage (`LaunchRecord`), ce qui donne deux
 vues : `launchOrderProvider` (les ids, pour l'ordre des rangées) et
 `lastLaunchProvider` (la dernière entrée, reprise par `LastLaunchLine` dans la
-bande vide sous la rangée). La bande n'existe que si `HomeScreen` lui laisse
+bande vide sous la rangée). Le temps de jeu (`play_time.dart`,
+`playTimeProvider`) est alimenté par le même `SessionFollower` : il ne compte
+que l'état `running` avec l'application à l'écran, mesuré sur
+`monotonicClockProvider` (arrêté pendant la veille), avec un point toutes les
+5 min ; son fichier est séparé de l'historique, plafonné à 200 entrées.
+`LastLaunchLine` n'observe que le libellé de la durée (`select`). La bande n'existe que si `HomeScreen` lui laisse
 trois lignes de texte : `bandBuilder` est un emplacement, pas un drawer.
 
 ## Thème

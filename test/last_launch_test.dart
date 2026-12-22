@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/home/models/home_layout.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/last_launch_line.dart';
@@ -24,12 +25,14 @@ void main() {
     LaunchRecord? last,
     String language = 'fr',
     DateTime Function()? clock,
+    Map<String, Duration> played = const {},
   }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           clockProvider.overrideWithValue(clock ?? () => now),
           lastLaunchProvider.overrideWithValue(last),
+          playTimeStoreProvider.overrideWithValue(MemoryPlayTimeStore(played)),
         ],
         child: MaterialApp(
           home: LauncherScope(
@@ -88,6 +91,47 @@ void main() {
       expect(
         find.text('Last launched: RetroArch · 12 min ago'),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('adds the time played of that application only', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        line(),
+        last: LaunchRecord(
+          'local:retroarch',
+          title: 'RetroArch',
+          at: now.subtract(const Duration(hours: 2)),
+        ),
+        played: const {
+          'local:retroarch': Duration(hours: 12, minutes: 5),
+          'local:kodi': Duration(hours: 3),
+        },
+      );
+      await tester.pump();
+      expect(
+        find.text('Dernier lancement : RetroArch · il y a 2 h · 12 h jouées'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    test('formats the time played', () {
+      const fr = AppStrings('fr');
+      expect(fr.played(const Duration(seconds: 59)), isNull);
+      expect(fr.played(const Duration(minutes: 1)), '1 min jouées');
+      expect(fr.played(const Duration(minutes: 25)), '25 min jouées');
+      expect(fr.played(const Duration(hours: 1)), '1 h jouées');
+      expect(fr.played(const Duration(minutes: 65)), '1 h 05 jouées');
+      expect(fr.played(const Duration(minutes: 90)), '1 h 30 jouées');
+      expect(fr.played(const Duration(hours: 9, minutes: 59)), '9 h 59 jouées');
+      expect(fr.played(const Duration(hours: 10, minutes: 59)), '10 h jouées');
+      expect(fr.played(const Duration(hours: 250)), '250 h jouées');
+      expect(
+        const AppStrings('en').played(const Duration(minutes: 90)),
+        '1 h 30 played',
       );
     });
 

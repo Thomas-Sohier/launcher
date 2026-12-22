@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -27,6 +28,15 @@ final terminationHandlerProvider = Provider<void>((ref) {
     if (stopping) return;
     stopping = true;
     Log.app.info('termination: $signal, shutting down');
+    try {
+      // The game in progress: its time is only saved every few minutes.
+      await ref
+          .read(playTimeProvider.notifier)
+          .stop()
+          .timeout(const Duration(seconds: 2));
+    } catch (e) {
+      Log.app.warning('termination: play time not saved', e);
+    }
     try {
       final controller = ref.read(compositorBootProvider).value?.controller;
       await controller?.dispose().timeout(const Duration(seconds: 3));
