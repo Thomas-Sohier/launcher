@@ -182,7 +182,7 @@ void main() {
     await h.openOne();
     await h.press([NavKey.r]);
     expect(h.nav.subPage, isNull);
-    expect(h.nav.category.title, 'Display');
+    expect(h.nav.category.title, 'Graphics');
 
     await h.press([NavKey.l, NavKey.down, NavKey.a]);
     expect(h.nav.subPage, isNotNull);

@@ -15,6 +15,7 @@ import 'dart:isolate';
 
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
+import 'package:switch_launcher/src/lifecycle/linux/steam_launch_options.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
@@ -38,18 +39,23 @@ class SteamGameLauncher {
     Timer Function(Duration, void Function()) createTimer = Timer.new,
     this.shutdownDelay = const Duration(seconds: 5),
     this.shutdownTimeout = const Duration(seconds: 30),
+    SteamLaunchOptions? options,
   }) : _proc = proc,
        _startDetached = startDetached,
        _exited = exited,
        _display = display,
        _closeAfterGame = closeAfterGame,
-       _createTimer = createTimer;
+       _createTimer = createTimer,
+       _options = options;
 
   static bool _keepOpen() => false;
 
   final ProcFs _proc;
   final DetachedStarter _startDetached;
   final Future<void> Function(ProcessScope scope) _exited;
+
+  /// Null: the launch options of the games are left alone.
+  final SteamLaunchOptions? _options;
 
   /// `$DISPLAY` of the launcher.
   final String? _display;
@@ -66,6 +72,9 @@ class SteamGameLauncher {
   /// Grace before the client is asked to quit: another game chosen right
   /// away keeps it.
   final Duration shutdownDelay;
+
+  /// How long our command may take to run once the game's reaper is there.
+  static const optionsTimeout = Duration(seconds: 2);
 
   /// How long a launch waits for a client that is quitting.
   final Duration shutdownTimeout;
@@ -99,6 +108,7 @@ class SteamGameLauncher {
     try {
       return await _launch(spec, appId, isCancelled);
     } catch (_) {
+      await _options?.release(appId);
       _rememberClient();
       _busy--;
       _scheduleShutdown(spec);
@@ -130,6 +140,13 @@ class SteamGameLauncher {
     } else if (_ownsClient && !_isRememberedClient()) {
       _ownsClient = false;
     }
+    final asked = spec.wrapper.isNotEmpty || spec.environment.isNotEmpty;
+    var issue = await _options?.arrange(
+      appId,
+      wrapper: spec.wrapper,
+      environment: spec.environment,
+      clientRunning: _clientRunning,
+    );
     try {
       await _startDetached(spec.executable, spec.arguments, spec.cwd);
     } on ProcessException catch (e) {
@@ -139,6 +156,12 @@ class SteamGameLauncher {
     final root = await _awaitReaper(appId, isCancelled);
     _rememberClient();
     _shutdownWanted = false;
+    if (asked && issue == null && !await _optionsRead(appId)) {
+      issue = StoreOptionsIssue.ignored;
+    }
+    if (issue != null) {
+      Log.process.warning('steam game $appId: launch options ${issue.name}');
+    }
     final scope = ProcessScope.tree(root);
     // Followed from now on, whoever listens to the exit code.
     final gone = _exited(scope).then((_) {
@@ -151,7 +174,24 @@ class SteamGameLauncher {
       process: _FollowedProcess(root, gone),
       scope: scope,
       startTimeTicks: _proc.stat(root)?.startTime,
+      storeIssue: issue,
     );
+  }
+
+  /// Steam may have dropped our command (its cloud, another edit): the plan is
+  /// then still there once the game runs.
+  Future<bool> _optionsRead(int appId) async {
+    final options = _options;
+    if (options == null) return false;
+    final waiting = Stopwatch()..start();
+    while (!options.wasRead(appId)) {
+      if (waiting.elapsed >= optionsTimeout) {
+        await options.release(appId);
+        return false;
+      }
+      await Future<void>.delayed(pollInterval);
+    }
+    return true;
   }
 
   Future<int> _awaitReaper(int appId, bool Function()? isCancelled) async {

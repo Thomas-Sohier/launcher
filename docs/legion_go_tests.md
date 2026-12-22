@@ -179,6 +179,26 @@ Claude peut lancer les commandes pendant que tu regardes l'écran.
   le nombre de cœurs ; sa mémoire compte le cache, donc plus haute). Jeu Steam,
   puis jeu Flatpak.
 
+## 11. Graphismes (FSR 4, MAKO)
+
+- [ ] *Paramètres › Graphismes* : FSR 4 « Détecté » ; MAKO aussi une fois
+  installé, sans relancer le launcher.
+- [ ] Prey avec *Remplacer FSR 3.1 par FSR 4* et l'indicateur : version lue : …
+- [ ] Prey avec MAKO en ×2, puis cible 120 depuis le menu rapide : effet
+  immédiat, *Mesures de MAKO* concordantes.
+- [ ] Pause, reprise, fermeture du jeu avec MAKO : aucun processus `mako` restant.
+- [ ] Ryujinx (`Ryujinx.sh`, Vulkan) avec MAKO : le jeu démarre, *Mesures de
+  MAKO* s'affiche.
+- [ ] **Steam, sur un seul jeu solo d'abord** : fermer Steam, *MAKO dans les jeux
+  Steam* pour ce jeu, le lancer. Vérifier *Mesures de MAKO*, la ligne dans
+  *Propriétés › Options de lancement*, et qu'elle y est encore après avoir
+  fermé puis rouvert Steam (synchronisation).
+- [ ] Le même jeu lancé depuis Steam, sans le launcher : il démarre, sans MAKO.
+- [ ] Réglage coupé, jeu relancé Steam fermé : l'option a disparu.
+- [ ] Une application Flatpak avec l'extension MAKO de son runtime : même
+  contrôle ; sans l'extension, la ligne du menu rapide est grisée et le dit.
+- [ ] Limite d'images à 60 avec ×2 : le jeu dessine 30 images.
+
 ## En cas de blocage
 
 - Manette sans effet ou écran figé : ne pas forcer l'extinction tout de suite,

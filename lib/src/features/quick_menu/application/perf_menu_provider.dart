@@ -2,18 +2,74 @@
 // l'ouverture, applique chaque réglage tout de suite et l'enregistre dans le
 // profil du jeu au premier plan, ou dans le global depuis l'accueil.
 
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 final perfMenuProvider = NotifierProvider<PerfMenuNotifier, PerfMenuState>(
   PerfMenuNotifier.new,
 );
+
+/// Choix en vigueur pour ce que règle le menu : ceux du jeu au premier plan
+/// par-dessus ceux des Paramètres.
+final quickEnhancementsProvider = Provider<EnhancementValues>((ref) {
+  final defaults = EnhancementValues(
+    ref.watch(settingsProvider.select((s) => ValueMap(s.enhancements))),
+  );
+  final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
+  if (appId == null) return defaults;
+  return defaults.under(
+    ref.watch(
+      perfProfilesProvider.select(
+        (p) => ValueMap(p.value?.effectiveFor(appId).enhancements ?? const {}),
+      ),
+    ),
+  );
+});
+
+/// Options ajoutées au menu, sans celles que la machine ou une option coupée
+/// rendent inutiles.
+final quickPinsProvider = Provider<ValueList<QuickPin>>((ref) {
+  final missing = ref.watch(missingEnhancementsProvider);
+  final values = ref.watch(quickEnhancementsProvider);
+  return ValueList([
+    for (final key in ref.watch(
+      settingsProvider.select((s) => ValueList(s.quickPins)),
+    ))
+      if (enhancementOption(key) case final option?
+          when values.applies(option) &&
+              !missing.containsKey(enhancementOf(option).id) &&
+              !option.isMissing(missing))
+        QuickPin(option),
+  ]);
+});
+
+/// Pourquoi une option ajoutée au menu est sans effet sur le jeu au premier
+/// plan (clé d'`AppStrings`) ; nul si elle agit, ou agira à son prochain
+/// démarrage.
+final quickPinObstacleProvider = Provider.family<String?, EnhancementOption>((
+  ref,
+  option,
+) {
+  final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
+  if (appId == null) return null;
+  return ref
+      .read(enhancementSessionProvider)
+      .obstacle(option, appId, ref.watch(quickEnhancementsProvider));
+});
 
 class PerfMenuNotifier extends Notifier<PerfMenuState> {
   /// Limites d'images proposées ; 0 = pas de limite.
@@ -98,6 +154,7 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     await applier.apply(id);
     state = state.copyWith(hasOverride: false);
     await _readLive();
+    await ref.read(enhancementSessionProvider).refresh();
   }
 
   /// À appeler avant d'écrire un réglage : le jeu en cours retient l'état
@@ -190,6 +247,45 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         return;
     }
   }
+
+  /// Un cran sur une option d'amélioration ajoutée au menu : dans le profil du
+  /// jeu, sinon dans les Paramètres. Le jeu en cours suit si l'option le
+  /// permet. Lève [EnhancementException].
+  Future<void> adjustOption(EnhancementOption option, int direction) =>
+      serialize(() async {
+        final id = state.appId;
+        final profiles = await ref.read(perfProfilesProvider.future);
+        // Pas quickEnhancementsProvider, qui dépend de ce notifier.
+        var values = EnhancementValues(ref.read(settingsProvider).enhancements);
+        if (id != null) {
+          values = values.under(profiles.effectiveFor(id).enhancements);
+        }
+        final next = values.step(option, direction);
+        Log.perf.info(
+          'enhancement ${id != null ? 'of "$id"' : 'global'}: '
+          '${option.key} = $next',
+        );
+        if (id != null) {
+          final current = profiles.apps[id] ?? GamePerfProfile.empty;
+          await ref
+              .read(perfProfilesProvider.notifier)
+              .setApp(
+                id,
+                current.withEnabled(true).withEnhancement(option.key, next),
+              );
+          state = state.copyWith(hasOverride: true);
+        } else {
+          final settings = ref.read(settingsProvider);
+          try {
+            await ref
+                .read(configProvider.notifier)
+                .saveSettings(settings.withEnhancement(option.key, next));
+          } on FileSystemException {
+            throw const EnhancementException('Could not save setting');
+          }
+        }
+        await ref.read(enhancementSessionProvider).refresh();
+      });
 
   /// Preset suivant (ou précédent) sans retour à la ligne.
   static int _nextPreset(List<int> presets, int current, int direction) {

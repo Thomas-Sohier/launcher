@@ -362,6 +362,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final selectable = cat.selectableRowIndexesFor(
       widget.settings,
       screenBlanking: widget.view.screenBlanking,
+      missing: widget.view.missingEnhancements,
     );
     // Without animation: opened there, not scrolled there.
     final motion = animate
@@ -409,6 +410,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final selectable = cat.selectableRowIndexesFor(
       widget.settings,
       screenBlanking: widget.view.screenBlanking,
+      missing: widget.view.missingEnhancements,
     );
     if (_rowKeys.length != cat.rows.length) {
       _rowKeys = List.generate(cat.rows.length, (_) => GlobalKey());
@@ -430,6 +432,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
             for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
               if (cat.rows[rowIndex].isShown(
                 screenBlanking: widget.view.screenBlanking,
+                missing: widget.view.missingEnhancements,
               ))
                 KeyedSubtree(
                   key: _rowKeys[rowIndex],
@@ -487,7 +490,12 @@ class _SettingRowHost extends ConsumerWidget {
           );
     final next = cat.rows
         .skip(rowIndex + 1)
-        .where((row) => row.isShown(screenBlanking: view.screenBlanking))
+        .where(
+          (row) => row.isShown(
+            screenBlanking: view.screenBlanking,
+            missing: view.missingEnhancements,
+          ),
+        )
         .firstOrNull;
     final tile = SettingRowTile(
       def: def,
@@ -603,6 +611,7 @@ class _SettingsHintBar extends StatelessWidget {
     }
     final row = nav.row;
     if (row == null || !row.isSelectable) return null;
+    if (row.opensHelp(view.missingEnhancements)) return 'Help';
     if (row.navigates) return 'Open';
     if (row.isCommand) return 'Run';
     if (row.opensKeyboard) return 'Edit';
@@ -650,6 +659,11 @@ class _SettingsHintBar extends StatelessWidget {
     }
     final action = _actionLabel();
     final clear = _clearLabel();
+    final rowOption = nav.onContent ? nav.row?.option : null;
+    // Its A already opens the help.
+    final option = rowOption?.isMissing(view.missingEnhancements) ?? false
+        ? null
+        : rowOption;
     return ControllerHintBar(
       children: [
         if (action != null) ...[
@@ -658,6 +672,19 @@ class _SettingsHintBar extends StatelessWidget {
         ],
         if (clear != null) ...[
           ControllerHint(button: 'Y', label: strings.text(clear)),
+          gap,
+        ],
+        if (option != null) ...[
+          ControllerHint(button: 'Y', label: strings.text('Help')),
+          gap,
+          ControllerHint(
+            button: 'X',
+            label: strings.text(
+              settings.quickPins.contains(option.key)
+                  ? 'Remove from the quick menu'
+                  : 'Add to the quick menu',
+            ),
+          ),
           gap,
         ],
         ControllerHint(

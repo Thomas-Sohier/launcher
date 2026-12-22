@@ -16,7 +16,6 @@ import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 class LinuxGameLibrary extends FileSystemGameLibrary {
   LinuxGameLibrary({
     this.windowsRunner = '',
-    this.fsr4Upgrade = false,
     required Map<String, String> environment,
     List<String>? mountBases,
   }) : _environment = environment,
@@ -26,8 +25,6 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
   /// shell. Empty: Windows executables are not games here.
   final String windowsRunner;
 
-  /// Asks Proton for FSR 4 in place of FSR 3.1 (`umu-run` only).
-  final bool fsr4Upgrade;
   final Map<String, String> _environment;
   final List<String>? _mountBases;
 
@@ -140,7 +137,7 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
 
   /// With `umu-run`, each game gets its own Wine prefix under
   /// `~/Games/umu/` and the latest GE-Proton, which umu downloads itself;
-  /// a `PROTONPATH` or an FSR 4 library already set in the environment wins.
+  /// a `PROTONPATH` already set in the environment wins.
   Map<String, String> _umuEnvironment(GameExecutable game) {
     if (p.basename(windowsRunner) != 'umu-run') return const {};
     final home = _environment['HOME'];
@@ -152,10 +149,6 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
       if (home != null) 'WINEPREFIX': p.join(home, 'Games', 'umu', name),
       'GAMEID': 'umu-default',
       if (!_environment.containsKey('PROTONPATH')) 'PROTONPATH': 'GE-Proton',
-      if (fsr4Upgrade && !_environment.containsKey('PROTON_FSR4_UPGRADE')) ...{
-        'PROTON_FSR4_UPGRADE': '1',
-        'PROTON_FSR4_RDNA3_UPGRADE': '1',
-      },
     };
   }
 

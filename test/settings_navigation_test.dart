@@ -70,6 +70,7 @@ void main() {
     navigation.down();
     navigation.down();
     navigation.down();
+    navigation.down();
     expect(container.read(settingsNavProvider).category.title, 'Display');
     expect(navigation.intoContent(), isTrue);
     // Without screen blanking, its row is neither shown nor focusable.
@@ -106,7 +107,7 @@ void main() {
       addTearDown(container.dispose);
       final navigation = container.read(settingsNavProvider.notifier);
 
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 5; i++) {
         navigation.down();
       }
       final home = container.read(settingsNavProvider).category;
@@ -170,7 +171,6 @@ void main() {
       SettingsRowAction.refreshAppSources,
       SettingsRowAction.manageGameFolders,
       SettingsRowAction.rescanGameFolders,
-      SettingsRowAction.toggleFsr4Upgrade,
     ]);
     final commands = {
       for (final row in library.rows)
@@ -210,7 +210,7 @@ void main() {
           if (row.isSectionHeading) row.label,
     ];
     expect(headings, isNotEmpty);
-    const sameInFrench = {'Dock', 'Sources'};
+    const sameInFrench = {'Dock', 'Sources', 'FSR 4', 'MAKO'};
     final untranslated = {
       for (final heading in headings)
         if (french.text(heading) == heading) heading,

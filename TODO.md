@@ -469,6 +469,20 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [x] **`umu-run` sur la Legion Go** : Prey démarre, fenêtre retrouvée sous
   gamescope (22/12/2026).
 - [ ] **FSR 4 avec `umu-run`** : FSR 4 INT8 réellement actif dans Prey ?
+  *Paramètres › Graphismes › Afficher l'indicateur FSR* l'écrit à l'écran.
+- [ ] **MAKO** (jamais lancé sur la cible, écrit d'après sa version 5.9.0) :
+  Prey démarre par `mako-launch` et sa fenêtre est retrouvée ; ×2 et cible
+  120 changent en jeu sans relance ; pause, reprise et fermeture ne laissent
+  rien derrière (`mako-vrr-lease` compris) ; la limite d'images compte bien
+  les images générées ; *Stats* (mangoapp) reste affiché. Aussi dans Ryujinx
+  et dans une application Flatpak (options de `flatpak run` jamais essayées).
+- [ ] **Options de lancement Steam** (`steam-run`, jamais essayé avec un vrai
+  Steam) : la ligne écrite dans `localconfig.vdf` survit à la synchronisation,
+  le jeu démarre et sa fenêtre est retrouvée ; FSR 4 avec GE-Proton. Un jeu
+  garde l'option si le launcher est supprimé : prévoir un nettoyage dans
+  `deploy/install.sh bazzite-remove`.
+- [ ] **lsfg-vk** (multiplicateur seulement) : à ajouter à `kEnhancements` si
+  MAKO ne convient pas.
 - [ ] **Jeux `.exe` via Wine** (`exe_runner = "wine"`) sous Sway : la fenêtre
   XWayland est-elle bien retrouvée par les PID du groupe (`_NET_WM_PID` posé
   par Wine) ? `SIGSTOP` du groupe gèle-t-il

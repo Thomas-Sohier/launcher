@@ -76,6 +76,10 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, luminosité, volume, tuiles radio et capteurs, profil de Prey « Modifié » et sa consommation (« Processeur 23 % du total · Mémoire 4,2 Go »), *Images/s* sélectionnée |
 | `quick_menu_advanced_2560x1600.png` | même menu, *Avancé* déplié (TDP sélectionné, GPU, netteté), bloc du haut résumé en une ligne |
 | `quick_menu_home_1280x720.png` | menu rapide depuis l'accueil, petit écran : *Profil par défaut*, tuile Wi-Fi sélectionnée |
+| `quick_menu_enhancements_1920x1080.png` | menu rapide depuis l'accueil avec deux options ajoutées : *Génération d'images* (×2, sélectionnée) et *Mesures de MAKO* |
+| `settings_graphics_1920x1080.png`, `settings_graphics_missing_1920x1080.png` | Paramètres › Graphismes (français) : FSR 4 et MAKO « Détecté », extension Flatpak « Non installé », *Génération d'images* épinglée au menu rapide ; puis FSR 4 « Non configuré » et MAKO « Non installé » |
+| `quick_menu_enhancement_blocked_1920x1080.png` | menu rapide sur un jeu Steam : *Génération d'images* grisée, avec la raison |
+| `help_bubble_1920x1080.png`, `help_bubble_ui_scale_150_1280x720.png` | bulle d'aide de *Génération d'images*, puis la même à 150 % sur petit écran |
 | `system_status_strip_1920x1080.png` | bandeau heure, deux manettes et batterie « 64 % · 2 h 10 » seul sur un panneau |
 | `power_confirm_1920x1080.png` | confirmation « Confirmer : Éteindre » (*Annuler* / *Oui, éteindre*) |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |

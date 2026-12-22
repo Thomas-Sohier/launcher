@@ -323,7 +323,8 @@ class Settings {
     this.desktopSource = false,
     this.emulationSource = true,
     this.closeSteamAfterGame = true,
-    this.fsr4Upgrade = false,
+    Map<String, String> enhancements = const {},
+    List<String> quickPins = defaultQuickPins,
     this.language = 'auto',
     this.animations = true,
     this.soundEffects = true,
@@ -334,7 +335,9 @@ class Settings {
        _folderSources = folderSources,
        _hiddenEntryIds = hiddenEntryIds,
        _favoriteEntries = favoriteEntries,
-       _gameFolders = gameFolders;
+       _gameFolders = gameFolders,
+       _enhancements = enhancements,
+       _quickPins = quickPins;
 
   final String? background;
   final String guideBinding;
@@ -435,9 +438,18 @@ class Settings {
   /// (`close_steam_after_game`). Steam is only ever started on demand.
   final bool closeSteamAfterGame;
 
-  /// Asks Proton to replace FSR 3.1 by FSR 4 in Windows games started
-  /// through `umu-run` (`fsr4_upgrade`).
-  final bool fsr4Upgrade;
+  /// Choices of Settings › Graphics (`[settings.enhancements]`), by option
+  /// key; what they mean is in `features/enhancements/`. A game profile may
+  /// override them.
+  final Map<String, String> _enhancements;
+  Map<String, String> get enhancements => Map.unmodifiable(_enhancements);
+
+  /// Option keys added to the quick menu, in the order they were
+  /// (`quick_pins`).
+  final List<String> _quickPins;
+  List<String> get quickPins => List.unmodifiable(_quickPins);
+  static const defaultQuickPins = ['mako_output'];
+
   final String language;
 
   /// Navigation sounds (§5.4), synthesised and played through ALSA.
@@ -546,7 +558,23 @@ class Settings {
       desktopSource: (m['source_desktop'] as bool?) ?? false,
       emulationSource: (m['source_emulation'] as bool?) ?? true,
       closeSteamAfterGame: (m['close_steam_after_game'] as bool?) ?? true,
-      fsr4Upgrade: (m['fsr4_upgrade'] as bool?) ?? false,
+      enhancements: Map<String, String>.unmodifiable({
+        // Its name before the other enhancements came.
+        if (m['fsr4_upgrade'] == true) 'fsr4': 'on',
+        if (m['enhancements'] case final Map<dynamic, dynamic> stored)
+          for (final MapEntry(:key, :value) in stored.entries)
+            '$key': switch (value) {
+              true => 'on',
+              false => 'off',
+              _ => '$value',
+            },
+      }),
+      quickPins: switch (m['quick_pins']) {
+        final List<dynamic> pins => List<String>.unmodifiable(
+          pins.map((key) => '$key').toSet(),
+        ),
+        _ => defaultQuickPins,
+      },
       language: const {'auto', 'fr', 'en'}.contains(m['language'])
           ? m['language'] as String
           : 'auto',
@@ -603,7 +631,8 @@ class Settings {
     bool? desktopSource,
     bool? emulationSource,
     bool? closeSteamAfterGame,
-    bool? fsr4Upgrade,
+    Map<String, String>? enhancements,
+    List<String>? quickPins,
     String? language,
     bool? animations,
     bool? soundEffects,
@@ -649,7 +678,8 @@ class Settings {
       desktopSource: desktopSource ?? this.desktopSource,
       emulationSource: emulationSource ?? this.emulationSource,
       closeSteamAfterGame: closeSteamAfterGame ?? this.closeSteamAfterGame,
-      fsr4Upgrade: fsr4Upgrade ?? this.fsr4Upgrade,
+      enhancements: enhancements ?? this.enhancements,
+      quickPins: quickPins ?? this.quickPins,
       language: language ?? this.language,
       animations: animations ?? this.animations,
       soundEffects: soundEffects ?? this.soundEffects,
@@ -659,6 +689,10 @@ class Settings {
     );
   }
 
+  /// [value] chosen for the enhancement option [key].
+  Settings withEnhancement(String key, String value) =>
+      copyWith(enhancements: {...enhancements, key: value});
+
   /// Three-way merge: a field [next] changed relative to [base] wins, any other
   /// keeps the [current] value (e.g. reloaded from disk meanwhile).
   /// `test/settings_merge_test.dart` fails when a field is missing here.
@@ -666,6 +700,8 @@ class Settings {
     bool same(Object? a, Object? b) => switch ((a, b)) {
       (final List<dynamic> a, final List<dynamic> b) => listEquals(a, b),
       (final Set<dynamic> a, final Set<dynamic> b) => setEquals(a, b),
+      (final Map<dynamic, dynamic> a, final Map<dynamic, dynamic> b) =>
+        mapEquals(a, b),
       _ => a == b,
     };
     T pick<T>(T Function(Settings s) field) =>
@@ -709,7 +745,8 @@ class Settings {
       desktopSource: pick((s) => s.desktopSource),
       emulationSource: pick((s) => s.emulationSource),
       closeSteamAfterGame: pick((s) => s.closeSteamAfterGame),
-      fsr4Upgrade: pick((s) => s.fsr4Upgrade),
+      enhancements: pick((s) => s.enhancements),
+      quickPins: pick((s) => s.quickPins),
       language: pick((s) => s.language),
       animations: pick((s) => s.animations),
       soundEffects: pick((s) => s.soundEffects),
@@ -759,7 +796,8 @@ class Settings {
       'source_desktop': desktopSource,
       'source_emulation': emulationSource,
       'close_steam_after_game': closeSteamAfterGame,
-      'fsr4_upgrade': fsr4Upgrade,
+      'enhancements': enhancements,
+      'quick_pins': quickPins,
       'language': language,
       'animations': animations,
       'sound_effects': soundEffects,
@@ -814,7 +852,8 @@ class Settings {
           desktopSource == other.desktopSource &&
           emulationSource == other.emulationSource &&
           closeSteamAfterGame == other.closeSteamAfterGame &&
-          fsr4Upgrade == other.fsr4Upgrade &&
+          mapEquals(enhancements, other.enhancements) &&
+          listEquals(quickPins, other.quickPins) &&
           language == other.language &&
           animations == other.animations &&
           soundEffects == other.soundEffects &&
@@ -859,7 +898,10 @@ class Settings {
     desktopSource,
     emulationSource,
     closeSteamAfterGame,
-    fsr4Upgrade,
+    Object.hashAllUnordered(
+      enhancements.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    Object.hashAll(quickPins),
     language,
     animations,
     soundEffects,

@@ -91,7 +91,7 @@ class TouchRouter extends ShellInput {
         return null;
       }
       final LauncherModal? next = switch ((modal, value)) {
-        (final QuickMenuState m, final QuickRow row) => m.at(row),
+        (final QuickMenuState m, final QuickItem row) => m.at(row),
         (PowerMenuState(), final PowerAction action) => PowerMenuState(action),
         (final PowerConfirmState c, final PowerConfirmChoice choice) =>
           PowerConfirmState(c.action, selected: choice),

@@ -29,6 +29,7 @@ import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
+import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
@@ -339,6 +340,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         return _closeGame.handle(key, prompt);
       case final RemoveConfirmState prompt:
         return _removeConfirm.handle(key, prompt);
+      case HelpBubbleState():
+        // Read-only: either face button closes it.
+        if (key == NavKey.a || key == NavKey.b) {
+          _feedback.closeModal(SoundEffect.menuClose);
+        }
+        return;
       case _:
         break;
     }

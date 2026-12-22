@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_actio
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 
 class SettingsInput extends ShellInput {
   SettingsInput(super.ref, this._routes) : _browser = FileBrowserInput(ref);
@@ -84,6 +85,15 @@ class SettingsInput extends ShellInput {
       case NavKey.y:
         if (nav.subPage case ApplicationSubPage(:final id)) {
           _clear(id, kApplicationRows[nav.rowIndex]);
+        } else if (nav.onContent) {
+          _help(nav.row);
+        }
+      case NavKey.x:
+        if (nav.row?.option case final option?
+            when nav.onContent &&
+                !option.isMissing(ref.read(missingEnhancementsProvider))) {
+          sfx(SoundEffect.select);
+          run(ref.read(settingsActionsProvider).toggleQuickPin(option));
         }
       case NavKey.b:
         sfx(SoundEffect.back);
@@ -107,6 +117,14 @@ class SettingsInput extends ShellInput {
           .startEditing(editor.position(ref.read(settingsProvider)));
       return;
     }
+    if (row?.opensHelp(ref.read(missingEnhancementsProvider)) ?? false) {
+      return _help(row);
+    }
+    if (row?.option case final option?) {
+      sfx(SoundEffect.select);
+      run(ref.read(settingsActionsProvider).toggleOption(option));
+      return;
+    }
     switch (row?.action) {
       // "Connected controllers" leads to the Controllers page: the row's
       // action is a route change, so the shell owns it.
@@ -120,6 +138,14 @@ class SettingsInput extends ShellInput {
       case null:
         sfx(SoundEffect.boundary);
     }
+  }
+
+  void _help(RowDef? row) {
+    if (row == null) return;
+    final help = rowHelp(row, ref.read(missingEnhancementsProvider));
+    if (help == null) return;
+    sfx(SoundEffect.menuOpen);
+    modal.show(help);
   }
 
   /// Row 0 adds an application, the others open theirs.

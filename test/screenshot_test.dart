@@ -30,7 +30,11 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/help/help_bubble.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
@@ -85,6 +89,7 @@ import 'package:switch_launcher/src/providers/controller_battery_providers.dart'
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
@@ -764,13 +769,14 @@ void main() {
 
   /// Pages previewed without their route container get the ambient values
   /// the container would provide.
-  Widget scoped(Widget child, {double uiScale = 1}) => LauncherScope(
-    theme: theme,
-    strings: const AppStrings('en'),
-    assetsRoot: '',
-    uiScale: uiScale,
-    child: child,
-  );
+  Widget scoped(Widget child, {double uiScale = 1, String language = 'en'}) =>
+      LauncherScope(
+        theme: theme,
+        strings: AppStrings(language),
+        assetsRoot: '',
+        uiScale: uiScale,
+        child: child,
+      );
 
   Widget controllers(
     List<InputDeviceInfo> devices, {
@@ -818,9 +824,13 @@ void main() {
     Size screenSize = const Size(1920, 1080),
     List<MenuEntry> applications = const [],
     bool screenBlanking = false,
+    EnhancementGaps missingEnhancements = const {},
+    Map<String, String> enhancements = const {},
+    String language = 'en',
   }) {
     return scoped(
       uiScale: uiScale,
+      language: language,
       SettingsPage(
         nav: SettingsNavState(
           categoryIndex: categoryIndex,
@@ -839,10 +849,12 @@ void main() {
           screenSize: screenSize,
           applications: applications,
           screenBlanking: screenBlanking,
+          missingEnhancements: missingEnhancements,
         ),
         settings: config.settings.copyWith(
           gameFolders: gameFolders,
           uiScale: uiScale,
+          enhancements: enhancements,
         ),
         browser: browser,
       ),
@@ -1034,9 +1046,11 @@ void main() {
     ),
   );
   Widget quickMenu({
-    QuickRow selected = QuickRow.fpsLimit,
+    QuickItem selected = QuickRow.fpsLimit,
     bool advancedOpen = false,
     bool inGame = true,
+    List<QuickPin> pins = const [],
+    String? obstacle,
   }) => Stack(
     children: [
       _homePreview(
@@ -1049,6 +1063,8 @@ void main() {
         child: _QuickMenuHost(
           menu: QuickMenuState(selected, advancedOpen),
           inGame: inGame,
+          pins: pins,
+          obstacle: obstacle,
         ),
       ),
     ],
@@ -1057,6 +1073,138 @@ void main() {
     'quick menu 2560x1600',
     (t) => capture(t, 'quick_menu_2560x1600', 2560, 1600, quickMenu()),
   );
+  testWidgets(
+    'quick menu with added options 1920x1080',
+    (t) => capture(
+      t,
+      'quick_menu_enhancements_1920x1080',
+      1920,
+      1080,
+      quickMenu(
+        selected: const QuickPin(makoOutput),
+        inGame: false,
+        pins: const [QuickPin(makoOutput), QuickPin(makoOverlay)],
+      ),
+    ),
+  );
+  testWidgets(
+    'quick menu option without effect on a Steam game 1920x1080',
+    (t) => capture(
+      t,
+      'quick_menu_enhancement_blocked_1920x1080',
+      1920,
+      1080,
+      quickMenu(
+        selected: const QuickPin(makoOutput),
+        pins: const [QuickPin(makoOutput)],
+        obstacle: 'Off for Steam games',
+      ),
+    ),
+  );
+  for (final (name, missing, enhancements, row) in [
+    (
+      'settings_graphics_1920x1080',
+      const {'mako_flatpak': EnhancementStatus.notInstalled},
+      const {'fsr4': 'on', 'mako': 'on', 'mako_output': '120'},
+      8,
+    ),
+    (
+      'settings_graphics_missing_1920x1080',
+      const {
+        'fsr4': EnhancementStatus.notSetUp,
+        'mako': EnhancementStatus.notInstalled,
+      },
+      const <String, String>{},
+      1,
+    ),
+  ]) {
+    testWidgets(
+      name,
+      (t) => capture(
+        t,
+        name,
+        1920,
+        1080,
+        settings(
+          categoryIndex: 3,
+          rowIndex: row,
+          onContent: true,
+          language: 'fr',
+          missingEnhancements: missing,
+          enhancements: enhancements,
+        ),
+      ),
+    );
+  }
+  for (final (name, width, height, uiScale) in const [
+    ('help_bubble_1920x1080', 1920.0, 1080.0, 1.0),
+    ('help_bubble_ui_scale_150_1280x720', 1280.0, 720.0, 1.5),
+  ]) {
+    testWidgets(
+      name,
+      (t) => capture(
+        t,
+        name,
+        width,
+        height,
+        ProviderScope(
+          overrides: [
+            helpBubbleProvider.overrideWithValue(
+              rowHelp(
+                kSettingsSchema[3].rows.firstWhere(
+                  (row) => row.option == makoOutput,
+                ),
+                const {},
+              ),
+            ),
+          ],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              settings(
+                categoryIndex: 3,
+                rowIndex: 8,
+                onContent: true,
+                language: 'fr',
+                uiScale: uiScale,
+                enhancements: const {'mako': 'on'},
+              ),
+              scoped(const HelpBubble(), uiScale: uiScale, language: 'fr'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  testWidgets('every help text fits a small screen at 150 %', (t) async {
+    t.view.physicalSize = const Size(1280, 720);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    for (final row in kSettingsSchema[3].rows) {
+      final help = rowHelp(row, const {
+        'fsr4': EnhancementStatus.notInstalled,
+        'mako': EnhancementStatus.notInstalled,
+        'mako_flatpak': EnhancementStatus.notInstalled,
+      });
+      if (help == null) continue;
+      await t.pumpWidget(
+        ProviderScope(
+          key: ObjectKey(row),
+          overrides: [helpBubbleProvider.overrideWithValue(help)],
+          child: MaterialApp(
+            home: scoped(const HelpBubble(), uiScale: 1.5, language: 'fr'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      // The pad has no key to scroll it.
+      final scrolls = t.stateList<ScrollableState>(find.byType(Scrollable));
+      expect(scrolls, isNotEmpty);
+      for (final scroll in scrolls) {
+        expect(scroll.position.maxScrollExtent, 0, reason: row.label);
+      }
+    }
+  });
   testWidgets(
     'quick menu advanced 2560x1600',
     (t) => capture(
@@ -1328,7 +1476,7 @@ void main() {
       'settings_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 6),
+      settings(categoryIndex: 7),
     ),
   );
   testWidgets(
@@ -1338,7 +1486,7 @@ void main() {
       'settings_content_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 6, onContent: true),
+      settings(categoryIndex: 7, onContent: true),
     ),
   );
   testWidgets(
@@ -1348,7 +1496,7 @@ void main() {
       'settings_learning_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 6, onContent: true, learning: true),
+      settings(categoryIndex: 7, onContent: true, learning: true),
     ),
   );
   testWidgets(
@@ -1358,7 +1506,7 @@ void main() {
       'settings_appearance_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, rowIndex: 2, onContent: true),
+      settings(categoryIndex: 5, rowIndex: 2, onContent: true),
     ),
   );
   for (final (name, battery) in [
@@ -1424,7 +1572,7 @@ void main() {
       'settings_status_bar_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, rowIndex: 6, onContent: true),
+      settings(categoryIndex: 5, rowIndex: 6, onContent: true),
     ),
   );
   testWidgets(
@@ -1435,7 +1583,7 @@ void main() {
       1920,
       1080,
       // Editor position 2 (Purple) over the stored cyan.
-      settings(categoryIndex: 3, rowIndex: 1, onContent: true, editValue: 2),
+      settings(categoryIndex: 4, rowIndex: 1, onContent: true, editValue: 2),
     ),
   );
   testWidgets(
@@ -1445,7 +1593,7 @@ void main() {
       'settings_row_limit_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, rowIndex: 3, onContent: true, editValue: 24),
+      settings(categoryIndex: 5, rowIndex: 3, onContent: true, editValue: 24),
     ),
   );
   testWidgets(
@@ -1455,7 +1603,7 @@ void main() {
       'settings_ui_scale_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 3, rowIndex: 2, onContent: true, editValue: 125),
+      settings(categoryIndex: 4, rowIndex: 2, onContent: true, editValue: 125),
     ),
   );
   testWidgets(
@@ -1480,7 +1628,7 @@ void main() {
       'settings_ui_scale_150_1280x720',
       1280,
       720,
-      settings(categoryIndex: 3, rowIndex: 2, onContent: true, uiScale: 1.5),
+      settings(categoryIndex: 4, rowIndex: 2, onContent: true, uiScale: 1.5),
     ),
   );
   testWidgets(
@@ -1491,7 +1639,7 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 3,
+        categoryIndex: 4,
         rowIndex: 4,
         onContent: true,
         screenBlanking: true,
@@ -1505,7 +1653,7 @@ void main() {
       'settings_appearance_accent_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 3, rowIndex: 1, onContent: true),
+      settings(categoryIndex: 4, rowIndex: 1, onContent: true),
     ),
   );
   testWidgets(
@@ -1515,7 +1663,7 @@ void main() {
       'settings_appearance_volume_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 5, rowIndex: 1, onContent: true),
+      settings(categoryIndex: 6, rowIndex: 1, onContent: true),
     ),
   );
   testWidgets(
@@ -1527,7 +1675,7 @@ void main() {
       1080,
       // Read-only category: the controller does not enter its rows.
       settings(
-        categoryIndex: 7,
+        categoryIndex: 8,
         system: const SystemInfo(
           machine: 'switch-kiosk',
           operatingSystem: 'Debian GNU/Linux 12 (bookworm)',
@@ -2083,7 +2231,15 @@ class _FixedSensors extends PadSensorsNotifier {
 }
 
 class _QuickMenuHost extends StatelessWidget {
-  const _QuickMenuHost({required this.menu, required this.inGame});
+  const _QuickMenuHost({
+    required this.menu,
+    required this.inGame,
+    required this.pins,
+    this.obstacle,
+  });
+
+  final List<QuickPin> pins;
+  final String? obstacle;
 
   final QuickMenuState menu;
   final bool inGame;
@@ -2097,6 +2253,9 @@ class _QuickMenuHost extends StatelessWidget {
         ),
         stringsProvider.overrideWithValue(const AppStrings('fr')),
         quickMenuStateProvider.overrideWithValue(menu),
+        quickPinsProvider.overrideWithValue(ValueList(pins)),
+        quickPinObstacleProvider.overrideWith((ref, option) => obstacle),
+
         clockProvider.overrideWithValue(() => _kNow),
         ..._stripBatteries,
         quickSettingsProvider.overrideWith(_FixedQuickSettings.new),

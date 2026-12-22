@@ -3,6 +3,8 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
@@ -11,6 +13,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.d
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_labels.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 
 const quickIcons = <QuickRow, IconData>{
   QuickRow.brightness: Icons.light_mode_rounded,
@@ -48,6 +51,16 @@ const quickRowLabels = <QuickRow, String>{
   QuickRow.sharpness: 'Sharpness',
 };
 
+IconData quickIcon(QuickItem item) => switch (item) {
+  final QuickRow row => quickIcons[row]!,
+  QuickPin(:final option) => option.icon,
+};
+
+String quickLabel(QuickItem item) => switch (item) {
+  final QuickRow row => quickRowLabels[row]!,
+  QuickPin(:final option) => option.label,
+};
+
 String quickPercent(double? v) => '${((v ?? 0) * 100).round()} %';
 
 /// The content of one row; [fraction] is null for the rows without a slider.
@@ -59,8 +72,15 @@ typedef QuickRowView = ({
 });
 
 final quickRowViewProvider = Provider.autoDispose
-    .family<QuickRowView, (QuickRow, AppStrings)>((ref, key) {
-      final (row, strings) = key;
+    .family<QuickRowView, (QuickItem, AppStrings)>((ref, key) {
+      final (item, strings) = key;
+      final QuickRow row;
+      switch (item) {
+        case QuickPin(:final option):
+          return _pinView(ref, option, strings);
+        case final QuickRow own:
+          row = own;
+      }
       final values = _Values(
         strings,
         ref.watch(quickSettingsProvider),
@@ -73,6 +93,28 @@ final quickRowViewProvider = Provider.autoDispose
         blocked: rowBlockedReason(row, values.settings, values.perf) != null,
       );
     });
+
+QuickRowView _pinView(Ref ref, EnhancementOption option, AppStrings strings) {
+  final value = ref.watch(quickEnhancementsProvider.select((v) => v[option]));
+  final obstacle = ref.watch(quickPinObstacleProvider(option));
+  final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
+  final follows =
+      appId == null ||
+      option.live &&
+          ref
+              .read(enhancementSessionProvider)
+              .isLoaded(enhancementOf(option), appId);
+  return (
+    text: strings.text(option.choice(value).label),
+    fraction: null,
+    detail: obstacle != null
+        ? strings.text(obstacle)
+        : follows
+        ? null
+        : strings.text('Applies the next time it starts'),
+    blocked: obstacle != null,
+  );
+}
 
 class _Values {
   const _Values(this.strings, this.settings, this.perf);

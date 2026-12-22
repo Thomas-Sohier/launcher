@@ -51,6 +51,7 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
   - Ajouter les clés FR/EN manquantes (`Library`, `Display`, `Audio`, `Sources`, `Local folders`, `My additions`, `Grid`…).
   - Adapter les tests / scénarios de capture qui ciblaient d'anciens `categoryIndex` ou `rowIndex`.
 - **Réalisé** : ordre Profil, Bibliothèque, Affichage, Accueil, Audio, Manettes, À propos (index 0–6). La ligne `FSR 4 in Windows games` (absente de la liste ci-dessus) est restée avec *Dossiers locaux*. Tests et captures adaptés à ces index ; les goldens `settings_*.png` sont à régénérer après revue visuelle (non fait ici).
+- **Depuis (22/12/2026)** : FSR 4 a quitté *Bibliothèque* pour une catégorie *Graphismes* (index 3, après *Applications*), dont les lignes viennent du catalogue `kEnhancements`.
 - **Vérification** : chaque catégorie tient sans excès de scroll ; aucune catégorie à 1 seule ligne ; parité FR/EN complète ; tests de navigation Paramètres verts.
 
 ### [x] S2 — Enrichir `RowDef` (types explicites, aide courte, dépendances)

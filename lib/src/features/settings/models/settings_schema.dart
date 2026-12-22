@@ -3,10 +3,12 @@ import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';
 
+import 'enhancement_rows.dart';
 import 'settings_row_action.dart';
 import 'settings_view.dart';
 
@@ -30,6 +32,8 @@ class RowDef {
     this.description,
     this.enabledWhen,
     this.needsScreenBlanking = false,
+    this.system,
+    this.option,
   });
   final String label;
   final RowValue? value;
@@ -59,8 +63,24 @@ class RowDef {
   /// Shown only where the launcher blanks the screen itself.
   final bool needsScreenBlanking;
 
-  bool isShown({required bool screenBlanking}) =>
-      screenBlanking || !needsScreenBlanking;
+  /// The graphics enhancement the row is about. Alone, the row explains it.
+  final Enhancement? system;
+
+  /// The option of [system] the row sets. It can go to the quick menu.
+  final EnhancementOption? option;
+
+  /// The row only explains, [missing] what it needs or not setting anything: A
+  /// opens its help.
+  bool opensHelp(EnhancementGaps missing) =>
+      system != null && (option?.isMissing(missing) ?? true);
+
+  /// [missing]: the enhancements this machine lacks.
+  bool isShown({
+    required bool screenBlanking,
+    EnhancementGaps missing = const {},
+  }) =>
+      (screenBlanking || !needsScreenBlanking) &&
+      (option == null || !missing.containsKey(system!.id));
 
   /// Whether the row is active under [settings].
   bool isEnabled(Settings settings) => enabledWhen?.call(settings) ?? true;
@@ -79,7 +99,7 @@ class RowDef {
 
   /// Informational rows and section headings are skipped by controller focus.
   bool get isSelectable =>
-      (action != null || editor != null) && !isSectionHeading;
+      (action != null || editor != null || system != null) && !isSectionHeading;
 }
 
 class CatDef {
@@ -112,10 +132,11 @@ class CatDef {
   List<int> selectableRowIndexesFor(
     Settings settings, {
     bool screenBlanking = false,
+    EnhancementGaps missing = const {},
   }) => [
     for (final i in selectableRowIndexes)
       if (rows[i].isEnabled(settings) &&
-          rows[i].isShown(screenBlanking: screenBlanking))
+          rows[i].isShown(screenBlanking: screenBlanking, missing: missing))
         i,
   ];
 }
@@ -319,13 +340,9 @@ final List<CatDef> kSettingsSchema = [
       'Windows games (.exe)',
       value: (v, s, strings) => strings.text(v.windowsGames),
     ),
-    RowDef(
-      'FSR 4 in Windows games',
-      action: SettingsRowAction.toggleFsr4Upgrade,
-      toggle: (v, s) => s.fsr4Upgrade,
-    ),
   ]),
   const CatDef('Applications', Icons.apps_rounded, [], listsApplications: true),
+  CatDef('Graphics', Icons.auto_awesome_outlined, enhancementRows()),
   CatDef('Display', Icons.palette_outlined, [
     RowDef('Language', editor: _languageEditor),
     RowDef('Accent colour', editor: _accentEditor, swatch: (s) => s.accent),

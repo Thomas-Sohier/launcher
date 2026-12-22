@@ -50,7 +50,26 @@ class SettingRowTile extends StatelessWidget {
       navigates: def.navigates,
       // A typed text can be long.
       flexibleValue: def.opensKeyboard,
-      value: _value(context),
+      value: _pinned(context, _value(context)),
+    );
+  }
+
+  /// [value], led by a pin when the option is in the quick menu.
+  Widget _pinned(BuildContext context, Widget value) {
+    if (!settings.quickPins.contains(def.option?.key)) return value;
+    final style = context.style;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.push_pin_rounded,
+          size: style.settings.swatchSize,
+          color: style.colors.accent,
+          semanticLabel: context.launcher.strings.text('In the quick menu'),
+        ),
+        SizedBox(width: style.settings.valuePartGap),
+        value,
+      ],
     );
   }
 
@@ -70,7 +89,8 @@ class SettingRowTile extends StatelessWidget {
         previewRatio: _previewRatio(preview),
       );
     }
-    if (def.toggle case final on?) {
+    final missing = def.opensHelp(view.missingEnhancements);
+    if (def.toggle case final on? when !missing) {
       return ToggleSwitch(on: on(view, settings));
     }
     return SettingValue(

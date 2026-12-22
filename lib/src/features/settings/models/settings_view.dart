@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 
 class SettingsView {
@@ -15,6 +16,7 @@ class SettingsView {
     this.address,
     this.screenSize,
     this.screenBlanking = false,
+    this.missingEnhancements = const {},
   });
 
   final Binding guideBinding;
@@ -43,6 +45,9 @@ class SettingsView {
   /// The launcher switches the idle screen off itself here.
   final bool screenBlanking;
 
+  /// What this machine lacks of the graphics enhancements.
+  final EnhancementGaps missingEnhancements;
+
   @override
   bool operator ==(Object other) =>
       other is SettingsView &&
@@ -54,7 +59,8 @@ class SettingsView {
       system == other.system &&
       address == other.address &&
       screenSize == other.screenSize &&
-      screenBlanking == other.screenBlanking;
+      screenBlanking == other.screenBlanking &&
+      mapEquals(missingEnhancements, other.missingEnhancements);
 
   @override
   int get hashCode => Object.hash(
@@ -67,6 +73,7 @@ class SettingsView {
     address,
     screenSize,
     screenBlanking,
+    Object.hashAllUnordered(missingEnhancements.keys),
   );
 
   /// Same view, told the screen it is drawn on.
@@ -80,5 +87,6 @@ class SettingsView {
     address: address,
     screenSize: size,
     screenBlanking: screenBlanking,
+    missingEnhancements: missingEnhancements,
   );
 }

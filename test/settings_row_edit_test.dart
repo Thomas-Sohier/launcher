@@ -149,6 +149,8 @@ void main() {
         if (def.editor != null) {
           expect(def.action, isNull, reason: def.label);
           if (def.needsScreenBlanking) continue;
+          // Not on every machine: test/enhancements_menu_test.dart.
+          if (def.option != null) continue;
           final (container, config, press) = await open(def.label);
           press(NavKey.a);
           await pumpEventQueue();

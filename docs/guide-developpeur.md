@@ -195,6 +195,27 @@ affichée (`quick_values.dart`), puis l'écriture dans `QuickMenuInput._adjust`.
 Un réglage propre au jeu demande aussi un champ dans `GamePerfProfile` et son
 application dans `PerfProfileApplier._write`.
 
+Une option de *Paramètres › Graphismes* n'a rien à écrire ici : le joueur
+l'ajoute avec **X** (`QuickPin`).
+
+### Ajouter un système graphique (génération d'images, upscaler…)
+
+1. Le décrire dans `features/enhancements/models/<nom>.dart` : un `Enhancement`,
+   ses textes d'aide et ses `EnhancementOption` (`live: true` si l'option change
+   en jeu, `needs` si elle dépend d'une autre).
+2. L'inscrire dans `kEnhancements` (`models/enhancement_catalog.dart`).
+3. Écrire `application/linux_<nom>.dart`, une implémentation d'`EnhancementPort` :
+   `status` (détecté ou non), `statusOf` (option qui demande un ajout),
+   `obstacle` (pourquoi ce jeu ne peut pas), `prepare` (variables d'environnement ou commande
+   enveloppante) et `update` (changement en jeu).
+4. L'ajouter dans `platformEnhancements` (`providers/enhancement_providers.dart`),
+   après ceux qui reconnaissent la commande s'il l'enveloppe.
+5. Traduire ses textes (`test/enhancements_test.dart` signale les oublis),
+   tester la commande et l'échec, compléter le `README.md`.
+
+Les lignes des Paramètres, l'aide, le menu rapide, `config.toml` et le profil
+par jeu suivent seuls.
+
 ### Ajouter une source d'applications
 
 Une implémentation d'`AppSourcePort` dans `features/catalog/application/sources/`,

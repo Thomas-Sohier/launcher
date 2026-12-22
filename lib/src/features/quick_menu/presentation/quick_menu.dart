@@ -32,6 +32,7 @@ final _structureProvider = Provider.autoDispose((ref) {
     perf,
     ref.watch(connectivityProvider),
     sensors: ref.watch(padSensorsProvider),
+    pins: ref.watch(quickPinsProvider),
     advancedOpen: advancedOpen,
   );
   return (
@@ -74,8 +75,8 @@ class QuickMenu extends ConsumerWidget {
         final strings = context.launcher.strings;
         final style = context.style;
         final modal = style.modal;
-        Widget line(List<QuickRow> rows) => rows.first.isTile
-            ? QuickToggleTiles(rows: rows, layout: layout)
+        Widget line(List<QuickItem> rows) => rows.first.isTile
+            ? QuickToggleTiles(rows: rows.cast<QuickRow>(), layout: layout)
             : QuickRowItem(
                 row: rows.first,
                 open: menu.advancedOpen,

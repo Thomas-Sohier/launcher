@@ -417,7 +417,122 @@ const _fr = <String, String>{
   'Installed applications': 'Applications installées',
   'Steam games': 'Jeux Steam',
   'Close Steam after the game': 'Fermer Steam après la partie',
-  'FSR 4 in Windows games': 'FSR 4 dans les jeux Windows',
+  'What is it for?': 'À quoi ça sert ?',
+  'Not installed': 'Non installé',
+  'Detected': 'Détecté',
+  'Graphics': 'Graphismes',
+  'Help': 'Aide',
+  'Add to the quick menu': 'Ajouter au menu rapide',
+  'Remove from the quick menu': 'Retirer du menu rapide',
+  'Added to the quick menu': 'Ajouté au menu rapide',
+  'Removed from the quick menu': 'Retiré du menu rapide',
+  'In the quick menu': 'Dans le menu rapide',
+  'Can be changed while playing.': 'Peut se changer en cours de partie.',
+  'Applies the next time a game starts.':
+      'S’applique au prochain démarrage d’un jeu.',
+  'Applies the next time it starts': 'S’applique à son prochain démarrage',
+  'The MAKO profile could not be written':
+      'Le profil MAKO n’a pas pu être écrit',
+  'Replace FSR 3.1 with FSR 4': 'Remplacer FSR 3.1 par FSR 4',
+  'In Windows games that offer FSR 3.1':
+      'Dans les jeux Windows qui proposent FSR 3.1',
+  'Proton downloads the FSR 4 library and hands it to the game in place of its own FSR 3.1.':
+      'Proton télécharge la bibliothèque FSR 4 et la donne au jeu à la place de son propre FSR 3.1.',
+  'Then turn FSR on in the game’s own graphics settings: a game without FSR 3.1 does not change.':
+      'Activez ensuite FSR dans les réglages graphiques du jeu : un jeu sans FSR 3.1 ne change pas.',
+  'Show the FSR indicator': 'Afficher l’indicateur FSR',
+  'A mark in the game tells which version is running':
+      'Un repère dans le jeu indique la version utilisée',
+  'FSR writes its version in a corner of the picture: the simplest way to check that FSR 4 really is running.':
+      'FSR écrit sa version dans un coin de l’image : le moyen le plus simple de vérifier que FSR 4 est bien actif.',
+  'Turn it off once you have checked.':
+      'À couper une fois la vérification faite.',
+  'The game draws a smaller picture and FSR 4 rebuilds it at the size of the screen: a sharper picture than FSR 3.1, or more frames for the same picture.':
+      'Le jeu dessine une image plus petite et FSR 4 la reconstruit à la taille de l’écran : une image plus nette qu’avec FSR 3.1, ou plus d’images par seconde à qualité égale.',
+  'It covers the Windows games of your folders and those added by hand. Steam games have their own switch.':
+      'Concerne les jeux Windows de vos dossiers et ceux ajoutés à la main. Les jeux Steam ont leur propre interrupteur.',
+  'FSR 4 goes through umu-run: install it, then write exe_runner = "umu-run" in config.toml.':
+      'FSR 4 passe par umu-run : installez-le, puis écrivez exe_runner = "umu-run" dans config.toml.',
+  'Not set up': 'Non configuré',
+  'Not available here': 'Non disponible ici',
+  'Only for Windows games': 'Jeux Windows seulement',
+  'Off for Steam games': 'Coupé pour les jeux Steam',
+  'Choose GE-Proton for this game in Steam':
+      'Choisir GE-Proton pour ce jeu dans Steam',
+  'Steam is open: close it, then start the game again':
+      'Steam est ouvert : fermez-le, puis relancez le jeu',
+  'The launch options of this game are too complex, left as they are':
+      'Options de lancement trop complexes, laissées telles quelles',
+  'The launch options of this game could not be written':
+      'Les options de lancement du jeu n’ont pas pu être écrites',
+  'Steam did not keep the launch option':
+      'Steam n’a pas gardé l’option de lancement',
+  'MAKO in Steam games': 'MAKO dans les jeux Steam',
+  'FSR 4 in Steam games': 'FSR 4 dans les jeux Steam',
+  'Better chosen game by game, from the quick menu':
+      'À choisir plutôt jeu par jeu, depuis le menu rapide',
+  'Those that use GE-Proton': 'Ceux qui utilisent GE-Proton',
+  'Choose GE-Proton in Steam: properties of the game, Compatibility.':
+      'Choisissez GE-Proton dans Steam : propriétés du jeu, Compatibilité.',
+  'The launcher adds one command to the launch options of the game, before your own. It writes it when Steam is closed, after a copy of the file.':
+      'Le launcher ajoute une commande aux options de lancement du jeu, sans toucher aux vôtres. Il l’écrit quand Steam est fermé, après une copie du fichier.',
+  'Avoid it in online games: an anti-cheat may reject what is loaded into the game. Added to the quick menu, the setting can be changed for one game.':
+      'À éviter dans les jeux en ligne : un anti-triche peut refuser ce qui est chargé dans le jeu. Ajouté au menu rapide, le réglage se change pour un seul jeu.',
+  'Not for this application': 'Pas pour cette application',
+  'Off for Flatpak applications': 'Coupé pour les applications Flatpak',
+  'MAKO’s Flatpak extension is not installed':
+      'Extension Flatpak de MAKO non installée',
+  'MAKO’s Flatpak extension has another version':
+      'Extension Flatpak de MAKO d’une autre version',
+  'Flatpak applications too': 'Aussi dans les applications Flatpak',
+  'Flatpak games and emulators': 'Jeux et émulateurs installés par Flatpak',
+  'A Flatpak application is isolated: it needs MAKO’s own extension, of the same version as its runtime (24.08, 25.08…).':
+      'Une application Flatpak est isolée : il lui faut l’extension de MAKO, de la même version que son runtime (24.08, 25.08…).',
+  'Every Flatpak application started from here is then concerned, not only games. Added to the quick menu, the setting can be changed for one game.':
+      'Toutes les applications Flatpak lancées d’ici sont alors concernées, pas seulement les jeux. Ajouté au menu rapide, le réglage se change pour un seul jeu.',
+  'Not installed: download “MAKO-Renderer-…-flatpaks” from MAKO’s page, then install the version of your applications’ runtime.':
+      'Non installé : téléchargez « MAKO-Renderer-…-flatpaks » sur la page de MAKO, puis installez la version du runtime de vos applications.',
+  'Load MAKO in games': 'Charger MAKO dans les jeux',
+  'Needed before the game starts; the rest changes while playing':
+      'À activer avant de lancer le jeu ; le reste se règle en jouant',
+  'MAKO has to be in place when the game starts. Once it is, frame generation can be changed, paused and resumed without leaving the game.':
+      'MAKO doit être en place au démarrage du jeu. Ensuite, la génération d’images se règle, se coupe et se reprend sans quitter la partie.',
+  'Frame generation': 'Génération d’images',
+  'A frame rate to reach, or a fixed multiplier':
+      'Un nombre d’images à atteindre, ou un multiplicateur fixe',
+  'A target (60, 90, 120 FPS or the screen’s rate): MAKO varies the frames it adds to reach it, up to ×3. For an even motion the game draws at most half of the target: 60 frames for 120.':
+      'Une cible (60, 90, 120 FPS ou la fréquence de l’écran) : MAKO dose les images ajoutées pour l’atteindre, jusqu’à ×3. Pour un mouvement régulier, le jeu dessine au plus la moitié de la cible : 60 images pour 120.',
+  'A multiplier (×2, ×3, ×4): every frame of the game gives that many on screen. ×2 is the most reliable start.':
+      'Un multiplicateur (×2, ×3, ×4) : chaque image du jeu en donne autant à l’écran. ×2 est le plus sûr pour commencer.',
+  'The frame rate limit of the quick menu counts generated frames: at ×2 with a limit of 60, the game draws 30.':
+      'La limite d’images du menu rapide compte les images générées : en ×2 avec une limite de 60, le jeu en dessine 30.',
+  'Screen rate': 'Celle de l’écran',
+  '60 FPS': '60 FPS',
+  '90 FPS': '90 FPS',
+  '120 FPS': '120 FPS',
+  '144 FPS': '144 FPS',
+  'Generation quality': 'Qualité de génération',
+  'Fewer artefacts, or less work for the GPU':
+      'Moins de défauts, ou moins de travail pour le GPU',
+  'Quality reduces the artefacts of fast turns. Performance leaves more of the GPU to the game.':
+      'Qualité réduit les défauts dans les mouvements rapides. Performance laisse davantage de GPU au jeu.',
+  'Quality': 'Qualité',
+  'Extra performance': 'Performance +',
+  'MAKO readings': 'Mesures de MAKO',
+  'Drawn and generated frames, over the game':
+      'Images dessinées et générées, par-dessus le jeu',
+  'Shows separately the frames drawn by the game and those MAKO adds. Useful to check that generation works.':
+      'Montre séparément les images dessinées par le jeu et celles que MAKO ajoute. Utile pour vérifier que la génération fonctionne.',
+  'MAKO adds computed frames between those the game draws. Motion looks smoother, for some GPU power and a little more input lag.':
+      'MAKO ajoute des images calculées entre celles que le jeu dessine. Le mouvement paraît plus fluide, contre un peu de puissance GPU et de latence.',
+  'It suits a game that already holds 40 FPS or more by itself: below that, the picture shows artefacts.':
+      'Convient à un jeu qui tient déjà 40 FPS ou plus tout seul : en dessous, l’image montre des défauts.',
+  'It covers the games of your folders, those added by hand and emulators, if they use Vulkan (to choose in the emulator; Windows games do). Steam and Flatpak have their own switch.':
+      'Concerne les jeux de vos dossiers, ceux ajoutés à la main et les émulateurs, s’ils utilisent Vulkan (à choisir dans l’émulateur ; les jeux Windows l’utilisent). Steam et Flatpak ont leur propre interrupteur.',
+  'Not installed: in Desktop mode, run the MAKO Renderer installer (mako-fg.app), then come back here.':
+      'Non installé : en mode Bureau, lancez l’installeur MAKO Renderer (mako-fg.app), puis revenez ici.',
+  'If a game no longer starts, turn this off before starting it again.':
+      'Si un jeu ne démarre plus, coupez ce réglage ici avant de le relancer.',
   'Flatpak applications': 'Applications Flatpak',
   'Desktop entries': 'Entrées de bureau',
   'Refresh applications': 'Actualiser les applications',

@@ -20,7 +20,7 @@ class QuickRowItem extends ConsumerWidget {
     required this.layout,
   });
 
-  final QuickRow row;
+  final QuickItem row;
 
   /// Advanced settings expanded.
   final bool open;
@@ -42,12 +42,12 @@ class QuickRowItem extends ConsumerWidget {
         ? style.colors.onSurfaceDisabled
         : style.colors.onSurface;
     final label = Text(
-      strings.text(quickRowLabels[row]!),
+      strings.text(quickLabel(row)),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: style.text.menuItem.copyWith(color: color),
     );
-    final icon = Icon(quickIcons[row], color: color, size: modal.itemIconSize);
+    final icon = Icon(quickIcon(row), color: color, size: modal.itemIconSize);
     final fraction = view.fraction;
     final detail = view.detail;
 
@@ -58,6 +58,7 @@ class QuickRowItem extends ConsumerWidget {
         color: highlighted ? style.colors.accent : style.colors.muted,
         size: modal.itemIconSize,
       ),
+      QuickPin() ||
       QuickRow.fpsLimit ||
       QuickRow.scalingFilter ||
       QuickRow.overlay => _Picker(

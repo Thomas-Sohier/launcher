@@ -11,7 +11,7 @@ import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart
 final quickMenuStateProvider = modalSliceProvider<QuickMenuState>();
 
 /// Highlighted row, or null while the menu is closed.
-final quickMenuProvider = Provider<QuickRow?>(
+final quickMenuProvider = Provider<QuickItem?>(
   (ref) => ref.watch(quickMenuStateProvider)?.selected,
 );
 

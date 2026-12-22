@@ -49,6 +49,7 @@ class ApplicationLaunchSpec {
     this.steamAppId,
     this.environment = const {},
     this.processTree = false,
+    this.wrapper = const [],
   }) : _arguments = arguments;
   final String executable;
   final List<String> _arguments;
@@ -73,6 +74,29 @@ class ApplicationLaunchSpec {
   /// then reach the tree, and the window may take as long as a Steam game's.
   final bool processTree;
 
+  /// Program and arguments put before the game's own command, when a store
+  /// starts it (Steam); [environment] is then meant for the game as well.
+  final List<String> wrapper;
+
+  /// The same launch, through another command or with other variables.
+  ApplicationLaunchSpec copyWith({
+    String? executable,
+    List<String>? arguments,
+    Map<String, String>? environment,
+    List<String>? wrapper,
+  }) => ApplicationLaunchSpec(
+    executable: executable ?? this.executable,
+    arguments: arguments ?? _arguments,
+    cwd: cwd,
+    fullscreen: fullscreen,
+    profile: profile,
+    guideAction: guideAction,
+    steamAppId: steamAppId,
+    environment: environment ?? this.environment,
+    processTree: processTree,
+    wrapper: wrapper ?? this.wrapper,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is ApplicationLaunchSpec &&
@@ -84,7 +108,8 @@ class ApplicationLaunchSpec {
       guideAction == other.guideAction &&
       steamAppId == other.steamAppId &&
       mapEquals(environment, other.environment) &&
-      processTree == other.processTree;
+      processTree == other.processTree &&
+      listEquals(wrapper, other.wrapper);
 
   @override
   int get hashCode => Object.hash(
@@ -99,6 +124,7 @@ class ApplicationLaunchSpec {
       environment.entries.map((e) => Object.hash(e.key, e.value)),
     ),
     processTree,
+    Object.hashAll(wrapper),
   );
 }
 

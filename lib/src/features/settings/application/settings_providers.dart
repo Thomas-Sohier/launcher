@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/settings/models/settings_model.dart
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
@@ -41,7 +42,11 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     return const SettingsNavState();
   }
 
-  void enter() => state = const SettingsNavState();
+  void enter() {
+    // One may have been installed since the last visit.
+    ref.invalidate(missingEnhancementsProvider);
+    state = const SettingsNavState();
+  }
 
   MenuEntry? _entry(String id) => ref.read(configProvider).value?.entryById(id);
 
@@ -55,6 +60,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       : category.selectableRowIndexesFor(
           ref.read(settingsProvider),
           screenBlanking: ref.read(screenPowerPortProvider).isSupported,
+          missing: ref.read(missingEnhancementsProvider),
         );
 
   /// Rows the cursor walks in what the content pane shows.
@@ -342,5 +348,6 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     system: system.value ?? const SystemInfo(),
     address: address,
     screenBlanking: ref.watch(screenPowerPortProvider).isSupported,
+    missingEnhancements: ref.watch(missingEnhancementsProvider),
   );
 });

@@ -439,7 +439,7 @@ void main() {
       );
     });
 
-    test('umu-run gets a prefix per game, GE-Proton and FSR 4 on demand', () {
+    test('umu-run gets a prefix per game, and GE-Proton', () {
       const game = GameExecutable(
         path: '/games/Prey/Binaries/Release/Prey.exe',
         title: 'Prey',
@@ -447,7 +447,6 @@ void main() {
       );
       final spec = LinuxGameLibrary(
         windowsRunner: '/usr/bin/umu-run',
-        fsr4Upgrade: true,
         environment: {'HOME': '/home/u'},
       ).launchSpec(game);
 
@@ -455,25 +454,14 @@ void main() {
         'WINEPREFIX': '/home/u/Games/umu/Prey',
         'GAMEID': 'umu-default',
         'PROTONPATH': 'GE-Proton',
-        'PROTON_FSR4_UPGRADE': '1',
-        'PROTON_FSR4_RDNA3_UPGRADE': '1',
       });
-      // A Proton chosen by the user wins; FSR 4 stays off by default.
+      // A Proton chosen by the user wins.
       expect(
         LinuxGameLibrary(
           windowsRunner: 'umu-run',
           environment: {'HOME': '/home/u', 'PROTONPATH': '/opt/proton'},
         ).launchSpec(game).environment,
         {'WINEPREFIX': '/home/u/Games/umu/Prey', 'GAMEID': 'umu-default'},
-      );
-      // So does an FSR 4 library chosen for the session.
-      expect(
-        LinuxGameLibrary(
-          windowsRunner: 'umu-run',
-          fsr4Upgrade: true,
-          environment: {'HOME': '/home/u', 'PROTON_FSR4_UPGRADE': '/fsr4.dll'},
-        ).launchSpec(game).environment.keys,
-        ['WINEPREFIX', 'GAMEID', 'PROTONPATH'],
       );
       // Plain wine is left alone.
       expect(

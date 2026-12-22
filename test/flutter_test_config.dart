@@ -8,6 +8,8 @@ import 'package:switch_launcher/src/features/catalog/application/launch_history.
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
+import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
@@ -24,6 +26,7 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -64,6 +67,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createPerfOverlayPort = () => const UnsupportedPerfOverlay();
   // ...nor reads the developer's perf_profiles.json.
   PerfProfileStore.createDefault = MemoryPerfProfileStore.new;
+  // ...nor looks for mako-launch, nor writes its profile.
+  createEnhancementPorts = (_) => [
+    for (final system in kEnhancements) UnsupportedEnhancement(system),
+  ];
   // ...nor holds an idle inhibition on the session bus.
   createScreenIdlePort = () => const UnsupportedScreenIdle();
   // ...nor switches their screens off.

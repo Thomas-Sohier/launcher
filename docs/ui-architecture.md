@@ -460,6 +460,21 @@ abandonne le brouillon. La ligne affiche le brouillon entre deux chevrons,
 éteints aux bornes (`ValueStepper`) ; pastille, forme et niveau suivent la
 valeur en cours, et la place du libellé le plus large est réservée.
 
+## Systèmes graphiques
+
+`features/enhancements/` décrit chaque système (`Enhancement`, ses
+`EnhancementOption`) et le met en œuvre derrière `EnhancementPort`.
+`enhancementRows()` en tire les lignes de *Paramètres › Graphismes*,
+`rowHelp()` la bulle d'aide (`features/help/`), `quickPinsProvider` les lignes
+ajoutées au menu rapide. Au lancement, `EnhancedProcess` enveloppe le
+`ProcessPort` : `EnhancementSession.prepare` applique les choix, puis `refresh`
+transmet les changements au jeu en cours. Pour un jeu Steam, le système remplit
+`ApplicationLaunchSpec.wrapper` et `environment` ; `SteamLaunchOptions`
+(`lifecycle/linux/steam_launch_options.dart`) pose une fois `steam-run <appid>`
+dans `localconfig.vdf`, puis écrit à chaque lancement un plan que ce script lit
+et efface. Un plan encore là une fois le jeu démarré : Steam n'a pas gardé
+l'option (`ProcessLaunch.storeIssue`). Recette : `guide-developpeur.md` § 6.
+
 ## Compositeur
 
 L'UI ne connaît pas Sway : elle lit `appControllerProvider` et
@@ -494,7 +509,8 @@ lifecycle/
                                 systemd_scopes.dart (sa création, D-Bus),
                                 proc_fs.dart (/proc),
                                 exit_watcher.dart (fin des processus, pidfd),
-                                steam_game_launcher.dart (client Steam et reaper)
+                                steam_game_launcher.dart (client Steam et reaper),
+                                steam_launch_options.dart (options de lancement Steam)
 sway/                           connecteur, compositeur, client IPC, trames, socket, arbre
 gamescope/                      connecteur, compositeur (politique d'affichage), groupe de
                                 sessions X11, attribution des appids, détection de la session

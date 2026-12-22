@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/lifecycle/linux/exit_watcher.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 import 'package:switch_launcher/src/lifecycle/linux/process_control.dart';
 import 'package:switch_launcher/src/lifecycle/linux/steam_game_launcher.dart';
+import 'package:switch_launcher/src/lifecycle/linux/steam_launch_options.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
@@ -26,6 +27,8 @@ class LinuxProcess implements ProcessPort {
   /// [scopes] donne à chaque application son cgroup ; sans lui, elle est
   /// contrôlée par signaux. [waitExit] remplace l'attente du noyau dans les tests.
   /// [closeSteamAfterGame] est lu à la fin de chaque jeu Steam.
+  /// [steamOptions] règle les options de lancement des jeux Steam ; sans lui,
+  /// elles restent telles quelles.
   factory LinuxProcess({
     required Map<String, String> environment,
     ProcFs proc = const ProcFs(),
@@ -38,6 +41,7 @@ class LinuxProcess implements ProcessPort {
     String cgroupRoot = '/sys/fs/cgroup',
     bool Function() closeSteamAfterGame = _keepSteamOpen,
     Timer Function(Duration, void Function()) createTimer = Timer.new,
+    SteamLaunchOptions? steamOptions,
   }) {
     final cgroups = AppCgroups(proc: proc, scopes: scopes, root: cgroupRoot);
     final control = ProcessControl(
@@ -64,6 +68,7 @@ class LinuxProcess implements ProcessPort {
         pollInterval: pollInterval,
         closeAfterGame: closeSteamAfterGame,
         createTimer: createTimer,
+        options: steamOptions,
       ),
     );
   }

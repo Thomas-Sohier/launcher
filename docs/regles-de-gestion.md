@@ -194,6 +194,10 @@ fermeture). Tests : `quick_menu_test.dart`,
 | RG-PERF-12 | Le pavé tactile et le gyroscope sont des réglages de la **console**, pas du profil d'un jeu. Le choix est enregistré, puis remis au démarrage et à chaque retour de la manette (veille, redémarrage d'InputPlumber). |
 | RG-PERF-13 | Un capteur jamais réglé dans le menu garde l'état donné par la console ; un changement refusé affiche un message et n'est pas enregistré. |
 | RG-PERF-14 | En jeu, le menu rapide montre le processeur (part de **tous** les cœurs) et la mémoire du jeu, en lecture seule. Un chiffre inconnu est absent (aucune ligne s'ils le sont tous) ; rien depuis l'accueil. |
+| RG-PERF-15 | Une option de *Paramètres › Graphismes* ajoutée au menu rapide suit RG-PERF-02, 03 et 10. Elle est masquée si son système manque ou si l'option dont elle dépend est coupée ; sans effet sur le jeu en cours (coupée pour Steam, extension Flatpak absente…), elle est grisée et dit pourquoi. |
+| RG-PERF-16 | Une option qui ne change pas en jeu, ou dont le système n'a pas été chargé au démarrage du jeu, dit qu'elle s'appliquera au prochain démarrage. |
+| RG-PERF-17 | Un système graphique qui échoue affiche un message ; le jeu démarre sans lui. |
+| RG-PERF-18 | Les options de lancement d'un jeu Steam ne sont modifiées que Steam fermé, après une copie, et seulement par l'ajout ou le retrait de notre commande. Une ligne ambiguë n'est pas touchée. Un échec est dit, et le jeu démarre quand même. |
 
 ## 6. Batteries et notifications — `RG-NOT`
 

@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
+import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
@@ -19,6 +21,7 @@ import 'package:switch_launcher/src/features/text_entry/application/text_entry_p
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -165,15 +168,43 @@ class SettingsActions {
           settings.closeSteamAfterGame,
           settings.copyWith(closeSteamAfterGame: !settings.closeSteamAfterGame),
         );
-      case SettingsRowAction.toggleFsr4Upgrade:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'FSR 4 in Windows games',
-          settings.fsr4Upgrade,
-          settings.copyWith(fsr4Upgrade: !settings.fsr4Upgrade),
-        );
       case SettingsRowAction.refreshAppSources:
         _refreshAppSources();
+    }
+  }
+
+  /// Flips the on/off enhancement [option].
+  Future<void> toggleOption(EnhancementOption option) async {
+    final settings = ref.read(settingsProvider);
+    final wasOn = EnhancementValues(settings.enhancements).isOn(option);
+    await _toggled(
+      option.label,
+      wasOn,
+      settings.withEnhancement(option.key, wasOn ? 'off' : 'on'),
+    );
+    await _refreshEnhancements();
+  }
+
+  /// Adds [option] at the end of the quick menu's own list, or takes it out.
+  Future<void> toggleQuickPin(EnhancementOption option) async {
+    final settings = ref.read(settingsProvider);
+    final pins = [...settings.quickPins];
+    final added = !pins.remove(option.key);
+    if (added) pins.add(option.key);
+    await _save(
+      settings.copyWith(quickPins: pins),
+      _strings.text(
+        added ? 'Added to the quick menu' : 'Removed from the quick menu',
+      ),
+    );
+  }
+
+  /// A game kept in the background follows the new default.
+  Future<void> _refreshEnhancements() async {
+    try {
+      await ref.read(enhancementSessionProvider).refresh();
+    } on EnhancementException catch (error) {
+      _fail(_strings.text(error.message));
     }
   }
 
@@ -259,6 +290,7 @@ class SettingsActions {
       next,
       strings.labelled(row.label, editor.label(settings, position, strings)),
     );
+    if (row.option != null) await _refreshEnhancements();
   }
 
   /// Adds a folder picked in the browser; its games appear once it is scanned.

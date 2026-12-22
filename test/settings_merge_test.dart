@@ -153,9 +153,13 @@ final _fields =
         set: (s) => s.copyWith(closeSteamAfterGame: false),
         get: (s) => s.closeSteamAfterGame,
       ),
-      'fsr4Upgrade': (
-        set: (s) => s.copyWith(fsr4Upgrade: true),
-        get: (s) => s.fsr4Upgrade,
+      'enhancements': (
+        set: (s) => s.copyWith(enhancements: {'fsr4': 'on'}),
+        get: (s) => s.enhancements,
+      ),
+      'quickPins': (
+        set: (s) => s.copyWith(quickPins: const []),
+        get: (s) => s.quickPins,
       ),
       'language': (
         set: (s) => s.copyWith(language: 'fr'),

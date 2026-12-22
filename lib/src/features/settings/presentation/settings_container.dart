@@ -2,6 +2,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/help/help_bubble.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
@@ -41,6 +42,7 @@ class SettingsContainer extends ConsumerWidget {
             settings: ref.read(settingsProvider),
           ),
           const RemoveConfirmDialog(),
+          const HelpBubble(),
         ],
       ),
     );

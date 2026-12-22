@@ -229,7 +229,7 @@ void main() {
       expect(tester.getTopLeft(find.byType(SettingsContainer)), Offset.zero);
 
       // Down the Display category to its last row: the list is there at once.
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 4; i++) {
         shell.navigate(NavKey.down);
       }
       shell.navigate(NavKey.a);

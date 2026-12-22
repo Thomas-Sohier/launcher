@@ -36,15 +36,35 @@ abstract interface class ProcessHandle {
   Future<int> get exitCode;
 }
 
+/// Why the store that starts a game did not take the wrapper or the variables
+/// asked for ([ApplicationLaunchSpec.wrapper]). The game runs without them.
+enum StoreOptionsIssue {
+  /// The store is open and would undo the change.
+  storeRunning,
+
+  /// The player's own options leave no safe place for ours.
+  tooComplex,
+
+  /// Its settings were not found or could not be written.
+  unavailable,
+
+  /// Written, but not used when the game started.
+  ignored,
+}
+
 class ProcessLaunch {
   const ProcessLaunch({
     required this.process,
     required this.scope,
     this.startTimeTicks,
+    this.storeIssue,
   });
 
   final ProcessHandle process;
   final ProcessScope scope;
+
+  /// Null when nothing was asked for, or when all of it was applied.
+  final StoreOptionsIssue? storeIssue;
 
   /// See [ProcessIdentity.startTimeTicks].
   final int? startTimeTicks;

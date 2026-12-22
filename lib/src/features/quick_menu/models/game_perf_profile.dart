@@ -35,6 +35,7 @@ class GamePerfProfile {
     this.tdpWatts,
     this.gpuClockMhz,
     this.perfOverlayLevel,
+    this.enhancements = const {},
   });
 
   static const empty = GamePerfProfile();
@@ -52,6 +53,11 @@ class GamePerfProfile {
   final int? tdpWatts;
   final int? gpuClockMhz;
   final PerfOverlayLevel? perfOverlayLevel;
+
+  /// Choix des améliorations graphiques (clé d'option → valeur), une clé
+  /// absente héritant de `[settings.enhancements]`. Lus au lancement par
+  /// `EnhancementSession`, pas par `PerfProfileApplier`.
+  final Map<String, String> enhancements;
 
   Object? valueOf(PerfField field) => switch (field) {
     PerfField.fpsLimit => fpsLimit,
@@ -88,6 +94,7 @@ class GamePerfProfile {
     tdpWatts: tdpWatts ?? base.tdpWatts,
     gpuClockMhz: gpuClockMhz ?? base.gpuClockMhz,
     perfOverlayLevel: perfOverlayLevel ?? base.perfOverlayLevel,
+    enhancements: {...base.enhancements, ...enhancements},
   );
 
   /// Copie avec un champ remplacé ; [value] nul remet le champ à « hériter ».
@@ -114,6 +121,7 @@ class GamePerfProfile {
     perfOverlayLevel: field == PerfField.perfOverlayLevel
         ? value as PerfOverlayLevel?
         : perfOverlayLevel,
+    enhancements: enhancements,
   );
 
   GamePerfProfile withEnabled(bool value) => GamePerfProfile(
@@ -129,12 +137,22 @@ class GamePerfProfile {
     tdpWatts: tdpWatts,
     gpuClockMhz: gpuClockMhz,
     perfOverlayLevel: perfOverlayLevel,
+    enhancements: enhancements,
   );
 
-  Map<String, Object?> toJson() => {
+  GamePerfProfile withEnhancement(String key, String value) => GamePerfProfile(
+    enhancements: {key: value},
+  ).over(this).withEnabled(enabled);
+
+  Map<String, Object?> _fieldsJson() => {
     'enabled': enabled,
     for (final f in PerfField.values)
       if (valueOf(f) case final v?) f.name: v is Enum ? v.name : v,
+  };
+
+  Map<String, Object?> toJson() => {
+    ..._fieldsJson(),
+    if (enhancements.isNotEmpty) 'enhancements': enhancements,
   };
 
   /// Tolérant : un champ illisible redevient « hériter ».
@@ -165,15 +183,27 @@ class GamePerfProfile {
       tdpWatts: i('tdpWatts'),
       gpuClockMhz: i('gpuClockMhz'),
       perfOverlayLevel: e('perfOverlayLevel', PerfOverlayLevel.values),
+      enhancements: {
+        if (json['enhancements'] case final Map<Object?, Object?> stored)
+          for (final MapEntry(:key, :value) in stored.entries)
+            if (key is String && value is String) key: value,
+      },
     );
   }
 
   @override
   bool operator ==(Object other) =>
-      other is GamePerfProfile && mapEquals(other.toJson(), toJson());
+      other is GamePerfProfile &&
+      mapEquals(other._fieldsJson(), _fieldsJson()) &&
+      mapEquals(other.enhancements, enhancements);
 
   @override
-  int get hashCode => Object.hashAll(toJson().entries.map((e) => e.value));
+  int get hashCode => Object.hash(
+    Object.hashAll(_fieldsJson().values),
+    Object.hashAllUnordered(
+      enhancements.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  );
 }
 
 /// Le profil global et les profils propres à un jeu (clé : `app.id`).

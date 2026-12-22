@@ -6,6 +6,7 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
@@ -19,6 +20,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_settin
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
@@ -52,6 +54,8 @@ class QuickMenuInput extends ShellInput {
 
   Future<void> _open({bool onProfile = false}) async {
     final pressed = Stopwatch()..start();
+    // One may have been installed since.
+    ref.invalidate(missingEnhancementsProvider);
     final ctrl = lifecycle;
     // Read in parallel with the window opening; the last known values are
     // already in the notifier, so the first frame is not blank.
@@ -112,15 +116,16 @@ class QuickMenuInput extends ShellInput {
     modal.show(next);
   }
 
-  List<List<QuickRow>> _lines(QuickMenuState menu) => quickLines(
+  List<List<QuickItem>> _lines(QuickMenuState menu) => quickLines(
     ref.read(quickSettingsProvider),
     ref.read(perfMenuProvider),
     ref.read(connectivityProvider),
     sensors: ref.read(padSensorsProvider),
+    pins: ref.read(quickPinsProvider),
     advancedOpen: menu.advancedOpen,
   );
 
-  static QuickRow? _firstProfileRow(List<List<QuickRow>> lines) =>
+  static QuickItem? _firstProfileRow(List<List<QuickItem>> lines) =>
       lines.where((line) => line.first.inProfile).firstOrNull?.first;
 
   Future<void> close() async {
@@ -149,7 +154,9 @@ class QuickMenuInput extends ShellInput {
           ),
         );
       case NavKey.a:
-        if (menu.selected.isTile) run(_toggle(menu.selected));
+        if (menu.selected case final QuickRow row when row.isTile) {
+          run(_toggle(row));
+        }
         if (menu.selected == QuickRow.advanced) {
           _advanced(menu, !menu.advancedOpen);
         }
@@ -242,8 +249,19 @@ class QuickMenuInput extends ShellInput {
   }
 
   Future<void> _adjust(QuickMenuState menu, int direction) async {
-    final row = menu.selected;
     final perf = ref.read(perfMenuProvider.notifier);
+    final QuickRow row;
+    switch (menu.selected) {
+      case QuickPin(:final option):
+        if (ref.read(quickPinObstacleProvider(option)) != null) {
+          sfx(SoundEffect.boundary);
+          return;
+        }
+        sfx(SoundEffect.move);
+        return _write(() => perf.adjustOption(option, direction));
+      case final QuickRow own:
+        row = own;
+    }
     if (!rowEnabled(
       row,
       ref.read(quickSettingsProvider),
@@ -285,6 +303,8 @@ class QuickMenuInput extends ShellInput {
     } on DisplayPerfException catch (error) {
       _failed(error.message);
     } on PerfOverlayException catch (error) {
+      _failed(error.message);
+    } on EnhancementException catch (error) {
       _failed(error.message);
     }
   }

@@ -127,7 +127,7 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 - État focalisé visible (halo / agrandissement).
 
 **Paramètres** — catégories *Profil*, *Bibliothèque*, *Applications*,
-*Affichage*, *Accueil*, *Audio*, *Manettes* et *À propos*.
+*Graphismes*, *Affichage*, *Accueil*, *Audio*, *Manettes* et *À propos*.
 - Un réglage à plusieurs valeurs s'édite partout de la même façon : **A** entre
   sur la ligne, **←/→** changent la valeur, **A** enregistre, **B** annule. Un
   oui/non bascule directement sur **A**.
@@ -135,6 +135,16 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
   sous-écran avec toute la configuration de l'entrée, **B** revient à la liste.
 - Un champ texte ouvre le clavier virtuel (AZERTY en français, QWERTY sinon),
   utilisable aussi au toucher et au clavier physique.
+
+*Graphismes* liste les systèmes ajoutés aux jeux (FSR 4, MAKO), tirés du
+catalogue `kEnhancements`. **Y** ouvre l'aide d'une ligne, **X** ajoute l'option
+au menu rapide (`quick_pins`). La première ligne d'un système affiche *Détecté*,
+*Non installé* ou *Non configuré* ; absent, ses options sont masquées. Sont
+concernées les applications locales, l'émulation et, sur option, Steam
+(`mako_steam`, `fsr4_steam`) et Flatpak (`mako_flatpak`) ; pas les entrées
+`.desktop`. En jeu, une
+option sans effet reste visible, grisée, avec la raison ;
+un système en échec est signalé et le jeu démarre sans lui.
 
 *À propos* est en lecture seule : version, machine,
 système, noyau, « démarré depuis », espace disque, taille de l'écran et adresse
@@ -505,8 +515,16 @@ home_row_limit = 12                  # 6 à 100 tuiles avant « Tous les logicie
 grid_columns = 5                     # 3 à 10 colonnes dans un dossier ouvert / « Tous les logiciels »
 ui_scale = 1.0                       # 0.75 à 1.5 (Paramètres › Affichage)
 animations = true                    # micro-animations (Paramètres › Affichage)
+quick_pins = ["mako_output"]         # options ajoutées au menu rapide (Paramètres › Graphismes)
 user_name = "Kiosk"
 avatar = "#E6553F"                   # couleur ou chemin d'image (Paramètres › Profil)
+
+[settings.enhancements]              # Paramètres › Graphismes
+fsr4 = "off"
+mako = "off"
+mako_steam = "off"                   # jeux Steam, par leurs options de lancement
+mako_flatpak = "off"                 # aussi dans les applications Flatpak
+mako_output = "x2"                   # off | screen | 60 | 90 | 120 | 144 | x2 | x3 | x4
 
 [[menu]]
 name = "Média"

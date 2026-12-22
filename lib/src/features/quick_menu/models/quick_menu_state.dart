@@ -2,6 +2,7 @@
 // rows exist: the widget draws [quickLines] and the input moves through them.
 
 import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
@@ -9,10 +10,41 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_settin
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
+/// What the menu can put on a line: one of its own rows, or an option the
+/// player added.
+sealed class QuickItem {
+  /// Drawn as a tile, switched with A.
+  bool get isTile;
+
+  /// Part of the game (or default) profile.
+  bool get inProfile;
+}
+
+/// An enhancement option added from Settings › Graphics (`quick_pins`), shown
+/// with the profile rows, before the advanced ones.
+@immutable
+final class QuickPin implements QuickItem {
+  const QuickPin(this.option);
+
+  final EnhancementOption option;
+
+  @override
+  bool get isTile => false;
+  @override
+  bool get inProfile => true;
+
+  @override
+  bool operator ==(Object other) =>
+      other is QuickPin && other.option.key == option.key;
+
+  @override
+  int get hashCode => option.key.hashCode;
+}
+
 /// Every row, in display order. The three radios share one line, the two
 /// controller sensors the next; the rows from [performance] on form the profile
 /// section, [tdp] and after sit under [advanced].
-enum QuickRow {
+enum QuickRow implements QuickItem {
   brightness,
   volume,
   wifi,
@@ -38,10 +70,10 @@ enum QuickRow {
     _ => null,
   };
 
-  /// Drawn as a tile, switched with A.
+  @override
   bool get isTile => isRadio || sensor != null;
 
-  /// Part of the game (or default) profile.
+  @override
   bool get inProfile => index >= performance.index;
 
   bool get isAdvanced => index > advanced.index;
@@ -117,11 +149,12 @@ bool rowEnabled(
     rowBlockedReason(row, s, p) == null;
 
 /// The lines on screen, top to bottom; only the tile lines have several rows.
-List<List<QuickRow>> quickLines(
+List<List<QuickItem>> quickLines(
   QuickSettings s,
   PerfMenuState p,
   ConnectivityStatus radios, {
   PadSensors sensors = PadSensors.unavailable,
+  List<QuickPin> pins = const [],
   required bool advancedOpen,
 }) {
   bool shown(QuickRow row) =>
@@ -134,13 +167,16 @@ List<List<QuickRow>> quickLines(
       .where((row) => row.sensor != null && shown(row))
       .toList();
   return [
-    for (final row in QuickRow.values)
+    for (final row in QuickRow.values) ...[
+      if (row == QuickRow.advanced)
+        for (final pin in pins) [pin],
       if (row == QuickRow.wifi && radioTiles.isNotEmpty)
         radioTiles
       else if (row == QuickRow.touchpad && sensorTiles.isNotEmpty)
         sensorTiles
       else if (!row.isTile && shown(row))
         [row],
+    ],
   ];
 }
 
@@ -153,7 +189,7 @@ class QuickMenuState implements LauncherModal {
     this.loaded = true,
   ]);
 
-  final QuickRow selected;
+  final QuickItem selected;
   final bool advancedOpen;
 
   /// False until the values have been read once: nothing is declared
@@ -161,7 +197,7 @@ class QuickMenuState implements LauncherModal {
   final bool loaded;
 
   QuickMenuState copyWith({
-    QuickRow? selected,
+    QuickItem? selected,
     bool? advancedOpen,
     bool? loaded,
   }) => QuickMenuState(
@@ -170,10 +206,10 @@ class QuickMenuState implements LauncherModal {
     loaded ?? this.loaded,
   );
 
-  QuickMenuState at(QuickRow row) => copyWith(selected: row);
+  QuickMenuState at(QuickItem row) => copyWith(selected: row);
 
   /// One line up or down, wrapping; a line is entered on its first row.
-  QuickMenuState moved(int delta, List<List<QuickRow>> lines) {
+  QuickMenuState moved(int delta, List<List<QuickItem>> lines) {
     if (lines.isEmpty) return this;
     final index = lines.indexWhere((line) => line.contains(selected));
     final next = index < 0
@@ -183,7 +219,7 @@ class QuickMenuState implements LauncherModal {
   }
 
   /// Left or right inside a line of several rows; stays at its ends.
-  QuickMenuState sideways(int delta, List<List<QuickRow>> lines) {
+  QuickMenuState sideways(int delta, List<List<QuickItem>> lines) {
     for (final line in lines) {
       final i = line.indexOf(selected);
       if (i < 0) continue;

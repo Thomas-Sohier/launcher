@@ -147,6 +147,30 @@ et met en pause (gel par cgroup, sinon `SIGSTOP`) les applications locales compa
     liste des jeux, les entrées Flatpak et `.desktop` de Ryujinx (EmuDeck
     compris) sont masquées dans *Applications* ; une entrée ajoutée à la main
     reste.
+- **Graphismes** (*Paramètres › Graphismes*, Linux) : les systèmes qui
+  s'ajoutent aux jeux, chacun avec ses options. **Y** ouvre une bulle d'aide
+  sur n'importe quelle ligne. Chaque système affiche *Détecté*, *Non installé*
+  ou *Non configuré*, et l'aide dit quoi faire.
+  - **FSR 4** : remplace FSR 3.1 dans les jeux Windows lancés par `umu-run`,
+    avec un indicateur à l'écran pour vérifier qu'il est actif.
+  - **MAKO** ([génération d'images](https://github.com/eugeniosegala/MAKO), à
+    installer soi-même) : une **cible** (60, 90, 120, 144 FPS ou la fréquence de
+    l'écran) ou un **multiplicateur** (×2, ×3, ×4), changeable en jouant.
+  - MAKO couvre les jeux de vos dossiers, les applications ajoutées à la main
+    et les émulateurs (choisir Vulkan dans l'émulateur). Les applications
+    **Flatpak** aussi, une fois l'[extension Flatpak de MAKO](https://github.com/eugeniosegala/MAKO/blob/main/engine/docs/FLATPAK-GUIDE.md)
+    installée et *Aussi dans les applications Flatpak* activé ; leurs
+    permissions ne sont pas modifiées.
+  - **Jeux Steam** : *MAKO dans les jeux Steam* et *FSR 4 dans les jeux Steam*
+    (coupés par défaut, à choisir plutôt jeu par jeu). Le launcher ajoute alors
+    `steam-run <appid>` devant `%command%` dans les options de lancement du jeu,
+    sans toucher aux vôtres. Il l'écrit au lancement si Steam est fermé, après
+    une copie du fichier, et la retire au lancement suivant une fois le réglage
+    coupé. FSR 4 demande que le jeu utilise GE-Proton. À éviter dans les jeux en
+    ligne (anti-triche).
+  - Les entrées `.desktop` ne sont pas touchées.
+  - **X** ajoute une option au **menu rapide** (ou l'en retire). En jeu, elle s'y
+    règle pour ce jeu seulement ; depuis l'accueil, pour tous.
 - **Options de tuile (X)** : *Informations*, *Retirer de la liste* (ajoute l'id
   dans `hidden_entries`) et *Fermer le logiciel* (si en cours).
 
@@ -214,6 +238,14 @@ quitter les Paramètres ferme le clavier sans valider.
 | **Y** sur *Image* ou *Dossier de travail* | Retirer la valeur |
 | **A** sur un dossier de jeux | Le retirer (après confirmation) |
 | **L / R** | Changer de catégorie (quitte la sous-page) |
+
+### Paramètres › Graphismes
+
+| Entrée | Action |
+|---|---|
+| **A** | Basculer ou régler l'option ; sur *À quoi ça sert ?*, ouvrir l'aide |
+| **Y** | Bulle d'aide de la ligne (**B** la ferme) |
+| **X** | Ajouter l'option au menu rapide, ou l'en retirer (une épingle la signale) |
 
 ### Modifier un réglage
 
@@ -362,6 +394,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `folder_sources` | `[]` | Dossiers activés (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
 | `game_folders` | `[]` | Dossiers scannés pour les jeux PC |
 | `exe_runner` | `""` | Lanceur `.exe` sous Linux (ex. `"wine"`, `"umu-run"`) |
+| `quick_pins` | `["mako_output"]` | Options de *Paramètres › Graphismes* ajoutées au menu rapide, dans l'ordre (`fsr4`, `fsr4_indicator`, `fsr4_steam`, `mako`, `mako_output`, `mako_quality`, `mako_overlay`, `mako_steam`, `mako_flatpak`) |
 | `source_steam` / `source_flatpak` / `source_emulation` | `true` | Active ou masque chaque source |
 | `source_desktop` | `false` | Inclut les lanceurs `.desktop` du système |
 | `close_steam_after_game` | `true` | À la fin d'un jeu Steam, ferme le client (`steam -shutdown`, après 5 s) si c'est le launcher qui l'avait démarré (*Paramètres › Bibliothèque › Fermer Steam après la partie*) |
@@ -371,6 +404,16 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `show_clock` / `clock_format` / `show_date` | `true` / `"24h"` / `false` | Horloge et date de la barre d'état |
 | `show_network` / `show_battery` / `show_controller_battery` | `true` | Indicateurs réseau et batteries |
 | `show_desktop_button` | `true` | Pastille *Bureau* sur Bazzite |
+
+`[settings.enhancements]` garde les choix de *Paramètres › Graphismes* ; une clé
+absente ou inconnue vaut le défaut :
+
+| Clé | Défaut | Valeurs |
+|---|---|---|
+| `fsr4` / `fsr4_indicator` / `fsr4_steam` | `"off"` | `"on"`, `"off"` (l'ancien `fsr4_upgrade = true` est repris) |
+| `mako` / `mako_overlay` / `mako_steam` / `mako_flatpak` | `"off"` | `"on"`, `"off"` |
+| `mako_output` | `"x2"` | `"off"`, `"screen"`, `"60"`, `"90"`, `"120"`, `"144"`, `"x2"`, `"x3"`, `"x4"` |
+| `mako_quality` | `"balanced"` | `"quality"`, `"balanced"`, `"performance"`, `"extra-performance"` |
 
 Les applications ajoutées depuis *Paramètres › Applications* s'enregistrent
 comme `[[menu.entry]]` sans shell implicite (`exec` et `args` séparés).
@@ -434,6 +477,12 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Texte flou | `swaymsg -t get_outputs` : laisser `scale 1` dans Sway et utiliser *Taille de l'interface* |
 | Écran du launcher ou fenêtre vide alors que le jeu tourne (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` puis `xprop -id <fenêtre du jeu> STEAM_GAME` : la fenêtre du jeu doit porter l'appid de la base layer. Le launcher le pose sur toute fenêtre ouverte par le groupe de process de l'appli (frontend d'AppImage qui lance le vrai jeu) ; voir [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |
 | Jeu Linux / `.exe` qui ne démarre pas | Bit `+x`, partition non `noexec`, dépendances (`ldd`), ou `exe_runner` présent dans le `PATH` du service. Avec `umu-run`, le premier démarrage peut télécharger GE-Proton : la fenêtre est attendue 3 minutes |
+| *Graphismes* indique « Non installé » ou « Non configuré » | FSR 4 : `umu-run` dans le `PATH` du launcher, puis `exe_runner = "umu-run"` (« Non configuré » : seul ce réglage manque). MAKO : `mako-launch` dans `~/.local/bin` ou le `PATH`. Flatpak : `flatpak list --runtime` doit montrer `…VulkanLayer.makorender` |
+| Option grisée dans le menu rapide | Elle est sans effet sur ce jeu ; la raison est écrite dessous (réglage coupé pour Steam, extension Flatpak absente ou d'une autre version que le runtime…) |
+| MAKO sans effet | *Charger MAKO dans les jeux* était-il actif **avant** le démarrage du jeu ? Afficher *Mesures de MAKO*, puis regarder `~/.local/state/switch-launcher/mako/mako.toml` et `enhancements in` dans `launcher.log` |
+| « Steam est ouvert : fermez-le, puis relancez le jeu » | Steam réécrit ses options en se fermant : la première écriture attend qu'il soit fermé (`steam -shutdown`). Ensuite, les réglages changent même Steam ouvert |
+| « Steam n'a pas gardé l'option de lancement » | L'option a été remplacée (synchronisation Steam, autre outil) : regarder *Propriétés › Options de lancement* du jeu, puis `launch options` dans `launcher.log` |
+| Un jeu Steam ne démarre plus après suppression du launcher | Retirer `…/switch-launcher/steam-run <appid>` de ses options de lancement. Copies du fichier de Steam (les 5 dernières) : `~/.local/state/switch-launcher/steam/copies/` |
 | Jeu ou jaquette absents | Dossier dans `game_folders`, profondeur ≤ 6, image nommée `cover`/`poster`/`boxart`/`folder`/nom du jeu/`icon` (PNG/JPEG/WebP), puis *Analyser à nouveau* |
 | Menu Alimentation sans effet | Règle polkit `/etc/polkit-1/rules.d/50-switch-launcher.rules` installée par `./deploy/install.sh system` |
 | Batterie de manette absente | Pilote exposant `/sys/class/power_supply/*` de portée `Device` (ex. `xpadneo` en Bluetooth) |

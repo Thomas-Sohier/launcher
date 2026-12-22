@@ -139,6 +139,7 @@ void main() {
       shell.openSettings();
       shell.navigate(NavKey.down); // Library
       shell.navigate(NavKey.down); // Applications
+      shell.navigate(NavKey.down); // Graphics
       shell.navigate(NavKey.down); // Display
       shell.navigate(NavKey.down); // Home
       shell.navigate(NavKey.right); // first row
@@ -228,6 +229,7 @@ void main() {
       shell.openSettings();
       press(NavKey.down); // Library
       press(NavKey.down); // Applications
+      press(NavKey.down); // Graphics
       press(NavKey.down); // Display
       press(NavKey.right);
       press(NavKey.down);

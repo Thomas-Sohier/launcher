@@ -72,6 +72,10 @@ home_order = "recent"
 # the arrows.
 home_row_limit = 12
 
+# Graphics options added to the quick menu, in order. Also in
+# Paramètres > Graphismes, with X.
+quick_pins = ["mako_output"]
+
 # Game folders, picked in-app in Paramètres > Jeux > Dossiers de jeux. Every
 # game found in their subfolders (up to 6 levels; installers, runtimes and
 # crash reporters skipped) gets a tile; ids are `games:<path to the game>`.
@@ -83,6 +87,20 @@ game_folders = []
 # script setting WINEPREFIX). argv is [exe_runner, <path to the .exe>], run from
 # the game's folder. Empty: .exe files are not listed.
 exe_runner = ""
+
+# Paramètres > Graphismes. "on" / "off", except mako_output ("off", "screen",
+# "60", "90", "120", "144", "x2", "x3", "x4") and mako_quality ("quality",
+# "balanced", "performance", "extra-performance").
+[settings.enhancements]
+fsr4 = "off"
+fsr4_indicator = "off"
+fsr4_steam = "off"
+mako = "off"
+mako_output = "x2"
+mako_quality = "balanced"
+mako_overlay = "off"
+mako_steam = "off"
+mako_flatpak = "off"
 
 # --- Sections & entries --------------------------------------------------
 

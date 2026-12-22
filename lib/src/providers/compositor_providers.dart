@@ -15,15 +15,18 @@ import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_connector.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
+import 'package:switch_launcher/src/lifecycle/linux/steam_launch_options.dart';
 import 'package:switch_launcher/src/lifecycle/linux/systemd_scopes.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/sway/sway_compositor.dart';
@@ -90,10 +93,19 @@ final processPortProvider = Provider<ProcessPort>((ref) {
   final port = LinuxProcess(
     environment: ref.watch(compositorEnvironmentProvider),
     scopes: const SystemdScopes(),
+    steamOptions: SteamLaunchOptions.forEnvironment(
+      ref.watch(compositorEnvironmentProvider),
+    ),
     closeSteamAfterGame: () => ref.read(settingsProvider).closeSteamAfterGame,
   );
   ref.onDispose(port.dispose);
-  return port;
+  // Read at each launch: the choices and the installed systems may change.
+  return EnhancedProcess(
+    port,
+    (application) => ref.read(enhancementSessionProvider).prepare(application),
+    onStoreIssue: (issue) =>
+        ref.read(enhancementSessionProvider).leftOut(issue),
+  );
 });
 
 final pausedSessionStoreProvider = Provider<PausedSessionStore>(

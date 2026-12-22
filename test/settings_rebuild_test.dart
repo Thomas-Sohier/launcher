@@ -29,6 +29,7 @@ void main() {
     nav.down();
     nav.down();
     nav.down();
+    nav.down();
     nav.intoContent();
     nav.down();
     nav.down(); // "Interface size" stepper row
