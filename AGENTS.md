@@ -5,7 +5,8 @@ piloté manette, avec overlay « Guide » qui met l'appli en cours en pause
 (`SIGSTOP`). Projet **perso, mono-développeur**. Cible : PC x86-64 Debian 12,
 session kiosk Sway.
 
-> Doc produit complète : `README.md`. Spécification : `docs/SPEC.md`.
+> Doc produit complète : `README.md` (anglais, par défaut) et `README.fr.md`
+> (français). Spécification : `docs/SPEC.md`.
 > Ce fichier couvre **comment lancer, builder et tester**, plus les règles de
 > code, de portabilité et de tenue de la documentation.
 
@@ -118,7 +119,7 @@ valider un changement d'UI sans la cible.
 ## Lancer sur la cible (résumé)
 
 Déploiement via `./deploy/install.sh {build|binary|system|user|all}`. Détails,
-manette xpadneo, session kiosk et dépannage SSH : voir `README.md` §Installation et
+manette xpadneo, session kiosk et dépannage SSH : voir `README.fr.md` §Installation et
 §Dépannage rapide.
 
 **Legion Go (Bazzite / gamescope)** : build sur le serveur, déploiement,
@@ -132,10 +133,12 @@ constatés et pas encore corrigés vont dans **`BUGS.md`**.
 **Toute modification fonctionnelle met à jour la doc dans le même changement.**
 Pas de « je documenterai après » : une doc périmée est un bug.
 
-- **`README.md` toujours à jour** : répercuter le changement dans les sections
-  concernées (`Ce que vous pouvez faire`, `Contrôles`, `Installation`,
+- **`README.md` (anglais) et `README.fr.md` (français) toujours à jour,
+  ensemble** : même plan et même contenu, libellés de l'interface repris de
+  `lib/src/i18n/strings.dart`. Répercuter le changement dans les sections
+  concernées des deux (`Ce que vous pouvez faire`, `Contrôles`, `Installation`,
   `Configuration`, `Dépannage rapide`, `Développement & tests`,
-  `Documentation`). Si le comportement change, la ligne du README change.
+  `Documentation`). Si le comportement change, la ligne change dans les deux README.
 - **`TODO.md` si la tâche y figure** : cocher la case (`- [x]`) ou mettre
   l'entrée à jour quand la tâche est traitée. Ajouter au `TODO.md` les points
   relevés en passant (incohérences, dette, à-valider-sur-la-cible) au lieu de
@@ -228,7 +231,7 @@ aux `Platform.is…` dans tout le code.
    en dernier.
 3. Un test des argv + du chemin d'échec, avec un runner factice, et un test que
    les erreurs techniques arrivent traduites dans le type du contrat.
-4. `README.md` (plateformes supportées, dépendances système, dépannage) et
+4. `README.md` et `README.fr.md` (plateformes supportées, dépendances système, dépannage) et
    `docs/monorepo.md` si un package apparaît.
 5. `TODO.md` pour ce qui reste à valider sur la cible (matériel,
    permissions).

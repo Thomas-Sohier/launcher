@@ -1,0 +1,553 @@
+# 🎮 switch_launcher
+
+[English](README.md) · **Français**
+
+Un launcher d'applications pour **Linux** (Sway et gamescope / Bazzite), inspiré
+de l'écran d'accueil de la Nintendo Switch et piloté **à la manette** (ou au
+tactile). Le bouton **Guide** ouvre un menu par-dessus l'application en cours
+et met en pause (gel par cgroup, sinon `SIGSTOP`) les applications locales compatibles.
+
+<p align="center">
+  <img src="docs/images/fr/home.jpg" width="100%" alt="Écran d'accueil : une rangée de jaquettes, Minecraft sélectionné">
+</p>
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/fr/guide.jpg" alt="Menu Guide par-dessus un jeu en pause"></td>
+    <td width="33%"><img src="docs/images/fr/quick-menu.jpg" alt="Réglages rapides par-dessus un jeu"></td>
+    <td width="33%"><img src="docs/images/fr/launch.jpg" alt="Écran de lancement d'un jeu avec sa jaquette"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Menu Guide</b>, jeu en pause</td>
+    <td align="center"><b>Réglages rapides</b> en jeu</td>
+    <td align="center"><b>Lancement</b> d'un jeu</td>
+  </tr>
+</table>
+
+<sub>Interface réelle, rendue avec des données d'exemple. Les jaquettes et images de jeux
+appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le projet.</sub>
+
+> Cible principale : PC salon Debian 12 (Sway, session kiosk) et **Legion Go**
+> (Bazzite / gamescope). Ce n'est ni un frontend d'émulation ni un media center :
+> c'est un hub simple pour lancer et reprendre vos jeux et applications.
+
+---
+
+## Ce que vous pouvez faire
+
+### Écran d'accueil & navigation
+- **Interface lisible du canapé** : thème sombre graphite, grande police
+  embarquée (**Nunito**), échelle automatique selon la hauteur d'écran et
+  réglage manuel de **75 % à 150 %** (*Paramètres › Affichage › Taille de
+  l'interface*).
+- **Micro-animations de console** : la tuile ou le bouton du dock visé se
+  soulève, l'élément validé s'enfonce un instant, le curseur rebondit contre un
+  bord, les pages, menus et panneaux entrent en fondu ou en glissant (150 à
+  260 ms, sans jamais retarder la manette). *Paramètres › Affichage ›
+  Animations* les coupe toutes ; l'option d'accessibilité du système les coupe
+  aussi.
+- **Rangée *Tout*** : vue par défaut de l'accueil, toutes les applications en
+  une rangée, en tête du cycle **L/R** (Tout → Favoris → Apps, Émulation…).
+  Présente dès qu'il y a au moins deux rangées, absente en mode dossiers
+  (*Accueil* montre déjà tout).
+- **Favoris (Y)** : épinglez vos tuiles préférées dans une rangée *Favoris*,
+  juste après *Tout*.
+- **Dernier lancement** : les rangées placent par défaut les applications les
+  plus récentes en premier (désactivable via *Ordre des tuiles* → *Configuration*).
+  L'historique est stocké dans `$XDG_STATE_HOME/switch-launcher/history.json`.
+- **Temps de jeu** : la ligne *Dernier lancement* ajoute le temps cumulé de
+  cette application (« 25 min jouées », « 1 h 30 jouées », heures entières à
+  partir de 10 h ; rien sous une minute). Seul compte le temps où elle tourne à
+  l'écran : ni le démarrage, ni la pause, ni une session laissée à l'accueil,
+  ni la veille. Stocké dans `$XDG_STATE_HOME/switch-launcher/play_time.json`,
+  enregistré à chaque pause et fin, et toutes les 5 min en jeu.
+- **Dossiers** : regroupez vos applications par source (*Steam*, *Émulation*,
+  *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Accueil ›
+  Grille*.
+- **Tous les logiciels** : au-delà de la limite de rangée (**12** par défaut,
+  réglable de 6 à 100), la tuile *Tous les logiciels* (ou la pastille
+  *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**.
+  Dossiers et *Tous les logiciels* s'affichent en grille de **5** colonnes
+  (*Colonnes de la grille*, de 3 à 10). Le titre de la tuile sélectionnée
+  tient sur la largeur de la carte, en 2 lignes au plus. Rangée et grille sont
+  alignées sur les bords du contenu des barres haute et basse (même retrait) ;
+  la barre haute ne répète pas le nom du dossier ouvert, le fil d'Ariane du
+  pied de page suffit.
+- **Retour visuel & sonore** : écran de lancement plein écran — jaquette nette
+  au centre sur sa copie floutée (ou couleurs de la jaquette générée), titre,
+  barre de progression (elle s'arrête 12 s après que l'application a pris
+  l'écran ; horloges et images animées s'arrêtent aussi, rien n'est dessiné
+  derrière le jeu), résumé du profil de
+  performance, rappels **B** / **Y**
+  (tactiles). **B** abandonne le lancement, y compris pendant l'attente du
+  client Steam ;
+  notifications claires en bas d'écran (succès / erreur, 4 s ; les échecs sont
+  dits en une phrase traduite, le détail va dans le journal) et effets sonores
+  synthétisés (désactivables et réglables dans *Paramètres › Audio*).
+
+### Lancer, mettre en pause et reprendre
+- **Menu Guide** : met en pause une application locale `pausable` et ouvre un
+  panneau à gauche (jaquette, durée de pause et de session) : *Reprendre*,
+  *Retour au launcher* (jeu gardé en pause), *Changer de jeu* (les 3 derniers
+  lancés ; le jeu en cours est fermé après confirmation, un seul reste en
+  mémoire), *Profil du jeu* (aussi sur **Y**), *Mettre en veille* et *Fermer le
+  jeu* (avec confirmation).
+- **Session conservée** : revenir à l'accueil laisse l'application en pause en
+  première tuile (*En pause*). Lancer une autre application demande d'abord
+  confirmation (*Annuler* sélectionné par défaut).
+- **Menu Alimentation** : *Veille*, *Redémarrer* et *Éteindre* (avec
+  confirmation pour les deux dernières).
+- **Extinction de l'écran (session de jeu gamescope)** : à l'accueil, sans
+  application au premier plan, l'écran s'atténue puis s'éteint après le délai de
+  *Paramètres › Affichage › Extinction de l'écran* (atténuation 30 s avant). La
+  console n'est pas mise en veille. L'appui qui rallume un écran éteint ne fait
+  rien d'autre ; pendant l'atténuation, les commandes agissent normalement. Une
+  session conservée *En pause* n'empêche pas l'extinction. Ailleurs (Sway, KDE,
+  gamescope imbriqué, Windows, macOS), le système gère son écran et le réglage
+  n'est pas affiché.
+- **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
+  `steamos-manager` (affichée uniquement si disponible).
+- **Menu rapide (Legion Go)** : panneau à droite, sans onglets ; le jeu continue
+  derrière. En haut, luminosité, volume et tuiles **Wi-Fi**, **Bluetooth** et
+  **Avion** (**A** bascule ; avion = toutes les radios coupées), puis **Pavé
+  tactile** et **Gyroscope** (avec InputPlumber seulement ; choix mémorisé et
+  remis après une veille ou un redémarrage). Le gyroscope n'arrive pas encore
+  aux jeux : la manette virtuelle Xbox 360 n'en a pas. En dessous, le
+  profil de performance : *Mode* (Éco, Équilibré, Perf, Perso), *Images/s*
+  (seulement les limites que l'écran tient exactement : 30, 48, 60, 72 et 144
+  sur la Legion Go),
+  *Image* (filtre d'agrandissement : FSR, NIS…), *Stats* (mangoapp) et, sous
+  *Avancé*, puissance (TDP), fréquence GPU et netteté (0 à 20, 20 = le plus
+  net ; avec FSR ou NIS seulement). Régler le TDP passe tout seul en *Perso*.
+  En jeu, une ligne en lecture seule sous le titre du profil donne ce que le jeu
+  consomme, relevé chaque seconde menu ouvert : *Processeur* (part de tous les
+  cœurs, 0 % pour un jeu en pause) et *Mémoire* (cache de fichiers récupérable
+  non compté). Un chiffre que le système ne tient pas est absent.
+- **Profil par jeu** : en jeu, chaque réglage s'applique tout de suite et
+  s'enregistre dans le profil de ce jeu ; depuis l'accueil, dans le profil par
+  défaut (`perf_profiles.json`). Le profil du jeu s'applique au lancement (la
+  écran de lancement le résume, **Y** ouvre ses réglages dès que le jeu tourne)
+  et l'accueil retrouve le profil par défaut. **X** réinitialise le jeu.
+  Un réglage que la machine ne propose pas est masqué, un réglage bloqué dit
+  pourquoi. Fréquence d'écran et VRS : pas encore dans le menu.
+- **Heure et batteries en jeu** : les deux panneaux affichent l'heure, la
+  batterie des manettes et celle de la machine avec le temps restant.
+- **Alerte de batterie faible** : sous 15 % puis à 5 % (machine), et quand une
+  manette devient faible ; visible par-dessus le jeu, sans le mettre en pause ni
+  lui prendre les commandes (sous Sway, demande `gtk-layer-shell`).
+
+### Bibliothèque & sources
+- **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›
+  Dossiers locaux › Dossiers de jeux* (une page avec
+  *Ajouter un dossier…* et vos dossiers ; retirer demande confirmation). Détection automatique des exécutables (Linux ELF / scripts
+  `#!`, `.AppImage`, `.exe` via `exe_runner` comme `wine`/`umu-run`, `.app` sur
+  macOS) et des jaquettes locales (`cover`, `poster`, `boxart`, `folder`, nom du
+  jeu, `icon`).
+- **Applications ajoutées à la main** : *Paramètres › Applications* liste vos
+  applications (vignette, nom, commande). *Ajouter une application…* choisit un
+  fichier exécutable ou `.desktop`. **A** sur une application ouvre sa page :
+  - *Identité* : nom, sous-titre, badge (au clavier virtuel), image
+    (**Y** la retire) ;
+  - *Lancement* : fichier (le remplacer change aussi nom, commande et dossier),
+    commande, arguments (`"deux mots"`, `\` pour échapper ; aucun shell),
+    dossier de travail (**Y** l'efface), plein
+    écran (Sway seulement) ;
+  - *Comportement* : bouton Guide (*Ouvre le menu Guide*, *Revient à
+    l'accueil* ou *La ferme*) et, si le menu s'ouvre, ce que devient
+    l'application (*La met en pause*, *La laisse affichée* pour le streaming,
+    *La laisse jouer derrière* pour la musique) ;
+  - *Suppression* : après confirmation ; le fichier n'est pas supprimé.
+- **Applications installées (Linux, hors ligne)** :
+  - **Steam** : lecture des manifestes locaux et jaquettes du cache ; Steam
+    n'est démarré qu'au lancement d'un jeu. Démarré par le launcher, il est
+    refermé 5 s après la fin du jeu (`close_steam_after_game`), sauf si un
+    autre jeu Steam est lancé entre-temps ; s'il tournait déjà, il reste ouvert.
+  - **Flatpak** & **entrées `.desktop`** : détection automatique sans doublon.
+  - **Émulation (EmuDeck)** : ROMs Nintendo Switch (`~/Emulation/roms/switch/`)
+    lancées via Ryujinx si présent (jaquettes téléchargées une seule fois dans
+    `~/.local/share/switch-launcher/covers/switch/`). Tant que cette source
+    liste des jeux, les entrées Flatpak et `.desktop` de Ryujinx (EmuDeck
+    compris) sont masquées dans *Applications* ; une entrée ajoutée à la main
+    reste.
+- **Graphismes** (*Paramètres › Graphismes*, Linux) : les systèmes qui
+  s'ajoutent aux jeux, chacun avec ses options. **Y** ouvre une bulle d'aide
+  sur n'importe quelle ligne. Chaque système affiche *Détecté*, *Non installé*
+  ou *Non configuré*, et l'aide dit quoi faire.
+  - **FSR 4** : remplace FSR 3.1 dans les jeux Windows lancés par `umu-run`,
+    avec un indicateur à l'écran pour vérifier qu'il est actif.
+  - **MAKO** ([génération d'images](https://github.com/eugeniosegala/MAKO), à
+    installer soi-même) : une **cible** (60, 90, 120, 144 FPS ou la fréquence de
+    l'écran) ou un **multiplicateur** (×2, ×3, ×4), changeable en jouant.
+  - MAKO couvre les jeux de vos dossiers, les applications ajoutées à la main
+    et les émulateurs (choisir Vulkan dans l'émulateur). Les applications
+    **Flatpak** aussi, une fois l'[extension Flatpak de MAKO](https://github.com/eugeniosegala/MAKO/blob/main/engine/docs/FLATPAK-GUIDE.md)
+    installée et *Aussi dans les applications Flatpak* activé ; leurs
+    permissions ne sont pas modifiées.
+  - **Jeux Steam** : *MAKO dans les jeux Steam* et *FSR 4 dans les jeux Steam*
+    (coupés par défaut, à choisir plutôt jeu par jeu). Le launcher ajoute alors
+    `steam-run <appid>` devant `%command%` dans les options de lancement du jeu,
+    sans toucher aux vôtres. Il l'écrit au lancement si Steam est fermé, après
+    une copie du fichier, et la retire au lancement suivant une fois le réglage
+    coupé. FSR 4 demande que le jeu utilise GE-Proton. À éviter dans les jeux en
+    ligne (anti-triche).
+  - Les entrées `.desktop` ne sont pas touchées.
+  - **X** ajoute une option au **menu rapide** (ou l'en retire). En jeu, elle s'y
+    règle pour ce jeu seulement ; depuis l'accueil, pour tous.
+- **Options de tuile (X)** : *Informations*, *Retirer de la liste* (ajoute l'id
+  dans `hidden_entries`) et *Fermer le logiciel* (si en cours).
+
+### Barre d'état & profil
+- **Profil** : nom (`user_name`, saisi au clavier virtuel) et avatar (initiale colorée ou image choisie
+  dans *Paramètres › Profil › Choisir une image…*).
+- **Indicateurs** : horloge (24 h / 12 h / masquée), date courte, réseau
+  (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes sans
+  fil. Chaque élément se règle dans *Paramètres › Accueil › Barre d'état*.
+- **À propos** : *Paramètres › À propos* affiche en lecture seule la machine,
+  le système, le noyau, l'uptime, le disque, la résolution et l'adresse IP.
+
+---
+
+## Contrôles
+
+| Entrée | Action |
+|---|---|
+| **← / →** (D-pad / stick) | Se déplacer dans la rangée ; maintenu, la direction se répète (400 ms puis toutes les 90 ms), dans le launcher uniquement |
+| **↑ / ↓** | Passer des tuiles au dock (ou changer de rangée dans un dossier) |
+| **A** | Valider / lancer / reprendre la session conservée |
+| **B** | Retour / fermer un menu |
+| **X** | Menu *Options* de la tuile (*Informations*, *Retirer*, *Fermer*) |
+| **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) ; dans le menu Guide, le menu rapide et pendant un démarrage : profil du jeu |
+| **L / R** ou **+ / −** | Changer de section (ou de bloc dans le menu rapide, ou de filtre dans *Tous les logiciels* ; grand pas sur les réglages numériques des *Paramètres*) |
+| **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
+| **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
+| **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
+| **Bouton power** (session de jeu Legion Go) | Mise en veille, même pendant un jeu. Ignoré 5 s après une mise en veille, pour que l'appui qui réveille la console ne la rendorme pas. Pas d'appui long : le bouton ACPI envoie appui et relâchement ensemble (le menu *Alimentation* reste dans le dock) ; tenu ~4 s, le firmware coupe la machine |
+| **Tactile / souris** | 1er appui = sélectionner, 2e appui = **A** ; glisser pour défiler ; les rappels **A/B/L/R** sont cliquables |
+
+### Clavier virtuel
+
+Un panneau en bas de l'écran pour saisir un texte à la manette (AZERTY si
+l'interface est en français, sinon QWERTY ; couche de symboles pour les lignes
+de commande, lettres accentuées en accès direct). Il prend toutes les touches
+tant qu'il est ouvert (volume et bouton power exceptés). Il sert au nom du
+profil et aux textes d'une application ajoutée.
+
+| Entrée | Action |
+|---|---|
+| **D-pad / stick** | Se déplacer sur les touches (la ligne boucle) |
+| **A** | Frapper la touche (Maj : un appui = la prochaine lettre, deux = verrouillée) |
+| **B** | Annuler : ferme sans rien changer |
+| **X** | Effacer avant le curseur |
+| **Y** | Espace |
+| **L / R** | Déplacer le curseur dans le texte |
+| **+** | Valider (**OK**) ; refusé si une valeur obligatoire est vide |
+| **−** | Lettres ↔ symboles |
+| **Tactile / souris** | Un appui frappe la touche |
+| **Clavier physique** | La saisie va dans le texte ; **Retour arrière** / **Suppr** effacent, flèches et **Début** / **Fin** déplacent le curseur, **Entrée** valide, **Échap** annule |
+
+Maintenus, le D-pad, **X**, **L** et **R** se répètent. Ouvrir le menu Guide ou
+quitter les Paramètres ferme le clavier sans valider.
+
+> 💡 **Astuce** : si une application utilise déjà le bouton Guide, configurez
+> un **combo** (ex. View+Menu) ou un **appui long** dans *Paramètres › Manettes*.
+
+### Paramètres › Applications et dossiers de jeux
+
+| Entrée | Action |
+|---|---|
+| **A** sur une application | Ouvrir sa page |
+| **B** ou **←** sur une sous-page | Revenir à la liste, sur la même ligne |
+| **Y** sur *Image* ou *Dossier de travail* | Retirer la valeur |
+| **A** sur un dossier de jeux | Le retirer (après confirmation) |
+| **L / R** | Changer de catégorie (quitte la sous-page) |
+
+### Paramètres › Graphismes
+
+| Entrée | Action |
+|---|---|
+| **A** | Basculer ou régler l'option ; sur *À quoi ça sert ?*, ouvrir l'aide |
+| **Y** | Bulle d'aide de la ligne (**B** la ferme) |
+| **X** | Ajouter l'option au menu rapide, ou l'en retirer (une épingle la signale) |
+
+### Modifier un réglage
+
+- **Interrupteur** (oui/non) : **A** le bascule tout de suite.
+- **Valeur à plusieurs choix** (image de profil, langue, couleur, taille, forme
+  des tuiles, extinction de l'écran, dossiers, ordre et nombre de tuiles,
+  colonnes, horloge, volume) : **A** entre dans la ligne, **← / →** changent la
+  valeur, **A** enregistre, **B** annule. Les listes s'arrêtent à leurs deux
+  bouts. Sur les nombres, **L / R** font un grand pas : ±10 (tuiles, colonnes),
+  ±25 % (taille de l'interface, par pas de 5 %), ±20 % (volume, de 5 à 100 %
+  par pas de 5 %).
+- Une valeur écrite à la main dans `config.toml` hors de la liste s'affiche
+  *Personnalisé* (ou sous son propre nom) et reste tant qu'on n'en valide pas
+  une autre.
+
+---
+
+## Installation
+
+> **Prérequis** : le SDK Flutter **≥ 3.47.0** (Dart **≥ 3.9.0**) et un
+> compilateur C sont requis pour compiler (voir `pubspec.yaml`).
+
+### Debian 12 + Sway (session kiosk)
+
+1. **Installer les dépendances système** :
+   ```bash
+   sudo apt install \
+     sway swaybg swayidle xwayland dbus-user-session seatd foot git \
+     clang cmake ninja-build pkg-config libgtk-3-dev libgtk-layer-shell-dev \
+     libssl-dev libcurl4-openssl-dev libexpat1-dev \
+     libavahi-client-dev libavahi-common-dev \
+     libavcodec59 libavutil57 libswresample4 libsdl2-2.0-0 \
+     libva2 libva-drm2 libva-wayland2 libva-x11-2 vainfo \
+     mesa-va-drivers intel-media-va-driver \
+     libdrm2 libgbm1 libegl1 libgles2 libevdev2 libudev1 \
+     libasound2 libpulse0 dkms linux-headers-$(uname -r) \
+     grim wtype
+   # Optionnel pour lancer des jeux Windows (.exe) :
+   sudo apt install wine
+   ```
+   Pour le décodage matériel Intel :
+   ```bash
+   sudo usermod -aG render kiosk
+   ```
+
+2. **Générer le runner Linux** et appliquer le patch `app_id = fl_launcher`
+   ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) :
+   ```bash
+   flutter create --platforms=linux .
+   ```
+
+3. **Compiler et déployer** :
+   ```bash
+   # Tout en une fois :
+   ./deploy/install.sh all
+
+   # Ou étape par étape :
+   ./deploy/install.sh build         # flutter build linux --release
+   sudo ./deploy/install.sh binary   # installe dans /opt/switch_launcher/
+   sudo ./deploy/install.sh system   # autologin, xpadneo, udev, polkit
+   ./deploy/install.sh user          # config Sway, service systemd, config.toml
+   ```
+
+4. **Manette Xbox One (Bluetooth)** : installer `xpadneo` (`xone` pour le dongle
+   2.4 GHz), puis activer la session kiosk :
+   ```bash
+   git clone https://github.com/atar-axis/xpadneo && cd xpadneo && sudo ./install.sh
+   systemctl --user enable switch-launcher.service
+   sudo systemctl daemon-reload
+   ```
+   Ajouter `deploy/getty/bash_profile.snippet` à `~/.bash_profile` pour lancer
+   Sway automatiquement sur `tty1`.
+
+### Bazzite / Legion Go (gamescope)
+
+Rien n'est installé au niveau système : tout vit dans le dossier personnel. La
+procédure complète (build distant, copie du bundle, restauration) est dans
+[`docs/legion_go_runbook.md`](docs/legion_go_runbook.md).
+
+```bash
+# Une fois le bundle copié dans ~/.local/lib/switch-launcher/ :
+./deploy/install.sh bazzite         # active la session dédiée + entrée « Switch Launcher » du bureau
+steamosctl switch-to-game-mode      # ouvre le launcher
+./deploy/install.sh bazzite-remove  # rétablit le mode jeu d'origine
+```
+
+Prérequis Bazzite : autologin SDDM sur `gamescope-session-ogui-steam.desktop`,
+mode de démarrage `game` (`steamosctl set-default-login-mode game`) et Steam
+connecté une première fois depuis le Bureau.
+
+---
+
+## Configuration (`config.toml`)
+
+Le fichier `~/.config/switch-launcher/config.toml` est créé au premier
+lancement. Exemple complet et commenté :
+[`config/config.example.toml`](config/config.example.toml).
+
+```toml
+[settings]
+accent        = "#00E5FF"
+guide_binding = "GAMEPAD_BTN_MODE" # ou "combo:0x13a+0x13b", "long:0x13c@600"
+app_workspace = 2
+
+[[menu]]
+name = "Media"
+[[menu.entry]]
+id           = "retroarch"
+title        = "RetroArch"
+icon         = "icons/retroarch.png" # relatif au dossier de config
+exec         = "retroarch"
+profile      = "pausable"            # pausable | realtime | background
+guide_action = "pause_menu"          # pause_menu | open_menu | background | disconnect | close
+```
+
+### Modifier la config à chaud
+
+Le launcher surveille `config.toml` : une modification faite hors du launcher
+(éditeur, `sed -i` en SSH, autre outil) est rechargée 300 ms après la dernière
+écriture, sans redémarrage, et un toast *Configuration rechargée* le confirme.
+Le rechargement passe par le même chemin qu'un changement fait dans
+*Paramètres* : les tuiles, leur `exec`/`args` et les réglages suivent
+aussitôt ; le compositeur et les périphériques d'entrée ouverts au démarrage,
+eux, ne sont pas recréés. Un fichier qui ne se lit plus (TOML invalide) ne
+remplace pas la config en cours : toast d'erreur *Configuration non
+rechargée*, et le journal donne le détail. Les sauvegardes du launcher
+lui-même ne déclenchent rien.
+
+```bash
+# Depuis un autre poste : changer la couleur d'accentuation de la cible
+ssh <cible> "sed -i 's/^accent *=.*/accent = \"#FF4081\"/' ~/.config/switch-launcher/config.toml"
+ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
+```
+
+### Clés principales (`[settings]`)
+
+| Clé | Défaut | Effet |
+|---|---|---|
+| `accent` | `"#00E5FF"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Affichage* : cyan, bleu, violet, vert, orange, rouge, blanc) |
+| `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
+| `animations` | `true` | Micro-animations de l'interface (*Paramètres › Affichage › Animations*) ; `false` : tout est instantané |
+| `screen_off_minutes` | `5` | Extinction de l'écran au repos à l'accueil, en session de jeu gamescope : `0` (jamais), `2`, `5`, `10`, `15` ou `30` ; une autre valeur est ramenée à la plus proche |
+| `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
+| `home_row_limit` | `12` | Tuiles avant *Tous les logiciels* (`6` à `100`) |
+| `grid_columns` | `5` | Colonnes de la grille d'un dossier ouvert et de *Tous les logiciels* (`3` à `10`, *Paramètres › Accueil › Colonnes de la grille*) |
+| `folder_sources` | `[]` | Dossiers activés (`steam`, `emulation`, `pcGames`, `applications`, `mine`) |
+| `game_folders` | `[]` | Dossiers scannés pour les jeux PC |
+| `exe_runner` | `""` | Lanceur `.exe` sous Linux (ex. `"wine"`, `"umu-run"`) |
+| `quick_pins` | `["mako_output"]` | Options de *Paramètres › Graphismes* ajoutées au menu rapide, dans l'ordre (`fsr4`, `fsr4_indicator`, `fsr4_steam`, `mako`, `mako_output`, `mako_quality`, `mako_overlay`, `mako_steam`, `mako_flatpak`) |
+| `source_steam` / `source_flatpak` / `source_emulation` | `true` | Active ou masque chaque source |
+| `source_desktop` | `false` | Inclut les lanceurs `.desktop` du système |
+| `close_steam_after_game` | `true` | À la fin d'un jeu Steam, ferme le client (`steam -shutdown`, après 5 s) si c'est le launcher qui l'avait démarré (*Paramètres › Bibliothèque › Fermer Steam après la partie*) |
+| `hidden_entries` / `favorite_entries` | `[]` | Tuiles masquées (menu **X**) / épinglées (touche **Y**) |
+| `user_name` / `avatar` | `"Kiosk"` / absent | Nom affiché et couleur `"#RRGGBB"` ou chemin d'image |
+| `sound_effects` / `sound_volume` / `sound_device` | `true` / — / `"default"` | Sons synthétisés, volume (`0.0`–`1.0`), sortie ALSA |
+| `show_clock` / `clock_format` / `show_date` | `true` / `"24h"` / `false` | Horloge et date de la barre d'état |
+| `show_network` / `show_battery` / `show_controller_battery` | `true` | Indicateurs réseau et batteries |
+| `show_desktop_button` | `true` | Pastille *Bureau* sur Bazzite |
+
+`[settings.enhancements]` garde les choix de *Paramètres › Graphismes* ; une clé
+absente ou inconnue vaut le défaut :
+
+| Clé | Défaut | Valeurs |
+|---|---|---|
+| `fsr4` / `fsr4_indicator` / `fsr4_steam` | `"off"` | `"on"`, `"off"` (l'ancien `fsr4_upgrade = true` est repris) |
+| `mako` / `mako_overlay` / `mako_steam` / `mako_flatpak` | `"off"` | `"on"`, `"off"` |
+| `mako_output` | `"x2"` | `"off"`, `"screen"`, `"60"`, `"90"`, `"120"`, `"144"`, `"x2"`, `"x3"`, `"x4"` |
+| `mako_quality` | `"balanced"` | `"quality"`, `"balanced"`, `"performance"`, `"extra-performance"` |
+
+Les applications ajoutées depuis *Paramètres › Applications* s'enregistrent
+comme `[[menu.entry]]` sans shell implicite (`exec` et `args` séparés).
+
+---
+
+## Dépannage rapide
+
+### Logs et inspection Sway (SSH)
+```bash
+export SWAYSOCK=$(ls /run/user/$(id -u kiosk)/sway-ipc.*.sock | head -1)
+journalctl --user -u switch-launcher -f   # logs du launcher
+swaymsg reload                            # recharge Sway
+swaymsg -t get_tree                       # vérifie fenêtres et workspaces
+```
+
+### Journal du launcher (`launcher.log`)
+
+Chaque ligne : `2026-12-21T10:15:03.042 INFO  [lifecycle] "steam:620" starting -> running`
+(horodatage à la milliseconde, niveau, domaine, message ; erreur et pile sur les
+lignes suivantes, indentées). Deux destinations : **stderr** (donc
+`journalctl`) et **`$XDG_STATE_HOME/switch-launcher/launcher.log`**
+(`~/.local/state/switch-launcher/launcher.log` par défaut), tourné à 1 Mio :
+l'ancien contenu passe dans `launcher.log.1`.
+
+```bash
+tail -f ~/.local/state/switch-launcher/launcher.log
+# images hors budget, par écran (lecture : docs/legion_go_runbook.md)
+grep '\[frames\]' ~/.local/state/switch-launcher/launcher.log | tail -20
+grep -E "\[(lifecycle|process|gamescope)\]" ~/.local/state/switch-launcher/launcher.log | tail -50
+```
+
+Domaines : `app`, `lifecycle`, `process`, `gamescope`, `sway`, `input`,
+`guide`, `quickmenu`, `perf`, `catalog`, `config`, `settings`, `audio`,
+`power`, `network`, `battery`.
+
+Niveau par `SWITCH_LAUNCHER_LOG` = `debug` | `info` | `warning` | `error`
+(défaut : `info` en release). `debug` ajoute les commandes Sway, les focus et
+les changements d'état réseau/batterie ; il ne journalise jamais chaque image
+ni chaque sondage. Pour un essai sur la console, ajouter
+`-E SWITCH_LAUNCHER_LOG=debug` à `systemd-run` (voir
+[`docs/legion_go_runbook.md`](docs/legion_go_runbook.md)).
+
+### Manette inactive sous gamescope après un arrêt brutal (Legion Go)
+En cas de `kill -9` ou d'arrêt de gamescope, InputPlumber peut rester en mode
+d'interception. Rendez la main à Steam :
+```bash
+busctl --system set-property org.shadowblip.InputPlumber \
+  /org/shadowblip/InputPlumber/CompositeDevice0 \
+  org.shadowblip.Input.CompositeDevice InterceptMode u 1
+```
+
+### Problèmes courants
+
+| Symptôme | Quoi vérifier |
+|---|---|
+| Manette perdue après un redémarrage d'InputPlumber | Le launcher la reprend seul en quelques secondes ; sinon relancer la session (`steamosctl switch-to-game-mode`) |
+| Bouton Guide non détecté | Permissions `/dev/input/event*` (groupe `input` ou règle udev) et binding appris dans *Paramètres › Manettes* |
+| L'écran ne s'éteint pas au repos (session de jeu) | La ligne *Extinction de l'écran* n'apparaît qu'avec `XDG_CURRENT_DESKTOP=gamescope` dans l'environnement du launcher ; sinon, `launcher.log` (`screen:`) et `gamescopectl drm_sleep_internal_screen 1` / `0` à la main |
+| Launcher mal placé sous Sway | Patch `app_id = fl_launcher` ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) |
+| Texte flou | `swaymsg -t get_outputs` : laisser `scale 1` dans Sway et utiliser *Taille de l'interface* |
+| Écran du launcher ou fenêtre vide alors que le jeu tourne (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` puis `xprop -id <fenêtre du jeu> STEAM_GAME` : la fenêtre du jeu doit porter l'appid de la base layer. Le launcher le pose sur toute fenêtre ouverte par le groupe de process de l'appli (frontend d'AppImage qui lance le vrai jeu) ; voir [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |
+| Jeu Linux / `.exe` qui ne démarre pas | Bit `+x`, partition non `noexec`, dépendances (`ldd`), ou `exe_runner` présent dans le `PATH` du service. Avec `umu-run`, le premier démarrage peut télécharger GE-Proton : la fenêtre est attendue 3 minutes |
+| *Graphismes* indique « Non installé » ou « Non configuré » | FSR 4 : `umu-run` dans le `PATH` du launcher, puis `exe_runner = "umu-run"` (« Non configuré » : seul ce réglage manque). MAKO : `mako-launch` dans `~/.local/bin` ou le `PATH`. Flatpak : `flatpak list --runtime` doit montrer `…VulkanLayer.makorender` |
+| Option grisée dans le menu rapide | Elle est sans effet sur ce jeu ; la raison est écrite dessous (réglage coupé pour Steam, extension Flatpak absente ou d'une autre version que le runtime…) |
+| MAKO sans effet | *Charger MAKO dans les jeux* était-il actif **avant** le démarrage du jeu ? Afficher *Mesures de MAKO*, puis regarder `~/.local/state/switch-launcher/mako/mako.toml` et `enhancements in` dans `launcher.log` |
+| « Steam est ouvert : fermez-le, puis relancez le jeu » | Steam réécrit ses options en se fermant : la première écriture attend qu'il soit fermé (`steam -shutdown`). Ensuite, les réglages changent même Steam ouvert |
+| « Steam n'a pas gardé l'option de lancement » | L'option a été remplacée (synchronisation Steam, autre outil) : regarder *Propriétés › Options de lancement* du jeu, puis `launch options` dans `launcher.log` |
+| Un jeu Steam ne démarre plus après suppression du launcher | Retirer `…/switch-launcher/steam-run <appid>` de ses options de lancement. Copies du fichier de Steam (les 5 dernières) : `~/.local/state/switch-launcher/steam/copies/` |
+| Jeu ou jaquette absents | Dossier dans `game_folders`, profondeur ≤ 6, image nommée `cover`/`poster`/`boxart`/`folder`/nom du jeu/`icon` (PNG/JPEG/WebP), puis *Analyser à nouveau* |
+| Menu Alimentation sans effet | Règle polkit `/etc/polkit-1/rules.d/50-switch-launcher.rules` installée par `./deploy/install.sh system` |
+| Batterie de manette absente | Pilote exposant `/sys/class/power_supply/*` de portée `Device` (ex. `xpadneo` en Bluetooth) |
+| Icône réseau / batterie figée | Repli sur sondage (5 s réseau, 15 s manettes) si les événements netlink sont indisponibles |
+
+---
+
+## Développement & tests
+
+```bash
+export PATH="$HOME/flutter/bin:$PATH"
+
+dart run tool/check.dart                        # format + analyze + tests paquets + tests app
+flutter test --update-goldens test/screenshot_test.dart  # aperçus UI dans test/goldens/
+dart run tool/rebuild_bench/run.dart            # widgets reconstruits par action (Sway sans écran)
+dart run tool/play_sounds.dart                  # écouter les sons synthétisés (--wav <dossier>)
+```
+
+> ⚠️ **Windows** : ne jamais activer de vrais sockets `AF_UNIX` dans les tests
+> (bug noyau `afunix.sys` sur Windows 11 24H2). Les garde-fous de
+> `test/support/no_unix_sockets.dart` et `tool/check.dart` le vérifient.
+
+---
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | Commandes, conventions de portabilité (`*Port`), workflow goldens |
+| [`docs/guide-developpeur.md`](docs/guide-developpeur.md) | **Point d'entrée pour développer** : architecture, état, règles de rebuild, recettes, pièges, tests |
+| [`docs/regles-de-gestion.md`](docs/regles-de-gestion.md) | Règles fonctionnelles numérotées (`RG-…`), avec le code et les tests concernés |
+| [`docs/ui-architecture.md`](docs/ui-architecture.md) | Organisation des écrans, système de thème (`context.style`) et journal (`shared/logging/`) |
+| [`docs/monorepo.md`](docs/monorepo.md) | Découpage des packages `packages/launcher_*` (entrée, système, `launcher_ui`) |
+| [`docs/guide-window.md`](docs/guide-window.md) | Fenêtre Guide (`gtk-layer-shell`) et isolation input |
+| [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) | Déploiement, test et restauration sur Legion Go / Bazzite |
+| [`docs/legion_go_tests.md`](docs/legion_go_tests.md) | Essais réels à dérouler sur la Legion Go (cases à cocher, relevés de watts et de mémoire) |
+| [`docs/linux-runner-patch.md`](docs/linux-runner-patch.md) | Patch GTK `app_id = fl_launcher` |
+| [`docs/audit-performance.md`](docs/audit-performance.md) | Notes d'audit performance |
+| [`docs/CONTROLLERS_MANAGEMENT_PLAN.md`](docs/CONTROLLERS_MANAGEMENT_PLAN.md) | Plan de gestion des manettes |
+| [`docs/plan/legion_go.md`](docs/plan/legion_go.md) | Notes de planification Legion Go |
+| [`TODO.md`](TODO.md) · [`TODO_QOL.md`](TODO_QOL.md) · [`BUGS.md`](BUGS.md) | Suivi produit, améliorations et bugs connus |
+| [`TODO_ARCH.md`](TODO_ARCH.md) · `docs/arch/` | Backlog d'architecture détaillé (`01` à `09`) |
+
+---
+
+*Références d'inspiration : Nintendo Switch (ergonomie), Pegasus (soin visuel),
+Flex Launcher (configuration simple). Aucun asset propriétaire Nintendo.*

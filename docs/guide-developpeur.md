@@ -193,7 +193,8 @@ Les providers sont **écrits à la main** : pas de génération de code.
    `NumberEditor` ou un `ChoiceEditor` dans la ligne du schéma.
 4. S'il concerne l'accueil : `HomeLayout` ou `StatusBarPrefs`.
 5. La traduction dans `i18n/strings.dart` (la clé est le texte anglais).
-6. `config/config.example.toml`, le tableau du `README.md`, et un test.
+6. `config/config.example.toml`, le tableau de `README.md` et de `README.fr.md`,
+   et un test.
 
 ### Ajouter une modale
 
@@ -227,7 +228,7 @@ l'ajoute avec **X** (`QuickPin`).
 4. L'ajouter dans `platformEnhancements` (`providers/enhancement_providers.dart`),
    après ceux qui reconnaissent la commande s'il l'enveloppe.
 5. Traduire ses textes (`test/enhancements_test.dart` signale les oublis),
-   tester la commande et l'échec, compléter le `README.md`.
+   tester la commande et l'échec, compléter `README.md` et `README.fr.md`.
 
 Les lignes des Paramètres, l'aide, le menu rapide, `config.toml` et le profil
 par jeu suivent seuls.
@@ -345,5 +346,5 @@ peut-être abîmé : supprimer `build/test_cache`, il est régénéré.
 
 - [ ] `dart run tool/check.dart --goldens` passe (sans `--goldens`, les captures ne sont pas comparées).
 - [ ] `pubspec.lock` n'a changé que si une dépendance a changé.
-- [ ] Règle modifiée → `regles-de-gestion.md`. Usage modifié → `README.md`.
+- [ ] Règle modifiée → `regles-de-gestion.md`. Usage modifié → `README.md` et `README.fr.md`.
 - [ ] Ce qui reste à essayer sur la console est dans `TODO.md`.
