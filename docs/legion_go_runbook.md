@@ -112,6 +112,34 @@ InputPlumber au mode 0.
 Le journal du launcher dans la session dédiée :
 `journalctl --user -b | grep -E "switch_launcher|gamescope-session"`.
 
+### Essai de l'embedder natif EGL (`bazzite-embedder`)
+
+Une cible opt-in permet de tester l'embedder C++20 sans GTK (`native/embedder/`)
+à la place du runner GTK, sans modifier `deploy/install.sh bazzite` :
+
+```bash
+# 1. Construire le bundle release (sur le serveur de build)
+export PATH="$HOME/flutter/bin:$PATH"
+dart run tool/fetch_flutter_engine.dart --mode=release
+dart run tool/build_embedder.dart --mode=release
+
+# 2. Déployer en opt-in (installe dans ~/.local/lib/switch-launcher-embedder
+#    et pointe ~/.config/gamescope-session-plus/sessions.d/ogui-steam dessus)
+./deploy/install.sh bazzite-embedder
+steamosctl switch-to-game-mode
+
+# 3. Vérifier le raster p95 accueil et overlay (cible : < 4 ms / < 3 ms)
+grep '\[frames\]' ~/.local/state/switch-launcher/launcher.log | tail -40
+
+# 4. Revenir au runner GTK par défaut à tout moment
+./deploy/install.sh bazzite
+steamosctl switch-to-game-mode
+```
+
+Si le bundle est transféré depuis le serveur de build vers la console via SSH,
+le copier dans `~/.local/lib/switch-launcher-embedder` puis lancer
+`./deploy/install.sh bazzite-embedder` sur la console.
+
 ### Lire les logs du launcher
 
 Deux sources, les mêmes lignes (`horodatage NIVEAU [domaine] message`) :

@@ -87,20 +87,45 @@ install_bazzite() {
   log "Switch now: steamosctl switch-to-game-mode"
 }
 
+BAZZITE_EMBEDDER_DIR="$HOME/.local/lib/switch-launcher-embedder"
+
+install_bazzite_embedder() {
+  local src="$REPO_DIR/build/embedder/release/bundle"
+  if [ -x "$src/switch_launcher_embedder" ]; then
+    log "Installing embedder bundle to $BAZZITE_EMBEDDER_DIR…"
+    rm -rf "${BAZZITE_EMBEDDER_DIR}.new"
+    mkdir -p "${BAZZITE_EMBEDDER_DIR}.new"
+    cp -a "$src"/. "${BAZZITE_EMBEDDER_DIR}.new/"
+    rm -rf "$BAZZITE_EMBEDDER_DIR"
+    mv "${BAZZITE_EMBEDDER_DIR}.new" "$BAZZITE_EMBEDDER_DIR"
+  elif [ ! -x "$BAZZITE_EMBEDDER_DIR/switch_launcher_embedder" ]; then
+    echo "No embedder bundle found at $src (nor in $BAZZITE_EMBEDDER_DIR)." >&2
+    echo "Build it first: dart run tool/fetch_flutter_engine.dart --mode=release && dart run tool/build_embedder.dart --mode=release" >&2
+    exit 1
+  fi
+  install -Dm644 "$REPO_DIR/deploy/bazzite/ogui-steam-embedder" "$BAZZITE_SESSION"
+  install -Dm644 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ENTRY"
+  install -Dm755 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ICON"
+  log "Game mode now starts the native EGL/Wayland embedder (next session)."
+  log "Switch now: steamosctl switch-to-game-mode"
+  log "Revert to default GTK runner: $0 bazzite"
+}
+
 remove_bazzite() {
   rm -f "$BAZZITE_SESSION" "$BAZZITE_ENTRY" "$BAZZITE_ICON"
   log "Stock game mode restored (next session)."
 }
 
 case "${1:-all}" in
-  build)        build ;;
-  binary)       install_binary ;;
-  system)       install_system ;;
-  user)         install_user ;;
-  all)          build; install_binary; install_system; install_user ;;
-  bazzite)      install_bazzite ;;
-  bazzite-remove) remove_bazzite ;;
-  *) echo "Usage: $0 {build|binary|system|user|all|bazzite|bazzite-remove}"; exit 1 ;;
+  build)            build ;;
+  binary)           install_binary ;;
+  system)           install_system ;;
+  user)             install_user ;;
+  all)              build; install_binary; install_system; install_user ;;
+  bazzite)          install_bazzite ;;
+  bazzite-embedder) install_bazzite_embedder ;;
+  bazzite-remove)   remove_bazzite ;;
+  *) echo "Usage: $0 {build|binary|system|user|all|bazzite|bazzite-embedder|bazzite-remove}"; exit 1 ;;
 esac
 
 log "Done."

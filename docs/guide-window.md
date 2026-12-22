@@ -139,3 +139,17 @@ surtout les images par seconde.
 
 Construction : `libgtk-layer-shell-dev` ; à l'exécution, `libgtk-layer-shell.so.0`
 (déjà présente sur la Legion Go sous Bazzite).
+
+## Successeur sans GTK : embedder natif EGL (`native/embedder/`)
+
+Le prototype `SWITCH_LAUNCHER_WAYLAND_OVERLAY=1` reste disponible sur le runner
+GTK3 le temps de la transition, mais sa cohabitation GLX (accueil X11) / EGL
+(overlay Wayland) impose `screen_fit_release_gl_around_paint` et laisse le
+`glReadPixels` sur l'accueil. Son successeur sans GTK vit dans
+`native/embedder/` (`switch_launcher_embedder`, C++20) : rendu EGL pur des deux
+côtés (X11 via `EGL_KHR_platform_x11` et overlay Wayland `zwlr_layer_shell_v1`
+avec unmap propre), boucle `epoll` unique et même canal
+`switch_launcher/guide_window`. Il se compare sur Sway headless via
+`tool/overlay_bench/run.sh --embedder` et se déploie en opt-in sur Bazzite via
+`./deploy/install.sh bazzite-embedder` (validation Legion Go en attente, voir
+`docs/legion_go_runbook.md` et `docs/plan/handheld_lowlevel_rework.md`).
