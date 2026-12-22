@@ -32,6 +32,7 @@ flutter pub get              # dépendances (après clone / changement pubspec)
 dart run tool/check.dart     # tout : format + analyze + tests packages + tests app
 flutter analyze              # lint seul (analysis_options.yaml : casts, inférence et types stricts)
 flutter test                 # tests de logique pure (pas de matériel/Sway)
+dart run tool/rebuild_bench/run.dart  # rebuilds par action (Sway sans écran, fausses applis)
 flutter build linux --release
 ```
 

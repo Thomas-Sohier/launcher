@@ -497,6 +497,7 @@ export PATH="$HOME/flutter/bin:$PATH"
 
 dart run tool/check.dart                        # format + analyze + tests paquets + tests app
 flutter test --update-goldens test/screenshot_test.dart  # aperçus UI dans test/goldens/
+dart run tool/rebuild_bench/run.dart            # widgets reconstruits par action (Sway sans écran)
 dart run tool/play_sounds.dart                  # écouter les sons synthétisés (--wav <dossier>)
 ```
 

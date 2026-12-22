@@ -148,6 +148,22 @@ class _Row extends ConsumerWidget {
 `test/modal_rebuild_test.dart`, `test/quick_menu_rebuild_test.dart`,
 `test/home_rebuild_test.dart`, `test/settings_rebuild_test.dart`.
 
+### Le mesurer dans la vraie application
+
+```bash
+dart run tool/rebuild_bench/run.dart            # tout le parcours
+dart run tool/rebuild_bench/run.dart --no-build pages   # une partie, sans recompiler
+```
+
+Le banc compile l'application en debug et joue un parcours (`home`, `pages`,
+`app`) dans des Sway sans écran : dossier personnel temporaire, fausses
+applications (`foot`), manette simulée, aucun son. Pour chaque action, il donne
+les widgets reconstruits, ceux dont le contenu n'a pas changé (`unchanged`, les
+suspects) et le widget à l'origine. Il faut `sway`, `foot`, un GPU accessible
+et de quoi compiler pour Linux. Il échoue si
+le parcours n'est pas suivi (appli non lancée, page non ouverte), pas quand un
+chiffre monte : les limites sont dans les tests ci-dessus. Il remplace le binaire de `build/linux/x64/debug`.
+
 ## 5. Pièges Riverpod déjà rencontrés
 
 | Piège | Conséquence | À faire |
