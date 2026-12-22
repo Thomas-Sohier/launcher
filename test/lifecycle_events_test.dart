@@ -29,11 +29,12 @@ void main() {
     await Future.wait([states, signals, errors]);
   });
 
-  test('a late error is only logged; a late state or signal throws', () async {
+  test('nothing is published after close, and nothing throws', () async {
     final events = LifecycleEvents();
     await events.close();
     events.error(LifecycleErrorKind.inputStuck, 'late', title: '');
-    expect(() => events.state(LifecycleState.stopped), throwsStateError);
-    expect(() => events.signal(ControllerSignal.home), throwsStateError);
+    events
+      ..state(LifecycleState.stopped)
+      ..signal(ControllerSignal.home);
   });
 }

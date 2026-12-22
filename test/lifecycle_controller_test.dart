@@ -288,6 +288,18 @@ class _WaitingProcess extends _FakeProcess {
 }
 
 /// `showLauncher()` fails with a [CompositorException] once [gate] completes.
+class _GatedTerminate extends _FakeProcess {
+  final asked = Completer<void>();
+  final gate = Completer<void>();
+
+  @override
+  Future<void> terminate(ProcessScope scope, Duration timeout) async {
+    asked.complete();
+    await gate.future;
+    await super.terminate(scope, timeout);
+  }
+}
+
 class _GatedFailingCompositor extends _FakeCompositor {
   final gate = Completer<void>();
   int attempts = 0;
@@ -992,6 +1004,18 @@ void main() {
       expect(sw.elapsedMilliseconds, lessThan(140));
     },
   );
+
+  test('dispose while a session closes lets the close finish', () async {
+    final process = _GatedTerminate();
+    final controller = _controller(process, _FakeCompositor(), _FakeStore());
+    await controller.launch(_entry);
+    final closing = controller.closeActive();
+    await process.asked.future;
+    await controller.dispose();
+    process.gate.complete();
+    await closing;
+    expect(controller.hasActive, isFalse);
+  });
 
   test('dispose during a failing showLauncher() ends presentLauncher() '
       'without emitting on the closed error stream (A1)', () async {
