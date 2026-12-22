@@ -40,6 +40,8 @@ busctl --user get-property $M.TdpLimit1 TdpLimit
 - [ ] Un jeu non-Steam se lance, et la manette y fonctionne.
 - [ ] Quitter le jeu **depuis son propre menu** ramène tout de suite à l'accueil
       (Steam et non-Steam).
+- [ ] Après plusieurs minutes de jeu, l'accueil affiche tout de suite la bonne
+      heure, avec la même tuile sélectionnée.
 - [ ] Volume + / − : un seul cran par appui, à l'accueil et en jeu.
 - [ ] Après les essais, `grep '\[frames\]'` dans le journal : les `Hz` sont ceux
       de l'écran ; noter les écrans avec des images hors budget

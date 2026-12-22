@@ -4,6 +4,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/widgets/freeze_when_hidden.dart';
 
 class AppArtwork extends StatelessWidget {
   const AppArtwork({
@@ -53,12 +54,16 @@ class AppArtwork extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ArtworkImage(
-    path: _resolve(context),
-    fallback: fallback,
-    width: width,
-    height: height,
-    borderRadius: borderRadius,
-    fit: fit,
+  Widget build(BuildContext context) => TickerMode(
+    // An animated image is not decoded behind a game.
+    enabled: !FreezeWhenHidden.frozen(context),
+    child: ArtworkImage(
+      path: _resolve(context),
+      fallback: fallback,
+      width: width,
+      height: height,
+      borderRadius: borderRadius,
+      fit: fit,
+    ),
   );
 }

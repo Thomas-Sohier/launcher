@@ -54,7 +54,8 @@ et met en pause (gel par cgroup, sinon `SIGSTOP`) les applications locales compa
 - **Retour visuel & sonore** : écran de lancement plein écran — jaquette nette
   au centre sur sa copie floutée (ou couleurs de la jaquette générée), titre,
   barre de progression (elle s'arrête 12 s après que l'application a pris
-  l'écran : rien n'est dessiné derrière le jeu), résumé du profil de
+  l'écran ; horloges et images animées s'arrêtent aussi, rien n'est dessiné
+  derrière le jeu), résumé du profil de
   performance, rappels **B** / **Y**
   (tactiles). **B** abandonne le lancement, y compris pendant l'attente du
   client Steam ;

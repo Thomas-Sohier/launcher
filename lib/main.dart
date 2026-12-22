@@ -36,6 +36,7 @@ import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
+import 'package:switch_launcher/src/shared/widgets/freeze_when_hidden.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -162,7 +163,7 @@ class _ShellHost extends ConsumerWidget {
             onTouch: shell.touch,
             child: Stack(
               children: [
-                if (child != null) child!,
+                if (child != null) FreezeWhenHidden(child: child!),
                 // Virtual keyboard, above the page and under the toasts.
                 const Positioned.fill(
                   child: RepaintBoundary(child: TextEntryLayer()),

@@ -220,6 +220,7 @@ Suivre la checklist d'[AGENTS.md](../AGENTS.md) § Portabilité.
 | Pression et butée sur l'élément visé | `FocusFeedback` (voir `docs/ui-architecture.md` § Thème) |
 | Batteries | `battery_indicators.dart`, `controller_battery_glyph.dart` (application, `shared/widgets/`) |
 | Heure ou durée qui avance | `MinuteTicker` (application, `shared/widgets/`) |
+| Autre chose qui bouge sans fin | Le couper quand `FreezeWhenHidden.frozen(context)` est vrai (un jeu cache le launcher) |
 | Image d'application avec repli | `AppArtwork` (application, `shared/widgets/`) |
 | Élément touchable | `Touchable` |
 

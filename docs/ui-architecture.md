@@ -67,7 +67,8 @@ lib/src/
     notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart,
                                   level_osd_provider.dart / level_osd_layer.dart (OSD volume / luminosité)
     widgets/                      widgets liés à un modèle : AppArtwork (résout le chemin),
-                                  indicateurs de batterie, MinuteTicker
+                                  indicateurs de batterie, MinuteTicker,
+                                  FreezeWhenHidden (arrêt derrière un jeu)
   providers/                      injection : services et sélection des backends
                                   (input, power, audio, game library,
                                   network, controller battery)
@@ -536,7 +537,14 @@ la fenêtre d'une application et le reaper de Steam pendant un lancement.
 
 `StreamFollowingNotifier` coupe les flux de la barre d'état tant que rien du
 launcher n'est visible (`launcherUiHiddenProvider` : une application occupe
-l'écran et aucun menu rapide n'est ouvert) et relit l'état au retour. Les
+l'écran et aucun menu rapide n'est ouvert) et relit l'état au retour. Au même
+moment, `FreezeWhenHidden` (`shared/widgets/`, posé une fois dans `main.dart`)
+arrête ce qui bouge tout seul dans les pages, sans les démonter : `MinuteTicker`
+perd sa minuterie et se remet à l'heure au retour, `AppArtwork` ne décode plus
+les images animées. Pas de `TickerMode` autour des pages : Riverpod y met ses
+abonnements en pause et, s'ils ont manqué un changement, recalcule au retour en
+pleine construction. `test/freeze_when_hidden_test.dart` vérifie qu'aucune image
+n'est demandée pendant dix minutes de jeu. Les
 événements bruts d'une manette (`InputService.onInput`) ne traversent les
 isolates que si la page Manettes les écoute.
 
