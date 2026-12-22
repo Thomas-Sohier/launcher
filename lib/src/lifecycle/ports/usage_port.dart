@@ -22,7 +22,7 @@ abstract interface class UsagePort {
   int get processorCount;
 
   /// Null when the application of [scope] is not accounted apart.
-  ProcessUsage? read(ProcessScope scope);
+  Future<ProcessUsage?> read(ProcessScope scope);
 }
 
 class UnsupportedUsage implements UsagePort {
@@ -32,5 +32,5 @@ class UnsupportedUsage implements UsagePort {
   int get processorCount => 1;
 
   @override
-  ProcessUsage? read(ProcessScope scope) => null;
+  Future<ProcessUsage?> read(ProcessScope scope) async => null;
 }

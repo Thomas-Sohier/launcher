@@ -638,10 +638,11 @@ réveille est avalé à trois entrées : `ShellController._onNav` / Guide (manet
 **Menu rapide — consommation du jeu.** `UsagePort`
 (`lifecycle/ports/usage_port.dart`) rend un relevé cumulé (`ProcessUsage` :
 temps processeur, mémoire ou rien) ; `CgroupUsage` le lit dans `cpu.stat`,
-`memory.current` et `memory.stat`, sans parcourir `/proc`
-(`providers/usage_providers.dart`). La mémoire est `memory.current` moins
+`memory.current` et `memory.stat`, sans parcourir `/proc` ni bloquer l'isolate
+qui dessine (`providers/usage_providers.dart`). La mémoire est `memory.current` moins
 `inactive_file`, comme les outils de conteneurs. `gameUsageProvider`
-(`autoDispose`) relève chaque seconde tant que la ligne est à l'écran et tire le
+(`autoDispose`) relève chaque seconde tant que la ligne est à l'écran, jamais
+deux fois en même temps, et tire le
 pourcentage de deux relevés ; seule cette ligne (`quick_usage.dart`) se
 reconstruit.
 

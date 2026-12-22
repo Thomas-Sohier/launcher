@@ -522,8 +522,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   au démarrage (valeurs par défaut, copie `config.toml.invalid`), TDP et
   fréquence GPU d'un profil enregistré ramenés dans la plage de la machine.
 - [ ] **Audit des règles, reste à faire** :
-  - I/O et FFI synchrones sur l'isolate UI : `cgroup_usage.dart` (chaque
-    seconde), `steam_launch_options.dart`
+  - I/O et FFI synchrones sur l'isolate UI (consommation du jeu lue en
+    asynchrone depuis le 22/12/2026) : `steam_launch_options.dart`
     (`config.vdf`), `linux_programs.dart`, Xlib (`linux_x11_session.dart`), `log_sink.dart` (voulu : exception à
     écrire dans `AGENTS.md` ?) ;
   - `ref.mounted` absent après `await` dans dix notifiers ;

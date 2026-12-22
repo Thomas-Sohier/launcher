@@ -68,8 +68,19 @@ class ProcFs {
   }
 
   /// Path of the process's cgroup (v2) below the mount point, or null.
-  String? cgroup(int pid) {
-    for (final line in _read(pid, 'cgroup')?.split('\n') ?? const <String>[]) {
+  String? cgroup(int pid) => _cgroupIn(_read(pid, 'cgroup') ?? '');
+
+  /// [cgroup] without blocking the calling isolate, for periodic readings.
+  Future<String?> cgroupAsync(int pid) async {
+    try {
+      return _cgroupIn(await File('$_root/$pid/cgroup').readAsString());
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  static String? _cgroupIn(String content) {
+    for (final line in content.split('\n')) {
       if (line.startsWith('0::/')) return line.substring(3);
     }
     return null;

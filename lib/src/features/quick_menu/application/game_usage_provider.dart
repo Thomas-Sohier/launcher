@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
+import 'package:switch_launcher/src/lifecycle/ports/usage_port.dart';
 import 'package:switch_launcher/src/providers/usage_providers.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -43,17 +44,40 @@ class GameUsageNotifier extends Notifier<GameUsage?> {
   @override
   GameUsage? build() {
     _previous = null;
+    // Of this build: unmounted as soon as the game changes or the menu closes.
+    final ref = this.ref;
     final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
     if (appId == null) return null;
-    final timer = Timer.periodic(period, (_) => state = _sample(appId));
+    var reading = false;
+    Future<void> sample() async {
+      // A slow reading is not joined by another one.
+      if (reading) return;
+      reading = true;
+      try {
+        final port = ref.read(usagePortProvider);
+        final scope = ref.read(runningScopeProvider)(appId);
+        final usage = scope == null ? null : await port.read(scope);
+        if (!ref.mounted) return;
+        state = _figures(scope, usage, port.processorCount);
+      } finally {
+        reading = false;
+      }
+    }
+
+    // The state cannot be set while building.
+    scheduleMicrotask(() {
+      if (ref.mounted) unawaited(sample());
+    });
+    final timer = Timer.periodic(period, (_) => unawaited(sample()));
     ref.onDispose(timer.cancel);
-    return _sample(appId);
+    return null;
   }
 
-  GameUsage? _sample(String appId) {
-    final port = ref.read(usagePortProvider);
-    final scope = ref.read(runningScopeProvider)(appId);
-    final usage = scope == null ? null : port.read(scope);
+  GameUsage? _figures(
+    ProcessScope? scope,
+    ProcessUsage? usage,
+    int processorCount,
+  ) {
     final previous = _previous;
     if (scope == null || usage == null) {
       _previous = null;
@@ -67,10 +91,7 @@ class GameUsageNotifier extends Notifier<GameUsage?> {
       final used = (usage.cpuTime - previous.cpuTime).inMicroseconds;
       final elapsed = at.difference(previous.at).inMicroseconds;
       if (used >= 0 && elapsed > 0) {
-        cpu = (used * 100 / (elapsed * port.processorCount)).round().clamp(
-          0,
-          100,
-        );
+        cpu = (used * 100 / (elapsed * processorCount)).round().clamp(0, 100);
       }
     }
     return cpu == null && usage.memoryBytes == null

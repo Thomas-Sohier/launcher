@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,12 +33,16 @@ class _Usage implements UsagePort {
   );
   int reads = 0;
 
+  /// Holds the readings back until completed.
+  Completer<void>? gate;
+
   @override
   int get processorCount => 4;
 
   @override
-  ProcessUsage? read(ProcessScope scope) {
+  Future<ProcessUsage?> read(ProcessScope scope) async {
     reads++;
+    await gate?.future;
     return next;
   }
 }
@@ -76,24 +81,38 @@ void main() {
     });
     tearDown(() => root.deleteSync(recursive: true));
 
-    test('processor time, and memory without the inactive file cache', () {
-      write('cgroup$_game/memory.current', '1000000\n');
-      write(
-        'cgroup$_game/memory.stat',
-        'anon 1\nfile 700000\ninactive_file 300000\nactive_file 400000\n',
-      );
-      final read = usage.read(_scope)!;
-      expect(read.cpuTime, const Duration(milliseconds: 2500));
-      expect(read.memoryBytes, 700000);
+    test(
+      'processor time, and memory without the inactive file cache',
+      () async {
+        write('cgroup$_game/memory.current', '1000000\n');
+        write(
+          'cgroup$_game/memory.stat',
+          'anon 1\nfile 700000\ninactive_file 300000\nactive_file 400000\n',
+        );
+        final read = (await usage.read(_scope))!;
+        expect(read.cpuTime, const Duration(milliseconds: 2500));
+        expect(read.memoryBytes, 700000);
+      },
+    );
+
+    test('no memory controller: no memory figure', () async {
+      expect((await usage.read(_scope))!.memoryBytes, isNull);
     });
 
-    test('no memory controller: no memory figure', () {
-      expect(usage.read(_scope)!.memoryBytes, isNull);
+    test('still read once the first process has ended', () async {
+      await usage.read(_scope);
+      Directory('${root.path}/proc/100').deleteSync(recursive: true);
+      expect(await usage.read(_scope), isNotNull);
     });
 
-    test('nothing without a cgroup of its own', () {
+    test('nothing in a cgroup shared with the launcher', () async {
+      enter(1, '$_game/launcher');
+      expect(await usage.read(_scope), isNull);
+    });
+
+    test('nothing without a cgroup of its own', () async {
       enter(100, '/user.slice/session-1.scope');
-      expect(usage.read(_scope), isNull);
+      expect(await usage.read(_scope), isNull);
     });
   });
 
@@ -134,6 +153,7 @@ void main() {
     ) async {
       final c = container();
       final subscription = c.listen(gameUsageProvider, (_, _) {});
+      await tester.pump();
       expect(subscription.read(), const GameUsage(memoryBytes: 2 * _giga));
 
       spend(const Duration(seconds: 1));
@@ -167,10 +187,45 @@ void main() {
       expect(port.reads, reads);
     });
 
+    testWidgets('a slow reading is waited for, and dropped once closed', (
+      tester,
+    ) async {
+      final gate = port.gate = Completer<void>();
+      final c = container();
+      final subscription = c.listen(gameUsageProvider, (_, _) {});
+      await second(tester);
+      await second(tester);
+      expect(port.reads, 1);
+      expect(subscription.read(), isNull);
+
+      subscription.close();
+      await tester.pump(const Duration(milliseconds: 1));
+      gate.complete();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a reading of the previous game is not shown', (tester) async {
+      final gate = port.gate = Completer<void>();
+      final c = container();
+      final subscription = c.listen(gameUsageProvider, (_, _) {});
+      await tester.pump();
+      expect(port.reads, 1);
+
+      (c.read(perfMenuProvider.notifier) as _Perf).open(null);
+      await tester.pump();
+      gate.complete();
+      await tester.pump();
+      expect(subscription.read(), isNull);
+      subscription.close();
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+
     testWidgets('nothing without any figure', (tester) async {
       spend(Duration.zero, memory: null);
       final c = container();
       final subscription = c.listen(gameUsageProvider, (_, _) {});
+      await tester.pump();
       expect(subscription.read(), isNull);
       await second(tester);
       expect(subscription.read(), const GameUsage(cpuPercent: 0));

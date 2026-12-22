@@ -56,12 +56,30 @@ class AppCgroups {
       return seen != null && _exists(seen) ? seen : null;
     }
     _seen.remove(root);
-    final found = _applicationPart(path);
+    final found = _ownGroup(path, _proc.cgroup(_launcherPid));
     if (found == null || !_exists(found)) return null;
-    // Whatever the names say, the launcher never freezes itself.
-    final launcher = _proc.cgroup(_launcherPid);
-    if (launcher == null || '$launcher/'.startsWith('$found/')) return null;
     return _seen[root] = found;
+  }
+
+  /// [of] without blocking the calling isolate, for periodic readings.
+  Future<String?> ofAsync(int root) async {
+    final path = await _proc.cgroupAsync(root);
+    if (path == null) {
+      final seen = _seen[root];
+      return seen != null && await _freezer(seen).exists() ? seen : null;
+    }
+    _seen.remove(root);
+    final found = _ownGroup(path, await _proc.cgroupAsync(_launcherPid));
+    if (found == null || !await _freezer(found).exists()) return null;
+    return _seen[root] = found;
+  }
+
+  /// The application's scope in [path], unless the [launcher] is in it too:
+  /// whatever the names say, the launcher never freezes itself.
+  static String? _ownGroup(String path, String? launcher) {
+    final found = _applicationPart(path);
+    if (found == null || launcher == null) return null;
+    return '$launcher/'.startsWith('$found/') ? null : found;
   }
 
   /// [path] down to the application's scope: a program may divide its own.
@@ -71,7 +89,9 @@ class AppCgroups {
     return index < 0 ? null : parts.take(index + 1).join('/');
   }
 
-  bool _exists(String group) => File('$_root$group/cgroup.freeze').existsSync();
+  File _freezer(String group) => File('$_root$group/cgroup.freeze');
+
+  bool _exists(String group) => _freezer(group).existsSync();
 
   /// Every process of [group], sub-groups included.
   Set<int> members(String group) {

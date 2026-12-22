@@ -26,30 +26,32 @@ class CgroupUsage implements UsagePort {
   final int processorCount;
 
   @override
-  ProcessUsage? read(ProcessScope scope) {
-    final group = _cgroups.of(scope.id);
+  Future<ProcessUsage?> read(ProcessScope scope) async {
+    final group = await _cgroups.ofAsync(scope.id);
     if (group == null) return null;
     final directory = '$_root$group';
-    final cpu = _field('$directory/cpu.stat', 'usage_usec');
+    final cpu = await _field('$directory/cpu.stat', 'usage_usec');
     if (cpu == null) return null;
     return ProcessUsage(
       cpuTime: Duration(microseconds: cpu),
-      memoryBytes: _memory(directory),
+      memoryBytes: await _memory(directory),
     );
   }
 
   /// `memory.current` minus the inactive file cache, as container tools do:
   /// the kernel takes that cache back before the game would miss memory.
-  int? _memory(String directory) {
-    final current = int.tryParse(_read('$directory/memory.current').trim());
-    final cache = _field('$directory/memory.stat', 'inactive_file');
+  Future<int?> _memory(String directory) async {
+    final current = int.tryParse(
+      (await _read('$directory/memory.current')).trim(),
+    );
+    final cache = await _field('$directory/memory.stat', 'inactive_file');
     if (current == null || cache == null) return null;
     return max(0, current - cache);
   }
 
   /// The value of the line `key value` of [path].
-  int? _field(String path, String key) {
-    for (final line in _read(path).split('\n')) {
+  Future<int?> _field(String path, String key) async {
+    for (final line in (await _read(path)).split('\n')) {
       if (line.startsWith('$key ')) {
         return int.tryParse(line.substring(key.length + 1).trim());
       }
@@ -58,9 +60,9 @@ class CgroupUsage implements UsagePort {
   }
 
   /// Empty when the file is missing (controller off) or its group just went.
-  String _read(String path) {
+  Future<String> _read(String path) async {
     try {
-      return File(path).readAsStringSync();
+      return await File(path).readAsString();
     } on FileSystemException {
       return '';
     }
