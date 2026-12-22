@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/lifecycle/display_waker.dart';
 import 'package:switch_launcher/src/lifecycle/guide_input_coordinator.dart';
 import 'package:switch_launcher/src/lifecycle/launch_pipeline.dart';
 import 'package:switch_launcher/src/lifecycle/launch_state.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_error.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_events.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -27,7 +28,7 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 export 'package:switch_launcher/src/lifecycle/lifecycle_events.dart'
     show ControllerSignal;
 
-class AppController {
+class AppController implements LifecycleControllerPort {
   AppController({
     required CompositorPort compositor,
     required LifecycleOptions options,
@@ -103,23 +104,33 @@ class AppController {
   final GuideWindowPort? _guideWindow;
 
   AppInstance? _active;
+  @override
   AppInstance? get active => _active;
 
+  @override
   GuideSessionState get guideState => _overlay.guideState;
+  @override
   bool get guideIsOpen => _overlay.guideIsOpen;
+  @override
   bool get guideSessionActive => _overlay.guideSessionActive;
+  @override
   bool get quickMenuOpen => _overlay.quickMenuOpen;
+  @override
   bool get inputIsolationHeld => _guide.held;
+  @override
   bool get hasActive => _active != null;
+  @override
   LifecycleState get state => _active?.state ?? LifecycleState.stopped;
 
   final _launch = LaunchState();
 
   /// A launch waiting for its process (Steam client starting).
+  @override
   bool get hasPendingLaunch => _active == null && _launch.pending != null;
 
   /// Gives up a launch still waiting for its process; no-op otherwise.
   /// The process port notices at its next poll.
+  @override
   void cancelPendingLaunch() {
     if (hasPendingLaunch) _launch.cancel();
   }
@@ -138,6 +149,7 @@ class AppController {
         !quickMenuOpen;
   }
 
+  @override
   LifecycleSnapshot get snapshot {
     final instance = _active;
     final pending = _launch.pending;
@@ -171,11 +183,15 @@ class AppController {
   final _events = LifecycleEvents();
   bool _disposed = false;
 
+  @override
   Stream<LifecycleState> get onState => _events.states;
+  @override
   Stream<ControllerSignal> get onSignal => _events.signals;
+  @override
   Stream<LifecycleError> get onError => _events.errors;
 
   /// Met à jour uniquement les paramètres nécessaires au cycle de vie.
+  @override
   void updateOptions(LifecycleOptions next) {
     _options = next;
   }
@@ -191,6 +207,7 @@ class AppController {
     _events.error(kind, detail, title: title ?? inst?.entry.title ?? '');
   }
 
+  @override
   Future<void> launch(CatalogApplication entry) async {
     if (_active != null || _launch.reserved || _guide.busy) {
       Log.lifecycle.warning(
@@ -300,6 +317,7 @@ class AppController {
 
   // --- Guide button dispatch (§6.11, §6.12) --------------------------------
 
+  @override
   Future<void> handleGuide() async {
     final inst = _active;
     if (inst == null || inst.state.isTransitioning) {
@@ -336,18 +354,23 @@ class AppController {
 
   // The Guide and quick menu operations are documented on [OverlayCoordinator].
 
+  @override
   Future<void> openGuideMenu() => _overlay.openGuideMenu();
 
+  @override
   Future<void> retainSessionAtLauncher() => _overlay.retainSessionAtLauncher();
 
   // --- Quick menu (no pause) -----------------------------------------------
 
+  @override
   Future<bool> openQuickMenu() => _overlay.openQuickMenu();
 
+  @override
   Future<void> closeQuickMenu() => _overlay.closeQuickMenu();
 
   // --- Pause / resume (§6.8) ----------------------------------------------
 
+  @override
   Future<void> pause() async {
     final inst = _active;
     if (inst == null || inst.state != LifecycleState.running) return;
@@ -357,12 +380,15 @@ class AppController {
     _events.signal(ControllerSignal.pausedOverlay);
   }
 
+  @override
   Future<void> resume() => returnToSession();
 
+  @override
   Future<void> returnToSession() => _overlay.returnToSession();
 
   // --- Close (§6.9) --------------------------------------------------------
 
+  @override
   Future<void> closeActive() async {
     // Runs after an in-flight Guide operation instead of dropping the request.
     await _guide.waitIdle();
@@ -522,6 +548,7 @@ class AppController {
 
   late final _waker = DisplayWaker(_compositor);
 
+  @override
   Future<void> wakeDisplay() => _waker.wake();
 
   // --- Startup ---------------------------------------------------------------
@@ -531,6 +558,7 @@ class AppController {
   /// client asks, so the launcher must present itself. Its window may not be
   /// mapped yet when the compositor connects: retry until [timeout]. A session
   /// resumed by [recoverOrphans] keeps the screen.
+  @override
   Future<void> presentLauncher({
     Duration timeout = const Duration(seconds: 15),
     Duration retryEvery = const Duration(milliseconds: 250),
@@ -557,6 +585,7 @@ class AppController {
   // --- Crash recovery (§6.13) ---------------------------------------------
 
   /// Unfreezes an application left paused by a launcher that crashed.
+  @override
   Future<void> recoverOrphans() async {
     final recovery = PausedSessionRecovery(
       store: _pausedStore,
@@ -660,6 +689,7 @@ class AppController {
 
   Future<void> _clearPersisted() => _pausedStore.clear();
 
+  @override
   Future<void> dispose() async {
     Log.lifecycle.info('controller dispose (active=${_active?.id})');
     _disposed = true;

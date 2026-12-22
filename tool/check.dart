@@ -49,6 +49,7 @@ Future<void> main(List<String> arguments) async {
     'launcher_input_windows',
     'launcher_gamescope',
     'launcher_input_inputplumber',
+    'launcher_daemon_client',
   ]) {
     await run('dart', ['test'], directory: 'packages/$package');
   }

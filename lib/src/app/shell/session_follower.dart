@@ -8,7 +8,7 @@ import 'package:switch_launcher/src/features/catalog/application/launch_history.
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
-import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -26,7 +26,7 @@ class SessionFollower extends ShellInput {
   final PlayTimeNotifier _playTime;
 
   /// The subscriptions to cancel with the shell's.
-  List<StreamSubscription<dynamic>> follow(AppController ctrl) => [
+  List<StreamSubscription<dynamic>> follow(LifecycleControllerPort ctrl) => [
     // Orders the home rows by last launch.
     ctrl.onState.listen((_) => _history.observe(ctrl.snapshot)),
     // Counts the time played.

@@ -45,7 +45,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_actio
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
-import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
@@ -222,7 +222,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     return ShellMode.home;
   }
 
-  AppController? get _lifecycle => _feedback.lifecycle;
+  LifecycleControllerPort? get _lifecycle => _feedback.lifecycle;
   InputService get _input => _feedback.input;
   ModalNotifier get _modal => _feedback.modal;
 
@@ -278,13 +278,16 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     return (state, ref.read(modalProvider)?.runtimeType, overlay != null);
   }
 
-  bool _isLifecycleTransitioning(AppController? lifecycle) =>
+  bool _isLifecycleTransitioning(LifecycleControllerPort? lifecycle) =>
       lifecycle?.guideState == GuideSessionState.acquiring ||
       lifecycle?.guideState == GuideSessionState.returning;
 
   /// An active application (not a retained session) owns the screen: the home
   /// view must not react behind it.
-  bool _isHomeBlockedByActiveApp(AppController? lifecycle, Object? overlay) =>
+  bool _isHomeBlockedByActiveApp(
+    LifecycleControllerPort? lifecycle,
+    Object? overlay,
+  ) =>
       state == ShellMode.home &&
       overlay == null &&
       lifecycle?.guideState != GuideSessionState.retained &&

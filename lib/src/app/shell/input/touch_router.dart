@@ -21,7 +21,7 @@ import 'package:switch_launcher/src/features/session_switch/models/switch_game_s
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
-import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 class TouchRouter extends ShellInput {
@@ -40,8 +40,9 @@ class TouchRouter extends ShellInput {
   final ShellMode Function() mode;
 
   /// The shell's gates, shared with the gamepad routing.
-  final bool Function(AppController? lifecycle) isTransitioning;
-  final bool Function(AppController? lifecycle, Object? overlay) isHomeBlocked;
+  final bool Function(LifecycleControllerPort? lifecycle) isTransitioning;
+  final bool Function(LifecycleControllerPort? lifecycle, Object? overlay)
+  isHomeBlocked;
   final QuickMenuInput quickMenu;
   final TextEntryInput textEntry;
 

@@ -12,7 +12,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
-import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -38,7 +38,7 @@ class ShellInput {
 
   final Ref ref;
 
-  AppController? get lifecycle => ref.read(appControllerProvider);
+  LifecycleControllerPort? get lifecycle => ref.read(appControllerProvider);
   InputService get input => ref.read(inputServiceProvider);
   ModalNotifier get modal => ref.read(modalProvider.notifier);
   AppStrings get strings => ref.read(stringsProvider);

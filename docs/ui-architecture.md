@@ -491,16 +491,24 @@ l'option (`ProcessLaunch.storeIssue`). Recette : `guide-developpeur.md` § 6.
 
 ## Compositeur
 
-L'UI ne connaît pas Sway : elle lit `appControllerProvider` et
-`compositorWarningProvider` (`providers/compositor_providers.dart`), qui choisit
-le `CompositorConnector` (gamescope si `GAMESCOPE_WAYLAND_DISPLAY` est défini,
-sinon Sway). Son `connect()` rend un `CompositorPort` prêt, ou lève
+L'UI ne connaît ni Sway ni le backend de cycle de vie concret : elle lit
+`appControllerProvider` (typé `LifecycleControllerPort`) et
+`compositorWarningProvider` (`providers/compositor_providers.dart`). En mode
+intégré (par défaut), `compositorConnectorProvider` choisit le
+`CompositorConnector` (gamescope si `GAMESCOPE_WAYLAND_DISPLAY` est défini,
+sinon Sway) et démarre `AppController`. Si `SWITCH_LAUNCHER_DAEMON_SOCK` est
+défini (mode daemon optionnel, hors Windows), `compositorBootProvider` connecte
+`DaemonLifecycleController` via `launcher_daemon_client` (`docs/daemon-ipc.md`)
+et bascule en repli propre sur le boot compositeur local en cas d'échec de
+connexion. Son `connect()` rend un `CompositorPort` prêt, ou lève
 `CompositorException` après avoir refermé ce qu'il avait ouvert : le contrôleur
 reste alors null, l'accueil navigable et le lancement désactivé
 (`CompositorBootFailure`). Sous gamescope, `GamescopeCompositor` ne parle qu'au contrat `X11Session` (package `launcher_gamescope`).
 
 ```text
 lifecycle/
+  lifecycle_controller_port.dart contrat LifecycleControllerPort (AppController / DaemonLifecycleController)
+  daemon_lifecycle_controller.dart adaptateur IPC vers switch-launcherd (launcher_daemon_client)
   app_controller.dart           machine à états d'une application, sans rien de Linux
   lifecycle_events.dart         flux sortants : états, signaux, erreurs
   overlay_coordinator.dart      menu Guide, menu rapide et retour au jeu
@@ -583,15 +591,27 @@ n'est demandée pendant dix minutes de jeu. Les
 événements bruts d'une manette (`InputService.onInput`) ne traversent les
 isolates que si la page Manettes les écoute.
 
-**Fenêtre principale couverte.** Flutter redessine toutes les vues à chaque
+**Vues cachées ou couvertes.** Flutter redessine toutes les vues à chaque
 image. Quand la fenêtre Guide est affichée au-dessus d'une application que le
 compositeur montre (`applicationInFrontProvider`), `LauncherBinding`
 (`app/launcher_binding.dart`, mixin `CoveredMainView`) n'envoie plus l'image de
-la fenêtre principale au moteur ; construction et mise en page continuent. Une
-dernière image part quand elle est couverte, une autre si sa taille change, une
-autre à la fin. Pas quand le launcher est devant :
+la fenêtre principale au moteur ; construction et mise en page continuent. Symétriquement, une fois créée, la vue Guide n'est plus envoyée tant qu'elle n'est pas visible (`guideVisible == false`). Pour chacune des deux vues, une
+dernière image part quand elle est masquée (laissant `SurfaceTrace` nettoyer la
+surface Guide), une autre si sa taille change, une autre quand elle redevient
+visible (plus une passe de nettoyage via `flushGuideView()` si l'état d'un menu
+se vide après masquage). Pas quand le launcher est devant :
 l'accueil se voit alors derrière le voile. `test/launcher_binding_test.dart` compte
-les images envoyées.
+les images envoyées. La fenêtre Guide native est pilotée depuis une source
+unique (`OverlayCoordinator` / `AppController` / `SessionCleanup`, et
+`lowBatteryAlertsProvider` pour les avis) ; `LauncherViewsRoot` se contente de
+monter la `ViewCollection`.
+
+**Cache d'images en jeu.** `imageCacheTrimmerProvider`
+(`app/image_cache_trimmer.dart`, monté dans `_ShellHost`) purge
+`PaintingBinding.instance.imageCache` (`clear()` + `clearLiveImages()`) et
+abaisse temporairement `maximumSizeBytes` à `hiddenImageCacheMaxBytes` (8 Mo)
+quand `launcherUiHiddenProvider` passe à `true`, puis restaure la limite
+d'origine au retour à l'accueil ou à la fermeture (`test/image_cache_trimmer_test.dart`).
 
 **Alertes de batterie.** `lowBatteryAlertsProvider` (`app/low_battery_alerts.dart`)
 suit UPower et, en jeu, les seuls uevents du noyau pour les manettes

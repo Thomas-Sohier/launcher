@@ -11,6 +11,7 @@ import 'dart:io' as io;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_daemon_client/launcher_daemon_client.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
@@ -19,7 +20,9 @@ import 'package:switch_launcher/src/features/enhancements/application/enhancemen
 import 'package:switch_launcher/src/gamescope/gamescope_connector.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/daemon_lifecycle_controller.dart';
 import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
 import 'package:switch_launcher/src/lifecycle/linux/steam_launch_options.dart';
@@ -37,7 +40,7 @@ import 'package:switch_launcher/src/sway/sway_connector.dart';
 sealed class CompositorBoot {
   const CompositorBoot();
 
-  AppController? get controller => switch (this) {
+  LifecycleControllerPort? get controller => switch (this) {
     CompositorBootSuccess(:final controller) => controller,
     CompositorBootFailure() => null,
   };
@@ -51,7 +54,7 @@ sealed class CompositorBoot {
 class CompositorBootSuccess extends CompositorBoot {
   const CompositorBootSuccess(this.controller);
   @override
-  final AppController controller;
+  final LifecycleControllerPort controller;
 }
 
 class CompositorBootFailure extends CompositorBoot {
@@ -63,6 +66,28 @@ class CompositorBootFailure extends CompositorBoot {
 /// Environnement de la session (surchargeable en test).
 final compositorEnvironmentProvider = Provider<Map<String, String>>(
   (_) => io.Platform.environment,
+);
+
+/// Fabrique de client IPC vers `switch-launcherd` (surchargeable en test pour
+/// éviter tout vrai socket Unix).
+typedef DaemonClientFactory = Future<DaemonClient> Function(String socketPath);
+
+/// Chemin explicite du socket `switch-launcherd` (`SWITCH_LAUNCHER_DAEMON_SOCK`).
+/// Retourne `null` si absent : le comportement par défaut reste sur
+/// [AppController] intégré.
+final daemonSocketPathProvider = Provider<String?>((ref) {
+  final environment = ref.watch(compositorEnvironmentProvider);
+  final path = environment[kDaemonSocketEnvVar];
+  if (path == null || path.isEmpty) return null;
+  return path;
+});
+
+/// Client IPC par défaut adossé au socket Unix `AF_UNIX`.
+final daemonClientFactoryProvider = Provider<DaemonClientFactory>(
+  (_) =>
+      (socketPath) async => DaemonClient(
+        connector: () => UnixSocketDaemonTransport.connect(socketPath),
+      ),
 );
 
 /// Ouverture d'une session X11 (faux injectable en test).
@@ -118,7 +143,7 @@ final pausedSessionStoreProvider = Provider<PausedSessionStore>(
 /// soft : sans compositeur joignable, le contrôleur reste null.
 final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
   CompositorPort? compositor;
-  AppController? controller;
+  LifecycleControllerPort? controller;
 
   // The provider owns the compositor for the whole attempt, including failures
   // before AppController exists. Both disposal and bootstrap cancellation are
@@ -134,6 +159,55 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
 
   ref.onDispose(() => unawaited(close()));
   ref.read(bootstrapCancellationProvider).register(close);
+
+  final daemonSocketPath = ref.read(daemonSocketPathProvider);
+  if (daemonSocketPath != null && !io.Platform.isWindows) {
+    DaemonClient? pendingClient;
+    DaemonLifecycleController? daemonController;
+    try {
+      pendingClient = await ref.read(daemonClientFactoryProvider)(
+        daemonSocketPath,
+      );
+      if (closing != null) {
+        await pendingClient.dispose();
+        pendingClient = null;
+        throw const CompositorException('connection cancelled');
+      }
+      daemonController = DaemonLifecycleController(client: pendingClient);
+      pendingClient = null;
+      controller = daemonController;
+      await daemonController.connect();
+      if (closing != null) {
+        throw const CompositorException('connection cancelled');
+      }
+      daemonController.updateOptions(
+        _lifecycleOptions(ref.read(settingsProvider)),
+      );
+      ref.listen(
+        settingsProvider,
+        (_, next) => daemonController!.updateOptions(_lifecycleOptions(next)),
+      );
+      unawaited(daemonController.presentLauncher());
+      Log.app.info('daemon boot done ($daemonSocketPath)');
+      return CompositorBootSuccess(daemonController);
+    } catch (e) {
+      if (closing != null) {
+        await (daemonController?.dispose() ?? pendingClient?.dispose());
+        controller = null;
+        return const CompositorBootFailure(
+          'Compositor unavailable: connection cancelled\n'
+          'Launching apps is disabled; the menu is still navigable.',
+        );
+      }
+      Log.app.warning(
+        'daemon unavailable at $daemonSocketPath, falling back to local '
+        'compositor',
+        e,
+      );
+      await (daemonController?.dispose() ?? pendingClient?.dispose());
+      controller = null;
+    }
+  }
 
   try {
     final connected = await ref.read(compositorConnectorProvider).connect();
@@ -184,7 +258,7 @@ LifecycleOptions _lifecycleOptions(Settings settings) => LifecycleOptions(
 );
 
 /// Fournit le contrôleur actif (ou null sans compositeur).
-final appControllerProvider = Provider<AppController?>((ref) {
+final appControllerProvider = Provider<LifecycleControllerPort?>((ref) {
   return ref.watch(
     compositorBootProvider.select((async) => async.value?.controller),
   );
