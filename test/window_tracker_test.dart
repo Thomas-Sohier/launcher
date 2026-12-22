@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/window_tracker.dart';
 
@@ -13,6 +16,17 @@ class _Process extends NoProcessPort {
 
   @override
   Set<int> windowPids(ProcessScope scope) => {4243};
+}
+
+/// Runs until told otherwise.
+class _Handle implements ProcessHandle {
+  final ended = Completer<int>();
+
+  @override
+  int get pid => 4242;
+
+  @override
+  Future<int> get exitCode => ended.future;
 }
 
 class _BrokenCompositor extends NoopCompositor {
@@ -76,6 +90,32 @@ void main() {
     expect(await wait(_Process(), timeout: timeout), isNull);
     expect(await wait(_Process()..alive = false), isNull);
     expect(await wait(_Process(), cancelled: true), isNull);
+  });
+
+  test('a process that ends while starting stops the wait at once', () async {
+    final process = _Process();
+    final handle = _Handle();
+    final windows = WindowTracker(
+      compositor: NoopCompositor(),
+      process: process,
+      onError: (_) {},
+      pollInterval: const Duration(minutes: 1),
+    );
+    final wait = windows.waitFor(
+      AppInstance(
+        entry: inst.entry,
+        launch: ProcessLaunch(
+          process: handle,
+          scope: const ProcessScope.group(4242),
+        ),
+      ),
+      timeout: const Duration(minutes: 5),
+      isCancelled: () => false,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    process.alive = false;
+    handle.ended.complete(1);
+    expect(await wait.timeout(const Duration(seconds: 2)), isNull);
   });
 
   test('a failing lookup is reported and does not end the wait', () async {

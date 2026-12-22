@@ -470,7 +470,7 @@ reste alors null, l'accueil navigable et le lancement désactivé
 ```text
 lifecycle/
   app_controller.dart           machine à états d'une application, sans rien de Linux
-  window_tracker.dart           fenêtre ↔ processus (événements, puis sondage 150 ms)
+  window_tracker.dart           fenêtre ↔ processus (événements, repli toutes les secondes)
   paused_session_recovery.dart  réveil d'une application gelée après un crash
   guide_input_coordinator.dart  isolation de l'entrée, opérations Guide sérialisées
   ports/                        un contrat par fichier : compositeur, processus,

@@ -966,29 +966,32 @@ void main() {
     expect(compositor.commands.last, 'showApplication 404');
   });
 
-  test('a window event resolves startup without the 150 ms poll', () async {
-    final process = _FakeProcess();
-    final sway = _LateWindowCompositor();
-    final controller = AppController(
-      compositor: sway,
-      options: const LifecycleOptions(
-        launchTimeout: Duration(seconds: 5),
-        closeTimeout: Duration(milliseconds: 100),
-      ),
-      process: process,
-      pausedStore: _FakeStore(),
-    );
-    addTearDown(controller.dispose);
+  test(
+    'a window event resolves startup without waiting for the poll',
+    () async {
+      final process = _FakeProcess();
+      final sway = _LateWindowCompositor();
+      final controller = AppController(
+        compositor: sway,
+        options: const LifecycleOptions(
+          launchTimeout: Duration(seconds: 5),
+          closeTimeout: Duration(milliseconds: 100),
+        ),
+        process: process,
+        pausedStore: _FakeStore(),
+      );
+      addTearDown(controller.dispose);
 
-    final sw = Stopwatch()..start();
-    final launch = controller.launch(_entry);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    sway.emitWindow();
-    await launch;
+      final sw = Stopwatch()..start();
+      final launch = controller.launch(_entry);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      sway.emitWindow();
+      await launch;
 
-    expect(controller.state, LifecycleState.running);
-    expect(sw.elapsedMilliseconds, lessThan(140));
-  });
+      expect(controller.state, LifecycleState.running);
+      expect(sw.elapsedMilliseconds, lessThan(140));
+    },
+  );
 
   test('dispose during a failing showLauncher() ends presentLauncher() '
       'without emitting on the closed error stream (A1)', () async {

@@ -12,7 +12,7 @@ class WindowTracker {
     required CompositorPort compositor,
     required ProcessPort process,
     required void Function(String message) onError,
-    this.pollInterval = const Duration(milliseconds: 150),
+    this.pollInterval = const Duration(seconds: 1),
   }) : _compositor = compositor,
        _process = process,
        _onError = onError;
@@ -21,7 +21,8 @@ class WindowTracker {
   final ProcessPort _process;
   final void Function(String message) _onError;
 
-  /// Période du repli quand aucun événement n'annonce la fenêtre.
+  /// Période du repli, pour une fenêtre annoncée avant que son processus soit
+  /// connu. Longue : chaque tour parcourt `/proc` pendant l'écran de lancement.
   final Duration pollInterval;
 
   ({AppInstance owner, Completer<CompositorWindow> found})? _pending;
@@ -33,7 +34,7 @@ class WindowTracker {
   }
 
   /// Attend la première fenêtre de [inst] : réactif aux événements reçus par
-  /// [handleEvent], avec un repli par sondage. Null après [timeout], si
+  /// [handleEvent] et à la fin du processus, avec un repli par sondage. Null après [timeout], si
   /// l'application s'arrête ou si [isCancelled] devient vrai.
   Future<CompositorWindow?> waitFor(
     AppInstance inst, {
@@ -44,13 +45,19 @@ class WindowTracker {
     final pending = (owner: inst, found: found);
     _pending = pending;
     final waiting = Stopwatch()..start();
+    // Closed or crashed while starting: noticed at once. Once only, since
+    // children may outlive the leader.
+    var ended = false;
+    final exit = inst.process.exitCode
+        .then<CompositorWindow?>((_) => null, onError: (_) => null)
+        .whenComplete(() => ended = true);
     try {
       final first = await _find(inst, report: false);
       if (first != null) return first;
       while (waiting.elapsed < timeout &&
           !isCancelled() &&
           _process.isAlive(inst.scope)) {
-        final announced = await _nextAnnounced(found);
+        final announced = await _nextAnnounced(found, ended ? null : exit);
         if (announced != null) return announced;
         final window = await _find(inst, report: true);
         if (window != null) return window;
@@ -71,14 +78,16 @@ class WindowTracker {
     }
   }
 
-  /// La fenêtre annoncée par un événement, ou null après [pollInterval].
+  /// La fenêtre annoncée par un événement, ou null après [pollInterval] ou à
+  /// la fin du processus ([exit]).
   Future<CompositorWindow?> _nextAnnounced(
     Completer<CompositorWindow> found,
+    Future<CompositorWindow?>? exit,
   ) async {
     final tick = Completer<CompositorWindow?>();
     final timer = Timer(pollInterval, tick.complete);
     try {
-      return await Future.any([found.future, tick.future]);
+      return await Future.any([found.future, tick.future, ?exit]);
     } finally {
       timer.cancel();
     }
