@@ -25,8 +25,5 @@ pubspec.lock
 # Strict-golden failure dumps (throwaway; see AGENTS.md)
 test/failures/
 
-# Spécification produit — gardée hors VCS
-docs/SPEC.md
-
 # Local headless Sway test configuration
 deploy/sway/headless.conf
