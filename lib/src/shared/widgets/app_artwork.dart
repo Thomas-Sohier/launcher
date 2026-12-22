@@ -41,9 +41,8 @@ class AppArtwork extends StatelessWidget {
   /// File path of a catalogue [artwork] URI; null without one.
   static String? resolve(String assetsRoot, Uri? artwork) {
     if (artwork == null) return null;
-    return artwork.scheme == 'file'
-        ? artwork.toFilePath()
-        : resolveAssetPath(assetsRoot, artwork.toString());
+    // A URI without a scheme is relative to the configuration folder.
+    return resolveAssetPath(assetsRoot, artwork.toFilePath());
   }
 
   String? _resolve(BuildContext context) {

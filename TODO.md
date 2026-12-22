@@ -73,10 +73,9 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [ ] **Clavier virtuel, à valider sur la cible** : lisibilité à 150 % sur la
   Legion Go, saisie AltGr et touches mortes (^ puis e) d'un clavier physique,
   qui ne passent pas par la composition de texte du système.
-- [ ] **Jaquette dont le chemin contient des espaces** : `MenuEntry.artwork`
-  passe par `Uri.parse` et `AppArtwork.resolve` par `toString()` ; le chemin
-  est encodé (`%20`) et la tuile d'accueil ne trouve probablement pas l'image
-  (les Paramètres, eux, utilisent `AppArtwork.path`).
+- [x] **Jaquette dont le chemin contient des espaces** : `MenuEntry.artwork`
+  construit l'URI depuis un chemin (`Uri.file`) et `AppArtwork.resolve` le
+  relit tel quel ; espaces, `#` et `%` compris (`test/app_cards_test.dart`)
 - [ ] **Type de fenêtre sans effet** : `EntryType` n'est affiché que dans les
   informations de la tuile ; le lancement ne le lit pas. L'utiliser ou le
   retirer.

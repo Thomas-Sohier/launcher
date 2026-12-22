@@ -104,7 +104,12 @@ class MenuEntry implements CatalogApplication {
   final String? subtitle;
 
   @override
-  Uri? get artwork => icon == null || icon!.isEmpty ? null : Uri.parse(icon!);
+  Uri? get artwork => switch (icon) {
+    null || '' => null,
+    final uri when uri.startsWith('file:') => Uri.parse(uri),
+    // A path, not a URI: spaces, `#` and `%` are part of the name.
+    final path => Uri.file(path),
+  };
 
   /// The nullable fields are dropped with their `clear…` flag.
   MenuEntry copyWith({
