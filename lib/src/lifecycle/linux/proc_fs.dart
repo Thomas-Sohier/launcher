@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:launcher_linux_ffi/small_file.dart';
+import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 
 /// Champs utiles de `/proc/<pid>/stat`.
 typedef ProcStat = ({int parent, int pgid, int? startTime});
@@ -65,6 +66,17 @@ class ProcFs {
     }
     return null;
   }
+
+  /// Path of the process's cgroup (v2) below the mount point, or null.
+  String? cgroup(int pid) {
+    for (final line in _read(pid, 'cgroup')?.split('\n') ?? const <String>[]) {
+      if (line.startsWith('0::/')) return line.substring(3);
+    }
+    return null;
+  }
+
+  Set<int> members(ProcessScope scope) =>
+      scope.isTree ? treeMembers(scope.id) : groupMembers(scope.id);
 
   Set<int> groupMembers(int pgid) => {
     for (final pid in pids())

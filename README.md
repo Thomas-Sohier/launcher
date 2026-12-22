@@ -3,7 +3,7 @@
 Un launcher d'applications pour **Linux** (Sway et gamescope / Bazzite), inspiré
 de l'écran d'accueil de la Nintendo Switch et piloté **à la manette** (ou au
 tactile). Le bouton **Guide** ouvre un menu par-dessus l'application en cours
-et met en pause (`SIGSTOP`) les applications locales compatibles.
+et met en pause (gel par cgroup, sinon `SIGSTOP`) les applications locales compatibles.
 
 > Cible principale : PC salon Debian 12 (Sway, session kiosk) et **Legion Go**
 > (Bazzite / gamescope). Ce n'est ni un frontend d'émulation ni un media center :

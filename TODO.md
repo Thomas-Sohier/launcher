@@ -339,6 +339,15 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   18 s après un premier lancement de SpeedRunners (cause non établie) ; au second
   lancement, erreur X11 journalisée sans plantage et jeu suivi. À la fermeture,
   `SIGCONT NOT delivered to tree` (l'arbre s'est arrêté quand même).
+- [x] **Un cgroup par application** : pause par `cgroup.freeze`, arrêt complet
+  par `cgroup.kill`, repli sur les signaux (`AppCgroups`). Vérifié sur le poste
+  de dev avec systemd 252 et de vrais processus : pause, reprise par un autre
+  launcher, démon récalcitrant tué, jeu gelé emporté par la fin de la session.
+- [ ] **Cgroup, à valider sur la Legion Go** : jeu Steam/Proton déplacé depuis
+  le cgroup de Steam (pause, reprise avec le son, fermeture, Steam intact),
+  jeu Flatpak gelé dans le scope de Flatpak (non essayé, Flatpak absent du
+  poste de dev), veille avec un jeu en pause, passage au Bureau avec un jeu en
+  pause. Commandes dans `docs/legion_go_runbook.md` § *Cgroup d'un jeu*.
 - [ ] **CPU au repos** : ~57 % d'un cœur à l'accueil, causé par la pulsation
   infinie du cadre de focus. Pulsation bornée à ~5 s après chaque arrivée du
   focus, **à mesurer sur la cible** (`top`, accueil sans entrée).

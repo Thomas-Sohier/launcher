@@ -21,6 +21,7 @@ import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
+import 'package:switch_launcher/src/lifecycle/linux/systemd_scopes.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
@@ -88,6 +89,7 @@ final compositorConnectorProvider = Provider<CompositorConnector>((ref) {
 final processPortProvider = Provider<ProcessPort>((ref) {
   final port = LinuxProcess(
     environment: ref.watch(compositorEnvironmentProvider),
+    scopes: const SystemdScopes(),
     closeSteamAfterGame: () => ref.read(settingsProvider).closeSteamAfterGame,
   );
   ref.onDispose(port.dispose);

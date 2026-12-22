@@ -476,7 +476,10 @@ lifecycle/
   ports/                        un contrat par fichier : compositeur, processus,
                                 fenêtre Guide, session en pause
   linux/                        linux_process.dart (ProcessPort, setsid),
-                                process_control.dart (signaux), proc_fs.dart (/proc),
+                                process_control.dart (pause, reprise, arrêt),
+                                app_cgroups.dart (cgroup d'une application),
+                                systemd_scopes.dart (sa création, D-Bus),
+                                proc_fs.dart (/proc),
                                 exit_watcher.dart (fin des processus, pidfd),
                                 steam_game_launcher.dart (client Steam et reaper)
 sway/                           connecteur, compositeur, client IPC, trames, socket, arbre
@@ -486,7 +489,16 @@ gamescope/                      connecteur, compositeur (politique d'affichage),
 
 `ProcessScope` dit ce que visent la pause et la fermeture : un groupe de
 processus (`.group`) ou un arbre (`.tree`, jeu Steam qui partage le groupe du
-client). `AppController` reçoit tous ses ports : `processPortProvider` et
+client). `LinuxProcess` déplace en plus chaque application, juste après son
+démarrage, dans un scope systemd à elle (`switch_launcher-game-<pid>-….scope`) ;
+une application Flatpak a déjà le sien. La pause gèle ce cgroup, la fermeture y
+atteint aussi les processus sortis du groupe. Sans cgroup, ou pour un processus
+qui vit ailleurs, les signaux prennent le relais. La **fin** d'une application
+reste celle de son groupe ou de son arbre : un démon oublié dans le cgroup ne
+doit pas empêcher le retour à l'accueil. Le scope est lié (`BindsTo`) à l'unité
+du launcher : la fin de la session de jeu emporte un jeu gelé.
+
+`AppController` reçoit tous ses ports : `processPortProvider` et
 `pausedSessionStoreProvider` les choisissent, à côté du connecteur. Ajouter un
 compositeur : un `CompositorConnector`, un `CompositorPort` et une branche dans
 `compositorConnectorProvider`.

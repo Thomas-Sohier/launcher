@@ -249,6 +249,19 @@ celui de l'hôte : le launcher le retrouve par la ligne `NSpid:` de
 `/proc/<pid>/status` (`ProcessPort.windowPids`). Pour le vérifier :
 `grep NSpid /proc/$(pgrep -f /app/)/status`.
 
+### Cgroup d'un jeu
+
+Chaque jeu lancé tourne dans son scope systemd ; le journal du launcher dit
+`runs in switch_launcher-game-….scope`, ou `no cgroup for …, signals only`.
+
+```bash
+systemctl --user list-units 'switch_launcher-game*' 'app-flatpak-*'
+U=<unité>
+C=/sys/fs/cgroup$(systemctl --user show "$U" -p ControlGroup --value)
+cat "$C/cgroup.events"        # frozen 1 = en pause
+echo 0 > "$C/cgroup.freeze"   # dégeler à la main ; kill -CONT ne suffit plus
+```
+
 ## 5 bis. Services coupés sur la console
 
 Coupés le 22/12/2026 à la demande de Thomas, inutiles sans Steam ni KDE :

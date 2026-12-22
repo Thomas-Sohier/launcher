@@ -56,7 +56,7 @@ Code : `lifecycle/`, `app/shell/input/overlay_input.dart`. Séquences détaillé
 [SPEC.md](SPEC.md) §6. Tests : `lifecycle_controller_test.dart`,
 `guide_menu_test.dart`, `lifecycle_test.dart`.
 
-| Profil d'application | Gelée (`SIGSTOP`) à l'ouverture du menu Guide ? | Exemple |
+| Profil d'application | Gelée (cgroup, sinon `SIGSTOP`) à l'ouverture du menu Guide ? | Exemple |
 |---|---|---|
 | `pausable` (défaut) | oui | jeu local, émulateur |
 | `realtime` | non, et elle reste affichée derrière le menu | Moonlight |

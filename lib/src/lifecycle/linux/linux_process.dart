@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:launcher_linux_ffi/posix_signals.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/lifecycle/linux/app_cgroups.dart';
 import 'package:switch_launcher/src/lifecycle/linux/exit_watcher.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 import 'package:switch_launcher/src/lifecycle/linux/process_control.dart';
@@ -22,7 +23,8 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class LinuxProcess implements ProcessPort {
   /// [environment] : celui du launcher (`DISPLAY` pour les jeux Steam).
-  /// [waitExit] remplace l'attente du noyau dans les tests.
+  /// [scopes] donne à chaque application son cgroup ; sans lui, elle est
+  /// contrôlée par signaux. [waitExit] remplace l'attente du noyau dans les tests.
   /// [closeSteamAfterGame] est lu à la fin de chaque jeu Steam.
   factory LinuxProcess({
     required Map<String, String> environment,
@@ -32,10 +34,17 @@ class LinuxProcess implements ProcessPort {
     Duration steamStartTimeout = const Duration(minutes: 3),
     Duration pollInterval = const Duration(milliseconds: 250),
     ExitWait? waitExit,
+    ScopeManager? scopes,
+    String cgroupRoot = '/sys/fs/cgroup',
     bool Function() closeSteamAfterGame = _keepSteamOpen,
     Timer Function(Duration, void Function()) createTimer = Timer.new,
   }) {
-    final control = ProcessControl(proc: proc, signals: signals);
+    final cgroups = AppCgroups(proc: proc, scopes: scopes, root: cgroupRoot);
+    final control = ProcessControl(
+      proc: proc,
+      cgroups: cgroups,
+      signals: signals,
+    );
     final exits = ExitWatcher(
       control: control,
       pollInterval: pollInterval,
@@ -43,6 +52,7 @@ class LinuxProcess implements ProcessPort {
     );
     return LinuxProcess._(
       proc,
+      cgroups,
       control,
       exits,
       SteamGameLauncher(
@@ -58,11 +68,18 @@ class LinuxProcess implements ProcessPort {
     );
   }
 
-  const LinuxProcess._(this._proc, this._control, this._exits, this._steam);
+  const LinuxProcess._(
+    this._proc,
+    this._cgroups,
+    this._control,
+    this._exits,
+    this._steam,
+  );
 
   static bool _keepSteamOpen() => false;
 
   final ProcFs _proc;
+  final AppCgroups _cgroups;
   final ProcessControl _control;
   final ExitWatcher _exits;
   final SteamGameLauncher _steam;
@@ -71,12 +88,18 @@ class LinuxProcess implements ProcessPort {
   Future<ProcessLaunch> launch(
     CatalogApplication application, {
     bool Function()? isCancelled,
-  }) {
+  }) async {
     final spec = application.launchSpec;
     final steamAppId = spec.steamAppId;
-    return steamAppId == null
-        ? _spawn(application.id, spec)
-        : _steam.launch(spec, steamAppId, isCancelled: isCancelled);
+    final launch = steamAppId == null
+        ? await _spawn(application.id, spec)
+        : await _steam.launch(spec, steamAppId, isCancelled: isCancelled);
+    // `flatpak run` moves itself to a scope of its own. The application does
+    // not wait for the move: until then, signals reach it.
+    if (spec.executable.split('/').last != 'flatpak') {
+      unawaited(_cgroups.adopt(launch.scope, launch.startTimeTicks));
+    }
+    return launch;
   }
 
   Future<ProcessLaunch> _spawn(String id, ApplicationLaunchSpec spec) async {
@@ -151,7 +174,7 @@ class LinuxProcess implements ProcessPort {
 
   @override
   Set<int> windowPids(ProcessScope scope) {
-    final members = _control.members(scope);
+    final members = _control.allMembers(scope);
     return {...members, ...members.map(_proc.namespacedPid).nonNulls};
   }
 

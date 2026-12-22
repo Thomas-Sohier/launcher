@@ -161,6 +161,14 @@ Claude peut lancer les commandes pendant que tu regardes l'écran.
 - [ ] **Définition par jeu** : 1280×800 ou 1920×1200 avec FSR, watts gagnés face
       à 2560×1600.
 
+## 10. Pause par cgroup
+
+- [ ] Un jeu Steam (Proton) : pause, reprise avec le son, fermeture ; Steam
+  reste ouvert.
+- [ ] Un jeu Flatpak : pause et reprise.
+- [ ] Un jeu en pause pendant une veille, puis repris.
+- [ ] Un jeu en pause, puis passage au Bureau : le jeu ne reste pas en mémoire.
+
 ## En cas de blocage
 
 - Manette sans effet ou écran figé : ne pas forcer l'extinction tout de suite,
