@@ -48,6 +48,25 @@ le déploiement (§3), lancer le `tar` du serveur sans le préfixe
 
 Le Flutter du serveur (3.47.3) réécrit `pubspec.lock` au build. Si le `git pull` refuse à cause de ce fichier, lancer d'abord `git checkout -- pubspec.lock` (vu le 21/12/2026).
 
+**`gtk-layer-shell` est indispensable pour la console** : la session active
+`SWITCH_LAUNCHER_WAYLAND_OVERLAY=1`, et un build sans la bibliothèque réussit
+quand même, mais sans la surimpression Wayland. Elle n'est pas installée sur le
+serveur ; une copie des paquets Debian, sans root, suffit (vu le 22/12/2026) :
+
+```bash
+L=~/.cache/gtk-layer-shell; mkdir -p $L && cd $L     # une seule fois
+apt-get download libgtk-layer-shell-dev libgtk-layer-shell0
+for d in *.deb; do dpkg-deb -x $d root; done
+sed -i "s|^prefix=.*|prefix=$L/root/usr|" root/usr/lib/x86_64-linux-gnu/pkgconfig/gtk-layer-shell-0.pc
+```
+
+```bash
+# avant chaque `flutter build linux --release` :
+export PKG_CONFIG_PATH=~/.cache/gtk-layer-shell/root/usr/lib/x86_64-linux-gnu/pkgconfig
+# après, une ligne libgtk-layer-shell.so.0 est attendue :
+readelf -d build/linux/x64/release/bundle/switch_launcher | grep layer
+```
+
 Le bundle (26 Mo) exige au plus GLIBC_2.34 et tourne tel quel sur Bazzite.
 Pour vérifier les bibliothèques : `ldd switch_launcher | grep "not found"`.
 
