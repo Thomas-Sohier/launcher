@@ -1616,7 +1616,6 @@ void main() {
       title: 'Hades',
       exec: 'umu-run',
       args: ['/media/thomas/USB/Jeux/Hades II (Early Access)/x64/Hades2.exe'],
-      type: EntryType.x11,
     ),
     for (final (name, art) in [
       ('Dolphin', 'dolphin'),
@@ -1664,9 +1663,9 @@ void main() {
     ),
     (
       'settings_application_page_launch',
-      'application sub-page, window type being set',
+      'application sub-page, Guide button being set',
       applicationsPage(
-        rowIndex: ApplicationField.windowType.index,
+        rowIndex: ApplicationField.guideButton.index,
         subPage: nightjar,
         editValue: 1,
       ),

@@ -86,7 +86,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_profile_1920x1080.png` | Paramètres › Profil : nom, image de profil (liste des couleurs prédéfinies), entrée « Choisir une image… » |
 | `settings_profile_picture_1920x1080.png` | Paramètres › Profil › Choisir une image… : navigateur en mode image (images avant sous-dossiers, pas de « Utiliser ce dossier ») |
 | `settings_applications_1920x1080.png`, `settings_applications_empty_1920x1080.png` | Paramètres › Applications : la liste (avec et sans jaquette), puis vide |
-| `settings_application_page*.png` | Paramètres › Applications › une application : haut, section Lancement, bas, et 150 % en 1280x720 |
+| `settings_application_page*.png` | Paramètres › Applications › une application : haut, « Bouton Guide » en cours de réglage, bas, et 150 % en 1280x720 |
 | `settings_remove_confirm_1920x1080.png` | confirmation « Retirer » une application |
 | `settings_appearance_1920x1080.png` | Paramètres › Accueil, ligne « Ordre des tuiles » sélectionnée |
 | `settings_appearance_accent_1920x1080.png` | Paramètres › Affichage, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›`, interrupteur « Animations » en bas de catégorie |

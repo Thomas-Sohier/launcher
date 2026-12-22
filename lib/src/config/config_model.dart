@@ -11,7 +11,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 export 'package:switch_launcher/src/features/catalog/models/catalog_application.dart'
-    show AppProfile, EntryType, GuideAction, HomeOrder;
+    show AppProfile, GuideAction, HomeOrder;
 
 AppProfile _profileFrom(String? s, String entryId) {
   switch (s) {
@@ -54,8 +54,6 @@ GuideAction _guideActionFrom(String? s, String entryId) {
 /// Status bar clock: `clock_format = "24h" | "12h"`.
 enum ClockFormat { h24, h12 }
 
-EntryType _typeFrom(String? s) => s == 'x11' ? EntryType.x11 : EntryType.native;
-
 /// Parses "#RRGGBB" / "#AARRGGBB" into a [Color], defaulting to [fallback].
 Color parseColor(String? hex, Color fallback) {
   if (hex == null) return fallback;
@@ -78,7 +76,6 @@ class MenuEntry implements CatalogApplication {
     List<String> args = const [],
     this.cwd,
     this.fullscreen = true,
-    this.type = EntryType.native,
     this.profile = AppProfile.pausable,
     this.guideAction = GuideAction.pauseMenu,
     this.badge,
@@ -95,7 +92,6 @@ class MenuEntry implements CatalogApplication {
   List<String> get args => List.unmodifiable(_args);
   final String? cwd;
   final bool fullscreen;
-  final EntryType type;
   final AppProfile profile;
   final GuideAction guideAction;
   @override
@@ -121,7 +117,6 @@ class MenuEntry implements CatalogApplication {
     String? cwd,
     bool clearCwd = false,
     bool? fullscreen,
-    EntryType? type,
     AppProfile? profile,
     GuideAction? guideAction,
     String? badge,
@@ -136,7 +131,6 @@ class MenuEntry implements CatalogApplication {
     args: args ?? _args,
     cwd: clearCwd ? null : cwd ?? this.cwd,
     fullscreen: fullscreen ?? this.fullscreen,
-    type: type ?? this.type,
     profile: profile ?? this.profile,
     guideAction: guideAction ?? this.guideAction,
     badge: clearBadge ? null : badge ?? this.badge,
@@ -153,7 +147,6 @@ class MenuEntry implements CatalogApplication {
     arguments: args,
     cwd: cwd,
     fullscreen: fullscreen,
-    type: type,
     profile: profile,
     guideAction: guideAction,
   );
@@ -185,7 +178,6 @@ class MenuEntry implements CatalogApplication {
       args: args,
       cwd: (m['cwd'] as String?)?.isEmpty ?? true ? null : m['cwd'] as String,
       fullscreen: (m['fullscreen'] as bool?) ?? true,
-      type: _typeFrom(m['type'] as String?),
       profile: _profileFrom(m['profile'] as String?, id),
       guideAction: _guideActionFrom(m['guide_action'] as String?, id),
       badge: m['badge'] as String?,
@@ -202,7 +194,6 @@ class MenuEntry implements CatalogApplication {
       if (args.isNotEmpty) 'args': args,
       if (cwd != null) 'cwd': cwd,
       'fullscreen': fullscreen,
-      'type': type.name,
       'profile': switch (profile) {
         AppProfile.pausable => 'pausable',
         AppProfile.realtime => 'realtime',
@@ -232,7 +223,6 @@ class MenuEntry implements CatalogApplication {
           listEquals(args, other.args) &&
           cwd == other.cwd &&
           fullscreen == other.fullscreen &&
-          type == other.type &&
           profile == other.profile &&
           guideAction == other.guideAction &&
           badge == other.badge &&
@@ -247,7 +237,6 @@ class MenuEntry implements CatalogApplication {
     Object.hashAll(args),
     cwd,
     fullscreen,
-    type,
     profile,
     guideAction,
     badge,

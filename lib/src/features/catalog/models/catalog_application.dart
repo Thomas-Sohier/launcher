@@ -8,8 +8,6 @@ enum AppProfile { pausable, realtime, background }
 /// keeps the menu open without suspending the client.
 enum GuideAction { pauseMenu, openMenu, background, disconnect, close }
 
-enum EntryType { native, x11 }
-
 /// Where a tile comes from. `steam`, `flatpak` and `desktop` are the
 /// installed-application sources (`AppSourcePort`); each can be grouped into
 /// a folder through `folder_sources`, like `local`.
@@ -46,7 +44,6 @@ class ApplicationLaunchSpec {
     List<String> arguments = const [],
     this.cwd,
     this.fullscreen = true,
-    this.type = EntryType.native,
     this.profile = AppProfile.pausable,
     this.guideAction = GuideAction.pauseMenu,
     this.steamAppId,
@@ -58,7 +55,6 @@ class ApplicationLaunchSpec {
   List<String> get arguments => List.unmodifiable(_arguments);
   final String? cwd;
   final bool fullscreen;
-  final EntryType type;
   final AppProfile profile;
   final GuideAction guideAction;
 
@@ -84,7 +80,6 @@ class ApplicationLaunchSpec {
       listEquals(arguments, other.arguments) &&
       cwd == other.cwd &&
       fullscreen == other.fullscreen &&
-      type == other.type &&
       profile == other.profile &&
       guideAction == other.guideAction &&
       steamAppId == other.steamAppId &&
@@ -97,7 +92,6 @@ class ApplicationLaunchSpec {
     Object.hashAll(arguments),
     cwd,
     fullscreen,
-    type,
     profile,
     guideAction,
     steamAppId,

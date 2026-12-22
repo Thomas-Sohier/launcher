@@ -81,6 +81,16 @@ void main() {
       expect(ra.fullscreen, isTrue); // default
     });
 
+    test('the removed window type of an older file is ignored', () {
+      final old = LauncherConfig.fromMap(
+        TomlDocument.parse(
+          _toml.replaceFirst('[[menu.entry]]', '[[menu.entry]]\ntype = "x11"'),
+        ).toMap(),
+      );
+      expect(old.allEntries, cfg.allEntries);
+      expect(old.allEntries.first.toMap(), isNot(contains('type')));
+    });
+
     test('historical close remains a close action', () {
       final entry = MenuEntry.fromMap(const {
         'id': 'legacy',

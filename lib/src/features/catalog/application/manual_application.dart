@@ -64,7 +64,6 @@ Future<MenuEntry> manualEntry(
     exec: spec.executable,
     args: spec.arguments,
     cwd: spec.cwd,
-    type: spec.type,
   );
 }
 
@@ -87,7 +86,6 @@ ApplicationLaunchSpec manualLaunchSpec(
     arguments: spec.arguments,
     cwd: spec.cwd,
     fullscreen: spec.fullscreen,
-    type: spec.type,
     profile: spec.profile,
     guideAction: spec.guideAction,
     environment: game.environment,

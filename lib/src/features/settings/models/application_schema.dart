@@ -18,7 +18,6 @@ enum ApplicationField {
   command,
   arguments,
   workingFolder,
-  windowType,
   fullscreen,
   guideButton,
   pause,
@@ -113,14 +112,6 @@ final _pauseEditor = ChoiceEditor<MenuEntry, AppProfile>(
   }),
 );
 
-final _typeEditor = ChoiceEditor<MenuEntry, EntryType>(
-  options: EntryType.values,
-  isCurrent: (entry, type) => entry.type == type,
-  apply: (entry, type) => entry.copyWith(type: type),
-  optionLabel: (type, strings) =>
-      strings.text(type == EntryType.x11 ? 'X11' : 'Native'),
-);
-
 /// The file an entry starts: the `.exe` handed to a runner, else the program.
 String applicationFile(MenuEntry entry) {
   final first = entry.args.firstOrNull;
@@ -195,13 +186,6 @@ final List<ApplicationRowDef> kApplicationRows = List.unmodifiable([
     description: 'Folder the program is started from',
     value: (e, strings) => _orNone(e.cwd, strings),
     canClear: (e) => e.cwd != null,
-  ),
-  ApplicationRowDef(
-    ApplicationField.windowType,
-    ApplicationRowKind.choice,
-    'Window type',
-    description: 'Shown in the tile details; it does not change the launch',
-    editor: _typeEditor,
   ),
   const ApplicationRowDef(
     ApplicationField.fullscreen,

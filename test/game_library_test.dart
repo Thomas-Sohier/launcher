@@ -416,7 +416,6 @@ void main() {
       expect(spec.executable, '/games/Celeste/Celeste');
       expect(spec.arguments, isEmpty);
       expect(spec.cwd, '/games/Celeste');
-      expect(spec.type, EntryType.native);
       expect(spec.profile, AppProfile.pausable);
     });
 
@@ -432,7 +431,6 @@ void main() {
       expect(spec.executable, 'umu-run');
       expect(spec.arguments, ['/games/Doom/doom.exe']);
       expect(spec.cwd, '/games/Doom');
-      expect(spec.type, EntryType.x11);
       expect(spec.processTree, isTrue);
       expect(library.windowsGamesLabel, 'umu-run');
       expect(

@@ -519,9 +519,7 @@ const _fr = <String, String>{
   'Source': 'Source',
   'Local': 'Locale',
   'Other': 'Autre',
-  'Type': 'Type',
   'Native': 'Natif',
-  'X11 window': 'Fenêtre X11',
   'Profile': 'Profil',
   'Name': 'Nom',
   'Picture': 'Image de profil',
@@ -583,8 +581,6 @@ const _fr = <String, String>{
   'File': 'Fichier',
   'Arguments': 'Arguments',
   'Working folder': 'Dossier de travail',
-  'Window type': 'Type de fenêtre',
-  'X11': 'X11',
   'While the Guide menu is open': 'Pendant le menu Guide',
   'Second line under the name of the tile':
       'Seconde ligne sous le nom de la tuile',
@@ -596,8 +592,6 @@ const _fr = <String, String>{
       'Séparés par des espaces ; des "guillemets" en gardent dans un seul',
   'Folder the program is started from':
       'Dossier depuis lequel le programme démarre',
-  'Shown in the tile details; it does not change the launch':
-      'Affiché dans les détails de la tuile ; ne change pas le lancement',
   'Sway only: the game session is always full screen':
       'Sway seulement : la session de jeu est toujours en plein écran',
   'What the Guide button does while this application runs':

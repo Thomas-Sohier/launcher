@@ -40,7 +40,6 @@ void main() {
       expect(entry.exec, '/apps/Cool App.AppImage');
       expect(entry.args, isEmpty);
       expect(entry.cwd, '/apps');
-      expect(entry.type, EntryType.native);
     });
 
     test('a script is named without its extension', () async {
@@ -61,7 +60,6 @@ void main() {
       expect(entry.title, 'Doom');
       expect(entry.exec, 'wine');
       expect(entry.args, ['/apps/Doom.exe']);
-      expect(entry.type, EntryType.x11);
     });
 
     test('a .exe added by hand starts like a game that was found', () async {

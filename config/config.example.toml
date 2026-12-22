@@ -96,7 +96,6 @@ icon        = "icons/retroarch.png"
 exec        = "retroarch"
 args        = []
 fullscreen  = true
-type        = "x11"          # native | x11
 profile     = "pausable"     # pausable | realtime | background
 guide_action = "pause_menu"  # SIGSTOP/SIGCONT — exact resume
 badge       = "RA"

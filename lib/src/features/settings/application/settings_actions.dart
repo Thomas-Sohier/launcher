@@ -478,7 +478,6 @@ class SettingsActions {
         exec: fresh.exec,
         args: fresh.args,
         cwd: fresh.cwd,
-        type: fresh.type,
         icon: old.icon ?? fresh.icon,
         fullscreen: old.fullscreen,
         profile: old.profile,

@@ -121,7 +121,7 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
     (**Y** la retire) ;
   - *Lancement* : fichier (le remplacer change aussi nom, commande et dossier),
     commande, arguments (`"deux mots"`, `\` pour échapper ; aucun shell),
-    dossier de travail (**Y** l'efface), type de fenêtre (informatif), plein
+    dossier de travail (**Y** l'efface), plein
     écran (Sway seulement) ;
   - *Comportement* : bouton Guide (*Ouvre le menu Guide*, *Revient à
     l'accueil* ou *La ferme*) et, si le menu s'ouvre, ce que devient

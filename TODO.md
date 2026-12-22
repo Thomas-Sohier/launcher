@@ -76,9 +76,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [x] **Jaquette dont le chemin contient des espaces** : `MenuEntry.artwork`
   construit l'URI depuis un chemin (`Uri.file`) et `AppArtwork.resolve` le
   relit tel quel ; espaces, `#` et `%` compris (`test/app_cards_test.dart`)
-- [ ] **Type de fenêtre sans effet** : `EntryType` n'est affiché que dans les
-  informations de la tuile ; le lancement ne le lit pas. L'utiliser ou le
-  retirer.
+- [x] **Type de fenêtre sans effet** : `EntryType` et la clé `type` retirés ;
+  une ancienne `config.toml` qui la contient se charge toujours.
 - [x] **Couches : `AllSoftwareFolder` dans la couche application** : le
   modèle `focus_state.dart` importe `catalog_order.dart` pour le tester ;
   déplacer `AllSoftwareFolder` dans les modèles du catalogue.

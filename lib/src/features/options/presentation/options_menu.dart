@@ -117,12 +117,6 @@ class OptionsMenu extends ConsumerWidget {
             CatalogSourceKind.emulation => strings.text('Emulation'),
             CatalogSourceKind.other => strings.text('Other'),
           }),
-          line(
-            'Type',
-            node.launchSpec.type == EntryType.x11
-                ? strings.text('X11 window')
-                : strings.text('Native'),
-          ),
           line('Profile', switch (node.launchSpec.profile) {
             AppProfile.pausable => strings.text('Pausable'),
             AppProfile.realtime => strings.text('Realtime session'),

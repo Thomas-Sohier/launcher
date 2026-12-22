@@ -131,8 +131,6 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
           executable: windowsRunner,
           arguments: [game.path],
           cwd: p.dirname(game.path),
-          // Wine draws through XWayland under Sway.
-          type: EntryType.x11,
           environment: _umuEnvironment(game),
           // Proton's container gives the game its own session; a first
           // start also creates the Wine prefix, far longer than a native one.

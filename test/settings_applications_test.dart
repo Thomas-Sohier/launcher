@@ -266,15 +266,11 @@ void main() {
     final h = await _harness();
     await h.openOne();
 
-    await h.go(ApplicationField.windowType);
-    await h.press([NavKey.right]);
-    expect(h.one.type, EntryType.native);
-    await h.press([NavKey.a, NavKey.right, NavKey.b]);
-    expect(h.one.type, EntryType.native);
-    await h.press([NavKey.a, NavKey.right, NavKey.a]);
-    await h.until(() => h.one.type == EntryType.x11);
-
     await h.go(ApplicationField.pause);
+    await h.press([NavKey.right]);
+    expect(h.one.profile, AppProfile.pausable);
+    await h.press([NavKey.a, NavKey.right, NavKey.b]);
+    expect(h.one.profile, AppProfile.pausable);
     await h.press([NavKey.a, NavKey.right, NavKey.a]);
     await h.until(() => h.one.profile == AppProfile.realtime);
 
@@ -347,7 +343,7 @@ void main() {
     ('the keyboard', ApplicationField.name, [NavKey.a]),
     ('the browser', ApplicationField.image, [NavKey.a]),
     ('the prompt', ApplicationField.remove, [NavKey.a]),
-    ('a value being set', ApplicationField.windowType, [NavKey.a]),
+    ('a value being set', ApplicationField.guideButton, [NavKey.a]),
   ]) {
     test('the entry reloaded away under $name returns to the list', () async {
       final h = await _harness();
