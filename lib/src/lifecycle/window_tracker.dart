@@ -1,25 +1,35 @@
 // Corrélation entre les fenêtres du compositeur et les processus d'une
-// application (§6.4).
+// application (§6.4), puis suivi de la fenêtre de la session active.
 
 import 'dart:async';
 
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/ports/compositor_port.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class WindowTracker {
   WindowTracker({
     required CompositorPort compositor,
     required ProcessPort process,
     required void Function(String message) onError,
+    required AppInstance? Function() activeSession,
+    required void Function(AppInstance inst, Object error) onDisplayFailed,
     this.pollInterval = const Duration(seconds: 1),
   }) : _compositor = compositor,
        _process = process,
-       _onError = onError;
+       _onError = onError,
+       _activeSession = activeSession,
+       _onDisplayFailed = onDisplayFailed {
+    _windowSub = compositor.onWindow.listen(handleEvent);
+  }
 
   final CompositorPort _compositor;
   final ProcessPort _process;
   final void Function(String message) _onError;
+  final AppInstance? Function() _activeSession;
+  final void Function(AppInstance inst, Object error) _onDisplayFailed;
+  late final StreamSubscription<CompositorWindowEvent> _windowSub;
 
   /// Période du repli, pour une fenêtre annoncée avant que son processus soit
   /// connu. Longue : chaque tour parcourt `/proc` pendant l'écran de lancement.
@@ -68,13 +78,50 @@ class WindowTracker {
     }
   }
 
-  /// À appeler pour chaque événement de fenêtre du compositeur.
+  /// Reçoit chaque événement de fenêtre du compositeur : termine l'attente de
+  /// [waitFor], puis suit la fenêtre de la session active.
   void handleEvent(CompositorWindowEvent event) {
+    _completeWait(event);
+    final inst = _activeSession();
+    final current = inst?.windowId;
+    if (inst == null || current == null) return;
+    if (event.change == CompositorWindowChange.closed &&
+        event.window.id == current) {
+      Log.lifecycle.info('window $current of "${inst.id}" closed');
+      inst.detachWindow();
+    }
+    if (event.change == CompositorWindowChange.opened &&
+        event.window.id != current &&
+        owns(inst, event.window)) {
+      unawaited(_adopt(inst, event.window));
+    }
+  }
+
+  Future<void> dispose() => _windowSub.cancel();
+
+  void _completeWait(CompositorWindowEvent event) {
     final pending = _pending;
     if (pending == null || pending.found.isCompleted) return;
     if (event.change == CompositorWindowChange.closed) return;
     if (owns(pending.owner, event.window)) {
       pending.found.complete(event.window);
+    }
+  }
+
+  /// A process of the application opened another window after the first one
+  /// (an AppImage frontend that starts the real game, for instance). The
+  /// newest window becomes the application's: under gamescope, the first one
+  /// alone would stay on screen while the game renders unseen.
+  Future<void> _adopt(AppInstance inst, CompositorWindow window) async {
+    try {
+      await _compositor.adoptApplicationWindow(window.id);
+      if (!identical(_activeSession(), inst)) return;
+      inst.attachWindow(window);
+      Log.lifecycle.info(
+        'adopted window ${window.id} (pid ${window.pid}) of "${inst.id}"',
+      );
+    } catch (e) {
+      _onDisplayFailed(inst, e);
     }
   }
 

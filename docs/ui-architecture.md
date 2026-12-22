@@ -475,10 +475,12 @@ lifecycle/
   app_controller.dart           machine à états d'une application, sans rien de Linux
   lifecycle_events.dart         flux sortants : états, signaux, erreurs
   launch_state.dart             lancement en cours : réservation, annulation, voile
+  launch_pipeline.dart          lancement : processus, attente de la fenêtre, présentation
   session_cleanup.dart          fin de session : étapes gardées une à une
   pause_controller.dart         séquences de pause et de reprise
   display_waker.dart            réveil de l'écran sur activité manette, espacé
-  window_tracker.dart           fenêtre ↔ processus (événements, repli toutes les secondes)
+  window_tracker.dart           fenêtre ↔ processus (événements, repli toutes les secondes),
+                                adoption et fermeture de la fenêtre active
   paused_session_recovery.dart  réveil d'une application gelée après un crash
   guide_input_coordinator.dart  isolation de l'entrée, opérations Guide sérialisées
   ports/                        un contrat par fichier : compositeur, processus,

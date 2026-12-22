@@ -29,6 +29,27 @@ class _Handle implements ProcessHandle {
   Future<int> get exitCode => ended.future;
 }
 
+/// Announces windows on demand and records adoptions.
+class _Desktop extends NoopCompositor {
+  final windows = StreamController<CompositorWindowEvent>.broadcast(sync: true);
+  final adopted = <int>[];
+  final adoption = Completer<void>();
+
+  @override
+  Stream<CompositorWindowEvent> get onWindow => windows.stream;
+
+  @override
+  Future<void> adoptApplicationWindow(int windowId) {
+    adopted.add(windowId);
+    return adoption.future;
+  }
+
+  void announce(CompositorWindowChange change, int id, {int pid = 4243}) =>
+      windows.add(
+        CompositorWindowEvent(change, CompositorWindow(id: id, pid: pid)),
+      );
+}
+
 class _BrokenCompositor extends NoopCompositor {
   @override
   Future<CompositorWindow?> findWindow(Set<int> pids) async =>
@@ -49,6 +70,8 @@ void main() {
     compositor: compositor ?? NoopCompositor(),
     process: process,
     onError: (errors ?? []).add,
+    activeSession: () => null,
+    onDisplayFailed: (_, _) {},
     pollInterval: const Duration(milliseconds: 5),
   );
 
@@ -99,6 +122,8 @@ void main() {
       compositor: NoopCompositor(),
       process: process,
       onError: (_) {},
+      activeSession: () => null,
+      onDisplayFailed: (_, _) {},
       pollInterval: const Duration(minutes: 1),
     );
     final wait = windows.waitFor(
@@ -131,5 +156,75 @@ void main() {
     );
     expect(errors.length, greaterThan(1));
     expect(errors.first, startsWith('window lookup failed during startup'));
+  });
+
+  group('the window of the active session', () {
+    late _Desktop desktop;
+    late AppInstance session;
+    AppInstance? active;
+    late List<Object> failures;
+    late WindowTracker windows;
+
+    setUp(() {
+      desktop = _Desktop();
+      session = pausedInstance(inst.entry)
+        ..attachWindow(const CompositorWindow(id: 1, pid: 4242));
+      active = session;
+      failures = [];
+      windows = WindowTracker(
+        compositor: desktop,
+        process: _Process(),
+        onError: (_) {},
+        activeSession: () => active,
+        onDisplayFailed: (_, error) => failures.add(error),
+      );
+    });
+
+    tearDown(() => windows.dispose());
+
+    test('is detached when it closes, another one is not', () {
+      desktop.announce(CompositorWindowChange.closed, 2);
+      expect(session.windowId, 1);
+      desktop.announce(CompositorWindowChange.closed, 1);
+      expect(session.windowId, isNull);
+    });
+
+    test('becomes a newer window of the session once adopted', () async {
+      desktop.announce(CompositorWindowChange.opened, 2);
+      expect(session.windowId, 1);
+      desktop.adoption.complete();
+      await pumpEventQueue();
+      expect(desktop.adopted, [2]);
+      expect(session.windowId, 2);
+    });
+
+    test('ignores a foreign window and the current one', () {
+      desktop.announce(CompositorWindowChange.opened, 2, pid: 7);
+      desktop.announce(CompositorWindowChange.opened, 1);
+      expect(desktop.adopted, isEmpty);
+    });
+
+    test('is left alone when the session ends during the adoption', () async {
+      desktop.announce(CompositorWindowChange.opened, 2);
+      active = null;
+      desktop.adoption.complete();
+      await pumpEventQueue();
+      expect(session.windowId, 1);
+      expect(failures, isEmpty);
+    });
+
+    test('stays when the adoption fails, which is reported', () async {
+      desktop.announce(CompositorWindowChange.opened, 2);
+      desktop.adoption.completeError(const CompositorException('refused'));
+      await pumpEventQueue();
+      expect(session.windowId, 1);
+      expect(failures.single, isA<CompositorException>());
+    });
+
+    test('is no longer followed after dispose', () async {
+      await windows.dispose();
+      desktop.announce(CompositorWindowChange.closed, 1);
+      expect(session.windowId, 1);
+    });
   });
 }

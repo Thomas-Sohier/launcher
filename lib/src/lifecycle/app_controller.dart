@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/display_waker.dart';
 import 'package:switch_launcher/src/lifecycle/guide_input_coordinator.dart';
+import 'package:switch_launcher/src/lifecycle/launch_pipeline.dart';
 import 'package:switch_launcher/src/lifecycle/launch_state.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_error.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_events.dart';
@@ -49,6 +50,15 @@ class AppController {
       process: process,
       // Polled: a toast per attempt would only repeat what the launch says.
       onError: Log.lifecycle.warning,
+      activeSession: () => _active,
+      onDisplayFailed: (inst, error) =>
+          _reportError(LifecycleErrorKind.displayFailed, error, inst),
+    );
+    _pipeline = LaunchPipeline(
+      compositor: compositor,
+      process: process,
+      windows: _windows,
+      options: () => _options,
     );
     _cleanup = SessionCleanup(
       compositor: compositor,
@@ -66,7 +76,6 @@ class AppController {
       emit: _emit,
       isActive: (inst) => identical(_active, inst),
     );
-    _windowSub = _compositor.onWindow.listen(_onWindowEvent);
   }
 
   final CompositorPort _compositor;
@@ -77,9 +86,8 @@ class AppController {
   late final WindowTracker _windows;
   late final SessionCleanup _cleanup;
   late final PauseController _pauser;
+  late final LaunchPipeline _pipeline;
   final GuideWindowPort? _guideWindow;
-
-  StreamSubscription<CompositorWindowEvent>? _windowSub;
 
   AppInstance? _active;
   AppInstance? get active => _active;
@@ -190,122 +198,60 @@ class AppController {
     // Réserver avant le premier await : deux pressions A ne peuvent pas
     // créer deux sessions concurrentes.
     _launch.begin(entry);
-    final launching = Stopwatch()..start();
-    Log.lifecycle.info(
-      'launch "${entry.id}" (${entry.title}), profile=${entry.launchSpec.profile.name} '
-      'fullscreen=${entry.launchSpec.fullscreen} steam=${entry.launchSpec.steamAppId}',
-    );
     _events.state(LifecycleState.stopped);
     _events.signal(ControllerSignal.launching);
 
-    late AppInstance inst;
     try {
-      inst = AppInstance(
-        entry: entry,
-        launch: await _process.launch(
-          entry,
-          isCancelled: () => _disposed || _launch.cancelled,
-        ),
+      final outcome = await _pipeline.run(
+        entry,
+        isCancelled: () => _disposed || _launch.cancelled,
+        isDisposed: () => _disposed,
+        onFollowed: _follow,
+        isStarting: _isStarting,
       );
-    } on ProcessLaunchCancelledException {
-      Log.lifecycle.info(
-        'launch "${entry.id}" cancelled before the process was followed',
-      );
-      _launch.release();
-      _clearPending();
-      if (!_disposed) _events.signal(ControllerSignal.home);
-      return;
-    } on ProcessLaunchException catch (e) {
-      _launch.release();
-      _clearPending();
-      _reportError(
-        switch (e.reason) {
-          ProcessLaunchFailure.steamElsewhere =>
-            LifecycleErrorKind.steamElsewhere,
-          ProcessLaunchFailure.steamNotStarted =>
-            LifecycleErrorKind.steamNotStarted,
-        },
-        e,
-        null,
-        entry.title,
-      );
-      _events.signal(ControllerSignal.home);
-      return;
-    } catch (e, st) {
-      Log.lifecycle.severe('launch "${entry.id}": spawn failed', e, st);
-      _launch.release();
-      _clearPending();
-      _reportError(LifecycleErrorKind.launchFailed, e, null, entry.title);
-      _events.signal(ControllerSignal.home);
-      return;
-    }
-
-    _active = inst;
-    _launch.followed();
-    Log.lifecycle.info(
-      'process followed: pid=${inst.pid} ${inst.scope} '
-      '(${launching.elapsedMilliseconds} ms since launch)',
-    );
-    _emit(inst, LifecycleState.starting);
-    _watchExit(inst);
-
-    // False once closed, even while the close is still terminating the group.
-    bool starting() =>
-        identical(_active, inst) && inst.state == LifecycleState.starting;
-
-    try {
-      final window = await _windows.waitFor(
-        inst,
-        timeout: inst.scope.isTree
-            ? _options.steamWindowTimeout
-            : _options.launchTimeout,
-        isCancelled: () => _disposed || !starting(),
-      );
-      // closeActive() may have run while the compositor was being polled.
-      if (!starting()) return;
-      if (window == null) {
-        Log.lifecycle.warning(
-          'no window for pid=${inst.pid} ${inst.scope} after '
-          '${launching.elapsedMilliseconds} ms (alive=${_process.isAlive(inst.scope)})',
-        );
-        await _failStartup(
-          inst,
-          LifecycleErrorKind.noWindow,
-          'no window appeared within timeout',
-        );
-        return;
+      // The session may have changed since the pipeline returned: check it
+      // again before acting on the outcome.
+      switch (outcome) {
+        case LaunchCancelled():
+          _clearPending();
+          if (!_disposed) _events.signal(ControllerSignal.home);
+        case LaunchNotStarted(:final kind, :final detail):
+          _clearPending();
+          _reportError(kind, detail, null, entry.title);
+          _events.signal(ControllerSignal.home);
+        case LaunchPresented(:final inst):
+          if (!_isStarting(inst)) return await _returnAfterAbandonedStart();
+          _emit(inst, LifecycleState.running);
+          _setForeground(true);
+        case LaunchStartFailed(
+          :final inst,
+          :final kind,
+          :final reason,
+          :final presentationAttempted,
+        ):
+          if (_isStarting(inst)) {
+            await _failStartup(inst, kind, reason);
+          } else if (presentationAttempted) {
+            await _returnAfterAbandonedStart();
+          }
+        case LaunchAbandoned(:final presentationAttempted):
+          if (presentationAttempted) await _returnAfterAbandonedStart();
       }
-      Log.lifecycle.info(
-        'window found: id=${window.id} app_id=${window.appId} '
-        'class=${window.windowClass} pid=${window.pid} '
-        '(${launching.elapsedMilliseconds} ms since launch)',
-      );
-
-      inst.attachWindow(window);
-
-      await _compositor.presentApplication(
-        window.id,
-        fullscreen: entry.launchSpec.fullscreen,
-      );
-      if (!starting()) return await _returnAfterAbandonedStart();
-
-      Log.lifecycle.info(
-        'presented "${inst.id}" (${launching.elapsedMilliseconds} ms since launch)',
-      );
-      _emit(inst, LifecycleState.running);
-      _setForeground(true);
-    } catch (e, st) {
-      Log.lifecycle.severe('launch "${entry.id}": setup failed', e, st);
-      if (!starting()) return await _returnAfterAbandonedStart();
-      await _failStartup(
-        inst,
-        LifecycleErrorKind.launchFailed,
-        'lifecycle setup failed: $e',
-      );
     } finally {
       _launch.release();
     }
   }
+
+  void _follow(AppInstance inst) {
+    _active = inst;
+    _launch.followed();
+    _emit(inst, LifecycleState.starting);
+    _watchExit(inst);
+  }
+
+  // False once closed, even while the close is still terminating the group.
+  bool _isStarting(AppInstance inst) =>
+      identical(_active, inst) && inst.state == LifecycleState.starting;
 
   /// A presentation that outlived its session may have left the launcher.
   Future<void> _returnAfterAbandonedStart() async {
@@ -924,39 +870,6 @@ class AppController {
     }
   }
 
-  void _onWindowEvent(CompositorWindowEvent e) {
-    _windows.handleEvent(e);
-    final inst = _active;
-    final current = inst?.windowId;
-    if (inst == null || current == null) return;
-    if (e.change == CompositorWindowChange.closed && e.window.id == current) {
-      Log.lifecycle.info('window $current of "${inst.id}" closed');
-      inst.detachWindow();
-    }
-    if (e.change == CompositorWindowChange.opened &&
-        e.window.id != current &&
-        _windows.owns(inst, e.window)) {
-      unawaited(_adoptWindow(inst, e.window));
-    }
-  }
-
-  /// A process of the application opened another window after the first one
-  /// (an AppImage frontend that starts the real game, for instance). The
-  /// newest window becomes the application's: under gamescope, the first one
-  /// alone would stay on screen while the game renders unseen.
-  Future<void> _adoptWindow(AppInstance inst, CompositorWindow window) async {
-    try {
-      await _compositor.adoptApplicationWindow(window.id);
-      if (!identical(_active, inst)) return;
-      inst.attachWindow(window);
-      Log.lifecycle.info(
-        'adopted window ${window.id} (pid ${window.pid}) of "${inst.id}"',
-      );
-    } catch (e) {
-      _reportError(LifecycleErrorKind.displayFailed, e, inst);
-    }
-  }
-
   // --- Display wake on controller activity (§8, Annexe A) ------------------
 
   late final _waker = DisplayWaker(_compositor);
@@ -1173,7 +1086,7 @@ class AppController {
       }
     }
     await _settleQuickMenu();
-    await _windowSub?.cancel();
+    await _windows.dispose();
     try {
       await _guideWindow?.hide();
     } catch (error) {

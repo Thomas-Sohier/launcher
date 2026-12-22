@@ -31,8 +31,10 @@ Les deux « profils » n'ont aucun rapport entre eux : `AppProfile` et
 
 ## 1. Lancement — `RG-LAN`
 
-Code : `lifecycle/app_controller.dart`, `app/shell/input/home_input.dart`.
-Tests : `lifecycle_controller_test.dart`, `launch_notice_test.dart`,
+Code : `lifecycle/app_controller.dart`, `lifecycle/launch_pipeline.dart`,
+`app/shell/input/home_input.dart`.
+Tests : `lifecycle_controller_test.dart`, `launch_pipeline_test.dart`,
+`launch_notice_test.dart`,
 `retained_session_navigation_test.dart`, `steam_process_launcher_test.dart`.
 
 | N° | Règle |

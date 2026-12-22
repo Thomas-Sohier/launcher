@@ -246,6 +246,12 @@ gelé ou une manette confisquée.
   manette.
 - Tout échec passe par `_failActive` ou `_teardown`, qui libèrent toujours la
   manette. Les étapes de nettoyage sont dans `session_cleanup.dart`.
+- Le lancement est dans `launch_pipeline.dart` : démarrer le processus,
+  attendre la fenêtre, la présenter. Il rend un résultat ; `AppController`
+  décide quoi faire. La session a pu changer entre les deux : revérifier avant
+  d'agir.
+- Après le démarrage, `window_tracker.dart` suit la fenêtre de la session : il
+  la détache quand elle se ferme et adopte une fenêtre plus récente.
 - La pause et la reprise sont dans `pause_controller.dart`. Il rend un
   résultat ; `AppController` décide quoi faire.
 - Les transitions d'état passent toutes par `AppController._emit`, même celles
