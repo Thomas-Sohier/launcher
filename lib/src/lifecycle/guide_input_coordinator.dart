@@ -131,6 +131,8 @@ class GuideInputCoordinator {
   Future<void> _settle(Future<void> f) async {
     try {
       await f;
-    } catch (_) {}
+    } on Object {
+      // Seule la fin compte : l'échec revient à l'appelant de l'opération.
+    }
   }
 }

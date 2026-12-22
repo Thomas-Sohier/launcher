@@ -45,7 +45,8 @@ lib/src/
       presentation/               SessionSwitchDialog (« Fermer le logiciel ? »)
     power/
       models/                     PowerAction, PowerMenuState
-      application/                power_menu_provider.dart, power_port.dart
+      application/                power_menu_provider.dart, power_port.dart,
+                                  command_power.dart
       application/                linux_power.dart, windows_power.dart, macos_power.dart
       presentation/               PowerMenu
     settings/
@@ -61,6 +62,8 @@ lib/src/
       application/                organisation en dossiers, agrégation sectionsProvider
   shared/
     assets/                       résolution des chemins d'images
+    system/                       CommandRunner, dossier d'état
+                                  (state_root.dart), StoreException
     layout/                       ResponsiveMetrics
     modal/                        modalProvider : l'emplacement unique des modales
     scope/                        LauncherScope : thème, traductions, dossier d'assets, taille de l'interface

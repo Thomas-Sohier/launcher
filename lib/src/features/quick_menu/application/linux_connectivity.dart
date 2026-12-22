@@ -18,6 +18,7 @@
 import 'dart:io';
 
 import 'package:launcher_linux_ffi/netlink.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/shared/async/state_watch.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -31,7 +32,7 @@ class LinuxConnectivity implements ConnectivityPort {
   /// read a fake tree.
   LinuxConnectivity({
     CommandRunner? runner,
-    String root = '',
+    String root = '/',
     Stream<void> Function()? changes,
   }) : _run = runner ?? Process.run,
        _root = root,
@@ -74,13 +75,15 @@ class LinuxConnectivity implements ConnectivityPort {
     bool? wifi;
     bool? bluetooth;
     try {
-      final switches = Directory('$_root/sys/class/rfkill').list();
+      final switches = Directory(
+        p.join(_root, 'sys', 'class', 'rfkill'),
+      ).list();
       await for (final entry in switches) {
         final blocked = await _blocked(entry.path);
         if (blocked == null) continue;
         // A radio may have several switches (adapter, laptop key): it is on
         // when none of them blocks it.
-        switch (await _read('${entry.path}/type')) {
+        switch (await _read(p.join(entry.path, 'type'))) {
           case 'wlan':
             wifi = (wifi ?? true) && !blocked;
           case 'bluetooth':
@@ -96,8 +99,8 @@ class LinuxConnectivity implements ConnectivityPort {
   /// In software or in hardware; null when the switch cannot be read, such as
   /// one unplugged meanwhile.
   Future<bool?> _blocked(String path) async {
-    final soft = await _read('$path/soft');
-    final hard = await _read('$path/hard');
+    final soft = await _read(p.join(path, 'soft'));
+    final hard = await _read(p.join(path, 'hard'));
     if (soft == null || hard == null) return null;
     return soft == '1' || hard == '1';
   }

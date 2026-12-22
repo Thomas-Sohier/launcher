@@ -112,7 +112,9 @@ class InputDiscovery {
         final line = nameFile.readAsStringSync().trim();
         return line;
       }
-    } catch (_) {}
+    } on FileSystemException {
+      // Nœud débranché ou illisible : le nom reste inconnu.
+    }
     return '';
   }
 

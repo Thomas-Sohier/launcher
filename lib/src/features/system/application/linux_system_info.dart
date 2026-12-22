@@ -11,6 +11,7 @@
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/shared/system/command_runner.dart';
@@ -34,9 +35,9 @@ class LinuxSystemInfo implements SystemInfoPort {
   Future<SystemInfo> read() async {
     final disk = await _disk();
     return SystemInfo(
-      machine: await _text('/proc/sys/kernel/hostname'),
+      machine: await _text(p.join('proc', 'sys', 'kernel', 'hostname')),
       operatingSystem: await _prettyName(),
-      kernel: await _text('/proc/sys/kernel/osrelease'),
+      kernel: await _text(p.join('proc', 'sys', 'kernel', 'osrelease')),
       uptime: await _uptime(),
       diskFreeBytes: disk.free,
       diskTotalBytes: disk.total,
@@ -46,7 +47,7 @@ class LinuxSystemInfo implements SystemInfoPort {
   /// First line of a file, trimmed; null when it cannot be read.
   Future<String?> _text(String path) async {
     try {
-      final lines = await File('$_root$path').readAsLines();
+      final lines = await File(p.join(_root, path)).readAsLines();
       final first = lines.isEmpty ? '' : lines.first.trim();
       return first.isEmpty ? null : first;
     } on FileSystemException {
@@ -56,7 +57,9 @@ class LinuxSystemInfo implements SystemInfoPort {
 
   Future<String?> _prettyName() async {
     try {
-      for (final line in await File('$_root/etc/os-release').readAsLines()) {
+      for (final line in await File(
+        p.join(_root, 'etc', 'os-release'),
+      ).readAsLines()) {
         if (!line.startsWith('PRETTY_NAME=')) continue;
         final value = line.substring('PRETTY_NAME='.length).trim();
         final unquoted = value.replaceAll(RegExp(r'''^["']|["']$'''), '');
@@ -69,7 +72,7 @@ class LinuxSystemInfo implements SystemInfoPort {
   }
 
   Future<Duration?> _uptime() async {
-    final line = await _text('/proc/uptime');
+    final line = await _text(p.join('proc', 'uptime'));
     final seconds = line?.split(' ').first;
     final value = seconds == null ? null : double.tryParse(seconds);
     if (value == null) return null;

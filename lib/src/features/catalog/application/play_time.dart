@@ -8,9 +8,12 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/system/state_root.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// Where the totals are kept, by catalogue id. A missing or damaged file means
@@ -23,6 +26,7 @@ abstract interface class PlayTimeStore {
 
   Future<Map<String, Duration>> read();
 
+  /// Throws [StoreException].
   Future<void> write(Map<String, Duration> totals);
 }
 
@@ -37,14 +41,8 @@ class FilePlayTimeStore implements PlayTimeStore {
   /// Beyond this a value is damage, not play.
   static const _absurd = Duration(days: 3650);
 
-  static String _defaultPath(Map<String, String> env) {
-    final home = env['HOME'] ?? Directory.current.path;
-    final state = env['XDG_STATE_HOME'];
-    final base = state != null && state.isNotEmpty
-        ? state
-        : '$home/.local/state';
-    return '$base/switch-launcher/play_time.json';
-  }
+  static String _defaultPath(Map<String, String> env) =>
+      p.join(launcherStateRoot(env), 'play_time.json');
 
   @override
   Future<Map<String, Duration>> read() async {
@@ -71,20 +69,24 @@ class FilePlayTimeStore implements PlayTimeStore {
   /// Atomic: written aside, then renamed over the previous file.
   @override
   Future<void> write(Map<String, Duration> totals) async {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    final partial = File('$path.part');
-    await partial.writeAsString(
-      jsonEncode({
-        'version': 1,
-        'seconds': {
-          for (final MapEntry(:key, :value) in totals.entries)
-            key: value.inSeconds,
-        },
-      }),
-      flush: true,
-    );
-    await partial.rename(path);
+    try {
+      final file = File(path);
+      await file.parent.create(recursive: true);
+      final partial = File('$path.part');
+      await partial.writeAsString(
+        jsonEncode({
+          'version': 1,
+          'seconds': {
+            for (final MapEntry(:key, :value) in totals.entries)
+              key: value.inSeconds,
+          },
+        }),
+        flush: true,
+      );
+      await partial.rename(path);
+    } on FileSystemException catch (e) {
+      throw StoreException('$path: $e');
+    }
   }
 }
 
@@ -129,8 +131,12 @@ class PlayTimeNotifier extends AsyncNotifier<Map<String, Duration>> {
   /// Additions and their writes, one at a time and in order.
   Future<void> _queue = Future.value();
 
+  /// Latest totals, still readable once the notifier is disposed.
+  Map<String, Duration>? _latest;
+
   @override
   Future<Map<String, Duration>> build() {
+    _latest = null;
     ref.onDispose(() => _timer?.cancel());
     return ref.read(playTimeStoreProvider).read();
   }
@@ -172,20 +178,29 @@ class PlayTimeNotifier extends AsyncNotifier<Map<String, Duration>> {
     final played = now - _since;
     _since = now;
     if (played <= Duration.zero) return;
-    _queue = _queue.then((_) => _add(id, played));
+    // Read now: the time is saved even if the notifier goes meanwhile.
+    final loaded = future;
+    final store = ref.read(playTimeStoreProvider);
+    _queue = _queue.then((_) => _add(id, played, loaded, store));
   }
 
-  Future<void> _add(String id, Duration played) async {
-    await future;
-    final previous = state.requireValue;
+  Future<void> _add(
+    String id,
+    Duration played,
+    Future<Map<String, Duration>> loaded,
+    PlayTimeStore store,
+  ) async {
+    final initial = await loaded;
+    final previous = _latest ?? initial;
     final totals = Map<String, Duration>.unmodifiable({
       ...previous,
       id: (previous[id] ?? Duration.zero) + played,
     });
-    state = AsyncData(totals);
+    _latest = totals;
+    if (ref.mounted) state = AsyncData(totals);
     try {
-      await ref.read(playTimeStoreProvider).write(totals);
-    } on FileSystemException catch (e) {
+      await store.write(totals);
+    } on StoreException catch (e) {
       // Kept in memory; the next checkpoint writes the whole total again.
       Log.catalog.warning('play time not saved', e);
     }

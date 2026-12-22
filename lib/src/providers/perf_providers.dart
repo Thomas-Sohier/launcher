@@ -14,6 +14,8 @@ import 'package:switch_launcher/src/features/quick_menu/application/perf_profile
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 String? _env(String name) {
   final v = Platform.environment[name];
@@ -65,22 +67,26 @@ class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
   @override
   Future<PerfProfiles> build() => ref.read(perfProfileStoreProvider).read();
 
-  Future<void> setGlobal(GamePerfProfile profile) async =>
-      _save((await future).withGlobal(profile));
+  Future<void> setGlobal(GamePerfProfile profile) =>
+      _update((profiles) => profiles.withGlobal(profile));
 
-  Future<void> setApp(String appId, GamePerfProfile profile) async =>
-      _save((await future).withApp(appId, profile));
+  Future<void> setApp(String appId, GamePerfProfile profile) =>
+      _update((profiles) => profiles.withApp(appId, profile));
 
   /// « Réinitialiser sur le global ».
-  Future<void> resetApp(String appId) async =>
-      _save((await future).withoutApp(appId));
+  Future<void> resetApp(String appId) =>
+      _update((profiles) => profiles.withoutApp(appId));
 
-  Future<void> _save(PerfProfiles next) async {
-    state = AsyncData(next);
+  Future<void> _update(PerfProfiles Function(PerfProfiles) change) async {
+    // Lu avant l'attente : l'écriture aboutit même si le notifier disparaît.
+    final store = ref.read(perfProfileStoreProvider);
+    final next = change(await future);
+    if (ref.mounted) state = AsyncData(next);
     try {
-      await ref.read(perfProfileStoreProvider).write(next);
-    } on FileSystemException {
+      await store.write(next);
+    } on StoreException catch (e) {
       // Valable pour cette exécution ; la prochaine modification réessaie.
+      Log.perf.warning('perf profiles not saved', e);
     }
   }
 }

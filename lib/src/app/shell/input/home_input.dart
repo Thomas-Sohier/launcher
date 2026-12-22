@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_actio
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class HomeInput extends ShellInput {
   HomeInput(super.ref, this._routes);
@@ -22,11 +23,12 @@ class HomeInput extends ShellInput {
   final ShellRoutes _routes;
 
   // Horodatage pour éviter les doubles déclenchements involontaires (debounce bouton A)
-  int _lastConfirmTime = 0;
-  static const int _confirmCooldownMs = 300;
+  /// On the monotonic clock; null = the next press always counts.
+  Duration? _lastConfirm;
+  static const _confirmCooldown = Duration(milliseconds: 300);
 
   /// Lets the first A after a page change through the debounce.
-  void resetConfirm() => _lastConfirmTime = 0;
+  void resetConfirm() => _lastConfirm = null;
 
   void handle(NavKey key) {
     final focus = ref.read(focusProvider.notifier);
@@ -70,11 +72,12 @@ class HomeInput extends ShellInput {
   }
 
   void _throttledConfirm() {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _lastConfirmTime < _confirmCooldownMs) {
+    final now = ref.read(monotonicClockProvider)();
+    final last = _lastConfirm;
+    if (last != null && now - last < _confirmCooldown) {
       return; // Anti-double-clic gamepad
     }
-    _lastConfirmTime = now;
+    _lastConfirm = now;
     _confirm();
   }
 

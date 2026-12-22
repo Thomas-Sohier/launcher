@@ -32,10 +32,14 @@ class ConnectivityNotifier extends Notifier<ConnectivityStatus> {
   void observed(ConnectivityStatus status) => state = status;
 
   Future<void> load() async {
+    if (!ref.mounted) return;
     try {
-      state = await _port.read();
+      final status = await _port.read();
+      if (!ref.mounted) return;
+      state = status;
     } on Object catch (e) {
       Log.quickMenu.warning('radios unreadable', e);
+      if (!ref.mounted) return;
       state = ConnectivityStatus.unavailable;
     }
   }

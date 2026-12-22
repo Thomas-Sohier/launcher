@@ -450,7 +450,9 @@ class OverlayCoordinator {
       if (!_isActive(inst)) {
         try {
           await _input.release();
-        } catch (_) {}
+        } catch (error) {
+          Log.lifecycle.warning('input not released', error);
+        }
         return;
       }
       Log.lifecycle.warning('could not return to "${inst.id}": $error');
@@ -490,7 +492,9 @@ class OverlayCoordinator {
     _publishGuideState(inst);
     try {
       await _guideWindow?.show();
-    } catch (_) {}
+    } catch (error) {
+      Log.guide.warning('Guide menu window not shown again', error);
+    }
     if (!_isActive(inst)) {
       await _hideStaleWindow();
       await _releaseOrReport();

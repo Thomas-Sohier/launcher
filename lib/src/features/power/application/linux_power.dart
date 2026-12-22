@@ -9,7 +9,7 @@
 //
 // The kiosk rule lives in `deploy/polkit/50-switch-launcher.rules`.
 
-import 'package:switch_launcher/src/features/power/application/power_port.dart';
+import 'package:switch_launcher/src/features/power/application/command_power.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 
 class LinuxPower extends CommandPower {

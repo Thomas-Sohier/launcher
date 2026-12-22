@@ -2,6 +2,8 @@
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 /// logind `Session.SetBrightness` (bus système).
 abstract interface class LogindBrightnessSink {
   Future<void> set(String subsystem, String device, int value);
@@ -33,10 +35,12 @@ class SysfsBacklightReader implements BacklightReader {
       await for (final entry in dir.list()) {
         final name = entry.path.split(RegExp(r'[\\/]')).last;
         final max = int.tryParse(
-          (await File('${entry.path}/max_brightness').readAsString()).trim(),
+          (await File(
+            p.join(entry.path, 'max_brightness'),
+          ).readAsString()).trim(),
         );
         final cur = int.tryParse(
-          (await File('${entry.path}/brightness').readAsString()).trim(),
+          (await File(p.join(entry.path, 'brightness')).readAsString()).trim(),
         );
         if (max != null && max > 0 && cur != null) {
           return Backlight(name, cur, max);

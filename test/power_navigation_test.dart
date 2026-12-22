@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class _RecordingPower implements PowerPort {
   final List<PowerAction> executed = [];
@@ -34,6 +35,8 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    // Starts at zero: the very first press must not be taken for a double one.
+    var elapsed = Duration.zero;
 
     final input = ManualInputService();
     await input.start([]);
@@ -54,6 +57,7 @@ void main() {
           ),
         ]),
         powerPortProvider.overrideWithValue(power),
+        monotonicClockProvider.overrideWithValue(() => elapsed),
       ],
     );
     addTearDown(() async {
@@ -96,11 +100,10 @@ void main() {
     expect(container.read(powerMenuProvider), isNull);
     expect(power.executed, isEmpty);
 
-    // The dock confirm is throttled against gamepad double-clicks (wall clock,
-    // not the fake test clock), so wait it out before reopening.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 350)),
-    );
+    // The dock confirm is throttled against gamepad double-clicks.
+    await press(LogicalKeyboardKey.enter);
+    expect(container.read(powerMenuProvider), isNull);
+    elapsed += const Duration(milliseconds: 350);
     await press(LogicalKeyboardKey.enter);
     expect(container.read(powerMenuProvider), PowerAction.sleep);
 

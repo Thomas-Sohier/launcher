@@ -8,10 +8,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/system/state_root.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 /// One launch: the catalogue id, the title shown on its tile (kept so a tile
@@ -57,6 +60,7 @@ abstract interface class LaunchHistoryStore {
 
   Future<List<LaunchRecord>> read();
 
+  /// Throws [StoreException].
   Future<void> write(List<LaunchRecord> recent);
 }
 
@@ -68,14 +72,8 @@ class FileLaunchHistoryStore implements LaunchHistoryStore {
 
   final String path;
 
-  static String _defaultPath(Map<String, String> env) {
-    final home = env['HOME'] ?? Directory.current.path;
-    final state = env['XDG_STATE_HOME'];
-    final base = state != null && state.isNotEmpty
-        ? state
-        : '$home/.local/state';
-    return '$base/switch-launcher/history.json';
-  }
+  static String _defaultPath(Map<String, String> env) =>
+      p.join(launcherStateRoot(env), 'history.json');
 
   @override
   Future<List<LaunchRecord>> read() async {
@@ -118,24 +116,29 @@ class FileLaunchHistoryStore implements LaunchHistoryStore {
   /// Atomic: written aside, then renamed over the previous file.
   @override
   Future<void> write(List<LaunchRecord> recent) async {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    final partial = File('$path.part');
-    await partial.writeAsString(
-      jsonEncode({
-        'version': 2,
-        'recent': [
-          for (final record in recent)
-            {
-              'id': record.id,
-              if (record.title case final title?) 'title': title,
-              if (record.at case final at?) 'at': at.toUtc().toIso8601String(),
-            },
-        ],
-      }),
-      flush: true,
-    );
-    await partial.rename(path);
+    try {
+      final file = File(path);
+      await file.parent.create(recursive: true);
+      final partial = File('$path.part');
+      await partial.writeAsString(
+        jsonEncode({
+          'version': 2,
+          'recent': [
+            for (final record in recent)
+              {
+                'id': record.id,
+                if (record.title case final title?) 'title': title,
+                if (record.at case final at?)
+                  'at': at.toUtc().toIso8601String(),
+              },
+          ],
+        }),
+        flush: true,
+      );
+      await partial.rename(path);
+    } on FileSystemException catch (e) {
+      throw StoreException('$path: $e');
+    }
   }
 }
 
@@ -219,18 +222,22 @@ class LaunchHistoryNotifier extends AsyncNotifier<List<LaunchRecord>> {
 
   /// Moves [id] to the front of the history and saves it.
   Future<void> record(String id, {String? title}) async {
+    // Read before the await: the launch is saved even if the notifier goes.
+    final clock = ref.read(clockProvider);
+    final store = ref.read(launchHistoryStoreProvider);
     final previous = await future;
     final recent = List<LaunchRecord>.unmodifiable(
       [
-        LaunchRecord(id, title: title, at: ref.read(clockProvider)()),
+        LaunchRecord(id, title: title, at: clock()),
         ...previous.where((known) => known.id != id),
       ].take(LaunchHistoryStore.maxEntries),
     );
-    state = AsyncData(recent);
+    if (ref.mounted) state = AsyncData(recent);
     try {
-      await ref.read(launchHistoryStoreProvider).write(recent);
-    } on FileSystemException {
+      await store.write(recent);
+    } on StoreException catch (e) {
       // The order still holds for this run; the next launch tries again.
+      Log.catalog.warning('launch history not saved', e);
     }
   }
 }

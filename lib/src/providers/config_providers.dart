@@ -61,6 +61,20 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
     return next;
   }
 
+  /// Dernière configuration publiée par une écriture ou une relecture : les
+  /// écritures encore en file en partent si le notifier est disposé.
+  LauncherConfig? _published;
+
+  void _publish(LauncherConfig config) {
+    _published = config;
+    if (ref.mounted) state = AsyncData(config);
+  }
+
+  /// La configuration en cours ; [requested], lue à la demande, sert de repli
+  /// une fois le notifier disposé.
+  LauncherConfig? _current(LauncherConfig? requested) =>
+      ref.mounted ? state.value : _published ?? requested;
+
   /// Pourquoi la configuration du disque n'a pas servi au démarrage ; nul si
   /// elle a été lue. Le shell l'annonce une fois l'interface affichée.
   Object? get startupError => _startupError;
@@ -69,13 +83,15 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   @override
   Future<LauncherConfig> build() async {
     _startupError = null;
+    _published = null;
+    final loader = _loader;
     LauncherConfig config;
     try {
       // 1. Initialise le fichier par défaut si inexistant dans ~/.config/{appName}/
-      await _loader.seedIfMissing(kDefaultConfig);
+      await loader.seedIfMissing(kDefaultConfig);
 
       // 2. Charge et parse le fichier TOML
-      config = await _loader.load();
+      config = await loader.load();
     } catch (e, st) {
       // Une faute dans le fichier ne doit pas empêcher le kiosk de démarrer.
       Log.config.severe('config unusable, starting with the defaults', e, st);
@@ -84,7 +100,7 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
     }
 
     // 3. Recharge à chaud les modifications faites hors du launcher.
-    _watchFile();
+    if (ref.mounted) _watchFile();
     return config;
   }
 
@@ -107,15 +123,17 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   /// Relit le fichier s'il a été modifié hors du launcher. Un fichier invalide
   /// ne remplace pas la configuration en cours : un toast d'erreur le dit.
   Future<void> reloadIfChanged() => _enqueue(() async {
+    if (!ref.mounted) return;
     try {
       final loaded = await _loader.loadIfChanged();
-      if (loaded == null) return;
+      if (loaded == null || !ref.mounted) return;
       Log.config.info('config reloaded after an outside edit');
-      state = AsyncData(loaded);
+      _publish(loaded);
       final strings = AppStrings(loaded.settings.language);
       _toast(strings.text('Configuration reloaded'), ToastSeverity.info);
     } catch (e) {
       Log.config.warning('config not reloaded: $e');
+      if (!ref.mounted) return;
       // stringsProvider dérive de cette configuration : la lire d'ici serait
       // une dépendance circulaire.
       final strings = AppStrings(state.value?.settings.language ?? 'auto');
@@ -132,31 +150,36 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
   }
 
   /// Recharge manuellement la configuration depuis le disque (ex: après modif externe).
-  Future<void> reload() => _enqueue(() async {
-    Log.config.info('config reload requested');
-    final loaded = await _loader.load();
-    state = AsyncData(loaded);
-  });
+  Future<void> reload() {
+    final loader = _loader;
+    return _enqueue(() async {
+      Log.config.info('config reload requested');
+      _publish(await loader.load());
+    });
+  }
 
   /// Persiste le nouveau mapping Guide de façon ciblée (préserve les commentaires TOML).
   Future<void> saveGuideBinding(Binding learned) {
     final encoded = learned.encode();
+    final loader = _loader;
+    final requested = state.value;
     return _enqueue(() async {
-      await _loader.saveGuideBinding(encoded);
-      final current = state.value;
-      if (current != null) state = AsyncData(current.withGuideBinding(encoded));
+      await loader.saveGuideBinding(encoded);
+      final current = _current(requested);
+      if (current != null) _publish(current.withGuideBinding(encoded));
     });
   }
 
   /// Sauvegarde complète de la configuration (settings + menus) avec écriture atomique.
   Future<void> saveConfig(LauncherConfig newConfig) {
+    final loader = _loader;
     return _enqueue(() async {
       try {
-        await _loader.save(newConfig);
-        state = AsyncData(newConfig);
+        await loader.save(newConfig);
+        _publish(newConfig);
       } catch (e, st) {
         Log.config.severe(
-          'Failed to save config to ${_loader.configPath}',
+          'Failed to save config to ${loader.configPath}',
           e,
           st,
         );
@@ -172,29 +195,36 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
     List<MenuSection> Function(List<MenuSection> sections) change, {
     Settings Function(Settings settings)? changeSettings,
   }) {
+    final loader = _loader;
+    final requested = state.value;
     return _enqueue(() async {
-      final current = state.value;
+      final current = _current(requested);
       if (current == null) return;
       final next = LauncherConfig(
         settings: changeSettings?.call(current.settings) ?? current.settings,
         sections: change(current.sections),
       );
-      await _loader.save(next);
-      state = AsyncData(next);
+      await loader.save(next);
+      _publish(next);
     });
   }
 
   /// Met à jour uniquement les paramètres globaux (Settings) et persiste sur le disque.
   Future<void> saveSettings(Settings newSettings) {
-    final base = state.value?.settings;
-    if (base == null) return Future<void>.value();
+    final requested = state.value;
+    if (requested == null) return Future<void>.value();
+    final loader = _loader;
     return _enqueue(() async {
-      final current = state.value;
+      final current = _current(requested);
       if (current == null) return;
-      final settings = Settings.merge(base, current.settings, newSettings);
+      final settings = Settings.merge(
+        requested.settings,
+        current.settings,
+        newSettings,
+      );
       final next = current.withSettings(settings);
-      await _loader.save(next);
-      state = AsyncData(next);
+      await loader.save(next);
+      _publish(next);
     });
   }
 }

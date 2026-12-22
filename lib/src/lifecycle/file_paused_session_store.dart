@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/ports/paused_session_store.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 
@@ -13,7 +14,14 @@ class FilePausedSessionStore implements PausedSessionStore {
     Map<String, String> environment,
   ) {
     final runtime = environment['XDG_RUNTIME_DIR'] ?? '/tmp';
-    return FilePausedSessionStore(path: '$runtime/switch-launcher/active.json');
+    return FilePausedSessionStore(
+      // Set but empty still means the root, not a relative path.
+      path: p.join(
+        runtime.isEmpty ? '/' : runtime,
+        'switch-launcher',
+        'active.json',
+      ),
+    );
   }
 
   final File _file;

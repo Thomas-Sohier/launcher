@@ -16,6 +16,7 @@
 import 'dart:io';
 
 import 'package:launcher_linux_ffi/netlink.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/shared/async/state_watch.dart';
@@ -30,7 +31,7 @@ const networkFallbackPollInterval = Duration(seconds: 5);
 class LinuxNetwork implements NetworkPort {
   /// [root] replaces `/` and [changes] the kernel notifications, so tests
   /// read a fake tree.
-  LinuxNetwork({String root = '', Stream<void> Function()? changes})
+  LinuxNetwork({String root = '/', Stream<void> Function()? changes})
     : _root = root,
       _changes = changes ?? KernelEvents.networkChanges;
 
@@ -62,7 +63,7 @@ class LinuxNetwork implements NetworkPort {
     final interfaces = await _interfaces();
     final physical = [
       for (final name in interfaces)
-        if (await _exists('/sys/class/net/$name/device')) name,
+        if (await _exists(p.join('sys', 'class', 'net', name, 'device'))) name,
     ];
     final wireless = {
       for (final name in interfaces)
@@ -101,7 +102,7 @@ class LinuxNetwork implements NetworkPort {
   }
 
   Future<List<String>> _interfaces() async {
-    final directory = Directory('$_root/sys/class/net');
+    final directory = Directory(p.join(_root, 'sys', 'class', 'net'));
     final names = await directory
         .list(followLinks: false)
         .map((entry) => entry.uri.pathSegments.lastWhere((s) => s.isNotEmpty))
@@ -111,18 +112,18 @@ class LinuxNetwork implements NetworkPort {
   }
 
   Future<bool> _exists(String path) async =>
-      await FileSystemEntity.type('$_root$path') !=
+      await FileSystemEntity.type(p.join(_root, path)) !=
       FileSystemEntityType.notFound;
 
   Future<bool> _isWireless(String name) async =>
-      await _exists('/sys/class/net/$name/wireless') ||
-      await _exists('/sys/class/net/$name/phy80211');
+      await _exists(p.join('sys', 'class', 'net', name, 'wireless')) ||
+      await _exists(p.join('sys', 'class', 'net', name, 'phy80211'));
 
   Future<String?> _operstate(String name) =>
-      _read('/sys/class/net/$name/operstate');
+      _read(p.join('sys', 'class', 'net', name, 'operstate'));
 
   Future<String?> _read(String path) async {
-    final file = File('$_root$path');
+    final file = File(p.join(_root, path));
     if (!await file.exists()) return null;
     return (await file.readAsString()).trim();
   }
@@ -131,7 +132,7 @@ class LinuxNetwork implements NetworkPort {
   /// IPv6 one. For IPv4 the gateway's network is kept too: the address of this
   /// machine is looked for on it first.
   Future<({String name, String? gatewayPrefix})?> _defaultRoute() async {
-    final v4 = await _read('/proc/net/route');
+    final v4 = await _read(p.join('proc', 'net', 'route'));
     if (v4 != null) {
       final routes = <({String name, int metric, String? gateway})>[];
       for (final line in v4.split('\n').skip(1)) {
@@ -152,7 +153,7 @@ class LinuxNetwork implements NetworkPort {
         return (name: routes.first.name, gatewayPrefix: routes.first.gateway);
       }
     }
-    final v6 = await _read('/proc/net/ipv6_route');
+    final v6 = await _read(p.join('proc', 'net', 'ipv6_route'));
     if (v6 != null) {
       for (final line in v6.split('\n')) {
         final f = line.trim().split(RegExp(r'\s+'));
@@ -193,7 +194,7 @@ class LinuxNetwork implements NetworkPort {
   /// gateway's network wins when the host has several (bridges, containers);
   /// the first non-loopback one otherwise.
   Future<String?> _address(String? gatewayPrefix) async {
-    final trie = await _read('/proc/net/fib_trie');
+    final trie = await _read(p.join('proc', 'net', 'fib_trie'));
     if (trie == null) return null;
     final local = <String>[];
     String? address;
@@ -216,7 +217,7 @@ class LinuxNetwork implements NetworkPort {
   }
 
   Future<double?> _signal(String name) async {
-    final table = await _read('/proc/net/wireless');
+    final table = await _read(p.join('proc', 'net', 'wireless'));
     if (table == null) return null;
     for (final line in table.split('\n')) {
       final f = line.trim().split(RegExp(r'\s+'));

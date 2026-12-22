@@ -69,6 +69,7 @@ class FilePanelNotifier extends Notifier<FilePanel?> {
   /// cursor lands on [focus] when it is listed: the folder just left.
   Future<void> browse(String? folder, {String? focus}) async {
     final request = ++_request;
+    final library = _library;
     final current = state;
     if (current != null) state = current.copyWith(loading: true);
     try {
@@ -76,11 +77,11 @@ class FilePanelNotifier extends Notifier<FilePanel?> {
           ? current.roots
           : _picker == FolderPicker.application ||
                 _picker == FolderPicker.applicationFile
-          ? await _library.applicationRoots()
-          : await _library.roots();
+          ? await library.applicationRoots()
+          : await library.roots();
       final folders = folder == null
           ? roots
-          : await _library.subfolders(folder, hidden: _showHidden);
+          : await library.subfolders(folder, hidden: _showHidden);
       // A folder picker never reads files: a deep folder full of images must
       // not slow down adding a game folder.
       final files = folder == null
@@ -89,11 +90,11 @@ class FilePanelNotifier extends Notifier<FilePanel?> {
               FolderPicker.gameFolder ||
               FolderPicker.applicationFolder => const <String>[],
               FolderPicker.avatar ||
-              FolderPicker.applicationImage => await _library.images(folder),
+              FolderPicker.applicationImage => await library.images(folder),
               FolderPicker.application || FolderPicker.applicationFile =>
-                await _library.applications(folder),
+                await library.applications(folder),
             };
-      if (request != _request) return;
+      if (!ref.mounted || request != _request) return;
       final index = focus == null ? -1 : folders.indexOf(focus);
       state = FilePanel(
         roots: roots,
@@ -110,7 +111,7 @@ class FilePanelNotifier extends Notifier<FilePanel?> {
             : index + files.length + (_picker.picksFile ? 0 : 1),
       );
     } catch (error) {
-      if (request != _request) return;
+      if (!ref.mounted || request != _request) return;
       state = current;
       final strings = ref.read(stringsProvider);
       ref

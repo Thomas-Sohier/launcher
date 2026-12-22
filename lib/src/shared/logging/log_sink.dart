@@ -4,6 +4,9 @@
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/shared/system/state_root.dart';
+
 abstract interface class LogSink {
   void write(String line);
 
@@ -70,9 +73,5 @@ final class RotatingFileLogSink implements LogSink {
 
 /// `$XDG_STATE_HOME/switch-launcher/launcher.log`, repli
 /// `~/.local/state/switch-launcher/launcher.log`.
-String defaultLogFilePath(Map<String, String> env) {
-  final home = env['HOME'] ?? Directory.current.path;
-  final state = env['XDG_STATE_HOME'];
-  final base = state != null && state.isNotEmpty ? state : '$home/.local/state';
-  return '$base/switch-launcher/launcher.log';
-}
+String defaultLogFilePath(Map<String, String> env) =>
+    p.join(launcherStateRoot(env), 'launcher.log');

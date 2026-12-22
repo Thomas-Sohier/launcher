@@ -15,6 +15,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:launcher_linux_ffi/netlink.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/async/state_watch.dart';
@@ -30,7 +31,7 @@ const controllerBatteryFallbackPollInterval = Duration(seconds: 15);
 class LinuxControllerBattery implements ControllerBatteryPort {
   /// [root] replaces `/` and [changes] the kernel notifications, so tests
   /// read a fake tree.
-  LinuxControllerBattery({String root = '', Stream<void> Function()? changes})
+  LinuxControllerBattery({String root = '/', Stream<void> Function()? changes})
     : _root = root,
       _changes = changes ?? (() => KernelEvents.deviceChanges('power_supply'));
 
@@ -54,7 +55,7 @@ class LinuxControllerBattery implements ControllerBatteryPort {
 
   /// One reading. Never throws: an unreadable device is left out.
   Future<List<ControllerBattery>> batteries() async {
-    final directory = Directory('$_root/sys/class/power_supply');
+    final directory = Directory(p.join(_root, 'sys', 'class', 'power_supply'));
     final List<String> supplies;
     try {
       supplies = await directory.list().map((e) => e.path).toList();
@@ -75,14 +76,15 @@ class LinuxControllerBattery implements ControllerBatteryPort {
   }
 
   Future<ControllerBattery?> _battery(String supply) async {
-    if (await _read('$supply/type') != 'Battery') return null;
-    if (await _read('$supply/scope') != 'Device') return null;
-    if (await _read('$supply/present') == '0') return null;
+    if (await _read(p.join(supply, 'type')) != 'Battery') return null;
+    if (await _read(p.join(supply, 'scope')) != 'Device') return null;
+    if (await _read(p.join(supply, 'present')) == '0') return null;
 
     final inputs = await _inputs(supply);
     final inputNode = await _eventNode(inputs);
     final keys = [
-      for (final input in inputs) await _read('$input/capabilities/key'),
+      for (final input in inputs)
+        await _read(p.join(input, 'capabilities', 'key')),
     ].nonNulls;
     // No input node to look at: keep it, a kiosk's wireless peripheral is
     // most likely its controller.
@@ -93,18 +95,20 @@ class LinuxControllerBattery implements ControllerBatteryPort {
       return null;
     }
 
-    final model = await _read('$supply/model_name');
+    final model = await _read(p.join(supply, 'model_name'));
     final inputName = inputs.isEmpty
         ? null
-        : await _read('${inputs.first}/name');
+        : await _read(p.join(inputs.first, 'name'));
     final name = [
       model,
       inputName,
       supply.split('/').last,
     ].firstWhere((n) => n != null && n.isNotEmpty)!;
 
-    final capacity = int.tryParse(await _read('$supply/capacity') ?? '');
-    final level = switch (await _read('$supply/capacity_level')) {
+    final capacity = int.tryParse(
+      await _read(p.join(supply, 'capacity')) ?? '',
+    );
+    final level = switch (await _read(p.join(supply, 'capacity_level'))) {
       'Critical' => BatteryLevel.critical,
       'Low' => BatteryLevel.low,
       'Normal' => BatteryLevel.normal,
@@ -112,7 +116,7 @@ class LinuxControllerBattery implements ControllerBatteryPort {
       'Full' => BatteryLevel.full,
       _ => null,
     };
-    final status = await _read('$supply/status');
+    final status = await _read(p.join(supply, 'status'));
     return ControllerBattery(
       name: name,
       percent: capacity?.clamp(0, 100),
@@ -126,7 +130,7 @@ class LinuxControllerBattery implements ControllerBatteryPort {
   /// the input layer sees in a device path.
   Future<String?> _eventNode(List<String> inputs) async {
     for (final input in inputs) {
-      final directory = Directory('$input/event');
+      final directory = Directory(p.join(input, 'event'));
       if (!await directory.exists()) continue;
       final nodes = await directory.list().map((e) => e.path).toList()
         ..sort();
@@ -139,7 +143,7 @@ class LinuxControllerBattery implements ControllerBatteryPort {
   }
 
   Future<List<String>> _inputs(String supply) async {
-    final directory = Directory('$supply/device/input');
+    final directory = Directory(p.join(supply, 'device', 'input'));
     if (!await directory.exists()) return const [];
     final inputs = await directory.list().map((e) => e.path).toList();
     return inputs..sort();

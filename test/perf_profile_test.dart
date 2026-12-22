@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/perf_profile
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 class _Display implements DisplayPerfPort {
   _Display(this.log);
@@ -137,6 +138,30 @@ void main() {
     });
   });
 
+  group('PerfProfiles', () {
+    const game = GamePerfProfile(fpsLimit: 30);
+    const other = GamePerfProfile(fpsLimit: 60);
+
+    test('equal by content, whatever the order of the games', () {
+      final ab = PerfProfiles.empty.withApp('a', game).withApp('b', other);
+      final ba = PerfProfiles.empty.withApp('b', other).withApp('a', game);
+      expect(ab, ba);
+      expect(ab.hashCode, ba.hashCode);
+      expect(ab, isNot(ab.withApp('a', other)));
+      expect(ab, isNot(ab.withoutApp('a')));
+      expect(ab, isNot(ab.withGlobal(game)));
+    });
+
+    test('copies cannot be changed in place', () {
+      final one = PerfProfiles.empty.withApp('a', game);
+      expect(() => one.apps['b'] = other, throwsUnsupportedError);
+      expect(
+        () => one.withoutApp('a').apps['b'] = other,
+        throwsUnsupportedError,
+      );
+    });
+  });
+
   group('FilePerfProfileStore', () {
     late Directory dir;
     setUp(() => dir = Directory.systemTemp.createTempSync('perf'));
@@ -160,7 +185,8 @@ void main() {
       await store.write(profiles);
       final back = await store.read();
       expect(back.global, profiles.global);
-      expect(back.apps['games:/x'], profiles.apps['games:/x']);
+      expect(back, profiles);
+      expect(back.apps.clear, throwsUnsupportedError);
     });
 
     test('missing or damaged file gives empty profiles', () async {
@@ -168,6 +194,15 @@ void main() {
       expect((await store.read()).global.isEmpty, isTrue);
       File('${dir.path}/p.json').writeAsStringSync('{nope');
       expect((await store.read()).apps, isEmpty);
+    });
+
+    test('a failed write is a StoreException', () async {
+      File('${dir.path}/taken').writeAsStringSync('');
+      final store = FilePerfProfileStore(path: '${dir.path}/taken/p.json');
+      await expectLater(
+        store.write(PerfProfiles.empty),
+        throwsA(isA<StoreException>()),
+      );
     });
   });
 

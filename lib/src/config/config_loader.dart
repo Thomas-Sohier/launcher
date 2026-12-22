@@ -7,6 +7,8 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:toml/toml.dart';
@@ -44,20 +46,27 @@ class ConfigLoader {
     final xdgConfig = env['XDG_CONFIG_HOME'];
     final base = (xdgConfig != null && xdgConfig.isNotEmpty)
         ? xdgConfig
-        : '$home/.config';
+        : p.join(home.isEmpty ? '/' : home, '.config');
 
-    return '$base/$appName/$fileName';
+    return p.join(base, appName, fileName);
   }
+
+  /// Le texte de [file], ou null s'il n'existe pas. Avec [writeText],
+  /// remplacé par les tests en temps virtuel, où le disque ne répond pas.
+  @protected
+  Future<String?> readText(File file) async =>
+      await file.exists() ? file.readAsString() : null;
 
   /// Charge et parse le fichier ~/.config/{appName}/config.toml.
   Future<LauncherConfig> load() async {
     final file = File(configPath);
-    if (!await file.exists()) {
+    _damaged = true;
+    final text = await readText(file);
+    if (text == null) {
+      _damaged = false;
       Log.config.warning('config not found: $configPath');
       throw FileSystemException('Config file not found', configPath);
     }
-    _damaged = true;
-    final text = await file.readAsString();
     _lastText = text;
     return _parse(text);
   }
@@ -77,10 +86,8 @@ class ConfigLoader {
   /// wrote; null when it does not (the launcher's own save). A text that does
   /// not parse throws, and is remembered so it is reported once.
   Future<LauncherConfig?> loadIfChanged() async {
-    final file = File(configPath);
-    if (!await file.exists()) return null;
-    final text = await file.readAsString();
-    if (text == _lastText) return null;
+    final text = await readText(File(configPath));
+    if (text == null || text == _lastText) return null;
     _lastText = text;
     return _parse(text);
   }
@@ -176,12 +183,18 @@ class ConfigLoader {
   /// 2. Force l'écriture disque physique (flush: true)
   /// 3. Remplace la cible via l'appel système renameat(2) (atomique sur Linux)
   Future<void> _atomicWrite(File target, String content) async {
+    _lastText = content;
+    await writeText(target, content);
+  }
+
+  /// L'écriture de [_atomicWrite] sur le disque.
+  @protected
+  Future<void> writeText(File target, String content) async {
     await target.parent.create(recursive: true);
     final tmpPath =
         '${target.path}.tmp.${pid}_${DateTime.now().microsecondsSinceEpoch}';
     final tmpFile = File(tmpPath);
 
-    _lastText = content;
     await tmpFile.writeAsString(content, flush: true);
     await tmpFile.rename(target.path);
   }

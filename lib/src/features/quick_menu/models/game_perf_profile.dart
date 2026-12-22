@@ -217,6 +217,8 @@ class PerfProfiles {
   static const empty = PerfProfiles();
 
   final GamePerfProfile global;
+
+  /// Jamais modifiée en place : les copies et le store la figent.
   final Map<String, GamePerfProfile> apps;
 
   /// Le global quand il est actif, sinon rien.
@@ -233,10 +235,28 @@ class PerfProfiles {
   PerfProfiles withGlobal(GamePerfProfile profile) =>
       PerfProfiles(global: profile, apps: apps);
 
-  PerfProfiles withApp(String appId, GamePerfProfile profile) =>
-      PerfProfiles(global: global, apps: {...apps, appId: profile});
+  PerfProfiles withApp(String appId, GamePerfProfile profile) => PerfProfiles(
+    global: global,
+    apps: Map.unmodifiable({...apps, appId: profile}),
+  );
 
   /// « Réinitialiser sur le global ».
-  PerfProfiles withoutApp(String appId) =>
-      PerfProfiles(global: global, apps: {...apps}..remove(appId));
+  PerfProfiles withoutApp(String appId) => PerfProfiles(
+    global: global,
+    apps: Map.unmodifiable({...apps}..remove(appId)),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is PerfProfiles &&
+      other.global == global &&
+      mapEquals(other.apps, apps);
+
+  @override
+  int get hashCode => Object.hash(
+    global,
+    Object.hashAllUnordered(
+      apps.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  );
 }

@@ -16,7 +16,7 @@ import 'package:switch_launcher/src/features/catalog/application/app_source_port
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/vdf.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
-import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
+import 'package:switch_launcher/src/features/games/application/file_system_game_library.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 
 class SteamLibrary implements AppSourcePort {

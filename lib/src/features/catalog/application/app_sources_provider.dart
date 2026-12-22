@@ -5,6 +5,7 @@
 // others. Covers are cached by content, like the local games'.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
@@ -15,7 +16,7 @@ import 'package:switch_launcher/src/shared/assets/cache_root.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 final appSourceCacheRootProvider = Provider<String>(
-  (_) => '${launcherCacheRoot()}/apps/artwork',
+  (_) => p.join(launcherCacheRoot(), 'apps', 'artwork'),
 );
 
 /// Source kinds of the installed-application ports, in catalogue order.
@@ -52,7 +53,7 @@ final appSourceTilesProvider =
       final ports = ref.watch(appSourcePortsProvider);
       final port = ports.where((port) => port.kind == kind).firstOrNull;
       if (port == null) return const [];
-      final cache = '${ref.read(appSourceCacheRootProvider)}/${kind.name}';
+      final cache = p.join(ref.read(appSourceCacheRootProvider), kind.name);
       final List<SourceApplication> applications;
       final scanning = Stopwatch()..start();
       try {

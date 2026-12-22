@@ -259,7 +259,9 @@ class _SoundWorker {
     mixer.stopAll();
     try {
       _pcm?.close();
-    } catch (_) {}
+    } catch (error) {
+      Log.audio.fine('the failed output did not close', error);
+    }
     _pcm = null;
     _sinceFailure
       ..reset()

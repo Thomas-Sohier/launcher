@@ -35,13 +35,18 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
       (((from ?? 0) + direction * step).clamp(0.0, 1.0) * 100).round() / 100;
 
   Future<void> load() async {
+    if (!ref.mounted) return;
     // Never show the dimmed level of an idle screen as the player's setting.
     final restoring = ref.read(screenBlankerProvider).restoring;
     if (restoring != null) await restoring;
+    if (!ref.mounted) return;
     try {
-      state = await _port.read();
+      final read = await _port.read();
+      if (!ref.mounted) return;
+      state = read;
     } on Object catch (e) {
       Log.quickMenu.warning('quick settings unreadable', e);
+      if (!ref.mounted) return;
       state = QuickSettings.unavailable;
     }
   }
@@ -50,7 +55,7 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
   /// loaded it. Throws [QuickSettingsException].
   Future<void> stepVolume(int direction) async {
     if (state.volume == null) await load();
-    if (state.volume == null) return;
+    if (!ref.mounted || state.volume == null) return;
     await adjust(QuickRow.volume, direction);
   }
 
@@ -66,11 +71,13 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
   /// [QuickSettingsException], the previous profile put back.
   Future<TdpRange?> _enableTdp(QuickSettings s) async {
     if (!s.profiles.contains(customProfile)) return null;
-    await _port.setPerformanceProfile(customProfile);
-    final tdp = await waitForTdp(_port, ref.read(quickDelayProvider));
+    final port = _port;
+    final delay = ref.read(quickDelayProvider);
+    await port.setPerformanceProfile(customProfile);
+    final tdp = await waitForTdp(port, delay);
     final previous = s.profile;
     if (tdp == null && previous != null && previous != customProfile) {
-      await _port.setPerformanceProfile(previous);
+      await port.setPerformanceProfile(previous);
     }
     await load();
     if (tdp == null) {
@@ -104,6 +111,8 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
         ? ref.read(screenBlankerProvider).restoring
         : null;
     if (restoring != null) await restoring;
+    if (!ref.mounted) return;
+    final port = _port;
     final s = state;
     Log.quickMenu.fine('adjust ${row.name} ($direction)');
     try {
@@ -112,12 +121,12 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           final v = _step(s.brightness, direction);
           state = s.copyWith(brightness: v);
           _showLevel(LevelKind.brightness, v);
-          await _port.setBrightness(v);
+          await port.setBrightness(v);
         case QuickRow.volume:
           final v = _step(s.volume, direction);
           state = s.copyWith(volume: v);
           _showLevel(LevelKind.volume, v);
-          await _port.setVolume(v);
+          await port.setVolume(v);
         case QuickRow.performance:
           if (!s.hasProfiles) return;
           final i = s.profiles.indexOf(s.profile!);
@@ -125,22 +134,23 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
               s.profiles[(i + direction + s.profiles.length) %
                   s.profiles.length];
           state = s.copyWith(profile: next);
-          await _port.setPerformanceProfile(next);
+          await port.setPerformanceProfile(next);
           // The TDP interface appears or disappears with the profile.
           await load();
         case QuickRow.tdp:
           final t = s.tdp ?? await _enableTdp(s);
           if (t == null) return;
           final next = t.withCurrent(t.current + direction);
-          state = state.copyWith(tdp: next);
-          await _port.setTdp(next.current);
+          // The write still goes through when the notifier is gone.
+          if (ref.mounted) state = state.copyWith(tdp: next);
+          await port.setTdp(next.current);
         case QuickRow.gpuClock:
           final g = s.gpuClock;
           if (g == null) return;
           final next = g.stepped(direction);
           if (next == g) return;
           state = s.copyWith(gpuClock: next);
-          await _port.setGpuClock(next.target);
+          await port.setGpuClock(next.target);
         case QuickRow.wifi || QuickRow.bluetooth || QuickRow.airplane:
           // Radios belong to ConnectivityNotifier.
           return;

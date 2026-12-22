@@ -66,14 +66,16 @@ class PosixSignals {
         '__errno_location',
         isLeaf: true,
       );
-    } catch (_) {
+    } on ArgumentError {
       try {
         errnoFunc =
             libc.lookupFunction<_ErrnoLocationNative, _ErrnoLocationDart>(
           '__errno',
           isLeaf: true,
         );
-      } catch (_) {}
+      } on ArgumentError {
+        // Neither symbol: errno stays unknown.
+      }
     }
 
     return _instance = PosixSignals._(kill, killpg, errnoFunc);

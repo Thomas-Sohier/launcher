@@ -219,6 +219,19 @@ void main() {
     expect(await s.minutes('b'), 8);
   });
 
+  testWidgets('time counted is saved even once the provider is gone', (
+    tester,
+  ) async {
+    final s = _Session(const {'a': Duration(minutes: 1)});
+    await s.container.read(playTimeProvider.future);
+    s.to(LifecycleState.running);
+    s.pass(2);
+    final saved = s.tracker.stop();
+    s.container.dispose();
+    await saved;
+    expect(s.store.totals['a'], const Duration(minutes: 3));
+  });
+
   group('file', () {
     late Directory dir;
     setUp(() => dir = Directory.systemTemp.createTempSync('play_time'));

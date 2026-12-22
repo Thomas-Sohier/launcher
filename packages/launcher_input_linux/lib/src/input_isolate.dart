@@ -216,7 +216,10 @@ class _InputLoop {
       final device = _devices[path];
       try {
         device?.ungrab();
-      } catch (_) {}
+      } catch (_) {
+        // Au mieux : un périphérique débranché n'a plus rien à relâcher, et
+        // les autres doivent l'être. Pas de journal dans cet isolate.
+      }
       _grabbedPaths.remove(path);
     }
   }
@@ -483,7 +486,9 @@ class _InputLoop {
         } catch (error) {
           try {
             device.ungrab();
-          } catch (_) {}
+          } catch (_) {
+            // Au mieux : l'échec d'isolement est signalé juste après.
+          }
           _isolationState = InputIsolationState.failed;
           _sendIsolationStatus(
               'Hotplugged device $path could not be isolated: $error');

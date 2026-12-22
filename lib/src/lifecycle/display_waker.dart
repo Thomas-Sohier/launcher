@@ -2,6 +2,7 @@
 // intervalle.
 
 import 'package:switch_launcher/src/lifecycle/ports/compositor_port.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class DisplayWaker {
   DisplayWaker(
@@ -23,6 +24,8 @@ class DisplayWaker {
     _lastWake = now;
     try {
       await _compositor.wakeDisplay();
-    } catch (_) {}
+    } catch (error) {
+      Log.lifecycle.fine('display not woken', error);
+    }
   }
 }

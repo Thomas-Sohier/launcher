@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
+import 'package:switch_launcher/src/features/games/application/file_system_game_library.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 
 class DesktopEntry {

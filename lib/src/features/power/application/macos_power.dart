@@ -6,7 +6,7 @@
 // tested on macOS yet. Keep parity expectations in TODO.md until it runs on a
 // real target.
 
-import 'package:switch_launcher/src/features/power/application/power_port.dart';
+import 'package:switch_launcher/src/features/power/application/command_power.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 
 class MacOsPower extends CommandPower {

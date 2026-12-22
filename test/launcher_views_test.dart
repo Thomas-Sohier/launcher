@@ -97,4 +97,22 @@ void main() {
     expect(platform.hideCalls, 1);
     expect(container.read(launcherViewsProvider).nativeGuideVisible, isTrue);
   });
+
+  test('view states are equal by value', () {
+    const state = LauncherViewsState(guideViewId: 1, guideVisible: true);
+    final same = const LauncherViewsState().copyWith(
+      guideViewId: 1,
+      guideVisible: true,
+    );
+    expect(same, state);
+    expect(same.hashCode, state.hashCode);
+    for (final other in [
+      state.copyWith(guideViewId: 2),
+      state.copyWith(guideVisible: false),
+      state.copyWith(notice: true),
+      state.copyWith(error: 'failed'),
+    ]) {
+      expect(other, isNot(state));
+    }
+  });
 }

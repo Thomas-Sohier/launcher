@@ -93,7 +93,9 @@ Future<void> _startSounds(SoundEffects sounds) async {
   var device = const Settings().soundDevice;
   try {
     device = (await ConfigLoader().load()).settings.soundDevice;
-  } catch (_) {}
+  } catch (error) {
+    Log.audio.fine('sound device not read, using the default', error);
+  }
   await sounds.start(device: device);
 }
 

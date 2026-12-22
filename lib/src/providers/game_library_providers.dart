@@ -13,7 +13,6 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
 import 'package:switch_launcher/src/features/games/application/macos_game_library.dart';

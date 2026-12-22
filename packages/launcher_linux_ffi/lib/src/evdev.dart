@@ -338,12 +338,14 @@ class _EvdevFfi {
     try {
       errnoFunc = libc.lookupFunction<_ErrnoLocationNative, _ErrnoLocationDart>(
           '__errno_location');
-    } catch (_) {
+    } on ArgumentError {
       try {
         errnoFunc =
             libc.lookupFunction<_ErrnoLocationNative, _ErrnoLocationDart>(
                 '__errno');
-      } catch (_) {}
+      } on ArgumentError {
+        // Neither symbol: errno stays unknown.
+      }
     }
 
     return _cached = _EvdevFfi._(

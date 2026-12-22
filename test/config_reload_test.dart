@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
@@ -25,99 +26,115 @@ title = "Game"
 exec = "/opt/game"
 ''';
 
+/// The disk in memory: real file I/O never completes in virtual time.
+class _MemoryLoader extends ConfigLoader {
+  _MemoryLoader() : super(explicitPath: '/kiosk/config.toml');
+
+  String text = _config;
+
+  @override
+  Future<String?> readText(File file) async => text;
+
+  @override
+  Future<void> writeText(File target, String content) async => text = content;
+
+  @override
+  Future<bool> seedIfMissing(String content) async => false;
+}
+
 void main() {
-  late Directory dir;
-  late File file;
   late StreamController<FileSystemEvent> events;
+  late _MemoryLoader loader;
   late ProviderContainer container;
+  late FakeAsync time;
   final original = ConfigLoader.watchDirectory;
 
-  setUp(() async {
-    dir = await Directory.systemTemp.createTemp('config_reload');
-    file = File('${dir.path}/config.toml');
-    await file.writeAsString(_config);
-    events = StreamController<FileSystemEvent>.broadcast();
-    ConfigLoader.watchDirectory = (_) => events.stream;
-    container = ProviderContainer(
-      overrides: [
-        configLoaderProvider.overrideWithValue(
-          ConfigLoader(explicitPath: file.path),
-        ),
-      ],
-    );
-    // The shell keeps the toast layer listened to, as the UI does.
-    container.listen(toastProvider, (_, _) {});
-    await container.read(configProvider.future);
-  });
+  tearDown(() => ConfigLoader.watchDirectory = original);
 
-  tearDown(() async {
-    container.dispose();
-    ConfigLoader.watchDirectory = original;
-    await events.close();
-    await dir.delete(recursive: true);
-  });
+  /// [body] in virtual time, on a launcher that has loaded its config.
+  void reloadTest(String description, void Function() body) {
+    test(description, () {
+      fakeAsync((async) {
+        time = async;
+        events = StreamController<FileSystemEvent>.broadcast();
+        ConfigLoader.watchDirectory = (_) => events.stream;
+        loader = _MemoryLoader();
+        container = ProviderContainer(
+          overrides: [configLoaderProvider.overrideWithValue(loader)],
+        );
+        // The shell keeps the toast layer listened to, as the UI does.
+        container.listen(toastProvider, (_, _) {});
+        container.listen(configProvider, (_, _) {});
+        async.flushMicrotasks();
+        expect(container.read(configProvider).hasValue, isTrue);
+        body();
+        container.dispose();
+        unawaited(events.close());
+        async.flushMicrotasks();
+      });
+    });
+  }
 
   /// What `sed -i` does: a temporary file renamed over config.toml.
-  void touched() =>
-      events.add(FileSystemMoveEvent('${dir.path}/sedXYZ', false, file.path));
+  void touched() => events.add(
+    FileSystemMoveEvent('/kiosk/sedXYZ', false, '/kiosk/config.toml'),
+  );
 
-  Future<void> settled() async {
-    await Future<void>.delayed(
-      ConfigNotifier.reloadDebounce + const Duration(milliseconds: 100),
-    );
-  }
+  void settled() => time.elapse(
+    ConfigNotifier.reloadDebounce + const Duration(milliseconds: 100),
+  );
 
   List<String>? argsOf(String id) =>
       container.read(configProvider).value?.entryById(id)?.args;
 
-  test('an outside edit is reloaded and announced', () async {
-    await file.writeAsString(
-      _config.replaceFirst(
-        'exec = "/opt/game"',
-        'exec = "/opt/game"\nargs = ["--play"]',
-      ),
+  reloadTest('an outside edit is reloaded and announced', () {
+    loader.text = _config.replaceFirst(
+      'exec = "/opt/game"',
+      'exec = "/opt/game"\nargs = ["--play"]',
     );
     touched();
-    await settled();
+    settled();
 
     expect(argsOf('game'), ['--play']);
     expect(container.read(toastProvider)?.message, 'Configuration reloaded');
     expect(container.read(toastProvider)?.isError, isFalse);
   });
 
-  test('a burst of events reloads once', () async {
-    await file.writeAsString(_config.replaceFirst('Kiosk', 'Thomas'));
+  reloadTest('a burst of events reloads once', () {
+    loader.text = _config.replaceFirst('Kiosk', 'Thomas');
     for (var i = 0; i < 5; i++) {
       touched();
     }
-    await settled();
+    settled();
     expect(container.read(configProvider).value?.settings.userName, 'Thomas');
   });
 
-  test('the launcher\'s own save is not taken for an outside edit', () async {
+  reloadTest('the launcher\'s own save is not taken for an outside edit', () {
     final notifier = container.read(configProvider.notifier);
     final current = container.read(configProvider).value!;
-    await notifier.saveSettings(current.settings.copyWith(userName: 'Saved'));
+    unawaited(
+      notifier.saveSettings(current.settings.copyWith(userName: 'Saved')),
+    );
+    time.flushMicrotasks();
+    expect(loader.text, contains('Saved'));
     touched();
-    await settled();
+    settled();
 
     expect(container.read(toastProvider), isNull);
     expect(container.read(configProvider).value?.settings.userName, 'Saved');
   });
 
-  test('an unrelated file in the folder is ignored', () async {
-    await file.writeAsString(_config.replaceFirst('Kiosk', 'Other'));
-    events.add(
-      FileSystemModifyEvent('${dir.path}/moonlight.toml', false, true),
-    );
-    await settled();
+  reloadTest('an unrelated file in the folder is ignored', () {
+    loader.text = _config.replaceFirst('Kiosk', 'Other');
+    events.add(FileSystemModifyEvent('/kiosk/moonlight.toml', false, true));
+    settled();
     expect(container.read(configProvider).value?.settings.userName, 'Kiosk');
   });
 
-  test('a broken file keeps the running config and says so once', () async {
-    await file.writeAsString('[settings\nuser_name = ');
+  reloadTest('a broken file keeps the running config and says so once', () {
+    loader.text = '[settings\nuser_name = ';
     touched();
-    await settled();
+    settled();
 
     expect(container.read(configProvider).value?.settings.userName, 'Kiosk');
     final toast = container.read(toastProvider);
@@ -127,13 +144,13 @@ void main() {
     // The same broken text is not reported again.
     container.read(toastProvider.notifier).clear();
     touched();
-    await settled();
+    settled();
     expect(container.read(toastProvider), isNull);
 
     // Fixing it reloads.
-    await file.writeAsString(_config.replaceFirst('Kiosk', 'Fixed'));
+    loader.text = _config.replaceFirst('Kiosk', 'Fixed');
     touched();
-    await settled();
+    settled();
     expect(container.read(configProvider).value?.settings.userName, 'Fixed');
   });
 }

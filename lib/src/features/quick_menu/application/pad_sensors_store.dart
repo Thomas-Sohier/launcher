@@ -4,7 +4,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/shared/system/state_root.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 /// A missing or damaged file means no choice.
 abstract interface class PadSensorsStore {
@@ -12,6 +15,8 @@ abstract interface class PadSensorsStore {
   static PadSensorsStore Function() createDefault = FilePadSensorsStore.new;
 
   Future<PadSensors> read();
+
+  /// Throws [StoreException].
   Future<void> write(PadSensors choice);
 }
 
@@ -21,14 +26,8 @@ class FilePadSensorsStore implements PadSensorsStore {
 
   final String path;
 
-  static String _defaultPath(Map<String, String> env) {
-    final home = env['HOME'] ?? Directory.current.path;
-    final state = env['XDG_STATE_HOME'];
-    final base = state != null && state.isNotEmpty
-        ? state
-        : '$home/.local/state';
-    return '$base/switch-launcher/pad_sensors.json';
-  }
+  static String _defaultPath(Map<String, String> env) =>
+      p.join(launcherStateRoot(env), 'pad_sensors.json');
 
   @override
   Future<PadSensors> read() async {
@@ -53,16 +52,20 @@ class FilePadSensorsStore implements PadSensorsStore {
   /// Atomic: written beside, then renamed over.
   @override
   Future<void> write(PadSensors choice) async {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    final partial = File('$path.part');
-    await partial.writeAsString(
-      jsonEncode({
-        for (final sensor in PadSensor.values) sensor.name: ?choice[sensor],
-      }),
-      flush: true,
-    );
-    await partial.rename(path);
+    try {
+      final file = File(path);
+      await file.parent.create(recursive: true);
+      final partial = File('$path.part');
+      await partial.writeAsString(
+        jsonEncode({
+          for (final sensor in PadSensor.values) sensor.name: ?choice[sensor],
+        }),
+        flush: true,
+      );
+      await partial.rename(path);
+    } on FileSystemException catch (e) {
+      throw StoreException('$path: $e');
+    }
   }
 }
 

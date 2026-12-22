@@ -188,7 +188,9 @@ class LinuxInputService implements InputService {
               'tag': InputCmd.cancelIsolation,
               'request': request,
             });
-          } catch (_) {}
+          } catch (error) {
+            _log.warning('isolation not cancelled: $error');
+          }
         }
         _isolationPending = null;
         _isolationPendingRequest = null;
@@ -536,7 +538,9 @@ class LinuxInputService implements InputService {
 
     try {
       _send({'tag': InputCmd.shutdown});
-    } catch (_) {}
+    } catch (error) {
+      _log.fine('input worker not told to stop: $error');
+    }
 
     // Let the worker release its evdev descriptors and malloc buffers first.
     if (_isolate != null && _cmd != null) {

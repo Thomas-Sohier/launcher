@@ -6,6 +6,7 @@
 import 'dart:io';
 
 import 'package:launcher_gamescope/launcher_gamescope.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_perf_overlay.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -115,7 +116,9 @@ class LinuxDisplayPerf implements DisplayPerfPort {
       return const [];
     }
     try {
-      return parseScreenRates(await _read('/proc/$pid/cmdline') ?? '');
+      return parseScreenRates(
+        await _read(p.join('/proc', '$pid', 'cmdline')) ?? '',
+      );
     } on Object {
       return const [];
     }

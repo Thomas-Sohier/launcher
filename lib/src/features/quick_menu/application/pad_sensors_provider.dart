@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_store.dart';
 import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 final padSensorsProvider = NotifierProvider<PadSensorsNotifier, PadSensors>(
   PadSensorsNotifier.new,
@@ -18,20 +18,26 @@ class PadSensorsNotifier extends Notifier<PadSensors> {
   PadSensors build() => PadSensors.unavailable;
 
   Future<void> load() async {
-    state = await ref.read(padSensorsPortProvider).read();
+    if (!ref.mounted) return;
+    final sensors = await ref.read(padSensorsPortProvider).read();
+    if (!ref.mounted) return;
+    state = sensors;
   }
 
   /// Throws [PadSensorsException].
   Future<void> toggle(PadSensor sensor) async {
     final next = !(state[sensor] ?? false);
     state = state.having(sensor, on: next);
+    // Read before the write: the choice is saved even if the notifier goes.
+    final port = ref.read(padSensorsPortProvider);
+    final store = ref.read(padSensorsStoreProvider);
     try {
-      await ref.read(padSensorsPortProvider).set(sensor, on: next);
+      await port.set(sensor, on: next);
     } on PadSensorsException {
       await load();
       rethrow;
     }
-    await ref.read(padSensorsKeeperProvider).remember(sensor, on: next);
+    await PadSensorsKeeper.remember(store, sensor, on: next);
     await load();
   }
 }
@@ -89,10 +95,14 @@ class PadSensorsKeeper {
     }
   }
 
-  Future<void> remember(PadSensor sensor, {required bool on}) async {
+  static Future<void> remember(
+    PadSensorsStore store,
+    PadSensor sensor, {
+    required bool on,
+  }) async {
     try {
-      await _store.write((await _store.read()).having(sensor, on: on));
-    } on FileSystemException catch (error) {
+      await store.write((await store.read()).having(sensor, on: on));
+    } on StoreException catch (error) {
       Log.quickMenu.warning('pad sensors choice not saved', error);
     }
   }

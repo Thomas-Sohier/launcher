@@ -6,7 +6,7 @@
 // instead of sleeping. Validate on a real target before claiming parity with
 // the Linux backend (see TODO.md).
 
-import 'package:switch_launcher/src/features/power/application/power_port.dart';
+import 'package:switch_launcher/src/features/power/application/command_power.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 
 class WindowsPower extends CommandPower {

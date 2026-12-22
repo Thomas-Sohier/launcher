@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/enhancements/application/enhancemen
 import 'package:switch_launcher/src/features/enhancements/application/linux_programs.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+import 'package:switch_launcher/src/shared/system/state_root.dart';
 
 class LinuxMako implements EnhancementPort {
   LinuxMako({
@@ -56,11 +57,8 @@ class LinuxMako implements EnhancementPort {
 
   /// In a directory of its own, the only one shown to a Flatpak application.
   String get configPath {
-    final state = _environment['XDG_STATE_HOME'];
-    final base = state != null && state.isNotEmpty
-        ? state
-        : p.join(_environment['HOME'] ?? '/', '.local', 'state');
-    return p.join(base, 'switch-launcher', 'mako', 'mako.toml');
+    final root = launcherStateRoot(_environment, homeFallback: '/');
+    return p.join(root, 'mako', 'mako.toml');
   }
 
   @override
@@ -137,7 +135,12 @@ class LinuxMako implements EnhancementPort {
       'MAKO_PROFILE': profile,
       'ENABLE_MAKO': '1',
       'VK_IMPLICIT_LAYER_PATH':
-          '/usr/lib/extensions/vulkan/$_layer/share/vulkan/implicit_layer.d',
+          // A path inside the Flatpak sandbox: always POSIX.
+          p.posix.join(
+            '/usr/lib/extensions/vulkan',
+            _layer,
+            'share/vulkan/implicit_layer.d',
+          ),
       'WINE_DISABLE_VK_CHILD_WINDOW_RENDERING_HACK': '1',
       'MAKO_DISABLE_HDR_EXPOSURE': '1',
       // Layers that would generate or hold frames as well.
