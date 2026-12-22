@@ -168,6 +168,11 @@ Claude peut lancer les commandes pendant que tu regardes l'écran.
 - [ ] Un jeu Flatpak : pause et reprise.
 - [ ] Un jeu en pause pendant une veille, puis repris.
 - [ ] Un jeu en pause, puis passage au Bureau : le jeu ne reste pas en mémoire.
+- [ ] Menu rapide en jeu : la ligne *Processeur · Mémoire* apparaît, mémoire
+  comprise (contrôleur `memory` actif sur Bazzite), et concorde avec
+  `systemd-cgtop --user` (CPU de `systemd-cgtop` en % d'un cœur : le diviser par
+  le nombre de cœurs ; sa mémoire compte le cache, donc plus haute). Jeu Steam,
+  puis jeu Flatpak.
 
 ## En cas de blocage
 

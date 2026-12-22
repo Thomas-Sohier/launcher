@@ -94,6 +94,10 @@ et met en pause (gel par cgroup, sinon `SIGSTOP`) les applications locales compa
   *Image* (filtre d'agrandissement : FSR, NIS…), *Stats* (mangoapp) et, sous
   *Avancé*, puissance (TDP), fréquence GPU et netteté (0 à 20, 20 = le plus
   net ; avec FSR ou NIS seulement). Régler le TDP passe tout seul en *Perso*.
+  En jeu, une ligne en lecture seule sous le titre du profil donne ce que le jeu
+  consomme, relevé chaque seconde menu ouvert : *Processeur* (part de tous les
+  cœurs, 0 % pour un jeu en pause) et *Mémoire* (cache de fichiers récupérable
+  non compté). Un chiffre que le système ne tient pas est absent.
 - **Profil par jeu** : en jeu, chaque réglage s'applique tout de suite et
   s'enregistre dans le profil de ce jeu ; depuis l'accueil, dans le profil par
   défaut (`perf_profiles.json`). Le profil du jeu s'applique au lancement (la

@@ -479,6 +479,11 @@ const _fr = <String, String>{
   'Controller sensors cannot be switched on this machine':
       'Les capteurs de la manette ne sont pas réglables sur cette machine',
   'Game profile': 'Profil du jeu',
+  'CPU': 'Processeur',
+  'of total': 'du total',
+  'Memory': 'Mémoire',
+  'MB': 'Mo',
+  'GB': 'Go',
   'Close game': 'Fermer le jeu',
   'Close game?': 'Fermer le jeu ?',
   'Unsaved progress will be lost.':

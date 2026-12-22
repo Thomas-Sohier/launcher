@@ -474,10 +474,11 @@ lifecycle/
   paused_session_recovery.dart  réveil d'une application gelée après un crash
   guide_input_coordinator.dart  isolation de l'entrée, opérations Guide sérialisées
   ports/                        un contrat par fichier : compositeur, processus,
-                                fenêtre Guide, session en pause
+                                consommation, fenêtre Guide, session en pause
   linux/                        linux_process.dart (ProcessPort, setsid),
                                 process_control.dart (pause, reprise, arrêt),
                                 app_cgroups.dart (cgroup d'une application),
+                                cgroup_usage.dart (ses comptes CPU et mémoire),
                                 systemd_scopes.dart (sa création, D-Bus),
                                 proc_fs.dart (/proc),
                                 exit_watcher.dart (fin des processus, pidfd),
@@ -589,6 +590,16 @@ temps, et le menu rapide attend `restoring` avant de la lire. L'appui qui
 réveille est avalé à trois entrées : `ShellController._onNav` / Guide (manette),
 `NavigationInputRegion.intercept` (clavier) et `WakeShield` (tactile, souris).
 `SIGTERM` rallume l'écran avant le reste (`termination_providers.dart`).
+
+**Menu rapide — consommation du jeu.** `UsagePort`
+(`lifecycle/ports/usage_port.dart`) rend un relevé cumulé (`ProcessUsage` :
+temps processeur, mémoire ou rien) ; `CgroupUsage` le lit dans `cpu.stat`,
+`memory.current` et `memory.stat`, sans parcourir `/proc`
+(`providers/usage_providers.dart`). La mémoire est `memory.current` moins
+`inactive_file`, comme les outils de conteneurs. `gameUsageProvider`
+(`autoDispose`) relève chaque seconde tant que la ligne est à l'écran et tire le
+pourcentage de deux relevés ; seule cette ligne (`quick_usage.dart`) se
+reconstruit.
 
 **Menu rapide — radios.** `ConnectivityPort` (`quick_menu/application/connectivity_port.dart`)
 expose `read()` / `watch()` / `setWifi` / `setBluetooth` / `setAirplaneMode` et ses propres

@@ -73,7 +73,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `overlay_1920x1080.png`, `overlay_2560x1600.png` | menu Guide, panneau à gauche : heure et batteries, jaquette, « En pause depuis 12 min · session de 1 h 12 », six actions, rappels B/Y/A |
 | `switch_game_1920x1080.png`, `close_game_confirm_1920x1080.png` | depuis le menu Guide : liste des 3 derniers jeux, confirmation « Fermer le jeu » |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
-| `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, luminosité, volume, tuiles radio et capteurs, profil de Prey « Modifié », *Images/s* sélectionnée |
+| `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, luminosité, volume, tuiles radio et capteurs, profil de Prey « Modifié » et sa consommation (« Processeur 23 % du total · Mémoire 4,2 Go »), *Images/s* sélectionnée |
 | `quick_menu_advanced_2560x1600.png` | même menu, *Avancé* déplié (TDP sélectionné, GPU, netteté), bloc du haut résumé en une ligne |
 | `quick_menu_home_1280x720.png` | menu rapide depuis l'accueil, petit écran : *Profil par défaut*, tuile Wi-Fi sélectionnée |
 | `system_status_strip_1920x1080.png` | bandeau heure, deux manettes et batterie « 64 % · 2 h 10 » seul sur un panneau |
