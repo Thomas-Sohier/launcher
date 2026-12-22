@@ -247,28 +247,21 @@ class _FramePainter extends CustomPainter {
         : RRect.fromRectAndRadius(rect, Radius.circular(radius + outset));
     final opacity = pop.value.clamp(0.0, 1.0);
 
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = focus.glowWidth
-        ..color = focus.glow(t, opacity)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, focus.glowBlur),
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = focus.thickness
-        ..color = focus.line(t, opacity),
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = focus.coreWidth
-        ..color = focus.core(t, opacity),
-    );
+    final paint = Paint()..style = PaintingStyle.stroke;
+    for (final pass in focus.glowPasses) {
+      paint
+        ..strokeWidth = pass.width
+        ..color = focus.glowPass(t, opacity, pass.weight);
+      canvas.drawRRect(rrect, paint);
+    }
+    paint
+      ..strokeWidth = focus.thickness
+      ..color = focus.line(t, opacity);
+    canvas.drawRRect(rrect, paint);
+    paint
+      ..strokeWidth = focus.coreWidth
+      ..color = focus.core(t, opacity);
+    canvas.drawRRect(rrect, paint);
   }
 
   @override

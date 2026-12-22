@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -45,20 +46,28 @@ final frameMonitorProvider = Provider<void>((ref) {
         ? Log.frames.info('$summary')
         : Log.frames.fine('$summary'),
   );
+  // Timings wait for the rate the screen really runs at: the one the engine
+  // announces stays at the panel's maximum when the compositor limits it.
+  // Cached until the screen context or FPS limit changes to avoid querying X11
+  // on every timing batch.
+  final display = ref.read(displayPerfPortProvider);
+  final waiting = <FrameTiming>[];
+  var reading = false;
+  var rateStale = true;
+  int? activeRate;
+
   ref.listen(frameContextProvider, (_, context) {
     final scheduler = SchedulerBinding.instance;
     final current = scheduler.platformDispatcher.frameData.frameNumber;
     // Changé pendant une image : elle montre déjà le nouvel écran.
     final during = scheduler.schedulerPhase != SchedulerPhase.idle;
     stats.enter(context, fromFrame: during ? current : current + 1);
+    rateStale = true;
   }, fireImmediately: true);
 
-  // Timings wait for the rate the screen really runs at: the one the engine
-  // announces stays at the panel's maximum when the compositor limits it.
-  final display = ref.read(displayPerfPortProvider);
-  final waiting = <FrameTiming>[];
-  var reading = false;
-  int? activeRate;
+  ref.listen(perfMenuProvider.select((s) => s.display.fpsLimit), (_, __) {
+    rateStale = true;
+  });
 
   void drain() {
     final budget = frameBudget(activeRate?.toDouble() ?? _refreshRate());
@@ -77,8 +86,13 @@ final frameMonitorProvider = Provider<void>((ref) {
 
   Future<void> onTimings(List<FrameTiming> timings) async {
     waiting.addAll(timings);
+    if (!rateStale) {
+      if (!reading) drain();
+      return;
+    }
     if (reading) return;
     reading = true;
+    rateStale = false;
     try {
       activeRate = await display.readActiveRate();
     } on Object catch (e) {

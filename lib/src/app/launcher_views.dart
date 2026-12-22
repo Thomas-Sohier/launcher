@@ -3,7 +3,6 @@
 // The Linux runner owns the GTK/layer-shell toplevel. Flutter owns the
 // content and keeps it in the same engine/provider scope as the main view.
 
-import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +12,6 @@ import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/app/motion_gate.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
-import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
@@ -34,11 +32,6 @@ class LauncherViewsRoot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen<OverlayChoice?>(overlayProvider, (_, choice) {
-      final views = ref.read(launcherViewsProvider.notifier);
-      unawaited(choice == null ? views.hideGuide() : views.showGuide());
-    });
-
     final mainView = ui.PlatformDispatcher.instance.implicitView;
     if (mainView == null) return child;
 

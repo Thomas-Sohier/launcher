@@ -14,8 +14,15 @@ class LauncherFocusStyle {
   double get gap => 4 * unit;
   double get thickness => 5 * unit;
   double get popOutset => 7 * unit;
-  double get glowWidth => thickness * 1.6;
-  double get glowBlur => 14 * unit * .5;
+
+  /// Concentric glow strokes drawn around the main outline instead of a
+  /// blurred stroke, which stays off Impeller's fast path. Each pass gives its
+  /// stroke width and opacity weight relative to [glow].
+  List<({double width, double weight})> get glowPasses => [
+    (width: thickness + 12 * unit, weight: .16),
+    (width: thickness + 7 * unit, weight: .28),
+    (width: thickness + 3 * unit, weight: .45),
+  ];
   double get coreWidth => (thickness * .28).clamp(1.0, 3.0);
 
   // Focus feedback: how much a focused element lifts, how far it goes down
@@ -41,6 +48,9 @@ class LauncherFocusStyle {
 
   Color glow(double t, double opacity) =>
       pulseColor(t).withValues(alpha: .45 * (.55 + .45 * t) * opacity);
+
+  Color glowPass(double t, double opacity, double weight) =>
+      glow(t, opacity * weight);
 
   Color line(double t, double opacity) =>
       pulseColor(t).withValues(alpha: opacity);

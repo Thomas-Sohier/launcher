@@ -111,8 +111,4 @@ dans le journal d'InputPlumber) : toujours relire la propriété après écritur
      le contour fixe (`FocusPulseOff`) ;
   2. la fenêtre principale reste en X11 : l'accueil, et les menus ouverts depuis
      l'accueil, passent encore par la relecture (raster p95 25 à 40 ms relevé
-     le 22/12/2026) ;
-  3. la vue du Guide, une fois créée, est redessinée avec chaque image de
-     l'accueil ;
-  4. le halo du contour est un trait flouté, que le chemin rapide d'Impeller
-     (formes pleines seulement) ne prend pas.
+     le 22/12/2026).

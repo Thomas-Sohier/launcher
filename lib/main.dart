@@ -17,6 +17,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/frame_monitor.dart';
+import 'package:switch_launcher/src/app/image_cache_trimmer.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/input/wake_shield.dart';
 import 'package:switch_launcher/src/app/launcher_binding.dart';
@@ -154,6 +155,7 @@ class _ShellHost extends ConsumerWidget {
     ref.watch(lowBatteryAlertsProvider);
     ref.watch(frameMonitorProvider);
     ref.watch(coveredMainViewProvider);
+    ref.watch(imageCacheTrimmerProvider);
 
     final shell = ref.read(shellControllerProvider.notifier);
     return MotionGate(

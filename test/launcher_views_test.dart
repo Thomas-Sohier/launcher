@@ -1,6 +1,8 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_snapshot.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -170,4 +172,33 @@ void main() {
       expect(other, isNot(state));
     }
   });
+
+  testWidgets(
+    'LauncherViewsRoot does not drive the Guide window on overlay changes',
+    (tester) async {
+      final platform = _FakeGuideWindow();
+      final container = ProviderContainer(
+        overrides: [guideWindowPlatformProvider.overrideWithValue(platform)],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        wrapWithView: false,
+        UncontrolledProviderScope(
+          container: container,
+          child: const LauncherViewsRoot(child: SizedBox.shrink()),
+        ),
+      );
+      container.read(overlayProvider.notifier).show();
+      await tester.pump();
+      container.read(overlayProvider.notifier).move(1);
+      await tester.pump();
+      container.read(overlayProvider.notifier).hide();
+      await tester.pump();
+
+      expect(platform.createCalls, 0);
+      expect(platform.showCalls, 0);
+      expect(platform.hideCalls, 0);
+    },
+  );
 }
