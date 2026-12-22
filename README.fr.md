@@ -26,6 +26,20 @@ et met en pause (gel par cgroup, sinon `SIGSTOP`) les applications locales compa
 <sub>Interface réelle, rendue avec des données d'exemple. Les jaquettes et images de jeux
 appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le projet.</sub>
 
+## Sommaire
+
+- [Ce que vous pouvez faire](#ce-que-vous-pouvez-faire)
+  - [Écran d'accueil & navigation](#écran-daccueil--navigation)
+  - [Lancer, mettre en pause et reprendre](#lancer-mettre-en-pause-et-reprendre)
+  - [Bibliothèque & sources](#bibliothèque--sources)
+  - [Barre d'état & profil](#barre-détat--profil)
+- [Contrôles](#contrôles)
+- [Installation](#installation)
+- [Configuration (config.toml)](#configuration-configtoml)
+- [Dépannage rapide](#dépannage-rapide)
+- [Développement & tests](#développement--tests)
+- [Documentation](#documentation)
+
 > Cible principale : PC salon Debian 12 (Sway, session kiosk) et **Legion Go**
 > (Bazzite / gamescope). Ce n'est ni un frontend d'émulation ni un media center :
 > c'est un hub simple pour lancer et reprendre vos jeux et applications.

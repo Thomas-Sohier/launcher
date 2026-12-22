@@ -26,6 +26,20 @@ compatible local applications (cgroup freeze, otherwise `SIGSTOP`).
 <sub>Real interface, rendered with sample data. Game covers and pictures belong to
 their respective publishers; no game is provided with this project.</sub>
 
+## Contents
+
+- [What you can do](#what-you-can-do)
+  - [Home screen & navigation](#home-screen--navigation)
+  - [Launch, pause and resume](#launch-pause-and-resume)
+  - [Library & sources](#library--sources)
+  - [Status bar & profile](#status-bar--profile)
+- [Controls](#controls)
+- [Installation](#installation)
+- [Configuration (config.toml)](#configuration-configtoml)
+- [Quick troubleshooting](#quick-troubleshooting)
+- [Development & tests](#development--tests)
+- [Documentation](#documentation)
+
 > Main targets: a Debian 12 living-room PC (Sway, kiosk session) and the
 > **Legion Go** (Bazzite / gamescope). This is neither an emulation frontend nor
 > a media center: it is a simple hub to launch and resume your games and
