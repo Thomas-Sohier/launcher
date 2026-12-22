@@ -88,6 +88,7 @@ final compositorConnectorProvider = Provider<CompositorConnector>((ref) {
 final processPortProvider = Provider<ProcessPort>((ref) {
   final port = LinuxProcess(
     environment: ref.watch(compositorEnvironmentProvider),
+    closeSteamAfterGame: () => ref.read(settingsProvider).closeSteamAfterGame,
   );
   ref.onDispose(port.dispose);
   return port;

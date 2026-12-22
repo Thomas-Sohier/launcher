@@ -110,7 +110,9 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
   écran.
 - **Applications installées (Linux, hors ligne)** :
   - **Steam** : lecture des manifestes locaux et jaquettes du cache ; Steam
-    n'est démarré qu'au lancement d'un jeu.
+    n'est démarré qu'au lancement d'un jeu. Démarré par le launcher, il est
+    refermé 5 s après la fin du jeu (`close_steam_after_game`), sauf si un
+    autre jeu Steam est lancé entre-temps ; s'il tournait déjà, il reste ouvert.
   - **Flatpak** & **entrées `.desktop`** : détection automatique sans doublon.
   - **Émulation (EmuDeck)** : ROMs Nintendo Switch (`~/Emulation/roms/switch/`)
     lancées via Ryujinx si présent (jaquettes téléchargées une seule fois dans
@@ -286,7 +288,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `exe_runner` | `""` | Lanceur `.exe` sous Linux (ex. `"wine"`, `"umu-run"`) |
 | `source_steam` / `source_flatpak` / `source_emulation` | `true` | Active ou masque chaque source |
 | `source_desktop` | `false` | Inclut les lanceurs `.desktop` du système |
-| `close_steam_after_game` | `true` | Lu et persisté, **pas encore appliqué** (voir [`TODO.md`](TODO.md)) |
+| `close_steam_after_game` | `true` | À la fin d'un jeu Steam, ferme le client (`steam -shutdown`, après 5 s) si c'est le launcher qui l'avait démarré (*Paramètres › Bibliothèque › Fermer Steam après la partie*) |
 | `hidden_entries` / `favorite_entries` | `[]` | Tuiles masquées (menu **X**) / épinglées (touche **Y**) |
 | `user_name` / `avatar` | `"Kiosk"` / absent | Nom affiché et couleur `"#RRGGBB"` ou chemin d'image |
 | `sound_effects` / `sound_volume` / `sound_device` | `true` / — / `"default"` | Sons synthétisés, volume (`0.0`–`1.0`), sortie ALSA |

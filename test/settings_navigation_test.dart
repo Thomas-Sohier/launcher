@@ -210,7 +210,6 @@ void main() {
     }
     const steamOff = Settings(steamSource: false);
     expect(row('Close Steam after the game').isEnabled(steamOff), isFalse);
-    expect(row('Close Steam after the game').description, isNotNull);
     expect(row('Tile order').description, isNotNull);
   });
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,24 @@ class _Signals implements PosixSignals {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnsupportedError('${invocation.memberName}: groups are not used');
+}
+
+/// A timer that only fires when the test says so.
+class _Timer implements Timer {
+  _Timer(this.delay, this.run);
+
+  final Duration delay;
+  final void Function() run;
+  bool cancelled = false;
+
+  @override
+  void cancel() => cancelled = true;
+
+  @override
+  bool get isActive => !cancelled;
+
+  @override
+  int get tick => 0;
 }
 
 void main() {
@@ -156,5 +175,220 @@ void main() {
       ),
     );
     expect(started, isEmpty);
+  });
+
+  group('closing the client after the game', () {
+    final timers = <_Timer>[];
+    final commands = <String>[];
+    late bool setting;
+    late bool shutdownFails;
+    late bool gameStarts;
+
+    void client([int pid = 500]) {
+      process(pid, 1, ['/home/u/.local/share/Steam/ubuntu12_32/steam']);
+      environ(pid, {'DISPLAY': ':2'});
+    }
+
+    void quit(int pid) =>
+        Directory('${proc.path}/$pid').deleteSync(recursive: true);
+
+    bool running(int pid) => Directory('${proc.path}/$pid').existsSync();
+
+    LinuxProcess port() => LinuxProcess(
+      environment: const {'DISPLAY': ':2'},
+      signals: signals,
+      proc: ProcFs(root: proc.path),
+      startDetached: (executable, arguments, cwd) async {
+        commands.add([executable, ...arguments].join(' '));
+        if (arguments.contains('-shutdown')) {
+          if (shutdownFails) throw const ProcessException('steam', []);
+          return;
+        }
+        if (!running(500)) client();
+        if (gameStarts) {
+          signals.dead.remove(600);
+          process(600, 500, ['/x/reaper', 'SteamLaunch', 'AppId=2868840']);
+        }
+      },
+      steamStartTimeout: const Duration(milliseconds: 30),
+      pollInterval: const Duration(milliseconds: 2),
+      waitExit: (_) async => false,
+      closeSteamAfterGame: () => setting,
+      createTimer: (delay, run) {
+        final timer = _Timer(delay, run);
+        timers.add(timer);
+        return timer;
+      },
+    );
+
+    Iterable<_Timer> pending() => timers.where((t) => !t.cancelled);
+    int shutdowns() => commands.where((c) => c == 'steam -shutdown').length;
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 15));
+
+    /// The game leaves by itself; the watcher notices.
+    Future<void> end(ProcessLaunch launch) async {
+      signals.dead.add(600);
+      quit(600);
+      await launch.process.exitCode;
+      signals.dead.remove(600); // The next game reuses the pid.
+    }
+
+    setUp(() {
+      timers.clear();
+      commands.clear();
+      setting = true;
+      shutdownFails = false;
+      gameStarts = true;
+      quit(500);
+    });
+
+    test('quits a client the launcher started, after a delay', () async {
+      final launch = await port().launch(game);
+      expect(timers, isEmpty);
+      await end(launch);
+
+      expect(timers.single.delay, const Duration(seconds: 5));
+      expect(shutdowns(), 0);
+      timers.single.run();
+      await settle();
+      expect(commands.last, 'steam -shutdown');
+    });
+
+    test('a game closed from the Guide counts as an end', () async {
+      final linux = port();
+      final launch = await linux.launch(game);
+      await linux.terminate(launch.scope, Duration.zero);
+      await launch.process.exitCode;
+      expect(pending(), hasLength(1));
+    });
+
+    test('never quits a client that was already running', () async {
+      client();
+      await end(await port().launch(game));
+      expect(timers, isEmpty);
+    });
+
+    test('reads the setting when the game ends', () async {
+      final launch = await port().launch(game);
+      setting = false;
+      await end(launch);
+      expect(timers, isEmpty);
+    });
+
+    test('another game right away keeps the client, still ours', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      final next = await linux.launch(game);
+      expect(pending(), isEmpty);
+
+      await end(next);
+      pending().single.run();
+      await settle();
+      expect(shutdowns(), 1);
+    });
+
+    test('a launch after the shutdown waits for the client to end', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      timers.single.run();
+      await settle();
+      commands.clear();
+
+      final next = linux.launch(game);
+      await settle();
+      expect(commands, isEmpty);
+      quit(500);
+      await end(await next);
+
+      expect(commands, ['steam -silent steam://rungameid/2868840']);
+      expect(timers, hasLength(2), reason: 'the new client is ours too');
+    });
+
+    test('cancelling that wait hands nothing to Steam', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      timers.single.run();
+      await settle();
+      commands.clear();
+
+      await expectLater(
+        linux.launch(game, isCancelled: () => true),
+        throwsA(isA<ProcessLaunchCancelledException>()),
+      );
+      expect(commands, isEmpty);
+    });
+
+    test('a failed shutdown is not waited for', () async {
+      shutdownFails = true;
+      final linux = port();
+      await end(await linux.launch(game));
+      timers.single.run();
+      await settle();
+
+      await linux.launch(game);
+      expect(commands.last, startsWith('steam -silent'));
+    });
+
+    test('a next launch that fails puts the shutdown back', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      gameStarts = false;
+
+      await expectLater(
+        linux.launch(game),
+        throwsA(isA<ProcessLaunchException>()),
+      );
+      expect(pending(), hasLength(1));
+      pending().single.run();
+      await settle();
+      expect(shutdowns(), 1);
+    });
+
+    test('a next launch that is cancelled puts it back too', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      gameStarts = false;
+
+      await expectLater(
+        linux.launch(game, isCancelled: () => true),
+        throwsA(isA<ProcessLaunchCancelledException>()),
+      );
+      expect(pending(), hasLength(1));
+    });
+
+    test('a failed first launch asks nothing, but stays ours', () async {
+      final linux = port();
+      gameStarts = false;
+      await expectLater(
+        linux.launch(game),
+        throwsA(isA<ProcessLaunchException>()),
+      );
+      expect(timers, isEmpty);
+
+      gameStarts = true;
+      await end(await linux.launch(game));
+      expect(pending(), hasLength(1));
+    });
+
+    test('a client that replaced ours is left alone', () async {
+      await end(await port().launch(game));
+      quit(500);
+      client(800);
+      timers.single.run();
+      await settle();
+      expect(shutdowns(), 0);
+    });
+
+    test('disposing the launcher forgets the shutdown', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      await linux.dispose();
+
+      expect(pending(), isEmpty);
+      timers.single.run();
+      await settle();
+      expect(shutdowns(), 0);
+    });
   });
 }

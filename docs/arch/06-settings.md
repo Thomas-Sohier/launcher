@@ -66,7 +66,7 @@ Plusieurs tâches touchent `settings_schema.dart` et `settings_page.dart` :
   - Mettre `cycles: true` sur `Picture`.
   - Documenter/remplir `description` sur les quelques réglages ambigus (pas sur chaque ligne évidente).
   - Décider explicitement pour `Close Steam after the game` : le masquer tant que non implémenté, ou l'annoter clairement en attendant le chantier `TODO.md:13`.
-- **Réalisé** : `RowDef` gagne `navigates`, `isCommand`, `description` (clé `AppStrings`) et `enabledWhen` (+ `isEnabled(Settings)`) ; `Picture` a `cycles: true` ; `Volume` dépend de `soundEffects`, `Close Steam after the game` de `steamSource`. Décision : cette dernière ligne est **conservée et annotée** (`description: 'Not applied yet'`, affichée par `S3`) jusqu'au chantier `TODO.md` (`close_steam_after_game`). `enabledWhen` n'est pas encore honoré par la navigation (`S6`) ni dessiné (`S3`).
+- **Réalisé** : `RowDef` gagne `navigates`, `isCommand`, `description` (clé `AppStrings`) et `enabledWhen` (+ `isEnabled(Settings)`) ; `Picture` a `cycles: true` ; `Volume` dépend de `soundEffects`, `Close Steam after the game` de `steamSource`. Cette dernière ligne est appliquée par `SteamGameLauncher` (l'annotation *Pas encore appliqué* a été retirée). `enabledWhen` n'est pas encore honoré par la navigation (`S6`) ni dessiné (`S3`).
 - **Vérification** : modèle pur sans dépendance Flutter widget/Riverpod ; `dart run tool/check.dart` vert.
 
 ### [x] S3 — Différencier visuellement les types de lignes et aérer les sections

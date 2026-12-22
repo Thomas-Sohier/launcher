@@ -268,8 +268,6 @@ final List<CatDef> kSettingsSchema = [
       'Close Steam after the game',
       action: SettingsRowAction.toggleCloseSteam,
       toggle: (v, s) => s.closeSteamAfterGame,
-      // Stored but not applied by the launch lifecycle yet (TODO.md).
-      description: 'Not applied yet',
       enabledWhen: (s) => s.steamSource,
     ),
     RowDef(

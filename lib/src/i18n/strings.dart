@@ -332,7 +332,6 @@ const _fr = <String, String>{
   'Sources': 'Sources',
   'Local folders': 'Dossiers locaux',
   'Grid': 'Grille',
-  'Not applied yet': 'Pas encore appliqué',
   'Sources shown as a folder tile on the home screen':
       'Sources affichées en tuile dossier sur l’accueil',
   'Last launched first, or the order of the configuration':

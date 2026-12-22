@@ -8,6 +8,7 @@
 //
 // Steam games are started by the Steam client: see [SteamGameLauncher].
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:launcher_linux_ffi/posix_signals.dart';
@@ -22,6 +23,7 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 class LinuxProcess implements ProcessPort {
   /// [environment] : celui du launcher (`DISPLAY` pour les jeux Steam).
   /// [waitExit] remplace l'attente du noyau dans les tests.
+  /// [closeSteamAfterGame] est lu à la fin de chaque jeu Steam.
   factory LinuxProcess({
     required Map<String, String> environment,
     ProcFs proc = const ProcFs(),
@@ -30,6 +32,8 @@ class LinuxProcess implements ProcessPort {
     Duration steamStartTimeout = const Duration(minutes: 3),
     Duration pollInterval = const Duration(milliseconds: 250),
     ExitWait? waitExit,
+    bool Function() closeSteamAfterGame = _keepSteamOpen,
+    Timer Function(Duration, void Function()) createTimer = Timer.new,
   }) {
     final control = ProcessControl(proc: proc, signals: signals);
     final exits = ExitWatcher(
@@ -48,11 +52,15 @@ class LinuxProcess implements ProcessPort {
         display: environment['DISPLAY'],
         startTimeout: steamStartTimeout,
         pollInterval: pollInterval,
+        closeAfterGame: closeSteamAfterGame,
+        createTimer: createTimer,
       ),
     );
   }
 
   const LinuxProcess._(this._proc, this._control, this._exits, this._steam);
+
+  static bool _keepSteamOpen() => false;
 
   final ProcFs _proc;
   final ProcessControl _control;
@@ -136,7 +144,10 @@ class LinuxProcess implements ProcessPort {
   Future<void> exited(ProcessScope scope) => _exits.exited(scope);
 
   @override
-  Future<void> dispose() => _exits.dispose();
+  Future<void> dispose() {
+    _steam.dispose();
+    return _exits.dispose();
+  }
 
   @override
   Set<int> windowPids(ProcessScope scope) {

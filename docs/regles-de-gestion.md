@@ -47,6 +47,7 @@ Tests : `lifecycle_controller_test.dart`, `launch_notice_test.dart`,
 | RG-LAN-08 | Si l'application ouvre une nouvelle fenêtre après la première, la plus récente devient la sienne (cas d'un AppImage qui lance le vrai jeu). |
 | RG-LAN-09 | Sans compositeur disponible, l'accueil reste utilisable et **A** affiche une erreur. |
 | RG-LAN-10 | Un second **A** pendant un démarrage est ignoré sans message. |
+| RG-LAN-11 | À la fin d'un jeu Steam (fermé ou quitté), si `close_steam_after_game` est actif (lu à ce moment) et si le launcher a démarré le client, `steam -shutdown` est demandé 5 s plus tard. Un jeu Steam lancé entre-temps annule la demande ; si elle est déjà partie, le lancement attend la fin du client (30 s au plus). Un client qui tournait déjà n'est jamais fermé. Un échec de l'arrêt est seulement journalisé. |
 
 ## 2. Session, pause et reprise — `RG-SES`
 
