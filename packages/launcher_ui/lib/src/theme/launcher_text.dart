@@ -181,6 +181,32 @@ class LauncherText {
     scale: .9,
   );
 
+  // --- Virtual keyboard ----------------------------------------------------
+
+  /// Character drawn on a key.
+  late final TextStyle keyCap = role(
+    textTheme.titleLarge,
+    colors.onSurface,
+    weight: FontWeight.w700,
+  );
+
+  /// Word drawn on a key (`?123`, `ABC`, `OK`).
+  late final TextStyle keyCapWord = role(
+    textTheme.bodyLarge,
+    colors.onSurface,
+    weight: FontWeight.w800,
+  );
+
+  /// The text being typed, and what stands for it while it is empty.
+  late final TextStyle fieldText = role(
+    textTheme.titleLarge,
+    colors.onSurface,
+    weight: FontWeight.w600,
+  );
+  late final TextStyle fieldPlaceholder = fieldText.copyWith(
+    color: colors.muted,
+  );
+
   // --- Controller hints ----------------------------------------------------
 
   /// Letter inside a round controller glyph (`A`, `B`, …).

@@ -154,6 +154,30 @@ et met en pause (`SIGSTOP`) les applications locales compatibles.
 | **Bouton power** (session de jeu Legion Go) | Mise en veille, même pendant un jeu. Ignoré 5 s après une mise en veille, pour que l'appui qui réveille la console ne la rendorme pas. Pas d'appui long : le bouton ACPI envoie appui et relâchement ensemble (le menu *Alimentation* reste dans le dock) ; tenu ~4 s, le firmware coupe la machine |
 | **Tactile / souris** | 1er appui = sélectionner, 2e appui = **A** ; glisser pour défiler ; les rappels **A/B/L/R** sont cliquables |
 
+### Clavier virtuel
+
+Un panneau en bas de l'écran pour saisir un texte à la manette (AZERTY si
+l'interface est en français, sinon QWERTY ; couche de symboles pour les lignes
+de commande, lettres accentuées en accès direct). Il prend toutes les touches
+tant qu'il est ouvert (volume et bouton power exceptés). *Aucune ligne des
+Paramètres ne l'ouvre encore.*
+
+| Entrée | Action |
+|---|---|
+| **D-pad / stick** | Se déplacer sur les touches (la ligne boucle) |
+| **A** | Frapper la touche (Maj : un appui = la prochaine lettre, deux = verrouillée) |
+| **B** | Annuler : ferme sans rien changer |
+| **X** | Effacer avant le curseur |
+| **Y** | Espace |
+| **L / R** | Déplacer le curseur dans le texte |
+| **+** | Valider (**OK**) ; refusé si une valeur obligatoire est vide |
+| **−** | Lettres ↔ symboles |
+| **Tactile / souris** | Un appui frappe la touche |
+| **Clavier physique** | La saisie va dans le texte ; **Retour arrière** / **Suppr** effacent, flèches et **Début** / **Fin** déplacent le curseur, **Entrée** valide, **Échap** annule |
+
+Maintenus, le D-pad, **X**, **L** et **R** se répètent. Ouvrir le menu Guide ou
+quitter les Paramètres ferme le clavier sans valider.
+
 > 💡 **Astuce** : si une application utilise déjà le bouton Guide, configurez
 > un **combo** (ex. View+Menu) ou un **appui long** dans *Paramètres › Manettes*.
 

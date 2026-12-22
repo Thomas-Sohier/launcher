@@ -7,7 +7,8 @@
 // that), then after [initialDelay] the key is replayed every [interval] until
 // it is released.
 //
-// Only the four directions repeat. Repetition stops on release, when another
+// Only the four directions repeat, unless [repeats] says otherwise (the virtual
+// keyboard adds delete and the caret). Repetition stops on release, when another
 // key is pressed, and as soon as the surface that took the first press is
 // gone — see [surface].
 
@@ -21,7 +22,8 @@ class KeyRepeater {
     required this.surface,
     this.initialDelay = const Duration(milliseconds: 400),
     this.interval = const Duration(milliseconds: 90),
-  });
+    bool Function(NavKey key)? repeats,
+  }) : repeats = repeats ?? repeatable.contains;
 
   /// Replays [key] on the surface that owns it.
   final void Function(NavKey key) onRepeat;
@@ -31,6 +33,9 @@ class KeyRepeater {
   /// application is in the foreground, a transition is running). A change
   /// between the press and a tick stops the repetition.
   final Object? Function() surface;
+
+  /// Which keys repeat on the surface that owns them now.
+  final bool Function(NavKey key) repeats;
 
   final Duration initialDelay;
   final Duration interval;
@@ -48,7 +53,7 @@ class KeyRepeater {
   void handle(NavEvent event) {
     if (event.isDown) {
       cancel();
-      if (!repeatable.contains(event.key)) return;
+      if (!repeats(event.key)) return;
       final origin = surface();
       if (origin == null) return;
       _held = event.key;

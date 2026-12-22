@@ -136,23 +136,26 @@ les profils de performance, jamais l'`id` nu de `config.toml`.
 
 Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
 `key_repeater_test.dart`, `power_button_test.dart`, `touch_input_test.dart`,
-`modal_slot_test.dart`.
+`modal_slot_test.dart`, `text_entry_test.dart`.
 
 | N° | Règle |
 |---|---|
-| RG-ENT-01 | Une touche n'agit que sur **une** surface : la modale ouverte, sinon le menu Guide, sinon la page affichée. |
+| RG-ENT-01 | Une touche n'agit que sur **une** surface : le clavier virtuel, sinon la modale ouverte, sinon le menu Guide, sinon la page affichée. |
 | RG-ENT-02 | Quand un jeu occupe l'écran, l'accueil derrière lui ne réagit pas. |
 | RG-ENT-03 | Le volume et le bouton power agissent partout, même en jeu. |
 | RG-ENT-04 | Une seule modale à la fois ; en ouvrir une remplace la précédente. |
 | RG-ENT-05 | Guide ferme d'abord la modale ouverte. Exception : depuis le menu rapide en jeu, il passe directement au menu Guide. |
 | RG-ENT-06 | Sur la page *Manettes*, Guide sert au diagnostic et n'ouvre rien. |
-| RG-ENT-07 | Seules les directions se répètent quand on les maintient : 400 ms, puis toutes les 90 ms. La répétition s'arrête si la surface change. |
+| RG-ENT-07 | Seules les directions se répètent quand on les maintient : 400 ms, puis toutes les 90 ms. La répétition s'arrête si la surface change. Dans le clavier virtuel, **X**, **L** et **R** se répètent aussi. |
 | RG-ENT-08 | Bouton power = veille. Il est ignoré 5 s après, pour que l'appui qui réveille ne rendorme pas. |
 | RG-ENT-09 | Tactile : le premier appui sélectionne, le second vaut **A**. |
 | RG-ENT-10 | Un curseur en butée le signale par un son différent de celui du déplacement. |
 | RG-ENT-11 | Si le service de manette redémarre (InputPlumber), le launcher la **reprend seul**, avec l'isolation qui correspond à la situation du moment (launcher, menu ou jeu) ; aucune touche ne reste enfoncée. |
 | RG-ENT-12 | En session de jeu gamescope, l'écran d'un accueil au repos s'atténue 30 s avant le délai choisi, puis s'éteint ; jamais avec une application au premier plan ou en démarrage. La machine ne dort pas. |
 | RG-ENT-13 | L'appui qui rallume un écran éteint ne fait rien d'autre, relâchement et répétition compris. Sur un écran seulement atténué, il agit. |
+| RG-ENT-14 | Le clavier virtuel ouvert prend toutes les touches, clavier physique compris ; seuls le volume et le bouton power passent. |
+| RG-ENT-15 | Un texte n'est changé que s'il est validé (**+**, **OK**, Entrée) : **B**, Échap, Guide ou un changement de page l'abandonnent. |
+| RG-ENT-16 | Une valeur obligatoire vide (ou faite d'espaces) ne se valide pas. La longueur maximale compte les caractères affichés (un accent ou un emoji = 1). |
 
 ## 5. Menu rapide et profils de performance — `RG-PERF`
 

@@ -25,6 +25,7 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
+import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_layer.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -148,6 +149,7 @@ class _ShellHost extends ConsumerWidget {
     return NavigationInputRegion(
       onNavigate: shell.navigate,
       intercept: shell.wakeKey,
+      capture: shell.typeKey,
       child: WakeShield(
         blanker: ref.watch(screenBlankerProvider),
         child: TouchInput(
@@ -155,6 +157,10 @@ class _ShellHost extends ConsumerWidget {
           child: Stack(
             children: [
               if (child != null) child!,
+              // Virtual keyboard, above the page and under the toasts.
+              const Positioned.fill(
+                child: RepaintBoundary(child: TextEntryLayer()),
+              ),
               // RepaintBoundary limite les invalidations de peinture du toast ; il ne
               // constitue pas une garantie de build ou de cache raster.
               const Positioned(

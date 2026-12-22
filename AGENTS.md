@@ -79,6 +79,8 @@ flutter test --update-goldens test/screenshot_test.dart
 | `power_confirm_1920x1080.png` | confirmation « Confirmer : Éteindre » (*Annuler* / *Oui, éteindre*) |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |
+| `keyboard_letters_1920x1080.png`, `keyboard_symbols_1920x1080.png` | clavier virtuel AZERTY par-dessus les Paramètres : couche lettres (compteur « 20 / 40 ») et couche symboles avec une longue commande défilée jusqu'au curseur |
+| `keyboard_ui_scale_150_1280x720.png`, `keyboard_shift_2560x1600.png` | clavier virtuel à 150 % sur petit écran (vide, **OK** grisé) ; QWERTY, majuscules verrouillées, **OK** visé |
 | `settings_*.png`, `controllers_*.png` | Paramètres et Manettes (pastille de batterie par manette quand le pilote la rapporte) |
 | `settings_profile_1920x1080.png` | Paramètres › Profil : nom, image de profil (liste des couleurs prédéfinies), entrée « Choisir une image… » |
 | `settings_profile_picture_1920x1080.png` | Paramètres › Profil › Choisir une image… : navigateur en mode image (images avant sous-dossiers, pas de « Utiliser ce dossier ») |

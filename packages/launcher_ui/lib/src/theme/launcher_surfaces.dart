@@ -10,6 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import 'launcher_colors.dart';
 import 'launcher_radii.dart';
 
+/// What a key of the virtual keyboard is: a character, an action on the text,
+/// an action that is on (shift), or the validation.
+enum KeyCapTone { character, special, lit, accent }
+
 @immutable
 class LauncherSurfaces {
   const LauncherSurfaces(this.unit, this.colors);
@@ -135,6 +139,39 @@ class LauncherSurfaces {
         blurRadius: 22 * unit,
       ),
     ],
+  );
+
+  // --- Virtual keyboard -----------------------------------------------------
+
+  /// The panel docked to the bottom edge.
+  BoxDecoration get keyboardPanel => BoxDecoration(
+    color: colors.surface,
+    borderRadius: BorderRadius.vertical(top: Radius.circular(_radii.panel)),
+    boxShadow: [
+      BoxShadow(
+        color: colors.shadow.withValues(alpha: .45),
+        blurRadius: 40 * unit,
+      ),
+    ],
+  );
+
+  BoxDecoration get textField => BoxDecoration(
+    color: colors.background,
+    borderRadius: _radii.borderSmall,
+    border: Border.all(color: colors.divider, width: rule),
+  );
+
+  BoxDecoration keyCap(KeyCapTone tone) => BoxDecoration(
+    color: switch (tone) {
+      KeyCapTone.character => colors.keyFill,
+      KeyCapTone.special => colors.keyFillSpecial,
+      KeyCapTone.lit => colors.accent.withValues(alpha: .28),
+      KeyCapTone.accent => colors.accent,
+    },
+    borderRadius: _radii.borderSmall,
+    border: tone == KeyCapTone.lit
+        ? Border.all(color: colors.accent, width: rule)
+        : null,
   );
 
   // --- Toast ----------------------------------------------------------------

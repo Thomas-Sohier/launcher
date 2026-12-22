@@ -4,6 +4,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/app/shell/input/text_entry_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
@@ -18,6 +19,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
@@ -29,6 +31,7 @@ class TouchRouter extends ShellInput {
     required this.isTransitioning,
     required this.isHomeBlocked,
     required this.quickMenu,
+    required this.textEntry,
   });
 
   /// The shell's key entry point: a tap on a drawn button is that key.
@@ -39,6 +42,7 @@ class TouchRouter extends ShellInput {
   final bool Function(AppController? lifecycle) isTransitioning;
   final bool Function(AppController? lifecycle, Object? overlay) isHomeBlocked;
   final QuickMenuInput quickMenu;
+  final TextEntryInput textEntry;
 
   /// Touch screen and pointer (`launcher_ui`). A drawn button is its key; an
   /// item is selected by a first tap, and a tap on the selection is A, as on
@@ -48,6 +52,16 @@ class TouchRouter extends ShellInput {
     switch (target) {
       case TouchKey(:final key):
         navigate(key);
+      // A tap on a key of the virtual keyboard types it, without selecting
+      // it first.
+      case TouchItem(
+        area: TouchArea.keyboard,
+        value: (final int row, final int column),
+      ):
+        textEntry.tap(row, column);
+      // Nothing behind the keyboard reacts while it is open.
+      case TouchItem() when ref.read(textEntryProvider) != null:
+        break;
       case final TouchItem item:
         switch (_select(item)) {
           case true:

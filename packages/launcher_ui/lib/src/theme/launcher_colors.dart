@@ -35,6 +35,11 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
   /// Fill of a focused row (translucent white over any surface).
   final Color focusedFill = const Color(0x14FFFFFF);
 
+  /// Keys of the virtual keyboard: the characters, and the darker keys that
+  /// act on the text.
+  final Color keyFill = const Color(0xFF4C4C4C);
+  final Color keyFillSpecial = const Color(0xFF303030);
+
   // --- Content --------------------------------------------------------------
 
   final Color onSurface = const Color(0xFFFFFFFF);
