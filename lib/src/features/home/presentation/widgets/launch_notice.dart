@@ -24,12 +24,17 @@ class LaunchNotice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // From the A press until the player is back at the launcher: a Steam
     // game has no process to follow for a while, and its window is found
-    // before it draws. Behind a drawing game the screen is not seen.
-    final (title, id) = ref.watch(
+    // before it draws. Behind a drawing game the screen is not seen, and it
+    // comes to rest.
+    final (title, id, handedOver) = ref.watch(
       lifecycleSnapshotProvider.select(
         (async) => async.value?.launching == true
-            ? (async.value?.title, async.value?.applicationId)
-            : (null, null),
+            ? (
+                async.value?.title,
+                async.value?.applicationId,
+                async.value!.applicationOnScreen,
+              )
+            : (null, null, false),
       ),
     );
     // Null for an application that left the catalogue: the screen then draws
@@ -53,7 +58,8 @@ class LaunchNotice extends ConsumerWidget {
           );
     final latched = id != null && ref.watch(launchProfileLatchProvider) == id;
     return ModalScope(
-      builder: (context) => _notice(context, title, artwork, profile, latched),
+      builder: (context) =>
+          _notice(context, title, artwork, profile, latched, handedOver),
     );
   }
 
@@ -79,6 +85,7 @@ class LaunchNotice extends ConsumerWidget {
     Uri? artwork,
     GamePerfProfile? profile,
     bool latched,
+    bool handedOver,
   ) {
     final strings = context.launcher.strings;
     final motion = context.motion;
@@ -104,6 +111,7 @@ class LaunchNotice extends ConsumerWidget {
                 label: strings.labelled('Launching', snapshot),
                 child: SizedBox.expand(
                   child: LaunchScreen(
+                    handedOver: handedOver,
                     title: snapshot,
                     status: strings.text('Starting…'),
                     artworkPath: AppArtwork.resolve(

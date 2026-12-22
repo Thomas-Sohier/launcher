@@ -49,6 +49,9 @@ class LaunchStyle {
   final double progressSegment = .34;
   final Duration progressPeriod = const Duration(milliseconds: 1500);
 
+  /// Passes left once the application has the screen (12 s).
+  final int progressRunOutPasses = 8;
+
   // --- Motion ---------------------------------------------------------------
 
   /// Size of the artwork when the screen comes in, settling to 1.

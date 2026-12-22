@@ -267,9 +267,15 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   panneau, qui passent par un calque hors écran), lisibilité du soulèvement et
   de la pression à 120-150 ms, rangée qui suit une direction maintenue.
   *Paramètres › Affichage › Animations* les coupe si l'iGPU peine.
+- [ ] **Relevé des images lentes (`[frames]`)** : sur la Legion Go, vérifier que
+  la fréquence annoncée est la bonne (144 Hz, ou celle limitée par gamescope) et
+  qu'une image du menu Guide, dessinée dans sa propre vue, est bien comptée ;
+  puis relever les écrans qui dépassent le budget.
 - [ ] **Écran de lancement sur la Legion Go** : fluidité du flou à valider sur
-  la Legion Go (calculé une fois, puis agrandi), ainsi que le coût de la barre
-  de progression, qui s'anime aussi tant que l'écran reste derrière le jeu.
+  la Legion Go (calculé une fois, puis agrandi). La barre de progression
+  s'arrête désormais 12 s après que le jeu a l'écran : vérifier sur un jeu
+  Steam lent à dessiner qu'elle ne se fige pas avant qu'il s'affiche, et que le
+  launcher ne dessine plus rien ensuite (`[frames]` dans le journal).
 - [ ] **Bouton power (Legion Go, session de jeu)** : veille depuis l'accueil
   et réveil sans rendormissement vérifiés le 21/12/2026 ; reste à vérifier
   qu'un appui pendant un jeu met bien en veille (et que le jeu reprend).

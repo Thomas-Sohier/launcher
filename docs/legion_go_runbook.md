@@ -115,6 +115,33 @@ bloqué se lit dans l'ordre : `[process] spawned … pid= pgid=` (pgid = pid, si
 `[gamescope] baselayer -> appid`, puis `[guide]` / `[quickmenu]` avec les durées
 appui → affichage.
 
+**Images lentes** (`[frames]`), une ligne par écran, jamais par image :
+
+```
+2026-12-22T21:04:11.532 INFO  [frames] home: 412 frames in 12.3 s at 144 Hz (budget 6.9 ms), 7 over | build p95 3.3 ms, worst 14.1 ms | raster p95 5.0 ms, worst 22.8 ms
+```
+
+```bash
+grep '\[frames\]' ~/.local/state/switch-launcher/launcher.log | tail -40
+```
+
+- Écrans : `home`, `launch` (écran de lancement, même une fois le jeu au
+  premier plan), `game` (jeu devant, sans écran de lancement ni menu),
+  `settings`, `controllers`, `guide menu`, `quick menu`. Les autres fenêtres
+  (Alimentation, options…) comptent pour l'écran qu'elles couvrent.
+- `over` : images dont le build (fil Dart) ou le raster (fil GPU) dépasse le
+  budget, tiré de la fréquence que l'écran annonce (60 Hz sinon). Vérifier les
+  `Hz` de la ligne : une fréquence inattendue fausse le compte.
+- `p95` à 0,25 ms près ; `in … s` va de la première à la dernière image
+  comptée, repos compris.
+- En `info`, seules les tranches avec au moins une image hors budget sont
+  écrites ; en `debug`, toutes.
+- Une ligne sort quand l'écran change ou après 30 s d'activité, **à l'image
+  suivante** : rien n'est écrit au repos, et son horodatage peut être bien après
+  les images (menu Guide ouvert après une heure de jeu). La tranche en cours est
+  perdue si le launcher est tué.
+- Seul un build *release* donne des temps exploitables.
+
 ## 4. Lancer un essai
 
 **Toujours via `systemd-run --user`** : lancé depuis la session SSH, le

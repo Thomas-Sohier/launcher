@@ -13,6 +13,9 @@ abstract final class Log {
   /// Démarrage, bootstrap, erreurs Flutter non rattrapées.
   static final app = Logger('app');
 
+  /// Relevé agrégé des images hors budget, par écran.
+  static final frames = Logger('frames');
+
   /// Machine d'état du cycle de vie (lancement, pause, reprise, teardown).
   static final lifecycle = Logger('lifecycle');
 
