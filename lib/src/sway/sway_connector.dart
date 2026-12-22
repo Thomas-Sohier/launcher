@@ -18,7 +18,7 @@ class SwayConnector implements CompositorConnector {
 
   @override
   Future<CompositorPort> connect() async {
-    final path = resolveSwaySocketPath(_environment);
+    final path = await resolveSwaySocketPath(_environment);
     Log.sway.info('compositor: sway (socket ${path ?? 'none'})');
     if (path == null) throw const CompositorException('SWAYSOCK not set');
     SwayCommandClient? commands;

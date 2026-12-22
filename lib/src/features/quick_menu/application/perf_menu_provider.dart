@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 final perfMenuProvider = NotifierProvider<PerfMenuNotifier, PerfMenuState>(
   PerfMenuNotifier.new,
@@ -162,13 +163,15 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     final applier = ref.read(perfProfileApplierProvider);
     final session = ref.read(enhancementSessionProvider);
     await ref.read(perfProfilesProvider.notifier).resetApp(id);
+    // Le profil est effacé ; sans launcher, plus rien à remettre en place.
+    if (!ref.mounted) return;
     await applier.restore();
+    if (!ref.mounted) return;
     await applier.apply(id);
-    if (ref.mounted) {
-      state = state.copyWith(hasOverride: false);
-      await _readLive();
-    }
-    await session.refresh();
+    if (!ref.mounted) return;
+    state = state.copyWith(hasOverride: false);
+    await _readLive();
+    if (ref.mounted) await session.refresh();
   }
 
   /// À appeler avant d'écrire un réglage : le jeu en cours retient l'état
@@ -323,12 +326,12 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     } else {
       try {
         await config.saveSettings(settings.withEnhancement(option.key, next));
-      } on Exception catch (e) {
+      } on StoreException catch (e) {
         Log.perf.warning('enhancement ${option.key} not saved', e);
         throw const EnhancementException('Could not save setting');
       }
     }
-    await session.refresh();
+    if (ref.mounted) await session.refresh();
   });
 
   /// Preset suivant (ou précédent) sans retour à la ligne.

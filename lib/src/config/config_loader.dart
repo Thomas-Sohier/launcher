@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 import 'package:toml/toml.dart';
 
 class ConfigLoader {
@@ -57,8 +58,20 @@ class ConfigLoader {
   Future<String?> readText(File file) async =>
       await file.exists() ? file.readAsString() : null;
 
-  /// Charge et parse le fichier ~/.config/{appName}/config.toml.
-  Future<LauncherConfig> load() async {
+  /// [action] sur le disque, un refus traduit en [StoreException].
+  Future<T> _onDisk<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on FileSystemException catch (e) {
+      throw StoreException('$configPath: ${e.osError?.message ?? e.message}');
+    }
+  }
+
+  /// Charge et parse le fichier ~/.config/{appName}/config.toml. Lève
+  /// [StoreException] s'il est absent ou illisible.
+  Future<LauncherConfig> load() => _onDisk(_load);
+
+  Future<LauncherConfig> _load() async {
     final file = File(configPath);
     _damaged = true;
     final text = await readText(file);
@@ -85,7 +98,9 @@ class ConfigLoader {
   /// Reloads the file if its text differs from what this loader last read or
   /// wrote; null when it does not (the launcher's own save). A text that does
   /// not parse throws, and is remembered so it is reported once.
-  Future<LauncherConfig?> loadIfChanged() async {
+  Future<LauncherConfig?> loadIfChanged() => _onDisk(_loadIfChanged);
+
+  Future<LauncherConfig?> _loadIfChanged() async {
     final text = await readText(File(configPath));
     if (text == null || text == _lastText) return null;
     _lastText = text;
@@ -114,8 +129,10 @@ class ConfigLoader {
   /// Écrit l'intégralité de la configuration [config] en TOML dans ~/.config/{appName}/config.toml.
   /// L'écriture est atomique (fichier temporaire + rename POSIX). Un fichier
   /// illisible est d'abord copié dans `config.toml.invalid` ; si la copie
-  /// échoue, rien n'est écrit.
-  Future<void> save(LauncherConfig config) async {
+  /// échoue, rien n'est écrit. Lève [StoreException].
+  Future<void> save(LauncherConfig config) => _onDisk(() => _save(config));
+
+  Future<void> _save(LauncherConfig config) async {
     final tomlString = TomlDocument.fromMap(config.toMap()).toString();
     final file = File(configPath);
     if (_damaged && await file.exists()) {
@@ -128,7 +145,11 @@ class ConfigLoader {
   }
 
   /// Écrit le contenu par défaut au premier lancement si aucun fichier n'existe.
-  Future<bool> seedIfMissing(String content) async {
+  /// Lève [StoreException].
+  Future<bool> seedIfMissing(String content) =>
+      _onDisk(() => _seedIfMissing(content));
+
+  Future<bool> _seedIfMissing(String content) async {
     final file = File(configPath);
     if (await file.exists()) return false;
     await _atomicWrite(file, content);
@@ -138,7 +159,11 @@ class ConfigLoader {
 
   /// Met à jour uniquement la ligne `guide_binding` sous `[settings]`
   /// pour préserver les commentaires et le formatage manuel de l'utilisateur.
-  Future<void> saveGuideBinding(String encoded) async {
+  /// Lève [StoreException].
+  Future<void> saveGuideBinding(String encoded) =>
+      _onDisk(() => _saveGuideBinding(encoded));
+
+  Future<void> _saveGuideBinding(String encoded) async {
     final file = File(configPath);
     final lines = await file.exists()
         ? await file.readAsLines()

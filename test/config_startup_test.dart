@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 const _entry = '[[menu.entry]]\nid = "a"\nexec = "/a"\n';
 
@@ -126,6 +127,30 @@ void main() {
     await file.writeAsString('[settings]\nuser_name = "Fixed"\n');
     await c.read(configProvider.notifier).reloadIfChanged();
     expect(c.read(configProvider).requireValue.settings.userName, 'Fixed');
+  });
+
+  test('a disk that refuses surfaces as a StoreException', () async {
+    // A file where the configuration folder should be.
+    final blocked = ConfigLoader(explicitPath: '${file.path}/config.toml');
+    await file.writeAsString('');
+    final refused = throwsA(
+      isA<StoreException>().having(
+        (e) => '$e',
+        'text',
+        allOf(startsWith(blocked.configPath), isNot(contains('Exception'))),
+      ),
+    );
+    final c = ProviderContainer(
+      overrides: [configLoaderProvider.overrideWithValue(blocked)],
+    );
+    addTearDown(c.dispose);
+    await c.read(configProvider.future);
+    final notifier = c.read(configProvider.notifier);
+    expect(notifier.startupError, isA<StoreException>());
+    await expectLater(notifier.saveSettings(const Settings()), refused);
+    await expectLater(notifier.saveSections((s) => s), refused);
+    await expectLater(notifier.saveGuideBinding(Binding.defaultGuide), refused);
+    await expectLater(notifier.reload(), refused);
   });
 
   test('a valid file reports nothing and is not copied', () async {

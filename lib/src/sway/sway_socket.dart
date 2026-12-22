@@ -4,25 +4,28 @@ import 'dart:io';
 
 /// Socket annoncée par [environment], sinon première socket Sway trouvée sous
 /// `XDG_RUNTIME_DIR` puis [runUserRoot]. Null si aucune.
-String? resolveSwaySocketPath(
+Future<String?> resolveSwaySocketPath(
   Map<String, String> environment, {
   String runUserRoot = '/run/user',
-}) {
+}) async {
   final announced = environment['SWAYSOCK'] ?? environment['I3SOCK'];
   if (announced != null &&
       announced.isNotEmpty &&
-      File(announced).existsSync()) {
+      await File(announced).exists()) {
     return announced;
   }
   final runtime = environment['XDG_RUNTIME_DIR'];
-  return [
-    if (runtime != null && runtime.isNotEmpty) runtime,
-    ..._list(runUserRoot).whereType<Directory>().map((dir) => dir.path),
-  ].map(_socketIn).nonNulls.firstOrNull;
+  if (runtime != null && runtime.isNotEmpty) {
+    if (await _socketIn(runtime) case final socket?) return socket;
+  }
+  for (final user in (await _list(runUserRoot)).whereType<Directory>()) {
+    if (await _socketIn(user.path) case final socket?) return socket;
+  }
+  return null;
 }
 
-String? _socketIn(String directory) {
-  for (final entry in _list(directory)) {
+Future<String?> _socketIn(String directory) async {
+  for (final entry in await _list(directory)) {
     final name = entry.path.split('/').last;
     if (name.startsWith('sway-ipc.') && name.endsWith('.sock')) {
       return entry.path;
@@ -32,9 +35,9 @@ String? _socketIn(String directory) {
 }
 
 /// Contenu de [directory], vide s'il est absent ou interdit.
-List<FileSystemEntity> _list(String directory) {
+Future<List<FileSystemEntity>> _list(String directory) async {
   try {
-    return Directory(directory).listSync();
+    return await Directory(directory).list().toList();
   } on FileSystemException {
     return const [];
   }

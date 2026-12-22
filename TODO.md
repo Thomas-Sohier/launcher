@@ -530,14 +530,13 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `options_*.png` au tableau des goldens. Puis recherche de MAKO, d'`umu-run`,
   des extensions Flatpak et du Proton d'un jeu (`config.vdf`) en asynchrone, et
   exceptions écrites dans `AGENTS.md` (journal, `/proc` et cgroups,
-  `ApplicationLaunchSpec`).
+  `ApplicationLaunchSpec`). Puis `StoreException` à la sortie de `ConfigLoader`,
+  recherche de la socket Sway en asynchrone et gardes `ref.mounted` testées
+  (`test/notifier_disposal_test.dart` : 35 des 49 gardes font échouer un test
+  quand on les retire).
 - [ ] **Audit des règles, reste à faire** :
   - FFI synchrone sur l'isolate UI : Xlib (`linux_x11_session.dart`), à passer
-    dans un isolate et à valider sur la Legion Go ;
-  - `sway_socket.dart` cherche la socket de Sway de façon synchrone, à la
-    connexion seulement ;
-  - `FileSystemException` sort encore de `ConfigNotifier` ;
-  - gardes `ref.mounted` testées seulement pour le temps de jeu.
+    dans un isolate et à valider sur la Legion Go.
 - [x] **`AppController` découpé (22/12/2026)** : il garde la session, ses
   transitions et sa fin. Le reste est dans `lib/src/lifecycle/` :
   `lifecycle_events.dart`, `overlay_mode.dart`, `launch_state.dart`,

@@ -64,8 +64,17 @@ final perfProfilesProvider =
     );
 
 class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
+  late PerfProfileStore _store;
+
+  /// Derniers profils, encore lisibles une fois le notifier disposé.
+  PerfProfiles? _latest;
+
   @override
-  Future<PerfProfiles> build() => ref.read(perfProfileStoreProvider).read();
+  Future<PerfProfiles> build() async {
+    _latest = null;
+    final store = _store = ref.read(perfProfileStoreProvider);
+    return _latest = await store.read();
+  }
 
   Future<void> setGlobal(GamePerfProfile profile) =>
       _update((profiles) => profiles.withGlobal(profile));
@@ -78,12 +87,12 @@ class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
       _update((profiles) => profiles.withoutApp(appId));
 
   Future<void> _update(PerfProfiles Function(PerfProfiles) change) async {
-    // Lu avant l'attente : l'écriture aboutit même si le notifier disparaît.
-    final store = ref.read(perfProfileStoreProvider);
-    final next = change(await future);
+    // Sans `ref` : l'écriture aboutit même si le notifier a disparu.
+    final loaded = _latest ?? await future;
+    final next = _latest = change(_latest ?? loaded);
     if (ref.mounted) state = AsyncData(next);
     try {
-      await store.write(next);
+      await _store.write(next);
     } on StoreException catch (e) {
       // Valable pour cette exécution ; la prochaine modification réessaie.
       Log.perf.warning('perf profiles not saved', e);

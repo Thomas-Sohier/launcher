@@ -1,10 +1,11 @@
-/// A file of the launcher's own state that could not be written: what the
-/// stores throw instead of a `dart:io` error.
+/// A file of the launcher that could not be read or written: what the
+/// stores and the configuration throw instead of a `dart:io` error. Its text
+/// can be shown as is.
 class StoreException implements Exception {
   const StoreException(this.message);
 
   final String message;
 
   @override
-  String toString() => 'StoreException: $message';
+  String toString() => message;
 }

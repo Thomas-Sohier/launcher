@@ -136,11 +136,11 @@ void main() {
     await expectLater(c.wakeDisplay(), typed);
   });
 
-  test('no socket is announced nor found', () {
+  test('no socket is announced nor found', () async {
     final empty = Directory.systemTemp.createTempSync('no-sway');
     addTearDown(empty.deleteSync);
     expect(
-      resolveSwaySocketPath({
+      await resolveSwaySocketPath({
         'SWAYSOCK': '${empty.path}/gone.sock',
         'XDG_RUNTIME_DIR': empty.path,
       }, runUserRoot: empty.path),
@@ -148,20 +148,26 @@ void main() {
     );
   });
 
-  test('the socket is found from the environment, then by scanning', () {
+  test('the socket is found from the environment, then by scanning', () async {
     final root = Directory.systemTemp.createTempSync('sway');
     addTearDown(() => root.deleteSync(recursive: true));
     final user = Directory('${root.path}/1000')..createSync();
     final found = File('${user.path}/sway-ipc.1000.42.sock')..createSync();
     final announced = File('${root.path}/announced.sock')..createSync();
     expect(
-      resolveSwaySocketPath({
+      await resolveSwaySocketPath({
         'SWAYSOCK': announced.path,
         'XDG_RUNTIME_DIR': user.path,
       }),
       announced.path,
     );
-    expect(resolveSwaySocketPath({'XDG_RUNTIME_DIR': user.path}), found.path);
-    expect(resolveSwaySocketPath(const {}, runUserRoot: root.path), found.path);
+    expect(
+      await resolveSwaySocketPath({'XDG_RUNTIME_DIR': user.path}),
+      found.path,
+    );
+    expect(
+      await resolveSwaySocketPath(const {}, runUserRoot: root.path),
+      found.path,
+    );
   });
 }
