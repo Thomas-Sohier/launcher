@@ -66,30 +66,28 @@ class TouchRouter extends ShellInput {
         break;
       case final TouchItem item:
         switch (_select(item)) {
-          case true:
+          case _TouchAction.selected:
             sfx(SoundEffect.move);
-          case false:
+          case _TouchAction.activate || _TouchAction.selectAndActivate:
             navigate(NavKey.a);
-          case null:
+          case _TouchAction.ignore:
             break;
         }
     }
   }
 
-  /// True: the selection moved to [item]. False: [item] already was the
-  /// selection. Null: nothing on screen owns it (stale frame, busy surface).
-  bool? _select(TouchItem item) {
+  _TouchAction _select(TouchItem item) {
     final lifecycle = this.lifecycle;
     if (isTransitioning(lifecycle)) {
-      return null;
+      return _TouchAction.ignore;
     }
     final value = item.value;
     final modal = ref.read(modalProvider);
     if (modal != null) {
-      if (item.area != TouchArea.choice) return null;
+      if (item.area != TouchArea.choice) return _TouchAction.ignore;
       if (value is QuickSegment) {
         quickMenu.selectProfile(value.profile);
-        return null;
+        return _TouchAction.ignore;
       }
       final LauncherModal? next = switch ((modal, value)) {
         (final QuickMenuState m, final QuickItem row) => m.at(row),
@@ -110,45 +108,71 @@ class TouchRouter extends ShellInput {
         (final RemoveConfirmState s, final RemoveChoice choice) => s.at(choice),
         _ => null,
       };
-      if (next == null) return null;
-      if (next == modal) return false;
+      if (next == null) return _TouchAction.ignore;
+      final isInstantQuickRow =
+          modal is QuickMenuState &&
+          value is QuickRow &&
+          (value.isTile || value == QuickRow.advanced);
+      if (next == modal) return _TouchAction.activate;
       ref.read(modalProvider.notifier).show(next);
-      return true;
+      return isInstantQuickRow
+          ? _TouchAction.selectAndActivate
+          : _TouchAction.selected;
     }
     final overlay = ref.read(overlayProvider);
     if (mode() == ShellMode.home && overlay != null) {
-      if (value is! OverlayChoice) return null;
-      if (value == overlay) return false;
+      if (value is! OverlayChoice) return _TouchAction.ignore;
+      if (value == overlay) return _TouchAction.activate;
       ref.read(overlayProvider.notifier).show(value);
-      return true;
+      return _TouchAction.selected;
     }
     if (isHomeBlocked(lifecycle, null)) {
-      return null;
+      return _TouchAction.ignore;
     }
-    if (value is! int) return null;
+    if (value is! int) return _TouchAction.ignore;
     switch ((mode(), item.area)) {
       case (ShellMode.home, TouchArea.tile):
         final focus = ref.read(focusProvider);
-        if (focus.isTilesRegion && focus.tileIndex == value) return false;
-        return ref.read(focusProvider.notifier).selectTile(value) ? true : null;
+        if (focus.isTilesRegion && focus.tileIndex == value) {
+          return _TouchAction.activate;
+        }
+        return ref.read(focusProvider.notifier).selectTile(value)
+            ? _TouchAction.selected
+            : _TouchAction.ignore;
       case (ShellMode.home, TouchArea.dock):
         final focus = ref.read(focusProvider);
-        if (focus.isDockRegion && focus.dockIndex == value) return false;
-        return ref.read(focusProvider.notifier).selectDock(value) ? true : null;
+        if (focus.isDockRegion && focus.dockIndex == value) {
+          return _TouchAction.activate;
+        }
+        return ref.read(focusProvider.notifier).selectDock(value)
+            ? _TouchAction.selected
+            : _TouchAction.ignore;
       case (ShellMode.settings, TouchArea.settingsCategory):
         final nav = ref.read(settingsNavProvider);
-        if (!nav.onContent && nav.categoryIndex == value) return false;
+        if (nav.learning || nav.editing) return _TouchAction.ignore;
+        if (nav.onContent &&
+            nav.categoryIndex == value &&
+            nav.subPage == null) {
+          return _TouchAction.ignore;
+        }
+        if (!nav.onContent && nav.categoryIndex == value) {
+          return _TouchAction.activate;
+        }
         return ref.read(settingsNavProvider.notifier).selectCategory(value)
-            ? true
-            : null;
+            ? _TouchAction.selectAndActivate
+            : _TouchAction.ignore;
       case (ShellMode.settings, TouchArea.settingsRow):
         final nav = ref.read(settingsNavProvider);
-        if (nav.onContent && nav.rowIndex == value) return false;
+        if (nav.onContent && nav.rowIndex == value) {
+          return _TouchAction.activate;
+        }
         return ref.read(settingsNavProvider.notifier).selectRow(value)
-            ? true
-            : null;
+            ? _TouchAction.selected
+            : _TouchAction.ignore;
       default:
-        return null;
+        return _TouchAction.ignore;
     }
   }
 }
+
+enum _TouchAction { selected, activate, selectAndActivate, ignore }

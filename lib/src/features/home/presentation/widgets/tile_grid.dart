@@ -24,6 +24,7 @@ class TileGrid extends StatefulWidget {
     required this.focused,
     this.favorites = const {},
     this.sessionId,
+    this.emptyMessage,
   });
 
   final List<CatalogNode> entries;
@@ -36,6 +37,9 @@ class TileGrid extends StatefulWidget {
 
   /// Id of the session kept at the launcher: its tile wears the indicator.
   final String? sessionId;
+
+  /// Shown when [entries] is empty (e.g. a search matching nothing).
+  final String? emptyMessage;
 
   @override
   State<TileGrid> createState() => _TileGridState();
@@ -69,7 +73,7 @@ class _TileGridState extends State<TileGrid> {
   Widget build(BuildContext context) {
     final m = widget.metrics;
     final entries = widget.entries;
-    if (entries.isEmpty) return const NoAppsMessage();
+    if (entries.isEmpty) return NoAppsMessage(message: widget.emptyMessage);
 
     final columns = m.gridColumns;
     final rowCount = (entries.length + columns - 1) ~/ columns;

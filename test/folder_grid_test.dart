@@ -141,6 +141,51 @@ void main() {
     expect(focus.up(), isFalse);
   });
 
+  test('down on an incomplete last row snaps to the last item', () {
+    // 8 items in 3 columns: [0, 1, 2], [3, 4, 5], [6, 7].
+    final folder = _folder(8);
+    final container = ProviderContainer(
+      overrides: [
+        sectionsProvider.overrideWithValue([
+          CatalogNodeSection(name: 'Accueil', entries: [folder]),
+        ]),
+      ],
+    );
+    addTearDown(container.dispose);
+    final focus = container.read(focusProvider.notifier);
+
+    focus.openSelectedFolder();
+    focus.setTilesPerRow(3);
+    focus.right();
+    focus.right(); // index 2 (row 0, col 2)
+    expect(focus.down(), isTrue);
+    expect(container.read(focusProvider).tileIndex, 5); // row 1, col 2
+    expect(focus.down(), isTrue);
+    expect(container.read(focusProvider).tileIndex, 7); // snaps to last item
+    expect(focus.down(), isFalse);
+    expect(container.read(focusProvider).tileIndex, 7);
+  });
+
+  test('back from the root dock returns focus to the tiles', () {
+    final container = ProviderContainer(
+      overrides: [
+        sectionsProvider.overrideWithValue([
+          CatalogNodeSection(name: 'Accueil', entries: [_folder(8)]),
+        ]),
+      ],
+    );
+    addTearDown(container.dispose);
+    final focus = container.read(focusProvider.notifier);
+
+    expect(focus.back(), isFalse);
+    expect(focus.down(), isTrue);
+    expect(container.read(focusProvider).region, FocusRegion.dock);
+
+    expect(focus.back(), isTrue);
+    expect(container.read(focusProvider).region, FocusRegion.tiles);
+    expect(focus.back(), isFalse);
+  });
+
   test('outside a folder down still goes straight to the dock', () {
     final container = ProviderContainer(
       overrides: [

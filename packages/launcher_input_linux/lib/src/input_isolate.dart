@@ -14,6 +14,7 @@ import 'dart:isolate';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_linux/src/input_discovery.dart';
 import 'package:launcher_input_linux/src/input_hotplug.dart';
+import 'package:launcher_input_linux/src/stick_axis_decoder.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
 import 'package:launcher_linux_ffi/fd_wait.dart';
 
@@ -59,6 +60,8 @@ const Map<int, NavKey> _codeToNav = {
   GamepadCode.btnNorth: NavKey.y,
   GamepadCode.btnTl: NavKey.l,
   GamepadCode.btnTr: NavKey.r,
+  GamepadCode.btnTl2: NavKey.l2,
+  GamepadCode.btnTr2: NavKey.r2,
   GamepadCode.btnStart: NavKey.plus,
   GamepadCode.btnSelect: NavKey.minus,
   GamepadCode.btnDpadUp: NavKey.up,
@@ -66,14 +69,6 @@ const Map<int, NavKey> _codeToNav = {
   GamepadCode.btnDpadLeft: NavKey.left,
   GamepadCode.btnDpadRight: NavKey.right,
 };
-
-// Linux EV_ABS axis codes
-const int _absX = 0x00; // Stick gauche horizontal
-const int _absY = 0x01; // Stick gauche vertical
-const int _absHat0x = 0x10; // D-pad Hat horizontal
-const int _absHat0y = 0x11; // D-pad Hat vertical
-
-const int _stickDeadzone = 16000;
 
 /// [args]: port of the service, descriptor of the [WakeSignal] it signals
 /// after each command.
@@ -91,6 +86,7 @@ class _InputLoop {
 
   final Map<String, EvdevDevice> _devices = {};
   final BindingDetector _detector = BindingDetector([]);
+  final StickAxisDecoder _axes = StickAxisDecoder();
   BindingLearner? _learner;
   bool _running = true;
 
@@ -444,13 +440,21 @@ class _InputLoop {
     for (final path in _devices.keys.toList()) {
       if (!targets.contains(path)) {
         _devices.remove(path)?.close();
+        _axes.removeDevice(path);
       }
     }
 
     for (final path in targets) {
       if (_devices.containsKey(path)) continue;
       try {
-        _devices[path] = EvdevDevice.open(path);
+        final device = EvdevDevice.open(path);
+        _devices[path] = device;
+        _axes.configureDevice(
+          path,
+          rangeX: device.readAbsRange(NavAbsCode.absX),
+          rangeY: device.readAbsRange(NavAbsCode.absY),
+          rangeRy: device.readAbsRange(NavAbsCode.absRy),
+        );
       } catch (e) {
         final message = 'Cannot read input device $path: $e';
         unavailable[path] = message;
@@ -558,6 +562,7 @@ class _InputLoop {
   void _dropDevice(String path) {
     _devices.remove(path)?.close();
     _grabbedPaths.remove(path);
+    _axes.removeDevice(path);
     // The list is read again even if /dev/input says nothing.
     _hotplug.changed();
   }
@@ -605,7 +610,7 @@ class _InputLoop {
         _emitKeyNav(e);
       }
     } else if (e.isAbs) {
-      _emitAxisNav(e);
+      _emitAxisNav(path, e);
     }
   }
 
@@ -615,45 +620,10 @@ class _InputLoop {
     _sendKey(nav, e.isPress);
   }
 
-  int _lastHatX = 0;
-  int _lastHatY = 0;
-  int _lastStickX = 0;
-  int _lastStickY = 0;
-
-  void _emitAxisNav(InputEvent e) {
-    switch (e.code) {
-      case _absHat0x:
-        _emitDiscreteAxis(e.value, _lastHatX, NavKey.left, NavKey.right);
-        _lastHatX = e.value;
-      case _absHat0y:
-        _emitDiscreteAxis(e.value, _lastHatY, NavKey.up, NavKey.down);
-        _lastHatY = e.value;
-      case _absX:
-        final current = _normalizeStick(e.value);
-        if (current != _lastStickX) {
-          _emitDiscreteAxis(current, _lastStickX, NavKey.left, NavKey.right);
-          _lastStickX = current;
-        }
-      case _absY:
-        final current = _normalizeStick(e.value);
-        if (current != _lastStickY) {
-          _emitDiscreteAxis(current, _lastStickY, NavKey.up, NavKey.down);
-          _lastStickY = current;
-        }
+  void _emitAxisNav(String path, InputEvent e) {
+    for (final event in _axes.feed(path, e)) {
+      _sendKey(event.key, event.pressed);
     }
-  }
-
-  int _normalizeStick(int raw) {
-    if (raw < -_stickDeadzone) return -1;
-    if (raw > _stickDeadzone) return 1;
-    return 0;
-  }
-
-  void _emitDiscreteAxis(int value, int last, NavKey neg, NavKey pos) {
-    if (last < 0 && value >= 0) _sendKey(neg, false);
-    if (last > 0 && value <= 0) _sendKey(pos, false);
-    if (value < 0 && last >= 0) _sendKey(neg, true);
-    if (value > 0 && last <= 0) _sendKey(pos, true);
   }
 
   void _sendKey(NavKey nav, bool pressed) {
@@ -666,10 +636,7 @@ class _InputLoop {
 
   void _resetDecodedInputState() {
     _detector.reset();
-    _lastHatX = 0;
-    _lastHatY = 0;
-    _lastStickX = 0;
-    _lastStickY = 0;
+    _axes.reset();
   }
 
   void _cleanup() {
@@ -681,6 +648,7 @@ class _InputLoop {
       d.close();
     }
     _devices.clear();
+    _axes.clear();
     _hotplug.close();
     _poller.dispose();
     _in.close();

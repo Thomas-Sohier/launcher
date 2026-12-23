@@ -32,6 +32,8 @@ class FocusState {
     this.tilesPerRow = 1,
     this.session,
     this.libraryFilter = LibraryFilter.all,
+    this.librarySort = LibrarySort.defaultOrder,
+    this.libraryQuery = '',
     this.library,
   }) : sections = List.unmodifiable(sections),
        dock = List.unmodifiable(dock),
@@ -43,6 +45,8 @@ class FocusState {
          folderPath,
          session,
          libraryFilter,
+         librarySort,
+         libraryQuery,
          library,
        );
 
@@ -60,6 +64,8 @@ class FocusState {
     required this.tilesPerRow,
     required this.session,
     required this.libraryFilter,
+    required this.librarySort,
+    required this.libraryQuery,
     required this.library,
     required this.currentEntries,
   });
@@ -86,6 +92,14 @@ class FocusState {
   /// [LibraryFilter.all] each time a folder opens or closes.
   final LibraryFilter libraryFilter;
 
+  /// Sort order of the "All software" grid while it is open; ephemeral, back
+  /// to [LibrarySort.defaultOrder] each time a folder opens or closes.
+  final LibrarySort librarySort;
+
+  /// Case-insensitive title query of the "All software" grid while it is
+  /// open; ephemeral, cleared each time a folder opens or closes.
+  final String libraryQuery;
+
   /// Tiles of the current view: the section row, or the open folder's
   /// children. Computed once per state and carried over while the view is the
   /// same, so selectors on it only fire when the tiles really change.
@@ -107,6 +121,8 @@ class FocusState {
     List<String> folderPath,
     CatalogApplication? session,
     LibraryFilter filter,
+    LibrarySort sort,
+    String query,
     AllSoftwareFolder? library,
   ) {
     if (sections.isEmpty) return const [];
@@ -117,9 +133,20 @@ class FocusState {
       final folders = nodes.whereType<CatalogFolder>().where((f) => f.id == id);
       if (folders.isEmpty) return const [];
       final folder = folders.first;
-      nodes = folder is AllSoftwareFolder
-          ? filter.apply(folder.children.cast<CatalogApplication>())
-          : folder.children;
+      if (folder is AllSoftwareFolder) {
+        final filtered = filter.apply(
+          folder.children.cast<CatalogApplication>(),
+        );
+        final needle = query.trim().toLowerCase();
+        final matched = needle.isEmpty
+            ? filtered
+            : filtered
+                  .where((app) => app.title.toLowerCase().contains(needle))
+                  .toList(growable: false);
+        nodes = sort.apply(matched);
+      } else {
+        nodes = folder.children;
+      }
     }
     if (session == null || folderPath.isNotEmpty) return nodes;
     return List.unmodifiable([
@@ -208,6 +235,8 @@ class FocusState {
     CatalogApplication? session,
     bool clearSession = false,
     LibraryFilter? libraryFilter,
+    LibrarySort? librarySort,
+    String? libraryQuery,
     AllSoftwareFolder? library,
   }) {
     final nextSections = sections == null
@@ -219,9 +248,13 @@ class FocusState {
         : List<String>.unmodifiable(folderPath);
     final nextSession = clearSession ? null : session ?? this.session;
     final nextFilter = libraryFilter ?? this.libraryFilter;
+    final nextSort = librarySort ?? this.librarySort;
+    final nextQuery = libraryQuery ?? this.libraryQuery;
     final nextLibrary = library ?? this.library;
     final sameView =
         nextFilter == this.libraryFilter &&
+        nextSort == this.librarySort &&
+        nextQuery == this.libraryQuery &&
         identical(nextLibrary, this.library) &&
         identical(nextSections, this.sections) &&
         nextSectionIndex == this.sectionIndex &&
@@ -241,6 +274,8 @@ class FocusState {
       tilesPerRow: tilesPerRow ?? this.tilesPerRow,
       session: nextSession,
       libraryFilter: nextFilter,
+      librarySort: nextSort,
+      libraryQuery: nextQuery,
       library: nextLibrary,
       currentEntries: sameView
           ? currentEntries
@@ -250,6 +285,8 @@ class FocusState {
               nextPath,
               nextSession,
               nextFilter,
+              nextSort,
+              nextQuery,
               nextLibrary,
             ),
     );
@@ -268,6 +305,8 @@ class FocusState {
           dockIndex == other.dockIndex &&
           tilesPerRow == other.tilesPerRow &&
           libraryFilter == other.libraryFilter &&
+          librarySort == other.librarySort &&
+          libraryQuery == other.libraryQuery &&
           identical(sections, other.sections) &&
           identical(dock, other.dock) &&
           identical(session, other.session) &&
@@ -286,6 +325,8 @@ class FocusState {
     dockIndex,
     tilesPerRow,
     libraryFilter,
+    librarySort,
+    libraryQuery,
     identityHashCode(sections),
     identityHashCode(dock),
     identityHashCode(session),

@@ -27,6 +27,7 @@ import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 import 'support/lifecycle_fakes.dart';
 
@@ -247,6 +248,7 @@ void main() {
     _Overlay? overlay,
     _Radios? radios,
     bool autoHomePowerSave = true,
+    Duration Function()? clock,
   }) async {
     final input = ManualInputService();
     await input.start([]);
@@ -260,6 +262,7 @@ void main() {
         displayPerfPortProvider.overrideWithValue(display ?? _Display()),
         perfOverlayPortProvider.overrideWithValue(overlay ?? _Overlay()),
         quickDelayProvider.overrideWithValue((_) async {}),
+        if (clock != null) monotonicClockProvider.overrideWithValue(clock),
         if (radios != null) connectivityPortProvider.overrideWithValue(radios),
         if (!autoHomePowerSave)
           perfProfileApplierProvider.overrideWith(
@@ -387,6 +390,37 @@ void main() {
     }
   });
 
+  test('moved keeps the column across tile rows and clamps cleanly', () {
+    const lines = <List<QuickItem>>[
+      [QuickRow.brightness],
+      [QuickRow.wifi, QuickRow.bluetooth, QuickRow.airplane],
+      [QuickRow.touchpad, QuickRow.gyroscope],
+      [QuickRow.performance],
+    ];
+
+    // Column 1 -> column 1 between radios and sensors.
+    var s = const QuickMenuState(selected: QuickRow.bluetooth);
+    s = s.moved(1, lines);
+    expect(s.selected, QuickRow.gyroscope);
+    s = s.moved(-1, lines);
+    expect(s.selected, QuickRow.bluetooth);
+
+    // Column 2 clamped to column 1 on the shorter sensor row.
+    s = const QuickMenuState(selected: QuickRow.airplane).moved(1, lines);
+    expect(s.selected, QuickRow.gyroscope);
+
+    // Clamped to 0 when entering a single-item row.
+    s = s.moved(1, lines);
+    expect(s.selected, QuickRow.performance);
+
+    // Wraps from last line to first and vice versa.
+    expect(s.moved(1, lines).selected, QuickRow.brightness);
+    expect(
+      const QuickMenuState().moved(-1, lines).selected,
+      QuickRow.performance,
+    );
+  });
+
   test('the radio line: left/right move between tiles, A toggles', () async {
     final radios = _Radios();
     final (c, _, shell) = await setUp(radios: radios);
@@ -401,6 +435,101 @@ void main() {
     await press(shell, [NavKey.down]);
     expect(c.read(quickMenuProvider), QuickRow.performance);
   });
+
+  test('enabling airplane mode requires a second A within 4 s', () async {
+    var now = Duration.zero;
+    final radios = _Radios();
+    final (c, _, shell) = await setUp(radios: radios, clock: () => now);
+    await press(shell, [
+      NavKey.quickMenu,
+      NavKey.down,
+      NavKey.down,
+      NavKey.right,
+      NavKey.right,
+    ]);
+    expect(c.read(quickMenuProvider), QuickRow.airplane);
+
+    // 1st press arms confirmation and shows toast.
+    await press(shell, [NavKey.a]);
+    expect(radios.calls, isEmpty);
+    expect(
+      c.read(toastProvider)?.message,
+      'Press A again to enable Airplane mode (turns off Bluetooth)',
+    );
+
+    // 2nd press within 4 s enables airplane mode.
+    now = const Duration(seconds: 3);
+    await press(shell, [NavKey.a]);
+    expect(radios.calls, ['air:true']);
+  });
+
+  test('airplane mode confirmation expires after 4 s', () async {
+    var now = Duration.zero;
+    final radios = _Radios();
+    final (c, _, shell) = await setUp(radios: radios, clock: () => now);
+    await press(shell, [
+      NavKey.quickMenu,
+      NavKey.down,
+      NavKey.down,
+      NavKey.right,
+      NavKey.right,
+    ]);
+    await press(shell, [NavKey.a]);
+    expect(radios.calls, isEmpty);
+
+    now = const Duration(seconds: 4);
+    await press(shell, [NavKey.a]);
+    expect(radios.calls, isEmpty);
+
+    now = const Duration(seconds: 5);
+    await press(shell, [NavKey.a]);
+    expect(radios.calls, ['air:true']);
+  });
+
+  test('leaving airplane tile or closing menu disarms confirmation', () async {
+    final radios = _Radios();
+    final (c, _, shell) = await setUp(radios: radios);
+    await press(shell, [
+      NavKey.quickMenu,
+      NavKey.down,
+      NavKey.down,
+      NavKey.right,
+      NavKey.right,
+      NavKey.a,
+    ]);
+    expect(radios.calls, isEmpty);
+
+    // Leave and come back: must re-arm.
+    await press(shell, [NavKey.left, NavKey.right, NavKey.a]);
+    expect(radios.calls, isEmpty);
+
+    // Close and reopen: must re-arm.
+    await press(shell, [NavKey.b, NavKey.quickMenu, NavKey.a]);
+    expect(radios.calls, isEmpty);
+
+    // Immediate second press on the tile confirms.
+    await press(shell, [NavKey.a]);
+    expect(radios.calls, ['air:true']);
+  });
+
+  test(
+    'disabling airplane mode applies immediately without confirmation',
+    () async {
+      final radios = _Radios()
+        ..status = const ConnectivityStatus(wifi: false, bluetooth: false);
+      final (c, _, shell) = await setUp(radios: radios);
+      await press(shell, [
+        NavKey.quickMenu,
+        NavKey.down,
+        NavKey.down,
+        NavKey.right,
+        NavKey.right,
+        NavKey.a,
+      ]);
+      expect(c.read(quickMenuProvider), QuickRow.airplane);
+      expect(radios.calls, ['air:false']);
+    },
+  );
 
   test('reopening lands on the last row, if it is still there', () async {
     final (c, _, shell) = await setUp();

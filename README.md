@@ -75,9 +75,12 @@ their respective publishers; no game is provided with this project.</sub>
   exit, and every 5 min in game.
 - **Folders**: group your applications by source (*Steam*, *Emulation*,
   *PC games*, *Applications*, *My additions*) from *Settings › Home › Grid*.
+  Tile shape is configured there too (*Tile shape*).
 - **All software**: beyond the row limit (**12** by default, adjustable from 6
   to 100), the *All software* tile (or the *Library* button of the dock) opens
-  the whole catalog, filterable with **L/R**. Folders and *All software* are
+  the whole catalog, filterable with **L/R**, sortable with **+** (recent,
+  A–Z, Z–A) and searchable with **−** (virtual keyboard; **B** clears the
+  search before leaving). Folders and *All software* are
   shown as a grid of **5** columns (*Grid columns*, from 3 to 10). The title of
   the selected tile fits the width of the card, on 2 lines at most. Row and grid
   are aligned with the content edges of the top and bottom bars (same inset);
@@ -91,7 +94,7 @@ their respective publishers; no game is provided with this project.</sub>
   even while waiting for the Steam client; clear notifications at the bottom of
   the screen (success / error, 4 s; failures are told in one translated
   sentence, the details go to the log) and synthesized sound effects (can be
-  turned off and adjusted in *Settings › Audio*).
+  turned off and adjusted via *Effect volume* in *Settings › Audio*).
 
 ### Launch, pause and resume
 - **Guide menu**: pauses a `pausable` local application and opens a panel on the
@@ -106,12 +109,12 @@ their respective publishers; no game is provided with this project.</sub>
   last two).
 - **Screen off (gamescope game session)**: at the home screen, with no
   application in the foreground, the screen dims then turns off after the delay
-  set in *Settings › Display › Screen off* (dimmed 30 s before). The console is
+  set in *Settings › System › Screen off* (dimmed 30 s before). The console is
   not put to sleep. The press that turns a dark screen back on does nothing
   else; while dimmed, controls act normally. A kept *Paused* session does not
   prevent it. Elsewhere (Sway, KDE, nested gamescope, Windows, macOS), the
   system manages its own screen and the setting is not shown.
-- **Charge limit**: *Settings › Display › Charge limit* stops charging before
+- **Charge limit**: *Settings › System › Charge limit* stops charging before
   100 % to spare the battery; turn it off for a full charge. The machine sets the
   level (it cannot be changed on the Legion Go) and keeps the choice itself:
   nothing goes to `config.toml`. Only shown when UPower can limit the battery.
@@ -119,7 +122,9 @@ their respective publishers; no game is provided with this project.</sub>
   `steamos-manager` (only shown when available).
 - **Quick menu (Legion Go)**: a panel on the right, without tabs; the game keeps
   running behind it. At the top, brightness, volume and the **Wi-Fi**,
-  **Bluetooth** and **Airplane** tiles (**A** toggles; airplane = all radios
+  **Bluetooth** and **Airplane** tiles (**A** toggles; enabling Airplane mode
+  asks for a second **A** within 4 s to avoid cutting Bluetooth by mistake;
+  airplane = all radios
   off), then **Touchpad** and **Gyroscope** (only with InputPlumber; the choice
   is remembered and restored after sleep or a restart). The gyroscope does not
   reach games yet: the virtual Xbox 360 controller has none. Below, the
@@ -213,7 +218,8 @@ their respective publishers; no game is provided with this project.</sub>
   Wi-Fi / offline), machine battery and wireless controllers' batteries. Each
   item is set in *Settings › Home › Status bar*.
 - **About**: *Settings › About* shows, read-only, the machine, system, kernel,
-  uptime, disk, resolution and IP address.
+  uptime, disk, resolution and IP address. Language, *Screen off* and *Charge
+  limit* live in *Settings › System*.
 
 ---
 
@@ -227,12 +233,12 @@ their respective publishers; no game is provided with this project.</sub>
 | **B** | Back / close a menu |
 | **X** | *Options* menu of the tile (*Informations*, *Remove*, *Close*) |
 | **Y** | Pin to / unpin from favorites (or show hidden folders in a file browser); in the Guide menu, the quick menu and during a startup: game profile |
-| **L / R** or **+ / −** | Change section (or block in the quick menu, or filter in *All software*; large step on the numeric values of *Settings*) |
+| **L / R** or **+ / −** | Change section (or block in the quick menu; in *All software*, **L/R** filter, **+** cycles sort, **−** opens search; large step on the numeric values of *Settings*) |
 | **Guide** | Open the Guide menu (can be configured and learned in *Settings › Controllers*) |
 | **Legion L / Legion R** (`F1` on a keyboard) | Legion Go (InputPlumber): Guide / **Quick menu** |
 | **Volume + / −** | ±5% of the system volume (`wpctl`), shown by a small indicator at the top left (same for brightness) |
 | **Power button** (Legion Go game session) | Sleep, even during a game. Ignored for 5 s after a sleep, so that the press that wakes the console does not put it back to sleep. No long press: the ACPI button sends press and release together (the *Power* menu stays in the dock); held for ~4 s, the firmware cuts the power |
-| **Touch / mouse** | 1st tap = select, 2nd tap = **A**; drag to scroll; the **A/B/L/R** hints can be clicked |
+| **Touch / mouse** | 1st tap = select, 2nd tap = **A** on home tiles and destructive confirmations; 1 tap directly on quick menu toggle tiles, *Advanced*, and *Settings* sidebar categories; drag to scroll; the **A/B/X/Y/L/R** hints can be clicked |
 
 ### Virtual keyboard
 

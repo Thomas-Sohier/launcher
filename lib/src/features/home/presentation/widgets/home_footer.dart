@@ -17,7 +17,9 @@ class HomeFooter extends StatelessWidget {
     this.sectionName,
     this.canSwitchSection = false,
     this.canGoBack = false,
+    this.showTileActions = false,
     this.filterLabel,
+    this.showLibraryHints = false,
     this.battery,
   });
 
@@ -27,6 +29,10 @@ class HomeFooter extends StatelessWidget {
   final bool canSwitchSection;
   final bool canGoBack;
 
+  /// Shows the X Options / Y Favorite shortcuts when an application tile is
+  /// selected.
+  final bool showTileActions;
+
   /// The emptiest controller battery, next to the gamepad glyph: the player
   /// sees it without opening Settings. Null when no controller reports one.
   final ControllerBattery? battery;
@@ -34,6 +40,9 @@ class HomeFooter extends StatelessWidget {
   /// Current filter of the "All software" grid, changed with L/R; null
   /// elsewhere.
   final String? filterLabel;
+
+  /// Shows the − Search / + Sort hints inside the "All software" grid.
+  final bool showLibraryHints;
 
   @override
   Widget build(BuildContext context) {
@@ -60,70 +69,110 @@ class HomeFooter extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: m.safeInset),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.sports_esports_rounded,
-                          color: style.colors.onSurface,
-                          size: statusSize * 1.15,
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.sports_esports_rounded,
+                            color: style.colors.onSurface,
+                            size: statusSize * 1.15,
+                          ),
+                          if (battery case final reading?) ...[
+                            SizedBox(width: gap * .4),
+                            Semantics(
+                              label: strings.labelled(
+                                'Controller battery',
+                                reading.percent == null
+                                    ? reading.name
+                                    : '${reading.percent} %',
+                              ),
+                              child: ControllerBatteryGlyph(
+                                battery: reading,
+                                size: statusSize,
+                              ),
+                            ),
+                          ],
+                          if (section != null) ...[
+                            SizedBox(width: gap),
+                            if (canSwitchSection)
+                              const Touchable(
+                                target: TouchKey(NavKey.l),
+                                child: ControllerButtonGlyph(label: 'L'),
+                              ),
+                            SizedBox(width: gap * .4),
+                            Flexible(
+                              child: Text(
+                                section,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style.text.bodyMuted,
+                              ),
+                            ),
+                            SizedBox(width: gap * .4),
+                            if (canSwitchSection)
+                              const Touchable(
+                                target: TouchKey(NavKey.r),
+                                child: ControllerButtonGlyph(label: 'R'),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * .72,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (showLibraryHints) ...[
+                              ControllerHint(
+                                button: '−',
+                                label: strings.text('Search'),
+                              ),
+                              SizedBox(width: gap * 1.2),
+                              ControllerHint(
+                                button: '+',
+                                label: strings.text('Sort'),
+                              ),
+                              SizedBox(width: gap * 1.2),
+                            ],
+                            if (filter != null) ...[
+                              ControllerHint(button: 'R', label: filter),
+                              SizedBox(width: gap * 1.2),
+                            ],
+                            if (showTileActions) ...[
+                              ControllerHint(
+                                button: 'Y',
+                                label: strings.text('Favorite'),
+                              ),
+                              SizedBox(width: gap * 1.2),
+                              ControllerHint(
+                                button: 'X',
+                                label: strings.text('Options'),
+                              ),
+                              SizedBox(width: gap * 1.2),
+                            ],
+                            if (canGoBack) ...[
+                              ControllerHint(
+                                button: 'B',
+                                label: strings.text('Back'),
+                              ),
+                              SizedBox(width: gap * 1.2),
+                            ],
+                            ControllerHint(button: 'A', label: confirmLabel),
+                          ],
                         ),
-                        if (battery case final reading?) ...[
-                          SizedBox(width: gap * .4),
-                          Semantics(
-                            label: strings.labelled(
-                              'Controller battery',
-                              reading.percent == null
-                                  ? reading.name
-                                  : '${reading.percent} %',
-                            ),
-                            child: ControllerBatteryGlyph(
-                              battery: reading,
-                              size: statusSize,
-                            ),
-                          ),
-                        ],
-                        if (section != null) ...[
-                          SizedBox(width: gap),
-                          if (canSwitchSection)
-                            const Touchable(
-                              target: TouchKey(NavKey.l),
-                              child: ControllerButtonGlyph(label: 'L'),
-                            ),
-                          SizedBox(width: gap * .4),
-                          Flexible(
-                            child: Text(
-                              section,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: style.text.bodyMuted,
-                            ),
-                          ),
-                          SizedBox(width: gap * .4),
-                          if (canSwitchSection)
-                            const Touchable(
-                              target: TouchKey(NavKey.r),
-                              child: ControllerButtonGlyph(label: 'R'),
-                            ),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (filter != null) ...[
-                    ControllerHint(button: 'R', label: filter),
-                    SizedBox(width: gap * 1.2),
                   ],
-                  if (canGoBack) ...[
-                    ControllerHint(
-                      button: 'B',
-                      label: scope.strings.text('Back'),
-                    ),
-                    SizedBox(width: gap * 1.2),
-                  ],
-                  ControllerHint(button: 'A', label: confirmLabel),
-                ],
+                ),
               ),
             ),
           ),

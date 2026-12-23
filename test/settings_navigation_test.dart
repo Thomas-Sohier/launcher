@@ -1,9 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/shell/input/page_input.dart';
+import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
 void main() {
@@ -62,7 +68,7 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, about.rows.length - 1);
   });
 
-  test('display holds language, accent, size, tile shape and animations', () {
+  test('display holds accent colour, interface size and animations', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
@@ -73,24 +79,11 @@ void main() {
     navigation.down();
     expect(container.read(settingsNavProvider).category.title, 'Display');
     expect(navigation.intoContent(), isTrue);
-    // Without screen blanking, its row is neither shown nor focusable.
-    final rows = container
-        .read(settingsNavProvider)
-        .category
-        .rows
-        .where((row) => row.isShown(screenBlanking: false))
-        .toList();
+    final rows = container.read(settingsNavProvider).category.rows;
     expect(
       [for (final row in rows) row.label],
-      [
-        'Language',
-        'Accent colour',
-        'Interface size',
-        'Tile shape',
-        'Animations',
-      ],
+      ['Accent colour', 'Interface size', 'Animations'],
     );
-    // Every row but the on/off one is edited with the arrows.
     expect(rows.every((row) => row.isSelectable), isTrue);
     for (var row = 1; row < rows.length; row++) {
       expect(navigation.down(), isTrue);
@@ -98,6 +91,26 @@ void main() {
       expect(nav.rowIndex, nav.category.rows.indexOf(rows[row]));
     }
     expect(navigation.down(), isFalse);
+  });
+
+  test('system holds language, screen off and charge limit', () {
+    final systemIndex = kSettingsSchema.indexWhere((c) => c.title == 'System');
+    final aboutIndex = kSettingsSchema.indexWhere((c) => c.title == 'About');
+    expect(systemIndex, aboutIndex - 1);
+    final system = kSettingsSchema[systemIndex];
+    expect(
+      [for (final row in system.rows) row.label],
+      ['Language', 'Screen off', 'Charge limit'],
+    );
+    expect(system.selectableRowIndexesFor(const Settings()), [0]);
+    expect(
+      system.selectableRowIndexesFor(
+        const Settings(),
+        screenBlanking: true,
+        chargeLimit: true,
+      ),
+      [0, 1, 2],
+    );
   });
 
   test(
@@ -115,20 +128,21 @@ void main() {
       expect(navigation.intoContent(), isTrue);
       // The "Grid" heading (0) is skipped.
       expect(container.read(settingsNavProvider).rowIndex, 1);
-      for (final row in [1, 2, 3, 4, 6]) {
+      for (final row in [1, 2, 3, 4, 5, 7]) {
         expect(home.rows[row].editor, isNotNull);
       }
-      // The "Status bar" heading (5) and the "Dock" heading (11) are skipped.
+      // The "Status bar" heading (6) and the "Dock" heading (12) are skipped.
       for (final (row, action) in [
         (2, null),
         (3, null),
         (4, null),
-        (6, null),
-        (7, SettingsRowAction.toggleDate),
-        (8, SettingsRowAction.toggleNetwork),
-        (9, SettingsRowAction.toggleBattery),
-        (10, SettingsRowAction.toggleControllerBattery),
-        (12, SettingsRowAction.toggleDesktopButton),
+        (5, null),
+        (7, null),
+        (8, SettingsRowAction.toggleDate),
+        (9, SettingsRowAction.toggleNetwork),
+        (10, SettingsRowAction.toggleBattery),
+        (11, SettingsRowAction.toggleControllerBattery),
+        (13, SettingsRowAction.toggleDesktopButton),
       ]) {
         expect(navigation.down(), isTrue);
         expect(container.read(settingsNavProvider).rowIndex, row);
@@ -138,10 +152,10 @@ void main() {
     },
   );
 
-  test('audio ties the volume to the sound effects', () {
+  test('audio ties the effect volume to the sound effects', () {
     final audio = kSettingsSchema.firstWhere((cat) => cat.title == 'Audio');
     final volume = audio.rows[1];
-    expect(volume.label, 'Volume');
+    expect(volume.label, 'Effect volume');
     expect(volume.isEnabled(const Settings()), isTrue);
     expect(volume.isEnabled(const Settings(soundEffects: false)), isFalse);
   });
@@ -228,7 +242,7 @@ void main() {
     final navigation = container.read(settingsNavProvider.notifier);
     final audio = kSettingsSchema.indexWhere((c) => c.title == 'Audio');
     final volume = kSettingsSchema[audio].rows.indexWhere(
-      (r) => r.label == 'Volume',
+      (r) => r.label == 'Effect volume',
     );
 
     expect(
@@ -242,4 +256,113 @@ void main() {
     expect(navigation.down(), isFalse);
     expect(navigation.selectRow(volume), isFalse);
   });
+
+  test('pageUp and pageDown jump selectable rows and clamp at ends', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    // Home has 11 selectable rows: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13].
+    final home = kSettingsSchema.indexWhere((c) => c.title == 'Home');
+    expect(navigation.selectCategory(home), isTrue);
+
+    // Ignored on the sidebar.
+    expect(navigation.pageDown(), isFalse);
+    expect(navigation.pageUp(), isFalse);
+
+    expect(navigation.intoContent(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+    expect(navigation.pageUp(), isFalse);
+
+    // 5 selectable rows down skips heading 6: index 0 -> 5 (row 7).
+    expect(navigation.pageDown(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 7);
+
+    // Another 5 selectable rows down lands on the last row (row 13).
+    expect(navigation.pageDown(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 13);
+    expect(navigation.pageDown(), isFalse);
+
+    // 5 selectable rows up from row 13 lands on row 7.
+    expect(navigation.pageUp(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 7);
+
+    // Clamps to first selectable row (row 1).
+    expect(navigation.pageUp(10), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+  });
+
+  test('SettingsInput maps L2/R2 to paging and left on sub-pages bumps', () {
+    final sounds = _RecordingSounds();
+    final container = ProviderContainer(
+      overrides: [soundEffectsProvider.overrideWithValue(sounds)],
+    );
+    addTearDown(container.dispose);
+
+    final settingsRef = container.read(_testRefProvider);
+    final input = SettingsInput(settingsRef, _NoopRoutes());
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    final home = kSettingsSchema.indexWhere((c) => c.title == 'Home');
+    navigation
+      ..selectCategory(home)
+      ..intoContent();
+
+    input.handle(NavKey.r2);
+    expect(container.read(settingsNavProvider).rowIndex, 7);
+    expect(sounds.played.last, SoundEffect.move);
+
+    input.handle(NavKey.l2);
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+    expect(sounds.played.last, SoundEffect.move);
+
+    input.handle(NavKey.l2);
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+    expect(sounds.played.last, SoundEffect.boundary);
+
+    // On a sub-page, left bumps without closing; B closes it.
+    final library = kSettingsSchema.indexWhere((c) => c.title == 'Library');
+    navigation
+      ..selectCategory(library)
+      ..intoContent()
+      ..openGameFolders();
+    expect(
+      container.read(settingsNavProvider).subPage,
+      isA<GameFoldersSubPage>(),
+    );
+
+    input.handle(NavKey.left);
+    expect(
+      container.read(settingsNavProvider).subPage,
+      isA<GameFoldersSubPage>(),
+    );
+    expect(sounds.played.last, SoundEffect.boundary);
+
+    input.handle(NavKey.b);
+    expect(container.read(settingsNavProvider).subPage, isNull);
+    expect(sounds.played.last, SoundEffect.back);
+  });
+}
+
+final _testRefProvider = Provider<Ref>((ref) => ref);
+
+class _RecordingSounds extends SoundEffects {
+  final played = <SoundEffect>[];
+
+  @override
+  void play(SoundEffect effect) => played.add(effect);
+}
+
+class _NoopRoutes implements ShellRoutes {
+  @override
+  void openSettings() {}
+
+  @override
+  void leaveSettings() {}
+
+  @override
+  void openControllers() {}
+
+  @override
+  void leaveControllers() {}
 }

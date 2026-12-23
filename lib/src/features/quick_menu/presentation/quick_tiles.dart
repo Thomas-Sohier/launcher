@@ -2,7 +2,6 @@
 // block while the advanced settings are open.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
@@ -103,19 +102,9 @@ class _Tile extends ConsumerWidget {
         ),
       ),
     );
-    final onTouch = TouchInput.maybeOf(context);
     final semantics = Semantics(
       toggled: on,
-      child: onTouch == null
-          ? tile
-          : GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                if (!highlighted) onTouch(TouchItem(TouchArea.choice, row));
-                onTouch(const TouchKey(NavKey.a));
-              },
-              child: tile,
-            ),
+      child: Touchable(target: TouchItem(TouchArea.choice, row), child: tile),
     );
     return QuickReveal(
       active: highlighted,

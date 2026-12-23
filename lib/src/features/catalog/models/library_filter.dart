@@ -60,3 +60,30 @@ enum LibraryFilter {
   List<CatalogApplication> apply(List<CatalogApplication> applications) =>
       this == all ? applications : applications.where(matches).toList();
 }
+
+/// Sort order of the "All software" grid (the library), cycled there with `+`.
+enum LibrarySort {
+  defaultOrder('Recent'),
+  alphabetical('A–Z'),
+  reverseAlphabetical('Z–A');
+
+  const LibrarySort(this.label);
+
+  /// English key of the translated name.
+  final String label;
+
+  /// The next sort order, wrapping around.
+  LibrarySort next() => values[(index + 1) % values.length];
+
+  /// [applications] ordered by this sort.
+  List<CatalogApplication> apply(List<CatalogApplication> applications) {
+    if (this == defaultOrder) return applications;
+    final copy = [...applications]
+      ..sort((a, b) {
+        final cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        final result = cmp != 0 ? cmp : a.id.compareTo(b.id);
+        return this == alphabetical ? result : -result;
+      });
+    return copy;
+  }
+}

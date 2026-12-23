@@ -1572,7 +1572,7 @@ void main() {
       'settings_status_bar_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 5, rowIndex: 6, onContent: true),
+      settings(categoryIndex: 5, rowIndex: 7, onContent: true),
     ),
   );
   testWidgets(
@@ -1583,7 +1583,7 @@ void main() {
       1920,
       1080,
       // Editor position 2 (Purple) over the stored cyan.
-      settings(categoryIndex: 4, rowIndex: 1, onContent: true, editValue: 2),
+      settings(categoryIndex: 4, onContent: true, editValue: 2),
     ),
   );
   testWidgets(
@@ -1603,7 +1603,7 @@ void main() {
       'settings_ui_scale_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, rowIndex: 2, onContent: true, editValue: 125),
+      settings(categoryIndex: 4, rowIndex: 1, onContent: true, editValue: 125),
     ),
   );
   testWidgets(
@@ -1628,7 +1628,7 @@ void main() {
       'settings_ui_scale_150_1280x720',
       1280,
       720,
-      settings(categoryIndex: 4, rowIndex: 2, onContent: true, uiScale: 1.5),
+      settings(categoryIndex: 4, rowIndex: 1, onContent: true, uiScale: 1.5),
     ),
   );
   testWidgets(
@@ -1639,8 +1639,8 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 4,
-        rowIndex: 4,
+        categoryIndex: 8,
+        rowIndex: 1,
         onContent: true,
         screenBlanking: true,
       ),
@@ -1654,8 +1654,8 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 4,
-        rowIndex: 6,
+        categoryIndex: 8,
+        rowIndex: 2,
         onContent: true,
         screenBlanking: true,
         chargeLimit: ChargeLimit.on,
@@ -1670,7 +1670,7 @@ void main() {
       'settings_appearance_accent_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, rowIndex: 1, onContent: true),
+      settings(categoryIndex: 4, onContent: true),
     ),
   );
   testWidgets(
@@ -1692,7 +1692,7 @@ void main() {
       1080,
       // Read-only category: the controller does not enter its rows.
       settings(
-        categoryIndex: 8,
+        categoryIndex: 9,
         system: const SystemInfo(
           machine: 'switch-kiosk',
           operatingSystem: 'Debian GNU/Linux 12 (bookworm)',

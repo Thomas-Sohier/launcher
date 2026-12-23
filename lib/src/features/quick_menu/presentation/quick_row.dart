@@ -132,13 +132,8 @@ class QuickRowItem extends ConsumerWidget {
     final tappable = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (details) {
-        if (!highlighted) {
+        if (!highlighted || row == QuickRow.advanced) {
           onTouch(TouchItem(TouchArea.choice, row));
-          if (row == QuickRow.advanced) onTouch(const TouchKey(NavKey.a));
-          return;
-        }
-        if (row == QuickRow.advanced) {
-          onTouch(const TouchKey(NavKey.a));
           return;
         }
         final width = context.size?.width ?? 0;

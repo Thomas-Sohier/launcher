@@ -76,10 +76,12 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   enregistré à chaque pause et fin, et toutes les 5 min en jeu.
 - **Dossiers** : regroupez vos applications par source (*Steam*, *Émulation*,
   *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Accueil ›
-  Grille*.
+  Grille*. La forme des tuiles s'y règle aussi (*Forme des tuiles*).
 - **Tous les logiciels** : au-delà de la limite de rangée (**12** par défaut,
   réglable de 6 à 100), la tuile *Tous les logiciels* (ou la pastille
-  *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**.
+  *Bibliothèque* du dock) ouvre tout le catalogue filtrable avec **L/R**,
+  triable avec **+** (récent, A–Z, Z–A) et cherchable avec **−** (clavier
+  virtuel ; **B** efface d'abord la recherche avant de quitter).
   Dossiers et *Tous les logiciels* s'affichent en grille de **5** colonnes
   (*Colonnes de la grille*, de 3 à 10). Le titre de la tuile sélectionnée
   tient sur la largeur de la carte, en 2 lignes au plus. Rangée et grille sont
@@ -96,7 +98,7 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   client Steam ;
   notifications claires en bas d'écran (succès / erreur, 4 s ; les échecs sont
   dits en une phrase traduite, le détail va dans le journal) et effets sonores
-  synthétisés (désactivables et réglables dans *Paramètres › Audio*).
+  synthétisés (désactivables et réglables via *Volume des effets* dans *Paramètres › Audio*).
 
 ### Lancer, mettre en pause et reprendre
 - **Menu Guide** : met en pause une application locale `pausable` et ouvre un
@@ -112,13 +114,13 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   confirmation pour les deux dernières).
 - **Extinction de l'écran (session de jeu gamescope)** : à l'accueil, sans
   application au premier plan, l'écran s'atténue puis s'éteint après le délai de
-  *Paramètres › Affichage › Extinction de l'écran* (atténuation 30 s avant). La
+  *Paramètres › Système › Extinction de l'écran* (atténuation 30 s avant). La
   console n'est pas mise en veille. L'appui qui rallume un écran éteint ne fait
   rien d'autre ; pendant l'atténuation, les commandes agissent normalement. Une
   session conservée *En pause* n'empêche pas l'extinction. Ailleurs (Sway, KDE,
   gamescope imbriqué, Windows, macOS), le système gère son écran et le réglage
   n'est pas affiché.
-- **Limite de charge** : *Paramètres › Affichage › Limite de charge* arrête la
+- **Limite de charge** : *Paramètres › Système › Limite de charge* arrête la
   charge avant 100 % pour préserver la batterie ; la couper pour une charge
   complète. La machine fixe le niveau (non réglable sur la Legion Go) et retient
   elle-même le choix : rien ne va dans `config.toml`. Affichée seulement si
@@ -127,7 +129,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   `steamos-manager` (affichée uniquement si disponible).
 - **Menu rapide (Legion Go)** : panneau à droite, sans onglets ; le jeu continue
   derrière. En haut, luminosité, volume et tuiles **Wi-Fi**, **Bluetooth** et
-  **Avion** (**A** bascule ; avion = toutes les radios coupées), puis **Pavé
+  **Avion** (**A** bascule ; activer le mode avion demande un second appui sur
+  **A** dans les 4 s pour éviter de couper le Bluetooth par erreur ; avion =
+  toutes les radios coupées), puis **Pavé
   tactile** et **Gyroscope** (avec InputPlumber seulement ; choix mémorisé et
   remis après une veille ou un redémarrage). Le gyroscope n'arrive pas encore
   aux jeux : la manette virtuelle Xbox 360 n'en a pas. En dessous, le
@@ -225,7 +229,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes sans
   fil. Chaque élément se règle dans *Paramètres › Accueil › Barre d'état*.
 - **À propos** : *Paramètres › À propos* affiche en lecture seule la machine,
-  le système, le noyau, l'uptime, le disque, la résolution et l'adresse IP.
+  le système, le noyau, l'uptime, le disque, la résolution et l'adresse IP. La
+  langue, *Extinction de l'écran* et *Limite de charge* sont dans *Paramètres ›
+  Système*.
 
 ---
 
@@ -239,12 +245,12 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 | **B** | Retour / fermer un menu |
 | **X** | Menu *Options* de la tuile (*Informations*, *Retirer*, *Fermer*) |
 | **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) ; dans le menu Guide, le menu rapide et pendant un démarrage : profil du jeu |
-| **L / R** ou **+ / −** | Changer de section (ou de bloc dans le menu rapide, ou de filtre dans *Tous les logiciels* ; grand pas sur les réglages numériques des *Paramètres*) |
+| **L / R** ou **+ / −** | Changer de section (ou de bloc dans le menu rapide ; dans *Tous les logiciels*, **L/R** filtrent, **+** change le tri, **−** ouvre la recherche ; grand pas sur les réglages numériques des *Paramètres*) |
 | **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
 | **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
 | **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
 | **Bouton power** (session de jeu Legion Go) | Mise en veille, même pendant un jeu. Ignoré 5 s après une mise en veille, pour que l'appui qui réveille la console ne la rendorme pas. Pas d'appui long : le bouton ACPI envoie appui et relâchement ensemble (le menu *Alimentation* reste dans le dock) ; tenu ~4 s, le firmware coupe la machine |
-| **Tactile / souris** | 1er appui = sélectionner, 2e appui = **A** ; glisser pour défiler ; les rappels **A/B/L/R** sont cliquables |
+| **Tactile / souris** | 1er appui = sélectionner, 2e appui = **A** sur les tuiles d'accueil et les confirmations destructives ; 1 seul appui sur les tuiles toggle du menu rapide, *Avancé* et les catégories de la barre latérale des *Paramètres* ; glisser pour défiler ; les rappels **A/B/X/Y/L/R** sont cliquables |
 
 ### Clavier virtuel
 

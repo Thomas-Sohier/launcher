@@ -168,8 +168,18 @@ class _HintFooter extends ConsumerWidget {
     final action = ref.watch(
       quickMenuStateProvider.select(
         (m) => switch (m?.selected) {
-          final selected? when selected.isTile => 'Toggle',
-          QuickRow.advanced => m!.advancedOpen ? 'Collapse' : 'Open',
+          final selected? when selected.isTile => (
+            button: 'A',
+            label: 'Toggle',
+          ),
+          QuickRow.advanced => (
+            button: 'A',
+            label: m!.advancedOpen ? 'Collapse' : 'Open',
+          ),
+          final selected? when selected is QuickPin || selected is QuickRow => (
+            button: ControllerButtonGlyph.leftRight,
+            label: 'Adjust',
+          ),
           _ => null,
         },
       ),
@@ -184,7 +194,10 @@ class _HintFooter extends ConsumerWidget {
         if (hasOverride)
           ControllerHint(button: 'X', label: strings.text('Reset')),
         if (action != null)
-          ControllerHint(button: 'A', label: strings.text(action)),
+          ControllerHint(
+            button: action.button,
+            label: strings.text(action.label),
+          ),
         ControllerHint(button: 'B', label: strings.text('Close')),
       ],
     );

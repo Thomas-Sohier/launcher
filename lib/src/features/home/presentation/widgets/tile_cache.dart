@@ -94,12 +94,14 @@ class TileCache {
 
 /// Shown in place of the tiles when there is nothing to launch.
 class NoAppsMessage extends StatelessWidget {
-  const NoAppsMessage({super.key});
+  const NoAppsMessage({super.key, this.message});
+
+  final String? message;
 
   @override
   Widget build(BuildContext context) => Center(
     child: Text(
-      context.launcher.strings.text('No apps configured'),
+      message ?? context.launcher.strings.text('No apps configured'),
       style: context.style.home.emptyRow,
     ),
   );

@@ -7,10 +7,18 @@ void main() {
   late List<NavKey> fired;
   Object? surface = 'home';
 
-  KeyRepeater make() => KeyRepeater(
+  KeyRepeater make({
+    Duration initialDelay = const Duration(milliseconds: 380),
+    Duration interval = const Duration(milliseconds: 110),
+    Duration fastInterval = const Duration(milliseconds: 65),
+    int accelerateAfter = 8,
+  }) => KeyRepeater(
     onRepeat: fired.add,
     surface: () => surface,
-    interval: const Duration(milliseconds: 100),
+    initialDelay: initialDelay,
+    interval: interval,
+    fastInterval: fastInterval,
+    accelerateAfter: accelerateAfter,
   );
 
   setUp(() {
@@ -20,9 +28,13 @@ void main() {
 
   const ms = Duration(milliseconds: 1);
 
-  test('a held direction waits, then repeats at the interval', () {
+  test('a held direction waits, then repeats at the configured interval', () {
     fakeAsync((async) {
-      final r = make()..handle(const NavEvent(NavKey.right, pressed: true));
+      final r = make(
+        initialDelay: const Duration(milliseconds: 400),
+        interval: const Duration(milliseconds: 100),
+        fastInterval: const Duration(milliseconds: 100),
+      )..handle(const NavEvent(NavKey.right, pressed: true));
       async.elapse(ms * 399);
       expect(fired, isEmpty);
       async.elapse(ms * 1);
@@ -30,6 +42,65 @@ void main() {
       async.elapse(ms * 300);
       expect(fired, List.filled(4, NavKey.right));
       r.cancel();
+    });
+  });
+
+  test('default repeat accelerates progressively from 110ms down to 65ms', () {
+    fakeAsync((async) {
+      final timestamps = <int>[];
+      var elapsed = 0;
+      final r = KeyRepeater(
+        onRepeat: (_) => timestamps.add(elapsed),
+        surface: () => surface,
+      )..handle(const NavEvent(NavKey.right, pressed: true));
+
+      for (var i = 0; i < 2000; i++) {
+        elapsed += 1;
+        async.elapse(ms);
+      }
+      r.cancel();
+
+      // First repeat fires after initialDelay (380ms).
+      expect(timestamps.first, 380);
+      // Interval starts at 110ms and shrinks smoothly to 65ms.
+      final gaps = [
+        for (var i = 1; i < timestamps.length; i++)
+          timestamps[i] - timestamps[i - 1],
+      ];
+      expect(gaps.first, 110);
+      expect(gaps.last, 65);
+      // Monotonically non-increasing (smooth acceleration).
+      for (var i = 1; i < gaps.length; i++) {
+        expect(gaps[i], lessThanOrEqualTo(gaps[i - 1]));
+      }
+    });
+  });
+
+  test('releasing resets acceleration back to initial interval', () {
+    fakeAsync((async) {
+      final timestamps = <int>[];
+      var elapsed = 0;
+      final r = KeyRepeater(
+        onRepeat: (_) => timestamps.add(elapsed),
+        surface: () => surface,
+      )..handle(const NavEvent(NavKey.right, pressed: true));
+
+      for (var i = 0; i < 1200; i++) {
+        elapsed += 1;
+        async.elapse(ms);
+      }
+      expect(timestamps.last - timestamps[timestamps.length - 2], 65);
+
+      r.handle(const NavEvent(NavKey.right, pressed: false));
+      timestamps.clear();
+      elapsed = 0;
+      r.handle(const NavEvent(NavKey.right, pressed: true));
+      for (var i = 0; i < 500; i++) {
+        elapsed += 1;
+        async.elapse(ms);
+      }
+      r.cancel();
+      expect(timestamps, [380, 490]);
     });
   });
 

@@ -184,6 +184,41 @@ class EvdevDevice {
         return _ffi.ioctl(_fd, _evIoCSMask, mask.cast()) >= 0;
       });
 
+  /// Default signed 16-bit axis range used when `EVIOCGABS` fails or reports
+  /// an empty range.
+  static const ({int min, int max}) defaultAxisRange = (
+    min: -32768,
+    max: 32767,
+  );
+
+  /// Computes the Linux `EVIOCGABS(code)` ioctl request number:
+  /// `_IOR('E', 0x40 + code, struct input_absinfo)`.
+  static int absInfoIoctl(int code) {
+    RangeError.checkValueInInterval(code, 0, _maxAbsCode - 1, 'code');
+    return _evIoCAbsBase + code;
+  }
+
+  /// Reads the hardware `(min, max)` bounds for [axis] via `EVIOCGABS(axis)`.
+  /// Falls back to [defaultAxisRange] if the device is closed, `ioctl` is
+  /// unavailable or fails, or the kernel reports `min >= max`.
+  ({int min, int max}) readAbsRange(int axis) {
+    if (!isOpen || !_ffi.hasIoctl || axis < 0 || axis >= _maxAbsCode) {
+      return defaultAxisRange;
+    }
+    final absInfo = malloc<NativeInputAbsInfo>();
+    try {
+      final result =
+          _ffi.ioctl(_fd, absInfoIoctl(axis), absInfo.cast<ffi.Void>());
+      if (result < 0) return defaultAxisRange;
+      final min = absInfo.ref.minimum;
+      final max = absInfo.ref.maximum;
+      if (min >= max) return defaultAxisRange;
+      return (min: min, max: max);
+    } finally {
+      malloc.free(absInfo);
+    }
+  }
+
   /// Reads the kernel state before/after a hand-off. This is deliberately
   /// queried rather than inferred only from events, because a button may have
   /// been pressed before this process started listening.
@@ -215,7 +250,7 @@ class EvdevDevice {
       final absInfo = malloc<NativeInputAbsInfo>();
       try {
         for (var code = 0; code < _maxAbsCode; code++) {
-          final request = _evIoCAbsBase + (code << 8);
+          final request = absInfoIoctl(code);
           if (_ffi.ioctl(_fd, request, absInfo.cast<ffi.Void>()) < 0) {
             continue; // ENOTTY: this device does not expose this axis.
           }

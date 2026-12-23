@@ -14,6 +14,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/dock_action.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
@@ -236,5 +237,148 @@ void main() {
       shell.navigate(NavKey.r);
       expect(container.read(focusProvider).currentSection?.name, 'Tools');
     });
+
+    test('LibrarySort orders case-insensitively and wraps around', () {
+      final b = _app('b', CatalogSourceKind.local);
+      const c = CatalogApplicationAdapter(
+        namespace: 'local',
+        sourceId: 'c',
+        source: CatalogSource(kind: CatalogSourceKind.local),
+        title: 'alpha',
+        launchSpec: ApplicationLaunchSpec(executable: 'c'),
+      );
+      const a = CatalogApplicationAdapter(
+        namespace: 'local',
+        sourceId: 'a',
+        source: CatalogSource(kind: CatalogSourceKind.local),
+        title: 'Zelda',
+        launchSpec: ApplicationLaunchSpec(executable: 'a'),
+      );
+      final list = [b, c, a];
+      expect(LibrarySort.defaultOrder.apply(list), list);
+      expect(LibrarySort.alphabetical.apply(list), [c, b, a]);
+      expect(LibrarySort.reverseAlphabetical.apply(list), [a, b, c]);
+      expect(LibrarySort.defaultOrder.next(), LibrarySort.alphabetical);
+      expect(LibrarySort.alphabetical.next(), LibrarySort.reverseAlphabetical);
+      expect(LibrarySort.reverseAlphabetical.next(), LibrarySort.defaultOrder);
+    });
+
+    test('+ cycles sort order and resets tileIndex inside the grid', () async {
+      final container = await setUp();
+      final shell = container.read(shellControllerProvider.notifier);
+      openAllSoftware(container);
+      shell.navigate(NavKey.right);
+      expect(container.read(focusProvider).tileIndex, 1);
+
+      shell.navigate(NavKey.plus);
+      final focus = container.read(focusProvider);
+      expect(focus.librarySort, LibrarySort.alphabetical);
+      expect(focus.tileIndex, 0);
+      final titles = [for (final n in focus.currentEntries) n.title];
+      expect(
+        titles,
+        [...titles]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+      );
+
+      shell.navigate(NavKey.plus);
+      expect(
+        container.read(focusProvider).librarySort,
+        LibrarySort.reverseAlphabetical,
+      );
+
+      shell.navigate(NavKey.plus);
+      expect(
+        container.read(focusProvider).librarySort,
+        LibrarySort.defaultOrder,
+      );
+    });
+
+    test('- opens search keyboard and B clears query before leaving', () async {
+      final container = await setUp();
+      final shell = container.read(shellControllerProvider.notifier);
+      openAllSoftware(container);
+      final total = container.read(focusProvider).currentEntries.length;
+
+      shell.navigate(NavKey.minus);
+      final entry = container.read(textEntryProvider);
+      expect(entry, isNotNull);
+      expect(entry!.request.allowEmpty, isTrue);
+
+      final textNotifier = container.read(textEntryProvider.notifier);
+      textNotifier.edit((model) => model.insert('e1'));
+      expect(textNotifier.submit(), isTrue);
+      await pumpEventQueue();
+
+      var focus = container.read(focusProvider);
+      expect(focus.libraryQuery, 'e1');
+      expect(focus.tileIndex, 0);
+      expect(focus.currentEntries.length, lessThan(total));
+      expect(
+        focus.currentEntries.every((n) => n.title.toLowerCase().contains('e1')),
+        isTrue,
+      );
+
+      // First B clears the search query while staying in "All software".
+      shell.navigate(NavKey.b);
+      focus = container.read(focusProvider);
+      expect(focus.currentFolder, isA<AllSoftwareFolder>());
+      expect(focus.libraryQuery, isEmpty);
+      expect(focus.currentEntries, hasLength(total));
+
+      // Second B leaves "All software".
+      shell.navigate(NavKey.b);
+      expect(container.read(focusProvider).currentFolder, isNull);
+    });
+
+    test('sort and search reset when closing and reopening the grid', () async {
+      final container = await setUp();
+      openAllSoftware(container);
+      final focusNotifier = container.read(focusProvider.notifier);
+      focusNotifier.cycleLibrarySort();
+      focusNotifier.setLibraryQuery('e1');
+      expect(
+        container.read(focusProvider).librarySort,
+        LibrarySort.alphabetical,
+      );
+      expect(container.read(focusProvider).libraryQuery, 'e1');
+
+      focusNotifier.back();
+      expect(
+        container.read(focusProvider).librarySort,
+        LibrarySort.defaultOrder,
+      );
+      expect(container.read(focusProvider).libraryQuery, isEmpty);
+
+      expect(focusNotifier.openSelectedFolder(), isTrue);
+      expect(
+        container.read(focusProvider).currentFolder,
+        isA<AllSoftwareFolder>(),
+      );
+      expect(
+        container.read(focusProvider).librarySort,
+        LibrarySort.defaultOrder,
+      );
+      expect(container.read(focusProvider).libraryQuery, isEmpty);
+    });
+
+    test(
+      'pageUp and pageDown jump by rows inside an open folder grid',
+      () async {
+        final container = await setUp();
+        openAllSoftware(container);
+        final focus = container.read(focusProvider.notifier);
+        focus.setTilesPerRow(3);
+
+        expect(focus.pageUp(), isFalse);
+        expect(focus.pageDown(), isTrue);
+        expect(container.read(focusProvider).tileIndex, 9);
+        expect(focus.pageDown(), isTrue);
+        final last = container.read(focusProvider).currentEntries.length - 1;
+        expect(container.read(focusProvider).tileIndex, last);
+        expect(focus.pageDown(), isFalse);
+        expect(focus.pageUp(2), isTrue);
+        expect(container.read(focusProvider).tileIndex, last - 6);
+      },
+    );
   });
 }

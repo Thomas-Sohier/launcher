@@ -168,8 +168,11 @@ void main() {
     expect(h.nav.subPage, isNull);
     expect((h.nav.onContent, h.nav.rowIndex), (true, 2));
 
-    // Left goes back one level too, not to the sidebar.
+    // Left stays on the sub-page; B goes back one level.
     await h.press([NavKey.a, NavKey.left]);
+    expect(h.nav.subPage, const ApplicationSubPage('two', 2));
+    expect(h.nav.onContent, isTrue);
+    await h.press([NavKey.b]);
     expect(h.nav.subPage, isNull);
     expect(h.nav.onContent, isTrue);
 

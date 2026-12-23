@@ -37,7 +37,6 @@ void main() {
     nav.down();
     nav.down();
     nav.intoContent();
-    nav.down();
     nav.down(); // "Interface size" stepper row
     expect(nav.startEditing(100), isTrue);
     await tester.pumpAndSettle();

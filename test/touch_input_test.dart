@@ -8,14 +8,22 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/application/power_port.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -27,7 +35,42 @@ class _RecordingPower implements PowerPort {
   Future<void> execute(PowerAction action) async => executed.add(action);
 }
 
-Future<ProviderContainer> _shell() async {
+class _FakeConnectivity implements ConnectivityPort {
+  ConnectivityStatus status = const ConnectivityStatus(
+    wifi: true,
+    bluetooth: false,
+  );
+  final calls = <String>[];
+
+  @override
+  Future<ConnectivityStatus> read() async => status;
+
+  @override
+  Stream<ConnectivityStatus> watch() => const Stream.empty();
+
+  @override
+  Future<void> setWifi({required bool on}) async {
+    calls.add('wifi:$on');
+    status = status.copyWith(wifi: on);
+  }
+
+  @override
+  Future<void> setBluetooth({required bool on}) async {
+    calls.add('bt:$on');
+    status = status.copyWith(bluetooth: on);
+  }
+
+  @override
+  Future<void> setAirplaneMode({required bool on}) async {
+    calls.add('airplane:$on');
+    status = ConnectivityStatus(wifi: !on, bluetooth: !on);
+  }
+}
+
+Future<ProviderContainer> _shell({
+  _FakeConnectivity? connectivity,
+  List<MenuSection> sections = const [],
+}) async {
   final input = ManualInputService();
   await input.start([]);
   final container = ProviderContainer(
@@ -38,8 +81,11 @@ Future<ProviderContainer> _shell() async {
       compositorWarningProvider.overrideWithValue(null),
       settingsProvider.overrideWithValue(const Settings(showClock: false)),
       assetsRootProvider.overrideWithValue('/unused'),
-      sectionsProvider.overrideWithValue(const []),
+      sectionsProvider.overrideWithValue(sections),
       powerPortProvider.overrideWithValue(_RecordingPower()),
+      connectivityPortProvider.overrideWithValue(
+        connectivity ?? _FakeConnectivity(),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -89,6 +135,97 @@ void main() {
           .touch(const TouchItem(TouchArea.tile, 3));
 
       expect(container.read(modalProvider), menu);
+    });
+
+    test('quick menu toggle tile responds in a single tap', () async {
+      final connectivity = _FakeConnectivity();
+      final container = await _shell(connectivity: connectivity);
+      await container.read(connectivityProvider.notifier).load();
+      final shell = container.read(shellControllerProvider.notifier);
+      container.read(modalProvider.notifier).show(const QuickMenuState());
+
+      shell.touch(const TouchItem(TouchArea.choice, QuickRow.wifi));
+      await pumpEventQueue();
+
+      expect(
+        (container.read(modalProvider) as QuickMenuState).selected,
+        QuickRow.wifi,
+      );
+      expect(connectivity.calls, ['wifi:false']);
+    });
+
+    test('quick menu advanced row opens and closes in a single tap', () async {
+      final container = await _shell();
+      final shell = container.read(shellControllerProvider.notifier);
+      container.read(modalProvider.notifier).show(const QuickMenuState());
+
+      shell.touch(const TouchItem(TouchArea.choice, QuickRow.advanced));
+      expect(
+        container.read(modalProvider),
+        const QuickMenuState(selected: QuickRow.advanced, advancedOpen: true),
+      );
+
+      shell.touch(const TouchItem(TouchArea.choice, QuickRow.advanced));
+      expect(
+        container.read(modalProvider),
+        const QuickMenuState(selected: QuickRow.advanced),
+      );
+    });
+
+    test('settings sidebar category opens in a single tap', () async {
+      final container = await _shell();
+      final shell = container.read(shellControllerProvider.notifier);
+      shell.openSettings();
+
+      shell.touch(const TouchItem(TouchArea.settingsCategory, 4));
+      final nav = container.read(settingsNavProvider);
+      expect(nav.categoryIndex, 4);
+      expect(nav.onContent, isTrue);
+    });
+
+    test('home tiles stay two-tap', () async {
+      final container = await _shell(
+        sections: const [
+          MenuSection(
+            name: 'Apps',
+            entries: [
+              MenuEntry(id: 'a', title: 'A', exec: 'a'),
+              MenuEntry(id: 'b', title: 'B', exec: 'b'),
+            ],
+          ),
+        ],
+      );
+      final shell = container.read(shellControllerProvider.notifier);
+
+      shell.touch(const TouchItem(TouchArea.tile, 1));
+      expect(container.read(modalProvider), isNull);
+    });
+
+    test('destructive confirmations stay two-tap', () async {
+      final container = await _shell();
+      final shell = container.read(shellControllerProvider.notifier);
+
+      for (final modal in <LauncherModal>[
+        const PowerConfirmState(PowerAction.powerOff),
+        const CloseGameState(),
+        const RemoveConfirmState(RemoveTarget.gameFolder, '/a', name: 'A'),
+        const SessionSwitchState(
+          running: MenuEntry(id: 'a', title: 'A', exec: 'a'),
+          target: MenuEntry(id: 'b', title: 'B', exec: 'b'),
+        ),
+      ]) {
+        container.read(modalProvider.notifier).show(modal);
+        final confirmValue = switch (modal) {
+          PowerConfirmState() => PowerConfirmChoice.confirm,
+          CloseGameState() => CloseGameChoice.close,
+          RemoveConfirmState() => RemoveChoice.remove,
+          SessionSwitchState() => SessionSwitchChoice.close,
+          _ => throw StateError('unexpected modal'),
+        };
+        shell.touch(TouchItem(TouchArea.choice, confirmValue));
+        expect(container.read(modalProvider), isNot(modal));
+        expect(container.read(modalProvider), isNotNull);
+      }
     });
   });
 

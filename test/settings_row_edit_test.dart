@@ -121,9 +121,9 @@ void main() {
     expect(config.saved.single.folderSources, {'from-a-newer-version'});
   });
 
-  test('the volume is a number, 5 to 100 %, by 5 or 20', () async {
+  test('the effect volume is a number, 5 to 100 %, by 5 or 20', () async {
     final (container, config, press) = await open(
-      'Volume',
+      'Effect volume',
       const Settings(soundVolume: .73),
     );
     press(NavKey.a);

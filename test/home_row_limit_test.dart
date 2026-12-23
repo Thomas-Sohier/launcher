@@ -233,7 +233,6 @@ void main() {
       press(NavKey.down); // Display
       press(NavKey.right);
       press(NavKey.down);
-      press(NavKey.down);
       expect(container.read(settingsNavProvider).row!.label, 'Interface size');
 
       press(NavKey.a);

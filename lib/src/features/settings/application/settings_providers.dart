@@ -172,6 +172,33 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     return false;
   }
 
+  /// Jumps up by [step] selectable rows in the content pane, clamped to the
+  /// first row.
+  bool pageUp([int step = 5]) => _pageBy(-step);
+
+  /// Jumps down by [step] selectable rows in the content pane, clamped to the
+  /// last row.
+  bool pageDown([int step = 5]) => _pageBy(step);
+
+  bool _pageBy(int delta) {
+    if (_busy || !state.onContent || delta == 0) return false;
+    final rows = _selectable();
+    final int nextRow;
+    if (delta < 0) {
+      final above = rows.where((i) => i < state.rowIndex).toList();
+      if (above.isEmpty) return false;
+      final offset = above.length + delta;
+      nextRow = above[offset < 0 ? 0 : offset];
+    } else {
+      final below = rows.where((i) => i > state.rowIndex).toList();
+      if (below.isEmpty) return false;
+      final offset = delta - 1;
+      nextRow = below[offset >= below.length ? below.length - 1 : offset];
+    }
+    state = state.copyWith(rowIndex: nextRow);
+    return true;
+  }
+
   bool intoContent() {
     if (_busy || state.onContent) return false;
     final selectable = _selectable();

@@ -24,17 +24,25 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 class QuickMenuInput extends ShellInput {
   QuickMenuInput(super.ref) {
     // Remembers where the player was, whoever closes the menu (in memory).
     ref.listen(modalProvider, (_, next) {
-      if (next is QuickMenuState) _last = next;
+      if (next is QuickMenuState) {
+        _last = next;
+        if (next.selected != QuickRow.airplane) _airplaneArmedAt = null;
+      } else {
+        _airplaneArmedAt = null;
+      }
     });
   }
 
   QuickMenuState? _last;
   var _loaded = false;
+  Duration? _airplaneArmedAt;
+  static const _airplaneConfirmWindow = Duration(seconds: 4);
 
   /// The quick-menu key: opens, or closes when already up.
   void toggle() {
@@ -132,6 +140,7 @@ class QuickMenuInput extends ShellInput {
 
   Future<void> close() async {
     Log.quickMenu.info('quick menu close requested');
+    _airplaneArmedAt = null;
     sfx(SoundEffect.menuClose);
     modal.hide();
     await lifecycle?.closeQuickMenu();
@@ -333,6 +342,18 @@ class QuickMenuInput extends ShellInput {
 
   /// A on a tile flips it.
   Future<void> _toggle(QuickRow row) async {
+    if (row == QuickRow.airplane &&
+        ref.read(connectivityProvider).airplane == false) {
+      final now = ref.read(monotonicClockProvider)();
+      final armedAt = _airplaneArmedAt;
+      if (armedAt == null || now - armedAt >= _airplaneConfirmWindow) {
+        _airplaneArmedAt = now;
+        sfx(SoundEffect.move);
+        say('Press A again to enable Airplane mode (turns off Bluetooth)');
+        return;
+      }
+      _airplaneArmedAt = null;
+    }
     sfx(SoundEffect.move);
     try {
       if (row.sensor case final sensor?) {

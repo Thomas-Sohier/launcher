@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/options/models/options_menu_state.d
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
@@ -42,23 +43,40 @@ class HomeInput extends ShellInput {
       case NavKey.down:
         cursor(moved: focus.down());
       case NavKey.l:
-      case NavKey.minus:
         section(
           changed: _inLibrary
               ? focus.cycleLibraryFilter(-1)
               : focus.previousSection(),
         );
       case NavKey.r:
-      case NavKey.plus:
         section(
           changed: _inLibrary
               ? focus.cycleLibraryFilter(1)
               : focus.nextSection(),
         );
+      case NavKey.l2:
+        cursor(moved: focus.pageUp());
+      case NavKey.r2:
+        cursor(moved: focus.pageDown());
+      case NavKey.minus:
+        if (_inLibrary) {
+          run(_openLibrarySearch());
+        } else {
+          section(changed: focus.previousSection());
+        }
+      case NavKey.plus:
+        section(
+          changed: _inLibrary ? focus.cycleLibrarySort() : focus.nextSection(),
+        );
       case NavKey.a:
         _throttledConfirm();
       case NavKey.b:
-        if (focus.back()) sfx(SoundEffect.back);
+        if (_inLibrary && ref.read(focusProvider).libraryQuery.isNotEmpty) {
+          focus.setLibraryQuery('');
+          sfx(SoundEffect.back);
+        } else if (focus.back()) {
+          sfx(SoundEffect.back);
+        }
       case NavKey.x:
         _openOptions();
       case NavKey.y:
@@ -126,6 +144,25 @@ class HomeInput extends ShellInput {
   /// In the "All software" grid, L/R change its filter instead of the section.
   bool get _inLibrary =>
       ref.read(focusProvider).currentFolder is AllSoftwareFolder;
+
+  Future<void> _openLibrarySearch() async {
+    final current = ref.read(focusProvider).libraryQuery;
+    sfx(SoundEffect.menuOpen);
+    final answer = await ref
+        .read(textEntryProvider.notifier)
+        .open(
+          TextEntryRequest(
+            title: strings.text('Search library'),
+            initialText: current,
+            placeholder: strings.text('Title'),
+            maxLength: 48,
+            allowEmpty: true,
+          ),
+        );
+    if (answer == null) return;
+    if (!ref.read(focusProvider.notifier).setLibraryQuery(answer)) return;
+    sfx(SoundEffect.select);
+  }
 
   void _onDockAction(DockAction action) {
     switch (action) {

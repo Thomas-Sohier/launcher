@@ -9,6 +9,8 @@ enum NavKey {
   y,
   l,
   r,
+  l2,
+  r2,
   plus,
   minus,
 

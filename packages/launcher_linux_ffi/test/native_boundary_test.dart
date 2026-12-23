@@ -20,6 +20,16 @@ void main() {
     );
   });
 
+  test('EVIOCGABS ioctl adds the axis code to the low nr byte', () {
+    expect(EvdevDevice.absInfoIoctl(0x00), 0x80184540); // ABS_X
+    expect(EvdevDevice.absInfoIoctl(0x01), 0x80184541); // ABS_Y
+    expect(EvdevDevice.absInfoIoctl(0x04), 0x80184544); // ABS_RY
+    expect(EvdevDevice.absInfoIoctl(0x10), 0x80184550); // ABS_HAT0X
+    expect(EvdevDevice.absInfoIoctl(0x3f), 0x8018457f); // max valid
+    expect(() => EvdevDevice.absInfoIoctl(-1), throwsRangeError);
+    expect(() => EvdevDevice.absInfoIoctl(0x40), throwsRangeError);
+  });
+
   test('native operations reject unsupported platforms at call time', () {
     expect(() => EvdevDevice.open('/unused'), throwsUnsupportedError);
     expect(PosixSignals.new, throwsUnsupportedError);

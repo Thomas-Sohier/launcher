@@ -121,6 +121,9 @@ class AppStrings {
   String filterLabel(String filter, int count) =>
       '‹ ${text(filter)} · $count ›';
 
+  /// French guillemets (`« text »`) or English typographic quotes (`“text”`).
+  String quoted(String value) => isFrench ? '« $value »' : '“$value”';
+
   /// The Guide row: a verb, where the Power menu's "Sleep" is a noun.
   String get sleepAction => isFrench ? 'Mettre en veille' : 'Sleep';
 
@@ -345,6 +348,7 @@ const _fr = <String, String>{
       'Inactivité à l’accueil ; la machine ne se met pas en veille',
   'steamos-manager is not available': 'steamos-manager est indisponible',
   'System Settings': 'Paramètres système',
+  'System': 'Système',
   'Language': 'Langue',
   'Automatic': 'Automatique',
   'French': 'Français',
@@ -629,6 +633,7 @@ const _fr = <String, String>{
   'Power off': 'Éteindre',
   'Options': 'Options',
   'Favorites': 'Favoris',
+  'Favorite': 'Favori',
   'All software': 'Tous les logiciels',
   'Last launched': 'Dernier lancement',
   'All': 'Tout',
@@ -681,6 +686,7 @@ const _fr = <String, String>{
       'Le prochain geste deviendra votre bouton Guide.',
   'Cancel': 'Annuler',
   'Volume': 'Volume',
+  'Effect volume': 'Volume des effets',
   'Orange': 'Orange',
   'Cyan': 'Cyan',
   'Games': 'Jeux',
@@ -796,4 +802,12 @@ const _fr = <String, String>{
   'Scanning game folders…': 'Analyse des dossiers de jeux…',
   'Could not scan the game folders':
       'Impossible d’analyser les dossiers de jeux',
+  'Search': 'Recherche',
+  'Sort': 'Tri',
+  'Search library': 'Rechercher dans la bibliothèque',
+  'Title': 'Titre',
+  'Recent': 'Récent',
+  'No matching applications': 'Aucune application correspondante',
+  'Press A again to enable Airplane mode (turns off Bluetooth)':
+      'Appuyez à nouveau sur A pour activer le mode avion (coupe le Bluetooth)',
 };

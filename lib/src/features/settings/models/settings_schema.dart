@@ -355,7 +355,6 @@ final List<CatDef> kSettingsSchema = [
   const CatDef('Applications', Icons.apps_rounded, [], listsApplications: true),
   CatDef('Graphics', Icons.auto_awesome_outlined, enhancementRows()),
   CatDef('Display', Icons.palette_outlined, [
-    RowDef('Language', editor: _languageEditor),
     RowDef('Accent colour', editor: _accentEditor, swatch: (s) => s.accent),
     RowDef(
       'Interface size',
@@ -370,27 +369,9 @@ final List<CatDef> kSettingsSchema = [
       ),
     ),
     RowDef(
-      'Tile shape',
-      editor: _tileRatioEditor,
-      preview: (s) => s.tileAspectRatio,
-    ),
-    RowDef(
-      'Screen off',
-      editor: _screenOffEditor,
-      needsScreenBlanking: true,
-      description: 'Idle time on the home screen; the machine stays awake',
-    ),
-    RowDef(
       'Animations',
       action: SettingsRowAction.toggleAnimations,
       toggle: (v, s) => s.animations,
-    ),
-    RowDef(
-      'Charge limit',
-      action: SettingsRowAction.toggleChargeLimit,
-      toggle: (v, s) => v.chargeLimit == ChargeLimit.on,
-      needsChargeLimit: true,
-      description: 'Stops before 100 % to spare the battery',
     ),
   ]),
   CatDef('Home', Icons.home_outlined, [
@@ -423,6 +404,11 @@ final List<CatDef> kSettingsSchema = [
         read: (s) => s.gridColumns,
         apply: (s, columns) => s.copyWith(gridColumns: columns),
       ),
+    ),
+    RowDef(
+      'Tile shape',
+      editor: _tileRatioEditor,
+      preview: (s) => s.tileAspectRatio,
     ),
     const RowDef('Status bar', isSectionHeading: true),
     RowDef('Clock', editor: _clockEditor),
@@ -460,7 +446,7 @@ final List<CatDef> kSettingsSchema = [
       toggle: (v, s) => s.soundEffects,
     ),
     RowDef(
-      'Volume',
+      'Effect volume',
       editor: NumberEditor<Settings>(
         minimum: 5,
         maximum: 100,
@@ -485,6 +471,22 @@ final List<CatDef> kSettingsSchema = [
       value: (v, s, strings) => strings.connectedControllers(v.gamepadCount),
       action: SettingsRowAction.openControllers,
       navigates: true,
+    ),
+  ]),
+  CatDef('System', Icons.tune_rounded, [
+    RowDef('Language', editor: _languageEditor),
+    RowDef(
+      'Screen off',
+      editor: _screenOffEditor,
+      needsScreenBlanking: true,
+      description: 'Idle time on the home screen; the machine stays awake',
+    ),
+    RowDef(
+      'Charge limit',
+      action: SettingsRowAction.toggleChargeLimit,
+      toggle: (v, s) => v.chargeLimit == ChargeLimit.on,
+      needsChargeLimit: true,
+      description: 'Stops before 100 % to spare the battery',
     ),
   ]),
   CatDef('About', Icons.info_outline, browsable: true, [

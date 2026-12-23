@@ -6,6 +6,8 @@ class GamepadCode {
   static const int btnWest = 0x134; // X / Carré / Y (Nintendo)
   static const int btnTl = 0x136; // LB / L1 / L
   static const int btnTr = 0x137; // RB / R1 / R
+  static const int btnTl2 = 0x138; // LT / L2 / ZL
+  static const int btnTr2 = 0x139; // RT / R2 / ZR
   static const int btnSelect = 0x13a; // View / Share / "-" / Select
   static const int btnStart = 0x13b; // Menu / Options / "+" / Start
   static const int btnMode = 0x13c; // Guide / Xbox / PS / Home
@@ -27,6 +29,8 @@ class GamepadCode {
     btnWest: 'X / Square',
     btnTl: 'LB / L1',
     btnTr: 'RB / R1',
+    btnTl2: 'LT / L2',
+    btnTr2: 'RT / R2',
     btnSelect: 'View / Minus / Select',
     btnStart: 'Menu / Plus / Start',
     btnMode: 'Guide / Home',

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_screen.dart';
@@ -24,6 +25,7 @@ import 'package:switch_launcher/src/features/power/presentation/power_confirm_di
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
 import 'package:switch_launcher/src/features/session_switch/presentation/session_switch_dialog.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
@@ -195,7 +197,11 @@ class _HomeFooterHost extends ConsumerWidget {
             : 'Resume',
       ),
     );
-    // In the "All software" grid, L/R pick its filter instead of the section.
+    // In the "All software" grid, L/R pick its filter, + cycles sort and −
+    // opens search.
+    final inLibrary = ref.watch(
+      focusProvider.select((s) => s.currentFolder is AllSoftwareFolder),
+    );
     final filter = ref.watch(
       focusProvider.select(
         (s) => s.currentFolder is AllSoftwareFolder
@@ -205,6 +211,9 @@ class _HomeFooterHost extends ConsumerWidget {
               )
             : null,
       ),
+    );
+    final sectionName = ref.watch(
+      focusProvider.select((s) => _sectionLabel(s, strings)),
     );
     return HomeFooter(
       metrics: metrics,
@@ -216,11 +225,19 @@ class _HomeFooterHost extends ConsumerWidget {
           )
           ? ref.watch(weakestControllerBatteryProvider)
           : null,
-      sectionName: ref.watch(focusProvider.select(_sectionLabel)),
+      sectionName: sectionName,
       canSwitchSection:
-          filter == null &&
+          !inLibrary &&
           ref.watch(focusProvider.select((s) => s.sections.length > 1)),
       filterLabel: filter,
+      showLibraryHints: inLibrary,
+      showTileActions: ref.watch(
+        focusProvider.select(
+          (s) =>
+              s.region == FocusRegion.tiles &&
+              s.selectedNode is CatalogApplication,
+        ),
+      ),
       canGoBack: ref.watch(
         focusProvider.select((s) => s.folderPath.isNotEmpty),
       ),
@@ -271,10 +288,17 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       favorites: ref.watch(favoriteEntryIdsProvider),
     );
     _publishTilesPerRow();
-    // What replaces the whole set of tiles: a folder, a section, a filter.
+    // What replaces the whole set of tiles: a folder, a section, a filter,
+    // a sort order or a search query.
     final view = ref.watch(
       focusProvider.select(
-        (s) => (s.folderPath.join('/'), s.sectionIndex, s.libraryFilter),
+        (s) => (
+          s.folderPath.join('/'),
+          s.sectionIndex,
+          s.libraryFilter,
+          s.librarySort,
+          s.libraryQuery,
+        ),
       ),
     );
     final depth = ref.read(focusProvider).folderPath.length;
@@ -286,7 +310,15 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       // A new view starts its scroll where it is, without a glide.
       child: KeyedSubtree(
         key: ValueKey((view.$1, view.$2)),
-        child: _tiles(folderOpen, entries, selection, sessionId),
+        child: _tiles(
+          folderOpen,
+          entries,
+          selection,
+          sessionId,
+          emptyMessage: view.$5.isNotEmpty
+              ? context.launcher.strings.text('No matching applications')
+              : null,
+        ),
       ),
     );
   }
@@ -295,8 +327,9 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
     bool folderOpen,
     List<CatalogNode> entries,
     ({int selectedIndex, bool focused, Set<String> favorites}) selection,
-    String? sessionId,
-  ) {
+    String? sessionId, {
+    String? emptyMessage,
+  }) {
     if (!folderOpen) {
       return TileRow(
         entries: entries,
@@ -314,6 +347,7 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
       metrics: widget.metrics,
       favorites: selection.favorites,
       sessionId: sessionId,
+      emptyMessage: emptyMessage,
     );
   }
 
@@ -332,9 +366,18 @@ class _FocusedTilesState extends ConsumerState<_FocusedTiles> {
 
 /// Section label shown in the footer: the open folder adds a breadcrumb
 /// (`Accueil › PC local`) so the depth is visible without a second header.
-String? _sectionLabel(FocusState focus) {
+/// Inside "All software", a non-default sort and an active search query follow
+/// discreetly on the same line.
+String? _sectionLabel(FocusState focus, AppStrings strings) {
   final breadcrumb = focus.breadcrumb;
-  return breadcrumb.isEmpty
+  final base = breadcrumb.isEmpty
       ? focus.currentSection?.name
       : breadcrumb.join(' › ');
+  if (focus.currentFolder is! AllSoftwareFolder || base == null) return base;
+  return [
+    base,
+    if (focus.librarySort != LibrarySort.defaultOrder)
+      strings.text(focus.librarySort.label),
+    if (focus.libraryQuery.isNotEmpty) strings.quoted(focus.libraryQuery),
+  ].join(' · ');
 }

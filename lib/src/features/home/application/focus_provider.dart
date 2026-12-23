@@ -178,6 +178,8 @@ class FocusNotifier extends Notifier<FocusState> {
     state = state.copyWith(
       folderPath: path,
       libraryFilter: LibraryFilter.all,
+      librarySort: LibrarySort.defaultOrder,
+      libraryQuery: '',
       tileIndex: index < 0 ? 0 : index,
       region: FocusRegion.tiles,
     );
@@ -185,7 +187,13 @@ class FocusNotifier extends Notifier<FocusState> {
   }
 
   bool back() {
-    if (state.folderPath.isEmpty) return false;
+    if (state.folderPath.isEmpty) {
+      if (state.region == FocusRegion.dock) {
+        state = state.copyWith(region: FocusRegion.tiles);
+        return true;
+      }
+      return false;
+    }
     final folderId = state.folderPath.last;
     final remembered = {...state.rememberedSelectionByPath};
     final selected = state.selectedNode;
@@ -194,6 +202,8 @@ class FocusNotifier extends Notifier<FocusState> {
     final parent = state.copyWith(
       folderPath: path,
       libraryFilter: LibraryFilter.all,
+      librarySort: LibrarySort.defaultOrder,
+      libraryQuery: '',
       rememberedSelectionByPath: remembered,
       region: FocusRegion.tiles,
     );
@@ -211,10 +221,21 @@ class FocusNotifier extends Notifier<FocusState> {
       // Inside a folder the tiles form a grid: down moves one row down. The
       // dock is hidden there, so the last row is a stop.
       if (state.isFolderOpen) {
+        final length = state.currentEntries.length;
+        if (length == 0) return false;
+        final lastIndex = length - 1;
         final next = state.tileIndex + state.tilesPerRow;
-        if (next >= state.currentEntries.length) return false;
-        state = state.copyWith(tileIndex: next);
-        return true;
+        if (next <= lastIndex) {
+          state = state.copyWith(tileIndex: next);
+          return true;
+        }
+        final currentRow = state.tileIndex ~/ state.tilesPerRow;
+        final lastRow = lastIndex ~/ state.tilesPerRow;
+        if (currentRow < lastRow) {
+          state = state.copyWith(tileIndex: lastIndex);
+          return true;
+        }
+        return false;
       }
       state = state.copyWith(region: FocusRegion.dock);
       return true;
@@ -277,6 +298,59 @@ class FocusNotifier extends Notifier<FocusState> {
       tileIndex: 0,
       region: FocusRegion.tiles,
     );
+    return true;
+  }
+
+  /// In the "All software" grid, cycles its sort order and puts the cursor on
+  /// the first tile. False outside the grid.
+  bool cycleLibrarySort() {
+    if (state.currentFolder is! AllSoftwareFolder) return false;
+    final next = state.librarySort.next();
+    if (next == state.librarySort) return false;
+    state = state.copyWith(
+      librarySort: next,
+      tileIndex: 0,
+      region: FocusRegion.tiles,
+    );
+    return true;
+  }
+
+  /// In the "All software" grid, sets the title search query and puts the
+  /// cursor on the first tile. False outside the grid or when unchanged.
+  bool setLibraryQuery(String query) {
+    if (state.currentFolder is! AllSoftwareFolder) return false;
+    final normalized = query.trim();
+    if (normalized == state.libraryQuery) return false;
+    state = state.copyWith(
+      libraryQuery: normalized,
+      tileIndex: 0,
+      region: FocusRegion.tiles,
+    );
+    return true;
+  }
+
+  /// Moves up by [rows] rows inside an open folder grid.
+  bool pageUp([int rows = 3]) {
+    if (state.region != FocusRegion.tiles || !state.isFolderOpen) return false;
+    if (state.currentEntries.isEmpty || state.tileIndex == 0) return false;
+    final step = math.max(1, rows) * state.tilesPerRow;
+    final next = math.max(0, state.tileIndex - step);
+    if (next == state.tileIndex) return false;
+    state = state.copyWith(tileIndex: next);
+    return true;
+  }
+
+  /// Moves down by [rows] rows inside an open folder grid.
+  bool pageDown([int rows = 3]) {
+    if (state.region != FocusRegion.tiles || !state.isFolderOpen) return false;
+    final length = state.currentEntries.length;
+    if (length == 0) return false;
+    final lastIndex = length - 1;
+    if (state.tileIndex >= lastIndex) return false;
+    final step = math.max(1, rows) * state.tilesPerRow;
+    final next = math.min(lastIndex, state.tileIndex + step);
+    if (next == state.tileIndex) return false;
+    state = state.copyWith(tileIndex: next);
     return true;
   }
 

@@ -208,14 +208,19 @@ class QuickMenuState implements LauncherModal {
 
   QuickMenuState at(QuickItem row) => copyWith(selected: row);
 
-  /// One line up or down, wrapping; a line is entered on its first row.
+  /// One line up or down, wrapping; keeps the current column clamped to the
+  /// target line's length.
   QuickMenuState moved(int delta, List<List<QuickItem>> lines) {
     if (lines.isEmpty) return this;
     final index = lines.indexWhere((line) => line.contains(selected));
-    final next = index < 0
-        ? (delta > 0 ? 0 : lines.length - 1)
-        : (index + delta) % lines.length;
-    return at(lines[next].first);
+    if (index < 0) {
+      final next = delta > 0 ? 0 : lines.length - 1;
+      return at(lines[next].first);
+    }
+    final col = lines[index].indexOf(selected);
+    final next = (index + delta) % lines.length;
+    final target = lines[next];
+    return at(target[col.clamp(0, target.length - 1)]);
   }
 
   /// Left or right inside a line of several rows; stays at its ends.

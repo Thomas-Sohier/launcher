@@ -4,8 +4,9 @@
 // keyboard already repeats through the OS. Holding a direction would otherwise
 // force the user to hammer the button to cross a long row. The shell feeds
 // every [NavEvent] here: the first press navigates at once (the shell does
-// that), then after [initialDelay] the key is replayed every [interval] until
-// it is released.
+// that), then after [initialDelay] the key repeats, accelerating smoothly from
+// [interval] down to [fastInterval] over [accelerateAfter] ticks until it is
+// released.
 //
 // Only the four directions repeat, unless [repeats] says otherwise (the virtual
 // keyboard adds delete and the caret). Repetition stops on release, when another
@@ -20,8 +21,10 @@ class KeyRepeater {
   KeyRepeater({
     required this.onRepeat,
     required this.surface,
-    this.initialDelay = const Duration(milliseconds: 400),
-    this.interval = const Duration(milliseconds: 90),
+    this.initialDelay = const Duration(milliseconds: 380),
+    this.interval = const Duration(milliseconds: 110),
+    this.fastInterval = const Duration(milliseconds: 65),
+    this.accelerateAfter = 8,
     bool Function(NavKey key)? repeats,
   }) : repeats = repeats ?? repeatable.contains;
 
@@ -39,12 +42,15 @@ class KeyRepeater {
 
   final Duration initialDelay;
   final Duration interval;
+  final Duration fastInterval;
+  final int accelerateAfter;
 
   static const repeatable = {NavKey.up, NavKey.down, NavKey.left, NavKey.right};
 
   NavKey? _held;
   Object? _origin;
   Timer? _timer;
+  int _ticks = 0;
 
   /// The key being repeated, if any.
   NavKey? get held => _held;
@@ -58,15 +64,20 @@ class KeyRepeater {
       if (origin == null) return;
       _held = event.key;
       _origin = origin;
-      _timer = Timer(initialDelay, _start);
+      _timer = Timer(initialDelay, _tick);
     } else if (event.key == _held) {
       cancel();
     }
   }
 
-  void _start() {
-    _tick();
-    if (_held != null) _timer = Timer.periodic(interval, (_) => _tick());
+  Duration _nextInterval() {
+    if (accelerateAfter <= 0 || fastInterval >= interval) return interval;
+    final progress = ((_ticks - 1) / accelerateAfter).clamp(0.0, 1.0);
+    final startUs = interval.inMicroseconds;
+    final endUs = fastInterval.inMicroseconds;
+    return Duration(
+      microseconds: (startUs + (endUs - startUs) * progress).round(),
+    );
   }
 
   void _tick() {
@@ -76,7 +87,12 @@ class KeyRepeater {
       cancel();
       return;
     }
+    _timer = null;
+    _ticks++;
     onRepeat(key);
+    if (_held == key && _timer == null) {
+      _timer = Timer(_nextInterval(), _tick);
+    }
   }
 
   void cancel() {
@@ -84,5 +100,6 @@ class KeyRepeater {
     _timer = null;
     _held = null;
     _origin = null;
+    _ticks = 0;
   }
 }

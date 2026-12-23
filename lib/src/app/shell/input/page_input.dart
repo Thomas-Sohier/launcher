@@ -48,15 +48,18 @@ class SettingsInput extends ShellInput {
       case NavKey.down:
         cursor(moved: notifier.down());
       case NavKey.left:
-        // On a sub-page, left goes back one level, not to the sidebar.
+        // On a sub-page, B goes back; left stays on the page.
         if (nav.subPage != null) {
-          sfx(SoundEffect.back);
-          notifier.closeSubPage();
+          sfx(SoundEffect.boundary);
         } else {
           cursor(moved: notifier.backToSidebar());
         }
       case NavKey.right:
         cursor(moved: notifier.intoContent());
+      case NavKey.l2:
+        cursor(moved: notifier.pageUp());
+      case NavKey.r2:
+        cursor(moved: notifier.pageDown());
       case NavKey.l:
       case NavKey.minus:
         sfx(SoundEffect.section);

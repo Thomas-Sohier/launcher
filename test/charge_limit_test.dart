@@ -184,12 +184,12 @@ void main() {
     });
 
     test('the row exists only where the charge can be limited', () async {
-      final display = kSettingsSchema.firstWhere((c) => c.title == 'Display');
-      final row = display.rows.indexWhere((r) => r.label == 'Charge limit');
+      final system = kSettingsSchema.firstWhere((c) => c.title == 'System');
+      final row = system.rows.indexWhere((r) => r.label == 'Charge limit');
       const settings = Settings();
-      expect(display.selectableRowIndexesFor(settings), isNot(contains(row)));
+      expect(system.selectableRowIndexesFor(settings), isNot(contains(row)));
       expect(
-        display.selectableRowIndexesFor(settings, chargeLimit: true),
+        system.selectableRowIndexesFor(settings, chargeLimit: true),
         contains(row),
       );
     });
