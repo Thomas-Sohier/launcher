@@ -44,11 +44,11 @@ class SessionFollower extends ShellInput {
   ];
 
   /// `running`/`resuming` apply the game's profile; the end of the session
-  /// or the way back to the home restores the global one. Best effort.
+  /// restores it and enters transient home power-save. Best effort.
   void _applyPerfProfile(LifecycleSnapshot snapshot) {
     final applier = ref.read(perfProfileApplierProvider);
     if (snapshot.state.isTerminal) {
-      unawaited(applier.restore());
+      unawaited(applier.enterHome());
     } else if (lifecycle?.guideState != GuideSessionState.retained &&
         (snapshot.state == LifecycleState.running ||
             snapshot.state == LifecycleState.resuming)) {

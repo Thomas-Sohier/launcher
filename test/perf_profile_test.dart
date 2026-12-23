@@ -10,18 +10,26 @@ import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 class _Display implements DisplayPerfPort {
-  @override
-  Future<int?> readActiveRate() async => null;
-
-  _Display(this.log);
+  _Display(
+    this.log, {
+    this.refreshRate = 60,
+    this.screenRates = const [],
+    this.activeRate,
+  });
   final List<String> log;
   bool failFps = false;
+  int? refreshRate;
+  List<int> screenRates;
+  int? activeRate;
   @override
-  Future<DisplayPerfState> read() async => const DisplayPerfState(
+  Future<int?> readActiveRate() async => activeRate;
+  @override
+  Future<DisplayPerfState> read() async => DisplayPerfState(
     fpsLimit: 0,
-    refreshRate: 60,
+    refreshRate: refreshRate,
     sharpness: 5,
     allowTearing: false,
+    screenRates: screenRates,
   );
   @override
   Future<void> setFpsLimit(int fps) async {
@@ -56,11 +64,12 @@ class _Quick implements QuickSettingsPort {
   Future<double?> readBrightness() async => null;
   @override
   Future<QuickSettings> read() async => QuickSettings(
-    profiles: const ['balanced', 'custom'],
+    profiles: availableProfiles,
     profile: profile,
     tdp: await _peek(),
     gpuClock: gpuClock,
   );
+  List<String> availableProfiles = const ['balanced', 'custom'];
   GpuClockRange? gpuClock = const GpuClockRange(
     min: 800,
     max: 2700,
@@ -68,13 +77,13 @@ class _Quick implements QuickSettingsPort {
     manual: false,
   );
   String profile = 'balanced';
+  TdpRange tdpRange = const TdpRange(min: 4, max: 30, current: 15);
 
   /// Relectures pendant lesquelles l'interface TDP n'est pas encore là.
   int late = 0;
 
-  Future<TdpRange?> _peek() async => profile == 'custom' && late == 0
-      ? const TdpRange(min: 4, max: 30, current: 15)
-      : null;
+  Future<TdpRange?> _peek() async =>
+      profile == 'custom' && late == 0 ? tdpRange : null;
 
   @override
   Future<TdpRange?> readTdp() async {
@@ -381,6 +390,277 @@ void main() {
       await applier.apply('h');
       expect(log.first, 'prof:balanced');
       expect(applier.appliedId, 'h');
+    });
+
+    group('home power-save', () {
+      test('caps refresh rate to 60 Hz and TDP to 8 W without modifying '
+          'global profiles', () async {
+        final d = _Display(log, refreshRate: 144, screenRates: [60, 120, 144]);
+        final q = _Quick(log);
+        const saved = PerfProfiles(global: GamePerfProfile(refreshRate: 144));
+        final home = PerfProfileApplier(
+          profiles: () async => saved,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        );
+
+        await home.enterHome();
+        expect(log, ['hz:60', 'fps:60', 'prof:custom', 'tdp:8']);
+        expect(home.isHomePowerSave, isTrue);
+        expect(home.isHomeOverridden, isFalse);
+        expect(home.appliedId, isNull);
+        // Saved global profile untouched.
+        expect(saved.global.refreshRate, 144);
+        expect(saved.global.tdpWatts, isNull);
+
+        // Idempotent while already on Home.
+        log.clear();
+        await home.enterHome();
+        expect(log, isEmpty);
+      });
+
+      test(
+        'caps dynamic refresh (0) when active rate is above 60 Hz',
+        () async {
+          final d = _Display(
+            log,
+            refreshRate: 0,
+            screenRates: [60, 144],
+            activeRate: 144,
+          );
+          final q = _Quick(log)..availableProfiles = const [];
+          final home = PerfProfileApplier(
+            profiles: () async => PerfProfiles.empty,
+            display: d,
+            quick: q,
+            overlay: _Overlay(log),
+          );
+          await home.enterHome();
+          expect(log, ['hz:60', 'fps:60']);
+
+          // When active rate is already <= 60 Hz, nothing written.
+          await home.restore();
+          log.clear();
+          d.activeRate = 60;
+          await home.enterHome();
+          expect(log, isEmpty);
+          expect(home.isHomePowerSave, isFalse);
+        },
+      );
+
+      test(
+        'skips refresh cap if 60 Hz is unsupported or already <= 60 Hz',
+        () async {
+          final no60 = _Display(
+            log,
+            refreshRate: 120,
+            screenRates: [48, 90, 120],
+          );
+          final q = _Quick(log)..availableProfiles = const [];
+          await PerfProfileApplier(
+            profiles: () async => PerfProfiles.empty,
+            display: no60,
+            quick: q,
+            overlay: _Overlay(log),
+          ).enterHome();
+          expect(log, isEmpty);
+
+          final alreadyLow = _Display(
+            log,
+            refreshRate: 40,
+            screenRates: [40, 60, 120],
+          );
+          await PerfProfileApplier(
+            profiles: () async => PerfProfiles.empty,
+            display: alreadyLow,
+            quick: q,
+            overlay: _Overlay(log),
+          ).enterHome();
+          expect(log, isEmpty);
+        },
+      );
+
+      test('clamps home TDP to hardware range and never raises TDP', () async {
+        final d = _Display(log);
+        final q = _Quick(log)
+          ..profile = 'custom'
+          ..tdpRange = const TdpRange(min: 10, max: 30, current: 20);
+        await PerfProfileApplier(
+          profiles: () async => PerfProfiles.empty,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+        ).enterHome();
+        expect(log, ['tdp:10']);
+
+        // Already at 5 W: must not raise to 8 W.
+        log.clear();
+        q.tdpRange = const TdpRange(min: 4, max: 30, current: 5);
+        await PerfProfileApplier(
+          profiles: () async => PerfProfiles.empty,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+        ).enterHome();
+        expect(log, isEmpty);
+      });
+
+      test('rolls back profile if TDP interface never appears', () async {
+        final d = _Display(log);
+        final q = _Quick(log)..late = 1000;
+        final failed = await PerfProfileApplier(
+          profiles: () async => PerfProfiles.empty,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        ).enterHome();
+        expect(failed, [PerfField.tdpWatts]);
+        expect(log, ['prof:custom', 'prof:balanced']);
+        expect(q.profile, 'balanced');
+      });
+
+      test('leaves low-power profile untouched', () async {
+        final d = _Display(log);
+        final q = _Quick(log)
+          ..availableProfiles = const ['low-power', 'balanced', 'custom']
+          ..profile = 'low-power';
+        await PerfProfileApplier(
+          profiles: () async => PerfProfiles.empty,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+        ).enterHome();
+        expect(log, isEmpty);
+      });
+
+      test('game launch restores home baseline before applying game profile '
+          'or full power', () async {
+        final d = _Display(log, refreshRate: 144, screenRates: [60, 144]);
+        final q = _Quick(log);
+        const currentProfiles = PerfProfiles(
+          apps: {'g': GamePerfProfile(fpsLimit: 40, refreshRate: 120)},
+        );
+        final home = PerfProfileApplier(
+          profiles: () async => currentProfiles,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        );
+
+        await home.enterHome();
+        expect(log, ['hz:60', 'fps:60', 'prof:custom', 'tdp:8']);
+
+        // Game with no override gets full baseline restored (not 60 Hz / 8 W).
+        log.clear();
+        await home.apply('plain_game');
+        expect(log, ['prof:balanced', 'fps:0', 'hz:144']);
+        expect(home.isHomePowerSave, isFalse);
+
+        // Returning to Home re-applies transient power-save.
+        log.clear();
+        await home.enterHome();
+        expect(log, ['hz:60', 'fps:60', 'prof:custom', 'tdp:8']);
+        expect(home.isHomePowerSave, isTrue);
+
+        // Launching a game with override restores home baseline then applies.
+        log.clear();
+        await home.apply('g');
+        expect(log, ['prof:balanced', 'fps:0', 'hz:144', 'fps:40', 'hz:120']);
+        expect(home.appliedId, 'g');
+
+        // Returning to Home from game restores game then applies power-save.
+        log.clear();
+        await home.enterHome();
+        expect(log, [
+          'fps:0',
+          'hz:144',
+          'hz:60',
+          'fps:60',
+          'prof:custom',
+          'tdp:8',
+        ]);
+        expect(home.isHomePowerSave, isTrue);
+        expect(home.appliedId, isNull);
+      });
+
+      test('manual tweak on Home prevents fighting the user until next Home '
+          'return', () async {
+        final d = _Display(log, refreshRate: 144, screenRates: [60, 144]);
+        final q = _Quick(log);
+        var currentProfiles = PerfProfiles.empty;
+        final home = PerfProfileApplier(
+          profiles: () async => currentProfiles,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        );
+
+        await home.enterHome();
+        expect(log, ['hz:60', 'fps:60', 'prof:custom', 'tdp:8']);
+
+        // User tweaks TDP on Home to 18 W.
+        currentProfiles = const PerfProfiles(
+          global: GamePerfProfile(performanceProfile: 'custom', tdpWatts: 18),
+        );
+        home.markTouched(PerfField.performanceProfile);
+        home.markTouched(PerfField.tdpWatts);
+        expect(home.isHomeOverridden, isTrue);
+
+        // Duplicate enterHome must not re-cap TDP to 8 W.
+        log.clear();
+        await home.enterHome();
+        expect(log, isEmpty);
+
+        // Launching a game only restores untouched refreshRate & fpsLimit (leaves TDP).
+        await home.apply('g');
+        expect(log, ['fps:0', 'hz:144', 'prof:custom', 'tdp:18']);
+
+        // Returning to Home after the game clears the override.
+        log.clear();
+        await home.enterHome();
+        expect(home.isHomePowerSave, isTrue);
+        expect(home.isHomeOverridden, isFalse);
+        expect(log, ['prof:custom', 'tdp:18', 'hz:60', 'fps:60', 'tdp:8']);
+      });
+
+      test(
+        'begin restores home baseline before recording game baseline',
+        () async {
+          final d = _Display(log, refreshRate: 144, screenRates: [60, 144]);
+          final q = _Quick(log);
+          final home = PerfProfileApplier(
+            profiles: () async => PerfProfiles.empty,
+            display: d,
+            quick: q,
+            overlay: _Overlay(log),
+            delay: (_) async {},
+          );
+
+          await home.enterHome();
+          log.clear();
+          await home.begin('g');
+          expect(log, ['prof:balanced', 'fps:0', 'hz:144']);
+          expect(home.appliedId, 'g');
+          expect(home.isHomePowerSave, isFalse);
+        },
+      );
+
+      test('unsupported hardware writes nothing', () async {
+        final home = PerfProfileApplier(
+          profiles: () async => PerfProfiles.empty,
+          display: const UnsupportedDisplayPerf(),
+          quick: const UnsupportedQuickSettings(),
+          overlay: _Overlay(log),
+        );
+        final failed = await home.enterHome();
+        expect(failed, isEmpty);
+        expect(home.isHomePowerSave, isFalse);
+      });
     });
   });
 }

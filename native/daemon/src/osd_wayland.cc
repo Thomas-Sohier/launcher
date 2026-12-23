@@ -499,10 +499,15 @@ void WaylandOsd::onLayerSurfaceConfigure(zwlr_layer_surface_v1* layer_surface,
                                          uint32_t,
                                          uint32_t) {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
+  if (layer_surface == nullptr || layer_surface != layer_surface_) {
+    return;
+  }
   zwlr_layer_surface_v1_ack_configure(layer_surface, serial);
-  surface_configured_ = true;
-  if (pending_commit_ && timer_state_.active()) {
+  const bool should_commit = surface_state_.onConfigureAcked();
+  if (should_commit && timer_state_.active()) {
     commitPendingBuffer();
+  } else if (display_ != nullptr) {
+    wl_display_flush(display_);
   }
 #else
   (void)layer_surface;
@@ -510,9 +515,16 @@ void WaylandOsd::onLayerSurfaceConfigure(zwlr_layer_surface_v1* layer_surface,
 #endif
 }
 
-void WaylandOsd::onLayerSurfaceClosed(zwlr_layer_surface_v1*) {
+void WaylandOsd::onLayerSurfaceClosed(zwlr_layer_surface_v1* layer_surface) {
+#if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
+  if (layer_surface != nullptr && layer_surface_ != nullptr &&
+      layer_surface != layer_surface_) {
+    return;
+  }
+#else
+  (void)layer_surface;
+#endif
   hide();
-  destroySurface();
 }
 
 bool WaylandOsd::connect() {
@@ -542,7 +554,10 @@ bool WaylandOsd::connect() {
     return false;
   }
   wl_registry_add_listener(registry_, &kRegistryListener, this);
-  wl_display_roundtrip(display_);
+  if (wl_display_roundtrip(display_) < 0) {
+    disconnect();
+    return false;
+  }
 
   if (compositor_ == nullptr || shm_ == nullptr || layer_shell_ == nullptr) {
     disconnect();
@@ -607,7 +622,8 @@ bool WaylandOsd::ensureSurface(OsdPlacement placement, int width, int height) {
   }
 
   if (surface_ != nullptr && layer_surface_ != nullptr &&
-      surface_placement_ != placement) {
+      (surface_placement_ != placement || surface_width_ != width ||
+       surface_height_ != height)) {
     destroySurface();
   }
 
@@ -638,7 +654,9 @@ bool WaylandOsd::ensureSurface(OsdPlacement placement, int width, int height) {
     zwlr_layer_surface_v1_set_exclusive_zone(layer_surface_, 0);
 
     surface_placement_ = placement;
-    surface_configured_ = false;
+    surface_width_ = width;
+    surface_height_ = height;
+    surface_state_.onSurfaceCreated();
 
     if (placement == OsdPlacement::kTopLeft) {
       zwlr_layer_surface_v1_set_anchor(layer_surface_,
@@ -663,8 +681,9 @@ bool WaylandOsd::ensureSurface(OsdPlacement placement, int width, int height) {
 
 void WaylandOsd::destroySurface() {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  pending_commit_ = false;
-  surface_configured_ = false;
+  surface_state_.onUnmapped();
+  surface_width_ = 0;
+  surface_height_ = 0;
   if (layer_surface_ != nullptr) {
     zwlr_layer_surface_v1_destroy(layer_surface_);
     layer_surface_ = nullptr;
@@ -759,14 +778,19 @@ void WaylandOsd::destroyShmBuffer() {
 
 void WaylandOsd::commitPendingBuffer() {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  if (surface_ == nullptr || buffer_ == nullptr || !surface_configured_) {
+  if (surface_ == nullptr || layer_surface_ == nullptr || buffer_ == nullptr ||
+      display_ == nullptr || !surface_state_.configured()) {
     return;
   }
   wl_surface_attach(surface_, buffer_, 0, 0);
-  wl_surface_damage_buffer(surface_, 0, 0, shm_width_, shm_height_);
+  if (compositor_ != nullptr && wl_compositor_get_version(compositor_) >= 4) {
+    wl_surface_damage_buffer(surface_, 0, 0, shm_width_, shm_height_);
+  } else {
+    wl_surface_damage(surface_, 0, 0, shm_width_, shm_height_);
+  }
   wl_surface_commit(surface_);
   wl_display_flush(display_);
-  pending_commit_ = false;
+  surface_state_.onBufferCommitted();
 #endif
 }
 
@@ -819,8 +843,7 @@ bool WaylandOsd::show(const OsdRequest& request) {
   }
 
   timer_state_.show(request, monotonicNowMs());
-  pending_commit_ = true;
-  if (surface_configured_) {
+  if (surface_state_.requestCommit()) {
     commitPendingBuffer();
   }
   return armTimer(timer_state_.durationMs());
@@ -831,10 +854,13 @@ void WaylandOsd::hide() {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
   disarmTimer();
   timer_state_.hide();
-  pending_commit_ = false;
-  if (surface_ != nullptr && display_ != nullptr) {
-    wl_surface_attach(surface_, nullptr, 0, 0);
-    wl_surface_commit(surface_);
+  // Destroy the layer surface rather than attaching a null buffer so the next
+  // show() always runs a fresh initial-commit -> configure -> ack_configure
+  // handshake (avoids wlroots/Gamescope "layer_surface has never been
+  // configured" protocol errors after unmap).
+  const bool had_surface = (surface_ != nullptr || layer_surface_ != nullptr);
+  destroySurface();
+  if (had_surface && display_ != nullptr) {
     wl_display_flush(display_);
   }
 #endif

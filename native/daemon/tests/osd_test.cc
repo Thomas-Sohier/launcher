@@ -12,6 +12,7 @@ using switch_launcher::daemon::OsdDimensions;
 using switch_launcher::daemon::OsdKind;
 using switch_launcher::daemon::OsdPlacement;
 using switch_launcher::daemon::OsdRequest;
+using switch_launcher::daemon::OsdSurfaceState;
 using switch_launcher::daemon::OsdTimerState;
 using switch_launcher::daemon::osdDimensionsFor;
 using switch_launcher::daemon::renderOsdToBuffer;
@@ -117,6 +118,49 @@ void testOsdTimerStateDefaults() {
   assert(state.remainingMs(500) == 0);
 }
 
+void testOsdSurfaceStateProtocolSafety() {
+  OsdSurfaceState gate;
+  // Never commit before initial configure + ack_configure.
+  gate.onSurfaceCreated();
+  assert(!gate.configured());
+  assert(!gate.pendingCommit());
+  assert(!gate.requestCommit());
+  assert(gate.pendingCommit());
+
+  // First configure ack flushes the deferred buffer commit.
+  assert(gate.onConfigureAcked());
+  assert(gate.configured());
+  gate.onBufferCommitted();
+  assert(!gate.pendingCommit());
+
+  // Subsequent show while still mapped & configured can commit immediately.
+  assert(gate.requestCommit());
+  gate.onBufferCommitted();
+  assert(!gate.pendingCommit());
+
+  // Compositor-initiated reconfigure without a pending buffer does not trigger
+  // an unsolicited commit.
+  assert(!gate.onConfigureAcked());
+  assert(gate.configured());
+
+  // Hide / unmap / destroy MUST clear configured state so re-show waits for a
+  // fresh configure + ack_configure handshake.
+  gate.onUnmapped();
+  assert(!gate.configured());
+  assert(!gate.pendingCommit());
+  assert(!gate.requestCommit());
+  assert(gate.pendingCommit());
+  assert(gate.onConfigureAcked());
+  gate.onBufferCommitted();
+
+  // Hide before configure arrives cancels the deferred commit.
+  gate.onSurfaceCreated();
+  assert(!gate.requestCommit());
+  gate.onUnmapped();
+  assert(!gate.pendingCommit());
+  assert(!gate.onConfigureAcked());
+}
+
 void testRenderOsdToBuffer() {
   // Invalid parameter guards.
   OsdRequest vol;
@@ -196,6 +240,7 @@ void testRenderOsdToBuffer() {
 
 int main() {
   testOsdTimerStateDefaults();
+  testOsdSurfaceStateProtocolSafety();
   testRenderOsdToBuffer();
   std::puts("osd_test: all assertions passed");
   return 0;

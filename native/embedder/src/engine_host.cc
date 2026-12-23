@@ -36,6 +36,11 @@ using GlTexImage2DFn = void (*)(GLenum,
 using GlFramebufferTexture2DFn =
     void (*)(GLenum, GLenum, GLenum, GLuint, GLint);
 using GlCheckFramebufferStatusFn = GLenum (*)(GLenum);
+using GlClearColorFn = void (*)(GLfloat, GLfloat, GLfloat, GLfloat);
+using GlClearFn = void (*)(GLbitfield);
+using GlDisableFn = void (*)(GLenum);
+using GlEnableFn = void (*)(GLenum);
+using GlIsEnabledFn = GLboolean (*)(GLenum);
 using GlBlitFramebufferFn = void (*)(GLint,
                                      GLint,
                                      GLint,
@@ -49,6 +54,7 @@ using GlBlitFramebufferFn = void (*)(GLint,
 
 struct GlBackingStore {
   SurfaceBackend* backend = nullptr;
+  ViewId view_id = kMainViewId;
   GLuint fbo = 0;
   GLuint texture = 0;
   int width = 0;
@@ -100,18 +106,23 @@ void destroyBackingStore(GlBackingStore* store) {
     return;
   }
   if (store->backend != nullptr && (store->fbo != 0 || store->texture != 0)) {
-    auto delete_fbo =
-        resolveProc<GlDeleteFramebuffersFn>(*store->backend,
-                                            "glDeleteFramebuffers");
-    auto delete_tex =
-        resolveProc<GlDeleteTexturesFn>(*store->backend, "glDeleteTextures");
-    if (store->fbo != 0 && delete_fbo != nullptr) {
-      delete_fbo(1, &store->fbo);
-      store->fbo = 0;
-    }
-    if (store->texture != 0 && delete_tex != nullptr) {
-      delete_tex(1, &store->texture);
-      store->texture = 0;
+    // GL object deletes silently no-op (leaking ~16 MB per 2560x1600 RGBA8
+    // FBO) if no context is current on this thread.
+    if (store->backend->makeCurrent(store->view_id) ||
+        store->backend->makeCurrent(kMainViewId)) {
+      auto delete_fbo =
+          resolveProc<GlDeleteFramebuffersFn>(*store->backend,
+                                              "glDeleteFramebuffers");
+      auto delete_tex =
+          resolveProc<GlDeleteTexturesFn>(*store->backend, "glDeleteTextures");
+      if (store->fbo != 0 && delete_fbo != nullptr) {
+        delete_fbo(1, &store->fbo);
+        store->fbo = 0;
+      }
+      if (store->texture != 0 && delete_tex != nullptr) {
+        delete_tex(1, &store->texture);
+        store->texture = 0;
+      }
     }
   }
   delete store;
@@ -158,6 +169,7 @@ bool onCreateBackingStore(const FlutterBackingStoreConfig* config,
 
   auto* store = new GlBackingStore();
   store->backend = &backend;
+  store->view_id = static_cast<ViewId>(config->view_id);
   store->width = width;
   store->height = height;
 
@@ -223,29 +235,55 @@ bool onPresentView(const FlutterPresentViewInfo* info) {
       resolveProc<GlBindFramebufferFn>(backend, "glBindFramebuffer");
   auto blit_fbo =
       resolveProc<GlBlitFramebufferFn>(backend, "glBlitFramebuffer");
+  auto clear_color = resolveProc<GlClearColorFn>(backend, "glClearColor");
+  auto clear = resolveProc<GlClearFn>(backend, "glClear");
+  auto disable = resolveProc<GlDisableFn>(backend, "glDisable");
+  auto enable = resolveProc<GlEnableFn>(backend, "glEnable");
+  auto is_enabled = resolveProc<GlIsEnabledFn>(backend, "glIsEnabled");
 
-  if (bind_fbo != nullptr && blit_fbo != nullptr) {
-    for (size_t i = 0; i < info->layers_count; ++i) {
-      const FlutterLayer* layer = info->layers[i];
-      if (layer == nullptr ||
-          layer->type != kFlutterLayerContentTypeBackingStore ||
-          layer->backing_store == nullptr) {
-        continue;
-      }
-      auto* store =
-          static_cast<GlBackingStore*>(layer->backing_store->user_data);
-      if (store == nullptr || store->fbo == 0) {
-        continue;
-      }
-      const GLint dst_x = static_cast<GLint>(layer->offset.x);
-      const GLint dst_y = static_cast<GLint>(layer->offset.y);
-      const GLint dst_w = static_cast<GLint>(layer->size.width);
-      const GLint dst_h = static_cast<GLint>(layer->size.height);
+  if (bind_fbo != nullptr) {
+    const bool scissor_was_enabled =
+        is_enabled != nullptr && is_enabled(GL_SCISSOR_TEST) == GL_TRUE;
+    if (scissor_was_enabled && disable != nullptr) {
+      disable(GL_SCISSOR_TEST);
+    }
 
-      bind_fbo(GL_READ_FRAMEBUFFER, store->fbo);
-      bind_fbo(GL_DRAW_FRAMEBUFFER, 0);
-      blit_fbo(0, 0, store->width, store->height, dst_x, dst_y, dst_x + dst_w,
-               dst_y + dst_h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    bind_fbo(GL_DRAW_FRAMEBUFFER, 0);
+    // Always clear the ARGB32 overlay view (or any empty frame) to
+    // transparent so stale pixels never linger on STEAM_OVERLAY.
+    if ((view_id == kGuideViewId || info->layers_count == 0) &&
+        clear_color != nullptr && clear != nullptr) {
+      clear_color(0.0f, 0.0f, 0.0f, 0.0f);
+      clear(GL_COLOR_BUFFER_BIT);
+    }
+
+    if (blit_fbo != nullptr) {
+      for (size_t i = 0; i < info->layers_count; ++i) {
+        const FlutterLayer* layer = info->layers[i];
+        if (layer == nullptr ||
+            layer->type != kFlutterLayerContentTypeBackingStore ||
+            layer->backing_store == nullptr) {
+          continue;
+        }
+        auto* store =
+            static_cast<GlBackingStore*>(layer->backing_store->user_data);
+        if (store == nullptr || store->fbo == 0) {
+          continue;
+        }
+        const GLint dst_x = static_cast<GLint>(layer->offset.x);
+        const GLint dst_y = static_cast<GLint>(layer->offset.y);
+        const GLint dst_w = static_cast<GLint>(layer->size.width);
+        const GLint dst_h = static_cast<GLint>(layer->size.height);
+
+        bind_fbo(GL_READ_FRAMEBUFFER, store->fbo);
+        bind_fbo(GL_DRAW_FRAMEBUFFER, 0);
+        blit_fbo(0, 0, store->width, store->height, dst_x, dst_y, dst_x + dst_w,
+                 dst_y + dst_h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+      }
+    }
+
+    if (scissor_was_enabled && enable != nullptr) {
+      enable(GL_SCISSOR_TEST);
     }
     bind_fbo(GL_FRAMEBUFFER, 0);
   }
@@ -381,6 +419,7 @@ bool EngineHost::start(const EngineHostConfig& config) {
     if (aot_result != kSuccess) {
       std::cerr << "[embedder] FlutterEngineCreateAOTData failed (code "
                 << static_cast<int>(aot_result) << ")\n";
+      g_platform_runner_bridge.loop = nullptr;
       unregisterBackendFds();
       return false;
     }
@@ -412,6 +451,7 @@ bool EngineHost::start(const EngineHostConfig& config) {
     std::cerr << "[embedder] FlutterEngineRun failed (code "
               << static_cast<int>(result) << ")\n";
     g_active_message_handler = nullptr;
+    g_platform_runner_bridge.loop = nullptr;
     if (aot_data != nullptr) {
       FlutterEngineCollectAOTData(aot_data);
     }
@@ -524,10 +564,22 @@ void EngineHost::setGuideVisible(SurfaceMode mode) {
     return;
   }
 
+  const auto prev_it = view_modes_.find(kGuideViewId);
+  const bool was_visible =
+      prev_it != view_modes_.end() && prev_it->second != SurfaceMode::kHidden;
+
   view_modes_[kGuideViewId] = mode;
   backend_.setVisible(kGuideViewId, mode);
   if (mode != SurfaceMode::kHidden) {
     sendWindowMetrics(kGuideViewId);
+  } else if (was_visible) {
+#if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
+    if (engine_ != nullptr) {
+      // Prompt Skia/Impeller to purge cached glyph/image/FBO resources while
+      // the Guide overlay is hidden.
+      FlutterEngineNotifyLowMemoryWarning(asEngine(engine_));
+    }
+#endif
   }
 }
 

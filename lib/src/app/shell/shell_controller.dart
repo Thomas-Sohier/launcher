@@ -219,6 +219,14 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       );
     }
 
+    // Apply transient home power-save on startup when no game is active.
+    if (!_applicationOnScreen) {
+      scheduleMicrotask(() {
+        if (!ref.mounted) return;
+        unawaited(ref.read(perfProfileApplierProvider).enterHome());
+      });
+    }
+
     return ShellMode.home;
   }
 
@@ -476,7 +484,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       case ControllerSignal.error:
         // `home` also ends a return to the game, which keeps its profile.
         if (!_applicationOnScreen) {
-          unawaited(ref.read(perfProfileApplierProvider).restore());
+          unawaited(ref.read(perfProfileApplierProvider).enterHome());
         }
         _leavePage();
         ref.read(overlayProvider.notifier).hide();

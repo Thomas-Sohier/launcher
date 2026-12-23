@@ -31,6 +31,12 @@ class _Applier implements PerfProfileApplier {
   }
 
   @override
+  Future<List<PerfField>> enterHome() async {
+    calls.add('enterHome');
+    return const [];
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -109,6 +115,6 @@ void main() {
     expect(applier.calls, ['apply:steam:1']);
 
     ctrl.to(LifecycleState.stopped);
-    expect(applier.calls, ['apply:steam:1', 'restore']);
+    expect(applier.calls, ['apply:steam:1', 'enterHome']);
   });
 }

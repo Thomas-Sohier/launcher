@@ -173,6 +173,19 @@ ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam
   menus Guide et rapide visibles et fluides en surimpression sur un jeu. À 60 Hz,
   `eglSwapInterval(1)` bloque `eglSwapBuffers` sur la VSync (~16,7 ms), ce qui
   inclut l'attente VSync dans le temps `raster` affiché par `[frames]`.
+- **Économie d'énergie & RAM (validé le 23/12/2026)** :
+  - Sur l'accueil, `PerfProfileApplier.enterHome()` plafonne de manière
+    transitoire la dalle à **60 Hz** (`GAMESCOPE_DYNAMIC_REFRESH=60` +
+    `GAMESCOPE_FPS_LIMIT=60`) et le TDP à **8 W**, puis restaure le profil au
+    lancement d'un jeu. Conso totale système sur l'accueil : **~7,0 W**
+    (contre ~7,8 W à 144 Hz), RAM embedder **~131 Mo RSS** (contre ~161 Mo avant
+    le trim GPU `FlutterEngineNotifyLowMemoryWarning` au masquage de l'overlay
+    et la libération sécurisée des FBO dans `destroyBackingStore`).
+  - `FocusFrame` ne relance plus sa pulsation après repos lors d'une mise à jour
+    d'ancêtre (0 FPS au repos).
+  - Le daemon C++20 `switch-launcherd` (486 Ko, `GLIBC_2.34`) s'installe en
+    opt-in via `./deploy/install.sh bazzite-daemon` (`~/.local/bin/switch-launcherd`
+    + `~/.config/systemd/user/switch-launcherd.service`).
 
 ### Lire les logs du launcher
 

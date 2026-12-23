@@ -30,6 +30,67 @@ void main() {
     await tester.pump(focus.pulse * focus.pulsePasses);
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
+
+    // A dependency update while still focused must not restart the pulse.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LauncherUiScope(
+          theme: theme,
+          child: const LauncherStyleScope(
+            unit: 2,
+            child: Center(
+              child: FocusFrame(
+                active: true,
+                child: SizedBox.square(dimension: 100),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester.binding.hasScheduledFrame,
+      isFalse,
+      reason: 'stays at rest after dependency update',
+    );
+  });
+
+  testWidgets('disabling pulse mid-breath stops it cleanly', (tester) async {
+    final theme = LauncherTheme(accent: const Color(0xFF00C3E3));
+    Future<void> pump({required bool pulseOff}) => tester.pumpWidget(
+      MaterialApp(
+        home: LauncherUiScope(
+          theme: theme,
+          child: LauncherStyleScope(
+            unit: 1,
+            child: pulseOff
+                ? const FocusPulseOff(
+                    child: Center(
+                      child: FocusFrame(
+                        active: true,
+                        child: SizedBox.square(dimension: 100),
+                      ),
+                    ),
+                  )
+                : const Center(
+                    child: FocusFrame(
+                      active: true,
+                      child: SizedBox.square(dimension: 100),
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+    await pump(pulseOff: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'pulsing');
+
+    await pump(pulseOff: true);
+    await tester.pump(theme.at(1).focus.pop);
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'stopped');
   });
 
   testWidgets('above a game the outline pops in, then rests at once', (

@@ -10,8 +10,10 @@ import 'package:switch_launcher/src/features/quick_menu/application/connectivity
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -224,6 +226,19 @@ class _Radios implements ConnectivityPort {
       calls.add('air:$on');
 }
 
+class _NoAutoHomeApplier extends PerfProfileApplier {
+  _NoAutoHomeApplier({
+    required super.profiles,
+    required super.display,
+    required super.quick,
+    required super.overlay,
+    super.delay,
+  });
+
+  @override
+  Future<List<PerfField>> enterHome() async => const [];
+}
+
 void main() {
   Future<(ProviderContainer, _Port, ShellController)> setUp({
     AppController? controller,
@@ -231,6 +246,7 @@ void main() {
     _Display? display,
     _Overlay? overlay,
     _Radios? radios,
+    bool autoHomePowerSave = true,
   }) async {
     final input = ManualInputService();
     await input.start([]);
@@ -245,6 +261,16 @@ void main() {
         perfOverlayPortProvider.overrideWithValue(overlay ?? _Overlay()),
         quickDelayProvider.overrideWithValue((_) async {}),
         if (radios != null) connectivityPortProvider.overrideWithValue(radios),
+        if (!autoHomePowerSave)
+          perfProfileApplierProvider.overrideWith(
+            (ref) => _NoAutoHomeApplier(
+              profiles: () => ref.read(perfProfilesProvider.future),
+              display: ref.read(displayPerfPortProvider),
+              quick: ref.read(quickSettingsPortProvider),
+              overlay: ref.read(perfOverlayPortProvider),
+              delay: ref.read(quickDelayProvider),
+            ),
+          ),
       ],
     );
     addTearDown(() async {
@@ -537,7 +563,10 @@ void main() {
   });
 
   test('adjusting the TDP switches to the custom profile first', () async {
-    final (c, port, shell) = await setUp(port: _Port(custom: true));
+    final (c, port, shell) = await setUp(
+      port: _Port(custom: true),
+      autoHomePowerSave: false,
+    );
     shell.navigate(NavKey.quickMenu);
     await pumpEventQueue();
     await press(shell, [NavKey.up, NavKey.a, NavKey.down]);
@@ -553,6 +582,7 @@ void main() {
   test('a TDP that never appears: toast, previous profile back', () async {
     final (c, port, shell) = await setUp(
       port: _Port(custom: true, tdpNeverAppears: true),
+      autoHomePowerSave: false,
     );
     shell.navigate(NavKey.quickMenu);
     await pumpEventQueue();
@@ -562,6 +592,24 @@ void main() {
     expect(port.calls, ['p:custom', 'p:balanced']);
     expect(c.read(toastProvider)?.severity, ToastSeverity.error);
     expect((await c.read(perfProfilesProvider.future)).global.isEmpty, isTrue);
+  });
+
+  test('manual TDP tweak on Home overrides home power-save', () async {
+    final (c, port, shell) = await setUp(port: _Port(custom: true));
+    await pumpEventQueue();
+    final applier = c.read(perfProfileApplierProvider);
+    expect(applier.isHomePowerSave, isTrue);
+    expect(applier.isHomeOverridden, isFalse);
+    expect(port.calls, ['p:custom', 't:8']);
+
+    shell.navigate(NavKey.quickMenu);
+    await pumpEventQueue();
+    await press(shell, [NavKey.up, NavKey.a, NavKey.down]);
+    expect(c.read(quickMenuProvider), QuickRow.tdp);
+    shell.navigate(NavKey.right);
+    await pumpEventQueue();
+    expect(port.calls.last, 't:9');
+    expect(applier.isHomeOverridden, isTrue);
   });
 
   test('a failing display write becomes a toast', () async {

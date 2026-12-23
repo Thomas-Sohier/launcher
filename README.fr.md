@@ -143,9 +143,13 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   non compté). Un chiffre que le système ne tient pas est absent.
 - **Profil par jeu** : en jeu, chaque réglage s'applique tout de suite et
   s'enregistre dans le profil de ce jeu ; depuis l'accueil, dans le profil par
-  défaut (`perf_profiles.json`). Le profil du jeu s'applique au lancement (la
-  écran de lancement le résume, **Y** ouvre ses réglages dès que le jeu tourne)
-  et l'accueil retrouve le profil par défaut. **X** réinitialise le jeu.
+  défaut (`perf_profiles.json`). Le profil du jeu s'applique au lancement
+  (l'écran de lancement le résume, **Y** ouvre ses réglages dès que le jeu
+  tourne). Sur l'accueil, un mode économie transitoire plafonne l'écran à
+  **60 Hz** et le TDP à **8 W** (si supporté) sans modifier le profil par défaut
+  enregistré ; tout réglage manuel dans le menu rapide sur l'accueil est
+  respecté jusqu'au retour suivant, et les jeux retrouvent toujours leur profil
+  complet ou la valeur de base. **X** réinitialise le jeu.
   Un réglage que la machine ne propose pas est masqué, un réglage bloqué dit
   pourquoi. Fréquence d'écran et VRS : pas encore dans le menu.
 - **Heure et batteries en jeu** : les deux panneaux affichent l'heure, la

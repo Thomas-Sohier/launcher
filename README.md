@@ -135,10 +135,13 @@ their respective publishers; no game is provided with this project.</sub>
 - **Per-game profile**: in game, every setting applies immediately and is saved
   in that game's profile; from the home screen, in the default profile
   (`perf_profiles.json`). The game's profile is applied at launch (the launch
-  screen sums it up, **Y** opens its settings as soon as the game runs) and the
-  home screen goes back to the default profile. **X** resets the game. A setting
-  the machine does not offer is hidden, a blocked setting says why. Refresh rate
-  and VRS: not in the menu yet.
+  screen sums it up, **Y** opens its settings as soon as the game runs). On the
+  home screen, a transient power-save caps the display to **60 Hz** and the TDP
+  to **8 W** (when supported) without touching the saved default profile; any
+  manual tweak in the quick menu on home is kept until the next return to home,
+  and games always receive their full profile or baseline. **X** resets the
+  game. A setting the machine does not offer is hidden, a blocked setting says
+  why. Refresh rate and VRS: not in the menu yet.
 - **Time and batteries in game**: both panels show the time, the controllers'
   batteries and the machine's battery with the time left.
 - **Low battery alert**: under 15% then at 5% (machine), and when a controller

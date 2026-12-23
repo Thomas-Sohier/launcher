@@ -54,6 +54,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
   );
   var _animate = true;
   var _pulses = true;
+  var _pulseDone = false;
 
   late final AnimationController _lift = AnimationController.unbounded(
     vsync: this,
@@ -171,11 +172,16 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
         ..stop()
         ..value = .5;
       _pop.value = 1;
+      _pulseDone = false;
       return;
     }
     if (!_pulses) {
-      _pulse.value = 0;
-    } else if (popIn || !_pulse.isAnimating) {
+      _pulse
+        ..stop()
+        ..value = 0;
+      _pulseDone = false;
+    } else if (popIn || (!_pulse.isAnimating && !_pulseDone)) {
+      _pulseDone = true;
       _pulse
         ..value = 0
         ..repeat(reverse: true, count: _pulsePasses);

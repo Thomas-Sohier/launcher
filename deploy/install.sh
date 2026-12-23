@@ -111,6 +111,27 @@ install_bazzite_embedder() {
   log "Revert to default GTK runner: $0 bazzite"
 }
 
+BAZZITE_DAEMON_BIN="$HOME/.local/bin/switch-launcherd"
+BAZZITE_DAEMON_UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/switch-launcherd.service"
+
+install_bazzite_daemon() {
+  local src="$REPO_DIR/build/daemon/release/switch-launcherd"
+  if [ -x "$src" ]; then
+    log "Installing switch-launcherd binary to $BAZZITE_DAEMON_BIN…"
+    mkdir -p "$(dirname "$BAZZITE_DAEMON_BIN")"
+    install -Dm755 "$src" "${BAZZITE_DAEMON_BIN}.new"
+    mv "${BAZZITE_DAEMON_BIN}.new" "$BAZZITE_DAEMON_BIN"
+  elif [ ! -x "$BAZZITE_DAEMON_BIN" ]; then
+    echo "No daemon binary found at $src (nor at $BAZZITE_DAEMON_BIN)." >&2
+    echo "Build it first: cmake -S native/daemon -B build/daemon/release -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/daemon/release" >&2
+    exit 1
+  fi
+  install -Dm644 "$REPO_DIR/deploy/systemd/switch-launcherd.service" "$BAZZITE_DAEMON_UNIT"
+  log "Installed opt-in daemon unit at $BAZZITE_DAEMON_UNIT."
+  log "Enable with: systemctl --user daemon-reload && systemctl --user enable --now switch-launcherd.service"
+  log "Default GTK (bazzite) and embedder (bazzite-embedder) sessions are unchanged."
+}
+
 remove_bazzite() {
   rm -f "$BAZZITE_SESSION" "$BAZZITE_ENTRY" "$BAZZITE_ICON"
   log "Stock game mode restored (next session)."
@@ -124,8 +145,9 @@ case "${1:-all}" in
   all)              build; install_binary; install_system; install_user ;;
   bazzite)          install_bazzite ;;
   bazzite-embedder) install_bazzite_embedder ;;
+  bazzite-daemon)   install_bazzite_daemon ;;
   bazzite-remove)   remove_bazzite ;;
-  *) echo "Usage: $0 {build|binary|system|user|all|bazzite|bazzite-embedder|bazzite-remove}"; exit 1 ;;
+  *) echo "Usage: $0 {build|binary|system|user|all|bazzite|bazzite-embedder|bazzite-daemon|bazzite-remove}"; exit 1 ;;
 esac
 
 log "Done."

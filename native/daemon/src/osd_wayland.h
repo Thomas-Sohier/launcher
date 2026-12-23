@@ -94,6 +94,46 @@ class OsdTimerState {
   int64_t duration_ms_ = 0;
 };
 
+/// Pure state machine tracking zwlr_layer_surface_v1 configure/ack/unmap
+/// gating so a buffer is never attached or committed before the compositor
+/// sends configure + ack_configure (including after hide/unmap or recreation).
+class OsdSurfaceState {
+ public:
+  void onSurfaceCreated() noexcept {
+    configured_ = false;
+    pending_commit_ = false;
+  }
+
+  /// Marks a rendered buffer as ready to commit. Returns true only when the
+  /// surface is already configured and safe to attach/commit immediately.
+  bool requestCommit() noexcept {
+    pending_commit_ = true;
+    return configured_;
+  }
+
+  /// Records that a configure event was acknowledged. Returns true if a
+  /// deferred buffer commit should now be flushed to the surface.
+  bool onConfigureAcked() noexcept {
+    configured_ = true;
+    return pending_commit_;
+  }
+
+  void onBufferCommitted() noexcept { pending_commit_ = false; }
+
+  /// Resets configure state whenever the surface is unmapped or destroyed.
+  void onUnmapped() noexcept {
+    configured_ = false;
+    pending_commit_ = false;
+  }
+
+  bool configured() const noexcept { return configured_; }
+  bool pendingCommit() const noexcept { return pending_commit_; }
+
+ private:
+  bool configured_ = false;
+  bool pending_commit_ = false;
+};
+
 /// Returns the surface pixel size for a given OSD request.
 OsdDimensions osdDimensionsFor(const OsdRequest& request) noexcept;
 
@@ -134,7 +174,8 @@ class WaylandOsd {
   /// surface, and arms the auto-hide timerfd.
   bool show(const OsdRequest& request);
 
-  /// Unmaps the layer surface by attaching a null buffer and committing.
+  /// Unmaps and destroys the layer surface so the next show() goes through a
+  /// fresh configure/ack_configure handshake.
   void hide();
 
   /// File descriptors (wl_display fd and timerfd) for epoll integration.
@@ -174,8 +215,9 @@ class WaylandOsd {
   zwlr_layer_surface_v1* layer_surface_ = nullptr;
   wl_region* empty_input_region_ = nullptr;
   OsdPlacement surface_placement_ = OsdPlacement::kTopLeft;
-  bool surface_configured_ = false;
-  bool pending_commit_ = false;
+  int surface_width_ = 0;
+  int surface_height_ = 0;
+  OsdSurfaceState surface_state_;
 
   int shm_fd_ = -1;
   uint8_t* shm_data_ = nullptr;
