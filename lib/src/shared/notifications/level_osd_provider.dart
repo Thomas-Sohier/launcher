@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/providers/osd_providers.dart';
 
 /// Which level the indicator shows.
 enum LevelKind { volume, brightness }
@@ -39,6 +40,7 @@ class LevelOsdNotifier extends Notifier<LevelOsd?> {
   final Duration duration;
 
   Timer? _timer;
+  int _requestId = 0;
 
   @override
   LevelOsd? build() {
@@ -48,14 +50,42 @@ class LevelOsdNotifier extends Notifier<LevelOsd?> {
 
   /// Shows [value] for [kind]; each new change restarts the delay.
   void show(LevelKind kind, double value) {
-    final level = LevelOsd(kind, value.clamp(0.0, 1.0));
-    _timer?.cancel();
-    state = level;
-    _timer = Timer(duration, () => state = null);
+    final clamped = value.clamp(0.0, 1.0);
+    final level = LevelOsd(kind, clamped);
+    final requestId = ++_requestId;
+    final osd = ref.read(nativeOsdPortProvider);
+    if (osd.isAvailable) {
+      unawaited(
+        osd
+            .showLevel(kind, clamped, duration: duration)
+            .then((shown) {
+              if (!ref.mounted || requestId != _requestId) return;
+              if (shown) {
+                _timer?.cancel();
+                state = null;
+              } else {
+                _showFallback(level);
+              }
+            })
+            .catchError((Object _) {
+              if (!ref.mounted || requestId != _requestId) return;
+              _showFallback(level);
+            }),
+      );
+      return;
+    }
+    _showFallback(level);
   }
 
   void clear() {
+    _requestId++;
     _timer?.cancel();
     state = null;
+  }
+
+  void _showFallback(LevelOsd level) {
+    _timer?.cancel();
+    state = level;
+    _timer = Timer(duration, () => state = null);
   }
 }

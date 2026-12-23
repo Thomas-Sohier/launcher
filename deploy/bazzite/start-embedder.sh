@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# switch_launcher: opt-in embedder wrapper starting switch-launcherd in
+# OSD-only mode (`--compositor none`) alongside the Gamescope embedder.
+set -euo pipefail
+
+DAEMON_BIN="${HOME}/.local/bin/switch-launcherd"
+EMBEDDER_BIN="${HOME}/.local/lib/switch-launcher-embedder/switch_launcher_embedder"
+SOCK="${XDG_RUNTIME_DIR:-/tmp}/switch-launcher/osd.sock"
+
+daemon_pid=""
+embedder_pid=""
+
+cleanup() {
+  if [ -n "$embedder_pid" ]; then
+    if kill -0 "$embedder_pid" 2>/dev/null; then
+      kill "$embedder_pid" 2>/dev/null || true
+      wait "$embedder_pid" 2>/dev/null || true
+    fi
+    embedder_pid=""
+  fi
+  if [ -n "$daemon_pid" ]; then
+    if kill -0 "$daemon_pid" 2>/dev/null; then
+      kill "$daemon_pid" 2>/dev/null || true
+      wait "$daemon_pid" 2>/dev/null || true
+    fi
+    daemon_pid=""
+  fi
+}
+
+on_signal() {
+  cleanup
+  exit 143
+}
+
+trap cleanup EXIT
+trap on_signal TERM INT
+
+if [ -z "${SWITCH_LAUNCHER_OSD_SOCK:-}" ] && [ -x "$DAEMON_BIN" ]; then
+  mkdir -p "$(dirname "$SOCK")"
+  rm -f "$SOCK"
+  "$DAEMON_BIN" --compositor none --socket "$SOCK" &
+  daemon_pid=$!
+
+  osd_ready=0
+  for _ in $(seq 1 50); do
+    if [ -S "$SOCK" ]; then
+      export SWITCH_LAUNCHER_OSD_SOCK="$SOCK"
+      osd_ready=1
+      break
+    fi
+    if ! kill -0 "$daemon_pid" 2>/dev/null; then
+      wait "$daemon_pid" 2>/dev/null || true
+      daemon_pid=""
+      break
+    fi
+    sleep 0.02
+  done
+
+  if [ "$osd_ready" -eq 0 ]; then
+    echo "start-embedder: switch-launcherd OSD socket did not appear at $SOCK; continuing without native OSD" >&2
+    if [ -n "$daemon_pid" ] && kill -0 "$daemon_pid" 2>/dev/null; then
+      kill "$daemon_pid" 2>/dev/null || true
+      wait "$daemon_pid" 2>/dev/null || true
+      daemon_pid=""
+    fi
+  fi
+fi
+
+"$EMBEDDER_BIN" --backend gamescope "$@" &
+embedder_pid=$!
+status=0
+wait "$embedder_pid" || status=$?
+embedder_pid=""
+exit "$status"

@@ -186,6 +186,14 @@ ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam
   - Le daemon C++20 `switch-launcherd` (486 Ko, `GLIBC_2.34`) s'installe en
     opt-in via `./deploy/install.sh bazzite-daemon` (`~/.local/bin/switch-launcherd`
     + `~/.config/systemd/user/switch-launcherd.service`).
+  - **Mini-OSD SHM natif via `start-embedder.sh`** : quand `~/.local/bin/switch-launcherd`
+    est présent, `deploy/bazzite/start-embedder.sh` (lancé par `ogui-steam-embedder`)
+    démarre automatiquement `switch-launcherd --compositor none --socket $XDG_RUNTIME_DIR/switch-launcher/osd.sock`
+    (~8 Mo RSS, 0 % CPU) et exporte `SWITCH_LAUNCHER_OSD_SOCK`. Les indicateurs
+    volume/luminosité (`LevelOsdNotifier`) et les alertes batterie faible en jeu
+    (`lowBatteryAlertsProvider`) passent alors par `NativeOsdPort` → `switch-launcherd`
+    sans réveiller Flutter, avec repli automatique sur l'OSD Flutter si le daemon
+    est absent.
 
 ### Lire les logs du launcher
 

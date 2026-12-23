@@ -5,4 +5,4 @@
 # Switch back to the default GTK runner with `deploy/install.sh bazzite`, or
 # restore the stock game mode with `deploy/install.sh bazzite-remove`.
 
-CLIENTCMD="$HOME/.local/lib/switch-launcher-embedder/switch_launcher_embedder --backend gamescope"
+CLIENTCMD="$HOME/.local/lib/switch-launcher-embedder/start-embedder.sh"

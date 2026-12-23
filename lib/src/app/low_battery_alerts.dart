@@ -17,9 +17,12 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/osd_providers.dart';
 import 'package:switch_launcher/src/providers/ui_visibility_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+typedef _BatteryAlert = ({String message, int percent, bool critical});
 
 /// How long one alert keeps the notice window up: the life of a toast.
 final batteryAlertDurationProvider = Provider<Duration>(
@@ -29,8 +32,16 @@ final batteryAlertDurationProvider = Provider<Duration>(
 /// Watched once by the application shell; alerts for as long as it lives.
 final lowBatteryAlertsProvider = Provider<void>((ref) {
   final tracker = LowBatteryTracker();
-  final pending = Queue<String>();
+  final pending = Queue<_BatteryAlert>();
   Timer? timer;
+  var disposed = false;
+
+  void showFlutterAlert(String message, {required bool inGame}) {
+    ref.read(toastProvider.notifier).error(message);
+    if (inGame) {
+      unawaited(ref.read(launcherViewsProvider.notifier).showNotice());
+    }
+  }
 
   void next() {
     if (pending.isEmpty) {
@@ -39,30 +50,61 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
       unawaited(ref.read(launcherViewsProvider.notifier).hideNotice());
       return;
     }
-    ref.read(toastProvider.notifier).error(pending.removeFirst());
-    if (ref.read(applicationOnScreenProvider) &&
-        ref.read(modalProvider) is! QuickMenuState) {
-      unawaited(ref.read(launcherViewsProvider.notifier).showNotice());
+    final current = pending.removeFirst();
+    final duration = ref.read(batteryAlertDurationProvider);
+    final inGame =
+        ref.read(applicationOnScreenProvider) &&
+        ref.read(modalProvider) is! QuickMenuState;
+    if (inGame) {
+      final osd = ref.read(nativeOsdPortProvider);
+      if (osd.isAvailable) {
+        timer = Timer(duration, next);
+        unawaited(
+          osd
+              .showBatteryAlert(
+                current.message,
+                percent: current.percent,
+                critical: current.critical,
+                duration: duration,
+              )
+              .then((shown) {
+                if (disposed || shown || !ref.mounted) return;
+                final stillInGame =
+                    ref.read(applicationOnScreenProvider) &&
+                    ref.read(modalProvider) is! QuickMenuState;
+                showFlutterAlert(current.message, inGame: stillInGame);
+              })
+              .catchError((Object _) {
+                if (disposed || !ref.mounted) return;
+                final stillInGame =
+                    ref.read(applicationOnScreenProvider) &&
+                    ref.read(modalProvider) is! QuickMenuState;
+                showFlutterAlert(current.message, inGame: stillInGame);
+              }),
+        );
+        return;
+      }
     }
-    timer = Timer(ref.read(batteryAlertDurationProvider), next);
+    showFlutterAlert(current.message, inGame: inGame);
+    timer = Timer(duration, next);
   }
 
-  void alert(String message) {
-    pending.add(message);
+  void alert(_BatteryAlert item) {
+    pending.add(item);
     if (timer == null) next();
   }
 
   final machine = ref.read(batteryPortProvider).watch().listen((status) {
     final level = tracker.machine(status);
     if (level == null) return;
-    alert(
-      ref
+    final critical = level == BatteryAlertLevel.critical;
+    alert((
+      message: ref
           .read(stringsProvider)
-          .lowBattery(
-            status!.percent,
-            critical: level == BatteryAlertLevel.critical,
-          ),
-    );
+          .lowBattery(status!.percent, critical: critical),
+      percent: status.percent,
+      critical: critical,
+    ));
   }, onError: (Object _) {});
 
   StreamSubscription<List<ControllerBattery>>? controllers;
@@ -73,11 +115,13 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
         .watch(periodic: !hidden)
         .listen((batteries) {
           for (final battery in tracker.controllers(batteries)) {
-            alert(
-              ref
+            alert((
+              message: ref
                   .read(stringsProvider)
                   .lowControllerBattery(battery.name, battery.percent),
-            );
+              percent: battery.percent ?? 0,
+              critical: false,
+            ));
           }
         }, onError: (Object _) {});
   }
@@ -89,6 +133,7 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
   followControllers(hidden: ref.read(launcherUiHiddenProvider));
 
   ref.onDispose(() {
+    disposed = true;
     timer?.cancel();
     machine.cancel();
     controllers?.cancel();

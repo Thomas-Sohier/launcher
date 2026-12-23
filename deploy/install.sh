@@ -103,6 +103,8 @@ install_bazzite_embedder() {
     echo "Build it first: dart run tool/fetch_flutter_engine.dart --mode=release && dart run tool/build_embedder.dart --mode=release" >&2
     exit 1
   fi
+  install -Dm755 "$REPO_DIR/deploy/bazzite/start-embedder.sh" \
+    "$BAZZITE_EMBEDDER_DIR/start-embedder.sh"
   install -Dm644 "$REPO_DIR/deploy/bazzite/ogui-steam-embedder" "$BAZZITE_SESSION"
   install -Dm644 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ENTRY"
   install -Dm755 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ICON"
