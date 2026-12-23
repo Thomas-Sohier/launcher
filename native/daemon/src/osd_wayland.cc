@@ -300,6 +300,14 @@ const wl_output_listener kOutputListener = {
     .description = nullptr,
 };
 
+void bufferHandleRelease(void*, wl_buffer* buffer) {
+  wl_buffer_destroy(buffer);
+}
+
+const wl_buffer_listener kBufferListener = {
+    .release = bufferHandleRelease,
+};
+
 #endif  // SWITCH_DAEMON_HAVE_OSD_WAYLAND
 
 }  // namespace
@@ -786,48 +794,55 @@ bool WaylandOsd::ensureShmSlot(ShmSlot& slot, int width, int height) {
   if (!connected_ || shm_ == nullptr || width <= 0 || height <= 0) {
     return false;
   }
-  if (slot.buffer != nullptr && slot.data != nullptr && slot.width == width &&
-      slot.height == height) {
-    return true;
+  if (slot.pool == nullptr || slot.data == nullptr || slot.width != width ||
+      slot.height != height) {
+    destroyShmSlot(slot);
+
+    const int stride = width * 4;
+    const size_t size =
+        static_cast<size_t>(stride) * static_cast<size_t>(height);
+    const int fd = createShmFile(size);
+    if (fd < 0) {
+      return false;
+    }
+
+    void* data = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (data == MAP_FAILED) {
+      close(fd);
+      return false;
+    }
+
+    wl_shm_pool* pool =
+        wl_shm_create_pool(shm_, fd, static_cast<int32_t>(size));
+    if (pool == nullptr) {
+      munmap(data, size);
+      close(fd);
+      return false;
+    }
+
+    slot.fd = fd;
+    slot.data = static_cast<uint8_t*>(data);
+    slot.size = size;
+    slot.width = width;
+    slot.height = height;
+    slot.stride = stride;
+    slot.pool = pool;
   }
 
-  destroyShmSlot(slot);
-
-  const int stride = width * 4;
-  const size_t size = static_cast<size_t>(stride) * static_cast<size_t>(height);
-  const int fd = createShmFile(size);
-  if (fd < 0) {
-    return false;
+  // Always create a fresh wl_buffer ID from the pool: Gamescope caches GPU
+  // textures by wl_buffer handle and ignores in-place mutations to an existing
+  // buffer. Previous committed buffers self-destroy on wl_buffer::release.
+  if (slot.buffer != nullptr) {
+    wl_buffer_destroy(slot.buffer);
+    slot.buffer = nullptr;
   }
-
-  void* data = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-  if (data == MAP_FAILED) {
-    close(fd);
-    return false;
-  }
-
-  wl_shm_pool* pool = wl_shm_create_pool(shm_, fd, static_cast<int32_t>(size));
-  if (pool == nullptr) {
-    munmap(data, size);
-    close(fd);
-    return false;
-  }
-
   wl_buffer* buffer = wl_shm_pool_create_buffer(
-      pool, 0, width, height, stride, WL_SHM_FORMAT_ARGB8888);
-  wl_shm_pool_destroy(pool);
+      slot.pool, 0, slot.width, slot.height, slot.stride,
+      WL_SHM_FORMAT_ARGB8888);
   if (buffer == nullptr) {
-    munmap(data, size);
-    close(fd);
     return false;
   }
-
-  slot.fd = fd;
-  slot.data = static_cast<uint8_t*>(data);
-  slot.size = size;
-  slot.width = width;
-  slot.height = height;
-  slot.stride = stride;
+  wl_buffer_add_listener(buffer, &kBufferListener, nullptr);
   slot.buffer = buffer;
   return true;
 #endif
@@ -838,6 +853,10 @@ void WaylandOsd::destroyShmSlot(ShmSlot& slot) {
   if (slot.buffer != nullptr) {
     wl_buffer_destroy(slot.buffer);
     slot.buffer = nullptr;
+  }
+  if (slot.pool != nullptr) {
+    wl_shm_pool_destroy(slot.pool);
+    slot.pool = nullptr;
   }
   if (slot.data != nullptr && slot.size > 0) {
     munmap(slot.data, slot.size);
@@ -864,13 +883,17 @@ void WaylandOsd::destroyAllShmSlots() {
 
 void WaylandOsd::commitPendingBuffer() {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  const ShmSlot& slot = slots_[active_slot_];
+  ShmSlot& slot = slots_[active_slot_];
   if (surface_ == nullptr || layer_surface_ == nullptr ||
       slot.buffer == nullptr || display_ == nullptr ||
       !surface_state_.configured()) {
     return;
   }
-  wl_surface_attach(surface_, slot.buffer, 0, 0);
+  // Transfer ownership of the committed wl_buffer to kBufferListener (it will
+  // be destroyed automatically on wl_buffer::release).
+  wl_buffer* committed = slot.buffer;
+  slot.buffer = nullptr;
+  wl_surface_attach(surface_, committed, 0, 0);
   if (compositor_ != nullptr && wl_compositor_get_version(compositor_) >= 4) {
     wl_surface_damage_buffer(surface_, 0, 0, slot.width, slot.height);
   } else {

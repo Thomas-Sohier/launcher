@@ -13,6 +13,7 @@ struct wl_output;
 struct wl_region;
 struct wl_registry;
 struct wl_shm;
+struct wl_shm_pool;
 struct wl_surface;
 struct zwlr_layer_shell_v1;
 struct zwlr_layer_surface_v1;
@@ -205,6 +206,7 @@ class WaylandOsd {
     int width = 0;
     int height = 0;
     int stride = 0;
+    wl_shm_pool* pool = nullptr;
     wl_buffer* buffer = nullptr;
   };
 
