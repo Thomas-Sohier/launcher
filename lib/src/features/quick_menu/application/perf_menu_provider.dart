@@ -17,18 +17,20 @@ import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 final perfMenuProvider = NotifierProvider<PerfMenuNotifier, PerfMenuState>(
   PerfMenuNotifier.new,
 );
 
 /// Choix en vigueur pour ce que règle le menu : ceux du jeu au premier plan
-/// par-dessus ceux des Paramètres.
+/// par-dessus ceux du profil global.
 final quickEnhancementsProvider = Provider<EnhancementValues>((ref) {
-  final defaults = EnhancementValues(
-    ref.watch(settingsProvider.select((s) => ValueMap(s.enhancements))),
+  final ValueMap<String, String> globalEnhancements = ref.watch(
+    perfProfilesProvider.select(
+      (p) => ValueMap(p.value?.activeGlobal.enhancements ?? const {}),
+    ),
   );
+  final defaults = EnhancementValues(globalEnhancements);
   final appId = ref.watch(perfMenuProvider.select((p) => p.appId));
   if (appId == null) return defaults;
   return defaults.under(
@@ -292,47 +294,34 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
   }
 
   /// Un cran sur une option d'amélioration ajoutée au menu : dans le profil du
-  /// jeu, sinon dans les Paramètres. Le jeu en cours suit si l'option le
+  /// jeu, sinon dans le profil global. Le jeu en cours suit si l'option le
   /// permet. Lève [EnhancementException].
-  Future<void> adjustOption(
-    EnhancementOption option,
-    int direction,
-  ) => serialize(() async {
-    // Tout est lu avant les `await` : le réglage s'enregistre même si le
-    // notifier a disparu entre-temps.
-    final id = state.appId;
-    final notifier = ref.read(perfProfilesProvider.notifier);
-    final config = ref.read(configProvider.notifier);
-    final settings = ref.read(settingsProvider);
-    final session = ref.read(enhancementSessionProvider);
-    final profiles = await ref.read(perfProfilesProvider.future);
-    // Pas quickEnhancementsProvider, qui dépend de ce notifier.
-    var values = EnhancementValues(settings.enhancements);
-    if (id != null) {
-      values = values.under(profiles.effectiveFor(id).enhancements);
-    }
-    final next = values.step(option, direction);
-    Log.perf.info(
-      'enhancement ${id != null ? 'of "$id"' : 'global'}: '
-      '${option.key} = $next',
-    );
-    if (id != null) {
-      final current = profiles.apps[id] ?? GamePerfProfile.empty;
-      await notifier.setApp(
-        id,
-        current.withEnabled(enabled: true).withEnhancement(option.key, next),
-      );
-      if (ref.mounted) state = state.copyWith(hasOverride: true);
-    } else {
-      try {
-        await config.saveSettings(settings.withEnhancement(option.key, next));
-      } on StoreException catch (e) {
-        Log.perf.warning('enhancement ${option.key} not saved', e);
-        throw const EnhancementException('Could not save setting');
-      }
-    }
-    if (ref.mounted) await session.refresh();
-  });
+  Future<void> adjustOption(EnhancementOption option, int direction) =>
+      serialize(() async {
+        // Tout est lu avant les `await` : le réglage s'enregistre même si le
+        // notifier a disparu entre-temps.
+        final id = state.appId;
+        final notifier = ref.read(perfProfilesProvider.notifier);
+        final session = ref.read(enhancementSessionProvider);
+        final profiles = await ref.read(perfProfilesProvider.future);
+        // Pas quickEnhancementsProvider, qui dépend de ce notifier.
+        var values = EnhancementValues(profiles.activeGlobal.enhancements);
+        if (id != null) {
+          values = values.under(profiles.effectiveFor(id).enhancements);
+        }
+        final next = values.step(option, direction);
+        Log.perf.info(
+          'enhancement ${id != null ? 'of "$id"' : 'global'}: '
+          '${option.key} = $next',
+        );
+        if (id != null) {
+          await notifier.setGameEnhancement(id, option.key, next);
+          if (ref.mounted) state = state.copyWith(hasOverride: true);
+        } else {
+          await notifier.setGlobalEnhancement(option.key, next);
+        }
+        if (ref.mounted) await session.refresh();
+      });
 
   /// Preset suivant (ou précédent) sans retour à la ligne.
   static int _nextPreset(List<int> presets, int current, int direction) {

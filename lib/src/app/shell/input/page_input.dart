@@ -4,6 +4,8 @@
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
@@ -12,8 +14,8 @@ import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 
 class SettingsInput extends ShellInput {
   SettingsInput(super.ref, this._routes) : _browser = FileBrowserInput(ref);
@@ -80,6 +82,8 @@ class SettingsInput extends ShellInput {
             _activateApplicationRow(id, kApplicationRows[nav.rowIndex]);
           case GameFoldersSubPage():
             _activateFolderRow(nav.rowIndex);
+          case SubMenuSubPage():
+            _activateRow(nav.row);
           case null when nav.category.listsApplications:
             _activateApplicationList(nav.rowIndex);
           case null:
@@ -88,15 +92,6 @@ class SettingsInput extends ShellInput {
       case NavKey.y:
         if (nav.subPage case ApplicationSubPage(:final id)) {
           _clear(id, kApplicationRows[nav.rowIndex]);
-        } else if (nav.onContent) {
-          _help(nav.row);
-        }
-      case NavKey.x:
-        if (nav.row?.option case final option?
-            when nav.onContent &&
-                !option.isMissing(ref.read(missingEnhancementsProvider))) {
-          sfx(SoundEffect.select);
-          run(ref.read(settingsActionsProvider).toggleQuickPin(option));
         }
       case NavKey.b:
         sfx(SoundEffect.back);
@@ -113,19 +108,16 @@ class SettingsInput extends ShellInput {
   }
 
   void _activateRow(RowDef? row) {
+    if (row != null && row.isSubMenu) {
+      sfx(SoundEffect.select);
+      ref.read(settingsNavProvider.notifier).openSubMenu();
+      return;
+    }
     if (row?.editor case final editor?) {
       sfx(SoundEffect.select);
       ref
           .read(settingsNavProvider.notifier)
           .startEditing(editor.position(ref.read(settingsProvider)));
-      return;
-    }
-    if (row?.opensHelp(ref.read(missingEnhancementsProvider)) ?? false) {
-      return _help(row);
-    }
-    if (row?.option case final option?) {
-      sfx(SoundEffect.select);
-      run(ref.read(settingsActionsProvider).toggleOption(option));
       return;
     }
     switch (row?.action) {
@@ -134,6 +126,9 @@ class SettingsInput extends ShellInput {
       case SettingsRowAction.openControllers:
         sfx(SoundEffect.select);
         _routes.openControllers();
+      case SettingsRowAction.openGameConfig:
+        sfx(SoundEffect.select);
+        _routes.openGameConfig(returnToSettings: true);
       case final action?:
         sfx(SoundEffect.select);
         // SettingsActions owns persistence and learning side effects.
@@ -141,14 +136,6 @@ class SettingsInput extends ShellInput {
       case null:
         sfx(SoundEffect.boundary);
     }
-  }
-
-  void _help(RowDef? row) {
-    if (row == null) return;
-    final help = rowHelp(row, ref.read(missingEnhancementsProvider));
-    if (help == null) return;
-    sfx(SoundEffect.menuOpen);
-    modal.show(help);
   }
 
   /// Row 0 adds an application, the others open theirs.
@@ -351,63 +338,142 @@ class ControllersInput extends ShellInput {
 
   final ShellRoutes _routes;
 
+  BluetoothPort get _bluetooth => ref.read(bluetoothPortProvider);
+
   void handle(NavKey key) {
     final nav = ref.read(controllersNavigationProvider.notifier);
-    final navigation = ref.read(controllersNavigationProvider);
+    final btState = ref.read(bluetoothStateProvider);
+    final item = nav.currentItem();
     switch (key) {
       case NavKey.up:
         cursor(moved: nav.up());
       case NavKey.down:
         cursor(moved: nav.down());
       case NavKey.a:
-        if (ref.read(controllersDevicesProvider).isEmpty) {
-          sfx(SoundEffect.boundary);
-          say('No controllers detected.');
-        } else if (navigation.testingDevicePath != null && !input.canLearn) {
-          sfx(SoundEffect.boundary);
-          error(strings.cannotLearnGuide);
-        } else if (navigation.testingDevicePath != null) {
-          // A is the primary action in the diagnostic panel.
+        _activate(item, btState);
+      case NavKey.x:
+        _secondaryAction(item, btState);
+      case NavKey.y:
+        if (btState is BluetoothReady) {
           sfx(SoundEffect.select);
-          nav.startGuideLearning();
-          input.learnNext();
+          run(_toggleScan(btState));
         } else {
-          sfx(SoundEffect.select);
-          nav.startTest();
+          sfx(SoundEffect.boundary);
         }
       case NavKey.b:
-        if (navigation.learningGuide) {
-          _cancelGuideLearning();
-        } else if (navigation.testingDevicePath != null) {
-          // B is intentionally left available to the raw input diagnostic.
-          // Select (minus) is the explicit close action in test mode.
-          break;
-        } else {
-          sfx(SoundEffect.back);
-          _routes.leaveControllers();
-        }
-      case NavKey.minus:
-        if (navigation.learningGuide) {
-          _cancelGuideLearning();
-        } else if (navigation.testingDevicePath != null) {
-          sfx(SoundEffect.back);
-          nav.stopTest();
-        }
-      case NavKey.x:
-        sfx(SoundEffect.select);
-        try {
-          input.rescan();
-        } catch (exception) {
-          ref.read(controllersErrorProvider.notifier).report(exception);
-        }
+        sfx(SoundEffect.back);
+        _routes.leaveControllers();
       default:
         break;
     }
   }
 
-  void _cancelGuideLearning() {
-    sfx(SoundEffect.back);
-    input.cancelLearn();
-    ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
+  void _activate(ControllersItem? item, BluetoothState btState) {
+    final busy = btState is BluetoothReady ? btState.busyAddress : null;
+    switch (item) {
+      case ConnectedControllerItem(:final bluetooth):
+        if (bluetooth == null || busy == bluetooth.address) {
+          sfx(SoundEffect.boundary);
+          return;
+        }
+        sfx(SoundEffect.select);
+        run(
+          _btAction(
+            () => _bluetooth.disconnect(bluetooth.address),
+            successKey: 'Controller disconnected',
+          ),
+        );
+      case BluetoothActionItem():
+        if (btState is BluetoothPoweredOff) {
+          sfx(SoundEffect.select);
+          run(
+            _btAction(
+              () => _bluetooth.setPowered(powered: true),
+              successKey: 'Bluetooth turned on',
+            ),
+          );
+        } else if (btState is BluetoothReady) {
+          sfx(SoundEffect.select);
+          run(_toggleScan(btState));
+        } else {
+          sfx(SoundEffect.boundary);
+        }
+      case BluetoothDeviceItem(:final device):
+        if (busy == device.address) {
+          sfx(SoundEffect.boundary);
+          return;
+        }
+        sfx(SoundEffect.select);
+        if (device.connected) {
+          run(
+            _btAction(
+              () => _bluetooth.disconnect(device.address),
+              successKey: 'Controller disconnected',
+            ),
+          );
+        } else if (device.paired) {
+          run(
+            _btAction(
+              () => _bluetooth.connect(device.address),
+              successKey: 'Controller connected',
+            ),
+          );
+        } else {
+          run(
+            _btAction(
+              () => _bluetooth.pairAndConnect(device.address),
+              successKey: 'Controller paired and connected',
+            ),
+          );
+        }
+      case null:
+        sfx(SoundEffect.boundary);
+        say('No controllers detected.');
+    }
+  }
+
+  void _secondaryAction(ControllersItem? item, BluetoothState btState) {
+    final busy = btState is BluetoothReady ? btState.busyAddress : null;
+    final forgetAddress = switch (item) {
+      ConnectedControllerItem(:final bluetooth)
+          when bluetooth != null && bluetooth.paired =>
+        bluetooth.address,
+      BluetoothDeviceItem(:final device) when device.paired => device.address,
+      _ => null,
+    };
+    if (forgetAddress != null && busy != forgetAddress) {
+      sfx(SoundEffect.select);
+      run(
+        _btAction(
+          () => _bluetooth.remove(forgetAddress),
+          successKey: 'Controller forgotten',
+        ),
+      );
+      return;
+    }
+    sfx(SoundEffect.select);
+    try {
+      input.rescan();
+    } catch (exception) {
+      ref.read(controllersErrorProvider.notifier).report(exception);
+    }
+  }
+
+  Future<void> _toggleScan(BluetoothReady state) => _btAction(
+    state.scanning ? _bluetooth.stopDiscovery : _bluetooth.startDiscovery,
+  );
+
+  Future<void> _btAction(
+    Future<void> Function() action, {
+    String? successKey,
+  }) async {
+    try {
+      await action();
+      if (successKey != null) say(successKey);
+    } on BluetoothException catch (e) {
+      error(strings.text(e.messageKey));
+    } catch (_) {
+      error(strings.text('Bluetooth error'));
+    }
   }
 }

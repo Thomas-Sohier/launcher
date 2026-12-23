@@ -101,8 +101,11 @@ void main() {
     shell.navigate(NavKey.x);
     final opened = container.read(optionsMenuProvider);
     expect(opened?.node.id, 'local:one');
-    expect(opened?.selected, OptionsRow.details);
+    expect(opened?.selected, OptionsRow.configure);
     expect(opened?.canClose, isFalse);
+
+    shell.navigate(NavKey.down);
+    expect(container.read(optionsMenuProvider)?.selected, OptionsRow.details);
 
     shell.navigate(NavKey.down);
     expect(container.read(optionsMenuProvider)?.selected, OptionsRow.remove);
@@ -126,6 +129,7 @@ void main() {
 
     shell.navigate(NavKey.x);
     shell.navigate(NavKey.down);
+    shell.navigate(NavKey.down);
     expect(container.read(optionsMenuProvider)?.selected, OptionsRow.remove);
     shell.navigate(NavKey.a);
     await pumpEventQueue();
@@ -146,6 +150,7 @@ void main() {
     final shell = container.read(shellControllerProvider.notifier);
 
     shell.navigate(NavKey.x);
+    shell.navigate(NavKey.down); // Informations
     shell.navigate(NavKey.a); // Informations
     expect(container.read(optionsMenuProvider)?.detailsVisible, isTrue);
     // The selection cannot move inside the panel.
@@ -174,7 +179,8 @@ void main() {
     expect(opened?.node.id, 'local:two');
     expect(opened?.canClose, isTrue);
 
-    // A now drives the modal: it opens the details instead of resuming.
+    // A now drives the modal: moving to Details opens details instead of resuming.
+    shell.navigate(NavKey.down); // Informations
     shell.navigate(NavKey.a);
     expect(container.read(optionsMenuProvider)?.detailsVisible, isTrue);
     expect(controller.resumeCalls, 0);

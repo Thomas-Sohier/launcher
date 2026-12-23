@@ -14,6 +14,10 @@ class SettingsStructure {
     this.applications = const [],
     this.screenBlanking = false,
     this.chargeLimit = false,
+    this.hasBattery = false,
+    this.canLearnGuide = true,
+    this.ledControl = false,
+    this.rumbleControl = false,
     this.missingEnhancements = const {},
   });
 
@@ -22,6 +26,18 @@ class SettingsStructure {
 
   /// The battery's charge can be limited here.
   final bool chargeLimit;
+
+  /// The machine reports a battery.
+  final bool hasBattery;
+
+  /// The input backend supports learning a Guide button binding.
+  final bool canLearnGuide;
+
+  /// Joystick ring LEDs can be controlled on this machine.
+  final bool ledControl;
+
+  /// Controller rumble intensity can be controlled on this machine.
+  final bool rumbleControl;
   final EnhancementGaps missingEnhancements;
 
   @override
@@ -30,6 +46,10 @@ class SettingsStructure {
       listEquals(applications, other.applications) &&
       screenBlanking == other.screenBlanking &&
       chargeLimit == other.chargeLimit &&
+      hasBattery == other.hasBattery &&
+      canLearnGuide == other.canLearnGuide &&
+      ledControl == other.ledControl &&
+      rumbleControl == other.rumbleControl &&
       mapEquals(missingEnhancements, other.missingEnhancements);
 
   @override
@@ -37,6 +57,10 @@ class SettingsStructure {
     Object.hashAll(applications),
     screenBlanking,
     chargeLimit,
+    hasBattery,
+    canLearnGuide,
+    ledControl,
+    rumbleControl,
     Object.hashAllUnordered(missingEnhancements.keys),
   );
 }
@@ -54,6 +78,10 @@ class SettingsView {
     this.screenSize,
     this.screenBlanking = false,
     this.chargeLimit = ChargeLimit.unsupported,
+    this.hasBattery = false,
+    this.canLearnGuide = true,
+    this.ledControl = false,
+    this.rumbleControl = false,
     this.missingEnhancements = const {},
   });
 
@@ -85,6 +113,18 @@ class SettingsView {
 
   final ChargeLimit chargeLimit;
 
+  /// The machine reports a battery.
+  final bool hasBattery;
+
+  /// The input backend supports learning a Guide button binding.
+  final bool canLearnGuide;
+
+  /// Joystick ring LEDs can be controlled on this machine.
+  final bool ledControl;
+
+  /// Controller rumble intensity can be controlled on this machine.
+  final bool rumbleControl;
+
   /// What this machine lacks of the graphics enhancements.
   final EnhancementGaps missingEnhancements;
 
@@ -92,6 +132,10 @@ class SettingsView {
     applications: applications,
     screenBlanking: screenBlanking,
     chargeLimit: chargeLimit.isSupported,
+    hasBattery: hasBattery,
+    canLearnGuide: canLearnGuide,
+    ledControl: ledControl,
+    rumbleControl: rumbleControl,
     missingEnhancements: missingEnhancements,
   );
 
@@ -108,6 +152,10 @@ class SettingsView {
       screenSize == other.screenSize &&
       screenBlanking == other.screenBlanking &&
       chargeLimit == other.chargeLimit &&
+      hasBattery == other.hasBattery &&
+      canLearnGuide == other.canLearnGuide &&
+      ledControl == other.ledControl &&
+      rumbleControl == other.rumbleControl &&
       mapEquals(missingEnhancements, other.missingEnhancements);
 
   @override
@@ -122,6 +170,10 @@ class SettingsView {
     screenSize,
     screenBlanking,
     chargeLimit,
+    hasBattery,
+    canLearnGuide,
+    ledControl,
+    rumbleControl,
     Object.hashAllUnordered(missingEnhancements.keys),
   );
 
@@ -137,6 +189,10 @@ class SettingsView {
     screenSize: size,
     screenBlanking: screenBlanking,
     chargeLimit: chargeLimit,
+    hasBattery: hasBattery,
+    canLearnGuide: canLearnGuide,
+    ledControl: ledControl,
+    rumbleControl: rumbleControl,
     missingEnhancements: missingEnhancements,
   );
 }

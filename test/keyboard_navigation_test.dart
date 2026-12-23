@@ -104,14 +104,6 @@ void main() {
     input.sendKey(NavKey.x);
     await tester.pumpAndSettle();
     expect(rescans, 1);
-    await press(LogicalKeyboardKey.enter);
-    expect(find.text('Input test'), findsOneWidget);
-    await press(LogicalKeyboardKey.backspace);
-    expect(find.text('Input test'), findsOneWidget);
-    // B is a raw diagnostic input while testing; Select (minus) closes the
-    // panel explicitly so B can be observed in the input indicators.
-    await press(LogicalKeyboardKey.minus);
-    expect(find.byType(ControllersPage), findsOneWidget);
     await press(LogicalKeyboardKey.backspace);
     expect(find.byType(ControllersPage), findsNothing);
     expect(container.read(focusProvider).selectedDock.name, 'controllers');
@@ -120,11 +112,12 @@ void main() {
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(SettingsPage), findsOneWidget);
     // Settings opens on Profile; the Guide row lives in Controllers.
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < 6; i++) {
       await press(LogicalKeyboardKey.arrowDown);
     }
     await press(LogicalKeyboardKey.numpadEnter);
     expect(container.read(settingsNavProvider).onContent, isTrue);
+    await press(LogicalKeyboardKey.arrowDown);
     await press(LogicalKeyboardKey.space);
     expect(input.learning, isTrue);
     await press(LogicalKeyboardKey.escape);
@@ -149,12 +142,11 @@ void main() {
     expect(find.byType(SettingsPage), findsOneWidget);
 
     // Paramètres › Manettes › « Manettes connectées » ouvre la page.
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < 6; i++) {
       await press(LogicalKeyboardKey.arrowDown);
     }
     expect(container.read(settingsNavProvider).category.title, 'Controllers');
     await press(LogicalKeyboardKey.numpadEnter);
-    await press(LogicalKeyboardKey.arrowDown);
     expect(container.read(settingsNavProvider).rowIndex, 1);
     await press(LogicalKeyboardKey.enter);
     expect(find.byType(ControllersPage), findsOneWidget);

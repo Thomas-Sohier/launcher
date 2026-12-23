@@ -81,10 +81,15 @@ BatteryStatus? translateUPower(Map<String, Object?>? p) {
   };
   final secs =
       p[charge == BatteryCharge.charging ? 'TimeToFull' : 'TimeToEmpty'];
+  final energyRate = p['EnergyRate'];
+  final watts = energyRate is num && energyRate > 0
+      ? energyRate.toDouble()
+      : null;
   return BatteryStatus(
     percent: pct.round().clamp(0, 100),
     charge: charge,
     remaining: secs is int && secs > 0 ? Duration(seconds: secs) : null,
+    powerWatts: watts,
   );
 }
 

@@ -48,6 +48,7 @@ class EnhancementOption {
     required this.initial,
     this.needs,
     this.live = false,
+    this.globalOnly = false,
     this.requirement,
   });
 
@@ -60,6 +61,7 @@ class EnhancementOption {
     required this.icon,
     this.needs,
     this.live = false,
+    this.globalOnly = false,
     this.requirement,
   }) : choices = const [_off, _on],
        initial = 'off';
@@ -85,6 +87,9 @@ class EnhancementOption {
 
   /// A running game follows a change; otherwise its next launch does.
   final bool live;
+
+  /// Source-level policy option edited only in Global mode, never per game.
+  final bool globalOnly;
 
   /// What to install when the option needs more than its system.
   final String? requirement;

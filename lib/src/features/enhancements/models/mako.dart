@@ -92,6 +92,7 @@ const makoFlatpak = EnhancementOption.toggle(
   ],
   icon: Icons.inventory_2_outlined,
   needs: makoLoad,
+  globalOnly: true,
   requirement:
       'Not installed: download “MAKO-Renderer-…-flatpaks” from MAKO’s page, '
       'then install the version of your applications’ runtime.',
@@ -111,6 +112,7 @@ const makoSteam = EnhancementOption.toggle(
   ],
   icon: Icons.sports_esports_outlined,
   needs: makoLoad,
+  globalOnly: true,
 );
 
 const mako = Enhancement(

@@ -2,12 +2,15 @@
 // rows exist: the widget draws [quickLines] and the input moves through them.
 
 import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
+import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// What the menu can put on a line: one of its own rows, or an option the
@@ -47,6 +50,7 @@ final class QuickPin implements QuickItem {
 enum QuickRow implements QuickItem {
   brightness,
   volume,
+  audioOutput,
   wifi,
   bluetooth,
   airplane,
@@ -59,6 +63,10 @@ enum QuickRow implements QuickItem {
   advanced,
   tdp,
   gpuClock,
+  cpuBoost,
+  smt,
+  cpuCores,
+  epp,
   sharpness;
 
   bool get isRadio => this == wifi || this == bluetooth || this == airplane;
@@ -101,9 +109,12 @@ bool rowAvailable(
   PerfMenuState p, [
   ConnectivityStatus radios = ConnectivityStatus.unavailable,
   PadSensors sensors = PadSensors.unavailable,
+  List<AudioRoute> audioRoutes = const [],
+  EppState epp = EppState.unavailable,
 ]) => switch (row) {
   QuickRow.brightness => s.brightness != null,
   QuickRow.volume => s.volume != null,
+  QuickRow.audioOutput => audioRoutes.length >= 2,
   QuickRow.wifi => radios.wifi != null,
   QuickRow.bluetooth => radios.bluetooth != null,
   QuickRow.airplane => radios.airplane != null,
@@ -114,11 +125,17 @@ bool rowAvailable(
   QuickRow.scalingFilter => p.display.scalingFilter != null,
   QuickRow.overlay => p.overlayAvailable,
   QuickRow.advanced => QuickRow.values.any(
-    (r) => r.isAdvanced && rowAvailable(r, s, p, radios, sensors),
+    (r) =>
+        r.isAdvanced &&
+        rowAvailable(r, s, p, radios, sensors, audioRoutes, epp),
   ),
   // Outside the custom profile, adjusting it switches to that profile first.
   QuickRow.tdp => s.tdp != null || s.profiles.contains(customProfile),
   QuickRow.gpuClock => s.gpuClock != null,
+  QuickRow.cpuBoost => s.cpuBoost != null,
+  QuickRow.smt => s.smtEnabled != null,
+  QuickRow.cpuCores => s.cpuCores != null,
+  QuickRow.epp => epp.isSupported,
   // Only the FSR and NIS filters sharpen.
   QuickRow.sharpness =>
     p.display.sharpness != null &&
@@ -144,8 +161,10 @@ bool rowEnabled(
   PerfMenuState p, [
   ConnectivityStatus radios = ConnectivityStatus.unavailable,
   PadSensors sensors = PadSensors.unavailable,
+  List<AudioRoute> audioRoutes = const [],
+  EppState epp = EppState.unavailable,
 ]) =>
-    rowAvailable(row, s, p, radios, sensors) &&
+    rowAvailable(row, s, p, radios, sensors, audioRoutes, epp) &&
     rowBlockedReason(row, s, p) == null;
 
 /// The lines on screen, top to bottom; only the tile lines have several rows.
@@ -154,12 +173,14 @@ List<List<QuickItem>> quickLines(
   PerfMenuState p,
   ConnectivityStatus radios, {
   PadSensors sensors = PadSensors.unavailable,
+  List<AudioRoute> audioRoutes = const [],
+  EppState epp = EppState.unavailable,
   List<QuickPin> pins = const [],
   required bool advancedOpen,
 }) {
   bool shown(QuickRow row) =>
       (advancedOpen || !row.isAdvanced) &&
-      rowAvailable(row, s, p, radios, sensors);
+      rowAvailable(row, s, p, radios, sensors, audioRoutes, epp);
   final radioTiles = QuickRow.values
       .where((row) => row.isRadio && shown(row))
       .toList();
@@ -180,6 +201,9 @@ List<List<QuickItem>> quickLines(
   ];
 }
 
+/// Active tab inside the quick menu panel.
+enum QuickMenuTab { controls, performance }
+
 /// The quick menu while it is up.
 @immutable
 class QuickMenuState implements LauncherModal {
@@ -187,6 +211,8 @@ class QuickMenuState implements LauncherModal {
     this.selected = QuickRow.brightness,
     this.advancedOpen = false,
     this.loaded = true,
+    this.tab = QuickMenuTab.controls,
+    this.help,
   });
 
   final QuickItem selected;
@@ -196,17 +222,28 @@ class QuickMenuState implements LauncherModal {
   /// unavailable before that.
   final bool loaded;
 
+  /// Active tab: controls (sliders/profile) or live performance telemetry.
+  final QuickMenuTab tab;
+
+  /// Optional help bubble shown over the quick menu for the focused row.
+  final HelpBubbleState? help;
+
   QuickMenuState copyWith({
     QuickItem? selected,
     bool? advancedOpen,
     bool? loaded,
+    QuickMenuTab? tab,
+    HelpBubbleState? help,
+    bool clearHelp = false,
   }) => QuickMenuState(
     selected: selected ?? this.selected,
     advancedOpen: advancedOpen ?? this.advancedOpen,
     loaded: loaded ?? this.loaded,
+    tab: tab ?? this.tab,
+    help: clearHelp ? null : (help ?? this.help),
   );
 
-  QuickMenuState at(QuickItem row) => copyWith(selected: row);
+  QuickMenuState at(QuickItem row) => copyWith(selected: row, clearHelp: true);
 
   /// One line up or down, wrapping; keeps the current column clamped to the
   /// target line's length.
@@ -238,8 +275,10 @@ class QuickMenuState implements LauncherModal {
       other is QuickMenuState &&
       other.selected == selected &&
       other.advancedOpen == advancedOpen &&
-      other.loaded == loaded;
+      other.loaded == loaded &&
+      other.tab == tab &&
+      other.help == help;
 
   @override
-  int get hashCode => Object.hash(selected, advancedOpen, loaded);
+  int get hashCode => Object.hash(selected, advancedOpen, loaded, tab, help);
 }

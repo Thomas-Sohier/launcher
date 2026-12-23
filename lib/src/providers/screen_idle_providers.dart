@@ -10,10 +10,13 @@ import 'package:switch_launcher/src/features/idle/application/linux_screen_power
 import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
+import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 
 ScreenIdlePort platformScreenIdle() {
@@ -60,10 +63,13 @@ bool _atHome(LifecycleSnapshot? snapshot) =>
 final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
   final quick = ref.watch(quickSettingsPortProvider);
   final screen = ref.watch(screenPowerPortProvider);
+  final power = ref.watch(powerPortProvider);
   final blanker = ScreenBlanker(
     screen: screen,
     readBrightness: quick.readBrightness,
     writeBrightness: quick.setBrightness,
+    onSleep: () => power.execute(PowerAction.sleep),
+    isOnBattery: () => ref.read(batteryStatusProvider)?.pluggedIn == false,
     monotonic: ref.watch(idleClockProvider),
   );
   ref.onDispose(blanker.dispose);
@@ -76,6 +82,9 @@ final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
   );
   ref.listen(settingsProvider.select((s) => s.screenOffMinutes), (_, minutes) {
     blanker.setDelay(minutes == 0 ? null : Duration(minutes: minutes));
+  }, fireImmediately: true);
+  ref.listen(settingsProvider.select((s) => s.autoSleepMinutes), (_, minutes) {
+    blanker.setSleepDelay(minutes == 0 ? null : Duration(minutes: minutes));
   }, fireImmediately: true);
   return blanker;
 });

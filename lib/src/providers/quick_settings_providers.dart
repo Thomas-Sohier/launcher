@@ -12,6 +12,7 @@ QuickSettingsPort platformQuickSettings() {
   if (Platform.isLinux) {
     return LinuxQuickSettings(
       steamos: DBusSteamOsManager(),
+      cpu: DBusPowerStationCpu(),
       logind: DBusLogindBrightness(),
     );
   }

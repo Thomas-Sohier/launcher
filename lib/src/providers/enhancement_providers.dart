@@ -95,9 +95,7 @@ final enhancementSessionProvider = Provider<EnhancementSession>(
     ports: ref.watch(enhancementPortsProvider),
     values: (appId) async {
       final profiles = await ref.read(perfProfilesProvider.future);
-      return EnhancementValues(
-        ref.read(settingsProvider).enhancements,
-      ).under(profiles.effectiveFor(appId).enhancements);
+      return EnhancementValues(profiles.effectiveFor(appId).enhancements);
     },
     onFailed: (system, error) {
       final strings = ref.read(stringsProvider);

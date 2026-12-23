@@ -58,7 +58,10 @@ class SettingsPage extends StatelessWidget {
                         children: [
                           SizedBox(
                             width: sidebarWidth,
-                            child: _SettingsSidebar(fixedNav: preview?.nav),
+                            child: _SettingsSidebar(
+                              fixedNav: preview?.nav,
+                              fixedStructure: preview?.view.structure,
+                            ),
                           ),
                           Container(
                             width: style.settings.hairline,
@@ -134,6 +137,13 @@ class _SettingsContentHost extends ConsumerWidget {
                 fixedNav: fixed,
                 folders: settings.gameFolders,
               ),
+              SubMenuSubPage(:final returnRow) => _SettingsContentPane(
+                preview: preview,
+                categoryIndex: category,
+                parentRowIndex: returnRow,
+                structure: structure,
+                settings: settings,
+              ),
               null when kSettingsSchema[category].listsApplications =>
                 ApplicationsList(
                   fixedNav: fixed,
@@ -178,10 +188,16 @@ class _SettingsHintHost extends ConsumerWidget {
 /// The categories may not all fit (large interface on a small screen): the
 /// open one is kept in view.
 class _SettingsSidebar extends ConsumerStatefulWidget {
-  const _SettingsSidebar({required this.fixedNav});
+  const _SettingsSidebar({
+    required this.fixedNav,
+    required this.fixedStructure,
+  });
 
   /// Navigation frozen for previews; null follows [settingsNavProvider].
   final SettingsNavState? fixedNav;
+
+  /// Structure frozen for previews; null follows [settingsViewProvider].
+  final SettingsStructure? fixedStructure;
 
   @override
   ConsumerState<_SettingsSidebar> createState() => _SettingsSidebarState();
@@ -238,18 +254,48 @@ class _SettingsSidebarState extends ConsumerState<_SettingsSidebar> {
   @override
   Widget build(BuildContext context) {
     final style = context.style;
+    final strings = context.launcher.strings;
+    final SettingsStructure structure =
+        widget.fixedStructure ??
+        ref.watch(settingsViewProvider.select((v) => v.structure));
+    final items = <Widget>[];
+    String? lastZone;
+    for (var i = 0; i < kSettingsSchema.length; i++) {
+      final category = kSettingsSchema[i];
+      if (!category.isShown(
+        screenBlanking: structure.screenBlanking,
+        chargeLimit: structure.chargeLimit,
+        hasBattery: structure.hasBattery,
+        canLearnGuide: structure.canLearnGuide,
+        ledControl: structure.ledControl,
+        rumbleControl: structure.rumbleControl,
+        missing: structure.missingEnhancements,
+      )) {
+        continue;
+      }
+      if (category.zone != lastZone) {
+        items.add(
+          SidebarSectionHeading(
+            label: strings.text(category.zone),
+            first: lastZone == null,
+          ),
+        );
+        lastZone = category.zone;
+      }
+      items.add(
+        KeyedSubtree(
+          key: _keys[i],
+          child: _SidebarCategory(fixedNav: widget.fixedNav, index: i),
+        ),
+      );
+    }
     return ColoredBox(
       color: style.colors.background,
       child: SingleChildScrollView(
         padding: style.settings.sidebarPadding,
         child: Column(
-          children: [
-            for (var i = 0; i < kSettingsSchema.length; i++)
-              KeyedSubtree(
-                key: _keys[i],
-                child: _SidebarCategory(fixedNav: widget.fixedNav, index: i),
-              ),
-          ],
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: items,
         ),
       ),
     );
@@ -292,6 +338,7 @@ class _SettingsContentPane extends ConsumerStatefulWidget {
   const _SettingsContentPane({
     required this.preview,
     required this.categoryIndex,
+    this.parentRowIndex,
     required this.structure,
     required this.settings,
   });
@@ -299,6 +346,10 @@ class _SettingsContentPane extends ConsumerStatefulWidget {
   /// Page frozen for previews; null follows the providers.
   final SettingsPreview? preview;
   final int categoryIndex;
+
+  /// Non-null when rendering a declarative sub-menu owned by this row of the
+  /// category.
+  final int? parentRowIndex;
   final SettingsStructure structure;
   final Settings settings;
 
@@ -311,6 +362,15 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
   final ScrollController _scrollController = ScrollController();
 
   CatDef get _cat => kSettingsSchema[widget.categoryIndex];
+
+  RowDef? get _parentRow => switch (widget.parentRowIndex) {
+    final index? => _cat.rows.elementAtOrNull(index),
+    null => null,
+  };
+
+  List<RowDef> get _rows => _parentRow?.subRows ?? _cat.rows;
+
+  bool get _browsable => _parentRow?.browsableSubPage ?? _cat.browsable;
 
   SettingsNavState get _nav =>
       widget.preview?.nav ?? ref.read(settingsNavProvider);
@@ -329,7 +389,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     if (widget.preview == null) {
       ref.listenManual(
         settingsNavProvider.select(
-          (n) => (n.onContent, n.rowIndex, n.categoryIndex),
+          (n) => (n.onContent, n.rowIndex, n.categoryIndex, n.subPage),
         ),
         (previous, next) {
           if (next.$1 && next != previous) _scrollAfterFrame();
@@ -344,7 +404,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     });
   }
 
-  /// One key per row of the open category, to bring the focused one into view.
+  /// One key per row of the open pane, to bring the focused one into view.
   List<GlobalKey> _rowKeys = const [];
 
   /// Scrolls to the focused row; the first one goes back to the top so the
@@ -352,12 +412,17 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
   void _scrollToRow({required bool animate}) {
     if (!_scrollController.hasClients) return;
     final nav = _nav;
-    final cat = _cat;
     final rowIndex = nav.rowIndex;
-    final selectable = cat.selectableRowIndexesFor(
+    final selectable = selectableRowIndexesIn(
+      _rows,
       widget.settings,
+      browsable: _browsable,
       screenBlanking: widget.structure.screenBlanking,
       chargeLimit: widget.structure.chargeLimit,
+      hasBattery: widget.structure.hasBattery,
+      canLearnGuide: widget.structure.canLearnGuide,
+      ledControl: widget.structure.ledControl,
+      rumbleControl: widget.structure.rumbleControl,
       missing: widget.structure.missingEnhancements,
     );
     // Without animation: opened there, not scrolled there.
@@ -389,7 +454,8 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
         old != null &&
         nav.onContent &&
         (nav.rowIndex != old.rowIndex ||
-            nav.categoryIndex != old.categoryIndex)) {
+            nav.categoryIndex != old.categoryIndex ||
+            nav.subPage != old.subPage)) {
       _scrollAfterFrame();
     }
   }
@@ -403,20 +469,32 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
   @override
   Widget build(BuildContext context) {
     final cat = _cat;
-    final selectable = cat.selectableRowIndexesFor(
+    final parentRow = _parentRow;
+    final rows = _rows;
+    final strings = context.launcher.strings;
+    final selectable = selectableRowIndexesIn(
+      rows,
       widget.settings,
+      browsable: _browsable,
       screenBlanking: widget.structure.screenBlanking,
       chargeLimit: widget.structure.chargeLimit,
+      hasBattery: widget.structure.hasBattery,
+      canLearnGuide: widget.structure.canLearnGuide,
+      ledControl: widget.structure.ledControl,
+      rumbleControl: widget.structure.rumbleControl,
       missing: widget.structure.missingEnhancements,
     );
-    if (_rowKeys.length != cat.rows.length) {
-      _rowKeys = List.generate(cat.rows.length, (_) => GlobalKey());
+    if (_rowKeys.length != rows.length) {
+      _rowKeys = List.generate(rows.length, (_) => GlobalKey());
     }
+    final storageKey = parentRow == null
+        ? 'settings-category-${widget.categoryIndex}'
+        : 'settings-submenu-${widget.categoryIndex}-${widget.parentRowIndex}';
     return Scrollbar(
       controller: _scrollController,
       child: SingleChildScrollView(
-        // Where the category was scrolled to survives a sub-page.
-        key: PageStorageKey('settings-category-${widget.categoryIndex}'),
+        // Where the category or sub-menu was scrolled to survives navigation.
+        key: PageStorageKey(storageKey),
         controller: _scrollController,
         padding: context.style.settings.contentPadding,
         child: Column(
@@ -424,19 +502,26 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
           children: [
             CategoryHeading(
               icon: cat.icon,
-              title: context.launcher.strings.text(cat.title),
+              parent: parentRow == null ? null : strings.text(cat.title),
+              title: strings.text(parentRow?.label ?? cat.title),
             ),
-            for (var rowIndex = 0; rowIndex < cat.rows.length; rowIndex++)
-              if (cat.rows[rowIndex].isShown(
+            for (var rowIndex = 0; rowIndex < rows.length; rowIndex++)
+              if (isRowVisibleInList(
+                rows,
+                rowIndex,
                 screenBlanking: widget.structure.screenBlanking,
                 chargeLimit: widget.structure.chargeLimit,
+                hasBattery: widget.structure.hasBattery,
+                canLearnGuide: widget.structure.canLearnGuide,
+                ledControl: widget.structure.ledControl,
+                rumbleControl: widget.structure.rumbleControl,
                 missing: widget.structure.missingEnhancements,
               ))
                 KeyedSubtree(
                   key: _rowKeys[rowIndex],
                   child: _SettingRowHost(
                     preview: widget.preview,
-                    cat: cat,
+                    rows: rows,
                     rowIndex: rowIndex,
                     selectable: selectable.contains(rowIndex),
                     structure: widget.structure,
@@ -457,7 +542,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
 class _SettingRowHost extends ConsumerWidget {
   const _SettingRowHost({
     required this.preview,
-    required this.cat,
+    required this.rows,
     required this.rowIndex,
     required this.selectable,
     required this.structure,
@@ -465,7 +550,7 @@ class _SettingRowHost extends ConsumerWidget {
   });
 
   final SettingsPreview? preview;
-  final CatDef cat;
+  final List<RowDef> rows;
   final int rowIndex;
   final bool selectable;
   final SettingsStructure structure;
@@ -473,7 +558,7 @@ class _SettingRowHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final def = cat.rows[rowIndex];
+    final def = rows[rowIndex];
     final strings = context.launcher.strings;
     if (def.isSectionHeading) {
       return SectionHeading(label: strings.text(def.label));
@@ -487,23 +572,29 @@ class _SettingRowHost extends ConsumerWidget {
               return (selected, selected ? n.editValue : null);
             }),
           );
-    final next = cat.rows
-        .skip(rowIndex + 1)
-        .where(
-          (row) => row.isShown(
-            screenBlanking: structure.screenBlanking,
-            chargeLimit: structure.chargeLimit,
-            missing: structure.missingEnhancements,
-          ),
-        )
-        .firstOrNull;
-    final missing = def.opensHelp(structure.missingEnhancements);
+    RowDef? next;
+    for (var i = rowIndex + 1; i < rows.length; i++) {
+      if (isRowVisibleInList(
+        rows,
+        i,
+        screenBlanking: structure.screenBlanking,
+        chargeLimit: structure.chargeLimit,
+        hasBattery: structure.hasBattery,
+        canLearnGuide: structure.canLearnGuide,
+        ledControl: structure.ledControl,
+        rumbleControl: structure.rumbleControl,
+        missing: structure.missingEnhancements,
+      )) {
+        next = rows[i];
+        break;
+      }
+    }
     (String, bool?) read(SettingsView view) => (
       def.value?.call(view, settings, strings) ?? '',
-      missing ? null : def.toggle?.call(view, settings),
+      def.toggle?.call(view, settings),
     );
-    // The About rows report the display the kiosk runs on: only the screen
-    // knows its size.
+    // The System information rows report the display the kiosk runs on: only
+    // the screen knows its size.
     final screenSize =
         MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
     final (reading, on) = switch (preview) {

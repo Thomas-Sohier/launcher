@@ -140,8 +140,8 @@ void main() {
       const OptionsMenu(),
       open: state,
       moved: state.moved(1),
-      from: 'Informations',
-      to: 'Remove from the list',
+      from: 'Configure',
+      to: 'Informations',
     );
   });
 

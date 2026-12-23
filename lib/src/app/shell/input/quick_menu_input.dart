@@ -6,12 +6,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
@@ -20,8 +22,12 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_p
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
@@ -108,6 +114,8 @@ class QuickMenuInput extends ShellInput {
       scanning,
       ref.read(connectivityProvider.notifier).load(),
       ref.read(padSensorsProvider.notifier).load(),
+      ref.read(audioRoutesProvider.notifier).refresh(),
+      ref.read(eppStateProvider.notifier).refresh(),
       ref
           .read(perfMenuProvider.notifier)
           .load(appId: game?.applicationId, appTitle: game?.title),
@@ -131,6 +139,8 @@ class QuickMenuInput extends ShellInput {
     ref.read(perfMenuProvider),
     ref.read(connectivityProvider),
     sensors: ref.read(padSensorsProvider),
+    audioRoutes: ref.read(audioRoutesProvider),
+    epp: ref.read(eppStateProvider),
     pins: ref.read(quickPinsProvider),
     advancedOpen: menu.advancedOpen,
   );
@@ -147,26 +157,59 @@ class QuickMenuInput extends ShellInput {
   }
 
   void handle(NavKey key, QuickMenuState menu) {
+    if (menu.help != null) {
+      switch (key) {
+        case NavKey.a || NavKey.b || NavKey.plus || NavKey.minus:
+          sfx(SoundEffect.menuClose);
+          modal.show(menu.copyWith(clearHelp: true));
+        case NavKey.quickMenu:
+          run(close());
+        default:
+          break;
+      }
+      return;
+    }
+    if (menu.tab == QuickMenuTab.performance) {
+      switch (key) {
+        case NavKey.l || NavKey.r:
+          modal.show(menu.copyWith(tab: QuickMenuTab.controls));
+          sfx(SoundEffect.section);
+        case NavKey.b:
+        case NavKey.quickMenu:
+          run(close());
+        default:
+          break;
+      }
+      return;
+    }
     final lines = _lines(menu);
     switch (key) {
       case NavKey.up:
         _move(menu, menu.moved(-1, lines));
       case NavKey.down:
         _move(menu, menu.moved(1, lines));
-      case NavKey.y || NavKey.r:
-        _move(menu, menu.at(_firstProfileRow(lines) ?? menu.selected));
-      case NavKey.l:
-        _move(
-          menu,
-          menu.at(
-            lines.isEmpty || lines.first.first.inProfile
-                ? menu.selected
-                : lines.first.first,
-          ),
+      case NavKey.plus || NavKey.minus:
+        final help = quickRowHelp(
+          menu.selected,
+          ref.read(missingEnhancementsProvider),
         );
+        if (help == null) {
+          sfx(SoundEffect.boundary);
+        } else {
+          sfx(SoundEffect.menuOpen);
+          modal.show(menu.copyWith(help: help));
+        }
+      case NavKey.y:
+        _move(menu, menu.at(_firstProfileRow(lines) ?? menu.selected));
+      case NavKey.l || NavKey.r:
+        modal.show(menu.copyWith(tab: QuickMenuTab.performance));
+        sfx(SoundEffect.section);
       case NavKey.a:
         if (menu.selected case final QuickRow row when row.isTile) {
           run(_toggle(row));
+        } else if (menu.selected == QuickRow.cpuBoost ||
+            menu.selected == QuickRow.smt) {
+          run(_adjust(menu, 1));
         }
         if (menu.selected == QuickRow.advanced) {
           _advanced(menu, !menu.advancedOpen);
@@ -279,6 +322,9 @@ class QuickMenuInput extends ShellInput {
       ref.read(quickSettingsProvider),
       ref.read(perfMenuProvider),
       ref.read(connectivityProvider),
+      ref.read(padSensorsProvider),
+      ref.read(audioRoutesProvider),
+      ref.read(eppStateProvider),
     )) {
       sfx(SoundEffect.boundary);
       return;
@@ -286,12 +332,29 @@ class QuickMenuInput extends ShellInput {
     sfx(SoundEffect.move);
     await _write(() async {
       switch (row) {
+        case QuickRow.audioOutput:
+          await ref.read(audioRoutesProvider.notifier).step(direction);
+        case QuickRow.epp:
+          await perf.serialize(() async {
+            await perf.prepare();
+            await ref.read(eppStateProvider.notifier).step(direction);
+            final current = ref.read(eppStateProvider).current;
+            if (current != null) {
+              await perf.record(PerfField.epp, current);
+            }
+            ref.read(perfProfileApplierProvider).markTouched(PerfField.epp);
+          });
         case QuickRow.overlay ||
             QuickRow.fpsLimit ||
             QuickRow.scalingFilter ||
             QuickRow.sharpness:
           await perf.adjust(row, direction);
-        case QuickRow.performance || QuickRow.tdp || QuickRow.gpuClock:
+        case QuickRow.performance ||
+            QuickRow.tdp ||
+            QuickRow.gpuClock ||
+            QuickRow.cpuBoost ||
+            QuickRow.smt ||
+            QuickRow.cpuCores:
           await perf.serialize(() => _adjustPower(row, direction));
         case QuickRow.wifi ||
             QuickRow.bluetooth ||
@@ -318,6 +381,10 @@ class QuickMenuInput extends ShellInput {
       _failed(error.message);
     } on EnhancementException catch (error) {
       _failed(error.message);
+    } on AudioRouteException catch (error) {
+      _failed(error.message);
+    } on EppException catch (error) {
+      _failed(error.message);
     }
   }
 
@@ -335,6 +402,12 @@ class QuickMenuInput extends ShellInput {
         // Adjusting the TDP may have switched to the custom profile.
         await perf.record(PerfField.performanceProfile, s.profile);
         await perf.record(PerfField.tdpWatts, s.tdp?.current);
+      case QuickRow.cpuBoost:
+        await perf.record(PerfField.cpuBoost, s.cpuBoost);
+      case QuickRow.smt:
+        await perf.record(PerfField.smtEnabled, s.smtEnabled);
+      case QuickRow.cpuCores:
+        await perf.record(PerfField.cpuCores, s.cpuCores?.current);
       default:
         await perf.record(PerfField.gpuClockMhz, s.gpuClock?.target);
     }

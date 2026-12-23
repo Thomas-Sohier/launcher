@@ -446,6 +446,45 @@ en quelques secondes (journal : `InputPlumber controller lost`, puis
 `… restored`). S'il ne la reprend pas, relancer la session
 (`steamosctl switch-to-game-mode`).
 
+## 5 ter. Réglages CPU / énergie en direct (sans `sudo`)
+
+`steamos-manager` (bus utilisateur) et `powerstation` (bus système) exposent
+les réglages CPU sans `sudo` (validé le 23/12/2026) :
+
+```bash
+# Couper / réactiver le CPU Turbo Boost (/sys/devices/system/cpu/cpufreq/boost)
+busctl --user set-property com.steampowered.SteamOSManager1 /com/steampowered/SteamOSManager1 com.steampowered.SteamOSManager1.CpuBoost1 CpuBoostState u 0   # 1 pour réactiver
+cat /sys/devices/system/cpu/cpufreq/boost
+
+# Vérifier les autres états (gouverneur, GPU, gestion d'énergie Wi-Fi, SMT)
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+cat /sys/class/drm/card1/device/power_dpm_force_performance_level
+busctl --user get-property com.steampowered.SteamOSManager1 /com/steampowered/SteamOSManager1 com.steampowered.SteamOSManager1.WifiPowerManagement1 WifiPowerManagementState
+busctl --system get-property org.shadowblip.PowerStation /org/shadowblip/Performance/CPU org.shadowblip.CPU BoostEnabled SmtEnabled CoresEnabled
+```
+
+**Piège `sched_ext` (`scx_lavd`)** : passer `CpuScheduler` à `"lavd"` via
+`SteamOSManager1` démarre `scx_loader.service`, mais sans
+`/etc/scx_loader/config.toml`, `scx_loader` reste sur `"unknown"` et
+`/sys/kernel/sched_ext/state` reste `disabled`. Un appel direct à
+`org.scx.Loader.StartScheduler` en tant qu'utilisateur renvoie `Not allowed!`.
+
+**Batterie des manettes détachables (`hid-lenovo-go`)** : Bluetooth est coupé
+sur la console ; les manettes communiquent via le récepteur USB interne
+(`17ef:61eb` / `hidraw1` en XInput, `17ef:61ed` / `hidraw2` selon le mode).
+Le noyau `7.3.9` n'expose pas encore d'attribut de batterie en sysfs, mais
+l'interface USB 2 (`input2`) émet en passif un rapport HID `0x04` (64 octets,
+~125 Hz) : `byte[5]` = % gauche, `byte[6]` = statut gauche (`0x01` sur batterie,
+`0x04` en charge / branchée), `byte[7]` = % droite, `byte[8]` = statut droite,
+`byte[12]`/`byte[13]` = lien (`0x03` sans fil, `0x02` sur rail). Validé le
+23/12/2026. Comme InputPlumber masque `/dev/hidraw*` en mode `000` (`root:root`),
+le helper C++20 opt-in `switch-launcher-legion-battery` (compilé dans
+`native/daemon` avec `switch-launcherd`, pas de dépendance) + service systemd
+`switch-launcher-legion-battery.service` (`./deploy/install.sh bazzite-battery`,
+nécessite `sudo`) lit `input2` toutes les 5 s et écrit
+`/run/switch-launcher/legion-go-battery` (`0644`), consommé par
+`LinuxControllerBattery`.
+
 ## 6. À ne pas faire
 
 - Ne pas créer l'override de session

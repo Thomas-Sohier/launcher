@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/app/battery_eco_controller.dart';
 import 'package:switch_launcher/src/app/frame_monitor.dart';
 import 'package:switch_launcher/src/app/image_cache_trimmer.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
@@ -24,6 +25,7 @@ import 'package:switch_launcher/src/app/launcher_binding.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/low_battery_alerts.dart';
 import 'package:switch_launcher/src/app/motion_gate.dart';
+import 'package:switch_launcher/src/app/power_source_profile_controller.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
@@ -153,6 +155,8 @@ class _ShellHost extends ConsumerWidget {
     // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
     ref.watch(shellControllerProvider.notifier);
     ref.watch(lowBatteryAlertsProvider);
+    ref.watch(batteryEcoStateProvider);
+    ref.watch(powerSourceProfileStateProvider);
     ref.watch(frameMonitorProvider);
     ref.watch(coveredMainViewProvider);
     ref.watch(imageCacheTrimmerProvider);

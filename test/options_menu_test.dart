@@ -35,8 +35,12 @@ void main() {
     expect(container.read(optionsMenuProvider), isNull);
     modal.show(_state());
     final state = container.read(optionsMenuProvider);
-    expect(state?.selected, OptionsRow.details);
-    expect(state?.rows, [OptionsRow.details, OptionsRow.remove]);
+    expect(state?.selected, OptionsRow.configure);
+    expect(state?.rows, [
+      OptionsRow.configure,
+      OptionsRow.details,
+      OptionsRow.remove,
+    ]);
 
     modal.hide();
     expect(container.read(optionsMenuProvider), isNull);
@@ -45,12 +49,13 @@ void main() {
   test('the highlight wraps around the visible rows', () {
     final menu = _state();
     expect(menu.moved(-1).selected, OptionsRow.remove);
-    expect(menu.moved(-1).moved(1).selected, OptionsRow.details);
+    expect(menu.moved(-1).moved(1).selected, OptionsRow.configure);
   });
 
   test('Close software is only offered for the running application', () {
     final menu = _state(canClose: true);
     expect(menu.rows, [
+      OptionsRow.configure,
       OptionsRow.details,
       OptionsRow.remove,
       OptionsRow.close,

@@ -100,6 +100,70 @@ final _fields =
         set: (s) => s.copyWith(screenOffMinutes: 15),
         get: (s) => s.screenOffMinutes,
       ),
+      'autoSleepMinutes': (
+        set: (s) => s.copyWith(autoSleepMinutes: 15),
+        get: (s) => s.autoSleepMinutes,
+      ),
+      'ledMode': (
+        set: (s) => s.copyWith(ledMode: LedMode.white),
+        get: (s) => s.ledMode,
+      ),
+      'rumbleIntensity': (
+        set: (s) => s.copyWith(rumbleIntensity: RumbleIntensity.low),
+        get: (s) => s.rumbleIntensity,
+      ),
+      'lowBatteryWarningPercent': (
+        set: (s) => s.copyWith(lowBatteryWarningPercent: 20),
+        get: (s) => s.lowBatteryWarningPercent,
+      ),
+      'lowControllerBatteryWarningPercent': (
+        set: (s) => s.copyWith(lowControllerBatteryWarningPercent: 10),
+        get: (s) => s.lowControllerBatteryWarningPercent,
+      ),
+      'batteryEcoEnabled': (
+        set: (s) => s.copyWith(batteryEcoEnabled: true),
+        get: (s) => s.batteryEcoEnabled,
+      ),
+      'batteryEcoThresholdPercent': (
+        set: (s) => s.copyWith(batteryEcoThresholdPercent: 20),
+        get: (s) => s.batteryEcoThresholdPercent,
+      ),
+      'batteryEcoTdpWatts': (
+        set: (s) => s.copyWith(batteryEcoTdpWatts: 8),
+        get: (s) => s.batteryEcoTdpWatts,
+      ),
+      'batteryEcoFpsLimit': (
+        set: (s) => s.copyWith(batteryEcoFpsLimit: 40),
+        get: (s) => s.batteryEcoFpsLimit,
+      ),
+      'acBatteryProfileEnabled': (
+        set: (s) => s.copyWith(acBatteryProfileEnabled: true),
+        get: (s) => s.acBatteryProfileEnabled,
+      ),
+      'acTdpWatts': (
+        set: (s) => s.copyWith(acTdpWatts: 28),
+        get: (s) => s.acTdpWatts,
+      ),
+      'acRefreshRate': (
+        set: (s) => s.copyWith(acRefreshRate: 60),
+        get: (s) => s.acRefreshRate,
+      ),
+      'batteryTdpWatts': (
+        set: (s) => s.copyWith(batteryTdpWatts: 12),
+        get: (s) => s.batteryTdpWatts,
+      ),
+      'batteryRefreshRate': (
+        set: (s) => s.copyWith(batteryRefreshRate: 144),
+        get: (s) => s.batteryRefreshRate,
+      ),
+      'targetGamepad': (
+        set: (s) => s.copyWith(targetGamepad: GamepadTarget.ds5),
+        get: (s) => s.targetGamepad,
+      ),
+      'smartDockEnabled': (
+        set: (s) => s.copyWith(smartDockEnabled: true),
+        get: (s) => s.smartDockEnabled,
+      ),
       'uiScale': (set: (s) => s.copyWith(uiScale: 1.25), get: (s) => s.uiScale),
       'folderSources': (
         set: (s) => s.copyWith(folderSources: {'steam'}),
@@ -124,6 +188,10 @@ final _fields =
       'homeRowLimit': (
         set: (s) => s.copyWith(homeRowLimit: 20),
         get: (s) => s.homeRowLimit,
+      ),
+      'homeFilters': (
+        set: (s) => s.copyWith(homeFilters: true),
+        get: (s) => s.homeFilters,
       ),
       'gridColumns': (
         set: (s) => s.copyWith(gridColumns: 7),
@@ -256,5 +324,122 @@ void main() {
   test('dropping the avatar clears it', () {
     final merged = Settings.merge(next, next, next.copyWith(clearAvatar: true));
     expect(merged.avatar, isNull);
+  });
+
+  test('wave 2 settings default, clamp and snap hand-written values', () {
+    final defaults = Settings.fromMap(const {});
+    expect(defaults.homeFilters, isFalse);
+    expect(defaults.lowBatteryWarningPercent, 15);
+    expect(defaults.lowControllerBatteryWarningPercent, 25);
+    expect(defaults.batteryEcoEnabled, isFalse);
+    expect(defaults.batteryEcoThresholdPercent, 15);
+    expect(defaults.batteryEcoTdpWatts, 10);
+    expect(defaults.batteryEcoFpsLimit, 30);
+
+    expect(
+      Settings.fromMap(const {
+        'low_battery_warning_percent': 0,
+      }).lowBatteryWarningPercent,
+      0,
+    );
+    expect(
+      Settings.fromMap(const {
+        'low_battery_warning_percent': 12,
+      }).lowBatteryWarningPercent,
+      10,
+    );
+    expect(
+      Settings.fromMap(const {
+        'low_battery_warning_percent': 18,
+      }).lowBatteryWarningPercent,
+      20,
+    );
+    expect(
+      Settings.fromMap(const {
+        'low_battery_warning_percent': 99,
+      }).lowBatteryWarningPercent,
+      25,
+    );
+    expect(
+      Settings.fromMap(const {
+        'low_battery_warning_percent': 1,
+      }).lowBatteryWarningPercent,
+      5,
+    );
+    expect(
+      Settings.fromMap(const {
+        'low_battery_warning_percent': -5,
+      }).lowBatteryWarningPercent,
+      15,
+    );
+    expect(
+      Settings.fromMap(const {
+        'low_controller_battery_warning_percent': 0,
+      }).lowControllerBatteryWarningPercent,
+      0,
+    );
+    expect(
+      Settings.fromMap(const {
+        'low_controller_battery_warning_percent': 12,
+      }).lowControllerBatteryWarningPercent,
+      10,
+    );
+    expect(
+      Settings.fromMap(const {
+        'low_controller_battery_warning_percent': -5,
+      }).lowControllerBatteryWarningPercent,
+      25,
+    );
+
+    expect(
+      Settings.fromMap(const {
+        'battery_eco_threshold_percent': 2,
+      }).batteryEcoThresholdPercent,
+      5,
+    );
+    expect(
+      Settings.fromMap(const {
+        'battery_eco_threshold_percent': 17,
+      }).batteryEcoThresholdPercent,
+      15,
+    );
+    expect(
+      Settings.fromMap(const {
+        'battery_eco_threshold_percent': 18,
+      }).batteryEcoThresholdPercent,
+      20,
+    );
+    expect(
+      Settings.fromMap(const {
+        'battery_eco_threshold_percent': 50,
+      }).batteryEcoThresholdPercent,
+      30,
+    );
+
+    expect(
+      Settings.fromMap(const {'battery_eco_tdp_watts': 2}).batteryEcoTdpWatts,
+      5,
+    );
+    expect(
+      Settings.fromMap(const {'battery_eco_tdp_watts': 25}).batteryEcoTdpWatts,
+      15,
+    );
+
+    expect(
+      Settings.fromMap(const {'battery_eco_fps_limit': 34}).batteryEcoFpsLimit,
+      30,
+    );
+    expect(
+      Settings.fromMap(const {'battery_eco_fps_limit': 36}).batteryEcoFpsLimit,
+      40,
+    );
+    expect(
+      Settings.fromMap(const {'battery_eco_fps_limit': 43}).batteryEcoFpsLimit,
+      45,
+    );
+    expect(
+      Settings.fromMap(const {'battery_eco_fps_limit': 120}).batteryEcoFpsLimit,
+      60,
+    );
   });
 }

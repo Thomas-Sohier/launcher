@@ -1,0 +1,19 @@
+# Permissions sysfs sans root pour switch_launcher sur Legion Go (Bazzite).
+#
+# Installe dans : /etc/udev/rules.d/99-switch-launcher-legion-go.rules
+# Rechargement :
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger --subsystem-match=hid --subsystem-match=cpu
+#
+# Note : MODE=/GROUP= d'udev ne s'applique qu'aux nœuds /dev, pas aux
+# attributs sysfs ; RUN+= est donc utilisé pour ajuster les fichiers sysfs.
+# Les LEDs RGB (/sys/class/leds/go:rgb:joystick_rings/) sont déjà en 0666.
+
+# 1. Intensité de vibration des manettes intégrées (hid-lenovo-go)
+ACTION=="add|change|bind", SUBSYSTEM=="hid", DRIVER=="hid-lenovo-go", \
+  ATTRS{idVendor}=="17ef", ATTRS{idProduct}=="61e[bcde]", \
+  RUN+="/bin/sh -c 'chgrp input /sys%p/rumble_intensity && chmod 0664 /sys%p/rumble_intensity'"
+
+# 2. AMD P-State EPP (energy_performance_preference)
+ACTION=="add|change", SUBSYSTEM=="cpu", \
+  RUN+="/bin/sh -c 'test -f /sys%p/cpufreq/energy_performance_preference && chgrp wheel /sys%p/cpufreq/energy_performance_preference && chmod 0664 /sys%p/cpufreq/energy_performance_preference || true'"

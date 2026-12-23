@@ -22,6 +22,11 @@ abstract interface class ScreenPowerPort {
   /// Throws [ScreenPowerException].
   Future<void> setOn({required bool on});
 
+  /// Switches only the built-in internal screen off or on.
+  /// Throws [ScreenPowerException].
+  // ignore: avoid_positional_boolean_parameters
+  Future<void> setInternalOn(bool on);
+
   Future<void> dispose();
 }
 
@@ -36,6 +41,10 @@ class UnsupportedScreenPower implements ScreenPowerPort {
 
   @override
   Future<void> setOn({required bool on}) async =>
+      throw const ScreenPowerException('Screen power is not available');
+
+  @override
+  Future<void> setInternalOn(bool on) async =>
       throw const ScreenPowerException('Screen power is not available');
 
   @override

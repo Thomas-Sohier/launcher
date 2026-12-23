@@ -41,6 +41,7 @@ const fsr4Steam = EnhancementOption.toggle(
   ],
   icon: Icons.sports_esports_outlined,
   needs: fsr4Upgrade,
+  globalOnly: true,
 );
 
 const fsr4 = Enhancement(

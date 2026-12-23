@@ -310,7 +310,9 @@ void main() {
     test('the row walks the preset colours and writes the key', () async {
       final container = await _container(const Settings());
       final actions = container.read(settingsActionsProvider);
-      final row = kSettingsSchema.first.rows[1];
+      final row = kSettingsSchema.first.rows.firstWhere(
+        (r) => r.label == 'Picture',
+      );
       await actions.saveEdit(row, 1);
       await _saved(() => container.read(settingsProvider).avatar != null);
       expect(

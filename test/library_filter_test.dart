@@ -34,7 +34,7 @@ CatalogApplication _app(String id, CatalogSourceKind kind, {String? group}) =>
 class _Config extends ConfigNotifier {
   @override
   Future<LauncherConfig> build() async => LauncherConfig(
-    settings: const Settings(),
+    settings: const Settings(homeFilters: true),
     sections: [
       MenuSection(
         name: 'Apps',

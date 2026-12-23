@@ -27,6 +27,7 @@ pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl)
 pkg_check_modules(GLESV2 REQUIRED IMPORTED_TARGET glesv2)
 pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11)
 pkg_check_modules(XRANDR IMPORTED_TARGET xrandr)
+pkg_check_modules(XI IMPORTED_TARGET xi)
 
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 
@@ -169,6 +170,10 @@ target_link_libraries(switch_launcher_embedder_core PUBLIC
 if(XRANDR_FOUND)
   target_compile_definitions(switch_launcher_embedder_core PRIVATE SWITCH_LAUNCHER_HAVE_XRANDR=1)
   target_link_libraries(switch_launcher_embedder_core PUBLIC PkgConfig::XRANDR)
+endif()
+if(XI_FOUND)
+  target_compile_definitions(switch_launcher_embedder_core PRIVATE SWITCH_LAUNCHER_HAVE_XI=1)
+  target_link_libraries(switch_launcher_embedder_core PUBLIC PkgConfig::XI)
 endif()
 if(XKBCOMMON_FOUND)
   target_compile_definitions(switch_launcher_embedder_core PUBLIC SWITCH_LAUNCHER_HAVE_XKBCOMMON=1)

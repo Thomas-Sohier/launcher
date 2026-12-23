@@ -3,6 +3,7 @@
 
 import 'package:dbus/dbus.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/cpu_control_source.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/steamos_manager_source.dart';
 
 const _manager = 'com.steampowered.SteamOSManager1';
@@ -10,6 +11,11 @@ const _managerPath = '/com/steampowered/SteamOSManager1';
 const _profileIface = 'com.steampowered.SteamOSManager1.PerformanceProfile1';
 const _gpuIface = 'com.steampowered.SteamOSManager1.GpuPerformanceLevel1';
 const _tdpIface = 'com.steampowered.SteamOSManager1.TdpLimit1';
+const _cpuBoostIface = 'com.steampowered.SteamOSManager1.CpuBoost1';
+
+const _powerStation = 'org.shadowblip.PowerStation';
+const _powerStationCpuPath = '/org/shadowblip/Performance/CPU';
+const _cpuIface = 'org.shadowblip.CPU';
 
 class DBusSteamOsManager implements SteamOsManagerSource {
   DBusClient? _client;
@@ -87,12 +93,37 @@ class DBusSteamOsManager implements SteamOsManagerSource {
   @override
   Future<void> setGpuClock(int mhz) async {
     final o = _obj;
-    await o.setProperty(
-      _gpuIface,
-      'GpuPerformanceLevel',
-      const DBusString('manual'),
-    );
-    await o.setProperty(_gpuIface, 'ManualGpuClock', DBusUint32(mhz));
+    var wasManual = false;
+    try {
+      wasManual =
+          (await o.getProperty(_gpuIface, 'GpuPerformanceLevel')).asString() ==
+          'manual';
+    } on DBusMethodResponseException {
+      // Best effort: assume auto so we roll back if writing the clock fails.
+    }
+    if (!wasManual) {
+      await o.setProperty(
+        _gpuIface,
+        'GpuPerformanceLevel',
+        const DBusString('manual'),
+      );
+    }
+    try {
+      await o.setProperty(_gpuIface, 'ManualGpuClock', DBusUint32(mhz));
+    } catch (_) {
+      if (!wasManual) {
+        try {
+          await o.setProperty(
+            _gpuIface,
+            'GpuPerformanceLevel',
+            const DBusString('auto'),
+          );
+        } on Object {
+          // Best effort rollback before rethrowing the original error.
+        }
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -101,6 +132,88 @@ class DBusSteamOsManager implements SteamOsManagerSource {
     'GpuPerformanceLevel',
     const DBusString('auto'),
   );
+
+  @override
+  Future<bool?> cpuBoost() async {
+    try {
+      final state = (await _obj.getProperty(
+        _cpuBoostIface,
+        'CpuBoostState',
+      )).asUint32();
+      return state != 0;
+    } on DBusMethodResponseException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setCpuBoost({required bool enabled}) => _obj.setProperty(
+    _cpuBoostIface,
+    'CpuBoostState',
+    DBusUint32(enabled ? 1 : 0),
+  );
+
+  @override
+  Future<void> close() async {
+    final client = _client;
+    _client = null;
+    await client?.close();
+  }
+}
+
+class DBusPowerStationCpu implements CpuControlSource {
+  DBusClient? _client;
+  DBusRemoteObject get _obj => DBusRemoteObject(
+    _client ??= DBusClient.system(),
+    name: _powerStation,
+    path: DBusObjectPath(_powerStationCpuPath),
+  );
+
+  @override
+  Future<bool?> boostEnabled() async {
+    try {
+      return (await _obj.getProperty(_cpuIface, 'BoostEnabled')).asBoolean();
+    } on DBusMethodResponseException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setBoostEnabled({required bool enabled}) =>
+      _obj.setProperty(_cpuIface, 'BoostEnabled', DBusBoolean(enabled));
+
+  @override
+  Future<bool?> smtEnabled() async {
+    try {
+      return (await _obj.getProperty(_cpuIface, 'SmtEnabled')).asBoolean();
+    } on DBusMethodResponseException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setSmtEnabled({required bool enabled}) =>
+      _obj.setProperty(_cpuIface, 'SmtEnabled', DBusBoolean(enabled));
+
+  @override
+  Future<({int count, int enabled})?> cores() async {
+    try {
+      final o = _obj;
+      final count = (await o.getProperty(_cpuIface, 'CoresCount')).asUint32();
+      final enabled = (await o.getProperty(
+        _cpuIface,
+        'CoresEnabled',
+      )).asUint32();
+      if (count <= 0) return null;
+      return (count: count, enabled: enabled);
+    } on DBusMethodResponseException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setCoresEnabled(int count) =>
+      _obj.setProperty(_cpuIface, 'CoresEnabled', DBusUint32(count));
 
   @override
   Future<void> close() async {

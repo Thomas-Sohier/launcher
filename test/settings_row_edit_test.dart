@@ -13,7 +13,8 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 
 void main() {
   RowDef row(String label) => [
-    for (final category in kSettingsSchema) ...category.rows,
+    for (final category in kSettingsSchema)
+      for (final r in category.rows) ...[r, ...r.subRows],
   ].firstWhere((r) => r.label == label);
 
   /// Settings open with the cursor on the row [label].
@@ -31,18 +32,34 @@ void main() {
     addTearDown(container.dispose);
     await container.read(configProvider.future);
     container.read(shellControllerProvider.notifier).openSettings();
-    final category = kSettingsSchema.indexWhere(
-      (c) => c.rows.any((r) => r.label == label),
-    );
-    final index = kSettingsSchema[category].rows.indexWhere(
-      (r) => r.label == label,
-    );
     final nav = container.read(settingsNavProvider.notifier);
-    nav.selectCategory(category);
-    nav.intoContent();
-    if (container.read(settingsNavProvider).rowIndex != index) {
-      expect(nav.selectRow(index), isTrue, reason: label);
+    var found = false;
+    for (var cat = 0; cat < kSettingsSchema.length && !found; cat++) {
+      final rows = kSettingsSchema[cat].rows;
+      for (var r = 0; r < rows.length && !found; r++) {
+        if (rows[r].label == label && !rows[r].isSubMenu) {
+          nav.selectCategory(cat);
+          nav.intoContent();
+          if (container.read(settingsNavProvider).rowIndex != r) {
+            expect(nav.selectRow(r), isTrue, reason: label);
+          }
+          found = true;
+        } else if (rows[r].isSubMenu) {
+          final subIndex = rows[r].subRows.indexWhere((s) => s.label == label);
+          if (subIndex >= 0) {
+            nav.selectCategory(cat);
+            nav.intoContent();
+            nav.selectRow(r);
+            expect(nav.openSubMenu(), isTrue, reason: label);
+            if (container.read(settingsNavProvider).rowIndex != subIndex) {
+              expect(nav.selectRow(subIndex), isTrue, reason: label);
+            }
+            found = true;
+          }
+        }
+      }
     }
+    expect(found, isTrue, reason: 'Row not found: $label');
     return (
       container,
       config,
@@ -145,10 +162,15 @@ void main() {
   test('no multi-value row changes on a single A', () async {
     var checked = 0;
     for (final category in kSettingsSchema) {
-      for (final def in category.rows) {
+      for (final def in [
+        for (final r in category.rows) ...[r, ...r.subRows],
+      ]) {
         if (def.editor != null) {
           expect(def.action, isNull, reason: def.label);
           if (def.needsScreenBlanking) continue;
+          if (def.needsBattery) continue;
+          if (def.needsLedControl) continue;
+          if (def.needsRumbleControl) continue;
           // Not on every machine: test/enhancements_menu_test.dart.
           if (def.option != null) continue;
           final (container, config, press) = await open(def.label);

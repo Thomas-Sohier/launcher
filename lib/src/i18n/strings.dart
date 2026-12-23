@@ -155,6 +155,29 @@ class AppStrings {
     _ => '$count folder${count == 1 ? '' : 's'}',
   };
 
+  /// Summary shown on Home › Status bar: e.g. `24-hour · 4 items` /
+  /// `24 h · 4 éléments`.
+  String statusBarSummary({
+    required bool showClock,
+    required bool h24,
+    required int itemCount,
+  }) {
+    final clock = showClock
+        ? (isFrench ? (h24 ? '24 h' : '12 h') : (h24 ? '24-hour' : '12-hour'))
+        : text('Hidden');
+    final items = isFrench
+        ? '$itemCount élément${itemCount > 1 ? 's' : ''}'
+        : '$itemCount item${itemCount == 1 ? '' : 's'}';
+    return '$clock · $items';
+  }
+
+  /// Summary shown on Library › Automatic sources: e.g. `4 active` / `4 actives`.
+  String activeSourceCount(int count) => switch (count) {
+    0 => isFrench ? 'Aucune' : 'None',
+    _ when isFrench => '$count active${count > 1 ? 's' : ''}',
+    _ => '$count active',
+  };
+
   String connectedControllers(int count) => isFrench
       ? '$count manette${count == 1 ? '' : 's'} connectée${count == 1 ? '' : 's'}'
       : '$count controller${count == 1 ? '' : 's'} connected';
@@ -184,6 +207,10 @@ class AppStrings {
   String lowBattery(int percent, {required bool critical}) => isFrench
       ? 'Batterie ${critical ? 'critique' : 'faible'} : $percent %'
       : 'Battery ${critical ? 'critical' : 'low'}: $percent %';
+
+  String ecoModeOn(int tdpWatts, int fpsLimit) => isFrench
+      ? 'Mode éco activé · $tdpWatts W · $fpsLimit FPS'
+      : 'Eco mode on · $tdpWatts W · $fpsLimit FPS';
 
   String lowControllerBattery(String name, int? percent) {
     final level = percent == null ? '' : ' ($percent %)';
@@ -312,6 +339,31 @@ const _fr = <String, String>{
   'FPS limit': 'Limite d’images par seconde',
   'No limit': 'Illimitée',
   'GPU clock': 'Fréquence GPU',
+  'CPU boost': 'Turbo boost CPU',
+  'SMT (threads)': 'SMT (threads)',
+  'CPU cores': 'Cœurs CPU',
+  'Lets the processor jump above its base clock for short bursts of speed.':
+      'Autorise le processeur à dépasser sa fréquence de base par pics courts.',
+  'Turning it off reduces power draw, heat and fan noise, and leaves more of the TDP budget for the GPU in graphics-heavy games.':
+      'Le couper réduit la consommation, la chauffe et le bruit du ventilateur, et laisse plus de budget TDP au GPU dans les jeux gourmands en graphismes.',
+  'Keep it on for CPU-bound games, emulation or shader compilation.':
+      'Gardez-le actif pour les jeux limités par le CPU, l’émulation ou la compilation de shaders.',
+  'Saved per game and restored automatically when you leave it.':
+      'Enregistré par jeu et rétabli automatiquement quand vous le quittez.',
+  'Simultaneous Multithreading exposes two logical threads per physical CPU core.':
+      'Le SMT (Simultaneous Multithreading) expose deux threads logiques par cœur CPU physique.',
+  'Turning it off keeps only physical cores active, which can reduce power draw and produce steadier frame times in older games or some emulators.':
+      'Le couper ne garde que les cœurs physiques actifs : cela peut réduire la consommation et stabiliser le temps d’image dans les jeux anciens ou certains émulateurs.',
+  'Keep it on for modern multi-threaded games and shader compilation.':
+      'Gardez-le actif pour les jeux modernes multi-threads et la compilation de shaders.',
+  'Changes the online core count; saved per game and restored on exit.':
+      'Modifie le nombre de cœurs en ligne ; enregistré par jeu et rétabli à la sortie.',
+  'Limits how many logical CPU cores stay online while playing.':
+      'Limite le nombre de cœurs CPU logiques actifs pendant la partie.',
+  'Disabling unused cores in lightly threaded or older games can lower idle power draw and concentrate the TDP budget on the remaining cores and the GPU.':
+      'Désactiver les cœurs inutilisés dans les jeux peu multi-threads ou anciens réduit la consommation et concentre le budget TDP sur les cœurs restants et le GPU.',
+  'At least two cores remain active so the system stays responsive.':
+      'Au moins deux cœurs restent actifs pour garder le système réactif.',
   'Upscaling': 'Mise à l’échelle',
   'Sharpness': 'Netteté',
   'Linear': 'Linéaire',
@@ -363,12 +415,55 @@ const _fr = <String, String>{
   'Last launched first, or the order of the configuration':
       'Dernier lancé en premier, ou ordre de la configuration',
   'Controllers': 'Manettes',
+  'Controllers & Bluetooth': 'Manettes & Bluetooth',
   'Guide button': 'Bouton Guide',
   'Connected controllers': 'Manettes connectées',
   'Connected': 'Connectée',
   'No controllers detected': 'Aucune manette détectée',
   'Connect a controller and refresh the list.':
       'Connectez une manette puis actualisez la liste.',
+  'Pair wireless controllers and manage saved devices.':
+      'Associez des manettes sans fil et gérez les appareils enregistrés.',
+  'Turn on Bluetooth': 'Activer le Bluetooth',
+  'Bluetooth is currently turned off.':
+      'Le Bluetooth est actuellement désactivé.',
+  'Search for controllers': 'Rechercher des manettes',
+  'Stop searching': 'Arrêter la recherche',
+  'Searching for nearby controllers…': 'Recherche de manettes à proximité…',
+  'Put your controller in pairing mode to find it.':
+      'Mettez votre manette en mode appairage pour la détecter.',
+  'Paired': 'Appairée',
+  'Available': 'Disponible',
+  'Pairing…': 'Appairage…',
+  'Connecting…': 'Connexion…',
+  'Pair & connect': 'Appairer et connecter',
+  'Connect': 'Connecter',
+  'Disconnect': 'Déconnecter',
+  'Forget': 'Oublier',
+  'Bluetooth turned on': 'Bluetooth activé',
+  'Controller connected': 'Manette connectée',
+  'Controller disconnected': 'Manette déconnectée',
+  'Controller paired and connected': 'Manette appairée et connectée',
+  'Controller forgotten': 'Manette oubliée',
+  'Bluetooth error': 'Erreur Bluetooth',
+  'Bluetooth adapter unavailable': 'Adaptateur Bluetooth indisponible',
+  'Bluetooth device not found': 'Appareil Bluetooth introuvable',
+  'Bluetooth is turned off': 'Le Bluetooth est désactivé',
+  'Bluetooth is not available on this device.':
+      'Le Bluetooth n’est pas disponible sur cet appareil.',
+  'Could not switch Bluetooth': 'Impossible de changer le Bluetooth',
+  'Could not start Bluetooth scan':
+      'Impossible de lancer la recherche Bluetooth',
+  'Could not stop Bluetooth scan':
+      'Impossible d’arrêter la recherche Bluetooth',
+  'Could not pair Bluetooth controller':
+      'Impossible d’appairer la manette Bluetooth',
+  'Could not connect Bluetooth controller':
+      'Impossible de connecter la manette Bluetooth',
+  'Could not disconnect Bluetooth controller':
+      'Impossible de déconnecter la manette Bluetooth',
+  'Could not forget Bluetooth controller':
+      'Impossible d’oublier la manette Bluetooth',
   'Test inputs': 'Tester les entrées',
   'Press the Guide button now.': 'Appuyez maintenant sur le bouton Guide.',
   'Reassign Guide button': 'Réassigner le bouton Guide',
@@ -546,6 +641,54 @@ const _fr = <String, String>{
       'Non installé : en mode Bureau, lancez l’installeur MAKO Renderer (mako-fg.app), puis revenez ici.',
   'If a game no longer starts, turn this off before starting it again.':
       'Si un jeu ne démarre plus, coupez ce réglage ici avant de le relancer.',
+  'Game configuration': 'Configuration des jeux',
+  'Global defaults': 'Réglages globaux',
+  'Configure': 'Configurer',
+  'CPU affinity, TDP, display, FSR 4, MAKO and overlay':
+      'Affinité CPU, TDP, affichage, FSR 4, MAKO et overlay',
+  'CPU & Performance': 'CPU et performances',
+  'Display & Upscaling': 'Affichage et mise à l’échelle',
+  'Graphics & Upscaling': 'Graphismes et upscaling',
+  'System / Overlay': 'Système et overlay',
+  'Reset all to global': 'Tout réinitialiser sur le global',
+  'Clears every override saved for this game':
+      'Efface toutes les surcharges enregistrées pour ce jeu',
+  'Custom overrides active for this game':
+      'Surcharges personnalisées actives pour ce jeu',
+  'Inheriting all global defaults': 'Hérite de tous les réglages globaux',
+  'Overridden': 'Surchargé',
+  'Inherited': 'Hérité',
+  'Global': 'Global',
+  'Overrides reset to global defaults':
+      'Surcharges réinitialisées sur les réglages globaux',
+  'Reset to global default': 'Réinitialisé sur le réglage global',
+  'CPU affinity': 'Affinité CPU',
+  'Physical cores assigned to the game process (no kernel hotplug)':
+      'Cœurs physiques assignés au processus du jeu (sans hotplug noyau)',
+  'All cores': 'Tous les cœurs',
+  'core': 'cœur',
+  'cores': 'cœurs',
+  'Power profile': 'Profil de puissance',
+  'Hardware power profile requested while the game runs':
+      'Profil de puissance matériel demandé pendant le jeu',
+  'Power limit in watts (custom profile)':
+      'Limite de puissance en watts (profil personnalisé)',
+  'Fixed GPU frequency in MHz, or Automatic':
+      'Fréquence GPU fixe en MHz, ou Automatique',
+  'CPU Boost': 'Boost CPU',
+  'Enables or disables CPU turbo boost':
+      'Active ou désactive le boost turbo du CPU',
+  'Simultaneous multithreading (2 threads per core)':
+      'Multithreading simultané (2 threads par cœur)',
+  'Refresh rate': 'Fréquence d’écran',
+  'Scaling mode': 'Mode de mise à l’échelle',
+  'Scaling filter': 'Filtre de mise à l’échelle',
+  'Used by FSR and NIS scaling filters':
+      'Utilisé par les filtres de mise à l’échelle FSR et NIS',
+  'Allow tearing': 'Autoriser le tearing',
+  'Variable rate shading': 'Shading à taux variable',
+  'Performance overlay': 'Overlay de performance',
+  'Dynamic': 'Dynamique',
   'Flatpak applications': 'Applications Flatpak',
   'Desktop entries': 'Entrées de bureau',
   'Refresh applications': 'Actualiser les applications',
@@ -810,4 +953,87 @@ const _fr = <String, String>{
   'No matching applications': 'Aucune application correspondante',
   'Press A again to enable Airplane mode (turns off Bluetooth)':
       'Appuyez à nouveau sur A pour activer le mode avion (coupe le Bluetooth)',
+  'Home filters': 'Filtres d’accueil',
+  'Switch between source rows on the home screen with L and R':
+      'Changer de rangée par source sur l’accueil avec L et R',
+  'Low battery warning': 'Alerte batterie faible',
+  'Controller low battery warning': 'Alerte batterie faible manette',
+  'Auto eco mode': 'Mode éco automatique',
+  'Caps power and frame rate when battery gets low':
+      'Limite la puissance et les images/s quand la batterie faiblit',
+  'Eco threshold': 'Seuil du mode éco',
+  'Eco TDP': 'TDP en mode éco',
+  'Eco FPS limit': 'Limite FPS en mode éco',
+  'Eco mode off': 'Mode éco désactivé',
+  'Battery eco': 'Éco batterie',
+  'AC / Battery profile': 'Profil secteur / batterie',
+  'Switches TDP and refresh rate when plugged or unplugged':
+      'Bascule le TDP et le taux de rafraîchissement selon l’alimentation',
+  'AC TDP': 'TDP secteur',
+  'AC refresh rate': 'Rafraîchissement secteur',
+  'Battery TDP': 'TDP batterie',
+  'Battery refresh rate': 'Rafraîchissement batterie',
+  'Virtual controller': 'Manette virtuelle',
+  'DualSense enables native gyro and touchpad where supported':
+      'DualSense active le gyroscope natif et le pavé tactile si pris en charge',
+  'Back paddles': 'Palettes arrière',
+  'LeftPaddle1': 'Palette gauche 1',
+  'LeftPaddle2': 'Palette gauche 2',
+  'RightPaddle1': 'Palette droite 1',
+  'RightPaddle2': 'Palette droite 2',
+  'RightPaddle3': 'Palette droite 3',
+  'Smart dock mode': 'Mode dock intelligent',
+  'Blanks internal screen and routes audio to HDMI on external display':
+      'Éteint l’écran interne et bascule l’audio vers HDMI sur écran externe',
+  'Controls': 'Réglages',
+  'Tab': 'Onglet',
+  'No performance telemetry available on this machine':
+      'Aucune donnée de performance disponible sur cette machine',
+  'GPU': 'GPU',
+  'VRAM': 'VRAM',
+  'Power & Cooling': 'Alimentation et refroidissement',
+  'APU power': 'Puissance APU',
+  'Battery power': 'Puissance batterie',
+  'Fan': 'Ventilateur',
+  'Active game': 'Jeu actif',
+  'Quick menu': 'Menu rapide',
+  'Add to quick menu': 'Épingler au menu rapide',
+  'Remove from quick menu': 'Retirer du menu rapide',
+  'Reset all': 'Tout réinitialiser',
+  'Details': 'Détails',
+  'Audio output': 'Sortie audio',
+  'Joystick LEDs': 'LEDs des joysticks',
+  'Auto sleep': 'Veille automatique',
+  'After screen off on battery': 'Après extinction de l’écran sur batterie',
+  'Screenshot saved': 'Capture enregistrée',
+  'Could not take screenshot': 'Impossible de prendre une capture',
+  'Screenshots are not supported here':
+      'Les captures d’écran ne sont pas prises en charge ici',
+  'Vibration': 'Vibration',
+  'Medium': 'Moyenne',
+  'Power preference (EPP)': 'Préférence d’énergie (EPP)',
+  'Default': 'Défaut',
+  'Power saver': 'Économie',
+  'Balanced power': 'Équilibré éco',
+  'Balanced perf': 'Équilibré perf',
+  'Hints the CPU frequency governor (amd_pstate_epp) how aggressively to boost clocks.':
+      'Indique au régulateur CPU (amd_pstate_epp) avec quelle réactivité monter en fréquence.',
+  'Power saver keeps clocks lower for better battery life; Performance favours responsiveness and higher clocks.':
+      'Économie garde des fréquences plus basses pour la batterie ; Perf privilégie la réactivité et des fréquences plus élevées.',
+  // Settings sidebar zones & reorganized categories / sections / sub-menus.
+  'Interface': 'Interface',
+  'Games & apps': 'Jeux & applications',
+  'Hardware & power': 'Matériel & énergie',
+  'Theme & readability': 'Thème et lisibilité',
+  'Layout': 'Disposition',
+  'Grid density': 'Densité de la grille',
+  'Screen elements': 'Éléments d’écran',
+  'Automatic sources': 'Sources automatiques',
+  'Launch & performance': 'Lancement et performances',
+  'Devices': 'Périphériques',
+  'Feedback & lighting': 'Retours et éclairage',
+  'Power & display': 'Énergie & écran',
+  'General': 'Général',
+  'Device': 'Appareil',
+  'System information': 'Informations système',
 };

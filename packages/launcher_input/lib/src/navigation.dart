@@ -27,6 +27,10 @@ enum NavKey {
   /// Bouton d'alimentation de la machine, lu sans grab. Le shell s'en sert
   /// pour la mise en veille ; jamais une touche de navigation.
   power,
+
+  /// Bouton Capture d'écran (`QuickAccess2` / `ui_screenshot`).
+  /// Traité par le shell quel que soit l'écran, même pendant un jeu.
+  screenshot,
 }
 
 /// Événement de navigation normalisé pour l'UI et le Shell.

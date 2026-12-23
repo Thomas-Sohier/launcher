@@ -52,16 +52,17 @@ their respective publishers; no game is provided with this project.</sub>
 ### Home screen & navigation
 - **Readable from the couch**: dark graphite theme, large bundled font
   (**Nunito**), automatic scaling with the screen height and a manual setting
-  from **75% to 150%** (*Settings › Display › Interface size*).
+  from **75% to 150%** (*Settings › Appearance › Interface size*).
 - **Console-like micro-animations**: the focused tile or dock button lifts, the
   confirmed item sinks for a moment, the cursor bounces against an edge, pages,
   menus and panels fade or slide in (150 to 260 ms, never delaying the
-  controller). *Settings › Display › Animations* turns them all off; so does the
+  controller). *Settings › Appearance › Animations* turns them all off; so does the
   system accessibility option.
-- ***All* row**: the default home view, every application in one row, first in
-  the **L/R** cycle (All → Favorites → Apps, Emulation…). Present as soon as
-  there are at least two rows, absent in folder mode (*Home* already shows
-  everything).
+- ***All* row & home filters**: by default, the home screen shows a single
+  *All* row with every application (*Settings › Home › Grid › Home filters*
+  is off by default). Turning *Home filters* on restores the per-source **L/R**
+  cycle (*All* → *Favorites* → *Apps*, *Emulation*…), still opening on *All*.
+  In folder mode, *Home* already shows everything.
 - **Favorites (Y)**: pin your preferred tiles in a *Favorites* row, right after
   *All*.
 - **Last launched**: by default, rows put the most recent applications first
@@ -109,19 +110,33 @@ their respective publishers; no game is provided with this project.</sub>
   last two).
 - **Screen off (gamescope game session)**: at the home screen, with no
   application in the foreground, the screen dims then turns off after the delay
-  set in *Settings › System › Screen off* (dimmed 30 s before). The console is
-  not put to sleep. The press that turns a dark screen back on does nothing
+  set in *Settings › Power & display › Screen off* (dimmed 30 s before). The console is
+  not put to sleep unless *Auto sleep* (`15` or `30` min on battery) is set.
+  The press that turns a dark screen back on does nothing
   else; while dimmed, controls act normally. A kept *Paused* session does not
   prevent it. Elsewhere (Sway, KDE, nested gamescope, Windows, macOS), the
   system manages its own screen and the setting is not shown.
-- **Charge limit**: *Settings › System › Charge limit* stops charging before
+- **Joystick ring LEDs (Legion Go)**: *Settings › Controllers › Joystick LEDs*
+  switches the rings between *Off*, *Accent colour* (synced to `accent`) and
+  *White*. Only shown when `/sys/class/leds/go:rgb:joystick_rings` is present.
+- **Controller vibration (Legion Go)**: *Settings › Controllers › Vibration*
+  selects *Off*, *Low*, *Medium* or *High* (`rumble_intensity`). Only shown
+  when `/sys/class/leds/go:rgb:joystick_rings/device/rumble_intensity` is
+  present (writable via `deploy/udev/99-switch-launcher-legion-go.rules`).
+- **Audio output switching**: when PipeWire exposes at least two outputs
+  (including `[Audio/Sink]` filter-chain sinks such as `Legion GO`), the quick
+  menu shows an *Audio output* row to switch with **Left/Right**.
+- **Screenshots**: pressing the screenshot action (`ui_screenshot`) saves a PNG
+  to `~/Pictures/switch-launcher/` via `grim` and shows a confirmation toast.
+- **Charge limit**: *Settings › Power & display › Charge limit* stops charging before
   100 % to spare the battery; turn it off for a full charge. The machine sets the
   level (it cannot be changed on the Legion Go) and keeps the choice itself:
   nothing goes to `config.toml`. Only shown when UPower can limit the battery.
 - **Desktop button (Bazzite)**: a dock button to switch to KDE through
   `steamos-manager` (only shown when available).
-- **Quick menu (Legion Go)**: a panel on the right, without tabs; the game keeps
-  running behind it. At the top, brightness, volume and the **Wi-Fi**,
+- **Quick menu (Legion Go)**: a panel on the right with two tabs (**L/R** to
+  switch between *Controls* and *Performance*); the game keeps
+  running behind it. On *Controls*, brightness, volume and the **Wi-Fi**,
   **Bluetooth** and **Airplane** tiles (**A** toggles; enabling Airplane mode
   asks for a second **A** within 4 s to avoid cutting Bluetooth by mistake;
   airplane = all radios
@@ -131,8 +146,15 @@ their respective publishers; no game is provided with this project.</sub>
   performance profile: *Mode* (Eco, Balanced, Perf, Custom), *Frame rate* (only
   the limits the screen holds exactly: 30, 48, 60, 72 and 144 on the Legion Go),
   *Image* (upscaling filter: FSR, NIS…), *Stats* (mangoapp) and, under
-  *Advanced*, power (TDP), GPU clock and sharpness (0 to 20, 20 = sharpest; only
-  with FSR or NIS). Adjusting the TDP switches to *Custom* by itself.
+  *Advanced*, power (TDP), GPU clock (automatically preserves the observed
+  upper bound and silently raises to the hardware minimum when `amdgpu` rejects
+  a lower manual clock), CPU boost, SMT, CPU cores, power preference (EPP,
+  `amd_pstate_epp`) and sharpness (0 to 20, 20 = sharpest; only with FSR or
+  NIS). Adjusting the TDP switches to *Custom* by itself.
+  On *Performance*, live telemetry refreshes every second only while that tab
+  is open: aggregate and per-core CPU %, CPU temp, GPU %, clock MHz, temp and
+  VRAM, system RAM, APU power (W), battery power (UPower `EnergyRate`), fan
+  RPM, and active game cgroup usage when a game runs.
   In game, a read-only line under the profile title shows what the game uses,
   refreshed every second while the menu is open: *CPU* (share of all cores, 0%
   for a paused game) and *Memory* (reclaimable file cache not counted). A figure
@@ -149,9 +171,26 @@ their respective publishers; no game is provided with this project.</sub>
   why. Refresh rate and VRS: not in the menu yet.
 - **Time and batteries in game**: both panels show the time, the controllers'
   batteries and the machine's battery with the time left.
-- **Low battery alert**: under 15% then at 5% (machine), and when a controller
-  gets low; visible over the game, without pausing it or taking its controls
-  (under Sway, requires `gtk-layer-shell`).
+- **Low battery alert & automatic eco mode**: configurable warning threshold in
+  *Settings › System › Low battery warning* (*Off*, or **5% to 25%** in 5%
+  steps, 15% by default; plus a 5% critical alert when above 5%), and a
+  separate *Controller low battery warning* (*Off*, or **5% to 25%** in 5%
+  steps, 25% by default) when a controller gets low — visible over the game
+  without pausing it or taking its controls (under Sway, requires
+  `gtk-layer-shell`). *Settings › System › Auto
+  eco mode* (off by default) can also cap power (TDP, 10 W by default), frame
+  rate (30 FPS by default) and refresh rate (60 Hz) once the battery drops
+  below the chosen threshold (15% by default) in game, without touching saved
+  game profiles; plugging in or manually adjusting power/FPS in the quick menu
+  restores normal settings.
+- **Controllers & Bluetooth hub**: *Controllers* (from the dock or *Settings ›
+  Controllers*) lists connected controllers (built-in, Bluetooth and USB, with
+  battery badges) and manages **Bluetooth** pairing directly via BlueZ (turn
+  Bluetooth on, scan for controllers, pair & connect, disconnect, forget). Under
+  InputPlumber (Legion Go), external Bluetooth/USB controllers work alongside
+  the built-in gamepad (hybrid input with synchronized isolation), special
+  Legion buttons route exclusively to D-Bus without leaking inputs to games, and
+  Guide button remapping is hidden when the backend does not support learning.
 
 ### Library & sources
 - **PC games (local folders)**: add your folders in *Settings › Library › Local
@@ -216,10 +255,21 @@ their respective publishers; no game is provided with this project.</sub>
   picture…*).
 - **Indicators**: clock (24 h / 12 h / hidden), short date, network (wired /
   Wi-Fi / offline), machine battery and wireless controllers' batteries. Each
-  item is set in *Settings › Home › Status bar*.
-- **About**: *Settings › About* shows, read-only, the machine, system, kernel,
-  uptime, disk, resolution and IP address. Language, *Screen off* and *Charge
-  limit* live in *Settings › System*.
+  item is set in the *Settings › Home › Status bar* sub-menu.
+- **System information**: *Settings › System › System information* shows,
+  read-only, the machine, system, kernel, uptime, disk, resolution and IP
+  address. *Screen off*, *Auto sleep*, *Smart dock mode*, *Charge limit*,
+  *Low battery warning*, *Auto eco mode* (which also switches EPP to `power`
+  when available) and *AC / Battery profile* live in
+  *Settings › Power & display* (hidden automatically when none of those
+  capabilities exist on the machine). *Settings › Controllers* also lets you
+  pick the *Virtual controller* target (`Xbox 360` or `DualSense` on
+  InputPlumber), keeps displaying unmatched detachable L/R controller
+  batteries, and per-game target/back-paddle overrides are stored in
+  `controller_profiles.json` and applied/restored automatically per session.
+  Joystick ring LEDs show low-battery (red), Eco Max, and charging feedback
+  when not set to *Off*, and rumble intensity also writes Linux `EV_FF` /
+  `FF_GAIN` for compatible external controllers.
 
 ---
 
@@ -233,7 +283,7 @@ their respective publishers; no game is provided with this project.</sub>
 | **B** | Back / close a menu |
 | **X** | *Options* menu of the tile (*Informations*, *Remove*, *Close*) |
 | **Y** | Pin to / unpin from favorites (or show hidden folders in a file browser); in the Guide menu, the quick menu and during a startup: game profile |
-| **L / R** or **+ / −** | Change section (or block in the quick menu; in *All software*, **L/R** filter, **+** cycles sort, **−** opens search; large step on the numeric values of *Settings*) |
+| **L / R** or **+ / −** | Change section (in the quick menu, **L/R** switch between *Controls* and *Performance* and **+ / −** open help; in *All software*, **L/R** filter, **+** cycles sort, **−** opens search; large step on the numeric values of *Settings*) |
 | **Guide** | Open the Guide menu (can be configured and learned in *Settings › Controllers*) |
 | **Legion L / Legion R** (`F1` on a keyboard) | Legion Go (InputPlumber): Guide / **Quick menu** |
 | **Volume + / −** | ±5% of the system volume (`wpctl`), shown by a small indicator at the top left (same for brightness) |
@@ -421,10 +471,13 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 
 | Key | Default | Effect |
 |---|---|---|
-| `accent` | `"#00E5FF"` | Accent / focus color (presets in *Settings › Display*: cyan, blue, purple, green, orange, red, white) |
+| `accent` | `"#00E5FF"` | Accent / focus color (presets in *Settings › Appearance*: cyan, blue, purple, green, orange, red, white) |
 | `ui_scale` | `1.0` | Global scale (`0.75` to `1.5`) |
-| `animations` | `true` | Interface micro-animations (*Settings › Display › Animations*); `false`: everything is instant |
+| `animations` | `true` | Interface micro-animations (*Settings › Appearance › Animations*); `false`: everything is instant |
 | `screen_off_minutes` | `5` | Turns the screen off when idle at the home screen, in a gamescope game session: `0` (never), `2`, `5`, `10`, `15` or `30`; any other value is brought to the nearest one |
+| `auto_sleep_minutes` | `0` | Optional suspend (`s2idle`) delay after screen-off on battery: `0` (never), `15` or `30` (*Settings › System › Auto sleep*) |
+| `led_mode` | `"accent"` | Joystick ring LED mode on supported hardware (`"off"`, `"accent"`, `"white"`) (*Settings › Controllers › Joystick LEDs*) |
+| `rumble_intensity` | `"high"` | Built-in controller vibration intensity on supported hardware (`"off"`, `"low"`, `"medium"`, `"high"`) (*Settings › Controllers › Vibration*) |
 | `home_order` | `"recent"` | Tile order: `"recent"` or `"config"` |
 | `home_row_limit` | `12` | Tiles before *All software* (`6` to `100`) |
 | `grid_columns` | `5` | Grid columns of an open folder and of *All software* (`3` to `10`, *Settings › Home › Grid columns*) |

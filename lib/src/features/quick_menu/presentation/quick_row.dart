@@ -59,9 +59,14 @@ class QuickRowItem extends ConsumerWidget {
         size: modal.itemIconSize,
       ),
       QuickPin() ||
+      QuickRow.audioOutput ||
       QuickRow.fpsLimit ||
       QuickRow.scalingFilter ||
-      QuickRow.overlay => _Picker(
+      QuickRow.overlay ||
+      QuickRow.cpuBoost ||
+      QuickRow.smt ||
+      QuickRow.cpuCores ||
+      QuickRow.epp => _Picker(
         value: view.text,
         color: color,
         highlighted: highlighted && !blocked,
@@ -202,39 +207,12 @@ class _Segments extends ConsumerWidget {
         (s) => (profiles: ValueList(s.profiles), current: s.profile),
       ),
     );
-    final style = context.style;
-    final modal = style.modal;
     final strings = context.launcher.strings;
-    return Container(
-      padding: modal.segmentTrackPadding,
-      decoration: style.surfaces.segmentTrack,
-      child: Row(
-        children: [
-          for (final id in profiles)
-            Expanded(
-              child: Touchable(
-                target: TouchItem(TouchArea.choice, QuickSegment(id)),
-                child: AnimatedContainer(
-                  duration: context.motion.fast,
-                  height: modal.segmentHeight,
-                  alignment: Alignment.center,
-                  decoration: style.surfaces.segment(selected: id == current),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      quickModeLabel(strings, id),
-                      style: style.text.chipLabel.copyWith(
-                        color: id == current
-                            ? style.colors.onAccent
-                            : style.colors.muted,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return SegmentedChoice<String>(
+      items: profiles,
+      selected: current,
+      labelBuilder: (id) => quickModeLabel(strings, id),
+      targetBuilder: (id) => TouchItem(TouchArea.choice, QuickSegment(id)),
     );
   }
 }

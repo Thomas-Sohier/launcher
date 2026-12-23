@@ -18,12 +18,14 @@ class OptionsMenu extends ConsumerWidget {
   const OptionsMenu({super.key});
 
   static const _icons = <OptionsRow, IconData>{
+    OptionsRow.configure: Icons.tune_rounded,
     OptionsRow.details: Icons.info_outline_rounded,
     OptionsRow.remove: Icons.playlist_remove_rounded,
     OptionsRow.close: Icons.stop_circle_outlined,
   };
 
   static const _labels = <OptionsRow, String>{
+    OptionsRow.configure: 'Configure',
     OptionsRow.details: 'Informations',
     OptionsRow.remove: 'Remove from the list',
     OptionsRow.close: 'Close software',

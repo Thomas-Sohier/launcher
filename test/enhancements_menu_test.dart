@@ -1,4 +1,4 @@
-// Settings › Graphics and the options added to the quick menu, driven by keys.
+// Game Configuration enhancement rows and quick menu pins, driven by keys.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,13 +10,13 @@ import 'package:switch_launcher/src/features/enhancements/application/enhancemen
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/fsr4.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
+import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
-import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
-import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
@@ -109,6 +109,7 @@ void main() {
     );
     addTearDown(container.dispose);
     await container.read(configProvider.future);
+    await container.read(perfProfilesProvider.future);
     await container.read(missingEnhancementsProvider.notifier).refresh();
     return container;
   }
@@ -116,77 +117,149 @@ void main() {
   void Function(NavKey) keys(ProviderContainer c) =>
       c.read(shellControllerProvider.notifier).navigate;
 
-  void goTo(ProviderContainer c, bool Function(RowDef row) test) {
-    c.read(shellControllerProvider.notifier).openSettings();
-    final category = kSettingsSchema.indexWhere((x) => x.title == 'Graphics');
-    final row = kSettingsSchema[category].rows.indexWhere(test);
-    final nav = c.read(settingsNavProvider.notifier)
-      ..selectCategory(category)
-      ..intoContent()
-      ..moveTo(row);
-    expect(nav, isNotNull);
-    expect(c.read(settingsNavProvider).rowIndex, row);
+  int selectItem(
+    ProviderContainer c,
+    bool Function(GameConfigItem item) predicate, {
+    CatalogApplication? game,
+  }) {
+    final shell = c.read(shellControllerProvider.notifier);
+    if (game == null) {
+      shell.openGameConfig(returnToSettings: true);
+    } else {
+      shell.openGameConfig(game: game);
+    }
+    final items = c.read(gameConfigItemsProvider);
+    final idx = items.indexWhere(predicate);
+    expect(idx, greaterThanOrEqualTo(0));
+    c.read(gameConfigNavProvider.notifier).selectRow(idx);
+    return idx;
   }
 
-  test('Y explains the option, B goes back to the row', () async {
+  test('globalOnly options appear only in Global mode', () {
+    expect(fsr4Steam.globalOnly, isTrue);
+    expect(makoSteam.globalOnly, isTrue);
+    expect(makoFlatpak.globalOnly, isTrue);
+    expect(makoLoad.globalOnly, isFalse);
+    expect(makoOutput.globalOnly, isFalse);
+
+    final globalOptions = buildGameConfigItems(
+      includeResetAll: false,
+    ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
+    final perGameOptions = buildGameConfigItems(
+      includeResetAll: true,
+      gameSource: CatalogSourceKind.local,
+    ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
+
+    expect(globalOptions, containsAll([fsr4Steam, makoSteam, makoFlatpak]));
+    expect(perGameOptions, isNot(contains(fsr4Steam)));
+    expect(perGameOptions, isNot(contains(makoSteam)));
+    expect(perGameOptions, isNot(contains(makoFlatpak)));
+    expect(perGameOptions, containsAll([fsr4Upgrade, makoLoad, makoOutput]));
+  });
+
+  test('+ explains the option in GameConfigPage, B closes help', () async {
     final c = await open();
-    goTo(c, (row) => row.option == makoOutput);
-    final row = c.read(settingsNavProvider).rowIndex;
+    final row = selectItem(
+      c,
+      (item) => item is GameConfigEnhancementItem && item.option == makoOutput,
+    );
     final press = keys(c);
-    press(NavKey.y);
+    press(NavKey.plus);
     final help = c.read(modalProvider) as HelpBubbleState;
     expect(help.title, makoOutput.label);
     expect(help.note, contains('while playing'));
-    press(NavKey.down);
-    expect(c.read(modalProvider), help);
     press(NavKey.b);
     expect(c.read(modalProvider), isNull);
-    expect(c.read(settingsNavProvider).rowIndex, row);
+    expect(c.read(gameConfigNavProvider).rowIndex, row);
   });
 
-  test('a missing system keeps its first row, which says why', () async {
-    final c = await open(status: EnhancementStatus.notInstalled);
-    final graphics = kSettingsSchema.firstWhere((x) => x.title == 'Graphics');
-    final missing = c.read(missingEnhancementsProvider);
-    expect(missing, {
-      'fsr4': EnhancementStatus.unsupported,
-      'mako': EnhancementStatus.notInstalled,
-    });
-    expect(
-      graphics
-          .selectableRowIndexesFor(const Settings(), missing: missing)
-          .map((i) => graphics.rows[i].opensHelp(missing)),
-      [true, true],
-    );
-    goTo(c, (row) => row.system == mako && row.option == null);
-    keys(c)(NavKey.a);
-    expect((c.read(modalProvider) as HelpBubbleState).note, mako.requirement);
-  });
+  test(
+    'missing system shows one compact status row in Global mode and hides in Per-game',
+    () async {
+      final c = await open(status: EnhancementStatus.notInstalled);
+      final missing = c.read(missingEnhancementsProvider);
+      expect(missing, {
+        'fsr4': EnhancementStatus.unsupported,
+        'mako': EnhancementStatus.notInstalled,
+      });
 
-  test('A flips a switch, X adds the option to the quick menu', () async {
+      final globalItems = buildGameConfigItems(
+        includeResetAll: false,
+        missing: missing,
+      );
+      expect(globalItems.whereType<GameConfigEnhancementItem>(), isEmpty);
+      expect(
+        globalItems.whereType<GameConfigEnhancementStatusItem>().map(
+          (s) => s.system.id,
+        ),
+        ['fsr4', 'mako'],
+      );
+
+      final perGameItems = buildGameConfigItems(
+        includeResetAll: true,
+        missing: missing,
+        gameSource: CatalogSourceKind.local,
+      );
+      expect(perGameItems.whereType<GameConfigEnhancementItem>(), isEmpty);
+      expect(
+        perGameItems.whereType<GameConfigEnhancementStatusItem>(),
+        isEmpty,
+      );
+
+      selectItem(
+        c,
+        (item) =>
+            item is GameConfigEnhancementStatusItem && item.system == mako,
+      );
+      keys(c)(NavKey.a);
+      expect((c.read(modalProvider) as HelpBubbleState).note, mako.requirement);
+    },
+  );
+
+  test('A flips a switch, Y pins/unpins in Global mode', () async {
     final c = await open(settings: const Settings(quickPins: []));
-    goTo(c, (row) => row.option == makoLoad);
+    selectItem(
+      c,
+      (item) => item is GameConfigEnhancementItem && item.option == makoLoad,
+    );
     final press = keys(c);
     press(NavKey.a);
     await pumpEventQueue();
-    expect(c.read(settingsProvider).enhancements, {'mako': 'on'});
-    press(NavKey.x);
+    final profiles = await c.read(perfProfilesProvider.future);
+    expect(profiles.global.enhancements['mako'], 'on');
+
+    press(NavKey.y);
     await pumpEventQueue();
     expect(c.read(settingsProvider).quickPins, ['mako']);
-    press(NavKey.x);
+    press(NavKey.y);
     await pumpEventQueue();
     expect(c.read(settingsProvider).quickPins, isEmpty);
   });
 
-  test('a list is edited like any other setting', () async {
+  test('direct right/left adjusts list option without edit modal', () async {
     final c = await open();
-    goTo(c, (row) => row.option == makoOutput);
-    final press = keys(c);
-    press(NavKey.a);
-    press(NavKey.left);
-    press(NavKey.a);
+    selectItem(
+      c,
+      (item) => item is GameConfigEnhancementItem && item.option == makoOutput,
+    );
+    keys(c)(NavKey.left);
     await pumpEventQueue();
-    expect(c.read(settingsProvider).enhancements['mako_output'], '144');
+    final profiles = await c.read(perfProfilesProvider.future);
+    expect(profiles.global.enhancements['mako_output'], '144');
+  });
+
+  test('Per-game hides FSR 4 on Flatpak and emulation sources', () {
+    for (final source in [
+      CatalogSourceKind.flatpak,
+      CatalogSourceKind.emulation,
+    ]) {
+      final options = buildGameConfigItems(
+        includeResetAll: true,
+        gameSource: source,
+      ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
+      expect(options, isNot(contains(fsr4Upgrade)));
+      expect(options, contains(makoLoad));
+    }
   });
 
   test('the quick menu offers an added option only where it acts', () async {
@@ -197,7 +270,6 @@ void main() {
     expect(off.read(quickPinsProvider), isEmpty);
     final absent = await open(status: EnhancementStatus.notInstalled);
     expect(absent.read(quickPinsProvider), isEmpty);
-    // A key from another version is ignored.
     final unknown = await open(
       settings: const Settings(quickPins: ['gone', 'mako']),
     );
@@ -207,7 +279,6 @@ void main() {
     final game = _game(CatalogSourceKind.steam);
     await steam.read(enhancementSessionProvider).prepare(game);
     await steam.read(perfMenuProvider.notifier).load(appId: game.id);
-    // It stays, dimmed, and says why.
     final row = quickRowViewProvider((
       const QuickPin(makoOutput),
       const AppStrings('en'),
@@ -232,7 +303,6 @@ void main() {
       const AppStrings('en'),
     ));
     c.listen(row, (_, view) => blocked.add(view.blocked));
-    // Not looked up yet.
     expect(c.read(row).blocked, isFalse);
     await pumpEventQueue();
     expect(c.read(row).blocked, isTrue);
@@ -255,32 +325,6 @@ void main() {
     expect(c.read(missingEnhancementsProvider), isNot(contains('mako')));
   });
 
-  test('a missing part shows its status, A explains it', () async {
-    final c = await open(
-      settings: const Settings(
-        enhancements: {'mako': 'on'},
-        quickPins: ['mako_flatpak'],
-      ),
-      flatpak: EnhancementStatus.notInstalled,
-    );
-    expect(c.read(missingEnhancementsProvider), {
-      'fsr4': EnhancementStatus.unsupported,
-      'mako_flatpak': EnhancementStatus.notInstalled,
-    });
-    goTo(c, (row) => row.option == makoFlatpak);
-    final press = keys(c);
-    press(NavKey.x);
-    press(NavKey.a);
-    await pumpEventQueue();
-    expect(
-      (c.read(modalProvider) as HelpBubbleState).note,
-      makoFlatpak.requirement,
-    );
-    expect(c.read(settingsProvider).enhancements, {'mako': 'on'});
-    expect(c.read(settingsProvider).quickPins, ['mako_flatpak']);
-    expect(c.read(quickPinsProvider), isEmpty);
-  });
-
   test('from the home the quick menu changes the default', () async {
     final c = await open();
     final press = keys(c);
@@ -289,8 +333,9 @@ void main() {
     expect(c.read(quickMenuProvider), const QuickPin(makoOutput));
     press(NavKey.right);
     await pumpEventQueue();
-    expect(c.read(settingsProvider).enhancements['mako_output'], 'x3');
-    expect((await c.read(perfProfilesProvider.future)).apps, isEmpty);
+    final profiles = await c.read(perfProfilesProvider.future);
+    expect(profiles.global.enhancements['mako_output'], 'x3');
+    expect(profiles.apps, isEmpty);
   });
 
   test('in a game it changes that game, at once, and X resets it', () async {
@@ -301,7 +346,6 @@ void main() {
     await perf.load(appId: game.id, appTitle: game.title);
     await perf.adjustOption(makoOutput, 1);
 
-    expect(c.read(settingsProvider).enhancements, {'mako': 'on'});
     expect(port.updates.last[makoOutput], 'x3');
     expect(c.read(perfMenuProvider).hasOverride, isTrue);
     const english = AppStrings('en');

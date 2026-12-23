@@ -1,194 +1,267 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
+import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/controllers/presentation/controllers_container.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
+class _FakeBluetoothPort implements BluetoothPort {
+  final _controller = StreamController<BluetoothState>.broadcast();
+  BluetoothState current = const BluetoothUnavailable();
+  final List<String> calls = [];
+
+  void emit(BluetoothState next) {
+    current = next;
+    _controller.add(next);
+  }
+
+  @override
+  Stream<BluetoothState> watch() => Stream.multi((c) {
+    c.add(current);
+    final sub = _controller.stream.listen(c.add, onDone: c.close);
+    c.onCancel = sub.cancel;
+  });
+
+  @override
+  Future<void> setPowered({required bool powered}) async {
+    calls.add('setPowered:$powered');
+  }
+
+  @override
+  Future<void> startDiscovery() async => calls.add('startDiscovery');
+
+  @override
+  Future<void> stopDiscovery() async => calls.add('stopDiscovery');
+
+  @override
+  Future<void> pairAndConnect(String address) async =>
+      calls.add('pairAndConnect:$address');
+
+  @override
+  Future<void> connect(String address) async => calls.add('connect:$address');
+
+  @override
+  Future<void> disconnect(String address) async =>
+      calls.add('disconnect:$address');
+
+  @override
+  Future<void> remove(String address) async => calls.add('remove:$address');
+
+  @override
+  Future<void> dispose() async => _controller.close();
+}
+
 void main() {
-  test('controller input snapshot tracks buttons, axes and Guide', () {
-    const path = 'manual:pad';
-    var snapshot = const ControllerInputSnapshot();
+  test('buildControllersItems deduplicates matched connected BT devices', () {
+    const inputPad = InputDeviceInfo(
+      eventPath: '/dev/input/event12',
+      name: 'Xbox Wireless Controller',
+      isGamepad: true,
+    );
+    const btConnected = BluetoothDevice(
+      address: '11:22:33:44:55:66',
+      name: 'Xbox Wireless Controller',
+      paired: true,
+      connected: true,
+      isGamepad: true,
+    );
+    const btPaired = BluetoothDevice(
+      address: 'AA:BB:CC:DD:EE:FF',
+      name: '8BitDo Pro 2',
+      paired: true,
+      isGamepad: true,
+    );
 
-    snapshot = snapshot.apply(
-      DeviceInputEvent(
-        eventPath: path,
-        event: const InputEvent(evKey, GamepadCode.btnSouth, 1),
+    final items = buildControllersItems(
+      devices: const [inputPad],
+      bluetooth: const BluetoothReady(
+        devices: [btConnected, btPaired],
+        scanning: false,
       ),
     );
-    expect(snapshot.buttons, contains(GamepadCode.btnSouth));
-    expect(snapshot.guideDetected, isFalse);
 
-    snapshot = snapshot.apply(
-      DeviceInputEvent(
-        eventPath: path,
-        event: const InputEvent(evAbs, 0, 12000),
-      ),
-    );
-    expect(snapshot.axes[0], 12000);
-
-    snapshot = snapshot.apply(
-      DeviceInputEvent(
-        eventPath: path,
-        event: const InputEvent(evKey, GamepadCode.btnMode, 1),
-      ),
-    );
-    expect(snapshot.guideDetected, isTrue);
-
-    snapshot = snapshot.apply(
-      DeviceInputEvent(
-        eventPath: path,
-        event: const InputEvent(evKey, GamepadCode.btnSouth, 0),
-      ),
-    );
-    expect(snapshot.buttons, isNot(contains(GamepadCode.btnSouth)));
+    expect(items, [
+      const ConnectedControllerItem(inputPad, bluetooth: btConnected),
+      const BluetoothActionItem(),
+      const BluetoothDeviceItem(btPaired),
+    ]);
   });
 
   test(
-    'per-controller input provider ignores other pads and identical abs',
+    'navigation moves across connected controllers and Bluetooth items',
     () async {
-      final service = ManualInputService();
-      await service.start([]);
-      final container = ProviderContainer(
-        overrides: [inputServiceProvider.overrideWithValue(service)],
-      );
-      addTearDown(() async {
-        container.dispose();
-        await service.dispose();
-      });
-      var builds = 0;
-      final sub = container.listen(
-        controllersInputForProvider('manual:a'),
-        (_, __) => builds++,
-      );
-      addTearDown(sub.close);
-      DeviceInputEvent abs(String path, int v) =>
-          DeviceInputEvent(eventPath: path, event: InputEvent(evAbs, 0, v));
-
-      service.sendInput(abs('manual:a', 100));
-      await Future<void>.delayed(Duration.zero);
-      await container.pump();
-      expect(builds, 1);
-      service.sendInput(abs('manual:a', 100));
-      service.sendInput(abs('manual:b', 5));
-      await Future<void>.delayed(Duration.zero);
-      await container.pump();
-      expect(builds, 1);
-      service.sendInput(abs('manual:a', 200));
-      await Future<void>.delayed(Duration.zero);
-      await container.pump();
-      expect(builds, 2);
-    },
-  );
-
-  test(
-    'controller navigation follows hotplug and closes a removed test',
-    () async {
-      final service = ManualInputService();
-      await service.start([]);
-      const first = InputDeviceInfo(
+      final input = ManualInputService();
+      await input.start([]);
+      final bt = _FakeBluetoothPort()..current = const BluetoothPoweredOff();
+      const pad = InputDeviceInfo(
         eventPath: 'manual:one',
-        name: 'One',
+        name: 'Built-in Pad',
         isGamepad: true,
       );
-      const second = InputDeviceInfo(
-        eventPath: 'manual:two',
-        name: 'Two',
-        isGamepad: true,
-      );
-      service.setDevices(const [first, second]);
+      input.setDevices(const [pad]);
       final container = ProviderContainer(
-        overrides: [inputServiceProvider.overrideWithValue(service)],
+        overrides: [
+          inputServiceProvider.overrideWithValue(input),
+          bluetoothPortProvider.overrideWithValue(bt),
+        ],
       );
       addTearDown(() async {
         container.dispose();
-        await service.dispose();
+        await input.dispose();
       });
 
-      final subscription = container.listen(inputDevicesProvider, (_, __) {});
-      addTearDown(subscription.close);
+      final sub1 = container.listen(inputDevicesProvider, (_, __) {});
+      final sub2 = container.listen(bluetoothStateProvider, (_, __) {});
+      addTearDown(sub1.close);
+      addTearDown(sub2.close);
       await container.read(inputDevicesProvider.future);
-      final navigation = container.read(controllersNavigationProvider.notifier);
-      expect(container.read(controllersDevicesProvider), hasLength(2));
-      expect(navigation.down(), isTrue);
-      navigation.startTest();
-      expect(
-        container.read(controllersNavigationProvider).testingDevicePath,
-        second.eventPath,
-      );
-
-      service.setDevices(const [first]);
       await Future<void>.delayed(Duration.zero);
-      await container.pump();
-      expect(container.read(controllersDevicesProvider), [first]);
+
+      final nav = container.read(controllersNavigationProvider.notifier);
+      expect(nav.currentItem(), const ConnectedControllerItem(pad));
+      expect(nav.down(), isTrue);
+      expect(nav.currentItem(), const BluetoothActionItem());
+      expect(nav.down(), isFalse);
+
+      bt.emit(
+        const BluetoothReady(
+          devices: [
+            BluetoothDevice(
+              address: 'AA:BB:CC:DD:EE:FF',
+              name: 'DualSense',
+              isGamepad: true,
+            ),
+          ],
+          scanning: true,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(nav.down(), isTrue);
+      expect(nav.currentItem(), isA<BluetoothDeviceItem>());
+
+      bt.emit(const BluetoothUnavailable());
+      await Future<void>.delayed(Duration.zero);
       expect(container.read(controllersNavigationProvider).selectedIndex, 0);
-      expect(
-        container.read(controllersNavigationProvider).testingDevicePath,
-        isNull,
-      );
+      expect(nav.currentItem(), const ConnectedControllerItem(pad));
     },
   );
 
-  testWidgets(
-    'controller card opens the clicked device and Guide reassignment works',
-    (tester) async {
-      var tests = 0;
-      var learns = 0;
-      var selected = 0;
-      const devices = [
-        InputDeviceInfo(
-          eventPath: 'manual:pad',
-          name: 'Test Controller',
-          isGamepad: true,
+  testWidgets('hides Bluetooth section when BluetoothUnavailable', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LauncherScope(
+          theme: LauncherTheme(accent: Colors.cyan),
+          strings: const AppStrings('en'),
+          assetsRoot: '',
+          child: const ControllersPage(
+            devices: [
+              InputDeviceInfo(
+                eventPath: 'manual:pad',
+                name: 'Test Controller',
+                isGamepad: true,
+              ),
+            ],
+          ),
         ),
-        InputDeviceInfo(
-          eventPath: 'manual:second-pad',
-          name: 'Second Controller',
-          isGamepad: true,
-        ),
-      ];
+      ),
+    );
 
-      await tester.pumpWidget(
-        MaterialApp(
+    expect(find.text('Test Controller'), findsOneWidget);
+    expect(find.byKey(const Key('bluetooth-action-card')), findsNothing);
+    expect(find.text('Search for controllers'), findsNothing);
+  });
+
+  testWidgets('shows Turn on Bluetooth when BluetoothPoweredOff', (
+    tester,
+  ) async {
+    var poweredOn = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LauncherScope(
+          theme: LauncherTheme(accent: Colors.cyan),
+          strings: const AppStrings('en'),
+          assetsRoot: '',
+          child: ControllersPage(
+            devices: const [],
+            bluetoothState: const BluetoothPoweredOff(),
+            onSelect: (_) {},
+            onPowerOnBluetooth: () => poweredOn++,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Turn on Bluetooth'), findsWidgets);
+    await tester.tap(find.byKey(const Key('bluetooth-action-card')));
+    expect(poweredOn, 1);
+  });
+
+  testWidgets('ControllersContainer invokes Bluetooth scan and pair actions', (
+    tester,
+  ) async {
+    final input = ManualInputService();
+    await input.start([]);
+    final bt = _FakeBluetoothPort()
+      ..current = const BluetoothReady(
+        devices: [
+          BluetoothDevice(
+            address: 'AA:BB:CC:DD:EE:FF',
+            name: '8BitDo Pro 2',
+            isGamepad: true,
+            batteryPercent: 72,
+          ),
+        ],
+        scanning: false,
+      );
+    final container = ProviderContainer(
+      overrides: [
+        inputServiceProvider.overrideWithValue(input),
+        bluetoothPortProvider.overrideWithValue(bt),
+        assetsRootProvider.overrideWithValue(''),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await input.dispose();
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
           home: LauncherScope(
             theme: LauncherTheme(accent: Colors.cyan),
             strings: const AppStrings('en'),
             assetsRoot: '',
-            child: ControllersPage(
-              devices: [devices[0]],
-              onSelect: (index) => selected = index,
-              onLearnGuide: () => learns++,
-              testingDevicePath: devices[0].eventPath,
-            ),
+            child: const ControllersContainer(),
           ),
         ),
-      );
+      ),
+    );
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('bluetooth-action-card')));
+    await tester.tap(find.byKey(const Key('bluetooth-action-card')));
+    await tester.pump();
+    expect(bt.calls, contains('startDiscovery'));
 
-      await tester.tap(find.byKey(const Key('reassign-guide-button')));
-      expect(learns, 1);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: LauncherScope(
-            theme: LauncherTheme(accent: Colors.cyan),
-            strings: const AppStrings('en'),
-            assetsRoot: '',
-            child: ControllersPage(
-              devices: devices,
-              onSelect: (index) => selected = index,
-              onTestDevice: (_) => tests++,
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('Second Controller'));
-      expect(selected, 1);
-      expect(tests, 1);
-    },
-  );
+    await tester.ensureVisible(find.text('8BitDo Pro 2'));
+    await tester.tap(find.text('8BitDo Pro 2'));
+    await tester.pump();
+    expect(bt.calls, contains('pairAndConnect:AA:BB:CC:DD:EE:FF'));
+    expect(find.text('72 %'), findsOneWidget);
+  });
 }

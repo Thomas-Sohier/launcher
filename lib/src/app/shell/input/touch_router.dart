@@ -7,6 +7,8 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/input/text_entry_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
+import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -33,6 +35,7 @@ class TouchRouter extends ShellInput {
     required this.isHomeBlocked,
     required this.quickMenu,
     required this.textEntry,
+    this.onSelectGameConfigMode,
   });
 
   /// The shell's key entry point: a tap on a drawn button is that key.
@@ -45,6 +48,7 @@ class TouchRouter extends ShellInput {
   isHomeBlocked;
   final QuickMenuInput quickMenu;
   final TextEntryInput textEntry;
+  final void Function(String profileId)? onSelectGameConfigMode;
 
   /// Touch screen and pointer (`launcher_ui`). A drawn button is its key; an
   /// item is selected by a first tap, and a tap on the selection is A, as on
@@ -90,6 +94,10 @@ class TouchRouter extends ShellInput {
         return _TouchAction.ignore;
       }
       final LauncherModal? next = switch ((modal, value)) {
+        (final QuickMenuState m, final QuickMenuTab tab) => m.copyWith(
+          tab: tab,
+          clearHelp: true,
+        ),
         (final QuickMenuState m, final QuickItem row) => m.at(row),
         (PowerMenuState(), final PowerAction action) => PowerMenuState(action),
         (final PowerConfirmState c, final PowerConfirmChoice choice) =>
@@ -127,6 +135,12 @@ class TouchRouter extends ShellInput {
       return _TouchAction.selected;
     }
     if (isHomeBlocked(lifecycle, null)) {
+      return _TouchAction.ignore;
+    }
+    if (mode() == ShellMode.gameConfig &&
+        item.area == TouchArea.choice &&
+        value is GameConfigSegmentTarget) {
+      onSelectGameConfigMode?.call(value.profileId);
       return _TouchAction.ignore;
     }
     if (value is! int) return _TouchAction.ignore;
@@ -167,6 +181,14 @@ class TouchRouter extends ShellInput {
           return _TouchAction.activate;
         }
         return ref.read(settingsNavProvider.notifier).selectRow(value)
+            ? _TouchAction.selected
+            : _TouchAction.ignore;
+      case (ShellMode.gameConfig, TouchArea.settingsRow):
+        final nav = ref.read(gameConfigNavProvider);
+        if (nav.rowIndex == value) {
+          return _TouchAction.activate;
+        }
+        return ref.read(gameConfigNavProvider.notifier).selectRow(value)
             ? _TouchAction.selected
             : _TouchAction.ignore;
       default:

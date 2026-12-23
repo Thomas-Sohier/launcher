@@ -46,22 +46,35 @@ class GpuClockRange {
   final int current;
   final bool manual;
 
+  int get effectiveMax => max < min ? min : max;
+
   /// Un cran dans [direction] : auto, [min], [min]+[step]… [max]. Pas de
   /// retour de [max] vers auto.
   GpuClockRange stepped(int direction) {
+    final safeMax = effectiveMax;
     if (!manual) {
       return direction > 0
-          ? GpuClockRange(min: min, max: max, current: min, manual: true)
-          : this;
+          ? GpuClockRange(min: min, max: safeMax, current: min, manual: true)
+          : GpuClockRange(
+              min: min,
+              max: safeMax,
+              current: current.clamp(min, safeMax),
+              manual: false,
+            );
     }
-    final next = current + direction * step;
+    final next = current.clamp(min, safeMax) + direction * step;
     if (next < min) {
-      return GpuClockRange(min: min, max: max, current: current, manual: false);
+      return GpuClockRange(
+        min: min,
+        max: safeMax,
+        current: current.clamp(min, safeMax),
+        manual: false,
+      );
     }
     return GpuClockRange(
       min: min,
-      max: max,
-      current: next.clamp(min, max),
+      max: safeMax,
+      current: next.clamp(min, safeMax),
       manual: true,
     );
   }
@@ -81,6 +94,33 @@ class GpuClockRange {
   int get hashCode => Object.hash(min, max, current, manual);
 }
 
+/// Plage et valeur courante des cœurs CPU logiques actifs.
+@immutable
+class CpuCoresRange {
+  const CpuCoresRange({
+    required this.min,
+    required this.max,
+    required this.current,
+  });
+
+  final int min;
+  final int max;
+  final int current;
+
+  CpuCoresRange withCurrent(int count) =>
+      CpuCoresRange(min: min, max: max, current: count.clamp(min, max));
+
+  @override
+  bool operator ==(Object other) =>
+      other is CpuCoresRange &&
+      other.min == min &&
+      other.max == max &&
+      other.current == current;
+
+  @override
+  int get hashCode => Object.hash(min, max, current);
+}
+
 /// État lu au moment d'ouvrir le menu. Une valeur nulle signifie « non
 /// disponible » : la ligne est grisée.
 @immutable
@@ -92,6 +132,9 @@ class QuickSettings {
     this.profile,
     this.tdp,
     this.gpuClock,
+    this.cpuBoost,
+    this.smtEnabled,
+    this.cpuCores,
   });
 
   static const unavailable = QuickSettings();
@@ -112,6 +155,15 @@ class QuickSettings {
   /// Null quand l'interface GPU n'est pas exposée.
   final GpuClockRange? gpuClock;
 
+  /// Null quand le contrôle du turbo boost CPU n'est pas exposé.
+  final bool? cpuBoost;
+
+  /// Null quand le contrôle du SMT n'est pas exposé.
+  final bool? smtEnabled;
+
+  /// Null quand le contrôle du nombre de cœurs CPU n'est pas exposé.
+  final CpuCoresRange? cpuCores;
+
   bool get hasProfiles => profiles.isNotEmpty && profile != null;
 
   QuickSettings copyWith({
@@ -120,6 +172,9 @@ class QuickSettings {
     String? profile,
     TdpRange? tdp,
     GpuClockRange? gpuClock,
+    bool? cpuBoost,
+    bool? smtEnabled,
+    CpuCoresRange? cpuCores,
   }) => QuickSettings(
     brightness: brightness ?? this.brightness,
     volume: volume ?? this.volume,
@@ -127,6 +182,9 @@ class QuickSettings {
     profile: profile ?? this.profile,
     tdp: tdp ?? this.tdp,
     gpuClock: gpuClock ?? this.gpuClock,
+    cpuBoost: cpuBoost ?? this.cpuBoost,
+    smtEnabled: smtEnabled ?? this.smtEnabled,
+    cpuCores: cpuCores ?? this.cpuCores,
   );
 
   @override
@@ -137,7 +195,10 @@ class QuickSettings {
       listEquals(other.profiles, profiles) &&
       other.profile == profile &&
       other.tdp == tdp &&
-      other.gpuClock == gpuClock;
+      other.gpuClock == gpuClock &&
+      other.cpuBoost == cpuBoost &&
+      other.smtEnabled == smtEnabled &&
+      other.cpuCores == cpuCores;
 
   @override
   int get hashCode => Object.hash(
@@ -147,10 +208,22 @@ class QuickSettings {
     profile,
     tdp,
     gpuClock,
+    cpuBoost,
+    smtEnabled,
+    cpuCores,
   );
 }
 
-enum QuickSetting { brightness, volume, performanceProfile, tdp, gpuClock }
+enum QuickSetting {
+  brightness,
+  volume,
+  performanceProfile,
+  tdp,
+  gpuClock,
+  cpuBoost,
+  smt,
+  cpuCores,
+}
 
 /// Un réglage refusé ou impossible.
 class QuickSettingsException implements Exception {
@@ -198,6 +271,15 @@ abstract interface class QuickSettingsPort {
   /// Fréquence GPU fixe en MHz ; null rend la main au pilote (`auto`).
   Future<void> setGpuClock(int? mhz);
 
+  /// Active ou coupe le turbo boost CPU.
+  Future<void> setCpuBoost({required bool enabled});
+
+  /// Active ou coupe le SMT (hyper-threading).
+  Future<void> setSmt({required bool enabled});
+
+  /// Fixe le nombre de cœurs CPU logiques actifs.
+  Future<void> setCpuCores(int count);
+
   /// Libère les ressources du backend.
   Future<void> dispose();
 }
@@ -236,4 +318,13 @@ class UnsupportedQuickSettings implements QuickSettingsPort {
   @override
   Future<void> setGpuClock(int? mhz) async =>
       throw const QuickSettingsException(QuickSetting.gpuClock, reason);
+  @override
+  Future<void> setCpuBoost({required bool enabled}) async =>
+      throw const QuickSettingsException(QuickSetting.cpuBoost, reason);
+  @override
+  Future<void> setSmt({required bool enabled}) async =>
+      throw const QuickSettingsException(QuickSetting.smt, reason);
+  @override
+  Future<void> setCpuCores(int count) async =>
+      throw const QuickSettingsException(QuickSetting.cpuCores, reason);
 }

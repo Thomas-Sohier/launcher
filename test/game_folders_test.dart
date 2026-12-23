@@ -192,7 +192,7 @@ void main() {
       'found games get their own row after the configured sections',
       () async {
         final container = await _container(
-          const Settings(gameFolders: ['/home/kiosk/Games']),
+          const Settings(homeFilters: true, gameFolders: ['/home/kiosk/Games']),
           library: _FakeLibrary(games: [_celeste]),
         );
         await container.read(gameExecutablesProvider.future);
@@ -243,6 +243,7 @@ void main() {
     test('a hidden game stays out of the home list', () async {
       final container = await _container(
         Settings(
+          homeFilters: true,
           gameFolders: const ['/home/kiosk/Games'],
           hiddenEntryIds: {'games:${_celeste.path}'},
         ),
@@ -433,11 +434,11 @@ void main() {
     final nav = container.listen(settingsNavProvider, (_, _) {});
     addTearDown(nav.close);
     shell.openSettings();
-    // Library is the second category; "Game folders" follows the sources.
-    await press([NavKey.down, NavKey.right]);
-    await press(List.filled(6, NavKey.down));
+    // Library is the fifth category; "Game folders" is row 4.
+    await press([...List.filled(4, NavKey.down), NavKey.right]);
+    await press(List.filled(2, NavKey.down));
     await press([NavKey.a]);
-    expect(nav.read().subPage, const GameFoldersSubPage(8));
+    expect(nav.read().subPage, const GameFoldersSubPage(4));
     expect(nav.read().rowIndex, 0);
 
     // Add a folder… → /home/kiosk → Games → Use this folder.
@@ -463,6 +464,6 @@ void main() {
     await press([NavKey.b]);
     expect(nav.read().subPage, isNull);
     expect(nav.read().onContent, isTrue);
-    expect(nav.read().rowIndex, 8);
+    expect(nav.read().rowIndex, 4);
   });
 }

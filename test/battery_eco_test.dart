@@ -1,0 +1,267 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/app/battery_eco_controller.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/osd_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/native_osd_port.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+final _settingsState = StateProvider<Settings>((_) => const Settings());
+final _inGameState = StateProvider<bool>((_) => true);
+
+class _Battery implements BatteryPort {
+  _Battery() {
+    addTearDown(closeSinks);
+  }
+
+  Future<void> closeSinks() => events.close();
+
+  final events = StreamController<BatteryStatus?>.broadcast(sync: true);
+
+  @override
+  Stream<BatteryStatus?> watch() => events.stream;
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class _Osd implements NativeOsdPort {
+  final messages = <String>[];
+  bool available = false;
+  bool accept = true;
+
+  @override
+  bool get isAvailable => available;
+
+  @override
+  Future<bool> showLevel(
+    LevelKind kind,
+    double value, {
+    Duration duration = kDefaultLevelOsdDuration,
+  }) async => accept;
+
+  @override
+  Future<bool> showBatteryAlert(
+    String message, {
+    required int percent,
+    required bool critical,
+    Duration duration = kDefaultBatteryAlertDuration,
+  }) async {
+    messages.add(message);
+    return accept;
+  }
+}
+
+class _RecordingApplier extends PerfProfileApplier {
+  _RecordingApplier()
+    : super(
+        profiles: () async => PerfProfiles.empty,
+        display: const UnsupportedDisplayPerf(),
+        quick: const UnsupportedQuickSettings(),
+        overlay: const UnsupportedPerfOverlay(),
+      );
+
+  final calls = <String>[];
+
+  @override
+  Future<List<PerfField>> applyEcoCap({
+    required int tdpWatts,
+    required int fpsLimit,
+    int refreshRate = 60,
+  }) async {
+    calls.add('apply:$tdpWatts:$fpsLimit:$refreshRate');
+    return const [];
+  }
+
+  @override
+  Future<List<PerfField>> clearEcoCap() async {
+    calls.add('clear');
+    return const [];
+  }
+}
+
+BatteryStatus _at(
+  int percent, [
+  BatteryCharge charge = BatteryCharge.discharging,
+]) => BatteryStatus(percent: percent, charge: charge);
+
+void main() {
+  (ProviderContainer, _Battery, _RecordingApplier, _Osd) setUpEco({
+    Settings settings = const Settings(batteryEcoEnabled: true),
+    bool inGame = true,
+    String language = 'en',
+  }) {
+    final battery = _Battery();
+    final applier = _RecordingApplier();
+    final osd = _Osd();
+    final container = ProviderContainer(
+      overrides: [
+        batteryPortProvider.overrideWithValue(battery),
+        perfProfileApplierProvider.overrideWithValue(applier),
+        nativeOsdPortProvider.overrideWithValue(osd),
+        settingsProvider.overrideWith((ref) => ref.watch(_settingsState)),
+        applicationOnScreenProvider.overrideWith(
+          (ref) => ref.watch(_inGameState),
+        ),
+        stringsProvider.overrideWithValue(AppStrings(language)),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(_settingsState.notifier).state = settings;
+    container.read(_inGameState.notifier).state = inGame;
+    container.listen(batteryEcoStateProvider, (_, _) {});
+    container.listen(toastProvider, (_, _) {});
+    return (container, battery, applier, osd);
+  }
+
+  test(
+    'activates at threshold, stays active in hysteresis band, clears at +3%',
+    () {
+      final (container, battery, applier, _) = setUpEco();
+
+      expect(
+        container.read(batteryEcoStateProvider),
+        const BatteryEcoInactive(),
+      );
+
+      battery.events.add(_at(16));
+      expect(
+        container.read(batteryEcoStateProvider),
+        const BatteryEcoInactive(),
+      );
+      expect(applier.calls, isEmpty);
+
+      battery.events.add(_at(15));
+      expect(
+        container.read(batteryEcoStateProvider),
+        const BatteryEcoActive(tdpWatts: 10, fpsLimit: 30, refreshRate: 60),
+      );
+      expect(applier.calls, ['apply:10:30:60']);
+      expect(
+        container.read(toastProvider)?.message,
+        'Eco mode on · 10 W · 30 FPS',
+      );
+
+      // Hysteresis: 16% and 17% stay active.
+      battery.events.add(_at(17));
+      expect(
+        container.read(batteryEcoStateProvider),
+        const BatteryEcoActive(tdpWatts: 10, fpsLimit: 30, refreshRate: 60),
+      );
+      expect(applier.calls, ['apply:10:30:60']);
+
+      // Reaching threshold + 3 (18%) deactivates.
+      battery.events.add(_at(18));
+      expect(
+        container.read(batteryEcoStateProvider),
+        const BatteryEcoInactive(),
+      );
+      expect(applier.calls, ['apply:10:30:60', 'clear']);
+      expect(container.read(toastProvider)?.message, 'Eco mode off');
+    },
+  );
+
+  test('plugging in restores and re-arms after manual override', () {
+    final (container, battery, applier, _) = setUpEco();
+
+    battery.events.add(_at(14));
+    expect(container.read(batteryEcoStateProvider), isA<BatteryEcoActive>());
+
+    // User overrides manually.
+    applier.onEcoManualOverride?.call();
+    expect(
+      container.read(batteryEcoStateProvider),
+      const BatteryEcoOverriddenUntilCharge(),
+    );
+
+    // Dropping further while still discharging does not reactivate.
+    battery.events.add(_at(10));
+    expect(
+      container.read(batteryEcoStateProvider),
+      const BatteryEcoOverriddenUntilCharge(),
+    );
+
+    // Plugging in clears the override.
+    battery.events.add(_at(10, BatteryCharge.charging));
+    expect(container.read(batteryEcoStateProvider), const BatteryEcoInactive());
+
+    // Unplugging again at low battery re-activates eco mode.
+    applier.calls.clear();
+    battery.events.add(_at(12));
+    expect(
+      container.read(batteryEcoStateProvider),
+      const BatteryEcoActive(tdpWatts: 10, fpsLimit: 30, refreshRate: 60),
+    );
+    expect(applier.calls, ['apply:10:30:60']);
+  });
+
+  test('disabling setting clears active eco mode', () {
+    final (container, battery, applier, _) = setUpEco();
+
+    battery.events.add(_at(12));
+    expect(container.read(batteryEcoStateProvider), isA<BatteryEcoActive>());
+
+    container.read(_settingsState.notifier).state = const Settings();
+    expect(container.read(batteryEcoStateProvider), const BatteryEcoInactive());
+    expect(applier.calls, ['apply:10:30:60', 'clear']);
+  });
+
+  test('does nothing when disabled', () {
+    final (container, battery, applier, _) = setUpEco(
+      settings: const Settings(),
+    );
+
+    battery.events.add(_at(5));
+    expect(container.read(batteryEcoStateProvider), const BatteryEcoInactive());
+    expect(applier.calls, isEmpty);
+  });
+
+  test('re-applies updated cap when eco settings change while active', () {
+    final (container, battery, applier, _) = setUpEco();
+
+    battery.events.add(_at(12));
+    expect(applier.calls, ['apply:10:30:60']);
+
+    container.read(_settingsState.notifier).state = const Settings(
+      batteryEcoEnabled: true,
+      batteryEcoTdpWatts: 8,
+      batteryEcoFpsLimit: 40,
+    );
+    expect(
+      container.read(batteryEcoStateProvider),
+      const BatteryEcoActive(tdpWatts: 8, fpsLimit: 40, refreshRate: 60),
+    );
+    expect(applier.calls, ['apply:10:30:60', 'apply:8:40:60']);
+  });
+
+  test('uses native OSD in game when available and French messages', () async {
+    final (container, battery, _, osd) = setUpEco(language: 'fr');
+    osd.available = true;
+
+    battery.events.add(_at(12));
+    expect(osd.messages, ['Mode éco activé · 10 W · 30 FPS']);
+
+    battery.events.add(_at(12, BatteryCharge.charging));
+    expect(osd.messages, [
+      'Mode éco activé · 10 W · 30 FPS',
+      'Mode éco désactivé',
+    ]);
+  });
+}

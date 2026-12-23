@@ -36,6 +36,44 @@ final controllerBatteriesProvider =
       List<ControllerBattery>
     >(ControllerBatteriesNotifier.new);
 
+({Map<String, ControllerBattery> attached, List<ControllerBattery> unmatched})
+_matchBatteries(
+  List<ControllerBattery> batteries,
+  List<InputDeviceInfo> gamepads,
+) {
+  if (batteries.isEmpty) {
+    return (attached: const {}, unmatched: const []);
+  }
+  if (gamepads.isEmpty) {
+    return (
+      attached: const {},
+      unmatched: List<ControllerBattery>.unmodifiable(batteries),
+    );
+  }
+  final byNode = {
+    for (final battery in batteries)
+      if (battery.inputNode case final node?) node: battery,
+  };
+  final attached = <String, ControllerBattery>{};
+  final taken = <ControllerBattery>{};
+  for (final gamepad in gamepads) {
+    final node = p.basename(gamepad.eventPath);
+    final battery =
+        byNode[node] ??
+        batteries
+            .where((b) => !taken.contains(b) && b.name == gamepad.name)
+            .firstOrNull;
+    if (battery == null) continue;
+    taken.add(battery);
+    attached[gamepad.eventPath] = battery;
+  }
+  final unmatched = [
+    for (final battery in batteries)
+      if (!taken.contains(battery)) battery,
+  ];
+  return (attached: attached, unmatched: unmatched);
+}
+
 /// Battery of each connected controller, keyed by its
 /// [InputDeviceInfo.eventPath].
 ///
@@ -47,32 +85,25 @@ final controllerBatteriesByDeviceProvider =
       final batteries = ref.watch(controllerBatteriesProvider);
       final gamepads = ref.watch(connectedGamepadsProvider);
       if (batteries.isEmpty || gamepads.isEmpty) return ValueMap(const {});
-      final byNode = {
-        for (final battery in batteries)
-          if (battery.inputNode case final node?) node: battery,
-      };
-      final attached = <String, ControllerBattery>{};
-      final taken = <ControllerBattery>{};
-      for (final gamepad in gamepads) {
-        final node = p.basename(gamepad.eventPath);
-        final battery =
-            byNode[node] ??
-            batteries
-                .where((b) => !taken.contains(b) && b.name == gamepad.name)
-                .firstOrNull;
-        if (battery == null) continue;
-        taken.add(battery);
-        attached[gamepad.eventPath] = battery;
-      }
-      return ValueMap(attached);
+      return ValueMap(_matchBatteries(batteries, gamepads).attached);
     });
 
-/// The emptiest battery among the connected controllers, or null when none
-/// reports one: the footer shows it next to the gamepad glyph.
+/// Batteries reported by [controllerBatteriesProvider] that could not be
+/// assigned to a specific [InputDeviceInfo.eventPath] (e.g. detachable left /
+/// right controllers).
+final unmatchedControllerBatteriesProvider =
+    Provider.autoDispose<List<ControllerBattery>>((ref) {
+      final batteries = ref.watch(controllerBatteriesProvider);
+      final gamepads = ref.watch(connectedGamepadsProvider);
+      return ValueList(_matchBatteries(batteries, gamepads).unmatched);
+    });
+
+/// The emptiest battery among all reported controller batteries (matched and
+/// unmatched), or null when none reports one: the footer shows it next to the
+/// gamepad glyph.
 final weakestControllerBatteryProvider =
     Provider.autoDispose<ControllerBattery?>((ref) {
-      final attached = ref.watch(controllerBatteriesByDeviceProvider);
-      final batteries = attached.values;
+      final batteries = ref.watch(controllerBatteriesProvider);
       if (batteries.isEmpty) return null;
       return batteries.reduce((a, b) => b.fill < a.fill ? b : a);
     });

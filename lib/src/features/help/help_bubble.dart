@@ -15,6 +15,18 @@ class HelpBubble extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final help = ref.watch(helpBubbleProvider);
     if (help == null) return const SizedBox.shrink();
+    return HelpBubblePanel(help: help);
+  }
+}
+
+/// Reusable read-only help bubble panel for Settings and Quick Menu.
+class HelpBubblePanel extends StatelessWidget {
+  const HelpBubblePanel({super.key, required this.help});
+
+  final HelpBubbleState help;
+
+  @override
+  Widget build(BuildContext context) {
     return ModalScope(
       builder: (context) {
         final strings = context.launcher.strings;

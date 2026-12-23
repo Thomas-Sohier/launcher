@@ -120,7 +120,7 @@ class _Harness {
   }
 
   Future<void> openOne() async {
-    await press([NavKey.down, NavKey.down, NavKey.right]);
+    await press([...List.filled(5, NavKey.down), NavKey.right]);
     await press([NavKey.down, NavKey.a]);
     expect(nav.subPage, const ApplicationSubPage('one', 1));
   }
@@ -156,7 +156,7 @@ Future<_Harness> _harness() async {
 void main() {
   test('list, sub-page and back: the cursor comes back to its row', () async {
     final h = await _harness();
-    await h.press([NavKey.down, NavKey.down, NavKey.right]);
+    await h.press([...List.filled(5, NavKey.down), NavKey.right]);
     expect(h.nav.category.title, 'Applications');
     expect(h.nav.rowIndex, 0);
 
@@ -185,7 +185,7 @@ void main() {
     await h.openOne();
     await h.press([NavKey.r]);
     expect(h.nav.subPage, isNull);
-    expect(h.nav.category.title, 'Graphics');
+    expect(h.nav.category.title, 'Controllers');
 
     await h.press([NavKey.l, NavKey.down, NavKey.a]);
     expect(h.nav.subPage, isNotNull);
@@ -196,7 +196,7 @@ void main() {
 
   test('adding an application lands the cursor on its row', () async {
     final h = await _harness();
-    await h.press([NavKey.down, NavKey.down, NavKey.right, NavKey.a]);
+    await h.press([...List.filled(5, NavKey.down), NavKey.right, NavKey.a]);
     expect(h.browser!.picker, FolderPicker.application);
 
     await h.press([NavKey.a, NavKey.a]);
@@ -386,7 +386,7 @@ void main() {
 
   test('touch: a row is selected then opened, a choice answered', () async {
     final h = await _harness();
-    await h.press([NavKey.down, NavKey.down, NavKey.right]);
+    await h.press([...List.filled(5, NavKey.down), NavKey.right]);
     Future<void> tap(TouchTarget target) async {
       h.shell.touch(target);
       await pumpEventQueue();
@@ -443,8 +443,8 @@ void main() {
     testWidgets('a long list is lazy and keeps its place', (tester) async {
       final container = await pump(tester, 200);
       final nav = container.read(settingsNavProvider.notifier);
-      nav.down();
-      nav.down();
+      final apps = kSettingsSchema.indexWhere((c) => c.listsApplications);
+      nav.selectCategory(apps);
       nav.intoContent();
       for (var i = 0; i < 60; i++) {
         nav.down();
@@ -466,8 +466,8 @@ void main() {
     testWidgets('long values never overflow', (tester) async {
       final container = await pump(tester, 1);
       final nav = container.read(settingsNavProvider.notifier);
-      nav.down();
-      nav.down();
+      final apps = kSettingsSchema.indexWhere((c) => c.listsApplications);
+      nav.selectCategory(apps);
       nav.intoContent();
       nav.down();
       nav.openApplication('app-0');

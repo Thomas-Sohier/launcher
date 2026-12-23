@@ -160,6 +160,9 @@ final _baseSectionsProvider =
       final limit = ref.watch(
         settingsProvider.select((settings) => settings.homeRowLimit),
       );
+      final homeFilters = ref.watch(
+        settingsProvider.select((settings) => settings.homeFilters),
+      );
       final strings = ref.watch(stringsProvider);
       // The "All software" grid follows the history: only a cut row needs it, so
       // a launch recomputes nothing while every row fits in config order.
@@ -179,6 +182,17 @@ final _baseSectionsProvider =
       ].where((group) => group.$2.isNotEmpty);
       String titleOf(LibraryFilter category) => strings.text(category.label);
       if (CatalogOrganizer.grouped(folderSources).isEmpty) {
+        if (!homeFilters) {
+          return (
+            all: null,
+            rows: List<CatalogSection>.unmodifiable([
+              if (applications.isEmpty)
+                for (final section in local) row(section.name, section.entries)
+              else
+                row(strings.text('All'), applications),
+            ]),
+          );
+        }
         final rows = List<CatalogSection>.unmodifiable([
           for (final section in local) row(section.name, section.entries),
           if (games.isNotEmpty) row(strings.text('Games'), games),

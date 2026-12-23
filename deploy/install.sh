@@ -134,6 +134,22 @@ install_bazzite_daemon() {
   log "Default GTK (bazzite) and embedder (bazzite-embedder) sessions are unchanged."
 }
 
+install_bazzite_battery() {
+  local src="$REPO_DIR/build/daemon/release/switch-launcher-legion-battery"
+  if [ ! -x "$src" ]; then
+    echo "No battery helper binary found at $src." >&2
+    echo "Build it first: cmake -S native/daemon -B build/daemon/release -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/daemon/release" >&2
+    exit 1
+  fi
+  log "Installing Legion Go controller battery helper (needs sudo)…"
+  sudo install -Dm755 "$src" /usr/local/libexec/switch-launcher-legion-battery
+  sudo install -Dm644 "$REPO_DIR/deploy/bazzite/switch-launcher-legion-battery.service" \
+    /etc/systemd/system/switch-launcher-legion-battery.service
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now switch-launcher-legion-battery.service
+  log "Legion Go battery helper running (writes /run/switch-launcher/legion-go-battery)."
+}
+
 remove_bazzite() {
   rm -f "$BAZZITE_SESSION" "$BAZZITE_ENTRY" "$BAZZITE_ICON"
   log "Stock game mode restored (next session)."
@@ -148,8 +164,9 @@ case "${1:-all}" in
   bazzite)          install_bazzite ;;
   bazzite-embedder) install_bazzite_embedder ;;
   bazzite-daemon)   install_bazzite_daemon ;;
+  bazzite-battery)  install_bazzite_battery ;;
   bazzite-remove)   remove_bazzite ;;
-  *) echo "Usage: $0 {build|binary|system|user|all|bazzite|bazzite-embedder|bazzite-daemon|bazzite-remove}"; exit 1 ;;
+  *) echo "Usage: $0 {build|binary|system|user|all|bazzite|bazzite-embedder|bazzite-daemon|bazzite-battery|bazzite-remove}"; exit 1 ;;
 esac
 
 log "Done."

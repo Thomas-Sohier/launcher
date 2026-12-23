@@ -22,3 +22,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/osd_test.cc")
   target_link_libraries(osd_test PRIVATE switch_launcher_daemon_core)
   add_test(NAME osd_test COMMAND osd_test)
 endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/legion_go_battery_test.cc")
+  add_executable(legion_go_battery_test
+    legion_go_battery_test.cc
+  )
+  target_compile_options(legion_go_battery_test PRIVATE -Wall -Wextra -Werror)
+  target_link_libraries(legion_go_battery_test PRIVATE switch_launcher_daemon_core)
+  add_test(NAME legion_go_battery_test COMMAND legion_go_battery_test)
+endif()

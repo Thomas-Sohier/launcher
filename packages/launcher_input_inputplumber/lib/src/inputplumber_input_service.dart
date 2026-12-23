@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_inputplumber/src/bounce_filter.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_action.dart';
+import 'package:launcher_input_inputplumber/src/inputplumber_profile.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_source.dart';
 import 'package:logging/logging.dart';
 
@@ -22,7 +23,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       ['Gamepad:Button:Guide'],
       'Gamepad:Button:Guide',
     ),
-    this.targetDevices = const ['xb360', 'keyboard', 'mouse'],
+    List<String> targetDevices = const ['xb360', 'keyboard', 'mouse'],
     this.settleDelay = const Duration(seconds: 1),
     this.retryDelays = const [
       Duration(seconds: 1),
@@ -34,16 +35,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     Duration Function()? elapsed,
   })  : _source = source,
         _passive = passiveKeys,
+        _targetDevices = List.unmodifiable(targetDevices),
         _delayed = delayed,
         _bounces = BounceFilter(elapsed);
 
   final InputPlumberSource _source;
 
-  /// Touches lues hors InputPlumber, sans les capter : volume, et le Guide de
-  /// la manette virtuelle traduit en [NavKey.quickMenu]. En mode `pass`, le
-  /// vrai Guide est capté par l'activation et n'atteint jamais la manette
-  /// virtuelle : un Guide qui y arrive est le bouton Legion droit, que la
-  /// cible Xbox 360 traduit en Guide + A.
+  /// Touches lues hors InputPlumber, sans les capter (volume, alimentation).
   final PassiveKeySource? _passive;
   StreamSubscription<NavEvent>? _passiveSub;
 
@@ -65,9 +63,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   /// Périphériques virtuels posés au démarrage et à chaque retour. Sans le client Steam, la
   /// manette `deck-uhid` (choisie par OpenGamepadUI) n'est lisible par
-  /// aucune application : une manette Xbox 360 l'est par toutes. C'est aussi
-  /// elle qui traduit le bouton Legion droit en Guide + A ([PassiveKeySource]).
-  final List<String> targetDevices;
+  /// aucune application : une manette Xbox 360 l'est par toutes.
+  List<String> _targetDevices;
+  List<String> get targetDevices => _targetDevices;
+
+  /// Type de manette virtuelle actuellement ciblé (ex. `xb360` ou `ds5`).
+  String get currentTargetGamepad =>
+      _targetDevices.isNotEmpty ? _targetDevices.first : 'xb360';
 
   final _guide = StreamController<Binding>.broadcast();
   final _learned = StreamController<Binding>.broadcast();
@@ -89,6 +91,12 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   bool _isolated = false;
   int? _initialMode;
   int? _appliedMode;
+  String? _initialProfilePath;
+  String? _baseProfileYaml;
+  bool _hasBaseProfileYaml = false;
+  Map<String, String> _paddleMappings = const {};
+  String? _patchedProfileYaml;
+  bool _profileApplied = false;
   Future<void>? _disposal;
   Future<void> _modeQueue = Future.value();
   StreamSubscription<InputPlumberLink>? _linkSub;
@@ -162,8 +170,9 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       ];
       _devices.add(_currentDevices);
     }
+    await _loadLauncherProfile();
     try {
-      await _source.setTargetDevices(targetDevices);
+      await _source.setTargetDevices(_targetDevices);
     } on Object catch (e) {
       _errors.add('InputPlumber: $e');
     }
@@ -173,6 +182,81 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       await _applyMode();
     } on Object catch (e) {
       _errors.add('InputPlumber: $e');
+    }
+  }
+
+  Future<void> _loadLauncherProfile() async {
+    try {
+      _initialProfilePath = await _source.readProfilePath();
+      final baseYaml = await _source.readProfileYaml();
+      _baseProfileYaml = baseYaml;
+      _hasBaseProfileYaml = true;
+      _patchedProfileYaml = patchInputPlumberProfile(
+        baseYaml,
+        paddleMappings: _paddleMappings,
+      );
+      await _source.loadProfileFromYaml(_patchedProfileYaml!);
+      _profileApplied = true;
+    } on Object catch (e) {
+      _profileApplied = false;
+      _log.warning('InputPlumber: cannot apply launcher profile', e);
+      _errors.add('InputPlumber: $e');
+    }
+  }
+
+  /// Change le type de manette virtuelle exposée (ex. `xb360` ou `ds5`).
+  /// Ne rappelle InputPlumber que si la cible change réellement.
+  Future<void> setTargetGamepad(String target) async {
+    final trimmed = target.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(
+        target,
+        'target',
+        'Target gamepad must not be empty.',
+      );
+    }
+    final nextTargets =
+        List<String>.unmodifiable([trimmed, 'keyboard', 'mouse']);
+    if (_sameList(_targetDevices, nextTargets)) return;
+    _targetDevices = nextTargets;
+    if (!_started || _disposed) return;
+    try {
+      await _source.setTargetDevices(_targetDevices);
+    } on Object catch (e) {
+      _errors.add('InputPlumber: $e');
+      if (!_restoring) rethrow;
+    }
+  }
+
+  /// Re-patche le profil à partir du YAML de base mis en cache avec
+  /// [mappings] (palettes arrière -> boutons) puis recharge le profil.
+  Future<void> setPaddleMappings(Map<String, String> mappings) async {
+    // Valide tout de suite les entrées (lève ArgumentError si invalide).
+    final validated = patchInputPlumberProfile(
+      _hasBaseProfileYaml ? _baseProfileYaml : null,
+      paddleMappings: mappings,
+    );
+    _paddleMappings = Map<String, String>.unmodifiable(mappings);
+    if (!_started || _disposed) return;
+    try {
+      final String patched;
+      if (!_hasBaseProfileYaml) {
+        _baseProfileYaml = await _source.readProfileYaml();
+        _hasBaseProfileYaml = true;
+        patched = patchInputPlumberProfile(
+          _baseProfileYaml,
+          paddleMappings: _paddleMappings,
+        );
+      } else {
+        patched = validated;
+      }
+      _patchedProfileYaml = patched;
+      await _source.loadProfileFromYaml(patched);
+      _profileApplied = true;
+    } on Object catch (e) {
+      _profileApplied = false;
+      _errors.add('InputPlumber: $e');
+      if (!_restoring) rethrow;
     }
   }
 
@@ -210,9 +294,6 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   void _onPassive(NavEvent event) {
     if (_bounces.rejects(event.key, pressed: event.pressed)) return;
-    if (event.key == NavKey.quickMenu && !(_appForeground && !_isolated)) {
-      return;
-    }
     _activity.add(null);
     _nav.add(event);
   }
@@ -227,6 +308,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
     _linkEpoch++;
     _appliedMode = null;
+    _profileApplied = false;
     _releaseHeld();
     _restoring = true;
     _restoreTimer?.cancel();
@@ -264,7 +346,9 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         // En `pass`, InputPlumber passe lui-même à `always` sur le Guide.
         final modeOk = mode == _wantedMode ||
             (_wantedMode == InterceptMode.pass && mode == InterceptMode.always);
-        if (modeOk && (targets == null || _hasTargets(targets))) {
+        if (_profileApplied &&
+            modeOk &&
+            (targets == null || _hasTargets(targets))) {
           _appliedMode = mode;
           _lost = _restoring = false;
           _log.info('InputPlumber controller restored, intercept mode $mode');
@@ -276,8 +360,25 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         if (stale()) return;
         // `SetTargetDevices` recrée les manettes : seulement si nécessaire.
         if (targets == null || !_hasTargets(targets)) {
-          await _source.setTargetDevices(targetDevices);
+          await _source.setTargetDevices(_targetDevices);
           if (stale()) return;
+        }
+        if (!_profileApplied) {
+          if (!_hasBaseProfileYaml) {
+            _baseProfileYaml = await _source.readProfileYaml();
+            if (stale()) return;
+            _hasBaseProfileYaml = true;
+          }
+          final patched = _patchedProfileYaml ??
+              patchInputPlumberProfile(
+                _baseProfileYaml,
+                paddleMappings: _paddleMappings,
+              );
+          if (stale()) return;
+          _patchedProfileYaml = patched;
+          await _source.loadProfileFromYaml(patched);
+          if (stale()) return;
+          _profileApplied = true;
         }
         _appliedMode = null;
         await _applyMode();
@@ -297,7 +398,15 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   }
 
   bool _hasTargets(List<String> types) =>
-      types.toSet().containsAll(targetDevices);
+      types.toSet().containsAll(_targetDevices);
+
+  static bool _sameList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   // --- Mode d'interception ---------------------------------------------------
 
@@ -473,6 +582,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   Future<void> _dispose() async {
     final restore = _initialMode;
+    final restoreProfile = _initialProfilePath;
     _disposed = true;
     _restoreTimer?.cancel();
     await _linkSub?.cancel();
@@ -480,6 +590,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     await _passiveSub?.cancel();
     await _passive?.close();
     await _modeQueue.catchError((Object _) {});
+    if (_started && restoreProfile != null) {
+      try {
+        await _source.loadProfilePath(restoreProfile);
+      } on Object {
+        // Le service est peut-être déjà parti : rien à restaurer.
+      }
+    }
     if (_started && restore != null) {
       try {
         await _source.setInterceptMode(restore);

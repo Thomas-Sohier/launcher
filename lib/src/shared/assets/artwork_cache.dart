@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
+import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 
 /// Stores [bytes] in [cache] and returns the file, or null when they are not
 /// an image the tiles can show. Files are named after their content: a cover
@@ -14,12 +15,9 @@ Future<String?> cacheArtworkBytes(String cache, Uint8List bytes) async {
   try {
     final file = File(p.join(cache, '${sha1.convert(bytes)}.img'));
     if (!await file.exists()) {
-      await file.parent.create(recursive: true);
       // Written aside then renamed: a file cut short by a crash would
       // otherwise be trusted on every later scan.
-      final partial = File('${file.path}.part');
-      await partial.writeAsBytes(bytes, flush: true);
-      await partial.rename(file.path);
+      await atomicWriteBytes(file.path, bytes);
     }
     return file.path;
   } on FileSystemException {

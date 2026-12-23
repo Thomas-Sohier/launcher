@@ -32,10 +32,10 @@ void main() {
       ),
     );
     final nav = container.read(settingsNavProvider.notifier);
-    nav.down();
-    nav.down();
-    nav.down();
-    nav.down();
+    final appearance = kSettingsSchema.indexWhere(
+      (c) => c.title == 'Appearance',
+    );
+    nav.selectCategory(appearance);
     nav.intoContent();
     nav.down(); // "Interface size" stepper row
     expect(nav.startEditing(100), isTrue);
@@ -80,10 +80,11 @@ void main() {
   ) async {
     final container = await _open(tester);
     final nav = container.read(settingsNavProvider.notifier);
-    // "Display": steppers one under the other.
-    for (var i = 0; i < 4; i++) {
-      nav.down();
-    }
+    // "Appearance": steppers one under the other.
+    final appearance = kSettingsSchema.indexWhere(
+      (c) => c.title == 'Appearance',
+    );
+    nav.selectCategory(appearance);
     nav.intoContent();
     await tester.pumpAndSettle();
     final hints = container.read(settingsHintsProvider);
@@ -108,11 +109,16 @@ void main() {
     expect(rebuilt['SettingRowTile'], isNull);
     expect(rebuilt['ControllerHint'], isNull);
 
-    // The About page still shows it.
+    // The System information sub-menu still shows it.
     final nav = container.read(settingsNavProvider.notifier);
-    for (var i = 0; i < kSettingsSchema.length; i++) {
-      nav.down();
-    }
+    final system = kSettingsSchema.indexWhere((c) => c.title == 'System');
+    final info = kSettingsSchema[system].rows.indexWhere(
+      (r) => r.label == 'System information',
+    );
+    nav.selectCategory(system);
+    nav.intoContent();
+    nav.selectRow(info);
+    expect(nav.openSubMenu(), isTrue);
     await tester.pumpAndSettle();
     expect(find.text('console-test'), findsOneWidget);
   });

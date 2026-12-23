@@ -105,7 +105,7 @@ class LibraryIcon extends StatelessWidget {
   }
 }
 
-/// `‹ Parent / Current` above a sub-page. Touching it is **B**.
+/// `‹ Parent › Current` above a sub-page. Touching it is **B**.
 class PageBreadcrumb extends StatelessWidget {
   const PageBreadcrumb({
     super.key,
@@ -137,9 +137,13 @@ class PageBreadcrumb extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(width: metrics.headingGap),
-          Text('/', style: style.text.categoryTitleMuted),
-          SizedBox(width: metrics.headingGap),
+          SizedBox(width: metrics.breadcrumbSeparatorGap),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: metrics.headingIconSize,
+            color: style.colors.muted,
+          ),
+          SizedBox(width: metrics.breadcrumbSeparatorGap),
           Expanded(
             child: Text(
               current,

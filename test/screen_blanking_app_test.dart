@@ -136,12 +136,14 @@ void main() {
     });
 
     test('the row exists only where the launcher blanks', () {
-      final system = kSettingsSchema.firstWhere((c) => c.title == 'System');
-      final row = system.rows.indexWhere((r) => r.label == 'Screen off');
+      final power = kSettingsSchema.firstWhere(
+        (c) => c.title == 'Power & display',
+      );
+      final row = power.rows.indexWhere((r) => r.label == 'Screen off');
       const settings = Settings();
-      expect(system.selectableRowIndexesFor(settings), isNot(contains(row)));
+      expect(power.selectableRowIndexesFor(settings), isNot(contains(row)));
       expect(
-        system.selectableRowIndexesFor(settings, screenBlanking: true),
+        power.selectableRowIndexesFor(settings, screenBlanking: true),
         contains(row),
       );
     });

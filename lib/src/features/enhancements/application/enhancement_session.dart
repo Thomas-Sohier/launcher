@@ -41,6 +41,15 @@ class EnhancementSession {
   ) async {
     final application = _application;
     if (application == null || _appId != appId) return null;
+    return obstacleForApplication(option, application, values);
+  }
+
+  /// Why [option] cannot act on [application], whether running or not.
+  Future<String?> obstacleForApplication(
+    EnhancementOption option,
+    CatalogApplication application,
+    EnhancementValues values,
+  ) async {
     final system = enhancementOf(option);
     final port = _ports.where((port) => port.system == system).firstOrNull;
     if (port == null) return null;

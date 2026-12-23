@@ -1,10 +1,13 @@
 // Réglages d'affichage et overlay de performance, Riverpod. Seul fichier qui
 // choisit le backend ; les tests injectent un port factice.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
+import 'package:switch_launcher/src/features/cpu_affinity/cpu_topology_port.dart';
+import 'package:switch_launcher/src/features/cpu_affinity/linux_cpu_topology.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_display_perf.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_perf_overlay.dart';
@@ -13,6 +16,8 @@ import 'package:switch_launcher/src/features/quick_menu/application/perf_profile
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -53,6 +58,18 @@ final perfOverlayPortProvider = Provider<PerfOverlayPort>(
   (_) => createPerfOverlayPort(),
 );
 
+CpuTopologyPort platformCpuTopology() => Platform.isLinux
+    ? const LinuxCpuTopology()
+    : const UnsupportedCpuTopology();
+
+final cpuTopologyPortProvider = Provider<CpuTopologyPort>(
+  (_) => platformCpuTopology(),
+);
+
+final cpuTopologyProvider = FutureProvider<CpuTopology>(
+  (ref) => ref.watch(cpuTopologyPortProvider).read(),
+);
+
 final perfProfileStoreProvider = Provider<PerfProfileStore>(
   (_) => PerfProfileStore.createDefault(),
 );
@@ -73,14 +90,52 @@ class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
   Future<PerfProfiles> build() async {
     _latest = null;
     final store = _store = ref.read(perfProfileStoreProvider);
-    return _latest = await store.read();
+    var loaded = await store.read();
+    // Migration douce (une seule fois) : si le profil global n'a aucune
+    // amélioration, reprendre celles de `[settings.enhancements]` sans bloquer
+    // ni créer de dépendance circulaire sur `configProvider`.
+    if (loaded.global.enhancements.isEmpty) {
+      final legacy = ref.read(configProvider).value?.settings.enhancements;
+      if (legacy != null && legacy.isNotEmpty) {
+        loaded = loaded.withGlobal(
+          GamePerfProfile(
+            enhancements: legacy,
+          ).over(loaded.global).withEnabled(enabled: loaded.global.enabled),
+        );
+        unawaited(_persist(loaded));
+      }
+    }
+    return _latest = loaded;
   }
+
+  GamePerfProfile resolveConfigForGame(String appId) =>
+      (_latest ?? state.value ?? PerfProfiles.empty).resolveConfigForGame(
+        appId,
+      );
 
   Future<void> setGlobal(GamePerfProfile profile) =>
       _update((profiles) => profiles.withGlobal(profile));
 
+  Future<void> setGlobalField(PerfField field, Object? value) =>
+      _update((profiles) => profiles.withGlobalField(field, value));
+
+  Future<void> setGlobalEnhancement(String key, String value) =>
+      _update((profiles) => profiles.withGlobalEnhancement(key, value));
+
   Future<void> setApp(String appId, GamePerfProfile profile) =>
       _update((profiles) => profiles.withApp(appId, profile));
+
+  Future<void> setGameField(String appId, PerfField field, Object? value) =>
+      _update((profiles) => profiles.withGameField(appId, field, value));
+
+  Future<void> clearGameField(String appId, PerfField field) =>
+      _update((profiles) => profiles.withoutGameField(appId, field));
+
+  Future<void> setGameEnhancement(String appId, String key, String value) =>
+      _update((profiles) => profiles.withGameEnhancement(appId, key, value));
+
+  Future<void> clearGameEnhancement(String appId, String key) =>
+      _update((profiles) => profiles.withoutGameEnhancement(appId, key));
 
   /// « Réinitialiser sur le global ».
   Future<void> resetApp(String appId) =>
@@ -91,6 +146,10 @@ class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
     final loaded = _latest ?? await future;
     final next = _latest = change(_latest ?? loaded);
     if (ref.mounted) state = AsyncData(next);
+    await _persist(next);
+  }
+
+  Future<void> _persist(PerfProfiles next) async {
     try {
       await _store.write(next);
     } on StoreException catch (e) {
@@ -106,6 +165,7 @@ final perfProfileApplierProvider = Provider<PerfProfileApplier>(
     display: ref.read(displayPerfPortProvider),
     quick: ref.read(quickSettingsPortProvider),
     overlay: ref.read(perfOverlayPortProvider),
+    epp: ref.read(eppPortProvider),
     delay: ref.read(quickDelayProvider),
   ),
 );

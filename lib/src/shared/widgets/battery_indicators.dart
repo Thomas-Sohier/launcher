@@ -94,6 +94,24 @@ class ControllerBatteriesRow extends StatelessWidget {
   );
 }
 
+final _leftSidePattern = RegExp(
+  r'(?:^|[^a-z0-9])(?:left|l)(?:[^a-z0-9]|$)',
+  caseSensitive: false,
+);
+final _rightSidePattern = RegExp(
+  r'(?:^|[^a-z0-9])(?:right|r)(?:[^a-z0-9]|$)',
+  caseSensitive: false,
+);
+
+/// Detects a detachable controller side label (`'L'` or `'R'`) from [name],
+/// or returns `null` when neither side token is present.
+String? controllerBatterySide(String name) {
+  final hasLeft = _leftSidePattern.hasMatch(name);
+  final hasRight = _rightSidePattern.hasMatch(name);
+  if (hasLeft == hasRight) return null;
+  return hasLeft ? 'L' : 'R';
+}
+
 /// One wireless controller: a gamepad glyph and its battery.
 class _ControllerBatteryIndicator extends StatelessWidget {
   const _ControllerBatteryIndicator({
@@ -106,9 +124,11 @@ class _ControllerBatteryIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.style.colors;
+    final style = context.style;
+    final colors = style.colors;
     final strings = context.launcher.strings;
     final percent = battery.percent;
+    final side = controllerBatterySide(battery.name);
     return Semantics(
       label: [
         battery.name,
@@ -123,6 +143,10 @@ class _ControllerBatteryIndicator extends StatelessWidget {
             size: size * .95,
             color: colors.onSurface,
           ),
+          if (side != null) ...[
+            SizedBox(width: size * .12),
+            Text(side, style: style.text.caption.copyWith(color: colors.muted)),
+          ],
           SizedBox(width: size * .2),
           ControllerBatteryGlyph(battery: battery, size: size),
         ],

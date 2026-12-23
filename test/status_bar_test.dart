@@ -389,7 +389,8 @@ void main() {
     test('the clock row offers 24-hour, 12-hour, hidden', () {
       const strings = AppStrings('en');
       final editor = [
-        for (final category in kSettingsSchema) ...category.rows,
+        for (final category in kSettingsSchema)
+          for (final row in category.rows) ...[row, ...row.subRows],
       ].firstWhere((r) => r.label == 'Clock').editor!;
       const settings = Settings();
       expect(editor.labels(settings, strings), [

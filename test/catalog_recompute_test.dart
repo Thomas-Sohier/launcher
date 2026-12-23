@@ -92,7 +92,7 @@ void main() {
   });
 
   test('pinning a favourite keeps the other rows as they were', () async {
-    final container = await _setUp(const Settings());
+    final container = await _setUp(const Settings(homeFilters: true));
     final before = container.read(sectionsProvider);
     // "All", then the two configured rows.
     expect(before, hasLength(3));

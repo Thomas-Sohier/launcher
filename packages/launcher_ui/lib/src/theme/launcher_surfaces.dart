@@ -91,6 +91,38 @@ class LauncherSurfaces {
     border: Border.all(color: colors.accent, width: rule),
   );
 
+  /// Subtle neutral chip ("Global", "Inherited").
+  BoxDecoration get mutedChip => BoxDecoration(
+    color: colors.dividerSoft,
+    borderRadius: _radii.borderPanel,
+    border: Border.all(color: colors.divider, width: rule),
+  );
+
+  /// Card surface inside the quick menu performance tab.
+  BoxDecoration get perfCard => BoxDecoration(
+    color: colors.background,
+    borderRadius: _radii.borderSmall,
+    border: Border.all(color: colors.dividerSoft, width: rule),
+  );
+
+  /// Info card grouping the active game profile header and resource usage
+  /// inside the quick menu.
+  BoxDecoration get quickInfoCard => BoxDecoration(
+    color: colors.tile,
+    borderRadius: _radii.borderSmall,
+    border: Border.all(color: colors.dividerSoft, width: rule),
+  );
+
+  /// Darker recessed full-width section visually separating the expanded
+  /// Advanced controls from the main quick menu surface.
+  BoxDecoration get quickAdvancedGroup => BoxDecoration(
+    color: colors.background,
+    border: Border(
+      top: BorderSide(color: colors.divider, width: rule),
+      bottom: BorderSide(color: colors.divider, width: rule),
+    ),
+  );
+
   /// Row of a Settings list or sidebar: lit when it holds the focus.
   BoxDecoration listRow({required bool focused}) => BoxDecoration(
     color: focused ? colors.focusedFill : Colors.transparent,

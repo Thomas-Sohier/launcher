@@ -51,18 +51,20 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 ### Écran d'accueil & navigation
 - **Interface lisible du canapé** : thème sombre graphite, grande police
   embarquée (**Nunito**), échelle automatique selon la hauteur d'écran et
-  réglage manuel de **75 % à 150 %** (*Paramètres › Affichage › Taille de
+  réglage manuel de **75 % à 150 %** (*Paramètres › Apparence › Taille de
   l'interface*).
 - **Micro-animations de console** : la tuile ou le bouton du dock visé se
   soulève, l'élément validé s'enfonce un instant, le curseur rebondit contre un
   bord, les pages, menus et panneaux entrent en fondu ou en glissant (150 à
-  260 ms, sans jamais retarder la manette). *Paramètres › Affichage ›
+  260 ms, sans jamais retarder la manette). *Paramètres › Apparence ›
   Animations* les coupe toutes ; l'option d'accessibilité du système les coupe
   aussi.
-- **Rangée *Tout*** : vue par défaut de l'accueil, toutes les applications en
-  une rangée, en tête du cycle **L/R** (Tout → Favoris → Apps, Émulation…).
-  Présente dès qu'il y a au moins deux rangées, absente en mode dossiers
-  (*Accueil* montre déjà tout).
+- **Rangée *Tout* & filtres sur l'accueil** : par défaut, l'accueil affiche une
+  seule rangée *Tout* regroupant toutes les applications (*Paramètres › Accueil
+  › Grille › Filtres sur l'accueil* est désactivé par défaut). L'activer
+  rétablit le cycle **L/R** par source (*Tout* → *Favoris* → *Apps*,
+  *Émulation*…), toujours ouvert sur *Tout*. En mode dossiers, *Accueil* montre
+  déjà tout.
 - **Favoris (Y)** : épinglez vos tuiles préférées dans une rangée *Favoris*,
   juste après *Tout*.
 - **Dernier lancement** : les rangées placent par défaut les applications les
@@ -114,21 +116,38 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   confirmation pour les deux dernières).
 - **Extinction de l'écran (session de jeu gamescope)** : à l'accueil, sans
   application au premier plan, l'écran s'atténue puis s'éteint après le délai de
-  *Paramètres › Système › Extinction de l'écran* (atténuation 30 s avant). La
-  console n'est pas mise en veille. L'appui qui rallume un écran éteint ne fait
+  *Paramètres › Énergie & écran › Extinction de l'écran* (atténuation 30 s avant). La
+  console n'est pas mise en veille sauf si *Veille automatique* (`15` ou
+  `30` min sur batterie) est activée. L'appui qui rallume un écran éteint ne fait
   rien d'autre ; pendant l'atténuation, les commandes agissent normalement. Une
   session conservée *En pause* n'empêche pas l'extinction. Ailleurs (Sway, KDE,
   gamescope imbriqué, Windows, macOS), le système gère son écran et le réglage
   n'est pas affiché.
-- **Limite de charge** : *Paramètres › Système › Limite de charge* arrête la
+- **LEDs des joysticks (Legion Go)** : *Paramètres › Manettes › LEDs des
+  joysticks* bascule entre *Désactivé*, *Couleur d'accentuation* (synchronisée
+  sur `accent`) et *Blanc*. Affiché uniquement si
+  `/sys/class/leds/go:rgb:joystick_rings` est présent.
+- **Vibration des manettes (Legion Go)** : *Paramètres › Manettes ›
+  Vibration* choisit entre *Désactivé*, *Faible*, *Moyenne* et *Élevée*
+  (`rumble_intensity`). Affiché uniquement si
+  `/sys/class/leds/go:rgb:joystick_rings/device/rumble_intensity` est présent
+  (écriture accordée par `deploy/udev/99-switch-launcher-legion-go.rules`).
+- **Sortie audio** : quand PipeWire expose au moins deux sorties (y compris les
+  sinks filter-chain `[Audio/Sink]` comme `Legion GO`), le menu rapide affiche
+  la ligne *Sortie audio* pour basculer avec **Gauche/Droite**.
+- **Capture d'écran** : le bouton capture d'écran (`ui_screenshot`) enregistre
+  un PNG dans `~/Pictures/switch-launcher/` via `grim` et affiche un toast de
+  confirmation.
+- **Limite de charge** : *Paramètres › Énergie & écran › Limite de charge* arrête la
   charge avant 100 % pour préserver la batterie ; la couper pour une charge
   complète. La machine fixe le niveau (non réglable sur la Legion Go) et retient
   elle-même le choix : rien ne va dans `config.toml`. Affichée seulement si
   UPower peut limiter la batterie.
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
-- **Menu rapide (Legion Go)** : panneau à droite, sans onglets ; le jeu continue
-  derrière. En haut, luminosité, volume et tuiles **Wi-Fi**, **Bluetooth** et
+- **Menu rapide (Legion Go)** : panneau à droite avec deux onglets (**L/R**
+  pour basculer entre *Réglages* et *Performances*) ; le jeu continue
+  derrière. Sur *Réglages*, luminosité, volume et tuiles **Wi-Fi**, **Bluetooth** et
   **Avion** (**A** bascule ; activer le mode avion demande un second appui sur
   **A** dans les 4 s pour éviter de couper le Bluetooth par erreur ; avion =
   toutes les radios coupées), puis **Pavé
@@ -139,8 +158,16 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   (seulement les limites que l'écran tient exactement : 30, 48, 60, 72 et 144
   sur la Legion Go),
   *Image* (filtre d'agrandissement : FSR, NIS…), *Stats* (mangoapp) et, sous
-  *Avancé*, puissance (TDP), fréquence GPU et netteté (0 à 20, 20 = le plus
-  net ; avec FSR ou NIS seulement). Régler le TDP passe tout seul en *Perso*.
+  *Avancé*, puissance (TDP), fréquence GPU (conserve la borne haute observée et
+  remonte silencieusement au plancher matériel si `amdgpu` refuse une valeur
+  manuelle plus basse), boost CPU, SMT, cœurs CPU, préférence d'énergie (EPP,
+  `amd_pstate_epp`) et netteté (0 à 20, 20 = le plus net ; avec FSR ou NIS
+  seulement). Régler le TDP passe tout seul en *Perso*.
+  Sur *Performances*, les mesures système se rafraîchissent chaque seconde
+  uniquement lorsque l'onglet est affiché : CPU global et par cœur, température
+  CPU, GPU %, fréquence MHz, température et VRAM, RAM système, puissance APU
+  (W), puissance batterie (`EnergyRate` UPower), ventilateur (RPM) et conso
+  cgroup du jeu actif.
   En jeu, une ligne en lecture seule sous le titre du profil donne ce que le jeu
   consomme, relevé chaque seconde menu ouvert : *Processeur* (part de tous les
   cœurs, 0 % pour un jeu en pause) et *Mémoire* (cache de fichiers récupérable
@@ -158,9 +185,28 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   pourquoi. Fréquence d'écran et VRS : pas encore dans le menu.
 - **Heure et batteries en jeu** : les deux panneaux affichent l'heure, la
   batterie des manettes et celle de la machine avec le temps restant.
-- **Alerte de batterie faible** : sous 15 % puis à 5 % (machine), et quand une
-  manette devient faible ; visible par-dessus le jeu, sans le mettre en pause ni
-  lui prendre les commandes (sous Sway, demande `gtk-layer-shell`).
+- **Alerte de batterie faible & mode éco automatique** : seuil réglable dans
+  *Paramètres › Système › Alerte batterie faible* (*Désactivé*, ou **5 % à
+  25 %** par pas de 5 %, 15 % par défaut ; plus une alerte critique à 5 % si le
+  seuil est supérieur), et un réglage dédié *Alerte batterie faible manette*
+  (*Désactivé*, ou **5 % à 25 %** par pas de 5 %, 25 % par défaut) lorsqu'une
+  manette devient faible — visible par-dessus le jeu sans le mettre en pause ni
+  lui prendre les commandes (sous
+  Sway, demande `gtk-layer-shell`). *Paramètres › Système › Mode éco
+  automatique* (désactivé par défaut) peut aussi plafonner le TDP (10 W par
+  défaut), la limite d'images/s (30 FPS par défaut) et la fréquence (60 Hz) en
+  jeu sous le seuil choisi (15 % par défaut), sans modifier les profils
+  enregistrés ; brancher la console ou ajuster manuellement le TDP/FPS dans le
+  menu rapide rend la main.
+- **Centre Manettes & Bluetooth** : la page *Manettes* (depuis le dock ou
+  *Paramètres › Manettes*) liste les manettes connectées (intégrée, Bluetooth
+  et USB, avec pastille de batterie) et gère l'appairage **Bluetooth** via
+  BlueZ (activer le Bluetooth, rechercher des manettes, appairer et connecter,
+  déconnecter, oublier). Sous InputPlumber (Legion Go), les manettes externes
+  Bluetooth/USB fonctionnent en parallèle de la manette intégrée (entrées
+  hybrides avec isolation synchronisée), les boutons spéciaux Legion sont
+  routés exclusivement vers D-Bus sans fuite vers les jeux, et le remapping du
+  bouton Guide est masqué lorsque le backend ne supporte pas l'apprentissage.
 
 ### Bibliothèque & sources
 - **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›
@@ -227,11 +273,22 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   dans *Paramètres › Profil › Choisir une image…*).
 - **Indicateurs** : horloge (24 h / 12 h / masquée), date courte, réseau
   (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes sans
-  fil. Chaque élément se règle dans *Paramètres › Accueil › Barre d'état*.
-- **À propos** : *Paramètres › À propos* affiche en lecture seule la machine,
-  le système, le noyau, l'uptime, le disque, la résolution et l'adresse IP. La
-  langue, *Extinction de l'écran* et *Limite de charge* sont dans *Paramètres ›
-  Système*.
+  fil. Chaque élément se règle dans le sous-menu *Paramètres › Accueil › Barre d’état*.
+- **Informations système** : *Paramètres › Système › Informations système*
+  affiche en lecture seule la machine, le système, le noyau, l'uptime, le
+  disque, la résolution et l'adresse IP. *Extinction de l’écran*, *Veille
+  automatique*, *Mode dock intelligent*, *Limite de charge*, *Alerte batterie
+  faible*, *Mode éco automatique* (qui passe aussi l'EPP en `power` si
+  disponible) et *Profil secteur / batterie* sont dans *Paramètres › Énergie &
+  écran* (catégorie masquée automatiquement si la machine n'expose aucune de
+  ces capacités). *Paramètres › Manettes* permet aussi de choisir la *Manette
+  virtuelle* (`Xbox 360` ou `DualSense` sous InputPlumber), continue
+  d'afficher les batteries L/R détachables non appairées à un nœud d'entrée, et
+  les overrides par jeu de cible/palettes arrière sont persistés dans
+  `controller_profiles.json` et appliqués/restaurés automatiquement par session.
+  Les LEDs des joysticks signalent batterie faible (rouge), mode Éco Max et
+  charge lorsqu'elles ne sont pas réglées sur *Désactivé*, et la vibration écrit
+  aussi `EV_FF` / `FF_GAIN` sous Linux pour les manettes externes compatibles.
 
 ---
 
@@ -245,7 +302,7 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 | **B** | Retour / fermer un menu |
 | **X** | Menu *Options* de la tuile (*Informations*, *Retirer*, *Fermer*) |
 | **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) ; dans le menu Guide, le menu rapide et pendant un démarrage : profil du jeu |
-| **L / R** ou **+ / −** | Changer de section (ou de bloc dans le menu rapide ; dans *Tous les logiciels*, **L/R** filtrent, **+** change le tri, **−** ouvre la recherche ; grand pas sur les réglages numériques des *Paramètres*) |
+| **L / R** ou **+ / −** | Changer de section (dans le menu rapide, **L/R** basculent entre *Réglages* et *Performances* et **+ / −** ouvrent l'aide ; dans *Tous les logiciels*, **L/R** filtrent, **+** change le tri, **−** ouvre la recherche ; grand pas sur les réglages numériques des *Paramètres*) |
 | **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
 | **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
 | **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
@@ -440,10 +497,13 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 
 | Clé | Défaut | Effet |
 |---|---|---|
-| `accent` | `"#00E5FF"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Affichage* : cyan, bleu, violet, vert, orange, rouge, blanc) |
+| `accent` | `"#00E5FF"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Apparence* : cyan, bleu, violet, vert, orange, rouge, blanc) |
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
-| `animations` | `true` | Micro-animations de l'interface (*Paramètres › Affichage › Animations*) ; `false` : tout est instantané |
+| `animations` | `true` | Micro-animations de l'interface (*Paramètres › Apparence › Animations*) ; `false` : tout est instantané |
 | `screen_off_minutes` | `5` | Extinction de l'écran au repos à l'accueil, en session de jeu gamescope : `0` (jamais), `2`, `5`, `10`, `15` ou `30` ; une autre valeur est ramenée à la plus proche |
+| `auto_sleep_minutes` | `0` | Mise en veille (`s2idle`) optionnelle après extinction de l'écran sur batterie : `0` (jamais), `15` ou `30` (*Paramètres › Système › Veille automatique*) |
+| `led_mode` | `"accent"` | Mode des LEDs des joysticks sur le matériel compatible (`"off"`, `"accent"`, `"white"`) (*Paramètres › Manettes › LEDs des joysticks*) |
+| `rumble_intensity` | `"high"` | Intensité de vibration des manettes intégrées sur le matériel compatible (`"off"`, `"low"`, `"medium"`, `"high"`) (*Paramètres › Manettes › Vibration*) |
 | `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
 | `home_row_limit` | `12` | Tuiles avant *Tous les logiciels* (`6` à `100`) |
 | `grid_columns` | `5` | Colonnes de la grille d'un dossier ouvert et de *Tous les logiciels* (`3` à `10`, *Paramètres › Accueil › Colonnes de la grille*) |

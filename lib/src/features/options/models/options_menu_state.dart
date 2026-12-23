@@ -12,6 +12,9 @@ import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// Rows of the Options menu, in display order.
 enum OptionsRow {
+  /// Opens the unified Game Configuration page in Per-game mode.
+  configure,
+
   /// Read-only view: source, type, profile, command and identifier.
   details,
 
@@ -27,7 +30,7 @@ class OptionsMenuState implements LauncherModal {
   const OptionsMenuState({
     required this.node,
     required this.canClose,
-    this.selected = OptionsRow.details,
+    this.selected = OptionsRow.configure,
     this.detailsVisible = false,
   });
 
@@ -45,6 +48,7 @@ class OptionsMenuState implements LauncherModal {
   final bool detailsVisible;
 
   List<OptionsRow> get rows => [
+    OptionsRow.configure,
     OptionsRow.details,
     OptionsRow.remove,
     if (canClose) OptionsRow.close,

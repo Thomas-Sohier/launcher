@@ -73,7 +73,9 @@ class PowerMenuInput extends ShellInput {
 
 /// The Options menu of a tile (X, §5.2).
 class OptionsMenuInput extends ShellInput {
-  OptionsMenuInput(super.ref);
+  OptionsMenuInput(super.ref, this._routes);
+
+  final ShellRoutes _routes;
 
   void handle(NavKey key, OptionsMenuState menu) {
     if (menu.detailsVisible) {
@@ -101,6 +103,10 @@ class OptionsMenuInput extends ShellInput {
 
   Future<void> _runRow(OptionsMenuState menu) async {
     switch (menu.selected) {
+      case OptionsRow.configure:
+        sfx(SoundEffect.select);
+        modal.hide();
+        _routes.openGameConfig(game: menu.node);
       case OptionsRow.details:
         sfx(SoundEffect.select);
         modal.show(menu.copyWith(detailsVisible: true));

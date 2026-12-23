@@ -55,6 +55,16 @@ class ControllerBattery {
 
   bool get isLow => level == BatteryLevel.critical || level == BatteryLevel.low;
 
+  /// Whether this controller is at or below [threshold] percent.
+  ///
+  /// A [threshold] of `0` disables alerts. When the driver only reports a
+  /// coarse [level], falls back to [isLow].
+  bool isLowAt(int threshold) {
+    if (threshold <= 0) return false;
+    final p = percent;
+    return p != null ? p <= threshold : isLow;
+  }
+
   @override
   bool operator ==(Object other) =>
       other is ControllerBattery &&

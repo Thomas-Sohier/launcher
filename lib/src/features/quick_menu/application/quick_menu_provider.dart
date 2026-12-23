@@ -151,8 +151,44 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           if (next == g) return;
           state = s.copyWith(gpuClock: next);
           await port.setGpuClock(next.target);
+          final refreshed = await port.read();
+          final refreshedGpu = refreshed.gpuClock;
+          if (ref.mounted &&
+              state.gpuClock == next &&
+              refreshedGpu != null &&
+              refreshedGpu.manual == next.manual) {
+            state = state.copyWith(gpuClock: refreshedGpu);
+          }
+        case QuickRow.cpuBoost:
+          final current = s.cpuBoost;
+          if (current == null) return;
+          final next = !current;
+          state = s.copyWith(cpuBoost: next);
+          await port.setCpuBoost(enabled: next);
+        case QuickRow.smt:
+          final current = s.smtEnabled;
+          if (current == null) return;
+          final next = !current;
+          state = s.copyWith(smtEnabled: next);
+          await port.setSmt(enabled: next);
+          // Enabling or disabling SMT changes the online core count.
+          await load();
+        case QuickRow.cpuCores:
+          final c = s.cpuCores;
+          if (c == null) return;
+          final step = s.smtEnabled == true ? 2 : 1;
+          final next = c.withCurrent(c.current + direction * step);
+          if (next == c) return;
+          state = s.copyWith(cpuCores: next);
+          await port.setCpuCores(next.current);
         case QuickRow.wifi || QuickRow.bluetooth || QuickRow.airplane:
           // Radios belong to ConnectivityNotifier.
+          return;
+        case QuickRow.audioOutput:
+          // Output route belongs to AudioRoutesNotifier.
+          return;
+        case QuickRow.epp:
+          // EPP preference belongs to EppNotifier.
           return;
         case QuickRow.touchpad || QuickRow.gyroscope:
           // Sensors belong to PadSensorsNotifier.

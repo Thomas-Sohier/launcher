@@ -11,7 +11,6 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
-import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
@@ -24,7 +23,6 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -82,6 +80,36 @@ class SettingsActions {
         );
       case SettingsRowAction.toggleChargeLimit:
         await _toggleChargeLimit();
+      case SettingsRowAction.toggleHomeFilters:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Home filters',
+          settings.homeFilters,
+          settings.copyWith(homeFilters: !settings.homeFilters),
+        );
+      case SettingsRowAction.toggleBatteryEco:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Auto eco mode',
+          settings.batteryEcoEnabled,
+          settings.copyWith(batteryEcoEnabled: !settings.batteryEcoEnabled),
+        );
+      case SettingsRowAction.toggleAcBatteryProfile:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'AC / Battery profile',
+          settings.acBatteryProfileEnabled,
+          settings.copyWith(
+            acBatteryProfileEnabled: !settings.acBatteryProfileEnabled,
+          ),
+        );
+      case SettingsRowAction.toggleSmartDock:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Smart dock mode',
+          settings.smartDockEnabled,
+          settings.copyWith(smartDockEnabled: !settings.smartDockEnabled),
+        );
       case SettingsRowAction.toggleDate:
         final settings = ref.read(settingsProvider);
         await _save(
@@ -129,6 +157,7 @@ class SettingsActions {
           ),
         );
       case SettingsRowAction.openControllers:
+      case SettingsRowAction.openGameConfig:
         // Leaving Settings is the shell's business: `SettingsInput` routes this
         // intent instead of running a side effect here.
         break;
@@ -192,18 +221,6 @@ class SettingsActions {
     }
   }
 
-  /// Flips the on/off enhancement [option].
-  Future<void> toggleOption(EnhancementOption option) async {
-    final settings = ref.read(settingsProvider);
-    final wasOn = EnhancementValues(settings.enhancements).isOn(option);
-    await _toggled(
-      option.label,
-      wasOn,
-      settings.withEnhancement(option.key, wasOn ? 'off' : 'on'),
-    );
-    await _refreshEnhancements();
-  }
-
   /// Adds [option] at the end of the quick menu's own list, or takes it out.
   Future<void> toggleQuickPin(EnhancementOption option) async {
     final settings = ref.read(settingsProvider);
@@ -216,15 +233,6 @@ class SettingsActions {
         added ? 'Added to the quick menu' : 'Removed from the quick menu',
       ),
     );
-  }
-
-  /// A game kept in the background follows the new default.
-  Future<void> _refreshEnhancements() async {
-    try {
-      await ref.read(enhancementSessionProvider).refresh();
-    } on EnhancementException catch (error) {
-      _fail(_strings.text(error.message));
-    }
   }
 
   Future<void> learned(Binding learned) async {
@@ -309,7 +317,6 @@ class SettingsActions {
       next,
       strings.labelled(row.label, editor.label(settings, position, strings)),
     );
-    if (row.option != null) await _refreshEnhancements();
   }
 
   /// Adds a folder picked in the browser; its games appear once it is scanned.

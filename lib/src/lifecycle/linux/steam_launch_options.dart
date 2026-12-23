@@ -16,6 +16,7 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/catalog/application/sources/vdf.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/vdf_edit.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
+import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 class SteamLaunchOptions {
@@ -161,14 +162,16 @@ class SteamLaunchOptions {
     final file = File(scriptPath);
     final content = script(stateDirectory);
     if (await file.exists() && await file.readAsString() == content) return;
-    await file.parent.create(recursive: true);
-    final partial = File('$scriptPath.part');
-    await partial.writeAsString(content, flush: true);
-    final chmod = await Process.run('chmod', ['755', partial.path]);
-    if (chmod.exitCode != 0) {
-      throw FileSystemException('chmod failed', partial.path);
-    }
-    await partial.rename(scriptPath);
+    await atomicWriteString(
+      scriptPath,
+      content,
+      beforeRename: (partialPath) async {
+        final chmod = await Process.run('chmod', ['755', partialPath]);
+        if (chmod.exitCode != 0) {
+          throw FileSystemException('chmod failed', partialPath);
+        }
+      },
+    );
   }
 
   static String script(String stateDirectory) =>

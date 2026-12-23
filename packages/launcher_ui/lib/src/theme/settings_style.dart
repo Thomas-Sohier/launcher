@@ -40,15 +40,20 @@ class SettingsStyle {
   double get headerIconBox => 46 * unit;
   double get headerIconSize => 40 * unit;
   double get headerGap => 18 * unit;
-  double get sidebarTopPadding => 28 * unit;
-  double get sidebarBottomPadding => 20 * unit;
+  double get sidebarTopPadding => 20 * unit;
+  double get sidebarBottomPadding => 18 * unit;
   double get sidebarDividerInset => 30 * unit;
-  double get sidebarItemHeight => 74 * unit;
+  double get sidebarItemHeight => 66 * unit;
   double get sidebarItemHorizontalMargin => 14 * unit;
-  double get sidebarItemVerticalMargin => 5 * unit;
+  double get sidebarItemVerticalMargin => 3 * unit;
   double get sidebarItemHorizontalPadding => 12 * unit;
-  double get sidebarIconSize => 29 * unit;
-  double get sidebarGap => 20 * unit;
+  double get sidebarIconSize => 28 * unit;
+  double get sidebarGap => 18 * unit;
+  double get sidebarSectionFirstTopPadding => 4 * unit;
+  double get sidebarSectionRuleTopPadding => 14 * unit;
+  double get sidebarSectionRuleBottomPadding => 10 * unit;
+  double get sidebarSectionBottomPadding => 4 * unit;
+  double get breadcrumbSeparatorGap => 6 * unit;
   double get chevronSize => 27 * unit;
   double get valueChevronSize => 24 * unit;
   double get stepperTextMinWidth => 52 * unit;
@@ -156,6 +161,19 @@ class SettingsStyle {
   );
   EdgeInsets get sidebarItemPadding =>
       EdgeInsets.symmetric(horizontal: sidebarItemHorizontalPadding);
+  EdgeInsets get sidebarSectionRuleMargin => EdgeInsets.fromLTRB(
+    sidebarItemHorizontalMargin + sidebarItemHorizontalPadding,
+    sidebarSectionRuleTopPadding,
+    sidebarItemHorizontalMargin + sidebarItemHorizontalPadding,
+    sidebarSectionRuleBottomPadding,
+  );
+  EdgeInsets sidebarSectionPadding({required bool first}) =>
+      EdgeInsets.fromLTRB(
+        sidebarItemHorizontalMargin + sidebarItemHorizontalPadding,
+        first ? sidebarSectionFirstTopPadding : 0,
+        sidebarItemHorizontalMargin + sidebarItemHorizontalPadding,
+        sidebarSectionBottomPadding,
+      );
   EdgeInsets get contentPadding => EdgeInsets.fromLTRB(
     contentHorizontalPadding,
     contentTopPadding,

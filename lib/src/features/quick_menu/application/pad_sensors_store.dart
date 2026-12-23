@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
+import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/system/state_root.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
@@ -53,16 +54,12 @@ class FilePadSensorsStore implements PadSensorsStore {
   @override
   Future<void> write(PadSensors choice) async {
     try {
-      final file = File(path);
-      await file.parent.create(recursive: true);
-      final partial = File('$path.part');
-      await partial.writeAsString(
+      await atomicWriteString(
+        path,
         jsonEncode({
           for (final sensor in PadSensor.values) sensor.name: ?choice[sensor],
         }),
-        flush: true,
       );
-      await partial.rename(path);
     } on FileSystemException catch (e) {
       throw StoreException('$path: $e');
     }

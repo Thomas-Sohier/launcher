@@ -31,5 +31,8 @@ class FakeScreenPower implements ScreenPowerPort {
   }
 
   @override
+  Future<void> setInternalOn(bool on) => setOn(on: on);
+
+  @override
   Future<void> dispose() async => disposed = true;
 }

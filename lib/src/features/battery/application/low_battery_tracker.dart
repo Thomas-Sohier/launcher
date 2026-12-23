@@ -17,16 +17,18 @@ class LowBatteryTracker {
   final _controllers = <String, int>{};
 
   /// The threshold [status] has just crossed, once per threshold and per
-  /// discharge; plugging in re-arms both.
-  BatteryAlertLevel? machine(BatteryStatus? status) {
+  /// discharge; plugging in re-arms both. A [warningPercent] of `0` disables
+  /// machine battery alerts.
+  BatteryAlertLevel? machine(BatteryStatus? status, {int warningPercent = 15}) {
     if (status == null) return null;
     if (status.pluggedIn) {
       _machine = null;
       return null;
     }
+    if (warningPercent <= 0) return null;
     final level = status.percent <= criticalBatteryPercent
         ? BatteryAlertLevel.critical
-        : status.low
+        : status.isLowAt(warningPercent)
         ? BatteryAlertLevel.low
         : null;
     if (level == null) return null;
@@ -36,12 +38,19 @@ class LowBatteryTracker {
   }
 
   /// The controllers that have just become low. One that disconnects stays
-  /// alerted until it is seen charging or recharged.
-  List<ControllerBattery> controllers(List<ControllerBattery> batteries) {
+  /// alerted until it is seen charging or recharged. A [warningPercent] of `0`
+  /// disables controller battery alerts.
+  List<ControllerBattery> controllers(
+    List<ControllerBattery> batteries, {
+    int warningPercent = 25,
+  }) {
+    if (warningPercent <= 0) return const [];
     final low = <String, List<ControllerBattery>>{};
     for (final battery in batteries) {
       final list = low.putIfAbsent(battery.name, () => []);
-      if (battery.isLow && !battery.charging) list.add(battery);
+      if (battery.isLowAt(warningPercent) && !battery.charging) {
+        list.add(battery);
+      }
     }
     final crossed = <ControllerBattery>[];
     for (final MapEntry(key: name, value: list) in low.entries) {

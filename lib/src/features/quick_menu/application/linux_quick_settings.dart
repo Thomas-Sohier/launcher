@@ -3,8 +3,10 @@
 // la traduction vers le contrat est pure.
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/cpu_control_source.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/steamos_manager_source.dart';
 import 'package:switch_launcher/src/shared/async/latest_wins.dart';
@@ -14,6 +16,7 @@ import 'package:switch_launcher/src/shared/system/command_runner.dart';
 class LinuxQuickSettings implements QuickSettingsPort {
   LinuxQuickSettings({
     this.steamos,
+    this.cpu,
     this.logind,
     BacklightReader? backlight,
     CommandRunner? runner,
@@ -21,6 +24,7 @@ class LinuxQuickSettings implements QuickSettingsPort {
        _run = runner ?? Process.run;
 
   final SteamOsManagerSource? steamos;
+  final CpuControlSource? cpu;
   final LogindBrightnessSink? logind;
   final BacklightReader _backlight;
   final CommandRunner _run;
@@ -28,6 +32,13 @@ class LinuxQuickSettings implements QuickSettingsPort {
   late final _brightnessWrites = LatestWins<double>(_writeBrightness);
   late final _volumeWrites = LatestWins<double>(_writeVolume);
   late final _tdpWrites = LatestWins<int>(_writeTdp);
+  late final _gpuClockWrites = LatestWins<({int? mhz})>(
+    (req) => _writeGpuClock(req.mhz),
+  );
+  late final _coresWrites = LatestWins<int>(_writeCpuCores);
+
+  int? _observedGpuMin;
+  int? _observedGpuMax;
 
   /// argv fixes de `wpctl` (aucune valeur d'utilisateur concaténée).
   static const sink = '@DEFAULT_AUDIO_SINK@';
@@ -42,35 +53,87 @@ class LinuxQuickSettings implements QuickSettingsPort {
   @override
   Future<QuickSettings> read() async {
     final manager = steamos;
+    final cpuSource = cpu;
     final results = await Future.wait<Object?>([
       _readVolume(),
       _readBrightness(),
       if (manager != null) _readProfiles(manager),
       if (manager != null) _readTdp(manager),
       if (manager != null) _readGpuClock(manager),
+      _readCpuBoost(manager, cpuSource),
+      _readSmt(cpuSource),
+      _readCores(cpuSource),
     ]);
+    var i = 2;
     final profiles = manager == null
         ? (profiles: const <String>[], profile: null as String?)
-        : results[2]! as ({List<String> profiles, String? profile});
+        : results[i++]! as ({List<String> profiles, String? profile});
     final tdp = manager == null
         ? null
-        : results[3] as ({int min, int max, int current})?;
-    final gpu = manager == null ? null : results[4] as GpuClockInfo?;
+        : results[i++] as ({int min, int max, int current})?;
+    final gpu = manager == null ? null : results[i++] as GpuClockInfo?;
+    final cpuBoost = results[i++] as bool?;
+    final smtEnabled = results[i++] as bool?;
+    final cores = results[i] as ({int count, int enabled})?;
     return QuickSettings(
       brightness: results[1] as double?,
       volume: results[0] as double?,
       profiles: profiles.profiles,
       profile: profiles.profile,
       tdp: _range(tdp),
-      gpuClock: gpu == null
+      gpuClock: gpu == null ? null : _normalizeGpuClock(gpu),
+      cpuBoost: cpuBoost,
+      smtEnabled: smtEnabled,
+      cpuCores: cores == null
           ? null
-          : GpuClockRange(
-              min: gpu.min,
-              max: gpu.max,
-              current: gpu.current,
-              manual: gpu.manual,
+          : CpuCoresRange(
+              min: cores.count >= 2 ? 2 : 1,
+              max: cores.count,
+              current: cores.enabled,
             ),
     );
+  }
+
+  Future<bool?> _readCpuBoost(
+    SteamOsManagerSource? manager,
+    CpuControlSource? cpuSource,
+  ) async {
+    if (manager != null) {
+      try {
+        final v = await manager.cpuBoost();
+        if (v != null) return v;
+      } on Object {
+        // Fallback to PowerStation below.
+      }
+    }
+    if (cpuSource != null) {
+      try {
+        return await cpuSource.boostEnabled();
+      } on Object {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  Future<bool?> _readSmt(CpuControlSource? cpuSource) async {
+    if (cpuSource == null) return null;
+    try {
+      return await cpuSource.smtEnabled();
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<({int count, int enabled})?> _readCores(
+    CpuControlSource? cpuSource,
+  ) async {
+    if (cpuSource == null) return null;
+    try {
+      return await cpuSource.cores();
+    } on Object {
+      return null;
+    }
   }
 
   Future<GpuClockInfo?> _readGpuClock(SteamOsManagerSource manager) async {
@@ -142,6 +205,7 @@ class LinuxQuickSettings implements QuickSettingsPort {
   @override
   Future<void> dispose() => Future.wait([
     if (steamos case final source?) _close('steamos-manager', source.close),
+    if (cpu case final source?) _close('powerstation-cpu', source.close),
     if (logind case final sink?) _close('logind', sink.close),
   ]);
 
@@ -210,11 +274,141 @@ class LinuxQuickSettings implements QuickSettingsPort {
   Future<void> _writeTdp(int watts) =>
       _manager(QuickSetting.tdp, (m) => m.setTdp(watts));
 
+  GpuClockRange _normalizeGpuClock(GpuClockInfo gpu) {
+    final prevMax = _observedGpuMax;
+    if (prevMax == null || gpu.max > prevMax) {
+      _observedGpuMax = gpu.max;
+    }
+    final effectiveMax = math.max(_observedGpuMax ?? gpu.max, gpu.max);
+    final prevMin = _observedGpuMin;
+    if (prevMin == null) {
+      _observedGpuMin = math.min(gpu.min, effectiveMax);
+    } else if (gpu.manual && gpu.min > prevMin && gpu.min <= effectiveMax) {
+      _observedGpuMin = gpu.min;
+    }
+    final effectiveMin = math.min(_observedGpuMin ?? gpu.min, effectiveMax);
+    return GpuClockRange(
+      min: effectiveMin,
+      max: effectiveMax,
+      current: gpu.current.clamp(effectiveMin, effectiveMax),
+      manual: gpu.manual,
+    );
+  }
+
   @override
-  Future<void> setGpuClock(int? mhz) => _manager(
-    QuickSetting.gpuClock,
-    (m) => mhz == null ? m.resetGpuClock() : m.setGpuClock(mhz),
-  );
+  Future<void> setGpuClock(int? mhz) => _gpuClockWrites((mhz: mhz));
+
+  Future<void> _writeGpuClock(int? mhz) async {
+    final manager = steamos;
+    if (manager == null) {
+      Log.perf.warning('steamos-manager: gpuClock unavailable');
+      throw const QuickSettingsException(
+        QuickSetting.gpuClock,
+        'steamos-manager is not available',
+      );
+    }
+    if (mhz == null) {
+      return _manager(QuickSetting.gpuClock, (m) => m.resetGpuClock());
+    }
+    final min = _observedGpuMin;
+    final max = _observedGpuMax;
+    final clamped = (min != null && max != null && min <= max)
+        ? mhz.clamp(min, max)
+        : mhz;
+    try {
+      await manager.setGpuClock(clamped);
+      Log.perf.info('steamos-manager: gpuClock = $clamped MHz');
+    } on Object catch (e) {
+      // On Legion Go / amdgpu, auto mode may advertise a lower minimum (e.g.
+      // 800 MHz) than manual mode accepts (e.g. 1100 MHz). Re-read once to
+      // learn the real floor without shrinking max, and silently retry.
+      final fresh = await _readGpuClock(manager);
+      if (fresh != null) {
+        final range = _normalizeGpuClock(fresh);
+        if (fresh.min > clamped && fresh.min <= range.max) {
+          _observedGpuMin = fresh.min;
+        }
+        final retryTarget = (_observedGpuMin ?? fresh.min).clamp(
+          range.min,
+          range.max,
+        );
+        if (retryTarget > clamped) {
+          try {
+            await manager.setGpuClock(retryTarget);
+            Log.perf.info(
+              'steamos-manager: gpuClock adjusted from $clamped to '
+              '$retryTarget MHz',
+            );
+            return;
+          } on Object catch (retryError) {
+            Log.perf.warning(
+              'steamos-manager: gpuClock retry ($retryTarget MHz) failed',
+              retryError,
+            );
+            throw QuickSettingsException(QuickSetting.gpuClock, '$retryError');
+          }
+        }
+      }
+      Log.perf.warning('steamos-manager: gpuClock failed', e);
+      throw QuickSettingsException(QuickSetting.gpuClock, '$e');
+    }
+  }
+
+  @override
+  Future<void> setCpuBoost({required bool enabled}) async {
+    final manager = steamos;
+    if (manager != null) {
+      try {
+        await manager.setCpuBoost(enabled: enabled);
+        Log.perf.info('steamos-manager: cpuBoost = $enabled');
+        return;
+      } on Object catch (e) {
+        if (cpu == null) {
+          Log.perf.warning('steamos-manager: cpuBoost failed', e);
+          throw QuickSettingsException(QuickSetting.cpuBoost, '$e');
+        }
+        Log.perf.warning(
+          'steamos-manager: cpuBoost failed, falling back to PowerStation',
+          e,
+        );
+      }
+    }
+    await _cpu(
+      QuickSetting.cpuBoost,
+      (c) => c.setBoostEnabled(enabled: enabled),
+    );
+  }
+
+  @override
+  Future<void> setSmt({required bool enabled}) =>
+      _cpu(QuickSetting.smt, (c) => c.setSmtEnabled(enabled: enabled));
+
+  @override
+  Future<void> setCpuCores(int count) => _coresWrites(count);
+
+  Future<void> _writeCpuCores(int count) =>
+      _cpu(QuickSetting.cpuCores, (c) => c.setCoresEnabled(count));
+
+  Future<void> _cpu(
+    QuickSetting setting,
+    Future<void> Function(CpuControlSource) call,
+  ) async {
+    final source = cpu;
+    if (source == null) {
+      Log.perf.warning('powerstation-cpu: ${setting.name} unavailable');
+      throw QuickSettingsException(
+        setting,
+        'PowerStation CPU control is not available',
+      );
+    }
+    try {
+      await call(source);
+      Log.perf.info('powerstation-cpu: ${setting.name} applied');
+    } on Object catch (e) {
+      Log.perf.warning('powerstation-cpu: ${setting.name} failed', e);
+      throw QuickSettingsException(setting, '$e');
+    }
+  }
 
   Future<void> _manager(
     QuickSetting setting,

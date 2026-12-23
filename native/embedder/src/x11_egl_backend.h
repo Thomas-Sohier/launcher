@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "input_router.h"
 #include "surface_backend.h"
 
 struct _XDisplay;
@@ -50,6 +51,12 @@ class X11EglBackend final : public SurfaceBackend {
   std::vector<int> pollFds() const override;
   void dispatchEvents() override;
   void* resolveGlProc(const char* name) const override;
+  void setPointerEventHandler(PointerEventHandler handler) override {
+    pointer_handler_ = std::move(handler);
+  }
+  void setResizeHandler(ResizeHandler handler) override {
+    resize_handler_ = std::move(handler);
+  }
 
   const SurfaceViewTracker& tracker() const noexcept { return tracker_; }
 
@@ -86,12 +93,17 @@ class X11EglBackend final : public SurfaceBackend {
 
   X11EglBackendOptions options_;
   SurfaceViewTracker tracker_;
+  InputRouter input_router_;
+  PointerEventHandler pointer_handler_;
+  ResizeHandler resize_handler_;
 
   _XDisplay* display_ = nullptr;
   int screen_ = 0;
   unsigned long root_window_ = 0;
   bool has_xrandr_ = false;
   int xrandr_event_base_ = 0;
+  bool has_xi_ = false;
+  int xi_opcode_ = 0;
 
   // Interned X11 atoms (stored as unsigned long to avoid leaking Xlib headers).
   unsigned long atom_wm_protocols_ = 0;

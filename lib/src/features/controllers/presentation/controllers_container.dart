@@ -1,57 +1,71 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
-import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
-/// Route shell for controller management. Provider subscriptions are added in
-/// the data step; this initial shell keeps the page independently previewable.
+/// Route shell for controller and Bluetooth management.
 class ControllersContainer extends ConsumerWidget {
   const ControllersContainer({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detectedDevices = ref.watch(controllersDevicesProvider);
+    final bluetoothState = ref.watch(bluetoothStateProvider);
     final navigation = ref.watch(controllersNavigationProvider);
     final error = ref.watch(controllersErrorProvider);
     final batteries = ref.watch(controllerBatteriesByDeviceProvider);
+    final unmatchedBatteries = ref.watch(unmatchedControllerBatteriesProvider);
+    final bluetooth = ref.read(bluetoothPortProvider);
+    final strings = ref.watch(stringsProvider);
+
+    void runBluetooth(Future<void> Function() action) {
+      unawaited(
+        action().catchError((Object err) {
+          final message = err is BluetoothException
+              ? strings.text(err.messageKey)
+              : strings.text('Bluetooth error');
+          ref
+              .read(toastProvider.notifier)
+              .show(message, severity: ToastSeverity.error);
+        }),
+      );
+    }
+
     return LauncherRouteScaffold(
       body: ControllersPage(
         devices: detectedDevices,
+        bluetoothState: bluetoothState,
         selectedIndex: navigation.selectedIndex,
-        testingDevicePath: navigation.testingDevicePath,
-        inputBuilder: _InputHost.new,
         batteries: batteries,
+        unmatchedBatteries: unmatchedBatteries,
         onSelect: ref.read(controllersNavigationProvider.notifier).select,
-        onTestDevice: ref
-            .read(controllersNavigationProvider.notifier)
-            .startTest,
-        onCloseTest: ref.read(controllersNavigationProvider.notifier).stopTest,
-        learningGuide: navigation.learningGuide,
-        onLearnGuide: () {
-          final input = ref.read(inputServiceProvider);
-          if (!input.canLearn) {
-            ref
-                .read(toastProvider.notifier)
-                .error(ref.read(stringsProvider).cannotLearnGuide);
-            return;
-          }
-          ref.read(controllersNavigationProvider.notifier).startGuideLearning();
-          input.learnNext();
+        onPowerOnBluetooth: () =>
+            runBluetooth(() => bluetooth.setPowered(powered: true)),
+        onToggleScan: () {
+          final current = ref.read(bluetoothStateProvider);
+          final scanning = current is BluetoothReady && current.scanning;
+          runBluetooth(
+            scanning ? bluetooth.stopDiscovery : bluetooth.startDiscovery,
+          );
         },
-        onCancelLearn: () {
-          ref.read(inputServiceProvider).cancelLearn();
-          ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
-        },
-        errorMessage: error == null
-            ? null
-            : _errorMessage(ref.watch(stringsProvider), error),
+        onPairAndConnect: (address) =>
+            runBluetooth(() => bluetooth.pairAndConnect(address)),
+        onConnect: (address) => runBluetooth(() => bluetooth.connect(address)),
+        onDisconnect: (address) =>
+            runBluetooth(() => bluetooth.disconnect(address)),
+        onForget: (address) => runBluetooth(() => bluetooth.remove(address)),
+        errorMessage: error == null ? null : _errorMessage(strings, error),
       ),
     );
   }
@@ -67,18 +81,4 @@ String _errorMessage(AppStrings strings, ControllersError error) {
       'Input device error. Check the controller driver (xpadneo on Linux).',
   });
   return '$headline\n${error.detail}';
-}
-
-/// Abonné à une seule manette : les événements des autres ne le reconstruisent pas.
-class _InputHost extends ConsumerWidget {
-  const _InputHost(this.eventPath, this.builder);
-
-  final String eventPath;
-  final Widget Function(ControllerInputSnapshot snapshot) builder;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => builder(
-    ref.watch(controllersInputForProvider(eventPath)) ??
-        const ControllerInputSnapshot(),
-  );
 }

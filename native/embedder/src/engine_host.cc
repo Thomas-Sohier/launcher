@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "event_loop.h"
+#include "input_router.h"
 
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
 #include <GLES3/gl3.h>
@@ -468,6 +469,12 @@ bool EngineHost::start(const EngineHostConfig& config) {
 
   running_ = true;
   sendWindowMetrics(kMainViewId);
+  backend_.setPointerEventHandler(
+      [this](const std::vector<NormalizedPointerEvent>& events) {
+        sendPointerEvents(events);
+      });
+  backend_.setResizeHandler(
+      [this](ViewId id, SurfaceSize) { sendWindowMetrics(id); });
   return true;
 }
 
@@ -604,6 +611,62 @@ bool EngineHost::sendWindowMetrics(ViewId view_id) {
   metrics.pixel_ratio = sz.pixel_ratio > 0.0 ? sz.pixel_ratio : 1.0;
   return FlutterEngineSendWindowMetricsEvent(asEngine(engine_), &metrics) ==
          kSuccess;
+#else
+  return true;
+#endif
+}
+
+bool EngineHost::sendPointerEvents(
+    const std::vector<NormalizedPointerEvent>& events) {
+  if (!running_ || events.empty()) {
+    return false;
+  }
+#if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
+  if (engine_ == nullptr) {
+    return false;
+  }
+  std::vector<FlutterPointerEvent> flutter_events;
+  flutter_events.reserve(events.size());
+  for (const auto& e : events) {
+    FlutterPointerEvent fe{};
+    fe.struct_size = sizeof(FlutterPointerEvent);
+    switch (e.phase) {
+      case PointerPhase::kAdd:
+        fe.phase = kAdd;
+        break;
+      case PointerPhase::kRemove:
+        fe.phase = kRemove;
+        break;
+      case PointerPhase::kDown:
+        fe.phase = kDown;
+        break;
+      case PointerPhase::kMove:
+        fe.phase = kMove;
+        break;
+      case PointerPhase::kUp:
+        fe.phase = kUp;
+        break;
+      case PointerPhase::kHover:
+        fe.phase = kHover;
+        break;
+      case PointerPhase::kCancel:
+        fe.phase = kCancel;
+        break;
+    }
+    fe.timestamp = static_cast<size_t>(
+        e.timestamp_us > 0 ? e.timestamp_us : 0);
+    fe.x = e.x;
+    fe.y = e.y;
+    fe.device = e.device_id;
+    fe.device_kind = e.kind == PointerDeviceKind::kTouch
+                         ? kFlutterPointerDeviceKindTouch
+                         : kFlutterPointerDeviceKindMouse;
+    fe.buttons = e.buttons;
+    fe.view_id = static_cast<FlutterViewId>(e.view_id);
+    flutter_events.push_back(fe);
+  }
+  return FlutterEngineSendPointerEvent(asEngine(engine_), flutter_events.data(),
+                                       flutter_events.size()) == kSuccess;
 #else
   return true;
 #endif

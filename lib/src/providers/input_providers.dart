@@ -56,22 +56,29 @@ final inputServiceProvider = Provider<InputService>((ref) {
   );
   Log.input.info('input backend: ${backend.name}');
   final InputService service = switch (backend) {
-    InputBackend.inputPlumber => InputPlumberInputService(
-      source: DBusInputPlumberSource(),
-      passiveKeys: EvdevPassiveKeySource(const [
-        // Bascule de volume de la Legion Go (clavier interne, hors InputPlumber).
-        PassiveKeyRule(r'^AT Translated Set 2 keyboard$', {
-          keyVolumeUp: NavKey.volumeUp,
-          keyVolumeDown: NavKey.volumeDown,
-        }),
-        // Bouton d'alimentation : logind l'ignore en session de jeu
-        // (HandlePowerKey=ignore), le launcher met en veille.
-        PassiveKeyRule(r'^Power Button$', {keyPower: NavKey.power}),
-        // Manette virtuelle d'InputPlumber : son Guide est le bouton droit.
-        PassiveKeyRule(r'^Microsoft X-Box 360 pad$', {
-          GamepadCode.btnMode: NavKey.quickMenu,
-        }),
-      ]),
+    InputBackend.inputPlumber => HybridInputService(
+      primary: InputPlumberInputService(
+        source: DBusInputPlumberSource(),
+        passiveKeys: EvdevPassiveKeySource(const [
+          // Bascule de volume de la Legion Go (clavier interne, hors InputPlumber).
+          PassiveKeyRule(r'^AT Translated Set 2 keyboard$', {
+            keyVolumeUp: NavKey.volumeUp,
+            keyVolumeDown: NavKey.volumeDown,
+          }),
+          // Bouton d'alimentation : logind l'ignore en session de jeu
+          // (HandlePowerKey=ignore), le launcher met en veille.
+          PassiveKeyRule(r'^Power Button$', {keyPower: NavKey.power}),
+        ]),
+      ),
+      secondary: LinuxInputService(
+        // Évite le doublon avec la manette virtuelle / interne gérée par InputPlumber.
+        excludedDevicePatterns: const [
+          r'^Microsoft X-Box 360 pad$',
+          r'^Generic X-Box pad$',
+          r'^InputPlumber',
+          r'Legion',
+        ],
+      ),
     ),
     InputBackend.evdev => LinuxInputService(),
     InputBackend.xinput => WindowsInputService(),

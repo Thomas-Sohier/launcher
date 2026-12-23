@@ -6,42 +6,248 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 
 void main() {
-  test('controller focus skips informational settings rows', () {
+  test('sidebar defines 4 zones and 9 categories in the approved order', () {
+    expect(
+      [for (final cat in kSettingsSchema) (cat.zone, cat.title)],
+      [
+        ('Interface', 'Profile'),
+        ('Interface', 'Appearance'),
+        ('Interface', 'Home'),
+        ('Interface', 'Audio'),
+        ('Games & apps', 'Library'),
+        ('Games & apps', 'Applications'),
+        ('Hardware & power', 'Controllers'),
+        ('Hardware & power', 'Power & display'),
+        ('System', 'System'),
+      ],
+    );
+  });
+
+  test('controller focus skips headings and informational settings rows', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    // Profile: the name is typed, the picture rows follow.
+    // Profile: heading (0) skipped; name, picture, choose a picture follow.
     expect(navigation.intoContent(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 0);
-    expect(kSettingsSchema[0].rows[0].action, SettingsRowAction.editUserName);
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+    expect(kSettingsSchema[0].rows[1].action, SettingsRowAction.editUserName);
     expect(navigation.down(), isTrue);
-    expect(kSettingsSchema[0].rows[1].editor, isNotNull);
+    expect(kSettingsSchema[0].rows[2].editor, isNotNull);
 
     expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 2);
+    expect(container.read(settingsNavProvider).rowIndex, 3);
     expect(
-      kSettingsSchema[0].rows[2].action,
+      kSettingsSchema[0].rows[3].action,
       SettingsRowAction.pickAvatarPicture,
     );
 
     expect(navigation.down(), isFalse);
-    expect(container.read(settingsNavProvider).rowIndex, 2);
+    expect(container.read(settingsNavProvider).rowIndex, 3);
 
-    // Controllers: the whole category is reachable now that the count row
-    // opens the Controllers page.
+    // Controllers: Devices heading (0), Connected controllers (1), Guide (2),
+    // Virtual controller (3), Feedback & lighting heading (4), Vibration (5),
+    // Joystick LEDs (6).
     final controllers = kSettingsSchema.firstWhere(
       (cat) => cat.title == 'Controllers',
     );
     expect(controllers.rows[1].action, SettingsRowAction.openControllers);
-    expect(controllers.selectableRowIndexes, [0, 1]);
+    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 2, 3]);
+    expect(
+      controllers.selectableRowIndexesFor(
+        const Settings(),
+        rumbleControl: true,
+        ledControl: true,
+      ),
+      [1, 2, 3, 5, 6],
+    );
+  });
+
+  test('empty section headings are hidden automatically', () {
+    final controllers = kSettingsSchema.firstWhere(
+      (cat) => cat.title == 'Controllers',
+    );
+    final feedbackHeading = controllers.rows.indexWhere(
+      (r) => r.label == 'Feedback & lighting',
+    );
+    expect(
+      isRowVisibleInList(
+        controllers.rows,
+        feedbackHeading,
+        screenBlanking: false,
+      ),
+      isFalse,
+    );
+    expect(
+      isRowVisibleInList(
+        controllers.rows,
+        feedbackHeading,
+        screenBlanking: false,
+        rumbleControl: true,
+      ),
+      isTrue,
+    );
+    expect(
+      isRowVisibleInList(
+        controllers.rows,
+        feedbackHeading,
+        screenBlanking: false,
+        ledControl: true,
+      ),
+      isTrue,
+    );
+
+    final power = kSettingsSchema.firstWhere(
+      (cat) => cat.title == 'Power & display',
+    );
+    final sleepHeading = power.rows.indexWhere((r) => r.label == 'Sleep');
+    final batteryHeading = power.rows.indexWhere((r) => r.label == 'Battery');
+    expect(
+      isRowVisibleInList(power.rows, sleepHeading, screenBlanking: false),
+      isFalse,
+    );
+    expect(
+      isRowVisibleInList(power.rows, batteryHeading, screenBlanking: false),
+      isFalse,
+    );
+    expect(
+      isRowVisibleInList(power.rows, sleepHeading, screenBlanking: true),
+      isTrue,
+    );
+    expect(
+      isRowVisibleInList(power.rows, batteryHeading, screenBlanking: true),
+      isFalse,
+    );
+    expect(
+      isRowVisibleInList(
+        power.rows,
+        batteryHeading,
+        screenBlanking: false,
+        hasBattery: true,
+      ),
+      isTrue,
+    );
+    expect(
+      isRowVisibleInList(
+        power.rows,
+        sleepHeading,
+        screenBlanking: false,
+        hasBattery: true,
+      ),
+      isFalse,
+    );
+  });
+
+  test('Power & display category is hidden and skipped when unavailable', () {
+    final powerIndex = kSettingsSchema.indexWhere(
+      (cat) => cat.title == 'Power & display',
+    );
+    final controllersIndex = kSettingsSchema.indexWhere(
+      (cat) => cat.title == 'Controllers',
+    );
+    final systemIndex = kSettingsSchema.indexWhere(
+      (cat) => cat.title == 'System',
+    );
+
+    expect(kSettingsSchema[powerIndex].isShown(), isFalse);
+    expect(kSettingsSchema[powerIndex].isShown(screenBlanking: true), isTrue);
+    expect(kSettingsSchema[powerIndex].isShown(chargeLimit: true), isTrue);
+    expect(kSettingsSchema[powerIndex].isShown(hasBattery: true), isTrue);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    expect(navigation.selectCategory(powerIndex), isFalse);
+    expect(navigation.selectCategory(controllersIndex), isTrue);
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).categoryIndex, systemIndex);
+    expect(navigation.up(), isTrue);
+    expect(container.read(settingsNavProvider).categoryIndex, controllersIndex);
+
+    navigation.nextCategory();
+    expect(container.read(settingsNavProvider).categoryIndex, systemIndex);
+    navigation.previousCategory();
+    expect(container.read(settingsNavProvider).categoryIndex, controllersIndex);
+  });
+
+  test('Power & display category is reachable when hardware supports it', () {
+    final powerIndex = kSettingsSchema.indexWhere(
+      (cat) => cat.title == 'Power & display',
+    );
+    final controllersIndex = kSettingsSchema.indexWhere(
+      (cat) => cat.title == 'Controllers',
+    );
+    final container = ProviderContainer(
+      overrides: [
+        screenPowerPortProvider.overrideWithValue(_FakeScreenPower()),
+        batteryStatusProvider.overrideWith(
+          () => _FakeBattery(const BatteryStatus(percent: 60)),
+        ),
+        chargeLimitProvider.overrideWith(_FakeChargeLimit.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    expect(navigation.selectCategory(controllersIndex), isTrue);
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).categoryIndex, powerIndex);
+    expect(navigation.intoContent(), isTrue);
+    expect(container.read(settingsNavProvider).row!.label, 'Screen off');
+  });
+
+  test('Guide button row is hidden when backend cannot learn bindings', () {
+    final controllersIndex = kSettingsSchema.indexWhere(
+      (cat) => cat.title == 'Controllers',
+    );
+    final controllers = kSettingsSchema[controllersIndex];
+    final guideIndex = controllers.rows.indexWhere(
+      (r) => r.label == 'Guide button',
+    );
+    expect(
+      controllers.rows[guideIndex].isShown(
+        screenBlanking: false,
+        canLearnGuide: false,
+      ),
+      isFalse,
+    );
+    expect(
+      controllers.selectableRowIndexesFor(
+        const Settings(),
+        canLearnGuide: false,
+      ),
+      [1, 3],
+    );
+    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 2, 3]);
+
+    final container = ProviderContainer(
+      overrides: [inputServiceProvider.overrideWithValue(_NoLearnInput())],
+    );
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+    expect(navigation.selectCategory(controllersIndex), isTrue);
+    expect(navigation.intoContent(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 3);
+    expect(navigation.down(), isFalse);
+    expect(navigation.selectRow(guideIndex), isFalse);
   });
 
   test('Applications is the category after Library, with its own list', () {
@@ -50,141 +256,323 @@ void main() {
     expect(kSettingsSchema[index].title, 'Applications');
   });
 
-  test('about rows take the focus so the page can be scrolled', () {
+  test('System information sub-menu is browsable read-only with A hidden', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
+    final systemIndex = kSettingsSchema.indexWhere((c) => c.title == 'System');
+    final infoIndex = kSettingsSchema[systemIndex].rows.indexWhere(
+      (r) => r.label == 'System information',
+    );
 
-    for (var i = 0; i < kSettingsSchema.length - 1; i++) {
-      navigation.down();
-    }
-    final about = container.read(settingsNavProvider).category;
-    expect(about.title, 'About');
+    expect(navigation.selectCategory(systemIndex), isTrue);
     expect(navigation.intoContent(), isTrue);
-    for (var i = 1; i < about.rows.length; i++) {
+    expect(container.read(settingsNavProvider).row!.label, 'Language');
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, infoIndex);
+    expect(
+      container.read(settingsNavProvider).row!.label,
+      'System information',
+    );
+
+    final openHints = settingsHints(
+      container.read(settingsNavProvider),
+      const SettingsStructure(),
+      const Settings(),
+      const AppStrings('en'),
+    );
+    expect(openHints.any((h) => h.button == 'A' && h.label == 'Open'), isTrue);
+
+    expect(navigation.openSubMenu(), isTrue);
+    final subState = container.read(settingsNavProvider);
+    expect(subState.subPage, SubMenuSubPage(infoIndex));
+    expect(subState.rowIndex, 0);
+    expect(subState.row!.label, 'Machine');
+
+    final infoHints = settingsHints(
+      subState,
+      const SettingsStructure(),
+      const Settings(),
+      const AppStrings('en'),
+    );
+    expect(infoHints.any((h) => h.button == 'A'), isFalse);
+    expect(infoHints.any((h) => h.button == 'B' && h.label == 'Back'), isTrue);
+
+    final info = kSettingsSchema[systemIndex].rows[infoIndex];
+    for (var i = 1; i < info.subRows.length; i++) {
       expect(navigation.down(), isTrue);
     }
     expect(navigation.down(), isFalse);
-    expect(container.read(settingsNavProvider).rowIndex, about.rows.length - 1);
+    expect(
+      container.read(settingsNavProvider).rowIndex,
+      info.subRows.length - 1,
+    );
+
+    expect(navigation.closeSubPage(), isTrue);
+    expect(container.read(settingsNavProvider).subPage, isNull);
+    expect(container.read(settingsNavProvider).rowIndex, infoIndex);
   });
 
-  test('display holds accent colour, interface size and animations', () {
+  test('generic sub-menu supports A open, edit inside, and B return', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final settingsRef = container.read(_testRefProvider);
+    final input = SettingsInput(settingsRef, _NoopRoutes());
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    final homeIndex = kSettingsSchema.indexWhere((c) => c.title == 'Home');
+    final statusBarIndex = kSettingsSchema[homeIndex].rows.indexWhere(
+      (r) => r.label == 'Status bar',
+    );
+    navigation
+      ..selectCategory(homeIndex)
+      ..intoContent()
+      ..selectRow(statusBarIndex);
+
+    input.handle(NavKey.a);
+    final inside = container.read(settingsNavProvider);
+    expect(inside.subPage, SubMenuSubPage(statusBarIndex));
+    expect(inside.row!.label, 'Clock');
+
+    // Edit Clock inside the sub-menu.
+    input.handle(NavKey.a);
+    expect(container.read(settingsNavProvider).editValue, 0);
+    input.handle(NavKey.right);
+    expect(container.read(settingsNavProvider).editValue, 1);
+    input.handle(NavKey.b);
+    expect(container.read(settingsNavProvider).editValue, isNull);
+    expect(container.read(settingsNavProvider).subPage, isNotNull);
+
+    // Navigate down to Controller battery, then B returns to Status bar.
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).row!.label, 'Date');
+    input.handle(NavKey.b);
+    expect(container.read(settingsNavProvider).subPage, isNull);
+    expect(container.read(settingsNavProvider).rowIndex, statusBarIndex);
+  });
+
+  test('sub-menu summaries format cleanly in EN and FR', () {
+    final view = SettingsView(
+      guideBinding: Binding.guideButton(),
+      gamepadCount: 1,
+    );
+    const en = AppStrings('en');
+    const fr = AppStrings('fr');
+
+    expect(statusBarSummary(view, const Settings(), en), '24-hour · 3 items');
+    expect(statusBarSummary(view, const Settings(), fr), '24 h · 3 éléments');
+    expect(
+      statusBarSummary(
+        view,
+        const Settings(showClock: false, showDate: true),
+        en,
+      ),
+      'Hidden · 4 items',
+    );
+    expect(
+      statusBarSummary(
+        view,
+        const Settings(showClock: false, showDate: true),
+        fr,
+      ),
+      'Masquée · 4 éléments',
+    );
+    expect(
+      statusBarSummary(
+        view,
+        const Settings(
+          showClock: false,
+          showDate: true,
+          showNetwork: false,
+          showBattery: false,
+          showControllerBattery: false,
+        ),
+        fr,
+      ),
+      'Masquée · 1 élément',
+    );
+
+    expect(automaticSourcesSummary(view, const Settings(), en), '3 active');
+    expect(automaticSourcesSummary(view, const Settings(), fr), '3 actives');
+    expect(
+      automaticSourcesSummary(view, const Settings(desktopSource: true), en),
+      '4 active',
+    );
+    expect(
+      automaticSourcesSummary(view, const Settings(desktopSource: true), fr),
+      '4 actives',
+    );
+    expect(
+      automaticSourcesSummary(
+        view,
+        const Settings(
+          steamSource: false,
+          flatpakSource: false,
+          emulationSource: false,
+        ),
+        en,
+      ),
+      'None',
+    );
+    expect(
+      automaticSourcesSummary(
+        view,
+        const Settings(flatpakSource: false, emulationSource: false),
+        fr,
+      ),
+      '1 active',
+    );
+
+    expect(autoEcoSummary(view, const Settings(), en), 'Off');
+    expect(
+      autoEcoSummary(view, const Settings(batteryEcoEnabled: true), en),
+      '≤ 15 % · 10 W · 30 FPS',
+    );
+    expect(
+      autoEcoSummary(
+        view,
+        const Settings(
+          batteryEcoEnabled: true,
+          batteryEcoThresholdPercent: 20,
+          batteryEcoTdpWatts: 12,
+          batteryEcoFpsLimit: 40,
+        ),
+        en,
+      ),
+      '≤ 20 % · 12 W · 40 FPS',
+    );
+  });
+
+  test('appearance holds accent colour, interface size and animations', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
     navigation.down();
-    navigation.down();
-    navigation.down();
-    navigation.down();
-    expect(container.read(settingsNavProvider).category.title, 'Display');
+    expect(container.read(settingsNavProvider).category.title, 'Appearance');
     expect(navigation.intoContent(), isTrue);
     final rows = container.read(settingsNavProvider).category.rows;
     expect(
       [for (final row in rows) row.label],
-      ['Accent colour', 'Interface size', 'Animations'],
+      ['Theme & readability', 'Accent colour', 'Interface size', 'Animations'],
     );
-    expect(rows.every((row) => row.isSelectable), isTrue);
-    for (var row = 1; row < rows.length; row++) {
+    final shown = container
+        .read(settingsNavProvider)
+        .category
+        .selectableRowIndexesFor(const Settings());
+    expect(shown, [1, 2, 3]);
+    for (var row = 1; row < shown.length; row++) {
       expect(navigation.down(), isTrue);
-      final nav = container.read(settingsNavProvider);
-      expect(nav.rowIndex, nav.category.rows.indexOf(rows[row]));
+      expect(container.read(settingsNavProvider).rowIndex, shown[row]);
     }
     expect(navigation.down(), isFalse);
   });
 
-  test('system holds language, screen off and charge limit', () {
-    final systemIndex = kSettingsSchema.indexWhere((c) => c.title == 'System');
-    final aboutIndex = kSettingsSchema.indexWhere((c) => c.title == 'About');
-    expect(systemIndex, aboutIndex - 1);
-    final system = kSettingsSchema[systemIndex];
-    expect(
-      [for (final row in system.rows) row.label],
-      ['Language', 'Screen off', 'Charge limit'],
+  test('power & display holds sleep and battery rows', () {
+    final power = kSettingsSchema.firstWhere(
+      (c) => c.title == 'Power & display',
     );
-    expect(system.selectableRowIndexesFor(const Settings()), [0]);
     expect(
-      system.selectableRowIndexesFor(
+      [for (final row in power.rows) row.label],
+      [
+        'Sleep',
+        'Screen off',
+        'Auto sleep',
+        'Smart dock mode',
+        'Battery',
+        'Charge limit',
+        'Low battery warning',
+        'Auto eco mode',
+        'AC / Battery profile',
+      ],
+    );
+    expect(power.selectableRowIndexesFor(const Settings()), isEmpty);
+    expect(
+      power.selectableRowIndexesFor(
         const Settings(),
         screenBlanking: true,
         chargeLimit: true,
       ),
-      [0, 1, 2],
+      [1, 3, 5],
+    );
+    expect(
+      power.selectableRowIndexesFor(
+        const Settings(),
+        screenBlanking: true,
+        chargeLimit: true,
+        hasBattery: true,
+      ),
+      [1, 2, 3, 5, 6, 7, 8],
+    );
+    final ecoRow = power.rows.firstWhere((r) => r.label == 'Auto eco mode');
+    expect(
+      ecoRow.selectableSubRowIndexesFor(const Settings(), hasBattery: true),
+      [0],
+    );
+    expect(
+      ecoRow.selectableSubRowIndexesFor(
+        const Settings(batteryEcoEnabled: true),
+        hasBattery: true,
+      ),
+      [0, 1, 2, 3],
     );
   });
 
-  test(
-    'home covers the grid, the status bar and the dock, skipping headings',
-    () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final navigation = container.read(settingsNavProvider.notifier);
-
-      for (var i = 0; i < 5; i++) {
-        navigation.down();
-      }
-      final home = container.read(settingsNavProvider).category;
-      expect(home.title, 'Home');
-      expect(navigation.intoContent(), isTrue);
-      // The "Grid" heading (0) is skipped.
-      expect(container.read(settingsNavProvider).rowIndex, 1);
-      for (final row in [1, 2, 3, 4, 5, 7]) {
-        expect(home.rows[row].editor, isNotNull);
-      }
-      // The "Status bar" heading (6) and the "Dock" heading (12) are skipped.
-      for (final (row, action) in [
-        (2, null),
-        (3, null),
-        (4, null),
-        (5, null),
-        (7, null),
-        (8, SettingsRowAction.toggleDate),
-        (9, SettingsRowAction.toggleNetwork),
-        (10, SettingsRowAction.toggleBattery),
-        (11, SettingsRowAction.toggleControllerBattery),
-        (13, SettingsRowAction.toggleDesktopButton),
-      ]) {
-        expect(navigation.down(), isTrue);
-        expect(container.read(settingsNavProvider).rowIndex, row);
-        expect(home.rows[row].action, action);
-      }
-      expect(navigation.down(), isFalse);
-    },
-  );
-
-  test('audio ties the effect volume to the sound effects', () {
-    final audio = kSettingsSchema.firstWhere((cat) => cat.title == 'Audio');
-    final volume = audio.rows[1];
-    expect(volume.label, 'Effect volume');
-    expect(volume.isEnabled(const Settings()), isTrue);
-    expect(volume.isEnabled(const Settings(soundEffects: false)), isFalse);
-  });
-
-  test('library sources and local folders, skipping headings', () {
+  test('home covers layout, grid density and screen elements', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    navigation.down();
-    expect(container.read(settingsNavProvider).category.title, 'Library');
+    final homeIndex = kSettingsSchema.indexWhere((c) => c.title == 'Home');
+    expect(navigation.selectCategory(homeIndex), isTrue);
+    final home = container.read(settingsNavProvider).category;
     expect(navigation.intoContent(), isTrue);
-    expect(
-      container.read(settingsNavProvider).row!.action,
-      SettingsRowAction.toggleSteamSource,
-    );
-    final library = container.read(settingsNavProvider).category;
-    final order = <SettingsRowAction?>[];
-    while (navigation.down()) {
-      order.add(container.read(settingsNavProvider).row!.action);
+    // "Layout" heading (0) is skipped.
+    expect(container.read(settingsNavProvider).rowIndex, 1);
+    for (final (row, label) in [
+      (2, 'Tile order'),
+      (3, 'Tile shape'),
+      (4, 'Home filters'),
+      (6, 'Tiles per row'),
+      (7, 'Grid columns'),
+      (9, 'Status bar'),
+      (10, 'Desktop button'),
+    ]) {
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).rowIndex, row);
+      expect(home.rows[row].label, label);
     }
-    expect(order, [
-      SettingsRowAction.toggleCloseSteam,
-      SettingsRowAction.toggleFlatpakSource,
-      SettingsRowAction.toggleDesktopSource,
-      SettingsRowAction.toggleEmulationSource,
-      SettingsRowAction.refreshAppSources,
-      SettingsRowAction.manageGameFolders,
-      SettingsRowAction.rescanGameFolders,
+    expect(navigation.down(), isFalse);
+  });
+
+  test('audio ties the effect volume to the sound effects', () {
+    final audio = kSettingsSchema.firstWhere((cat) => cat.title == 'Audio');
+    final volume = audio.rows.firstWhere((r) => r.label == 'Effect volume');
+    expect(volume.isEnabled(const Settings()), isTrue);
+    expect(volume.isEnabled(const Settings(soundEffects: false)), isFalse);
+  });
+
+  test('library sources, local folders and launch config skip headings', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final navigation = container.read(settingsNavProvider.notifier);
+
+    final libraryIndex = kSettingsSchema.indexWhere(
+      (c) => c.title == 'Library',
+    );
+    expect(navigation.selectCategory(libraryIndex), isTrue);
+    expect(navigation.intoContent(), isTrue);
+    expect(container.read(settingsNavProvider).row!.label, 'Automatic sources');
+    final library = container.read(settingsNavProvider).category;
+    final labels = <String>[];
+    while (navigation.down()) {
+      labels.add(container.read(settingsNavProvider).row!.label);
+    }
+    expect(labels, [
+      'Refresh applications',
+      'Game folders',
+      'Scan folders again',
+      'Game configuration',
     ]);
     final commands = {
       for (final row in library.rows)
@@ -200,13 +588,19 @@ void main() {
     'rows opening a screen, edited in place or depending on another say so',
     () {
       RowDef row(String label) => [
-        for (final cat in kSettingsSchema) ...cat.rows,
+        for (final cat in kSettingsSchema)
+          for (final r in cat.rows) ...[r, ...r.subRows],
       ].firstWhere((r) => r.label == label);
       expect(row('Picture').editor, isNotNull);
       for (final label in [
         'Choose a picture…',
         'Connected controllers',
         'Game folders',
+        'Game configuration',
+        'Status bar',
+        'Automatic sources',
+        'Auto eco mode',
+        'System information',
       ]) {
         expect(row(label).navigates, isTrue, reason: label);
       }
@@ -216,15 +610,17 @@ void main() {
     },
   );
 
-  test('every section heading is translated', () {
+  test('every sidebar zone and section heading is translated', () {
     const french = AppStrings('fr');
     final headings = [
-      for (final category in kSettingsSchema)
+      for (final category in kSettingsSchema) ...[
+        category.zone,
         for (final row in category.rows)
           if (row.isSectionHeading) row.label,
+      ],
     ];
     expect(headings, isNotEmpty);
-    const sameInFrench = {'Dock', 'Sources', 'FSR 4', 'MAKO'};
+    const sameInFrench = {'Dock', 'Sources', 'FSR 4', 'MAKO', 'Interface'};
     final untranslated = {
       for (final heading in headings)
         if (french.text(heading) == heading) heading,
@@ -262,7 +658,7 @@ void main() {
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    // Home has 11 selectable rows: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13].
+    // Home has 8 selectable rows: [1, 2, 3, 4, 6, 7, 9, 10].
     final home = kSettingsSchema.indexWhere((c) => c.title == 'Home');
     expect(navigation.selectCategory(home), isTrue);
 
@@ -274,18 +670,18 @@ void main() {
     expect(container.read(settingsNavProvider).rowIndex, 1);
     expect(navigation.pageUp(), isFalse);
 
-    // 5 selectable rows down skips heading 6: index 0 -> 5 (row 7).
+    // 5 selectable rows down skips heading 5 -> index 5 (row 7).
     expect(navigation.pageDown(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 7);
 
-    // Another 5 selectable rows down lands on the last row (row 13).
+    // Another 5 clamps to last row (row 10).
     expect(navigation.pageDown(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 13);
+    expect(container.read(settingsNavProvider).rowIndex, 10);
     expect(navigation.pageDown(), isFalse);
 
-    // 5 selectable rows up from row 13 lands on row 7.
+    // 5 selectable rows up from row 10 lands on row 3.
     expect(navigation.pageUp(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 7);
+    expect(container.read(settingsNavProvider).rowIndex, 3);
 
     // Clamps to first selectable row (row 1).
     expect(navigation.pageUp(10), isTrue);
@@ -365,4 +761,48 @@ class _NoopRoutes implements ShellRoutes {
 
   @override
   void leaveControllers() {}
+
+  @override
+  void openGameConfig({
+    CatalogApplication? game,
+    bool returnToSettings = false,
+  }) {}
+
+  @override
+  void leaveGameConfig() {}
+}
+
+class _NoLearnInput extends ManualInputService {
+  @override
+  bool get canLearn => false;
+}
+
+class _FakeScreenPower implements ScreenPowerPort {
+  @override
+  bool get isSupported => true;
+
+  @override
+  Stream<void> get onResume => const Stream.empty();
+
+  @override
+  Future<void> setOn({required bool on}) async {}
+
+  @override
+  Future<void> setInternalOn(bool on) async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class _FakeBattery extends BatteryStatusNotifier {
+  _FakeBattery(this.status);
+  final BatteryStatus? status;
+
+  @override
+  BatteryStatus? build() => status;
+}
+
+class _FakeChargeLimit extends ChargeLimitNotifier {
+  @override
+  ChargeLimit build() => ChargeLimit.on;
 }

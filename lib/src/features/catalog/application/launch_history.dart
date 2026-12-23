@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
+import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/state_root.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -117,10 +118,8 @@ class FileLaunchHistoryStore implements LaunchHistoryStore {
   @override
   Future<void> write(List<LaunchRecord> recent) async {
     try {
-      final file = File(path);
-      await file.parent.create(recursive: true);
-      final partial = File('$path.part');
-      await partial.writeAsString(
+      await atomicWriteString(
+        path,
         jsonEncode({
           'version': 2,
           'recent': [
@@ -133,9 +132,7 @@ class FileLaunchHistoryStore implements LaunchHistoryStore {
               },
           ],
         }),
-        flush: true,
       );
-      await partial.rename(path);
     } on FileSystemException catch (e) {
       throw StoreException('$path: $e');
     }

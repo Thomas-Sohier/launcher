@@ -95,7 +95,8 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
   }
 
   final machine = ref.read(batteryPortProvider).watch().listen((status) {
-    final level = tracker.machine(status);
+    final warningPercent = ref.read(settingsProvider).lowBatteryWarningPercent;
+    final level = tracker.machine(status, warningPercent: warningPercent);
     if (level == null) return;
     final critical = level == BatteryAlertLevel.critical;
     alert((
@@ -114,13 +115,21 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
         .read(controllerBatteryPortProvider)
         .watch(periodic: !hidden)
         .listen((batteries) {
-          for (final battery in tracker.controllers(batteries)) {
+          final warningPercent = ref
+              .read(settingsProvider)
+              .lowControllerBatteryWarningPercent;
+          for (final battery in tracker.controllers(
+            batteries,
+            warningPercent: warningPercent,
+          )) {
             alert((
               message: ref
                   .read(stringsProvider)
                   .lowControllerBattery(battery.name, battery.percent),
               percent: battery.percent ?? 0,
-              critical: false,
+              critical:
+                  battery.percent != null &&
+                  battery.percent! <= criticalBatteryPercent,
             ));
           }
         }, onError: (Object _) {});

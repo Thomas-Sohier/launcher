@@ -9,6 +9,7 @@ enum SettingsRowAction {
   toggleDesktopButton,
   toggleControllerBattery,
   openControllers,
+  openGameConfig,
   manageGameFolders,
   rescanGameFolders,
   toggleSteamSource,
@@ -19,4 +20,8 @@ enum SettingsRowAction {
   refreshAppSources,
   toggleAnimations,
   toggleChargeLimit,
+  toggleHomeFilters,
+  toggleBatteryEco,
+  toggleAcBatteryProfile,
+  toggleSmartDock,
 }

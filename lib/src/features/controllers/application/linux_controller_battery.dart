@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:launcher_linux_ffi/netlink.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
+import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/shared/async/state_watch.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -28,15 +29,25 @@ const controllerBatteryPollInterval = Duration(seconds: 30);
 /// within it.
 const controllerBatteryFallbackPollInterval = Duration(seconds: 15);
 
+/// Maximum age of the optional Legion Go status file before it is treated as
+/// stale (e.g. if the helper stopped unexpectedly).
+const legionGoBatteryMaxAge = Duration(minutes: 2);
+
 class LinuxControllerBattery implements ControllerBatteryPort {
-  /// [root] replaces `/` and [changes] the kernel notifications, so tests
-  /// read a fake tree.
-  LinuxControllerBattery({String root = '/', Stream<void> Function()? changes})
-    : _root = root,
-      _changes = changes ?? (() => KernelEvents.deviceChanges('power_supply'));
+  /// [root] replaces `/`, [changes] the kernel notifications, and [clock]
+  /// the wall clock used to reject stale Legion Go status files, so tests read
+  /// a fake tree.
+  LinuxControllerBattery({
+    String root = '/',
+    Stream<void> Function()? changes,
+    DateTime Function()? clock,
+  }) : _root = root,
+       _changes = changes ?? (() => KernelEvents.deviceChanges('power_supply')),
+       _clock = clock ?? DateTime.now;
 
   final String _root;
   final Stream<void> Function() _changes;
+  final DateTime Function() _clock;
 
   static const _btnJoystick = 0x120;
   static const _btnGamepad = 0x130;
@@ -55,24 +66,86 @@ class LinuxControllerBattery implements ControllerBatteryPort {
 
   /// One reading. Never throws: an unreadable device is left out.
   Future<List<ControllerBattery>> batteries() async {
+    final batteries = <ControllerBattery>[];
     final directory = Directory(p.join(_root, 'sys', 'class', 'power_supply'));
-    final List<String> supplies;
     try {
-      supplies = await directory.list().map((e) => e.path).toList();
+      final supplies = await directory.list().map((e) => e.path).toList()
+        ..sort();
+      for (final supply in supplies) {
+        try {
+          final battery = await _battery(supply);
+          if (battery != null) batteries.add(battery);
+        } on FileSystemException {
+          // Unplugged while being read: simply not shown this time.
+        }
+      }
+    } on FileSystemException {
+      // No power_supply sysfs tree; still check Legion Go hidraw/status file.
+    }
+    batteries.addAll(await _legionGoBatteries());
+    return batteries;
+  }
+
+  /// Reads Legion Go detachable controller batteries from the optional helper
+  /// status file (when InputPlumber hides `/dev/hidraw*` with mode `000`), or
+  /// directly from `/dev/hidraw*` when readable.
+  Future<List<ControllerBattery>> _legionGoBatteries() async {
+    final fromFile = await _readLegionGoStatusFile();
+    if (fromFile.isNotEmpty) return fromFile;
+    return _readLegionGoHidraw();
+  }
+
+  Future<List<ControllerBattery>> _readLegionGoStatusFile() async {
+    final statusPath = p.joinAll([
+      _root,
+      ...legionGoBatteryStatusFile.split('/').where((s) => s.isNotEmpty),
+    ]);
+    final file = File(statusPath);
+    try {
+      if (!await file.exists()) return const [];
+      final stat = await file.stat();
+      if (_clock().difference(stat.modified) > legionGoBatteryMaxAge) {
+        return const [];
+      }
+      final content = await file.readAsString();
+      return parseLegionGoBatteryFile(content);
     } on FileSystemException {
       return const [];
     }
-    supplies.sort();
-    final batteries = <ControllerBattery>[];
-    for (final supply in supplies) {
-      try {
-        final battery = await _battery(supply);
-        if (battery != null) batteries.add(battery);
-      } on FileSystemException {
-        // Unplugged while being read: simply not shown this time.
+  }
+
+  Future<List<ControllerBattery>> _readLegionGoHidraw() async {
+    final hidrawDir = Directory(p.join(_root, 'sys', 'class', 'hidraw'));
+    try {
+      if (!await hidrawDir.exists()) return const [];
+      final entries = await hidrawDir.list().map((e) => e.path).toList()
+        ..sort();
+      for (final entry in entries) {
+        final uevent = await _read(p.join(entry, 'device', 'uevent'));
+        if (uevent == null) continue;
+        if (!uevent.contains('DRIVER=hid-lenovo-go') ||
+            !uevent.contains('input2')) {
+          continue;
+        }
+        final node = p.basename(entry);
+        final devFile = File(p.join(_root, 'dev', node));
+        if (!await devFile.exists()) continue;
+        final raf = await devFile.open();
+        try {
+          for (var i = 0; i < 4; i++) {
+            final bytes = await raf.read(64);
+            if (bytes.isEmpty) break;
+            final parsed = parseLegionGoBatteryReport(bytes);
+            if (parsed.isNotEmpty) return parsed;
+          }
+        } finally {
+          await raf.close();
+        }
       }
+    } on FileSystemException {
+      // Unreadable (e.g. mode 000 set by InputPlumber) or disconnected.
     }
-    return batteries;
+    return const [];
   }
 
   Future<ControllerBattery?> _battery(String supply) async {

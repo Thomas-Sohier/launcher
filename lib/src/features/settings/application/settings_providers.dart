@@ -23,7 +23,9 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -42,6 +44,13 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     // Entries and folders can go away under the cursor (removal, reload from
     // disk): the pages follow the configuration.
     ref.listen(configProvider, (_, next) => _reconcile(next.value));
+    // Capabilities can resolve after entering Settings; keep the cursor on a
+    // visible category.
+    ref.listen(chargeLimitProvider, (_, _) => _reconcileVisibleCategory());
+    ref.listen(
+      batteryStatusProvider.select((b) => b != null),
+      (_, _) => _reconcileVisibleCategory(),
+    );
     return const SettingsNavState();
   }
 
@@ -50,13 +59,46 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     unawaited(ref.read(missingEnhancementsProvider.notifier).refresh());
     // The desktop may have changed it.
     unawaited(ref.read(chargeLimitProvider.notifier).refresh());
-    state = const SettingsNavState();
+    final visible = _visibleCategoryIndexes();
+    state = SettingsNavState(
+      categoryIndex: visible.isEmpty ? 0 : visible.first,
+    );
   }
 
   MenuEntry? _entry(String id) => ref.read(configProvider).value?.entryById(id);
 
   List<MenuEntry> get _applications =>
       ref.read(configProvider).value?.allEntries ?? const [];
+
+  List<int> _visibleCategoryIndexes() {
+    final screenBlanking = ref.read(screenPowerPortProvider).isSupported;
+    final chargeLimit = ref.read(chargeLimitProvider).isSupported;
+    final hasBattery = ref.read(batteryStatusProvider) != null;
+    final canLearnGuide = ref.read(inputServiceProvider).canLearn;
+    final ledControl = ref.read(ledPortProvider).isSupported;
+    final rumbleControl = ref.read(rumblePortProvider).isAvailable();
+    final missing = ref.read(missingEnhancementsProvider);
+    return [
+      for (var i = 0; i < kSettingsSchema.length; i++)
+        if (kSettingsSchema[i].isShown(
+          screenBlanking: screenBlanking,
+          chargeLimit: chargeLimit,
+          hasBattery: hasBattery,
+          canLearnGuide: canLearnGuide,
+          ledControl: ledControl,
+          rumbleControl: rumbleControl,
+          missing: missing,
+        ))
+          i,
+    ];
+  }
+
+  void _reconcileVisibleCategory() {
+    final visible = _visibleCategoryIndexes();
+    if (visible.isEmpty || visible.contains(state.categoryIndex)) return;
+    _selectCategory(visible.first);
+    state = state.copyWith(onContent: false);
+  }
 
   /// Rows of [category] that can take the focus: inactive ones are skipped.
   List<int> _rowsOf(CatDef category) => category.listsApplications
@@ -66,12 +108,33 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
           ref.read(settingsProvider),
           screenBlanking: ref.read(screenPowerPortProvider).isSupported,
           chargeLimit: ref.read(chargeLimitProvider).isSupported,
+          hasBattery: ref.read(batteryStatusProvider) != null,
+          canLearnGuide: ref.read(inputServiceProvider).canLearn,
+          ledControl: ref.read(ledPortProvider).isSupported,
+          rumbleControl: ref.read(rumblePortProvider).isAvailable(),
           missing: ref.read(missingEnhancementsProvider),
         );
+
+  /// Rows of a declarative sub-menu [parent] that can take the focus.
+  List<int> _subMenuRowsOf(RowDef parent) => parent.selectableSubRowIndexesFor(
+    ref.read(settingsProvider),
+    screenBlanking: ref.read(screenPowerPortProvider).isSupported,
+    chargeLimit: ref.read(chargeLimitProvider).isSupported,
+    hasBattery: ref.read(batteryStatusProvider) != null,
+    canLearnGuide: ref.read(inputServiceProvider).canLearn,
+    ledControl: ref.read(ledPortProvider).isSupported,
+    rumbleControl: ref.read(rumblePortProvider).isAvailable(),
+    missing: ref.read(missingEnhancementsProvider),
+  );
 
   /// Rows the cursor walks in what the content pane shows.
   List<int> _selectable() => switch (state.subPage) {
     null => _rowsOf(state.category),
+    SubMenuSubPage(:final returnRow) => switch (state.category.rows
+        .elementAtOrNull(returnRow)) {
+      final parent? => _subMenuRowsOf(parent),
+      null => const [],
+    },
     GameFoldersSubPage() => List.generate(
       ref.read(settingsProvider).gameFolders.length + 1,
       (i) => i,
@@ -92,7 +155,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   /// its editor.
   bool startEditing(int value) {
     final editable = switch (state.subPage) {
-      null => state.row?.editor != null,
+      null || SubMenuSubPage() => state.row?.editor != null,
       ApplicationSubPage() => kApplicationRows[state.rowIndex].editor != null,
       GameFoldersSubPage() => false,
     };
@@ -109,6 +172,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     final int? next;
     switch (state.subPage) {
       case null:
+      case SubMenuSubPage():
         next = state.row?.editor?.move(
           ref.read(settingsProvider),
           value,
@@ -144,12 +208,13 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         state = state.copyWith(rowIndex: above.last);
         return true;
       }
-    } else if (state.categoryIndex > 0) {
-      state = state.copyWith(
-        categoryIndex: state.categoryIndex - 1,
-        rowIndex: 0,
-      );
-      return true;
+    } else {
+      final visible = _visibleCategoryIndexes();
+      final pos = visible.indexOf(state.categoryIndex);
+      if (pos > 0) {
+        state = state.copyWith(categoryIndex: visible[pos - 1], rowIndex: 0);
+        return true;
+      }
     }
     return false;
   }
@@ -162,12 +227,13 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         state = state.copyWith(rowIndex: below.first);
         return true;
       }
-    } else if (state.categoryIndex < kSettingsSchema.length - 1) {
-      state = state.copyWith(
-        categoryIndex: state.categoryIndex + 1,
-        rowIndex: 0,
-      );
-      return true;
+    } else {
+      final visible = _visibleCategoryIndexes();
+      final pos = visible.indexOf(state.categoryIndex);
+      if (pos >= 0 && pos < visible.length - 1) {
+        state = state.copyWith(categoryIndex: visible[pos + 1], rowIndex: 0);
+        return true;
+      }
     }
     return false;
   }
@@ -227,6 +293,20 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     return true;
   }
 
+  /// Opens the declarative sub-menu belonging to the focused row.
+  bool openSubMenu() {
+    if (_busy || state.subPage != null) return false;
+    final parent = state.row;
+    if (parent == null || !parent.isSubMenu) return false;
+    final subRows = _subMenuRowsOf(parent);
+    state = state.copyWith(
+      subPage: SubMenuSubPage(state.rowIndex),
+      onContent: true,
+      rowIndex: subRows.isEmpty ? 0 : subRows.first,
+    );
+    return true;
+  }
+
   void _open(SettingsSubPage page) =>
       state = state.copyWith(subPage: page, onContent: true, rowIndex: 0);
 
@@ -271,6 +351,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       case GameFoldersSubPage():
         final count = config.settings.gameFolders.length;
         if (state.rowIndex > count) state = state.copyWith(rowIndex: count);
+      case SubMenuSubPage():
+        break;
       case null:
         final count = config.allEntries.length;
         if (state.category.listsApplications && state.rowIndex > count) {
@@ -288,13 +370,21 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   void nextCategory() {
     if (_busy) return;
-    _selectCategory((state.categoryIndex + 1) % kSettingsSchema.length);
+    final visible = _visibleCategoryIndexes();
+    if (visible.isEmpty) return;
+    final pos = visible.indexOf(state.categoryIndex);
+    _selectCategory(visible[(pos + 1) % visible.length]);
   }
 
   void previousCategory() {
     if (_busy) return;
-    final len = kSettingsSchema.length;
-    _selectCategory((state.categoryIndex - 1 + len) % len);
+    final visible = _visibleCategoryIndexes();
+    if (visible.isEmpty) return;
+    final pos = visible.indexOf(state.categoryIndex);
+    final next = pos < 0
+        ? visible.length - 1
+        : (pos - 1 + visible.length) % visible.length;
+    _selectCategory(visible[next]);
   }
 
   void _selectCategory(int categoryIndex) {
@@ -308,9 +398,9 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 
   /// Touch: the cursor goes to category [index] in the sidebar. False when it
-  /// already was there, or while a row holds the focus.
+  /// already was there, is hidden, or while a row holds the focus.
   bool selectCategory(int index) {
-    if (_busy || index < 0 || index >= kSettingsSchema.length) return false;
+    if (_busy || !_visibleCategoryIndexes().contains(index)) return false;
     if (!state.onContent && state.categoryIndex == index) return false;
     _selectCategory(index);
     state = state.copyWith(onContent: false);
@@ -383,6 +473,10 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     address: address,
     screenBlanking: ref.watch(screenPowerPortProvider).isSupported,
     chargeLimit: ref.watch(chargeLimitProvider),
+    hasBattery: ref.watch(batteryStatusProvider.select((b) => b != null)),
+    canLearnGuide: ref.watch(inputServiceProvider).canLearn,
+    ledControl: ref.watch(ledPortProvider).isSupported,
+    rumbleControl: ref.watch(rumblePortProvider).isAvailable(),
     missingEnhancements: ref.watch(missingEnhancementsProvider),
   );
 });

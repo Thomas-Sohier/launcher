@@ -87,7 +87,8 @@ class TextEntryInput extends ShellInput {
           NavKey.quickMenu ||
           NavKey.volumeUp ||
           NavKey.volumeDown ||
-          NavKey.power:
+          NavKey.power ||
+          NavKey.screenshot:
         break;
     }
   }

@@ -11,6 +11,8 @@ class SettingRow extends StatelessWidget {
     super.key,
     required this.label,
     this.description,
+    this.leadingIcon,
+    this.badge,
     required this.selected,
     this.enabled = true,
     this.showRule = true,
@@ -23,6 +25,13 @@ class SettingRow extends StatelessWidget {
 
   /// Line under the label; the caller passes it only when it should show.
   final String? description;
+
+  /// Optional icon shown before the label.
+  final IconData? leadingIcon;
+
+  /// Optional status badge displayed beside the label.
+  final Widget? badge;
+
   final bool selected;
   final bool enabled;
 
@@ -58,11 +67,36 @@ class SettingRow extends StatelessWidget {
             decoration: style.surfaces.listRow(focused: selected),
             child: Row(
               children: [
+                if (leadingIcon case final icon?) ...[
+                  Icon(
+                    icon,
+                    size: metrics.valueChevronSize,
+                    color: selected ? style.colors.accent : style.colors.muted,
+                  ),
+                  SizedBox(width: metrics.valuePartGap),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label, style: style.text.listItem),
+                      if (badge case final badge?)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style.text.listItem,
+                              ),
+                            ),
+                            SizedBox(width: metrics.valuePartGap),
+                            badge,
+                          ],
+                        )
+                      else
+                        Text(label, style: style.text.listItem),
                       if (description case final description?)
                         Text(description, style: style.text.bodyMuted),
                     ],

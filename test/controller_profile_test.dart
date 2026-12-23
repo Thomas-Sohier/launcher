@@ -1,0 +1,284 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+
+class _FakeInputPlumberSource implements InputPlumberSource {
+  final eventsController = StreamController<InputPlumberEvent>.broadcast();
+  final linkController = StreamController<InputPlumberLink>.broadcast();
+  final targets = <List<String>>[];
+  final loadedYamls = <String>[];
+  String? profileYaml = '''
+version: 1
+kind: DeviceProfile
+name: Default
+mapping:
+  - name: Left Top
+    source_event:
+      gamepad:
+        button: LeftTop
+    target_events:
+      - gamepad:
+          button: LeftPaddle1
+''';
+
+  @override
+  Future<String?> deviceName() async => 'Legion Go';
+
+  @override
+  Future<int> readInterceptMode() async => InterceptMode.always;
+
+  @override
+  Future<void> setInterceptMode(int mode) async {}
+
+  @override
+  Future<void> setInterceptActivation(InterceptActivation activation) async {}
+
+  @override
+  Future<void> setTargetDevices(List<String> types) async => targets.add(types);
+
+  @override
+  Future<List<String>?> readTargetDevices() async =>
+      targets.isEmpty ? null : targets.last;
+
+  @override
+  Future<String?> readProfilePath() async => null;
+
+  @override
+  Future<String?> readProfileYaml() async => profileYaml;
+
+  @override
+  Future<void> loadProfileFromYaml(String yaml) async {
+    loadedYamls.add(yaml);
+    profileYaml = yaml;
+  }
+
+  @override
+  Future<void> loadProfilePath(String path) async {}
+
+  @override
+  Future<void> refresh() async {}
+
+  @override
+  Stream<InputPlumberEvent> get events => eventsController.stream;
+
+  @override
+  Stream<InputPlumberLink> get link => linkController.stream;
+
+  @override
+  Future<void> close() async {
+    await eventsController.close();
+    await linkController.close();
+  }
+}
+
+class _FakeControllerProfilePort implements ControllerProfilePort {
+  final targets = <GamepadTarget>[];
+  final paddles = <Map<String, String>>[];
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> setTargetGamepad(GamepadTarget target) async {
+    targets.add(target);
+  }
+
+  @override
+  Future<void> setPaddleMappings(Map<String, String> mappings) async {
+    paddles.add(mappings);
+  }
+}
+
+class _TargetSettings extends Notifier<Settings> {
+  @override
+  Settings build() => const Settings();
+
+  void setTarget(GamepadTarget target) {
+    state = state.copyWith(targetGamepad: target);
+  }
+}
+
+final _targetSettingsProvider = NotifierProvider<_TargetSettings, Settings>(
+  _TargetSettings.new,
+);
+
+void main() {
+  test(
+    'controllerProfilePortProvider falls back to unsupported for ManualInputService',
+    () {
+      final container = ProviderContainer(
+        overrides: [
+          inputServiceProvider.overrideWithValue(ManualInputService()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final port = container.read(controllerProfilePortProvider);
+      expect(port, isA<UnsupportedControllerProfile>());
+      expect(port.isSupported, isFalse);
+    },
+  );
+
+  test(
+    'controllerProfilePortProvider adapts InputPlumberInputService inside HybridInputService',
+    () async {
+      final source = _FakeInputPlumberSource();
+      final primary = InputPlumberInputService(source: source);
+      await primary.start(const []);
+      final hybrid = HybridInputService(
+        primary: primary,
+        secondary: ManualInputService(),
+      );
+      final container = ProviderContainer(
+        overrides: [inputServiceProvider.overrideWithValue(hybrid)],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await hybrid.dispose();
+      });
+
+      final port = container.read(controllerProfilePortProvider);
+      expect(port.isSupported, isTrue);
+
+      await port.setTargetGamepad(GamepadTarget.ds5);
+      expect(source.targets.last, ['ds5', 'keyboard', 'mouse']);
+
+      await port.setPaddleMappings({'LeftPaddle1': 'South'});
+      expect(source.loadedYamls.last, contains('button: LeftPaddle1'));
+      expect(source.loadedYamls.last, contains('button: South'));
+    },
+  );
+
+  test(
+    'controllerProfileSyncProvider pushes targetGamepad setting changes',
+    () async {
+      final fakePort = _FakeControllerProfilePort();
+      final container = ProviderContainer(
+        overrides: [
+          controllerProfilePortProvider.overrideWithValue(fakePort),
+          settingsProvider.overrideWith(
+            (ref) => ref.watch(_targetSettingsProvider),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(controllerProfileSyncProvider, (_, __) {});
+      await pumpEventQueue();
+      expect(fakePort.targets, [GamepadTarget.xb360]);
+
+      container
+          .read(_targetSettingsProvider.notifier)
+          .setTarget(GamepadTarget.ds5);
+      await pumpEventQueue();
+      expect(fakePort.targets, [GamepadTarget.xb360, GamepadTarget.ds5]);
+    },
+  );
+
+  test(
+    'controllerProfilesProvider loads from store and persists mutations',
+    () async {
+      final store = MemoryControllerProfileStore(
+        ControllerProfiles(
+          global: ControllerProfile(
+            paddleMappings: const {'LeftPaddle1': 'L3'},
+          ),
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [controllerProfileStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+
+      final loaded = await container
+          .read(controllerProfilesProvider.notifier)
+          .loaded();
+      expect(loaded.global.paddleMappings, {'LeftPaddle1': 'L3'});
+
+      final notifier = container.read(controllerProfilesProvider.notifier);
+      await notifier.setGlobalTarget(GamepadTarget.ds5);
+      await notifier.setAppTarget('game:a', GamepadTarget.xb360);
+      await notifier.setAppPaddle('game:a', 'RightPaddle1', 'R3');
+      await notifier.setGlobalPaddle('LeftPaddle1', null);
+
+      expect(store.profiles.global.targetGamepad, GamepadTarget.ds5);
+      expect(store.profiles.global.paddleMappings, isEmpty);
+      expect(
+        store.profiles.forApp('game:a').targetGamepad,
+        GamepadTarget.xb360,
+      );
+      expect(store.profiles.forApp('game:a').paddleMappings, {
+        'RightPaddle1': 'R3',
+      });
+
+      await notifier.resetApp('game:a');
+      expect(store.profiles.apps, isEmpty);
+    },
+  );
+
+  test(
+    'controllerProfileApplier applies per-game overrides, pauses sync, and restores global',
+    () async {
+      final fakePort = _FakeControllerProfilePort();
+      final store = MemoryControllerProfileStore(
+        ControllerProfiles(
+          global: ControllerProfile(
+            paddleMappings: const {'LeftPaddle1': 'L3', 'RightPaddle1': 'R3'},
+          ),
+          apps: {
+            'game:ds5': ControllerProfile(
+              targetGamepad: GamepadTarget.ds5,
+              paddleMappings: const {'LeftPaddle1': 'A'},
+            ),
+          },
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          controllerProfilePortProvider.overrideWithValue(fakePort),
+          controllerProfileStoreProvider.overrideWithValue(store),
+          settingsProvider.overrideWith(
+            (ref) => ref.watch(_targetSettingsProvider),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(controllerProfileSyncProvider, (_, __) {});
+      await pumpEventQueue();
+      expect(fakePort.targets, [GamepadTarget.xb360]);
+
+      final applier = container.read(controllerProfileApplierProvider);
+      await applier.apply('game:ds5');
+      expect(applier.activeAppId, 'game:ds5');
+      expect(fakePort.targets.last, GamepadTarget.ds5);
+      expect(fakePort.paddles.last, {'LeftPaddle1': 'A', 'RightPaddle1': 'R3'});
+
+      // Changing settings target while a game is active should not fight it.
+      final targetsBeforeSettingChange = fakePort.targets.length;
+      container
+          .read(_targetSettingsProvider.notifier)
+          .setTarget(GamepadTarget.xb360);
+      await pumpEventQueue();
+      expect(fakePort.targets.length, targetsBeforeSettingChange);
+
+      await applier.restoreHome();
+      expect(applier.activeAppId, isNull);
+      expect(fakePort.targets.last, GamepadTarget.xb360);
+      expect(fakePort.paddles.last, {
+        'LeftPaddle1': 'L3',
+        'RightPaddle1': 'R3',
+      });
+    },
+  );
+}

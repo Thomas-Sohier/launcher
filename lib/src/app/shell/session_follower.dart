@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/home/application/launch_profile_lat
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 /// Fed by the controller's own `onState` stream, never through a provider
@@ -39,6 +40,8 @@ class SessionFollower extends ShellInput {
     ),
     // Applies the game's performance profile while it runs.
     ctrl.onState.listen((_) => _applyPerfProfile(ctrl.snapshot)),
+    // Applies the game's controller profile while it runs.
+    ctrl.onState.listen((_) => _applyControllerProfile(ctrl.snapshot)),
     // Opens the game profile asked for during the launch.
     ctrl.onState.listen((_) => _followProfileLatch(ctrl.snapshot)),
   ];
@@ -49,6 +52,19 @@ class SessionFollower extends ShellInput {
     final applier = ref.read(perfProfileApplierProvider);
     if (snapshot.state.isTerminal) {
       unawaited(applier.enterHome());
+    } else if (lifecycle?.guideState != GuideSessionState.retained &&
+        (snapshot.state == LifecycleState.running ||
+            snapshot.state == LifecycleState.resuming)) {
+      unawaited(applier.apply(snapshot.applicationId));
+    }
+  }
+
+  /// `running`/`resuming` apply the game's controller profile; the end of the
+  /// session restores the global target and paddle mappings. Best effort.
+  void _applyControllerProfile(LifecycleSnapshot snapshot) {
+    final applier = ref.read(controllerProfileApplierProvider);
+    if (snapshot.state.isTerminal) {
+      unawaited(applier.restoreHome());
     } else if (lifecycle?.guideState != GuideSessionState.retained &&
         (snapshot.state == LifecycleState.running ||
             snapshot.state == LifecycleState.resuming)) {

@@ -32,13 +32,23 @@ import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 import 'support/lifecycle_fakes.dart';
 
 class _Port implements QuickSettingsPort {
-  _Port({this.gpu, this.custom = false, this.tdpNeverAppears = false});
+  _Port({
+    this.gpu,
+    this.custom = false,
+    this.tdpNeverAppears = false,
+    this.cpuBoost,
+    this.smtEnabled,
+    this.cpuCores,
+  });
 
   /// With [custom], the TDP only exists in the custom profile.
   TdpRange? tdp = const TdpRange(min: 4, max: 30, current: 15);
   final bool custom;
   final bool tdpNeverAppears;
   final GpuClockRange? gpu;
+  bool? cpuBoost;
+  bool? smtEnabled;
+  CpuCoresRange? cpuCores;
   String profile = 'balanced';
   final calls = <String>[];
   bool failVolume = false;
@@ -54,9 +64,30 @@ class _Port implements QuickSettingsPort {
     profile: profile,
     tdp: await readTdp(),
     gpuClock: gpu,
+    cpuBoost: cpuBoost,
+    smtEnabled: smtEnabled,
+    cpuCores: cpuCores,
   );
   @override
   Future<void> setGpuClock(int? mhz) async => calls.add('g:$mhz');
+  @override
+  Future<void> setCpuBoost({required bool enabled}) async {
+    cpuBoost = enabled;
+    calls.add('boost:$enabled');
+  }
+
+  @override
+  Future<void> setSmt({required bool enabled}) async {
+    smtEnabled = enabled;
+    calls.add('smt:$enabled');
+  }
+
+  @override
+  Future<void> setCpuCores(int count) async {
+    cpuCores = cpuCores?.withCurrent(count);
+    calls.add('cores:$count');
+  }
+
   @override
   Future<void> setBrightness(double v) async => calls.add('b:$v');
   @override
@@ -319,13 +350,15 @@ void main() {
     expect(c.read(quickMenuProvider), QuickRow.advanced);
   });
 
-  test('Y jumps to the profile, L and R between the two blocks', () async {
+  test('Y jumps to the profile, L and R switch between tabs', () async {
     final (c, _, shell) = await setUp();
     await press(shell, [NavKey.quickMenu, NavKey.y]);
     expect(c.read(quickMenuProvider), QuickRow.performance);
-    await press(shell, [NavKey.l]);
-    expect(c.read(quickMenuProvider), QuickRow.brightness);
+    expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.controls);
     await press(shell, [NavKey.r]);
+    expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.performance);
+    await press(shell, [NavKey.l]);
+    expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.controls);
     expect(c.read(quickMenuProvider), QuickRow.performance);
     await press(shell, [NavKey.down, NavKey.down, NavKey.y]);
     expect(c.read(quickMenuProvider), QuickRow.performance);
@@ -815,5 +848,61 @@ void main() {
     shell.navigate(NavKey.volumeUp);
     await pumpEventQueue();
     expect(c.read(levelOsdProvider), isNull);
+  });
+
+  test('CPU boost, SMT, CPU cores and help bubble work in Advanced', () async {
+    final port = _Port(
+      cpuBoost: true,
+      smtEnabled: true,
+      cpuCores: const CpuCoresRange(min: 2, max: 16, current: 16),
+    );
+    final (c, _, shell) = await setUp(port: port);
+    shell.navigate(NavKey.quickMenu);
+    await pumpEventQueue();
+
+    // Open Advanced.
+    c
+        .read(modalProvider.notifier)
+        .show(const QuickMenuState(selected: QuickRow.advanced));
+    shell.navigate(NavKey.a);
+    await pumpEventQueue();
+    expect(c.read(quickMenuStateProvider)?.advancedOpen, isTrue);
+
+    // Toggle CPU boost with A and open/close help with + / B.
+    c
+        .read(modalProvider.notifier)
+        .show(
+          const QuickMenuState(selected: QuickRow.cpuBoost, advancedOpen: true),
+        );
+    shell.navigate(NavKey.plus);
+    expect(c.read(quickMenuStateProvider)?.help?.title, 'CPU boost');
+    shell.navigate(NavKey.b);
+    expect(c.read(quickMenuStateProvider)?.help, isNull);
+    expect(c.read(quickMenuStateProvider)?.selected, QuickRow.cpuBoost);
+
+    shell.navigate(NavKey.a);
+    await pumpEventQueue();
+    expect(port.calls, contains('boost:false'));
+    expect(c.read(quickSettingsProvider).cpuBoost, isFalse);
+
+    // Toggle SMT with left/right.
+    c
+        .read(modalProvider.notifier)
+        .show(const QuickMenuState(selected: QuickRow.smt, advancedOpen: true));
+    shell.navigate(NavKey.right);
+    await pumpEventQueue();
+    expect(port.calls, contains('smt:false'));
+    expect(c.read(quickSettingsProvider).smtEnabled, isFalse);
+
+    // Step CPU cores down (SMT is now off -> step of 1).
+    c
+        .read(modalProvider.notifier)
+        .show(
+          const QuickMenuState(selected: QuickRow.cpuCores, advancedOpen: true),
+        );
+    shell.navigate(NavKey.left);
+    await pumpEventQueue();
+    expect(port.calls, contains('cores:15'));
+    expect(c.read(quickSettingsProvider).cpuCores?.current, 15);
   });
 }

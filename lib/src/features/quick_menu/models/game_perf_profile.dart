@@ -17,6 +17,11 @@ enum PerfField {
   performanceProfile,
   tdpWatts,
   gpuClockMhz,
+  cpuBoost,
+  smtEnabled,
+  cpuCores,
+  cpuAffinityCores,
+  epp,
   perfOverlayLevel,
 }
 
@@ -34,6 +39,11 @@ class GamePerfProfile {
     this.performanceProfile,
     this.tdpWatts,
     this.gpuClockMhz,
+    this.cpuBoost,
+    this.smtEnabled,
+    this.cpuCores,
+    this.cpuAffinityCores,
+    this.epp,
     this.perfOverlayLevel,
     this.enhancements = const {},
   });
@@ -52,11 +62,23 @@ class GamePerfProfile {
   final String? performanceProfile;
   final int? tdpWatts;
   final int? gpuClockMhz;
+  final bool? cpuBoost;
+  final bool? smtEnabled;
+  final int? cpuCores;
+
+  /// Nombre de cœurs autorisés via l'affinité CPU (`sched_setaffinity`) :
+  /// `null` hérite du global (tous les cœurs par défaut), `0` force tous les
+  /// cœurs (pour désactiver une limite globale sur un jeu donné).
+  final int? cpuAffinityCores;
+
+  /// Préférence d'énergie CPU (`amd_pstate_epp`) : `null` hérite.
+  final String? epp;
   final PerfOverlayLevel? perfOverlayLevel;
 
   /// Choix des améliorations graphiques (clé d'option → valeur), une clé
-  /// absente héritant de `[settings.enhancements]`. Lus au lancement par
-  /// `EnhancementSession`, pas par `PerfProfileApplier`.
+  /// absente héritant du global (ou de `[settings.enhancements]` avant
+  /// migration). Lus au lancement par `EnhancementSession`, pas par
+  /// `PerfProfileApplier`.
   final Map<String, String> enhancements;
 
   Object? valueOf(PerfField field) => switch (field) {
@@ -70,6 +92,11 @@ class GamePerfProfile {
     PerfField.performanceProfile => performanceProfile,
     PerfField.tdpWatts => tdpWatts,
     PerfField.gpuClockMhz => gpuClockMhz,
+    PerfField.cpuBoost => cpuBoost,
+    PerfField.smtEnabled => smtEnabled,
+    PerfField.cpuCores => cpuCores,
+    PerfField.cpuAffinityCores => cpuAffinityCores,
+    PerfField.epp => epp,
     PerfField.perfOverlayLevel => perfOverlayLevel,
   };
 
@@ -93,6 +120,11 @@ class GamePerfProfile {
     performanceProfile: performanceProfile ?? base.performanceProfile,
     tdpWatts: tdpWatts ?? base.tdpWatts,
     gpuClockMhz: gpuClockMhz ?? base.gpuClockMhz,
+    cpuBoost: cpuBoost ?? base.cpuBoost,
+    smtEnabled: smtEnabled ?? base.smtEnabled,
+    cpuCores: cpuCores ?? base.cpuCores,
+    cpuAffinityCores: cpuAffinityCores ?? base.cpuAffinityCores,
+    epp: epp ?? base.epp,
     perfOverlayLevel: perfOverlayLevel ?? base.perfOverlayLevel,
     enhancements: {...base.enhancements, ...enhancements},
   );
@@ -118,11 +150,21 @@ class GamePerfProfile {
         : performanceProfile,
     tdpWatts: field == PerfField.tdpWatts ? value as int? : tdpWatts,
     gpuClockMhz: field == PerfField.gpuClockMhz ? value as int? : gpuClockMhz,
+    cpuBoost: field == PerfField.cpuBoost ? value as bool? : cpuBoost,
+    smtEnabled: field == PerfField.smtEnabled ? value as bool? : smtEnabled,
+    cpuCores: field == PerfField.cpuCores ? value as int? : cpuCores,
+    cpuAffinityCores: field == PerfField.cpuAffinityCores
+        ? value as int?
+        : cpuAffinityCores,
+    epp: field == PerfField.epp ? value as String? : epp,
     perfOverlayLevel: field == PerfField.perfOverlayLevel
         ? value as PerfOverlayLevel?
         : perfOverlayLevel,
     enhancements: enhancements,
   );
+
+  /// Copie avec [field] remis à `null` (« hériter »).
+  GamePerfProfile withoutField(PerfField field) => withField(field, null);
 
   GamePerfProfile withEnabled({required bool enabled}) => GamePerfProfile(
     enabled: enabled,
@@ -136,6 +178,11 @@ class GamePerfProfile {
     performanceProfile: performanceProfile,
     tdpWatts: tdpWatts,
     gpuClockMhz: gpuClockMhz,
+    cpuBoost: cpuBoost,
+    smtEnabled: smtEnabled,
+    cpuCores: cpuCores,
+    cpuAffinityCores: cpuAffinityCores,
+    epp: epp,
     perfOverlayLevel: perfOverlayLevel,
     enhancements: enhancements,
   );
@@ -143,6 +190,28 @@ class GamePerfProfile {
   GamePerfProfile withEnhancement(String key, String value) => GamePerfProfile(
     enhancements: {key: value},
   ).over(this).withEnabled(enabled: enabled);
+
+  /// Copie avec l'amélioration [key] retirée (revient à hériter).
+  GamePerfProfile withoutEnhancement(String key) => GamePerfProfile(
+    enabled: enabled,
+    fpsLimit: fpsLimit,
+    refreshRate: refreshRate,
+    scalingMode: scalingMode,
+    scalingFilter: scalingFilter,
+    sharpness: sharpness,
+    allowTearing: allowTearing,
+    vrs: vrs,
+    performanceProfile: performanceProfile,
+    tdpWatts: tdpWatts,
+    gpuClockMhz: gpuClockMhz,
+    cpuBoost: cpuBoost,
+    smtEnabled: smtEnabled,
+    cpuCores: cpuCores,
+    cpuAffinityCores: cpuAffinityCores,
+    epp: epp,
+    perfOverlayLevel: perfOverlayLevel,
+    enhancements: Map.unmodifiable({...enhancements}..remove(key)),
+  );
 
   Map<String, Object?> _fieldsJson() => {
     'enabled': enabled,
@@ -182,6 +251,13 @@ class GamePerfProfile {
           : null,
       tdpWatts: i('tdpWatts'),
       gpuClockMhz: i('gpuClockMhz'),
+      cpuBoost: json['cpuBoost'] is bool ? json['cpuBoost']! as bool : null,
+      smtEnabled: json['smtEnabled'] is bool
+          ? json['smtEnabled']! as bool
+          : null,
+      cpuCores: i('cpuCores'),
+      cpuAffinityCores: i('cpuAffinityCores'),
+      epp: json['epp'] is String ? json['epp']! as String : null,
       perfOverlayLevel: e('perfOverlayLevel', PerfOverlayLevel.values),
       enhancements: {
         if (json['enhancements'] case final Map<Object?, Object?> stored)
@@ -232,13 +308,50 @@ class PerfProfiles {
     return override.over(activeGlobal);
   }
 
+  /// Alias lisible de [effectiveFor] : configuration unifiée résolue pour [appId].
+  GamePerfProfile resolveConfigForGame(String appId) => effectiveFor(appId);
+
   PerfProfiles withGlobal(GamePerfProfile profile) =>
       PerfProfiles(global: profile, apps: apps);
+
+  PerfProfiles withGlobalField(PerfField field, Object? value) =>
+      withGlobal(global.withField(field, value));
+
+  PerfProfiles withGlobalEnhancement(String key, String value) =>
+      withGlobal(global.withEnhancement(key, value));
 
   PerfProfiles withApp(String appId, GamePerfProfile profile) => PerfProfiles(
     global: global,
     apps: Map.unmodifiable({...apps, appId: profile}),
   );
+
+  PerfProfiles withGameField(String appId, PerfField field, Object? value) {
+    final current = apps[appId] ?? GamePerfProfile.empty;
+    return withApp(
+      appId,
+      current.withEnabled(enabled: true).withField(field, value),
+    );
+  }
+
+  PerfProfiles withoutGameField(String appId, PerfField field) {
+    final current = apps[appId];
+    if (current == null) return this;
+    return withApp(appId, current.withoutField(field));
+  }
+
+  PerfProfiles withGameEnhancement(String appId, String key, String value) {
+    final current = apps[appId] ?? GamePerfProfile.empty;
+    return withApp(
+      appId,
+      current.withEnabled(enabled: true).withEnhancement(key, value),
+    );
+  }
+
+  PerfProfiles withoutGameEnhancement(String appId, String key) {
+    final current = apps[appId];
+    if (current == null) return this;
+    return withApp(appId, current.withoutEnhancement(key));
+  }
 
   /// « Réinitialiser sur le global ».
   PerfProfiles withoutApp(String appId) => PerfProfiles(

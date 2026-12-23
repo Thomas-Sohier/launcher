@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -89,7 +90,13 @@ class AppCgroups {
     return index < 0 ? null : parts.take(index + 1).join('/');
   }
 
-  File _freezer(String group) => File('$_root$group/cgroup.freeze');
+  static String _relativeCgroup(String group) =>
+      group.startsWith('/') ? group.substring(1) : group;
+
+  String _groupPath(String group) => p.join(_root, _relativeCgroup(group));
+
+  File _freezer(String group) =>
+      File(p.join(_groupPath(group), 'cgroup.freeze'));
 
   bool _exists(String group) => _freezer(group).existsSync();
 
@@ -97,7 +104,7 @@ class AppCgroups {
   Set<int> members(String group) {
     final pids = <int>{};
     try {
-      final directory = Directory('$_root$group');
+      final directory = Directory(_groupPath(group));
       for (final entry in [
         directory,
         ...directory
@@ -106,7 +113,7 @@ class AppCgroups {
       ]) {
         pids.addAll(
           File(
-            '${entry.path}/cgroup.procs',
+            p.join(entry.path, 'cgroup.procs'),
           ).readAsLinesSync().map(int.tryParse).nonNulls,
         );
       }
@@ -124,7 +131,7 @@ class AppCgroups {
 
   bool _write(String group, String file, String value) {
     // Never created: a missing file is a kernel without the feature.
-    final target = File('$_root$group/$file');
+    final target = File(p.join(_groupPath(group), file));
     try {
       if (!target.existsSync()) return false;
       target.writeAsStringSync(value);

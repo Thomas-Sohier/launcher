@@ -20,6 +20,7 @@ set(DAEMON_CORE_SOURCES
   src/ipc_server.cc
   src/process_cgroup.cc
   src/lifecycle_fsm.cc
+  src/legion_go_battery.cc
 )
 
 set(DAEMON_OPTIONAL_LIBS "")
@@ -150,6 +151,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cc")
   target_compile_options(switch-launcherd PRIVATE -Wall -Wextra -Werror)
   target_link_libraries(switch-launcherd PRIVATE switch_launcher_daemon_core)
   install(TARGETS switch-launcherd RUNTIME DESTINATION bin)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/legion_go_battery_main.cc")
+  add_executable(switch-launcher-legion-battery src/legion_go_battery_main.cc)
+  target_compile_options(switch-launcher-legion-battery PRIVATE -Wall -Wextra -Werror)
+  target_link_libraries(switch-launcher-legion-battery PRIVATE switch_launcher_daemon_core)
+  install(TARGETS switch-launcher-legion-battery RUNTIME DESTINATION libexec)
 endif()
 
 enable_testing()

@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/linux/app_cgroups.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
@@ -29,8 +30,8 @@ class CgroupUsage implements UsagePort {
   Future<ProcessUsage?> read(ProcessScope scope) async {
     final group = await _cgroups.ofAsync(scope.id);
     if (group == null) return null;
-    final directory = '$_root$group';
-    final cpu = await _field('$directory/cpu.stat', 'usage_usec');
+    final directory = p.join(_root, _relativeCgroup(group));
+    final cpu = await _field(p.join(directory, 'cpu.stat'), 'usage_usec');
     if (cpu == null) return null;
     return ProcessUsage(
       cpuTime: Duration(microseconds: cpu),
@@ -38,13 +39,19 @@ class CgroupUsage implements UsagePort {
     );
   }
 
+  static String _relativeCgroup(String group) =>
+      group.startsWith('/') ? group.substring(1) : group;
+
   /// `memory.current` minus the inactive file cache, as container tools do:
   /// the kernel takes that cache back before the game would miss memory.
   Future<int?> _memory(String directory) async {
     final current = int.tryParse(
-      (await _read('$directory/memory.current')).trim(),
+      (await _read(p.join(directory, 'memory.current'))).trim(),
     );
-    final cache = await _field('$directory/memory.stat', 'inactive_file');
+    final cache = await _field(
+      p.join(directory, 'memory.stat'),
+      'inactive_file',
+    );
     if (current == null || cache == null) return null;
     return max(0, current - cache);
   }

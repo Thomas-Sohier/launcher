@@ -46,6 +46,15 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   résolution de rendu gamescope) au lancement d'un jeu ou d'une appli, et la
   rétablir au retour au launcher (réglage par application, comme le profil de
   performance).
+- [x] **Menu rapide / profil de performance : bascule CPU Boost, SMT et cœurs
+  CPU** : ajoutés sous *Avancé* dans le menu rapide (`QuickRow.cpuBoost`,
+  `QuickRow.smt`, `QuickRow.cpuCores`), enregistrés par jeu et globalement
+  (`GamePerfProfile`), appliqués via `steamos-manager` (`CpuBoost1`) et
+  `PowerStation` (`org.shadowblip.CPU`), avec bulle d'aide (`+` / `-`,
+  `HelpBubblePanel`). À valider sur la cible (notamment le comportement de
+  `CoresEnabled` quand le SMT est coupé). Note : `CpuScheduler` (`lavd`) sur
+  `SteamOSManager1` lance `scx_loader.service`, mais sans
+  `/etc/scx_loader/config.toml` aucun ordonnanceur `sched_ext` n'est activé.
 - [x] **Grille : marge sous la dernière rangée** : la zone de la grille garde
   la même marge que la rangée au-dessus du pied de page et n'affiche que des
   rangées entières (`gridViewportHeight`) ; une rangée de plus quand il suffit
@@ -695,7 +704,9 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   `gamescopectl` (essai à la main réussi sur Prey le 22/12/2026, pas encore
   depuis le menu), paliers 30, 48, 60, 72, 144 lus dans les arguments de
   gamescope, retour à la limite du profil par défaut en quittant un jeu.
-- [ ] **Fréquence GPU (Q6)** : `DBusSteamOsManager.gpuClock/setGpuClock` (`GpuPerformanceLevel1`, niveau `manual` + `ManualGpuClock`, bornes 800..2700) non exécuté sur la cible ; steamos-manager n'expose qu'une fréquence, pas un couple min/max.
+- [ ] **Fréquence GPU (Q6)** : correction implémentée (rollback `auto` D-Bus sur échec, borne haute jamais réduite en mode `manual`, retry silencieux sur le plancher réel quand `amdgpu` rejette `< 1100 MHz`, `LatestWins`) ; à valider sur la Legion Go.
+- [ ] **Fix boucle tactile EV_ABS** : `_axes.configureDevice` et `_emitAxisNav` filtrés sur `_gamepadPaths`, exclusion des mots-clés `touchscreen`/`touchpad`/`stylus`/`mouse` ; à valider sur la Legion Go.
+- [ ] **Onglet *Performances* du menu rapide** : `SystemMonitorPort` + `LinuxSystemMonitor` (`/proc/stat`, `/proc/meminfo`, `drm`, `hwmon`) + `BatteryStatus.powerWatts` (`EnergyRate`), polling 1 s uniquement quand l'onglet est affiché ; à valider sur la Legion Go (et régénérer `quick_menu_perf_tab_2560x1600.png`).
 - [x] **Overlay mangoapp (Q7)** : relit son fichier à chaud, niveau *FPS* affiché
   pendant Prey (22/12/2026).
 - [ ] **Overlay mangoapp, reste à voir** : contenu des niveaux `compact` et
@@ -764,3 +775,8 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 - [ ] **À essayer avant de l'ajouter aux menus** : VRS, capture d'écran
   (gamescope), définition de rendu par jeu (FSR ne sert que si le jeu tourne
   sous la définition de l'écran).
+- [ ] **Lot du 23/12/2026 (Manettes, Bluetooth, Batterie & Accueil), à valider sur la Legion Go** :
+  - Profil YAML InputPlumber (`QuickAccess -> dbus: ui_quick`, `Guide -> dbus: ui_guide`) : 0 événement `BTN_SOUTH`/`BTN_MODE` reçu sur `Microsoft X-Box 360 pad` en jeu lors de l'appui sur Legion gauche ou droit.
+  - Centre *Manettes & Bluetooth* : activation Bluetooth, scan BlueZ (30 s), appairage + `Trusted=true` + connexion d'une manette Bluetooth réelle, navigation dans le launcher + isolation (`EVIOCGRAB`) via `HybridInputService` sans double-input avec la manette intégrée.
+  - Alerte batterie faible (5–25 % par pas de 5 %) et mode **Éco Max automatique** en jeu (plafond TDP / FPS / 60 Hz sans modifier le profil sauvegardé, hystérésis +3 %, restauration sur secteur, override manuel depuis le menu rapide).
+  - *Filtres sur l'accueil* (`home_filters = false` par défaut → rangée unifiée *Tout*, bascule dans *Paramètres › Accueil › Grille*).

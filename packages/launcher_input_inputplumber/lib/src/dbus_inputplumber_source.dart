@@ -128,6 +128,57 @@ class DBusInputPlumberSource implements InputPlumberSource {
     }
   }
 
+  @override
+  Future<String?> readProfilePath() async {
+    try {
+      return await _guard(() async {
+        final v = await _obj.getProperty(_compositeIface, 'ProfilePath');
+        final path = v.asString();
+        return path.isEmpty ? null : path;
+      });
+    } on InputPlumberException {
+      return null;
+    }
+  }
+
+  @override
+  Future<String?> readProfileYaml() async {
+    try {
+      return await _guard(() async {
+        final response = await _obj.callMethod(
+          _compositeIface,
+          'GetProfileYaml',
+          const [],
+          replySignature: DBusSignature('s'),
+        );
+        final yaml = response.returnValues.first.asString();
+        return yaml.isEmpty ? null : yaml;
+      });
+    } on InputPlumberException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> loadProfileFromYaml(String yaml) => _guard(() async {
+        await _obj.callMethod(
+          _compositeIface,
+          'LoadProfileFromYaml',
+          [DBusString(yaml)],
+          replySignature: DBusSignature(''),
+        );
+      });
+
+  @override
+  Future<void> loadProfilePath(String path) => _guard(() async {
+        await _obj.callMethod(
+          _compositeIface,
+          'LoadProfilePath',
+          [DBusString(path)],
+          replySignature: DBusSignature(''),
+        );
+      });
+
   static String _pathOf(DBusValue v) =>
       v is DBusObjectPath ? v.value : v.asString();
 

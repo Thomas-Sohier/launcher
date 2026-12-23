@@ -107,12 +107,18 @@ void main() {
     expect(await const UnsupportedSystemInfo().read(), const SystemInfo());
   });
 
-  group('About rows', () {
+  group('System information rows', () {
     Map<String, String> values(SettingsView view, {String language = 'fr'}) {
-      final about = kSettingsSchema.firstWhere((cat) => cat.title == 'About');
+      final system = kSettingsSchema.firstWhere((cat) => cat.title == 'System');
+      final version = system.rows.firstWhere((row) => row.label == 'Version');
+      final info = system.rows.firstWhere(
+        (row) => row.label == 'System information',
+      );
+      final strings = AppStrings(language);
       return {
-        for (final row in about.rows)
-          row.label: row.value!(view, const Settings(), AppStrings(language)),
+        version.label: version.value!(view, const Settings(), strings),
+        for (final row in info.subRows)
+          row.label: row.value!(view, const Settings(), strings),
       };
     }
 

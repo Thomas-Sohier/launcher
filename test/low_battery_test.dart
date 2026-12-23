@@ -92,16 +92,16 @@ void main() {
     test('each machine threshold once per discharge', () {
       final tracker = LowBatteryTracker();
       expect(tracker.machine(null), isNull);
-      expect(tracker.machine(_at(15)), isNull);
-      expect(tracker.machine(_at(14)), BatteryAlertLevel.low);
+      expect(tracker.machine(_at(16)), isNull);
+      expect(tracker.machine(_at(15)), BatteryAlertLevel.low);
       expect(tracker.machine(_at(13)), isNull);
       expect(tracker.machine(_at(5)), BatteryAlertLevel.critical);
       expect(tracker.machine(_at(4)), isNull);
       // A reading that wobbles back up does not re-arm.
+      expect(tracker.machine(_at(16)), isNull);
       expect(tracker.machine(_at(15)), isNull);
-      expect(tracker.machine(_at(14)), isNull);
-      expect(tracker.machine(_at(14, BatteryCharge.charging)), isNull);
-      expect(tracker.machine(_at(14)), BatteryAlertLevel.low);
+      expect(tracker.machine(_at(15, BatteryCharge.charging)), isNull);
+      expect(tracker.machine(_at(15)), BatteryAlertLevel.low);
     });
 
     test('a launch below the critical level warns once', () {
@@ -109,6 +109,58 @@ void main() {
       expect(tracker.machine(_at(3)), BatteryAlertLevel.critical);
       expect(tracker.machine(_at(10)), isNull);
     });
+
+    test(
+      'warningPercent configures low alert threshold and 0 disables all',
+      () {
+        final off = LowBatteryTracker();
+        expect(off.machine(_at(25), warningPercent: 0), isNull);
+        expect(off.machine(_at(10), warningPercent: 0), isNull);
+        expect(off.machine(_at(3), warningPercent: 0), isNull);
+
+        for (final threshold in [5, 10, 15, 20, 25]) {
+          final tracker = LowBatteryTracker();
+          expect(
+            tracker.machine(_at(threshold + 1), warningPercent: threshold),
+            isNull,
+          );
+          expect(
+            tracker.machine(_at(threshold), warningPercent: threshold),
+            threshold <= criticalBatteryPercent
+                ? BatteryAlertLevel.critical
+                : BatteryAlertLevel.low,
+          );
+          // Deduplicated on same discharge.
+          expect(
+            tracker.machine(_at(threshold), warningPercent: threshold),
+            isNull,
+          );
+          if (threshold > criticalBatteryPercent) {
+            expect(
+              tracker.machine(
+                _at(criticalBatteryPercent),
+                warningPercent: threshold,
+              ),
+              BatteryAlertLevel.critical,
+            );
+          }
+          // Plugging in re-arms both.
+          expect(
+            tracker.machine(
+              _at(threshold, BatteryCharge.charging),
+              warningPercent: threshold,
+            ),
+            isNull,
+          );
+          expect(
+            tracker.machine(_at(threshold), warningPercent: threshold),
+            threshold <= criticalBatteryPercent
+                ? BatteryAlertLevel.critical
+                : BatteryAlertLevel.low,
+          );
+        }
+      },
+    );
 
     test('each controller once until recharged', () {
       final tracker = LowBatteryTracker();
@@ -127,6 +179,29 @@ void main() {
       expect(tracker.controllers([low]), [low]);
       // A second pad of the same name has its own alert.
       expect(tracker.controllers([low, low]), [low]);
+    });
+
+    test('controller warningPercent configures threshold and 0 disables', () {
+      const p20 = ControllerBattery(name: 'Pad', percent: 20);
+      const p15 = ControllerBattery(name: 'Pad', percent: 15);
+      const p5 = ControllerBattery(name: 'Pad', percent: 5);
+
+      final off = LowBatteryTracker();
+      expect(off.controllers([p20, p15, p5], warningPercent: 0), isEmpty);
+
+      final at15 = LowBatteryTracker();
+      expect(at15.controllers([p20], warningPercent: 15), isEmpty);
+      expect(at15.controllers([p15], warningPercent: 15), [p15]);
+      // Already alerted at 15%, stays quiet at 5%.
+      expect(at15.controllers([p5], warningPercent: 15), isEmpty);
+      // Charging resets so next discharge alerts again.
+      expect(
+        at15.controllers(const [
+          ControllerBattery(name: 'Pad', percent: 15, charging: true),
+        ], warningPercent: 15),
+        isEmpty,
+      );
+      expect(at15.controllers([p15], warningPercent: 15), [p15]);
     });
   });
 

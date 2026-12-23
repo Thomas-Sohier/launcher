@@ -16,6 +16,7 @@ import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/cpu_affinity/cpu_affinity_strategy.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_connector.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
@@ -31,6 +32,7 @@ import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/sway/sway_compositor.dart';
 import 'package:switch_launcher/src/sway/sway_connector.dart';
@@ -124,10 +126,36 @@ final processPortProvider = Provider<ProcessPort>((ref) {
     closeSteamAfterGame: () => ref.read(settingsProvider).closeSteamAfterGame,
   );
   ref.onDispose(port.dispose);
-  // Read at each launch: the choices and the installed systems may change.
+  // Read at each launch: resolve the game's unified config once, apply
+  // enhancements, and wrap the command/env with CPU affinity when requested.
   return EnhancedProcess(
     port,
-    (application) => ref.read(enhancementSessionProvider).prepare(application),
+    (application) async {
+      final prepared = await ref
+          .read(enhancementSessionProvider)
+          .prepare(application);
+      final profiles = await ref.read(perfProfilesProvider.future);
+      final config = profiles.resolveConfigForGame(application.id);
+      final cores = config.cpuAffinityCores;
+      if (cores == null || cores <= 0) return prepared;
+      final topology = await ref.read(cpuTopologyProvider.future);
+      final cpuIds = topology.logicalCpusFor(
+        physicalCores: cores,
+        smtEnabled: config.smtEnabled ?? true,
+      );
+      if (cpuIds.isEmpty) return prepared;
+      final strategy = selectCpuAffinityStrategy(
+        prepared.launchSpec,
+        exeRunner: ref.read(settingsProvider).exeRunner,
+      );
+      final nextSpec = strategy.apply(prepared.launchSpec, cpuIds);
+      if (nextSpec == prepared.launchSpec) return prepared;
+      Log.process.info(
+        'cpu affinity for "${application.id}": '
+        'cores=$cores smt=${config.smtEnabled ?? true} cpus=${cpuIds.join(',')}',
+      );
+      return _AffinityPrepared(prepared, nextSpec);
+    },
     onStoreIssue: (issue) =>
         ref.read(enhancementSessionProvider).leftOut(issue),
   );
@@ -317,3 +345,24 @@ final compositorWarningProvider = Provider<String?>((ref) {
     compositorBootProvider.select((async) => async.value?.warning),
   );
 });
+
+class _AffinityPrepared implements CatalogApplication {
+  const _AffinityPrepared(this._application, this.launchSpec);
+
+  final CatalogApplication _application;
+
+  @override
+  final ApplicationLaunchSpec launchSpec;
+  @override
+  String get id => _application.id;
+  @override
+  String get title => _application.title;
+  @override
+  String? get subtitle => _application.subtitle;
+  @override
+  String? get badge => _application.badge;
+  @override
+  Uri? get artwork => _application.artwork;
+  @override
+  CatalogSource get source => _application.source;
+}

@@ -10,6 +10,10 @@
 #include <X11/extensions/Xrandr.h>
 #endif
 
+#ifdef SWITCH_LAUNCHER_HAVE_XI
+#include <X11/extensions/XInput2.h>
+#endif
+
 #include <unistd.h>
 
 #include <algorithm>
@@ -122,6 +126,20 @@ bool X11EglBackend::initialize() {
   if (has_xrandr_) {
     XRRSelectInput(display_, static_cast<Window>(root_window_),
                    RRScreenChangeNotifyMask);
+  }
+#endif
+
+#ifdef SWITCH_LAUNCHER_HAVE_XI
+  int xi_event_base = 0;
+  int xi_error_base = 0;
+  if (XQueryExtension(display_, "XInputExtension", &xi_opcode_,
+                      &xi_event_base, &xi_error_base) != 0) {
+    int xi_major = 2;
+    int xi_minor = 2;
+    if (XIQueryVersion(display_, &xi_major, &xi_minor) == Success &&
+        (xi_major > 2 || (xi_major == 2 && xi_minor >= 2))) {
+      has_xi_ = true;
+    }
   }
 #endif
 
@@ -324,7 +342,7 @@ bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
   swa.background_pixel = 0;
   swa.event_mask = StructureNotifyMask | ExposureMask | KeyPressMask |
                    KeyReleaseMask | ButtonPressMask | ButtonReleaseMask |
-                   PointerMotionMask;
+                   PointerMotionMask | EnterWindowMask | LeaveWindowMask;
 
   const unsigned long mask =
       CWColormap | CWBorderPixel | CWBackPixel | CWEventMask;
@@ -347,6 +365,20 @@ bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
   entry->colormap = static_cast<unsigned long>(colormap);
 
   applyWindowHints(*entry, rect);
+
+#ifdef SWITCH_LAUNCHER_HAVE_XI
+  if (has_xi_) {
+    XIEventMask evmask;
+    unsigned char mask_bytes[XIMaskLen(XI_LASTEVENT)] = {};
+    XISetMask(mask_bytes, XI_TouchBegin);
+    XISetMask(mask_bytes, XI_TouchUpdate);
+    XISetMask(mask_bytes, XI_TouchEnd);
+    evmask.deviceid = XIAllMasterDevices;
+    evmask.mask_len = sizeof(mask_bytes);
+    evmask.mask = mask_bytes;
+    XISelectEvents(display_, win, &evmask, 1);
+  }
+#endif
 
   if (role == SurfaceRole::kGuide && options_.steam_overlay_support) {
     // Declare overlay hidden before any map occurs.
@@ -456,14 +488,22 @@ void X11EglBackend::setAcceptInput(unsigned long window, bool accept) {
 
 void X11EglBackend::fitViewToMonitor(ViewEntry& entry) {
   const MonitorRect rect = queryPrimaryMonitor();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return;
+  }
+  const SurfaceSize prev = tracker_.size(entry.id);
+  const SurfaceSize next{
+      .width = rect.width,
+      .height = rect.height,
+      .pixel_ratio = prev.pixel_ratio > 0.0 ? prev.pixel_ratio : 1.0,
+  };
   XMoveResizeWindow(display_, static_cast<Window>(entry.window), rect.x, rect.y,
                     static_cast<unsigned int>(rect.width),
                     static_cast<unsigned int>(rect.height));
-  tracker_.setConfigured(entry.id, SurfaceSize{
-                                       .width = rect.width,
-                                       .height = rect.height,
-                                       .pixel_ratio = 1.0,
-                                   });
+  tracker_.setConfigured(entry.id, next);
+  if (resize_handler_ && next != prev) {
+    resize_handler_(entry.id, next);
+  }
 }
 
 bool X11EglBackend::makeCurrent(ViewId id) {
@@ -591,18 +631,58 @@ void X11EglBackend::dispatchEvents() {
     }
 #endif
 
+#ifdef SWITCH_LAUNCHER_HAVE_XI
+    if (has_xi_ && ev.type == GenericEvent &&
+        ev.xcookie.extension == xi_opcode_ &&
+        XGetEventData(display_, &ev.xcookie)) {
+      const auto* di = static_cast<const XIDeviceEvent*>(ev.xcookie.data);
+      if (di != nullptr && pointer_handler_) {
+        ViewEntry* entry =
+            findByWindow(static_cast<unsigned long>(di->event));
+        if (entry != nullptr) {
+          const int64_t ts_us = static_cast<int64_t>(di->time) * 1000LL;
+          std::vector<NormalizedPointerEvent> events;
+          switch (ev.xcookie.evtype) {
+            case XI_TouchBegin:
+              events = input_router_.touchDown(entry->id, di->detail,
+                                               di->event_x, di->event_y, ts_us);
+              break;
+            case XI_TouchUpdate:
+              events = input_router_.touchMove(di->detail, di->event_x,
+                                               di->event_y, ts_us);
+              break;
+            case XI_TouchEnd:
+              events = input_router_.touchUp(di->detail, ts_us);
+              break;
+            default:
+              break;
+          }
+          if (!events.empty()) {
+            pointer_handler_(events);
+          }
+        }
+      }
+      XFreeEventData(display_, &ev.xcookie);
+      continue;
+    }
+#endif
+
     switch (ev.type) {
       case ConfigureNotify: {
         ViewEntry* entry =
             findByWindow(static_cast<unsigned long>(ev.xconfigure.window));
         if (entry != nullptr && ev.xconfigure.width > 0 &&
             ev.xconfigure.height > 0) {
-          tracker_.setConfigured(entry->id,
-                                 SurfaceSize{
-                                     .width = ev.xconfigure.width,
-                                     .height = ev.xconfigure.height,
-                                     .pixel_ratio = 1.0,
-                                 });
+          const SurfaceSize prev = tracker_.size(entry->id);
+          const SurfaceSize next{
+              .width = ev.xconfigure.width,
+              .height = ev.xconfigure.height,
+              .pixel_ratio = prev.pixel_ratio > 0.0 ? prev.pixel_ratio : 1.0,
+          };
+          tracker_.setConfigured(entry->id, next);
+          if (resize_handler_ && next != prev) {
+            resize_handler_(entry->id, next);
+          }
         }
         break;
       }
@@ -615,6 +695,78 @@ void X11EglBackend::dispatchEvents() {
               findByWindow(static_cast<unsigned long>(ev.xclient.window));
           if (entry != nullptr) {
             setVisible(entry->id, SurfaceMode::kHidden);
+          }
+        }
+        break;
+      }
+      case EnterNotify: {
+        ViewEntry* entry =
+            findByWindow(static_cast<unsigned long>(ev.xcrossing.window));
+        if (entry != nullptr && pointer_handler_) {
+          const int64_t ts_us =
+              static_cast<int64_t>(ev.xcrossing.time) * 1000LL;
+          auto events = input_router_.pointerEnter(
+              entry->id, static_cast<double>(ev.xcrossing.x),
+              static_cast<double>(ev.xcrossing.y), ts_us);
+          if (!events.empty()) {
+            pointer_handler_(events);
+          }
+        }
+        break;
+      }
+      case LeaveNotify: {
+        if (pointer_handler_) {
+          const int64_t ts_us =
+              static_cast<int64_t>(ev.xcrossing.time) * 1000LL;
+          auto events = input_router_.pointerLeave(ts_us);
+          if (!events.empty()) {
+            pointer_handler_(events);
+          }
+        }
+        break;
+      }
+      case MotionNotify: {
+        ViewEntry* entry =
+            findByWindow(static_cast<unsigned long>(ev.xmotion.window));
+        if (entry != nullptr && pointer_handler_) {
+          const int64_t ts_us =
+              static_cast<int64_t>(ev.xmotion.time) * 1000LL;
+          auto events = input_router_.pointerMotion(
+              entry->id, static_cast<double>(ev.xmotion.x),
+              static_cast<double>(ev.xmotion.y), ts_us);
+          if (!events.empty()) {
+            pointer_handler_(events);
+          }
+        }
+        break;
+      }
+      case ButtonPress:
+      case ButtonRelease: {
+        ViewEntry* entry =
+            findByWindow(static_cast<unsigned long>(ev.xbutton.window));
+        int64_t button = 0;
+        switch (ev.xbutton.button) {
+          case Button1:
+            button = kPointerButtonPrimary;
+            break;
+          case Button2:
+            button = kPointerButtonMiddle;
+            break;
+          case Button3:
+            button = kPointerButtonSecondary;
+            break;
+          default:
+            break;
+        }
+        if (entry != nullptr && button != 0 && pointer_handler_) {
+          const int64_t ts_us =
+              static_cast<int64_t>(ev.xbutton.time) * 1000LL;
+          auto events = input_router_.pointerButton(
+              entry->id, button, ev.type == ButtonPress,
+              static_cast<double>(ev.xbutton.x),
+              static_cast<double>(ev.xbutton.y), ts_us);
+          if (!events.empty()) {
+            pointer_handler_(events);
           }
         }
         break;

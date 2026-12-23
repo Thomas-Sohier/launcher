@@ -33,6 +33,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           slideFrom: .025,
         ),
       ),
+      GoRoute(
+        path: '/game-config',
+        pageBuilder: (context, state) =>
+            _page(context, state, const GameConfigContainer(), slideFrom: .025),
+      ),
     ],
   );
   ref.onDispose(router.dispose);

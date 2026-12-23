@@ -151,7 +151,7 @@ void main() {
     await container.read(configProvider.future);
     final shell = container.read(shellControllerProvider.notifier)
       ..openSettings();
-    final category = kSettingsSchema.indexWhere((c) => c.title == 'Display');
+    final category = kSettingsSchema.indexWhere((c) => c.title == 'Appearance');
     final row = kSettingsSchema[category].rows.indexWhere(
       (r) => r.label == 'Animations',
     );
@@ -251,12 +251,10 @@ void main() {
       expect(find.byType(HomeContainer), findsNothing);
       expect(tester.getTopLeft(find.byType(SettingsContainer)), Offset.zero);
 
-      // Down the Display category to its last row: the list is there at once.
-      for (var i = 0; i < 4; i++) {
-        shell.navigate(NavKey.down);
-      }
+      // Down the Appearance category to its last row: the list is there at once.
+      shell.navigate(NavKey.down);
       shell.navigate(NavKey.a);
-      expect(container.read(settingsNavProvider).category.title, 'Display');
+      expect(container.read(settingsNavProvider).category.title, 'Appearance');
       for (var i = 0; i < 8; i++) {
         shell.navigate(NavKey.down);
       }
@@ -310,8 +308,11 @@ void main() {
         return moving - at(text);
       }
 
-      shell.navigate(NavKey.r);
-      final library = await midway('Steam games');
+      final libraryIndex = kSettingsSchema.indexWhere(
+        (c) => c.title == 'Library',
+      );
+      container.read(settingsNavProvider.notifier).selectCategory(libraryIndex);
+      final library = await midway('Automatic sources');
       expect((library.dx, library.dy > 0), (0, true));
 
       container.read(settingsNavProvider.notifier).openGameFolders();
@@ -319,7 +320,7 @@ void main() {
       expect((folders.dx > 0, folders.dy), (true, 0));
 
       shell.navigate(NavKey.b);
-      final back = await midway('Steam games');
+      final back = await midway('Automatic sources');
       expect((back.dx < 0, back.dy), (true, 0));
     });
 

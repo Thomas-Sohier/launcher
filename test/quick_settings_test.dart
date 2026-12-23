@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/backlight.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/cpu_control_source.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_quick_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/steamos_manager_source.dart';
@@ -11,6 +12,7 @@ class _Steamos implements SteamOsManagerSource {
   String current = 'balanced';
   int? watts;
   bool tdpExposed = true;
+  bool? boost;
 
   @override
   Future<List<String>> availableProfiles() async => [
@@ -34,6 +36,10 @@ class _Steamos implements SteamOsManagerSource {
   Future<void> setGpuClock(int mhz) async {}
   @override
   Future<void> resetGpuClock() async {}
+  @override
+  Future<bool?> cpuBoost() async => boost;
+  @override
+  Future<void> setCpuBoost({required bool enabled}) async => boost = enabled;
 
   bool closed = false;
   bool failClose = false;
@@ -43,6 +49,31 @@ class _Steamos implements SteamOsManagerSource {
     if (failClose) throw StateError('close');
     closed = true;
   }
+}
+
+class _Cpu implements CpuControlSource {
+  bool? boost = true;
+  bool? smt = true;
+  int totalCores = 16;
+  int enabledCores = 16;
+  bool closed = false;
+
+  @override
+  Future<bool?> boostEnabled() async => boost;
+  @override
+  Future<void> setBoostEnabled({required bool enabled}) async =>
+      boost = enabled;
+  @override
+  Future<bool?> smtEnabled() async => smt;
+  @override
+  Future<void> setSmtEnabled({required bool enabled}) async => smt = enabled;
+  @override
+  Future<({int count, int enabled})?> cores() async =>
+      (count: totalCores, enabled: enabledCores);
+  @override
+  Future<void> setCoresEnabled(int count) async => enabledCores = count;
+  @override
+  Future<void> close() async => closed = true;
 }
 
 class _Logind implements LogindBrightnessSink {
@@ -215,4 +246,90 @@ void main() {
     expect(top.stepped(-1).stepped(-1).manual, isFalse);
     expect(top.stepped(-1).stepped(-1).target, isNull);
   });
+
+  test(
+    'LinuxQuickSettings reads and writes CPU boost, SMT and cores',
+    () async {
+      final steamos = _Steamos()..boost = false;
+      final cpu = _Cpu();
+      final settings = LinuxQuickSettings(steamos: steamos, cpu: cpu);
+
+      final read = await settings.read();
+      expect(read.cpuBoost, isFalse);
+      expect(read.smtEnabled, isTrue);
+      expect(read.cpuCores, const CpuCoresRange(min: 2, max: 16, current: 16));
+
+      await settings.setCpuBoost(enabled: true);
+      expect(steamos.boost, isTrue);
+
+      await settings.setSmt(enabled: false);
+      expect(cpu.smt, isFalse);
+
+      await settings.setCpuCores(8);
+      expect(cpu.enabledCores, 8);
+
+      await settings.dispose();
+      expect(cpu.closed, isTrue);
+    },
+  );
+
+  test(
+    'GPU clock shrinks neither max nor throws when manual mode raises floor',
+    () async {
+      final steamos = _LegionGpuSteamos();
+      final settings = LinuxQuickSettings(steamos: steamos);
+
+      // Auto mode advertises 800..2700.
+      final initial = await settings.read();
+      expect(
+        initial.gpuClock,
+        const GpuClockRange(min: 800, max: 2700, current: 800, manual: false),
+      );
+
+      // Stepping up requests 800 MHz, which fails once and raises floor to 1100
+      // while reporting max=1100 in manual mode.
+      final requested = initial.gpuClock!.stepped(1);
+      expect(requested.target, 800);
+      await settings.setGpuClock(requested.target);
+
+      expect(steamos.calls, [800, 1100]);
+      final after = await settings.read();
+      expect(
+        after.gpuClock,
+        const GpuClockRange(min: 1100, max: 2700, current: 1100, manual: true),
+      );
+
+      // Stepping up now climbs cleanly from 1100 -> 1200 .. 2700.
+      final next = after.gpuClock!.stepped(1);
+      expect((next.manual, next.current), (true, 1200));
+      var top = after.gpuClock!;
+      for (var i = 0; i < 30; i++) {
+        top = top.stepped(1);
+      }
+      expect(top.current, 2700);
+    },
+  );
+}
+
+class _LegionGpuSteamos extends _Steamos {
+  bool manual = false;
+  int currentClock = 800;
+  final calls = <int>[];
+
+  @override
+  Future<GpuClockInfo?> gpuClock() async => manual
+      ? GpuClockInfo(min: 1100, max: 1100, current: currentClock, manual: true)
+      : GpuClockInfo(min: 800, max: 2700, current: currentClock, manual: false);
+
+  @override
+  Future<void> setGpuClock(int mhz) async {
+    calls.add(mhz);
+    if (mhz < 1100) {
+      manual = true;
+      currentClock = 1100;
+      throw StateError('rejected clock $mhz < 1100');
+    }
+    manual = true;
+    currentClock = mhz;
+  }
 }

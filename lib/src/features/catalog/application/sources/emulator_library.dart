@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/catalog/application/sources/source_
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
+import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 
 /// Downloads [url]; null on any failure.
 typedef CoverDownloader = Future<Uint8List?> Function(Uri url);
@@ -120,10 +121,7 @@ class EmulatorLibrary implements AppSourcePort {
       return null;
     }
     try {
-      await file.parent.create(recursive: true);
-      final partial = File('${file.path}.part');
-      await partial.writeAsBytes(bytes, flush: true);
-      await partial.rename(file.path);
+      await atomicWriteBytes(file.path, bytes);
     } on FileSystemException {
       // Shown this time, fetched again next scan.
     }

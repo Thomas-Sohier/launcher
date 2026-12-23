@@ -78,7 +78,18 @@ String? _actionLabel(
   final category = nav.category;
   if (!nav.onContent) {
     return category.listsApplications ||
-            category.selectableRowIndexesFor(settings).isNotEmpty
+            category
+                .selectableRowIndexesFor(
+                  settings,
+                  screenBlanking: structure.screenBlanking,
+                  chargeLimit: structure.chargeLimit,
+                  hasBattery: structure.hasBattery,
+                  canLearnGuide: structure.canLearnGuide,
+                  ledControl: structure.ledControl,
+                  rumbleControl: structure.rumbleControl,
+                  missing: structure.missingEnhancements,
+                )
+                .isNotEmpty
         ? 'Select'
         : null;
   }
@@ -93,6 +104,8 @@ String? _actionLabel(
       };
     case GameFoldersSubPage():
       return nav.rowIndex == 0 ? 'Add' : 'Remove';
+    case SubMenuSubPage():
+      break;
     case null:
       if (category.listsApplications) {
         return nav.rowIndex == 0 ? 'Add' : 'Open';
@@ -100,8 +113,7 @@ String? _actionLabel(
   }
   final row = nav.row;
   if (row == null || !row.isSelectable) return null;
-  if (row.opensHelp(structure.missingEnhancements)) return 'Help';
-  if (row.navigates) return 'Open';
+  if (row.navigates || row.isSubMenu) return 'Open';
   if (row.isCommand) return 'Run';
   if (row.opensKeyboard) return 'Edit';
   if (row.editor != null) return 'Adjust';

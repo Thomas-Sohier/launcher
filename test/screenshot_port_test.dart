@@ -1,0 +1,50 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/features/screenshot/application/linux_screenshot.dart';
+import 'package:switch_launcher/src/features/screenshot/application/screenshot_port.dart';
+
+void main() {
+  group('LinuxScreenshot', () {
+    test(
+      'creates directory and calls grim with timestamped PNG path',
+      () async {
+        final calls = <List<String>>[];
+        String? createdDir;
+        final port = LinuxScreenshot(
+          directory: '/tmp/test-shots',
+          clock: () => DateTime(2026, 12, 23, 14, 5, 9),
+          mkdir: (path) async => createdDir = path,
+          runner: (exe, args) async {
+            calls.add([exe, ...args]);
+            return ProcessResult(0, 0, '', '');
+          },
+        );
+
+        final name = await port.capture();
+        expect(createdDir, '/tmp/test-shots');
+        expect(name, 'screenshot-20261223-140509.png');
+        expect(calls, [
+          ['grim', '/tmp/test-shots/screenshot-20261223-140509.png'],
+        ]);
+      },
+    );
+
+    test('wraps non-zero exit code in ScreenshotException', () async {
+      final port = LinuxScreenshot(
+        directory: '/tmp/test-shots',
+        mkdir: (_) async {},
+        runner: (_, _) async => ProcessResult(0, 1, '', 'compositor failed'),
+      );
+      await expectLater(port.capture(), throwsA(isA<ScreenshotException>()));
+    });
+  });
+
+  group('UnsupportedScreenshot', () {
+    test('reports unsupported and throws ScreenshotException', () async {
+      const port = UnsupportedScreenshot();
+      expect(port.isSupported, isFalse);
+      await expectLater(port.capture(), throwsA(isA<ScreenshotException>()));
+    });
+  });
+}

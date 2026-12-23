@@ -1,8 +1,9 @@
 // What each line of the quick menu shows: icons, labels and the value of a
 // row, derived so that a row only rebuilds when its own content changes.
 
+import 'package:flutter/widgets.dart' show IconData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -10,46 +11,15 @@ import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_pr
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
-import 'package:switch_launcher/src/features/quick_menu/presentation/quick_labels.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/epp_providers.dart';
 
-const quickIcons = <QuickRow, IconData>{
-  QuickRow.brightness: Icons.light_mode_rounded,
-  QuickRow.volume: Icons.volume_up_rounded,
-  QuickRow.wifi: Icons.wifi_rounded,
-  QuickRow.bluetooth: Icons.bluetooth_rounded,
-  QuickRow.airplane: Icons.airplanemode_active_rounded,
-  QuickRow.touchpad: Icons.touch_app_rounded,
-  QuickRow.gyroscope: Icons.screen_rotation_rounded,
-  QuickRow.performance: Icons.speed_rounded,
-  QuickRow.fpsLimit: Icons.timer_rounded,
-  QuickRow.scalingFilter: Icons.aspect_ratio_rounded,
-  QuickRow.overlay: Icons.monitor_heart_rounded,
-  QuickRow.advanced: Icons.tune_rounded,
-  QuickRow.tdp: Icons.bolt_rounded,
-  QuickRow.gpuClock: Icons.developer_board_rounded,
-  QuickRow.sharpness: Icons.deblur_rounded,
-};
-
-const quickRowLabels = <QuickRow, String>{
-  QuickRow.brightness: 'Brightness',
-  QuickRow.volume: 'Volume',
-  QuickRow.wifi: 'Wi-Fi',
-  QuickRow.bluetooth: 'Bluetooth',
-  QuickRow.airplane: 'Airplane',
-  QuickRow.touchpad: 'Touchpad',
-  QuickRow.gyroscope: 'Gyroscope',
-  QuickRow.performance: 'Mode',
-  QuickRow.fpsLimit: 'Frame rate',
-  QuickRow.scalingFilter: 'Image',
-  QuickRow.overlay: 'Stats',
-  QuickRow.advanced: 'Advanced',
-  QuickRow.tdp: 'Power (TDP)',
-  QuickRow.gpuClock: 'GPU clock',
-  QuickRow.sharpness: 'Sharpness',
-};
+export 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart'
+    show quickIcons, quickRowHelp, quickRowLabels;
 
 IconData quickIcon(QuickItem item) => switch (item) {
   final QuickRow row => quickIcons[row]!,
@@ -85,6 +55,8 @@ final quickRowViewProvider = Provider.autoDispose
         strings,
         ref.watch(quickSettingsProvider),
         ref.watch(perfMenuProvider),
+        ref.watch(audioRoutesProvider),
+        ref.watch(eppStateProvider),
       );
       return (
         text: values.text(row),
@@ -120,19 +92,32 @@ QuickRowView _pinView(Ref ref, EnhancementOption option, AppStrings strings) {
 }
 
 class _Values {
-  const _Values(this.strings, this.settings, this.perf);
+  const _Values(
+    this.strings,
+    this.settings,
+    this.perf,
+    this.audioRoutes,
+    this.epp,
+  );
 
   final AppStrings strings;
   final QuickSettings settings;
   final PerfMenuState perf;
+  final List<AudioRoute> audioRoutes;
+  final EppState epp;
 
   String text(QuickRow row) {
     final tdp = settings.tdp;
     final gpu = settings.gpuClock;
+    final cores = settings.cpuCores;
     final display = perf.display;
     return switch (row) {
       QuickRow.brightness => quickPercent(settings.brightness),
       QuickRow.volume => quickPercent(settings.volume),
+      QuickRow.audioOutput =>
+        audioRoutes.where((r) => r.isDefault).firstOrNull?.name ??
+            audioRoutes.firstOrNull?.name ??
+            '—',
       QuickRow.fpsLimit =>
         (display.fpsLimit ?? 0) == 0
             ? strings.text('No limit')
@@ -149,6 +134,16 @@ class _Values {
         gpu?.manual ?? false
             ? '${gpu!.current} MHz'
             : strings.text('Automatic'),
+      QuickRow.cpuBoost => strings.text(
+        (settings.cpuBoost ?? false) ? 'On' : 'Off',
+      ),
+      QuickRow.smt => strings.text(
+        (settings.smtEnabled ?? false) ? 'On' : 'Off',
+      ),
+      QuickRow.cpuCores =>
+        cores == null ? '—' : '${cores.current} / ${cores.max}',
+      QuickRow.epp =>
+        epp.current == null ? '—' : eppPreferenceLabel(strings, epp.current!),
       QuickRow.sharpness => '${display.sharpness ?? 0}',
       QuickRow.wifi ||
       QuickRow.bluetooth ||
@@ -167,6 +162,7 @@ class _Values {
   double? fraction(QuickRow row) {
     final tdp = settings.tdp;
     final gpu = settings.gpuClock;
+    final cores = settings.cpuCores;
     return switch (row) {
       QuickRow.brightness => settings.brightness,
       QuickRow.volume => settings.volume,
@@ -176,6 +172,8 @@ class _Values {
         gpu == null || !gpu.manual
             ? 0
             : _fraction(gpu.current, gpu.min, gpu.max),
+      QuickRow.cpuCores =>
+        cores == null ? 0 : _fraction(cores.current, cores.min, cores.max),
       QuickRow.sharpness =>
         (perf.display.sharpness ?? 0) / DisplayPerfPort.maxSharpness,
       _ => null,

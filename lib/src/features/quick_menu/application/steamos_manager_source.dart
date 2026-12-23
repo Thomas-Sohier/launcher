@@ -17,6 +17,10 @@ abstract interface class SteamOsManagerSource {
   /// Rend la main au pilote (niveau `auto`).
   Future<void> resetGpuClock();
 
+  /// Null si l'interface `CpuBoost1` n'est pas exposée.
+  Future<bool?> cpuBoost();
+  Future<void> setCpuBoost({required bool enabled});
+
   Future<void> close();
 }
 

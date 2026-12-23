@@ -31,6 +31,13 @@ class LinuxScreenPower implements ScreenPowerPort {
       ['gamescopectl', 'drm_sleep_${screen}_screen', if (on) '0' else '1'],
   ];
 
+  /// Fixed argv for toggling only the internal screen.
+  static List<String> internalArgv({required bool on}) => [
+    'gamescopectl',
+    'drm_sleep_internal_screen',
+    if (on) '0' else '1',
+  ];
+
   @override
   bool get isSupported => true;
 
@@ -50,6 +57,15 @@ class LinuxScreenPower implements ScreenPowerPort {
       }
     }
     if (failure != null) throw ScreenPowerException(failure.message);
+  }
+
+  @override
+  Future<void> setInternalOn(bool on) async {
+    try {
+      await _run.checked(internalArgv(on: on));
+    } on CommandException catch (e) {
+      throw ScreenPowerException(e.message);
+    }
   }
 
   @override

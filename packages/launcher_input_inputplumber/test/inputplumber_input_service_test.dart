@@ -38,6 +38,37 @@ class FakeSource implements InputPlumberSource {
   final targets = <List<String>>[];
   @override
   Future<void> setTargetDevices(List<String> types) async => targets.add(types);
+  String? profilePath = '/usr/share/inputplumber/profiles/default.yaml';
+  String? profileYaml = '''
+version: 1
+kind: DeviceProfile
+name: Default
+mapping:
+  - name: Left Top
+    source_event:
+      gamepad:
+        button: LeftTop
+    target_events:
+      - gamepad:
+          button: LeftPaddle1
+''';
+  final loadedProfileYamls = <String>[];
+  final loadedProfilePaths = <String>[];
+  bool failLoadProfile = false;
+  @override
+  Future<String?> readProfilePath() async => profilePath;
+  @override
+  Future<String?> readProfileYaml() async => profileYaml;
+  @override
+  Future<void> loadProfileFromYaml(String yaml) async {
+    if (failLoadProfile) throw const InputPlumberException('profile refused');
+    loadedProfileYamls.add(yaml);
+    profileYaml = yaml;
+  }
+
+  @override
+  Future<void> loadProfilePath(String path) async =>
+      loadedProfilePaths.add(path);
   @override
   Stream<InputPlumberEvent> get events => controller.stream;
   @override
@@ -97,11 +128,36 @@ class RestartSource extends FakeSource {
     await super.refresh();
   }
 
+  @override
+  Future<String?> readProfilePath() async {
+    _check();
+    return super.readProfilePath();
+  }
+
+  @override
+  Future<String?> readProfileYaml() async {
+    _check();
+    return super.readProfileYaml();
+  }
+
+  @override
+  Future<void> loadProfileFromYaml(String yaml) async {
+    _check();
+    await super.loadProfileFromYaml(yaml);
+  }
+
+  @override
+  Future<void> loadProfilePath(String path) async {
+    _check();
+    await super.loadProfilePath(path);
+  }
+
   void reset() {
     mode = 0;
     current = ['xbox-elite', 'keyboard', 'mouse'];
     modes.clear();
     targets.clear();
+    loadedProfileYamls.clear();
   }
 }
 
@@ -209,9 +265,64 @@ void main() {
     ]);
     expect(guides, [Binding.defaultGuide]);
     expect(svc.currentDevices.single.name, 'Lenovo Legion Go');
+    // Profil patché appliqué au démarrage (conserve les mappings existants).
+    expect(src.loadedProfileYamls, hasLength(1));
+    expect(src.loadedProfileYamls.single, contains('button: LeftTop'));
+    expect(src.loadedProfileYamls.single, contains('dbus: ui_quick'));
+    expect(src.loadedProfileYamls.single, contains('dbus: ui_guide'));
     // Manette lisible sans Steam, posée une fois au démarrage.
     expect(src.targets, [
       ['xb360', 'keyboard', 'mouse'],
+    ]);
+    await svc.dispose();
+    expect(
+      src.loadedProfilePaths,
+      ['/usr/share/inputplumber/profiles/default.yaml'],
+    );
+  });
+
+  test('échec chargement profil : erreur signalée, démarrage non bloqué',
+      () async {
+    final src = FakeSource()..failLoadProfile = true;
+    final svc = InputPlumberInputService(source: src);
+    final errors = <String>[];
+    svc.onError.listen(errors.add);
+    await svc.start([Binding.defaultGuide]);
+    await pump();
+    expect(errors, contains('InputPlumber: profile refused'));
+    expect(src.modes, [InterceptMode.always]);
+    expect(src.targets, [
+      ['xb360', 'keyboard', 'mouse'],
+    ]);
+    await svc.dispose();
+  });
+
+  test('ui_quick D-Bus ouvre le menu rapide en modes always et pass', () async {
+    final src = FakeSource();
+    var now = Duration.zero;
+    final svc = InputPlumberInputService(source: src, elapsed: () => now);
+    final keys = <NavEvent>[];
+    svc.onKey.listen(keys.add);
+    await svc.start([Binding.defaultGuide]);
+
+    now += const Duration(seconds: 1);
+    src.controller
+      ..add(const InputPlumberEvent('ui_quick', 1))
+      ..add(const InputPlumberEvent('ui_quick', 0));
+    await pump();
+
+    await svc.setApplicationForeground(foreground: true);
+    now += const Duration(seconds: 1);
+    src.controller
+      ..add(const InputPlumberEvent('ui_quick', 1))
+      ..add(const InputPlumberEvent('ui_quick', 0));
+    await pump();
+
+    expect(keys.map((e) => (e.key, e.pressed)), [
+      (NavKey.quickMenu, true),
+      (NavKey.quickMenu, false),
+      (NavKey.quickMenu, true),
+      (NavKey.quickMenu, false),
     ]);
     await svc.dispose();
   });
@@ -313,21 +424,21 @@ void main() {
     await send('ui_accept', [5, 50]);
     expect(presses, [NavKey.a]);
 
-    // En jeu : l'appui vient de la manette virtuelle, le rebond du D-Bus.
+    // En jeu : l'appui vient du passif, le rebond du D-Bus.
     presses.clear();
     await svc.setApplicationForeground(foreground: true);
     now += const Duration(seconds: 1);
-    passive.controller.add(const NavEvent(NavKey.quickMenu, pressed: true));
+    passive.controller.add(const NavEvent(NavKey.volumeUp, pressed: true));
     await pumpEventQueue();
     now += const Duration(milliseconds: 15);
-    passive.controller.add(const NavEvent(NavKey.quickMenu, pressed: false));
+    passive.controller.add(const NavEvent(NavKey.volumeUp, pressed: false));
     await pumpEventQueue();
-    await send('ui_quick', [10, 60]);
-    expect(presses, [NavKey.quickMenu]);
+    await send('ui_volume_up', [10, 60]);
+    expect(presses, [NavKey.volumeUp]);
     await svc.dispose();
   });
 
-  test('touches passives : volume toujours, bouton droit seulement en jeu',
+  test('touches passives : volume et alimentation transmis dans tous les modes',
       () async {
     final src = FakeSource();
     final passive = FakePassive();
@@ -340,21 +451,18 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     }
 
-    // Launcher au premier plan : le Guide de la manette virtuelle n'est pas
-    // le bouton droit (InputPlumber l'envoie déjà par D-Bus).
-    await press(NavKey.quickMenu);
     await press(NavKey.volumeUp);
-    expect(keys, [NavKey.volumeUp]);
-
+    await press(NavKey.power);
     await svc.setApplicationForeground(foreground: true);
-    await press(NavKey.quickMenu);
     await press(NavKey.volumeDown);
-    expect(keys, [NavKey.volumeUp, NavKey.quickMenu, NavKey.volumeDown]);
-
-    // Menu ouvert au-dessus du jeu : InputPlumber capte tout à nouveau.
     await svc.acquireIsolation();
-    await press(NavKey.quickMenu);
-    expect(keys.last, NavKey.volumeDown);
+    await press(NavKey.volumeUp);
+    expect(keys, [
+      NavKey.volumeUp,
+      NavKey.power,
+      NavKey.volumeDown,
+      NavKey.volumeUp,
+    ]);
 
     await svc.dispose();
     expect(passive.closed, isTrue);
@@ -399,6 +507,8 @@ void main() {
       expect(src.targets, [
         ['xb360', 'keyboard', 'mouse'],
       ]);
+      expect(src.loadedProfileYamls, hasLength(1));
+      expect(src.loadedProfileYamls.single, contains('dbus: ui_quick'));
       expect(src.modes, [InterceptMode.always]);
       expect(src.refreshes, 2);
       expect(errors, isEmpty);
@@ -558,6 +668,57 @@ void main() {
       await pump();
       expect(src.targets, isEmpty);
       expect(src.modes, isEmpty);
+    });
+
+    test('setTargetGamepad switches target only on change and restores it',
+        () async {
+      src.targets.clear();
+      expect(svc.currentTargetGamepad, 'xb360');
+      await svc.setTargetGamepad('xb360');
+      expect(src.targets, isEmpty);
+
+      await svc.setTargetGamepad('ds5');
+      expect(svc.currentTargetGamepad, 'ds5');
+      expect(svc.targetDevices, ['ds5', 'keyboard', 'mouse']);
+      expect(src.targets, [
+        ['ds5', 'keyboard', 'mouse'],
+      ]);
+
+      await svc.setTargetGamepad('ds5');
+      expect(src.targets, hasLength(1));
+
+      // After restart with default xb360, restore re-applies ds5.
+      await link(InputPlumberLink.lost);
+      src.reset();
+      src.current = ['xb360', 'keyboard', 'mouse'];
+      await link(InputPlumberLink.returned);
+      await clock.drain();
+      expect(src.targets, [
+        ['ds5', 'keyboard', 'mouse'],
+      ]);
+      expect(src.current, ['ds5', 'keyboard', 'mouse']);
+    });
+
+    test('setPaddleMappings caches base YAML across updates and restores',
+        () async {
+      src.loadedProfileYamls.clear();
+      await svc.setPaddleMappings({'LeftPaddle1': 'South'});
+      expect(src.loadedProfileYamls, hasLength(1));
+      expect(src.loadedProfileYamls.last, contains('button: LeftTop'));
+      expect(src.loadedProfileYamls.last, contains('button: South'));
+
+      // Changing mapping drops LeftPaddle1->South and keeps original LeftTop.
+      await svc.setPaddleMappings({'RightPaddle1': 'East'});
+      expect(src.loadedProfileYamls, hasLength(2));
+      expect(src.loadedProfileYamls.last, contains('button: LeftTop'));
+      expect(src.loadedProfileYamls.last, isNot(contains('button: South')));
+      expect(src.loadedProfileYamls.last, contains('button: East'));
+
+      // Clearing mappings restores only base + Guide/QuickAccess.
+      await svc.setPaddleMappings(const {});
+      expect(src.loadedProfileYamls, hasLength(3));
+      expect(src.loadedProfileYamls.last, contains('button: LeftTop'));
+      expect(src.loadedProfileYamls.last, isNot(contains('button: East')));
     });
   });
 }

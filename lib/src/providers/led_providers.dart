@@ -1,0 +1,113 @@
+// Joystick ring LEDs, Riverpod-wrapped.
+//
+// The only place that selects a platform backend for [LedPort].
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show Color;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/app/battery_eco_controller.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
+import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/features/led/application/led_port.dart';
+import 'package:switch_launcher/src/features/led/application/linux_led.dart';
+import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
+
+/// Warning red used while discharging at or below `lowBatteryWarningPercent`.
+const _ledLowBatteryColor = LedColor(red: 255, green: 32, blue: 32);
+
+/// Eco green used while Battery Eco Max mode is actively capping performance.
+const _ledEcoColor = LedColor(red: 48, green: 220, blue: 100);
+
+/// Charging green used while the machine battery is actively charging.
+const _ledChargingColor = LedColor(red: 64, green: 230, blue: 120);
+
+/// Resolves the target joystick ring LED color (`null` means LEDs off).
+LedColor? resolveLedColor({
+  required LedMode mode,
+  required Color accent,
+  BatteryStatus? battery,
+  BatteryEcoState ecoState = const BatteryEcoInactive(),
+  int lowBatteryWarningPercent = 0,
+}) {
+  if (mode == LedMode.off) return null;
+  if (battery != null && battery.isLowAt(lowBatteryWarningPercent)) {
+    return _ledLowBatteryColor;
+  }
+  if (ecoState is BatteryEcoActive) {
+    return _ledEcoColor;
+  }
+  if (battery != null && battery.charging) {
+    return _ledChargingColor;
+  }
+  return switch (mode) {
+    LedMode.off => null,
+    LedMode.white => LedColor.white,
+    LedMode.accent => LedColor(
+      red: (accent.r * 255).round(),
+      green: (accent.g * 255).round(),
+      blue: (accent.b * 255).round(),
+    ),
+  };
+}
+
+LedPort platformLed() {
+  if (Platform.isLinux) return LinuxLed();
+  return const UnsupportedLed();
+}
+
+/// Factory of the default backend; swapped by `test/flutter_test_config.dart`.
+LedPort Function() createLedPort = platformLed;
+
+final ledPortProvider = Provider<LedPort>((ref) {
+  final port = createLedPort();
+  ref.onDispose(() => unawaited(port.dispose()));
+  return port;
+});
+
+/// Keeps the hardware joystick ring LEDs in sync with `led_mode`, `accent`,
+/// battery status, and Eco Max mode.
+final ledSyncProvider = Provider<void>((ref) {
+  final port = ref.watch(ledPortProvider);
+  if (!port.isSupported) return;
+  void sync() {
+    final s = ref.read(settingsProvider);
+    final color = resolveLedColor(
+      mode: s.ledMode,
+      accent: s.accent,
+      battery: ref.read(batteryStatusProvider),
+      ecoState: ref.read(batteryEcoStateProvider),
+      lowBatteryWarningPercent: s.lowBatteryWarningPercent,
+    );
+    unawaited(_applyLed(port, color));
+  }
+
+  ref.listen(
+    settingsProvider.select(
+      (s) => (
+        mode: s.ledMode,
+        accent: s.accent,
+        lowBatteryWarningPercent: s.lowBatteryWarningPercent,
+      ),
+    ),
+    (_, _) => sync(),
+  );
+  ref.listen(batteryStatusProvider, (_, _) => sync());
+  ref.listen(batteryEcoStateProvider, (_, _) => sync());
+  sync();
+});
+
+Future<void> _applyLed(LedPort port, LedColor? color) async {
+  try {
+    if (color == null) {
+      await port.setOff();
+    } else {
+      await port.setColor(color);
+    }
+  } on Object catch (e) {
+    Log.app.warning('led: update failed', e);
+  }
+}

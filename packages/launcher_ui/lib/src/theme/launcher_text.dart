@@ -147,6 +147,14 @@ class LauncherText {
     letterSpacing: 1.2 * unit,
   );
 
+  /// Zone heading of the Settings sidebar (upper-case).
+  late final TextStyle sidebarSectionLabel = role(
+    textTheme.bodyMedium,
+    colors.muted,
+    weight: FontWeight.w700,
+    letterSpacing: 1.2 * unit,
+  );
+
   // --- Captions and chips --------------------------------------------------
 
   /// Small secondary line (device path, last activity).

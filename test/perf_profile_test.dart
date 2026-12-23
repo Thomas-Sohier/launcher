@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
@@ -18,6 +19,7 @@ class _Display implements DisplayPerfPort {
   });
   final List<String> log;
   bool failFps = false;
+  int? fpsLimit = 0;
   int? refreshRate;
   List<int> screenRates;
   int? activeRate;
@@ -25,7 +27,7 @@ class _Display implements DisplayPerfPort {
   Future<int?> readActiveRate() async => activeRate;
   @override
   Future<DisplayPerfState> read() async => DisplayPerfState(
-    fpsLimit: 0,
+    fpsLimit: fpsLimit,
     refreshRate: refreshRate,
     sharpness: 5,
     allowTearing: false,
@@ -68,6 +70,9 @@ class _Quick implements QuickSettingsPort {
     profile: profile,
     tdp: await _peek(),
     gpuClock: gpuClock,
+    cpuBoost: cpuBoost,
+    smtEnabled: smtEnabled,
+    cpuCores: cpuCores,
   );
   List<String> availableProfiles = const ['balanced', 'custom'];
   GpuClockRange? gpuClock = const GpuClockRange(
@@ -76,6 +81,9 @@ class _Quick implements QuickSettingsPort {
     current: 800,
     manual: false,
   );
+  bool? cpuBoost;
+  bool? smtEnabled;
+  CpuCoresRange? cpuCores;
   String profile = 'balanced';
   TdpRange tdpRange = const TdpRange(min: 4, max: 30, current: 15);
 
@@ -108,6 +116,13 @@ class _Quick implements QuickSettingsPort {
   Future<void> setTdp(int w) async => log.add('tdp:$w');
   @override
   Future<void> setGpuClock(int? mhz) async => log.add('gpu:$mhz');
+  @override
+  Future<void> setCpuBoost({required bool enabled}) async =>
+      log.add('boost:$enabled');
+  @override
+  Future<void> setSmt({required bool enabled}) async => log.add('smt:$enabled');
+  @override
+  Future<void> setCpuCores(int count) async => log.add('cores:$count');
 
   @override
   Future<void> dispose() async {}
@@ -124,17 +139,61 @@ class _Overlay implements PerfOverlayPort {
   Future<void> set(PerfOverlayLevel l) async => log.add('hud:${l.name}');
 }
 
+class _Epp implements EppPort {
+  _Epp(this.log, {this.current = 'balance_performance'});
+
+  final List<String> log;
+  String? current;
+  bool failWrite = false;
+  List<String> options = const [
+    'default',
+    'power',
+    'balance_power',
+    'balance_performance',
+    'performance',
+  ];
+
+  @override
+  bool isAvailable() => true;
+
+  @override
+  Future<List<String>> availablePreferences() async => options;
+
+  @override
+  Future<String?> read() async => current;
+
+  @override
+  Future<void> setPreference(String pref) async {
+    if (failWrite) throw const EppException('write failed');
+    current = pref;
+    log.add('epp:$pref');
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
 void main() {
   group('PerfProfiles', () {
     test('effective = global + override, nulls inherit', () {
       const p = PerfProfiles(
-        global: GamePerfProfile(fpsLimit: 60, tdpWatts: 15),
+        global: GamePerfProfile(
+          fpsLimit: 60,
+          tdpWatts: 15,
+          epp: 'balance_performance',
+        ),
         apps: {'steam:1': GamePerfProfile(fpsLimit: 30)},
       );
       final e = p.effectiveFor('steam:1');
       expect(e.fpsLimit, 30);
       expect(e.tdpWatts, 15);
+      expect(e.epp, 'balance_performance');
       expect(p.effectiveFor('other').fpsLimit, 60);
+      expect(p.effectiveFor('other').epp, 'balance_performance');
+
+      const override = GamePerfProfile(epp: 'performance');
+      expect(override.over(p.global).epp, 'performance');
+      expect(override.withField(PerfField.epp, null).epp, isNull);
     });
 
     test('disabled override and disabled global are ignored', () {
@@ -185,12 +244,17 @@ void main() {
       );
       expect(store.path, '${dir.path}/switch-launcher/perf_profiles.json');
       const profiles = PerfProfiles(
-        global: GamePerfProfile(fpsLimit: 60, scalingFilter: ScalingFilter.fsr),
+        global: GamePerfProfile(
+          fpsLimit: 60,
+          scalingFilter: ScalingFilter.fsr,
+          epp: 'balance_power',
+        ),
         apps: {
           'games:/x': GamePerfProfile(
             vrs: VrsMode.x2,
             perfOverlayLevel: PerfOverlayLevel.fps,
             gpuClockMhz: 1200,
+            epp: 'performance',
           ),
         },
       );
@@ -660,6 +724,221 @@ void main() {
         final failed = await home.enterHome();
         expect(failed, isEmpty);
         expect(home.isHomePowerSave, isFalse);
+      });
+    });
+
+    group('battery eco cap', () {
+      test('lowers TDP, FPS limit (incl. 0) and refresh rate without mutating '
+          'saved profiles, then restores on clearEcoCap', () async {
+        final d = _Display(log, refreshRate: 144, screenRates: [60, 120, 144]);
+        final q = _Quick(log);
+        const saved = PerfProfiles(
+          apps: {'g': GamePerfProfile(fpsLimit: 0, refreshRate: 144)},
+        );
+        final eco = PerfProfileApplier(
+          profiles: () async => saved,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        );
+
+        await eco.apply('g');
+        log.clear();
+
+        await eco.applyEcoCap(tdpWatts: 10, fpsLimit: 30);
+        expect(eco.isEcoCapActive, isTrue);
+        expect(log, ['hz:60', 'fps:30', 'prof:custom', 'tdp:10']);
+        // Saved profile is untouched.
+        expect(saved.apps['g']!.fpsLimit, 0);
+        expect(saved.apps['g']!.refreshRate, 144);
+        expect(saved.apps['g']!.tdpWatts, isNull);
+
+        // Idempotent when called with the same cap.
+        log.clear();
+        await eco.applyEcoCap(tdpWatts: 10, fpsLimit: 30);
+        expect(log, isEmpty);
+
+        // Clearing restores pre-eco values.
+        log.clear();
+        await eco.clearEcoCap();
+        expect(eco.isEcoCapActive, isFalse);
+        expect(log, ['prof:balanced', 'fps:0', 'hz:144']);
+      });
+
+      test('never raises fields that are already more economical', () async {
+        final d = _Display(log, refreshRate: 40, screenRates: [40, 60, 144])
+          ..fpsLimit = 25;
+        final q = _Quick(log)
+          ..profile = 'custom'
+          ..tdpRange = const TdpRange(min: 4, max: 30, current: 7);
+        final eco = PerfProfileApplier(
+          profiles: () async => const PerfProfiles(
+            apps: {'g': GamePerfProfile(fpsLimit: 25, refreshRate: 40)},
+          ),
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+        );
+
+        await eco.apply('g');
+        log.clear();
+
+        await eco.applyEcoCap(tdpWatts: 10, fpsLimit: 30);
+        expect(log, isEmpty);
+
+        await eco.clearEcoCap();
+        expect(log, isEmpty);
+      });
+
+      test(
+        'relaxing an active eco cap restores original values first',
+        () async {
+          final d = _Display(log, refreshRate: 144, screenRates: [60, 144])
+            ..fpsLimit = 0;
+          final q = _Quick(log)
+            ..profile = 'custom'
+            ..tdpRange = const TdpRange(min: 4, max: 30, current: 20);
+          final eco = PerfProfileApplier(
+            profiles: () async => const PerfProfiles(
+              apps: {'g': GamePerfProfile(fpsLimit: 0, refreshRate: 144)},
+            ),
+            display: d,
+            quick: q,
+            overlay: _Overlay(log),
+          );
+
+          await eco.apply('g');
+          await eco.applyEcoCap(tdpWatts: 10, fpsLimit: 30);
+          log.clear();
+
+          await eco.applyEcoCap(tdpWatts: 12, fpsLimit: 40);
+          expect(log, [
+            'tdp:20',
+            'fps:0',
+            'hz:144',
+            'hz:60',
+            'fps:40',
+            'tdp:12',
+          ]);
+        },
+      );
+
+      test('manual override clears eco cap and triggers callback without '
+          'reverting user tweak', () async {
+        final d = _Display(log, refreshRate: 144, screenRates: [60, 144]);
+        final q = _Quick(log);
+        var overridden = 0;
+        final eco = PerfProfileApplier(
+          profiles: () async => const PerfProfiles(
+            apps: {'g': GamePerfProfile(fpsLimit: 0, refreshRate: 144)},
+          ),
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        )..onEcoManualOverride = () => overridden++;
+
+        await eco.apply('g');
+        await eco.applyEcoCap(tdpWatts: 10, fpsLimit: 30);
+        expect(eco.isEcoCapActive, isTrue);
+
+        // Non-capped field does not override.
+        eco.markTouched(PerfField.sharpness);
+        expect(overridden, 0);
+        expect(eco.isEcoCapActive, isTrue);
+
+        // Capped field triggers override once.
+        log.clear();
+        eco.markTouched(PerfField.tdpWatts);
+        expect(overridden, 1);
+        expect(eco.isEcoCapActive, isFalse);
+        expect(log, isEmpty);
+
+        // Clearing afterwards is a no-op.
+        await eco.clearEcoCap();
+        expect(log, isEmpty);
+      });
+
+      test('re-applies active eco cap on game launch, including games with '
+          'no profile', () async {
+        final d = _Display(log, refreshRate: 144, screenRates: [60, 144]);
+        final q = _Quick(log);
+        final eco = PerfProfileApplier(
+          profiles: () async => PerfProfiles.empty,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        );
+
+        await eco.applyEcoCap(tdpWatts: 10, fpsLimit: 30);
+        expect(log, isEmpty);
+        expect(eco.isEcoCapActive, isTrue);
+
+        await eco.apply('plain_game');
+        expect(eco.appliedId, 'plain_game');
+        expect(log, ['hz:60', 'fps:30', 'prof:custom', 'tdp:10']);
+
+        log.clear();
+        await eco.clearEcoCap();
+        expect(log, ['prof:balanced', 'fps:0', 'hz:144']);
+      });
+    });
+
+    group('epp persistence', () {
+      test('applies game epp and restores global/baseline on exit', () async {
+        final epp = _Epp(log, current: 'default');
+        profiles = const PerfProfiles(
+          global: GamePerfProfile(epp: 'balance_power'),
+          apps: {'g': GamePerfProfile(epp: 'performance')},
+        );
+        final withEpp = PerfProfileApplier(
+          profiles: () async => profiles,
+          display: display,
+          quick: _Quick(log),
+          overlay: _Overlay(log),
+          epp: epp,
+        );
+
+        await withEpp.apply('g');
+        expect(log, ['epp:performance']);
+        expect(epp.current, 'performance');
+
+        log.clear();
+        await withEpp.restore();
+        expect(log, ['epp:balance_power']);
+        expect(epp.current, 'balance_power');
+
+        // Without global epp, restores hardware baseline.
+        profiles = const PerfProfiles(
+          apps: {'g': GamePerfProfile(epp: 'performance')},
+        );
+        epp.current = 'default';
+        log.clear();
+        await withEpp.apply('g');
+        expect(log, ['epp:performance']);
+        log.clear();
+        await withEpp.restore();
+        expect(log, ['epp:default']);
+      });
+
+      test('reports failed epp write without blocking other fields', () async {
+        final epp = _Epp(log)..failWrite = true;
+        profiles = const PerfProfiles(
+          apps: {'g': GamePerfProfile(epp: 'performance', fpsLimit: 40)},
+        );
+        final withEpp = PerfProfileApplier(
+          profiles: () async => profiles,
+          display: display,
+          quick: _Quick(log),
+          overlay: _Overlay(log),
+          epp: epp,
+        );
+
+        final failed = await withEpp.apply('g');
+        expect(failed, [PerfField.epp]);
+        expect(log, ['fps:40']);
       });
     });
   });

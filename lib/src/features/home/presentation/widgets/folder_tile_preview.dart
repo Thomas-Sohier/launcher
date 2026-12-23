@@ -32,6 +32,8 @@ class FolderTilePreview extends StatelessWidget {
         .take(3)
         .toList();
     final gap = home.folderGap(height);
+    final cellWidth = ((width - gap - 2 * home.folderGridPadding(gap)) / 2)
+        .clamp(1.0, double.infinity);
     // Nothing to preview, or the "All software" tile, whose first artworks
     // would repeat the row: the glyph carries the count underneath.
     if (artworks.isEmpty || folder is AllSoftwareFolder) {
@@ -55,7 +57,7 @@ class FolderTilePreview extends StatelessWidget {
 
     Widget image(Uri artwork) => AppArtwork(
       artwork: artwork,
-      width: width,
+      width: cellWidth,
       borderRadius: home.folderCellBorder(height),
       fallback: ColoredBox(
         color: colors.surface,

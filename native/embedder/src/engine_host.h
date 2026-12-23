@@ -66,6 +66,9 @@ class EngineHost {
   // Sends current backend size and pixel ratio for `view_id` to Flutter.
   bool sendWindowMetrics(ViewId view_id);
 
+  // Sends normalized pointer/touch events to Flutter.
+  bool sendPointerEvents(const std::vector<NormalizedPointerEvent>& events);
+
   // Replies to an incoming platform message handle.
   bool sendPlatformMessageResponse(const void* response_handle,
                                    const uint8_t* data,

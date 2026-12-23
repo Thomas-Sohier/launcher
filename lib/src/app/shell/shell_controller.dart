@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/router.dart';
+import 'package:switch_launcher/src/app/shell/input/game_config_input.dart';
 import 'package:switch_launcher/src/app/shell/input/home_input.dart';
 import 'package:switch_launcher/src/app/shell/input/key_repeater.dart';
 import 'package:switch_launcher/src/app/shell/input/modal_input.dart';
@@ -27,7 +28,8 @@ import 'package:switch_launcher/src/app/shell/input/touch_router.dart';
 import 'package:switch_launcher/src/app/shell/session_follower.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
-import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
@@ -52,9 +54,14 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/feedback_providers.dart';
+import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
+import 'package:switch_launcher/src/providers/screenshot_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
@@ -162,6 +169,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final OverlayInput _overlay;
   late final SettingsInput _settings;
   late final ControllersInput _controllers;
+  late final GameConfigInput _gameConfig;
   late final PowerMenuInput _power;
   late final OptionsMenuInput _options;
   late final SessionSwitchInput _sessionSwitch;
@@ -181,8 +189,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _home = HomeInput(ref, this);
     _settings = SettingsInput(ref, this);
     _controllers = ControllersInput(ref, this);
+    _gameConfig = GameConfigInput(ref, this);
     _power = PowerMenuInput(ref);
-    _options = OptionsMenuInput(ref);
+    _options = OptionsMenuInput(ref, this);
     _sessionSwitch = SessionSwitchInput(ref);
     _quickMenu = QuickMenuInput(ref);
     _overlay = OverlayInput(ref, _quickMenu);
@@ -198,6 +207,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       isHomeBlocked: _isHomeBlockedByActiveApp,
       quickMenu: _quickMenu,
       textEntry: _textEntry,
+      onSelectGameConfigMode: _gameConfig.selectPerformanceMode,
     );
     _repeater = KeyRepeater(
       onRepeat: navigate,
@@ -210,6 +220,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _powerButton = PowerButton(onPress: _sleepFromPowerButton);
 
     _blanker = ref.watch(screenBlankerProvider);
+    ref.watch(ledSyncProvider);
+    ref.watch(rumbleSyncProvider);
+    ref.watch(dockSyncProvider);
+    ref.watch(controllerProfileSyncProvider);
 
     final input = _feedback.input;
     final subs = <StreamSubscription<dynamic>>[
@@ -363,6 +377,25 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _feedback.run(_feedback.sleep());
   }
 
+  /// Press of the screenshot button: capture a PNG and confirm with a toast.
+  Future<void> _captureScreenshot() async {
+    final port = ref.read(screenshotPortProvider);
+    final strings = _feedback.strings;
+    if (!port.isSupported) {
+      _feedback.error(strings.text('Screenshots are not supported here'));
+      return;
+    }
+    try {
+      final name = await port.capture();
+      if (!ref.mounted) return;
+      _feedback.say(strings.labelled('Screenshot saved', name));
+    } on Object catch (e) {
+      if (!ref.mounted) return;
+      Log.app.warning('screenshot failed', e);
+      _feedback.error(strings.labelled('Could not take screenshot', e));
+    }
+  }
+
   ActiveInputSurface _activeSurface() {
     final textEntry = ref.read(textEntryProvider);
     return resolveInputSurface(
@@ -449,6 +482,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       _quickMenu.stepVolume(key == NavKey.volumeUp ? 1 : -1);
       return;
     }
+    if (key == NavKey.screenshot) {
+      unawaited(_captureScreenshot());
+      return;
+    }
     final lifecycle = _lifecycle;
     final surface = _activeSurface();
     if (surface is TransitioningSurface) {
@@ -508,6 +545,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
             _settings.handle(key);
           case ShellMode.controllers:
             _controllers.handle(key);
+          case ShellMode.gameConfig:
+            _gameConfig.handle(key);
           case ShellMode.home:
             _home.handle(key);
         }
@@ -574,6 +613,39 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _router.go('/');
   }
 
+  @override
+  void openGameConfig({
+    CatalogApplication? game,
+    bool returnToSettings = false,
+  }) {
+    _closeTextEntry();
+    _home.resetConfirm();
+    ref.read(overlayProvider.notifier).hide();
+    final nav = ref.read(gameConfigNavProvider.notifier);
+    if (game != null) {
+      nav.openForGame(game);
+      Log.app.info('route: game-config (${game.id})');
+    } else {
+      nav.openGlobal(returnToSettings: returnToSettings);
+      Log.app.info('route: game-config (global)');
+    }
+    state = ShellMode.gameConfig;
+    _router.go('/game-config');
+  }
+
+  @override
+  void leaveGameConfig() {
+    _closeTextEntry();
+    final nav = ref.read(gameConfigNavProvider);
+    if (nav.returnToSettings) {
+      state = ShellMode.settings;
+      _router.go('/settings');
+    } else {
+      state = ShellMode.home;
+      _router.go('/');
+    }
+  }
+
   void _onControllerSignal(ControllerSignal s) {
     Log.lifecycle.fine('controller signal: ${s.name}');
     // A structural signal dismisses the modal: Power, tile Options or the
@@ -615,6 +687,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         leaveSettings();
       case ShellMode.controllers:
         leaveControllers();
+      case ShellMode.gameConfig:
+        leaveGameConfig();
       case ShellMode.home:
         break;
     }
@@ -622,7 +696,6 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   Future<void> _onLearned(Binding learned) {
     if (state == ShellMode.controllers) {
-      ref.read(controllersNavigationProvider.notifier).stopGuideLearning();
       return ref.read(settingsActionsProvider).learnGuide(learned);
     }
     return ref.read(settingsActionsProvider).learned(learned);

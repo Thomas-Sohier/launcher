@@ -60,4 +60,7 @@ abstract final class Log {
 
   /// Batteries (machine et manettes).
   static final battery = Logger('battery');
+
+  /// Bluetooth (découverte et appairage des manettes).
+  static final bluetooth = Logger('bluetooth');
 }

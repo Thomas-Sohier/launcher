@@ -27,7 +27,14 @@ class PageHeaderBar extends StatelessWidget {
             size: settings.headerIconSize,
           ),
           SizedBox(width: settings.headerGap),
-          Text(title, style: style.text.screenTitle),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.screenTitle,
+            ),
+          ),
         ],
       ),
     );

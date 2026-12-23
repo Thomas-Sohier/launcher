@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/state_root.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -64,20 +65,16 @@ class FilePerfProfileStore implements PerfProfileStore {
   @override
   Future<void> write(PerfProfiles profiles) async {
     try {
-      final file = File(path);
-      await file.parent.create(recursive: true);
-      final partial = File('$path.part');
-      await partial.writeAsString(
+      await atomicWriteString(
+        path,
         jsonEncode({
-          'version': 1,
+          'version': 2,
           'global': profiles.global.toJson(),
           'apps': {
             for (final e in profiles.apps.entries) e.key: e.value.toJson(),
           },
         }),
-        flush: true,
       );
-      await partial.rename(path);
     } on FileSystemException catch (e) {
       throw StoreException('$path: $e');
     }

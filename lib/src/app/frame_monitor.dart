@@ -23,6 +23,7 @@ final frameContextProvider = Provider<FrameContext>((ref) {
   if (ref.watch(overlayProvider) != null) return FrameContext.guide;
   switch (ref.watch(shellControllerProvider)) {
     case ShellMode.settings:
+    case ShellMode.gameConfig:
       return FrameContext.settings;
     case ShellMode.controllers:
       return FrameContext.controllers;

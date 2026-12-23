@@ -137,13 +137,10 @@ void main() {
       final (container, config) = await _setUp(const Settings());
       final shell = container.read(shellControllerProvider.notifier);
       shell.openSettings();
-      shell.navigate(NavKey.down); // Library
-      shell.navigate(NavKey.down); // Applications
-      shell.navigate(NavKey.down); // Graphics
-      shell.navigate(NavKey.down); // Display
+      shell.navigate(NavKey.down); // Appearance
       shell.navigate(NavKey.down); // Home
-      shell.navigate(NavKey.right); // first row
-      for (var i = 0; i < 2; i++) {
+      shell.navigate(NavKey.right); // first row (Folder organisation)
+      for (var i = 0; i < 4; i++) {
         shell.navigate(NavKey.down);
       }
       expect(container.read(settingsNavProvider).row!.label, 'Tiles per row');
@@ -227,10 +224,7 @@ void main() {
       void press(NavKey key) => shell.navigate(key);
       int? editValue() => container.read(settingsNavProvider).editValue;
       shell.openSettings();
-      press(NavKey.down); // Library
-      press(NavKey.down); // Applications
-      press(NavKey.down); // Graphics
-      press(NavKey.down); // Display
+      press(NavKey.down); // Appearance
       press(NavKey.right);
       press(NavKey.down);
       expect(container.read(settingsNavProvider).row!.label, 'Interface size');

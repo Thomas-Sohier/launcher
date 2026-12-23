@@ -20,11 +20,15 @@ class ScreenBlanker {
     required ScreenPowerPort screen,
     required Future<double?> Function() readBrightness,
     required Future<void> Function(double) writeBrightness,
+    Future<void> Function()? onSleep,
+    bool Function()? isOnBattery,
     Duration Function()? monotonic,
     BlankerTimer? timer,
   }) : _screen = screen,
        _read = readBrightness,
        _write = writeBrightness,
+       _onSleep = onSleep,
+       _isOnBattery = isOnBattery,
        _now = monotonic ?? _stopwatch,
        _timerFactory = timer ?? Timer.new {
     _resumeSub = _screen.onResume.listen(
@@ -52,6 +56,8 @@ class ScreenBlanker {
   final ScreenPowerPort _screen;
   final Future<double?> Function() _read;
   final Future<void> Function(double) _write;
+  final Future<void> Function()? _onSleep;
+  final bool Function()? _isOnBattery;
   final Duration Function() _now;
   final BlankerTimer _timerFactory;
 
@@ -59,8 +65,11 @@ class ScreenBlanker {
   Timer? _timer;
   _Stage _stage = _Stage.awake;
   Duration? _delay;
+  Duration? _sleepDelay;
   bool _atHome = true;
   Duration _last = Duration.zero;
+  Duration? _offAt;
+  bool _sleepTriggered = false;
   Duration? _wokeAt;
   Duration? _resumedAt;
 
@@ -95,6 +104,14 @@ class ScreenBlanker {
     if (delay == _delay) return;
     _delay = delay;
     _restart();
+  }
+
+  /// Optional delay after screen-off before putting the machine to sleep
+  /// (battery only). Null: never.
+  void setSleepDelay(Duration? delay) {
+    if (delay == _sleepDelay) return;
+    _sleepDelay = delay;
+    if (_stage == _Stage.off) _arm();
   }
 
   /// False while an application is in the foreground or starting.
@@ -147,7 +164,18 @@ class ScreenBlanker {
   void _arm() {
     _timer?.cancel();
     _timer = null;
-    if (!_enabled || _stage == _Stage.off) return;
+    if (!_enabled) return;
+    if (_stage == _Stage.off) {
+      if (_sleepDelay == null ||
+          _onSleep == null ||
+          _offAt == null ||
+          _sleepTriggered) {
+        return;
+      }
+      final wait = (_offAt! + _sleepDelay!) - _now();
+      _timer = _timerFactory(wait.isNegative ? Duration.zero : wait, _tick);
+      return;
+    }
     final wait = _deadline - _now();
     _timer = _timerFactory(wait.isNegative ? Duration.zero : wait, _tick);
   }
@@ -158,12 +186,28 @@ class ScreenBlanker {
   void _tick() {
     _timer = null;
     if (!_enabled) return;
+    if (_stage == _Stage.off) {
+      if (_sleepDelay != null &&
+          _onSleep != null &&
+          _offAt != null &&
+          !_sleepTriggered &&
+          _now() >= _offAt! + _sleepDelay!) {
+        if (_isOnBattery?.call() ?? true) {
+          _sleepTriggered = true;
+          Log.app.info('screen: auto-sleep (idle on battery)');
+          unawaited(_triggerSleep());
+        }
+      }
+      return;
+    }
     if (_now() >= _deadline) {
       if (_stage == _Stage.awake) {
         _stage = _Stage.dimmed;
         _dim();
       } else {
         _stage = _Stage.off;
+        _offAt = _now();
+        _sleepTriggered = false;
         Log.app.info('screen: off (idle)');
         _switch(on: false);
       }
@@ -171,10 +215,20 @@ class ScreenBlanker {
     _arm();
   }
 
+  Future<void> _triggerSleep() async {
+    try {
+      await _onSleep?.call();
+    } on Object catch (e) {
+      Log.app.warning('screen: auto-sleep failed', e);
+    }
+  }
+
   void _wake() {
     final from = _stage;
     if (from == _Stage.awake) return;
     _stage = _Stage.awake;
+    _offAt = null;
+    _sleepTriggered = false;
     if (from == _Stage.off) {
       _wokeAt = _now();
       Log.app.info('screen: on');
@@ -188,6 +242,8 @@ class ScreenBlanker {
     if (_stage == _Stage.off) _resumedAt = _now();
     _last = _now();
     _stage = _Stage.awake;
+    _offAt = null;
+    _sleepTriggered = false;
     _switch(on: true);
     _restore();
     _arm();

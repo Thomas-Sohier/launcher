@@ -62,6 +62,18 @@ abstract interface class InputPlumberSource {
   /// Types des périphériques virtuels en place, null si illisibles.
   Future<List<String>?> readTargetDevices();
 
+  /// Chemin du profil actif (`ProfilePath`), null si illisible ou vide.
+  Future<String?> readProfilePath();
+
+  /// YAML du profil actif (`GetProfileYaml()`), null si illisible ou vide.
+  Future<String?> readProfileYaml();
+
+  /// Charge un profil depuis une chaîne YAML (`LoadProfileFromYaml(s)`).
+  Future<void> loadProfileFromYaml(String yaml);
+
+  /// Charge un profil depuis un chemin de fichier (`LoadProfilePath(s)`).
+  Future<void> loadProfilePath(String path);
+
   /// Signaux `InputEvent` de la cible D-Bus.
   Stream<InputPlumberEvent> get events;
 

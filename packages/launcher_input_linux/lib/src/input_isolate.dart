@@ -70,18 +70,29 @@ const Map<int, NavKey> _codeToNav = {
   GamepadCode.btnDpadRight: NavKey.right,
 };
 
+/// Only real gamepads should decode `EV_ABS` into directional navigation.
+/// Touchscreens and touchpads report absolute coordinates that do not recenter
+/// on release, which would otherwise stick a direction in the repeater.
+bool shouldDecodeAbsForDevice(String path, Set<String> gamepadPaths) =>
+    gamepadPaths.contains(path);
+
 /// [args]: port of the service, descriptor of the [WakeSignal] it signals
-/// after each command.
-void inputIsolateMain((SendPort, int) args) {
-  final (mainSend, wakeFd) = args;
-  _InputLoop(mainSend, WakeSignal.attach(wakeFd)).start();
+/// after each command, and case-insensitive regex patterns for devices to skip.
+void inputIsolateMain((SendPort, int, List<String>) args) {
+  final (mainSend, wakeFd, excludedPatterns) = args;
+  _InputLoop(
+    mainSend,
+    WakeSignal.attach(wakeFd),
+    [for (final p in excludedPatterns) RegExp(p, caseSensitive: false)],
+  ).start();
 }
 
 class _InputLoop {
-  _InputLoop(this._out, this._wake);
+  _InputLoop(this._out, this._wake, this._excludedPatterns);
 
   final SendPort _out;
   final WakeSignal _wake;
+  final List<RegExp> _excludedPatterns;
   final ReceivePort _in = ReceivePort();
 
   final Map<String, EvdevDevice> _devices = {};
@@ -428,7 +439,7 @@ class _InputLoop {
   void _openDevices() {
     _hotplug.rearm();
     final previouslyOpen = _devices.keys.toSet();
-    final infos = InputDiscovery.scan();
+    final infos = InputDiscovery.scan(excludedPatterns: _excludedPatterns);
     final targets = infos.map((device) => device.eventPath).toList();
     _gamepadPaths = {
       for (final info in infos)
@@ -449,12 +460,14 @@ class _InputLoop {
       try {
         final device = EvdevDevice.open(path);
         _devices[path] = device;
-        _axes.configureDevice(
-          path,
-          rangeX: device.readAbsRange(NavAbsCode.absX),
-          rangeY: device.readAbsRange(NavAbsCode.absY),
-          rangeRy: device.readAbsRange(NavAbsCode.absRy),
-        );
+        if (shouldDecodeAbsForDevice(path, _gamepadPaths)) {
+          _axes.configureDevice(
+            path,
+            rangeX: device.readAbsRange(NavAbsCode.absX),
+            rangeY: device.readAbsRange(NavAbsCode.absY),
+            rangeRy: device.readAbsRange(NavAbsCode.absRy),
+          );
+        }
       } catch (e) {
         final message = 'Cannot read input device $path: $e';
         unavailable[path] = message;
@@ -562,6 +575,7 @@ class _InputLoop {
   void _dropDevice(String path) {
     _devices.remove(path)?.close();
     _grabbedPaths.remove(path);
+    _gamepadPaths.remove(path);
     _axes.removeDevice(path);
     // The list is read again even if /dev/input says nothing.
     _hotplug.changed();
@@ -621,6 +635,7 @@ class _InputLoop {
   }
 
   void _emitAxisNav(String path, InputEvent e) {
+    if (!shouldDecodeAbsForDevice(path, _gamepadPaths)) return;
     for (final event in _axes.feed(path, e)) {
       _sendKey(event.key, event.pressed);
     }

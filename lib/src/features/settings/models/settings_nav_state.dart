@@ -38,6 +38,18 @@ final class GameFoldersSubPage extends SettingsSubPage {
   int get hashCode => returnRow;
 }
 
+/// A declarative nested menu opened from a row with [RowDef.subRows].
+final class SubMenuSubPage extends SettingsSubPage {
+  const SubMenuSubPage(super.returnRow);
+
+  @override
+  bool operator ==(Object other) =>
+      other is SubMenuSubPage && returnRow == other.returnRow;
+
+  @override
+  int get hashCode => returnRow;
+}
+
 @immutable
 class SettingsNavState {
   const SettingsNavState({
@@ -68,9 +80,16 @@ class SettingsNavState {
 
   CatDef get category => kSettingsSchema[categoryIndex];
 
-  /// The schema row under the cursor; null on a sub-page or a list.
-  RowDef? get row =>
-      subPage == null ? category.rows.elementAtOrNull(rowIndex) : null;
+  /// The schema row under the cursor; null on a custom sub-page or a list.
+  RowDef? get row => switch (subPage) {
+    null => category.rows.elementAtOrNull(rowIndex),
+    SubMenuSubPage(:final returnRow) =>
+      category.rows
+          .elementAtOrNull(returnRow)
+          ?.subRows
+          .elementAtOrNull(rowIndex),
+    _ => null,
+  };
 
   @override
   bool operator ==(Object other) =>

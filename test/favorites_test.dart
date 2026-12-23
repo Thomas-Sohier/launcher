@@ -103,10 +103,43 @@ favorite_entries = ["local:two", "other:host:3"]
   });
 
   group('catalogue', () {
+    test('default homeFilters=false shows a single unified All row', () async {
+      final container = _container(_Config());
+      await container.read(configProvider.future);
+
+      final sections = container.read(sectionsProvider);
+      expect(sections.map((section) => section.name), ['All']);
+      expect(sections.single.entries.map((node) => node.id), [
+        'local:one',
+        'local:two',
+        'local:three',
+      ]);
+    });
+
+    test(
+      'default homeFilters=false still shows favorites row when pinned',
+      () async {
+        final container = _container(
+          _Config(settings: const Settings(favoriteEntries: ['local:three'])),
+        );
+        await container.read(configProvider.future);
+
+        final sections = container.read(sectionsProvider);
+        expect(sections.map((section) => section.name), ['Favorites', 'All']);
+        expect(sections.first.entries.map((node) => node.id), ['local:three']);
+        expect(sections.last.entries.map((node) => node.id), [
+          'local:one',
+          'local:two',
+          'local:three',
+        ]);
+      },
+    );
+
     test('a favourites row comes first, in pinned order', () async {
       final container = _container(
         _Config(
           settings: const Settings(
+            homeFilters: true,
             favoriteEntries: ['local:three', 'local:one'],
           ),
         ),
@@ -124,7 +157,12 @@ favorite_entries = ["local:two", "other:host:3"]
 
     test('"All" leads the rows, with every application', () async {
       final container = _container(
-        _Config(settings: const Settings(favoriteEntries: ['local:three'])),
+        _Config(
+          settings: const Settings(
+            homeFilters: true,
+            favoriteEntries: ['local:three'],
+          ),
+        ),
       );
       await container.read(configProvider.future);
 
@@ -143,7 +181,9 @@ favorite_entries = ["local:two", "other:host:3"]
     });
 
     test('nothing pinned, nothing added', () async {
-      final container = _container(_Config());
+      final container = _container(
+        _Config(settings: const Settings(homeFilters: true)),
+      );
       await container.read(configProvider.future);
 
       expect(_sectionIds(container), [
@@ -156,6 +196,7 @@ favorite_entries = ["local:two", "other:host:3"]
       final container = _container(
         _Config(
           settings: const Settings(
+            homeFilters: true,
             favoriteEntries: ['local:gone', 'local:two', 'local:one'],
             hiddenEntryIds: {'local:two'},
           ),
@@ -187,7 +228,12 @@ favorite_entries = ["local:two", "other:host:3"]
 
     test('removing a tile from the list unpins it for good', () async {
       final container = _container(
-        _Config(settings: const Settings(favoriteEntries: ['local:two'])),
+        _Config(
+          settings: const Settings(
+            homeFilters: true,
+            favoriteEntries: ['local:two'],
+          ),
+        ),
       );
       await container.read(configProvider.future);
 
@@ -227,7 +273,9 @@ favorite_entries = ["local:two", "other:host:3"]
     }
 
     test('Y pins the selected tile and persists it', () async {
-      final (container, config, _) = await setUpShell(const Settings());
+      final (container, config, _) = await setUpShell(
+        const Settings(homeFilters: true),
+      );
       final shell = container.read(shellControllerProvider.notifier);
 
       shell.navigate(NavKey.y);
@@ -239,7 +287,9 @@ favorite_entries = ["local:two", "other:host:3"]
     });
 
     test('the cursor stays in its section when the row appears', () async {
-      final (container, _, _) = await setUpShell(const Settings());
+      final (container, _, _) = await setUpShell(
+        const Settings(homeFilters: true),
+      );
       final shell = container.read(shellControllerProvider.notifier);
 
       expect(container.read(focusProvider).currentSection?.name, 'All');
@@ -258,7 +308,9 @@ favorite_entries = ["local:two", "other:host:3"]
     });
 
     test('Y twice unpins the tile', () async {
-      final (container, config, _) = await setUpShell(const Settings());
+      final (container, config, _) = await setUpShell(
+        const Settings(homeFilters: true),
+      );
       final shell = container.read(shellControllerProvider.notifier);
 
       shell.navigate(NavKey.y);

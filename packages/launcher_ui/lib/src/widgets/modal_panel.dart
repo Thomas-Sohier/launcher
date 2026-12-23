@@ -70,7 +70,9 @@ class ModalPanel extends StatefulWidget {
     this.placement = ModalPlacement.center,
     this.statusStrip,
     required this.header,
+    this.subHeader,
     required this.body,
+    this.fillBody = false,
     this.hints = const [],
     this.footer,
   });
@@ -85,7 +87,15 @@ class ModalPanel extends StatefulWidget {
   /// Slot above the header of a side panel, for a status strip.
   final Widget? statusStrip;
   final Widget header;
+
+  /// Fixed slot rendered below [header] and above the body rule (e.g. tabs).
+  final Widget? subHeader;
   final List<Widget> body;
+
+  /// On a side placement, stretches the body column to at least the viewport
+  /// height so an `Expanded` section fills the remaining space down to the
+  /// footer while still scrolling on small screens.
+  final bool fillBody;
   final List<ControllerHint> hints;
 
   /// Replaces the [ModalHintFooter] of [hints], for hints that follow the
@@ -157,7 +167,9 @@ class _ModalPanelState extends State<ModalPanel>
       :placement,
       :statusStrip,
       :header,
+      :subHeader,
       :body,
+      :fillBody,
       :hints,
     ) = widget;
     final style = context.style;
@@ -185,8 +197,23 @@ class _ModalPanelState extends State<ModalPanel>
             children: [
               ?statusStrip,
               header,
+              ?subHeader,
               const Rule(),
-              if (side)
+              if (side && fillBody)
+                Expanded(
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: body,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (side)
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(

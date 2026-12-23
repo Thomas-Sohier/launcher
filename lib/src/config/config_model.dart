@@ -8,10 +8,19 @@
 import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/features/led/application/led_port.dart';
+import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 export 'package:switch_launcher/src/features/catalog/models/catalog_application.dart'
     show AppProfile, GuideAction, HomeOrder;
+export 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart'
+    show GamepadTarget;
+export 'package:switch_launcher/src/features/led/application/led_port.dart'
+    show LedMode;
+export 'package:switch_launcher/src/features/rumble/application/rumble_port.dart'
+    show RumbleIntensity;
 
 AppProfile _profileFrom(String? s, String entryId) {
   switch (s) {
@@ -316,6 +325,7 @@ class Settings {
     List<String> gameFolders = const [],
     this.homeOrder = HomeOrder.recent,
     this.homeRowLimit = defaultHomeRowLimit,
+    this.homeFilters = false,
     this.gridColumns = defaultGridColumns,
     this.exeRunner = '',
     this.steamSource = true,
@@ -331,6 +341,23 @@ class Settings {
     this.soundVolume = 0.7,
     this.soundDevice = 'default',
     this.screenOffMinutes = defaultScreenOffMinutes,
+    this.autoSleepMinutes = defaultAutoSleepMinutes,
+    this.ledMode = LedMode.accent,
+    this.rumbleIntensity = RumbleIntensity.high,
+    this.lowBatteryWarningPercent = defaultLowBatteryWarningPercent,
+    this.lowControllerBatteryWarningPercent =
+        defaultLowControllerBatteryWarningPercent,
+    this.batteryEcoEnabled = false,
+    this.batteryEcoThresholdPercent = defaultBatteryEcoThresholdPercent,
+    this.batteryEcoTdpWatts = defaultBatteryEcoTdpWatts,
+    this.batteryEcoFpsLimit = defaultBatteryEcoFpsLimit,
+    this.acBatteryProfileEnabled = false,
+    this.acTdpWatts = defaultAcTdpWatts,
+    this.acRefreshRate = defaultAcRefreshRate,
+    this.batteryTdpWatts = defaultBatteryTdpWatts,
+    this.batteryRefreshRate = defaultBatteryRefreshRate,
+    this.targetGamepad = GamepadTarget.xb360,
+    this.smartDockEnabled = false,
   }) : _fallbackBindings = fallbackBindings,
        _folderSources = folderSources,
        _hiddenEntryIds = hiddenEntryIds,
@@ -415,6 +442,10 @@ class Settings {
   static const minHomeRowLimit = 6;
   static const maxHomeRowLimit = 100;
 
+  /// When `false`, the home screen shows a single unified "All" row instead
+  /// of per-source L/R filter rows (`home_filters`).
+  final bool homeFilters;
+
   /// Columns of the open-folder grid (and of "All software"), between
   /// [minGridColumns] and [maxGridColumns]. Set in Settings with the arrows.
   final int gridColumns;
@@ -481,6 +512,130 @@ class Settings {
         .reduce((a, b) => (a - value).abs() <= (b - value).abs() ? a : b);
   }
 
+  /// Minutes after screen-off before entering suspend (`s2idle`) while on
+  /// battery (`auto_sleep_minutes`, 0 = never), one of [autoSleepChoices].
+  final int autoSleepMinutes;
+  static const defaultAutoSleepMinutes = 0;
+  static const autoSleepChoices = [0, 15, 30];
+
+  static int _autoSleepFrom(Object? value) {
+    if (value is! num || value <= 0) return defaultAutoSleepMinutes;
+    return autoSleepChoices
+        .skip(1)
+        .reduce((a, b) => (a - value).abs() <= (b - value).abs() ? a : b);
+  }
+
+  /// Joystick ring LED mode (`led_mode`: `off`, `accent`, `white`).
+  final LedMode ledMode;
+
+  /// Controller rumble intensity (`rumble_intensity`: `off`, `low`, `medium`, `high`).
+  final RumbleIntensity rumbleIntensity;
+
+  /// Battery level triggering the low-battery warning
+  /// (`low_battery_warning_percent`, 0 = off), one of
+  /// [lowBatteryWarningChoices].
+  final int lowBatteryWarningPercent;
+  static const defaultLowBatteryWarningPercent = 15;
+  static const lowBatteryWarningChoices = [0, 5, 10, 15, 20, 25];
+
+  /// Controller battery level triggering the low-battery warning
+  /// (`low_controller_battery_warning_percent`, 0 = off), one of
+  /// [lowBatteryWarningChoices].
+  final int lowControllerBatteryWarningPercent;
+  static const defaultLowControllerBatteryWarningPercent = 25;
+
+  static int _lowBatteryWarningFrom(
+    Object? value, {
+    int fallback = defaultLowBatteryWarningPercent,
+  }) {
+    if (value is! num || value < 0) return fallback;
+    if (value == 0) return 0;
+    return lowBatteryWarningChoices
+        .skip(1)
+        .reduce((a, b) => (a - value).abs() <= (b - value).abs() ? a : b);
+  }
+
+  /// Automatic Battery Eco Max mode when battery gets low
+  /// (`battery_eco_enabled`).
+  final bool batteryEcoEnabled;
+
+  /// Battery percentage activating automatic eco mode
+  /// (`battery_eco_threshold_percent`), clamped to 5..30 % in steps of 5.
+  final int batteryEcoThresholdPercent;
+  static const defaultBatteryEcoThresholdPercent = 15;
+  static const minBatteryEcoThresholdPercent = 5;
+  static const maxBatteryEcoThresholdPercent = 30;
+
+  static int _ecoThresholdFrom(Object? value) {
+    if (value is! num) return defaultBatteryEcoThresholdPercent;
+    final clamped = value.clamp(
+      minBatteryEcoThresholdPercent,
+      maxBatteryEcoThresholdPercent,
+    );
+    return ((clamped / 5).round() * 5).clamp(
+      minBatteryEcoThresholdPercent,
+      maxBatteryEcoThresholdPercent,
+    );
+  }
+
+  /// Transient TDP ceiling (W) in automatic eco mode
+  /// (`battery_eco_tdp_watts`), clamped to 5..15 W.
+  final int batteryEcoTdpWatts;
+  static const defaultBatteryEcoTdpWatts = 10;
+  static const minBatteryEcoTdpWatts = 5;
+  static const maxBatteryEcoTdpWatts = 15;
+
+  /// Transient FPS ceiling in automatic eco mode (`battery_eco_fps_limit`),
+  /// one of [batteryEcoFpsChoices].
+  final int batteryEcoFpsLimit;
+  static const defaultBatteryEcoFpsLimit = 30;
+  static const batteryEcoFpsChoices = [30, 40, 45, 60];
+
+  static int _ecoFpsFrom(Object? value) {
+    if (value is! num || value <= 0) return defaultBatteryEcoFpsLimit;
+    return batteryEcoFpsChoices.reduce(
+      (a, b) => (a - value).abs() <= (b - value).abs() ? a : b,
+    );
+  }
+
+  /// Automatic AC vs Battery performance profile switching
+  /// (`ac_battery_profile_enabled`).
+  final bool acBatteryProfileEnabled;
+
+  /// Transient TDP target (W) on AC power (`ac_tdp_watts`), clamped to 5..30 W.
+  final int acTdpWatts;
+  static const defaultAcTdpWatts = 25;
+  static const minPowerSourceTdpWatts = 5;
+  static const maxPowerSourceTdpWatts = 30;
+
+  /// Transient refresh rate (Hz) on AC power (`ac_refresh_rate`).
+  final int acRefreshRate;
+  static const defaultAcRefreshRate = 144;
+  static const powerSourceRefreshChoices = [60, 144];
+
+  /// Transient TDP target (W) on battery (`battery_tdp_watts`), clamped to
+  /// 5..30 W.
+  final int batteryTdpWatts;
+  static const defaultBatteryTdpWatts = 15;
+
+  /// Transient refresh rate (Hz) on battery (`battery_refresh_rate`).
+  final int batteryRefreshRate;
+  static const defaultBatteryRefreshRate = 60;
+
+  static int _powerSourceRefreshFrom(Object? value, int fallback) {
+    if (value is! num || value <= 0) return fallback;
+    return powerSourceRefreshChoices.reduce(
+      (a, b) => (a - value).abs() <= (b - value).abs() ? a : b,
+    );
+  }
+
+  /// Global default virtual gamepad target (`target_gamepad`: `xb360` | `ds5`).
+  final GamepadTarget targetGamepad;
+
+  /// Smart dock mode (`smart_dock_enabled`): blanks internal screen and routes
+  /// audio to HDMI/DP when an external display is connected.
+  final bool smartDockEnabled;
+
   factory Settings.fromMap(Map<String, dynamic> m) {
     Duration ms(String key, Duration fallback) {
       final v = m[key];
@@ -545,6 +700,7 @@ class Settings {
         final int limit => limit.clamp(minHomeRowLimit, maxHomeRowLimit),
         _ => defaultHomeRowLimit,
       },
+      homeFilters: (m['home_filters'] as bool?) ?? false,
       gridColumns: switch (m['grid_columns']) {
         final int columns => columns.clamp(minGridColumns, maxGridColumns),
         _ => defaultGridColumns,
@@ -589,6 +745,58 @@ class Settings {
         _ => 'default',
       },
       screenOffMinutes: _screenOffFrom(m['screen_off_minutes']),
+      autoSleepMinutes: _autoSleepFrom(m['auto_sleep_minutes']),
+      ledMode: LedMode.values.asNameMap()[m['led_mode']] ?? LedMode.accent,
+      rumbleIntensity:
+          RumbleIntensity.values.asNameMap()[m['rumble_intensity']] ??
+          RumbleIntensity.high,
+      lowBatteryWarningPercent: _lowBatteryWarningFrom(
+        m['low_battery_warning_percent'],
+      ),
+      lowControllerBatteryWarningPercent: _lowBatteryWarningFrom(
+        m['low_controller_battery_warning_percent'],
+        fallback: defaultLowControllerBatteryWarningPercent,
+      ),
+      batteryEcoEnabled: (m['battery_eco_enabled'] as bool?) ?? false,
+      batteryEcoThresholdPercent: _ecoThresholdFrom(
+        m['battery_eco_threshold_percent'],
+      ),
+      batteryEcoTdpWatts: switch (m['battery_eco_tdp_watts']) {
+        final num w => w.round().clamp(
+          minBatteryEcoTdpWatts,
+          maxBatteryEcoTdpWatts,
+        ),
+        _ => defaultBatteryEcoTdpWatts,
+      },
+      batteryEcoFpsLimit: _ecoFpsFrom(m['battery_eco_fps_limit']),
+      acBatteryProfileEnabled:
+          (m['ac_battery_profile_enabled'] as bool?) ?? false,
+      acTdpWatts: switch (m['ac_tdp_watts']) {
+        final num w => w.round().clamp(
+          minPowerSourceTdpWatts,
+          maxPowerSourceTdpWatts,
+        ),
+        _ => defaultAcTdpWatts,
+      },
+      acRefreshRate: _powerSourceRefreshFrom(
+        m['ac_refresh_rate'],
+        defaultAcRefreshRate,
+      ),
+      batteryTdpWatts: switch (m['battery_tdp_watts']) {
+        final num w => w.round().clamp(
+          minPowerSourceTdpWatts,
+          maxPowerSourceTdpWatts,
+        ),
+        _ => defaultBatteryTdpWatts,
+      },
+      batteryRefreshRate: _powerSourceRefreshFrom(
+        m['battery_refresh_rate'],
+        defaultBatteryRefreshRate,
+      ),
+      targetGamepad:
+          GamepadTarget.values.asNameMap()[m['target_gamepad']] ??
+          GamepadTarget.xb360,
+      smartDockEnabled: (m['smart_dock_enabled'] as bool?) ?? false,
     );
   }
 
@@ -624,6 +832,7 @@ class Settings {
     List<String>? gameFolders,
     HomeOrder? homeOrder,
     int? homeRowLimit,
+    bool? homeFilters,
     int? gridColumns,
     String? exeRunner,
     bool? steamSource,
@@ -639,6 +848,22 @@ class Settings {
     double? soundVolume,
     String? soundDevice,
     int? screenOffMinutes,
+    int? autoSleepMinutes,
+    LedMode? ledMode,
+    RumbleIntensity? rumbleIntensity,
+    int? lowBatteryWarningPercent,
+    int? lowControllerBatteryWarningPercent,
+    bool? batteryEcoEnabled,
+    int? batteryEcoThresholdPercent,
+    int? batteryEcoTdpWatts,
+    int? batteryEcoFpsLimit,
+    bool? acBatteryProfileEnabled,
+    int? acTdpWatts,
+    int? acRefreshRate,
+    int? batteryTdpWatts,
+    int? batteryRefreshRate,
+    GamepadTarget? targetGamepad,
+    bool? smartDockEnabled,
   }) {
     return Settings(
       background: background ?? this.background,
@@ -671,6 +896,7 @@ class Settings {
       gameFolders: gameFolders ?? this.gameFolders,
       homeOrder: homeOrder ?? this.homeOrder,
       homeRowLimit: homeRowLimit ?? this.homeRowLimit,
+      homeFilters: homeFilters ?? this.homeFilters,
       gridColumns: gridColumns ?? this.gridColumns,
       exeRunner: exeRunner ?? this.exeRunner,
       steamSource: steamSource ?? this.steamSource,
@@ -686,6 +912,27 @@ class Settings {
       soundVolume: soundVolume ?? this.soundVolume,
       soundDevice: soundDevice ?? this.soundDevice,
       screenOffMinutes: screenOffMinutes ?? this.screenOffMinutes,
+      autoSleepMinutes: autoSleepMinutes ?? this.autoSleepMinutes,
+      ledMode: ledMode ?? this.ledMode,
+      rumbleIntensity: rumbleIntensity ?? this.rumbleIntensity,
+      lowBatteryWarningPercent:
+          lowBatteryWarningPercent ?? this.lowBatteryWarningPercent,
+      lowControllerBatteryWarningPercent:
+          lowControllerBatteryWarningPercent ??
+          this.lowControllerBatteryWarningPercent,
+      batteryEcoEnabled: batteryEcoEnabled ?? this.batteryEcoEnabled,
+      batteryEcoThresholdPercent:
+          batteryEcoThresholdPercent ?? this.batteryEcoThresholdPercent,
+      batteryEcoTdpWatts: batteryEcoTdpWatts ?? this.batteryEcoTdpWatts,
+      batteryEcoFpsLimit: batteryEcoFpsLimit ?? this.batteryEcoFpsLimit,
+      acBatteryProfileEnabled:
+          acBatteryProfileEnabled ?? this.acBatteryProfileEnabled,
+      acTdpWatts: acTdpWatts ?? this.acTdpWatts,
+      acRefreshRate: acRefreshRate ?? this.acRefreshRate,
+      batteryTdpWatts: batteryTdpWatts ?? this.batteryTdpWatts,
+      batteryRefreshRate: batteryRefreshRate ?? this.batteryRefreshRate,
+      targetGamepad: targetGamepad ?? this.targetGamepad,
+      smartDockEnabled: smartDockEnabled ?? this.smartDockEnabled,
     );
   }
 
@@ -738,6 +985,7 @@ class Settings {
       gameFolders: pick((s) => s.gameFolders),
       homeOrder: pick((s) => s.homeOrder),
       homeRowLimit: pick((s) => s.homeRowLimit),
+      homeFilters: pick((s) => s.homeFilters),
       gridColumns: pick((s) => s.gridColumns),
       exeRunner: pick((s) => s.exeRunner),
       steamSource: pick((s) => s.steamSource),
@@ -753,6 +1001,24 @@ class Settings {
       soundVolume: pick((s) => s.soundVolume),
       soundDevice: pick((s) => s.soundDevice),
       screenOffMinutes: pick((s) => s.screenOffMinutes),
+      autoSleepMinutes: pick((s) => s.autoSleepMinutes),
+      ledMode: pick((s) => s.ledMode),
+      rumbleIntensity: pick((s) => s.rumbleIntensity),
+      lowBatteryWarningPercent: pick((s) => s.lowBatteryWarningPercent),
+      lowControllerBatteryWarningPercent: pick(
+        (s) => s.lowControllerBatteryWarningPercent,
+      ),
+      batteryEcoEnabled: pick((s) => s.batteryEcoEnabled),
+      batteryEcoThresholdPercent: pick((s) => s.batteryEcoThresholdPercent),
+      batteryEcoTdpWatts: pick((s) => s.batteryEcoTdpWatts),
+      batteryEcoFpsLimit: pick((s) => s.batteryEcoFpsLimit),
+      acBatteryProfileEnabled: pick((s) => s.acBatteryProfileEnabled),
+      acTdpWatts: pick((s) => s.acTdpWatts),
+      acRefreshRate: pick((s) => s.acRefreshRate),
+      batteryTdpWatts: pick((s) => s.batteryTdpWatts),
+      batteryRefreshRate: pick((s) => s.batteryRefreshRate),
+      targetGamepad: pick((s) => s.targetGamepad),
+      smartDockEnabled: pick((s) => s.smartDockEnabled),
     );
   }
 
@@ -789,6 +1055,7 @@ class Settings {
       'game_folders': gameFolders,
       'home_order': homeOrder.name,
       'home_row_limit': homeRowLimit,
+      'home_filters': homeFilters,
       'grid_columns': gridColumns,
       'exe_runner': exeRunner,
       'source_steam': steamSource,
@@ -804,6 +1071,23 @@ class Settings {
       'sound_volume': soundVolume,
       'sound_device': soundDevice,
       'screen_off_minutes': screenOffMinutes,
+      'auto_sleep_minutes': autoSleepMinutes,
+      'led_mode': ledMode.name,
+      'rumble_intensity': rumbleIntensity.name,
+      'low_battery_warning_percent': lowBatteryWarningPercent,
+      'low_controller_battery_warning_percent':
+          lowControllerBatteryWarningPercent,
+      'battery_eco_enabled': batteryEcoEnabled,
+      'battery_eco_threshold_percent': batteryEcoThresholdPercent,
+      'battery_eco_tdp_watts': batteryEcoTdpWatts,
+      'battery_eco_fps_limit': batteryEcoFpsLimit,
+      'ac_battery_profile_enabled': acBatteryProfileEnabled,
+      'ac_tdp_watts': acTdpWatts,
+      'ac_refresh_rate': acRefreshRate,
+      'battery_tdp_watts': batteryTdpWatts,
+      'battery_refresh_rate': batteryRefreshRate,
+      'target_gamepad': targetGamepad.name,
+      'smart_dock_enabled': smartDockEnabled,
     };
   }
 
@@ -845,6 +1129,7 @@ class Settings {
           listEquals(gameFolders, other.gameFolders) &&
           homeOrder == other.homeOrder &&
           homeRowLimit == other.homeRowLimit &&
+          homeFilters == other.homeFilters &&
           gridColumns == other.gridColumns &&
           exeRunner == other.exeRunner &&
           steamSource == other.steamSource &&
@@ -859,7 +1144,24 @@ class Settings {
           soundEffects == other.soundEffects &&
           soundVolume == other.soundVolume &&
           soundDevice == other.soundDevice &&
-          screenOffMinutes == other.screenOffMinutes;
+          screenOffMinutes == other.screenOffMinutes &&
+          autoSleepMinutes == other.autoSleepMinutes &&
+          ledMode == other.ledMode &&
+          rumbleIntensity == other.rumbleIntensity &&
+          lowBatteryWarningPercent == other.lowBatteryWarningPercent &&
+          lowControllerBatteryWarningPercent ==
+              other.lowControllerBatteryWarningPercent &&
+          batteryEcoEnabled == other.batteryEcoEnabled &&
+          batteryEcoThresholdPercent == other.batteryEcoThresholdPercent &&
+          batteryEcoTdpWatts == other.batteryEcoTdpWatts &&
+          batteryEcoFpsLimit == other.batteryEcoFpsLimit &&
+          acBatteryProfileEnabled == other.acBatteryProfileEnabled &&
+          acTdpWatts == other.acTdpWatts &&
+          acRefreshRate == other.acRefreshRate &&
+          batteryTdpWatts == other.batteryTdpWatts &&
+          batteryRefreshRate == other.batteryRefreshRate &&
+          targetGamepad == other.targetGamepad &&
+          smartDockEnabled == other.smartDockEnabled;
 
   @override
   int get hashCode => Object.hashAll([
@@ -891,6 +1193,7 @@ class Settings {
     Object.hashAll(gameFolders),
     homeOrder,
     homeRowLimit,
+    homeFilters,
     gridColumns,
     exeRunner,
     steamSource,
@@ -908,6 +1211,22 @@ class Settings {
     soundVolume,
     soundDevice,
     screenOffMinutes,
+    autoSleepMinutes,
+    ledMode,
+    rumbleIntensity,
+    lowBatteryWarningPercent,
+    lowControllerBatteryWarningPercent,
+    batteryEcoEnabled,
+    batteryEcoThresholdPercent,
+    batteryEcoTdpWatts,
+    batteryEcoFpsLimit,
+    acBatteryProfileEnabled,
+    acTdpWatts,
+    acRefreshRate,
+    batteryTdpWatts,
+    batteryRefreshRate,
+    targetGamepad,
+    smartDockEnabled,
   ]);
 }
 

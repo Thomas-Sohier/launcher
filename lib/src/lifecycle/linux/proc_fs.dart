@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:launcher_linux_ffi/small_file.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 
 /// Champs utiles de `/proc/<pid>/stat`.
@@ -73,7 +74,9 @@ class ProcFs {
   /// [cgroup] without blocking the calling isolate, for periodic readings.
   Future<String?> cgroupAsync(int pid) async {
     try {
-      return _cgroupIn(await File('$_root/$pid/cgroup').readAsString());
+      return _cgroupIn(
+        await File(p.join(_root, '$pid', 'cgroup')).readAsString(),
+      );
     } on FileSystemException {
       return null;
     }
@@ -128,7 +131,7 @@ class ProcFs {
   }
 
   Uint8List? _readBytes(int pid, String file) {
-    final path = '$_root/$pid/$file';
+    final path = p.join(_root, '$pid', file);
     if (Platform.isLinux) return readSmallFile(path);
     // Another system only reads the made-up /proc of a test.
     try {

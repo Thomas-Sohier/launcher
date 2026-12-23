@@ -19,6 +19,8 @@ import 'package:switch_launcher/src/features/battery/application/battery_port.da
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
@@ -28,18 +30,18 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_application.
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
-import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
-
+import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/help/help_bubble.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
+import 'package:switch_launcher/src/features/monitor/models/system_telemetry.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
@@ -69,6 +71,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_p
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
@@ -90,6 +93,7 @@ import 'package:switch_launcher/src/providers/controller_battery_providers.dart'
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/providers/system_monitor_providers.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
@@ -778,26 +782,57 @@ void main() {
   Widget controllers(
     List<InputDeviceInfo> devices, {
     Map<String, ControllerBattery> batteries = const {},
-  }) => scoped(ControllersPage(devices: devices, batteries: batteries));
+    BluetoothState bluetoothState = const BluetoothUnavailable(),
+    int selectedIndex = 0,
+  }) => scoped(
+    ControllersPage(
+      devices: devices,
+      batteries: batteries,
+      bluetoothState: bluetoothState,
+      selectedIndex: selectedIndex,
+    ),
+  );
 
-  Widget controllerTesting() {
-    const device = InputDeviceInfo(
+  Widget controllersBluetooth() {
+    const connected = InputDeviceInfo(
       eventPath: '/dev/input/event12',
       name: 'Xbox Wireless Controller',
       isGamepad: true,
     );
-    return scoped(
-      ControllersPage(
-        devices: const [device],
-        testingDevicePath: device.eventPath,
-        inputStates: const {
-          '/dev/input/event12': ControllerInputSnapshot(
-            buttons: {GamepadCode.btnSouth, GamepadCode.btnTl},
-            axes: {0: 18000, 1: -8000, 3: -12000, 4: 6000},
-            guideDetected: true,
+    return controllers(
+      const [connected],
+      batteries: const {
+        '/dev/input/event12': ControllerBattery(
+          name: 'Xbox Wireless Controller',
+          percent: 82,
+        ),
+      },
+      selectedIndex: 2,
+      bluetoothState: const BluetoothReady(
+        scanning: true,
+        devices: [
+          BluetoothDevice(
+            address: '11:22:33:44:55:66',
+            name: 'Xbox Wireless Controller',
+            paired: true,
+            connected: true,
+            isGamepad: true,
+            batteryPercent: 82,
           ),
-        },
-        onCloseTest: () {},
+          BluetoothDevice(
+            address: 'AA:BB:CC:DD:EE:01',
+            name: 'DualSense Wireless Controller',
+            paired: true,
+            isGamepad: true,
+            batteryPercent: 64,
+          ),
+          BluetoothDevice(
+            address: 'AA:BB:CC:DD:EE:02',
+            name: '8BitDo Pro 2',
+            isGamepad: true,
+            rssi: -52,
+          ),
+        ],
       ),
     );
   }
@@ -821,6 +856,9 @@ void main() {
     List<MenuEntry> applications = const [],
     bool screenBlanking = false,
     ChargeLimit chargeLimit = ChargeLimit.unsupported,
+    bool hasBattery = false,
+    bool ledControl = false,
+    bool rumbleControl = false,
     EnhancementGaps missingEnhancements = const {},
     Map<String, String> enhancements = const {},
     String language = 'en',
@@ -848,6 +886,9 @@ void main() {
             applications: applications,
             screenBlanking: screenBlanking,
             chargeLimit: chargeLimit,
+            hasBattery: hasBattery,
+            ledControl: ledControl,
+            rumbleControl: rumbleControl,
             missingEnhancements: missingEnhancements,
           ),
           settings: config.settings.copyWith(
@@ -1049,6 +1090,7 @@ void main() {
     QuickItem selected = QuickRow.fpsLimit,
     bool advancedOpen = false,
     bool inGame = true,
+    QuickMenuTab tab = QuickMenuTab.controls,
     List<QuickPin> pins = const [],
     String? obstacle,
   }) => Stack(
@@ -1061,7 +1103,11 @@ void main() {
       ),
       Positioned.fill(
         child: _QuickMenuHost(
-          menu: QuickMenuState(selected: selected, advancedOpen: advancedOpen),
+          menu: QuickMenuState(
+            selected: selected,
+            advancedOpen: advancedOpen,
+            tab: tab,
+          ),
           inGame: inGame,
           pins: pins,
           obstacle: obstacle,
@@ -1072,6 +1118,16 @@ void main() {
   testWidgets(
     'quick menu 2560x1600',
     (t) => capture(t, 'quick_menu_2560x1600', 2560, 1600, quickMenu()),
+  );
+  testWidgets(
+    'quick menu perf tab 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_perf_tab_2560x1600',
+      2560,
+      1600,
+      quickMenu(tab: QuickMenuTab.performance),
+    ),
   );
   testWidgets(
     'quick menu with added options 1920x1080',
@@ -1150,12 +1206,7 @@ void main() {
         ProviderScope(
           overrides: [
             helpBubbleProvider.overrideWithValue(
-              rowHelp(
-                kSettingsSchema[3].rows.firstWhere(
-                  (row) => row.option == makoOutput,
-                ),
-                const {},
-              ),
+              enhancementOptionHelp(makoOutput, const {}),
             ),
           ],
           child: Stack(
@@ -1180,16 +1231,30 @@ void main() {
     t.view.physicalSize = const Size(1280, 720);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    for (final row in kSettingsSchema[3].rows) {
-      final help = rowHelp(row, const {
+    for (final item in buildGameConfigItems(includeResetAll: false)) {
+      const gaps = {
         'fsr4': EnhancementStatus.notInstalled,
         'mako': EnhancementStatus.notInstalled,
         'mako_flatpak': EnhancementStatus.notInstalled,
-      });
+      };
+      final help = switch (item) {
+        GameConfigPerfItem(:final field) => perfFieldHelp(field),
+        GameConfigEnhancementItem(:final option) => enhancementOptionHelp(
+          option,
+          gaps,
+        ),
+        GameConfigEnhancementStatusItem(:final system) => enhancementSystemHelp(
+          system,
+          gaps,
+        ),
+        GameConfigControllerTargetItem() ||
+        GameConfigPaddleItem() ||
+        GameConfigResetAllItem() => null,
+      };
       if (help == null) continue;
       await t.pumpWidget(
         ProviderScope(
-          key: ObjectKey(row),
+          key: ObjectKey(item),
           overrides: [helpBubbleProvider.overrideWithValue(help)],
           child: MaterialApp(
             home: scoped(const HelpBubble(), uiScale: 1.5, language: 'fr'),
@@ -1201,7 +1266,7 @@ void main() {
       final scrolls = t.stateList<ScrollableState>(find.byType(Scrollable));
       expect(scrolls, isNotEmpty);
       for (final scroll in scrolls) {
-        expect(scroll.position.maxScrollExtent, 0, reason: row.label);
+        expect(scroll.position.maxScrollExtent, 0, reason: item.label);
       }
     }
   });
@@ -1426,15 +1491,22 @@ void main() {
     ),
   );
   testWidgets(
-    'controllers interactive test 1920x1080',
+    'controllers bluetooth hub 1920x1080',
     (t) => capture(
       t,
-      'controllers_testing_1920x1080',
+      'controllers_bluetooth_1920x1080',
       1920,
       1080,
-      controllerTesting(),
+      controllersBluetooth(),
     ),
   );
+  int catIndex(String title) =>
+      kSettingsSchema.indexWhere((c) => c.title == title);
+  int rowIndexOf(String catTitle, String rowLabel) =>
+      kSettingsSchema[catIndex(catTitle)].rows.indexWhere(
+        (r) => r.label == rowLabel,
+      );
+
   testWidgets(
     'profile settings 1920x1080',
     (t) => capture(
@@ -1442,7 +1514,7 @@ void main() {
       'settings_profile_1920x1080',
       1920,
       1080,
-      settings(rowIndex: 1, onContent: true),
+      settings(rowIndex: rowIndexOf('Profile', 'Picture'), onContent: true),
     ),
   );
   testWidgets(
@@ -1453,7 +1525,7 @@ void main() {
       1920,
       1080,
       settings(
-        rowIndex: 2,
+        rowIndex: rowIndexOf('Profile', 'Choose a picture…'),
         onContent: true,
         browser: FilePanel(
           roots: const ['/home/thomas'],
@@ -1476,7 +1548,7 @@ void main() {
       'settings_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 7),
+      settings(categoryIndex: catIndex('Controllers')),
     ),
   );
   testWidgets(
@@ -1486,7 +1558,13 @@ void main() {
       'settings_content_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 7, onContent: true),
+      settings(
+        categoryIndex: catIndex('Controllers'),
+        rowIndex: rowIndexOf('Controllers', 'Connected controllers'),
+        onContent: true,
+        rumbleControl: true,
+        ledControl: true,
+      ),
     ),
   );
   testWidgets(
@@ -1496,17 +1574,26 @@ void main() {
       'settings_learning_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 7, onContent: true, learning: true),
+      settings(
+        categoryIndex: catIndex('Controllers'),
+        rowIndex: rowIndexOf('Controllers', 'Guide button'),
+        onContent: true,
+        learning: true,
+      ),
     ),
   );
   testWidgets(
-    'Appearance settings, tile order selected 1920x1080',
+    'Home settings, tile order selected 1920x1080',
     (t) => capture(
       t,
       'settings_appearance_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 5, rowIndex: 2, onContent: true),
+      settings(
+        categoryIndex: catIndex('Home'),
+        rowIndex: rowIndexOf('Home', 'Tile order'),
+        onContent: true,
+      ),
     ),
   );
   for (final (name, battery) in [
@@ -1566,13 +1653,17 @@ void main() {
     (t) => capture(t, 'home_status_bar_1920x1080', 1920, 1080, homeStatusBar()),
   );
   testWidgets(
-    'Appearance settings, status bar clock selected 1920x1080',
+    'Home settings, status bar sub-menu clock selected 1920x1080',
     (t) => capture(
       t,
       'settings_status_bar_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 5, rowIndex: 7, onContent: true),
+      settings(
+        categoryIndex: catIndex('Home'),
+        onContent: true,
+        subPage: SubMenuSubPage(rowIndexOf('Home', 'Status bar')),
+      ),
     ),
   );
   testWidgets(
@@ -1583,7 +1674,12 @@ void main() {
       1920,
       1080,
       // Editor position 2 (Purple) over the stored cyan.
-      settings(categoryIndex: 4, onContent: true, editValue: 2),
+      settings(
+        categoryIndex: catIndex('Appearance'),
+        rowIndex: rowIndexOf('Appearance', 'Accent colour'),
+        onContent: true,
+        editValue: 2,
+      ),
     ),
   );
   testWidgets(
@@ -1593,7 +1689,12 @@ void main() {
       'settings_row_limit_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 5, rowIndex: 3, onContent: true, editValue: 24),
+      settings(
+        categoryIndex: catIndex('Home'),
+        rowIndex: rowIndexOf('Home', 'Tiles per row'),
+        onContent: true,
+        editValue: 24,
+      ),
     ),
   );
   testWidgets(
@@ -1603,7 +1704,12 @@ void main() {
       'settings_ui_scale_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, rowIndex: 1, onContent: true, editValue: 125),
+      settings(
+        categoryIndex: catIndex('Appearance'),
+        rowIndex: rowIndexOf('Appearance', 'Interface size'),
+        onContent: true,
+        editValue: 125,
+      ),
     ),
   );
   testWidgets(
@@ -1628,37 +1734,43 @@ void main() {
       'settings_ui_scale_150_1280x720',
       1280,
       720,
-      settings(categoryIndex: 4, rowIndex: 1, onContent: true, uiScale: 1.5),
+      settings(
+        categoryIndex: catIndex('Appearance'),
+        rowIndex: rowIndexOf('Appearance', 'Interface size'),
+        onContent: true,
+        uiScale: 1.5,
+      ),
     ),
   );
   testWidgets(
-    'Display settings, screen off selected 1920x1080',
+    'Power & display settings, screen off selected 1920x1080',
     (t) => capture(
       t,
       'settings_screen_off_1920x1080',
       1920,
       1080,
       settings(
-        categoryIndex: 8,
-        rowIndex: 1,
+        categoryIndex: catIndex('Power & display'),
+        rowIndex: rowIndexOf('Power & display', 'Screen off'),
         onContent: true,
         screenBlanking: true,
       ),
     ),
   );
   testWidgets(
-    'Display settings, charge limit selected 1920x1080',
+    'Power & display settings, charge limit selected 1920x1080',
     (t) => capture(
       t,
       'settings_charge_limit_1920x1080',
       1920,
       1080,
       settings(
-        categoryIndex: 8,
-        rowIndex: 2,
+        categoryIndex: catIndex('Power & display'),
+        rowIndex: rowIndexOf('Power & display', 'Charge limit'),
         onContent: true,
         screenBlanking: true,
         chargeLimit: ChargeLimit.on,
+        hasBattery: true,
         language: 'fr',
       ),
     ),
@@ -1670,29 +1782,38 @@ void main() {
       'settings_appearance_accent_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 4, onContent: true),
+      settings(
+        categoryIndex: catIndex('Appearance'),
+        rowIndex: rowIndexOf('Appearance', 'Accent colour'),
+        onContent: true,
+      ),
     ),
   );
   testWidgets(
-    'Appearance settings, volume selected 1920x1080',
+    'Audio settings, volume selected 1920x1080',
     (t) => capture(
       t,
       'settings_appearance_volume_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 6, rowIndex: 1, onContent: true),
+      settings(
+        categoryIndex: catIndex('Audio'),
+        rowIndex: rowIndexOf('Audio', 'Effect volume'),
+        onContent: true,
+      ),
     ),
   );
   testWidgets(
-    'About settings 1920x1080',
+    'System information sub-menu 1920x1080',
     (t) => capture(
       t,
       'settings_about_1920x1080',
       1920,
       1080,
-      // Read-only category: the controller does not enter its rows.
       settings(
-        categoryIndex: 9,
+        categoryIndex: catIndex('System'),
+        onContent: true,
+        subPage: SubMenuSubPage(rowIndexOf('System', 'System information')),
         system: const SystemInfo(
           machine: 'switch-kiosk',
           operatingSystem: 'Debian GNU/Linux 12 (bookworm)',
@@ -1706,13 +1827,17 @@ void main() {
     ),
   );
   testWidgets(
-    'Games settings 1920x1080',
+    'Library settings 1920x1080',
     (t) => capture(
       t,
       'settings_games_1920x1080',
       1920,
       1080,
-      settings(categoryIndex: 1, onContent: true),
+      settings(
+        categoryIndex: catIndex('Library'),
+        rowIndex: rowIndexOf('Library', 'Automatic sources'),
+        onContent: true,
+      ),
     ),
   );
   testWidgets(
@@ -1723,10 +1848,10 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 1,
+        categoryIndex: catIndex('Library'),
         onContent: true,
         rowIndex: 1,
-        subPage: const GameFoldersSubPage(8),
+        subPage: GameFoldersSubPage(rowIndexOf('Library', 'Game folders')),
       ),
     ),
   );
@@ -1738,9 +1863,9 @@ void main() {
       1920,
       1080,
       settings(
-        categoryIndex: 1,
+        categoryIndex: catIndex('Library'),
         onContent: true,
-        subPage: const GameFoldersSubPage(8),
+        subPage: GameFoldersSubPage(rowIndexOf('Library', 'Game folders')),
         browser: FilePanel(
           roots: const ['/home/thomas', '/'],
           path: '/home/thomas/Games',
@@ -1804,7 +1929,7 @@ void main() {
     double uiScale = 1,
     Size screenSize = const Size(1920, 1080),
   }) => settings(
-    categoryIndex: 2,
+    categoryIndex: catIndex('Applications'),
     onContent: true,
     rowIndex: rowIndex,
     applications: entries ?? applications,
@@ -2274,10 +2399,29 @@ class _QuickMenuHost extends StatelessWidget {
         padSensorsProvider.overrideWith(_FixedSensors.new),
         perfMenuProvider.overrideWith(() => _FixedPerfMenu(inGame: inGame)),
         gameUsageProvider.overrideWith(() => _FixedUsage(inGame: inGame)),
+        systemMonitorProvider.overrideWith(_FixedSystemMonitor.new),
       ],
       child: const LauncherScopeHost(child: QuickMenu()),
     );
   }
+}
+
+class _FixedSystemMonitor extends SystemMonitorNotifier {
+  @override
+  SystemTelemetry? build() => SystemTelemetry(
+    cpuPercent: 42,
+    corePercents: const [58, 35, 62, 24, 48, 30, 52, 27],
+    gpuPercent: 78,
+    gpuClockMhz: 1800,
+    ramUsedBytes: (11.2 * 1024 * 1024 * 1024).round(),
+    ramTotalBytes: 16 * 1024 * 1024 * 1024,
+    vramUsedBytes: (3.4 * 1024 * 1024 * 1024).round(),
+    vramTotalBytes: 8 * 1024 * 1024 * 1024,
+    cpuTempC: 68,
+    gpuTempC: 64,
+    apuPowerWatts: 18.5,
+    fanRpm: 3850,
+  );
 }
 
 class _FixedPerfMenu extends PerfMenuNotifier {

@@ -1,10 +1,15 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <unordered_map>
 #include <vector>
 
 namespace switch_launcher::embedder {
+
+struct NormalizedPointerEvent;
+using PointerEventHandler =
+    std::function<void(const std::vector<NormalizedPointerEvent>&)>;
 
 using ViewId = int64_t;
 
@@ -233,6 +238,8 @@ class SurfaceViewTracker {
   std::unordered_map<ViewId, SurfaceState> states_;
 };
 
+using ResizeHandler = std::function<void(ViewId, SurfaceSize)>;
+
 // Abstract EGL surface backend consumed by EngineHost and Embedder backends.
 class SurfaceBackend {
  public:
@@ -253,6 +260,8 @@ class SurfaceBackend {
   virtual std::vector<int> pollFds() const = 0;
   virtual void dispatchEvents() = 0;
   virtual void* resolveGlProc(const char* name) const = 0;
+  virtual void setPointerEventHandler(PointerEventHandler /*handler*/) {}
+  virtual void setResizeHandler(ResizeHandler /*handler*/) {}
 };
 
 }  // namespace switch_launcher::embedder

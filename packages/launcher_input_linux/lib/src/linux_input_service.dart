@@ -18,7 +18,11 @@ import 'package:logging/logging.dart';
 final _log = Logger('input');
 
 class LinuxInputService implements InputService {
-  LinuxInputService();
+  LinuxInputService({this.excludedDevicePatterns = const []});
+
+  /// Case-insensitive regex patterns matched against device names to skip
+  /// during discovery (never opened or grabbed).
+  final List<String> excludedDevicePatterns;
 
   Isolate? _isolate;
   SendPort? _cmd;
@@ -307,7 +311,7 @@ class LinuxInputService implements InputService {
       await Future.wait<void>([
         Isolate.spawn(
           inputIsolateMain,
-          (recv.sendPort, wake.fd),
+          (recv.sendPort, wake.fd, excludedDevicePatterns),
           onError: errorPort.sendPort,
           onExit: exitPort.sendPort,
           debugName: 'evdev-input',

@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/enhancements/application/enhancemen
 import 'package:switch_launcher/src/features/enhancements/application/linux_programs.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/system/state_root.dart';
 
 class LinuxMako implements EnhancementPort {
@@ -202,11 +203,6 @@ class LinuxMako implements EnhancementPort {
   }
 
   /// Written aside then renamed: the layer never reads half a file.
-  static Future<void> _replace(String path, String content) async {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    final partial = File('$path.part');
-    await partial.writeAsString(content, flush: true);
-    await partial.rename(path);
-  }
+  static Future<void> _replace(String path, String content) =>
+      atomicWriteString(path, content);
 }

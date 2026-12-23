@@ -3,36 +3,53 @@
 import 'dart:async';
 
 import 'package:switch_launcher/src/config/config_loader.dart';
+import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
+import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
+import 'package:switch_launcher/src/features/dock/application/external_display_port.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
+import 'package:switch_launcher/src/features/led/application/led_port.dart';
+import 'package:switch_launcher/src/features/monitor/application/system_monitor_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
+import 'package:switch_launcher/src/features/screenshot/application/screenshot_port.dart';
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
+import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
+import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
+import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
+import 'package:switch_launcher/src/providers/screenshot_providers.dart';
+import 'package:switch_launcher/src/providers/system_monitor_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
 
 import 'support/no_unix_sockets.dart';
@@ -49,10 +66,13 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // The status bar never reads the developer's network or controllers.
   createBatteryPort = () => const UnsupportedBattery();
   createChargeLimitPort = () => const UnsupportedChargeLimit();
+  createBluetoothPort = () => const UnsupportedBluetooth();
   createNetworkPort = () => const UnsupportedNetwork();
   createControllerBatteryPort = () => const UnsupportedControllerBattery();
   // ...nor reads its `/proc` or runs `df` for the About page.
   createSystemInfoPort = () => const UnsupportedSystemInfo();
+  // ...nor polls `/proc/stat`, `drm` or `hwmon` for the Performance tab.
+  createSystemMonitorPort = () => const UnsupportedSystemMonitor();
   // ...nor lists the Steam games, Flatpaks and .desktop entries installed
   // on the developer's machine.
   createAppSourcePorts = unsupportedAppSources;
@@ -69,6 +89,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createPerfOverlayPort = () => const UnsupportedPerfOverlay();
   // ...nor reads the developer's perf_profiles.json.
   PerfProfileStore.createDefault = MemoryPerfProfileStore.new;
+  // ...nor reads the developer's controller_profiles.json.
+  ControllerProfileStore.createDefault = MemoryControllerProfileStore.new;
   // ...nor looks for mako-launch, nor writes its profile.
   createEnhancementPorts = (_) => [
     for (final system in kEnhancements) UnsupportedEnhancement(system),
@@ -79,5 +101,17 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createScreenPowerPort = () => const UnsupportedScreenPower();
   // ...nor asks steamos-manager whether a desktop session exists.
   createDesktopModePort = () => const UnsupportedDesktopMode();
+  // ...nor drives joystick ring LEDs.
+  createLedPort = () => const UnsupportedLed();
+  // ...nor polls DRM connectors for external displays.
+  createExternalDisplayPort = () => const UnsupportedExternalDisplay();
+  // ...nor adjusts controller rumble intensity.
+  createRumblePort = () => const UnsupportedRumble();
+  // ...nor reads or writes CPU EPP preference.
+  createEppPort = () => const UnsupportedEpp();
+  // ...nor invokes wpctl to list/switch audio outputs.
+  createAudioRoutePort = () => const UnsupportedAudioRoute();
+  // ...nor captures screenshots with grim.
+  createScreenshotPort = () => const UnsupportedScreenshot();
   await testMain();
 }
