@@ -115,30 +115,64 @@ Le journal du launcher dans la session dédiée :
 ### Essai de l'embedder natif EGL (`bazzite-embedder`)
 
 Une cible opt-in permet de tester l'embedder C++20 sans GTK (`native/embedder/`)
-à la place du runner GTK, sans modifier `deploy/install.sh bazzite` :
+à la place du runner GTK, sans modifier `deploy/install.sh bazzite`.
+
+**Récupération de `libflutter_engine.so` en mode `release`** (vu le 23/12/2026) :
+Google ne publie `linux-x64-embedder.zip` sur `flutter_infra_release` qu'en mode
+**debug** (`linux-x64-release/` ne contient que `linux-x64-flutter-gtk.zip`, dont
+`libflutter_linux_gtk.so` masque les symboles C `FlutterEngine*`). Pour un build
+**release AOT**, récupérer le binaire release correspondant au SHA exact de
+`~/flutter/bin/internal/engine.version` depuis `ardera/flutter-ci` et le header
+officiel depuis `flutter/flutter` :
+
+```bash
+REV=$(cat ~/flutter/bin/internal/engine.version)   # ex. 06a2e2a110089dff50fe635cffd2a61e1b24fbcd (Flutter 3.47.3)
+OUT="build/flutter_engine/$REV/release"
+mkdir -p "$OUT"
+curl -fL "https://github.com/ardera/flutter-ci/releases/download/engine/$REV/engine-x64-generic-release.tar.xz" \
+  | tar -xJ -C "$OUT"
+curl -fL "https://raw.githubusercontent.com/flutter/flutter/$REV/engine/src/flutter/shell/platform/embedder/embedder.h" \
+  -o "$OUT/flutter_embedder.h"
+```
 
 ```bash
 # 1. Construire le bundle release (sur le serveur de build)
 export PATH="$HOME/flutter/bin:$PATH"
-dart run tool/fetch_flutter_engine.dart --mode=release
-dart run tool/build_embedder.dart --mode=release
+dart run tool/build_embedder.dart --mode=release --no-download
 
-# 2. Déployer en opt-in (installe dans ~/.local/lib/switch-launcher-embedder
-#    et pointe ~/.config/gamescope-session-plus/sessions.d/ogui-steam dessus)
-./deploy/install.sh bazzite-embedder
-steamosctl switch-to-game-mode
+# 2. Déployer en opt-in depuis le serveur vers la console (bundle dans
+#    ~/.local/lib/switch-launcher-embedder + session ogui-steam-embedder)
+tar -C build/embedder/release/bundle -czf - . \
+ | ssh thomas@10.0.0.76 'rm -rf ~/.local/lib/switch-launcher-embedder.new && mkdir -p ~/.local/lib/switch-launcher-embedder.new \
+   && tar -C ~/.local/lib/switch-launcher-embedder.new -xzf - \
+   && rm -rf ~/.local/lib/switch-launcher-embedder && mv ~/.local/lib/switch-launcher-embedder.new ~/.local/lib/switch-launcher-embedder'
+ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam-embedder
+ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam.service'
 
-# 3. Vérifier le raster p95 accueil et overlay (cible : < 4 ms / < 3 ms)
+# 3. Vérifier le raster p95 accueil et overlay
 grep '\[frames\]' ~/.local/state/switch-launcher/launcher.log | tail -40
 
 # 4. Revenir au runner GTK par défaut à tout moment
-./deploy/install.sh bazzite
-steamosctl switch-to-game-mode
+ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam
+ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam.service'
 ```
 
-Si le bundle est transféré depuis le serveur de build vers la console via SSH,
-le copier dans `~/.local/lib/switch-launcher-embedder` puis lancer
-`./deploy/install.sh bazzite-embedder` sur la console.
+**Notes techniques validées sur la Legion Go le 23/12/2026** :
+- **Backend `--backend gamescope` unifié sur X11 EGL (`X11EglBackend`)** :
+  l'embedder utilise un **seul** `EGLDisplay` + `EGLContext` X11
+  (`EGL_KHR_platform_x11`, visuel ARGB32 `Depth: 32`) pour l'accueil (`view 0`)
+  et l'overlay `STEAM_OVERLAY` (`view 1`). Un backend hybride (X11 pour
+  `view 0` + Wayland pour `view 1`) échoue en multi-vues car le contexte OpenGL
+  unique de Flutter ne peut pas partager ni bliter ses FBO `GlBackingStore`
+  entre deux `EGLDisplay` distincts (surface overlay transparente).
+- **`_NET_WM_PID` obligatoire** sur la fenêtre X11 de l'embedder pour que
+  `GamescopeConnector` retrouve la fenêtre et positionne
+  `GAMESCOPECTRL_BASELAYER_APPID`.
+- **Mesures relevées** (2560×1600, release) : accueil à 144 Hz à `build p95 0.5–0.8 ms`
+  et **`raster p95 1.8 ms`** (contre 25–40 ms sur GTK/X11, zéro `glReadPixels`),
+  menus Guide et rapide visibles et fluides en surimpression sur un jeu. À 60 Hz,
+  `eglSwapInterval(1)` bloque `eglSwapBuffers` sur la VSync (~16,7 ms), ce qui
+  inclut l'attente VSync dans le temps `raster` affiché par `[frames]`.
 
 ### Lire les logs du launcher
 

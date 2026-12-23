@@ -148,8 +148,15 @@ BackendMode ResolveBackend(BackendMode requested) {
 
 std::unique_ptr<SurfaceBackend> CreateBackend(BackendMode mode) {
   switch (mode) {
-    case BackendMode::kGamescope:
-      return std::make_unique<HybridGamescopeBackend>();
+    case BackendMode::kGamescope: {
+      // Single X11 EGLDisplay + EGLContext for both Home (view 0) and
+      // STEAM_OVERLAY (view 1): Flutter's single GL context shares backing
+      // store FBOs directly with zero glReadPixels and ARGB32 alpha.
+      switch_launcher::embedder::X11EglBackendOptions opts;
+      opts.steam_overlay_support = true;
+      opts.above_applications_only = false;
+      return std::make_unique<X11EglBackend>(std::move(opts));
+    }
     case BackendMode::kX11:
       return std::make_unique<X11EglBackend>();
     case BackendMode::kWayland:

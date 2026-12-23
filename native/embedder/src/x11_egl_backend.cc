@@ -10,6 +10,8 @@
 #include <X11/extensions/Xrandr.h>
 #endif
 
+#include <unistd.h>
+
 #include <algorithm>
 #include <cstring>
 
@@ -160,29 +162,61 @@ bool X11EglBackend::initEgl() {
       EGL_NONE,
   };
 
-  EGLConfig cfg = nullptr;
   EGLint num_configs = 0;
-  if (eglChooseConfig(dpy, kConfigAttribs, &cfg, 1, &num_configs) != EGL_TRUE ||
-      num_configs < 1 || cfg == nullptr) {
-    return false;
-  }
-  egl_config_ = cfg;
-
-  EGLint visual_id = 0;
-  if (eglGetConfigAttrib(dpy, cfg, EGL_NATIVE_VISUAL_ID, &visual_id) !=
+  if (eglChooseConfig(dpy, kConfigAttribs, nullptr, 0, &num_configs) !=
           EGL_TRUE ||
-      visual_id == 0) {
+      num_configs < 1) {
     return false;
   }
-  native_visual_id_ = visual_id;
 
-  EGLContext ctx = createEsContext(dpy, cfg, EGL_NO_CONTEXT);
+  std::vector<EGLConfig> configs(static_cast<size_t>(num_configs));
+  if (eglChooseConfig(dpy, kConfigAttribs, configs.data(), num_configs,
+                      &num_configs) != EGL_TRUE ||
+      num_configs < 1) {
+    return false;
+  }
+
+  // Prefer a 32-bit ARGB X11 visual so STEAM_OVERLAY composites with alpha.
+  EGLConfig chosen_cfg = nullptr;
+  EGLint chosen_visual_id = 0;
+  for (int i = 0; i < num_configs; ++i) {
+    EGLint vid = 0;
+    if (eglGetConfigAttrib(dpy, configs[static_cast<size_t>(i)],
+                           EGL_NATIVE_VISUAL_ID, &vid) != EGL_TRUE ||
+        vid == 0) {
+      continue;
+    }
+    XVisualInfo tmpl = {};
+    tmpl.visualid = static_cast<VisualID>(vid);
+    int vi_count = 0;
+    XVisualInfo* vi = XGetVisualInfo(display_, VisualIDMask, &tmpl, &vi_count);
+    const int depth = (vi != nullptr && vi_count > 0) ? vi->depth : 0;
+    if (vi != nullptr) {
+      XFree(vi);
+    }
+    if (chosen_cfg == nullptr) {
+      chosen_cfg = configs[static_cast<size_t>(i)];
+      chosen_visual_id = vid;
+    }
+    if (depth == 32) {
+      chosen_cfg = configs[static_cast<size_t>(i)];
+      chosen_visual_id = vid;
+      break;
+    }
+  }
+  if (chosen_cfg == nullptr || chosen_visual_id == 0) {
+    return false;
+  }
+  egl_config_ = chosen_cfg;
+  native_visual_id_ = chosen_visual_id;
+
+  EGLContext ctx = createEsContext(dpy, chosen_cfg, EGL_NO_CONTEXT);
   if (ctx == EGL_NO_CONTEXT) {
     return false;
   }
   egl_context_ = ctx;
 
-  EGLContext res_ctx = createEsContext(dpy, cfg, ctx);
+  EGLContext res_ctx = createEsContext(dpy, chosen_cfg, ctx);
   if (res_ctx == EGL_NO_CONTEXT) {
     return false;
   }
@@ -199,6 +233,7 @@ void X11EglBackend::internAtoms() {
   atom_net_wm_window_type_ = XInternAtom(display_, "_NET_WM_WINDOW_TYPE", False);
   atom_net_wm_window_type_normal_ =
       XInternAtom(display_, "_NET_WM_WINDOW_TYPE_NORMAL", False);
+  atom_net_wm_pid_ = XInternAtom(display_, "_NET_WM_PID", False);
   atom_motif_wm_hints_ = XInternAtom(display_, "_MOTIF_WM_HINTS", False);
   atom_steam_overlay_ = XInternAtom(display_, "STEAM_OVERLAY", False);
   atom_steam_game_ = XInternAtom(display_, "STEAM_GAME", False);
@@ -388,6 +423,11 @@ void X11EglBackend::applyWindowHints(ViewEntry& entry,
   XChangeProperty(display_, win, static_cast<Atom>(atom_net_wm_state_), XA_ATOM,
                   32, PropModeReplace,
                   reinterpret_cast<const unsigned char*>(&fullscreen), 1);
+
+  const unsigned long pid = static_cast<unsigned long>(getpid());
+  XChangeProperty(display_, win, static_cast<Atom>(atom_net_wm_pid_),
+                  XA_CARDINAL, 32, PropModeReplace,
+                  reinterpret_cast<const unsigned char*>(&pid), 1);
 
   XMoveResizeWindow(display_, win, rect.x, rect.y,
                     static_cast<unsigned int>(rect.width),

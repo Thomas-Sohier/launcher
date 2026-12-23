@@ -150,14 +150,14 @@ native/
     - FPS, raster médian & p95 (accueil + overlay animé), RSS mémoire, nombre de frames sur vue cachée.
   - Documenter les mesures dans `docs/guide-window.md`.
 
-#### Tâche E3.2 — Déploiement opt-in Bazzite (`deploy/install.sh`) & validation Legion Go *(déploiement/doc prêts, validation Legion Go restante)*
+#### Tâche E3.2 — Déploiement opt-in Bazzite (`deploy/install.sh`) & validation Legion Go *(validé sur Legion Go le 23/12/2026)*
 - **Périmètre** :
-  - Ajouter une cible `deploy/install.sh bazzite-embedder` (sans écraser le déploiement GTK par défaut tant que la Legion Go n'a pas validé).
-  - Mettre à jour `docs/legion_go_runbook.md` avec les étapes de test sur la console :
-    1. Accueil 2560×1600 : vérifier raster p95 < 4 ms (vs 25–40 ms avant).
-    2. Menu rapide & Guide au-dessus d'un jeu (Nightjar / Recompia à 10–15 W) : vérifier 60/144 Hz stable, aucun crash à l'ouverture/fermeture répétée.
-    3. Retour accueil après jeu, mise en veille/réveil.
-  - Une fois validé sur la console : passer l'embedder en défaut pour Bazzite et retirer les points 1 et 2 de `BUGS.md`.
+  - Cible opt-in `deploy/install.sh bazzite-embedder` et `docs/legion_go_runbook.md` documentés (récupération de `libflutter_engine.so` release via `ardera/flutter-ci`).
+  - **Décision technique issue du test cible (23/12/2026)** : `--backend gamescope` utilise `X11EglBackend` unifié (un seul `EGLDisplay`/`EGLContext` avec visuel ARGB32 `Depth: 32`, `_NET_WM_PID` et `STEAM_OVERLAY=1/0`) plutôt que `HybridGamescopeBackend`, car Flutter ne partage pas ses FBO `GlBackingStore` entre deux `EGLDisplay` séparés (X11 + Wayland).
+  - **Résultats mesurés sur Legion Go (2560×1600, release)** :
+    1. Accueil @ 144 Hz : `build p95 0,5–0,8 ms`, **`raster p95 1,8 ms`** (cible < 4 ms atteinte, contre 25–40 ms sur GTK/X11).
+    2. Menu rapide & Guide en surimpression sur jeu (`local:nightjar`) : transparence ARGB32 fonctionnelle, ouverture/fermeture stables.
+  - Reste à faire avant bascule par défaut : tests prolongés (retour accueil après jeu, veille/réveil) puis retrait des points 1 et 2 de `BUGS.md`.
 
 ---
 

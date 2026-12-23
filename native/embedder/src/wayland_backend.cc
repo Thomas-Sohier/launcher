@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <iostream>
 
 #include "xdg-shell-client-protocol.h"
 // wlr-layer-shell-unstable-v1 uses `namespace` as a C parameter name.
@@ -253,7 +254,7 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
     xdg_toplevel_set_fullscreen(entry->toplevel, nullptr);
   } else {
     entry->layer_surface = zwlr_layer_shell_v1_get_layer_surface(
-        layer_shell_, entry->surface, nullptr,
+        layer_shell_, entry->surface, output_,
         ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, options_.guide_namespace.c_str());
     if (entry->layer_surface == nullptr) {
       destroyView(*entry);
@@ -280,23 +281,16 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
   wl_surface_set_buffer_scale(entry->surface, entry->scale);
   // Mandatory initial empty commit (no buffer attached) before configure.
   wl_surface_commit(entry->surface);
-  wl_display_roundtrip(display_);
+  waitForConfigure(*entry, 150);
 
-  if (!entry->configured_once) {
-    // Allow one extra roundtrip for compositors replying after an idle cycle.
-    wl_display_roundtrip(display_);
-  }
-  if (!entry->configured_once) {
-    tracker_.setConfigured(id, SurfaceSize{
-                                   .width = initial_w,
-                                   .height = initial_h,
-                                   .pixel_ratio = static_cast<double>(entry->scale),
-                               });
+  if (!entry->configured) {
+    std::cerr << "[embedder] wayland view " << id
+              << " not yet configured after initial commit\n";
   }
 
   const SurfaceSize sz = tracker_.size(id);
-  const int phys_w = std::max(1, sz.physicalWidth());
-  const int phys_h = std::max(1, sz.physicalHeight());
+  const int phys_w = std::max(1, sz.isValid() ? sz.physicalWidth() : initial_w * entry->scale);
+  const int phys_h = std::max(1, sz.isValid() ? sz.physicalHeight() : initial_h * entry->scale);
 
   entry->egl_window = wl_egl_window_create(entry->surface, phys_w, phys_h);
   if (entry->egl_window == nullptr) {
@@ -369,6 +363,9 @@ bool WaylandBackend::present(ViewId id) {
   }
 
   ViewEntry& entry = *it->second;
+  if (!entry.configured) {
+    return false;
+  }
   wl_surface_set_buffer_scale(entry.surface, entry.scale);
   if (eglSwapBuffers(asEglDisplay(egl_display_),
                      asEglSurface(entry.egl_surface)) != EGL_TRUE) {
@@ -385,25 +382,33 @@ void WaylandBackend::setVisible(ViewId id, SurfaceMode mode) {
     return;
   }
   ViewEntry& entry = *it->second;
-  tracker_.setMode(id, mode);
 
   if (entry.surface == nullptr || entry.closed) {
+    tracker_.setMode(id, mode);
+    return;
+  }
+
+  if (mode == SurfaceMode::kHidden) {
+    tracker_.setMode(id, mode);
+    if (entry.role == SurfaceRole::kGuide && entry.layer_surface != nullptr) {
+      applyLayerInteractivity(entry, mode);
+    }
+    applyInputRegion(entry, true);
+    unmapSurface(entry);
     return;
   }
 
   if (entry.role == SurfaceRole::kGuide && entry.layer_surface != nullptr) {
     applyLayerInteractivity(entry, mode);
   }
-
-  if (mode == SurfaceMode::kHidden) {
-    applyInputRegion(entry, true);
-    unmapSurface(entry);
-    return;
-  }
-
   applyInputRegion(entry, mode == SurfaceMode::kNotice);
   wl_surface_commit(entry.surface);
-  wl_display_flush(display_);
+  if (!entry.configured) {
+    waitForConfigure(entry, 150);
+  } else {
+    wl_display_flush(display_);
+  }
+  tracker_.setMode(id, mode);
 }
 
 SurfaceSize WaylandBackend::size(ViewId id) const { return tracker_.size(id); }
@@ -476,12 +481,49 @@ void WaylandBackend::unmapSurface(ViewEntry& entry) {
   wl_surface_attach(entry.surface, nullptr, 0, 0);
   wl_surface_commit(entry.surface);
   wl_display_flush(display_);
+  entry.configured = false;
+}
+
+bool WaylandBackend::waitForConfigure(ViewEntry& entry, int timeout_ms) {
+  if (entry.configured) {
+    return true;
+  }
+  if (wl_display_roundtrip(display_) < 0) {
+    return false;
+  }
+  if (entry.configured) {
+    return true;
+  }
+  const int fd = wl_display_get_fd(display_);
+  if (fd < 0) {
+    return entry.configured;
+  }
+  int remaining_ms = timeout_ms;
+  constexpr int kStepMs = 5;
+  while (!entry.configured && remaining_ms > 0) {
+    while (wl_display_prepare_read(display_) != 0) {
+      wl_display_dispatch_pending(display_);
+    }
+    wl_display_flush(display_);
+    struct pollfd pfd = {};
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    const int rc = ::poll(&pfd, 1, std::min(kStepMs, remaining_ms));
+    if (rc > 0 && (pfd.revents & POLLIN) != 0) {
+      wl_display_read_events(display_);
+      wl_display_dispatch_pending(display_);
+    } else {
+      wl_display_cancel_read(display_);
+    }
+    remaining_ms -= kStepMs;
+  }
+  return entry.configured;
 }
 
 void WaylandBackend::handleConfigure(ViewEntry& entry,
                                      uint32_t width,
                                      uint32_t height) {
-  entry.configured_once = true;
+  entry.configured = true;
   SurfaceSize new_size;
   if (width > 0 && height > 0) {
     new_size = SurfaceSize{
@@ -659,7 +701,7 @@ void WaylandBackend::onXdgSurfaceConfigure(void* data,
                                            uint32_t serial) {
   auto* entry = static_cast<ViewEntry*>(data);
   xdg_surface_ack_configure(surface, serial);
-  entry->configured_once = true;
+  entry->configured = true;
 }
 
 void WaylandBackend::onXdgToplevelConfigure(void* data,

@@ -100,6 +100,7 @@ class X11EglBackend final : public SurfaceBackend {
   unsigned long atom_net_wm_state_fullscreen_ = 0;
   unsigned long atom_net_wm_window_type_ = 0;
   unsigned long atom_net_wm_window_type_normal_ = 0;
+  unsigned long atom_net_wm_pid_ = 0;
   unsigned long atom_motif_wm_hints_ = 0;
   unsigned long atom_steam_overlay_ = 0;
   unsigned long atom_steam_game_ = 0;

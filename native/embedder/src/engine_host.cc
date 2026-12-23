@@ -491,8 +491,8 @@ bool EngineHost::createGuideView() {
                                              : 1);
     metrics.pixel_ratio = sz.pixel_ratio > 0.0 ? sz.pixel_ratio : 1.0;
 
-    FlutterEngineAddViewInfo info{};
-    info.struct_size = sizeof(FlutterEngineAddViewInfo);
+    FlutterAddViewInfo info{};
+    info.struct_size = sizeof(FlutterAddViewInfo);
     info.view_id = static_cast<FlutterViewId>(kGuideViewId);
     info.view_metrics = &metrics;
     info.user_data = reinterpret_cast<void*>(static_cast<intptr_t>(kGuideViewId));

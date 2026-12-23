@@ -79,7 +79,7 @@ class WaylandBackend final : public SurfaceBackend {
     xdg_toplevel* toplevel = nullptr;
     zwlr_layer_surface_v1* layer_surface = nullptr;
     int scale = 1;
-    bool configured_once = false;
+    bool configured = false;
     bool closed = false;
     WaylandBackend* owner = nullptr;
   };
@@ -90,6 +90,7 @@ class WaylandBackend final : public SurfaceBackend {
   void applyLayerInteractivity(ViewEntry& entry, SurfaceMode mode);
   void applyInputRegion(ViewEntry& entry, bool empty);
   void unmapSurface(ViewEntry& entry);
+  bool waitForConfigure(ViewEntry& entry, int timeout_ms);
   void handleConfigure(ViewEntry& entry, uint32_t width, uint32_t height);
   void resizeEglWindow(ViewEntry& entry, int logical_w, int logical_h);
 

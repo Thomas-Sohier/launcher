@@ -146,10 +146,22 @@ Le prototype `SWITCH_LAUNCHER_WAYLAND_OVERLAY=1` reste disponible sur le runner
 GTK3 le temps de la transition, mais sa cohabitation GLX (accueil X11) / EGL
 (overlay Wayland) impose `screen_fit_release_gl_around_paint` et laisse le
 `glReadPixels` sur l'accueil. Son successeur sans GTK vit dans
-`native/embedder/` (`switch_launcher_embedder`, C++20) : rendu EGL pur des deux
-côtés (X11 via `EGL_KHR_platform_x11` et overlay Wayland `zwlr_layer_shell_v1`
-avec unmap propre), boucle `epoll` unique et même canal
-`switch_launcher/guide_window`. Il se compare sur Sway headless via
-`tool/overlay_bench/run.sh --embedder` et se déploie en opt-in sur Bazzite via
-`./deploy/install.sh bazzite-embedder` (validation Legion Go en attente, voir
+`native/embedder/` (`switch_launcher_embedder`, C++20) : boucle `epoll` unique,
+même canal `switch_launcher/guide_window`, zéro `glReadPixels` :
+
+- **Sous Gamescope (`--backend gamescope`)** : `X11EglBackend` unifié
+  (`EGL_KHR_platform_x11`, visuel ARGB32 `Depth: 32`, `_NET_WM_PID` pour
+  `GAMESCOPECTRL_BASELAYER_APPID`, et `STEAM_OVERLAY=1/0` pour `view 1`).
+  L'accueil (`view 0`) et l'overlay (`view 1`) partagent ainsi un **seul**
+  `EGLDisplay` et un **seul** `EGLContext`, ce qui permet au contexte OpenGL
+  unique de Flutter de bliter ses FBO `GlBackingStore` directement GPU-à-GPU
+  (un backend hybride X11 + Wayland sur deux `EGLDisplay` distincts rend
+  l'overlay transparent faute de partage FBO entre displays).
+- **Sous Sway / Wayland (`--backend wayland`)** : `WaylandBackend` (`xdg_toplevel`
+  + `zwlr_layer_shell_v1` avec attente du `configure` / `ack_configure` après
+  création et après unmap avant tout `eglSwapBuffers`).
+
+Validé sur Legion Go le 23/12/2026 en release (2560×1600 @ 144 Hz : accueil à
+**`raster p95 1,8 ms`**, `build p95 0,5–0,8 ms`, menus Guide et rapide en
+surimpression sur jeu). Déploiement opt-in via `bazzite-embedder` (voir
 `docs/legion_go_runbook.md` et `docs/plan/handheld_lowlevel_rework.md`).
