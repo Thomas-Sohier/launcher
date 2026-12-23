@@ -169,6 +169,56 @@ void main() {
       });
     }
 
+    test('wakes the process before clearing when showLauncher fails', () async {
+      steps.failing.add('showLauncher');
+      final inst = running();
+      final result = await failure(inst);
+      expect(result.kind, LifecycleErrorKind.pauseFailed);
+      expect(result.reason, contains('could not return to launcher'));
+      expect(steps.calls, [
+        'pausing',
+        'write',
+        'SIGSTOP',
+        'isAlive',
+        'showLauncher',
+        'SIGCONT',
+        'clear',
+      ]);
+      expect(store.session, isNull);
+    });
+
+    test(
+      'keeps the original failure when resuming after showLauncher fails',
+      () async {
+        steps.failing.addAll(['showLauncher', 'SIGCONT']);
+        final result = await failure(running());
+        expect(result.reason, contains('could not return to launcher'));
+        expect(steps.calls, [
+          'pausing',
+          'write',
+          'SIGSTOP',
+          'isAlive',
+          'showLauncher',
+          'SIGCONT',
+          'clear',
+        ]);
+        expect(store.session, isNull);
+      },
+    );
+
+    test('never signals SIGCONT when SIGSTOP fails or process died', () async {
+      process.signalled = false;
+      await failure(running());
+      expect(steps.calls, isNot(contains('SIGCONT')));
+
+      steps.calls.clear();
+      process
+        ..signalled = true
+        ..alive.add(false);
+      await failure(running());
+      expect(steps.calls, isNot(contains('SIGCONT')));
+    });
+
     test('a record that cannot be cleared keeps the first failure', () async {
       steps.failing.addAll(['showLauncher', 'clear']);
       final result = await failure(running());

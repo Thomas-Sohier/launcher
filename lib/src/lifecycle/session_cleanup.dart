@@ -72,8 +72,15 @@ class SessionCleanup {
 
   /// The session is given up after a lifecycle failure. A cleanup step must
   /// not replace the message of that failure.
-  Future<void> failActive(AppInstance inst) => _run(
+  ///
+  /// Set [resumeBeforeTerminate] when the process may still be stopped by
+  /// `SIGSTOP`, so `SIGTERM` is handled before `SIGKILL`.
+  Future<void> failActive(
+    AppInstance inst, {
+    bool resumeBeforeTerminate = false,
+  }) => _run(
     inst,
+    resumeBeforeTerminate: resumeBeforeTerminate,
     terminate: true,
     clearRecord: true,
     hideGuide: true,
@@ -82,10 +89,25 @@ class SessionCleanup {
     suffix: ' after lifecycle failure',
   );
 
+  /// Closes an active session on request. The caller has already hidden the
+  /// Guide window (if open) and resumed a paused process so that a failed hide
+  /// never kills a healthy app. Returns the first cleanup failure, if any,
+  /// without skipping the remaining steps.
+  Future<String?> closeActive(AppInstance inst) => _run(
+    inst,
+    terminate: true,
+    clearRecord: true,
+    hideGuide: false,
+    releaseIsolation: true,
+    reportFailures: false,
+    terminateLabel: 'could not close application',
+  );
+
   /// The launcher always takes the screen back. A controller left grabbed is
   /// reported even without [reportFailures].
-  Future<void> _run(
+  Future<String?> _run(
     AppInstance inst, {
+    bool resumeBeforeTerminate = false,
     required bool terminate,
     required bool clearRecord,
     required bool hideGuide,
@@ -97,11 +119,14 @@ class SessionCleanup {
     // Only a session that ends without an error reports its cleanup failures,
     // hence the signal named here.
     Log.lifecycle.info(
-      'teardown "${inst.id}": terminate=$terminate hideGuide=$hideGuide '
+      'teardown "${inst.id}": resume=$resumeBeforeTerminate '
+      'terminate=$terminate hideGuide=$hideGuide '
       'releaseIsolation=$releaseIsolation '
       'signal=${reportFailures ? 'home' : 'error'}$suffix',
     );
+    String? firstFailure;
     void failed(String detail) {
+      firstFailure ??= detail;
       if (reportFailures) {
         _report(LifecycleErrorKind.cleanupFailed, detail, inst);
       } else {
@@ -117,6 +142,19 @@ class SessionCleanup {
       }
     }
     if (terminate) {
+      if (resumeBeforeTerminate) {
+        try {
+          if (!_process.resume(inst.scope)) {
+            Log.lifecycle.warning(
+              'could not resume "${inst.id}" before terminate$suffix',
+            );
+          }
+        } catch (e) {
+          Log.lifecycle.warning(
+            'could not resume "${inst.id}" before terminate$suffix: $e',
+          );
+        }
+      }
       try {
         await _process.terminate(inst.scope, _closeTimeout());
       } catch (e) {
@@ -142,5 +180,6 @@ class SessionCleanup {
         _report(LifecycleErrorKind.inputStuck, '$suffix: $e');
       }
     }
+    return firstFailure;
   }
 }

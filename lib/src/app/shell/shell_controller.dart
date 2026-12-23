@@ -35,6 +35,7 @@ import 'package:switch_launcher/src/features/idle/application/screen_blanker.dar
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
@@ -57,6 +58,96 @@ import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+/// The single surface that currently owns non-volume navigation input.
+sealed class ActiveInputSurface {
+  const ActiveInputSurface();
+}
+
+/// The Guide layer is acquiring or returning input; navigation is ignored.
+final class TransitioningSurface extends ActiveInputSurface {
+  const TransitioningSurface();
+}
+
+/// The virtual keyboard owns every non-volume key.
+final class TextEntrySurface extends ActiveInputSurface {
+  const TextEntrySurface(this.session);
+
+  final int session;
+}
+
+/// A modal in the shared slot owns keys above routes and active apps.
+final class ModalSurface extends ActiveInputSurface {
+  const ModalSurface(this.modal);
+
+  final Object modal;
+}
+
+/// A launch waiting for its process (Steam client starting).
+final class PendingLaunchSurface extends ActiveInputSurface {
+  const PendingLaunchSurface();
+}
+
+/// A followed process whose window has not appeared yet.
+final class StartingLaunchSurface extends ActiveInputSurface {
+  const StartingLaunchSurface();
+}
+
+/// An active (non-retained) application owns the screen behind the home view.
+final class BlockedByAppSurface extends ActiveInputSurface {
+  const BlockedByAppSurface();
+}
+
+/// The Guide overlay is open on the home route.
+final class GuideOverlaySurface extends ActiveInputSurface {
+  const GuideOverlaySurface(this.choice);
+
+  final OverlayChoice choice;
+}
+
+/// A regular route (`home`, `settings`, `controllers`).
+final class RouteSurface extends ActiveInputSurface {
+  const RouteSurface(this.mode);
+
+  final ShellMode mode;
+}
+
+/// Resolves which surface receives navigation input, in strict priority order.
+ActiveInputSurface resolveInputSurface({
+  required ShellMode mode,
+  required LifecycleControllerPort? lifecycle,
+  required int? textEntrySession,
+  required Object? modal,
+  required OverlayChoice? overlay,
+}) {
+  final guideState = lifecycle?.guideState;
+  if (guideState == GuideSessionState.acquiring ||
+      guideState == GuideSessionState.returning) {
+    return const TransitioningSurface();
+  }
+  if (textEntrySession != null) {
+    return TextEntrySurface(textEntrySession);
+  }
+  if (modal != null) {
+    return ModalSurface(modal);
+  }
+  if (lifecycle?.hasPendingLaunch == true) {
+    return const PendingLaunchSurface();
+  }
+  if (lifecycle?.state == LifecycleState.starting) {
+    return const StartingLaunchSurface();
+  }
+  if (mode == ShellMode.home &&
+      overlay == null &&
+      guideState != GuideSessionState.retained &&
+      lifecycle?.state.isActive == true) {
+    return const BlockedByAppSurface();
+  }
+  if (mode == ShellMode.home && overlay != null) {
+    return GuideOverlaySurface(overlay);
+  }
+  return RouteSurface(mode);
+}
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
 final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(
@@ -135,19 +226,20 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
           'Guide event (mode=${state.name}, modal=${ref.read(modalProvider)?.runtimeType}, '
           'lifecycle=${_lifecycle == null ? 'none' : _lifecycle!.state.name})',
         );
-        final modal = ref.read(modalProvider);
         // Over a running game, Guide goes from the quick menu straight to the
         // Guide menu: the lifecycle takes the window and the input over.
-        if (modal is QuickMenuState && _lifecycle?.quickMenuOpen == true) {
-          _modal.hide();
-          _lifecycle?.handleGuide();
-          return;
+        switch (_activeSurface()) {
+          case ModalSurface(modal: QuickMenuState())
+              when _lifecycle?.quickMenuOpen == true:
+            _modal.hide();
+            _lifecycle?.handleGuide();
+          case ModalSurface():
+            _dismissModal();
+          case TextEntrySurface() when ref.read(modalProvider) != null:
+            _dismissModal();
+          case _:
+            if (state != ShellMode.controllers) _lifecycle?.handleGuide();
         }
-        if (modal != null) {
-          _dismissModal();
-          return;
-        }
-        if (state != ShellMode.controllers) _lifecycle?.handleGuide();
       }),
       input.onActivity.listen((_) {
         _lifecycle?.wakeDisplay();
@@ -271,20 +363,35 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _feedback.run(_feedback.sleep());
   }
 
+  ActiveInputSurface _activeSurface() {
+    final textEntry = ref.read(textEntryProvider);
+    return resolveInputSurface(
+      mode: state,
+      lifecycle: _lifecycle,
+      textEntrySession: textEntry == null
+          ? null
+          : ref.read(textEntryProvider.notifier).session,
+      modal: ref.read(modalProvider),
+      overlay: ref.read(overlayProvider),
+    );
+  }
+
   /// Token of the surface a repeated direction would act on; null when the
   /// launcher must stay still (transition, application in the foreground).
-  Object? _repeatSurface() {
-    final lifecycle = _lifecycle;
-    final overlay = ref.read(overlayProvider);
-    if (_isLifecycleTransitioning(lifecycle) ||
-        _isHomeBlockedByActiveApp(lifecycle, overlay)) {
-      return null;
-    }
-    if (ref.read(textEntryProvider) != null) {
-      return ('text entry', ref.read(textEntryProvider.notifier).session);
-    }
-    return (state, ref.read(modalProvider)?.runtimeType, overlay != null);
-  }
+  Object? _repeatSurface() => switch (_activeSurface()) {
+    TransitioningSurface() ||
+    PendingLaunchSurface() ||
+    StartingLaunchSurface() ||
+    BlockedByAppSurface() => null,
+    TextEntrySurface(:final session) => ('text entry', session),
+    ModalSurface(:final modal) => (
+      state,
+      modal.runtimeType,
+      ref.read(overlayProvider) != null,
+    ),
+    GuideOverlaySurface() => (ShellMode.home, null, true),
+    RouteSurface(:final mode) => (mode, null, false),
+  };
 
   bool _isLifecycleTransitioning(LifecycleControllerPort? lifecycle) =>
       lifecycle?.guideState == GuideSessionState.acquiring ||
@@ -309,6 +416,32 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     }
   }
 
+  void _handleModal(NavKey key, Object modal) {
+    switch (modal) {
+      case final QuickMenuState menu:
+        _quickMenu.handle(key, menu);
+      case final PowerMenuState menu:
+        _power.handle(key, menu);
+      case final PowerConfirmState confirm:
+        _power.handleConfirm(key, confirm);
+      case final OptionsMenuState menu:
+        _options.handle(key, menu);
+      case final SessionSwitchState prompt:
+        _sessionSwitch.handle(key, prompt);
+      case final SwitchGameState list:
+        _switchGame.handle(key, list);
+      case final CloseGameState prompt:
+        _closeGame.handle(key, prompt);
+      case final RemoveConfirmState prompt:
+        _removeConfirm.handle(key, prompt);
+      case HelpBubbleState():
+        // Read-only: either face button closes it.
+        if (key == NavKey.a || key == NavKey.b) {
+          _feedback.closeModal(SoundEffect.menuClose);
+        }
+    }
+  }
+
   /// Shared entry point for gamepad events and foreground keyboard shortcuts.
   void navigate(NavKey key) {
     // Volume keys work everywhere, above a running application too.
@@ -317,7 +450,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       return;
     }
     final lifecycle = _lifecycle;
-    if (_isLifecycleTransitioning(lifecycle)) {
+    final surface = _activeSurface();
+    if (surface is TransitioningSurface) {
       return;
     }
     // Before the key acts: A presses the element under the cursor, not what
@@ -325,7 +459,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     final feedback = ref.read(focusFeedbackProvider)..lastKey = key;
     if (key == NavKey.a) feedback.press();
     // The virtual keyboard is above everything and owns every other key.
-    if (ref.read(textEntryProvider) != null) return _textEntry.handle(key);
+    if (surface is TextEntrySurface) return _textEntry.handle(key);
     // A modal is above everything else, retained sessions included.
     if (key == NavKey.quickMenu) {
       Log.quickMenu.info(
@@ -336,83 +470,55 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     if (key == NavKey.quickMenu && state == ShellMode.home) {
       final guide = lifecycle?.guideState ?? GuideSessionState.closed;
       if (ref.read(overlayProvider) != null ||
-          guide != GuideSessionState.open) {
-        _quickMenu.toggle();
-      } else if (ref.read(modalProvider) is QuickMenuState) {
+          guide != GuideSessionState.open ||
+          surface is ModalSurface && surface.modal is QuickMenuState) {
         _quickMenu.toggle();
       }
       return;
     }
-    switch (ref.read(modalProvider)) {
-      case final QuickMenuState menu:
-        return _quickMenu.handle(key, menu);
-      case final PowerMenuState menu:
-        return _power.handle(key, menu);
-      case final PowerConfirmState confirm:
-        return _power.handleConfirm(key, confirm);
-      case final OptionsMenuState menu:
-        return _options.handle(key, menu);
-      case final SessionSwitchState prompt:
-        return _sessionSwitch.handle(key, prompt);
-      case final SwitchGameState list:
-        return _switchGame.handle(key, list);
-      case final CloseGameState prompt:
-        return _closeGame.handle(key, prompt);
-      case final RemoveConfirmState prompt:
-        return _removeConfirm.handle(key, prompt);
-      case HelpBubbleState():
-        // Read-only: either face button closes it.
-        if (key == NavKey.a || key == NavKey.b) {
-          _feedback.closeModal(SoundEffect.menuClose);
-        }
+    switch (surface) {
+      case TransitioningSurface() || BlockedByAppSurface():
         return;
-      case _:
-        break;
+      case TextEntrySurface():
+        _textEntry.handle(key);
+      case ModalSurface(:final modal):
+        _handleModal(key, modal);
+      case PendingLaunchSurface():
+        // B during a Steam start (no process followed yet) gives up waiting.
+        if (key == NavKey.b) {
+          _feedback.sfx(SoundEffect.back);
+          lifecycle?.cancelPendingLaunch();
+        } else if (key == NavKey.y && state == ShellMode.home) {
+          _requestLaunchProfileLatch(lifecycle);
+        }
+      case StartingLaunchSurface():
+        // B gives up a start that takes too long: SIGTERM to the group, then
+        // SIGKILL after `close_timeout_ms`.
+        if (key == NavKey.b) {
+          _feedback.sfx(SoundEffect.back);
+          _feedback.run(lifecycle?.closeActive());
+        } else if (key == NavKey.y && state == ShellMode.home) {
+          _requestLaunchProfileLatch(lifecycle);
+        }
+      case GuideOverlaySurface(:final choice):
+        _overlay.handle(key, choice);
+      case RouteSurface(:final mode):
+        switch (mode) {
+          case ShellMode.settings:
+            _settings.handle(key);
+          case ShellMode.controllers:
+            _controllers.handle(key);
+          case ShellMode.home:
+            _home.handle(key);
+        }
     }
-    final overlay = ref.read(overlayProvider);
-    // B gives up a start that takes too long: SIGTERM to the group, then
-    // SIGKILL after `close_timeout_ms`.
-    // B during a Steam start (no process followed yet) gives up waiting.
-    if (key == NavKey.b && lifecycle?.hasPendingLaunch == true) {
-      _feedback.sfx(SoundEffect.back);
-      lifecycle!.cancelPendingLaunch();
-      return;
-    }
-    if (key == NavKey.b && lifecycle?.state == LifecycleState.starting) {
-      _feedback.sfx(SoundEffect.back);
-      _feedback.run(lifecycle!.closeActive());
-      return;
-    }
-    // Y while a game starts asks for its profile once it runs. Only before it
-    // runs: afterwards the button belongs to the game.
-    if (key == NavKey.y &&
-        state == ShellMode.home &&
-        lifecycle != null &&
-        (lifecycle.hasPendingLaunch ||
-            lifecycle.state == LifecycleState.starting)) {
-      final latch = ref.read(launchProfileLatchProvider.notifier);
-      if (latch.request(lifecycle.snapshot.applicationId)) {
-        _feedback.sfx(SoundEffect.select);
-      }
-      return;
-    }
-    // A retained session leaves the home navigable: its tile leads the row and
-    // A on it resumes, while A on another application asks before closing it.
-    // Any other active application is in the foreground and the home view
-    // must not react behind it.
-    if (_isHomeBlockedByActiveApp(lifecycle, overlay)) {
-      return;
-    }
-    // Hiérarchie modale stricte
-    switch (state) {
-      case ShellMode.settings:
-        _settings.handle(key);
-      case ShellMode.controllers:
-        _controllers.handle(key);
-      case ShellMode.home when overlay != null:
-        _overlay.handle(key, overlay);
-      case ShellMode.home:
-        _home.handle(key);
+  }
+
+  void _requestLaunchProfileLatch(LifecycleControllerPort? lifecycle) {
+    if (lifecycle == null) return;
+    final latch = ref.read(launchProfileLatchProvider.notifier);
+    if (latch.request(lifecycle.snapshot.applicationId)) {
+      _feedback.sfx(SoundEffect.select);
     }
   }
 

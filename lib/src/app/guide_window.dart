@@ -63,6 +63,37 @@ final guideWindowPlatformProvider = Provider<GuideWindowPlatform>(
   (_) => const MethodChannelGuideWindowPlatform(),
 );
 
+/// Explicit status of the optional native Guide view.
+sealed class GuideViewStatus {
+  const GuideViewStatus();
+}
+
+/// No native Guide view has been created yet.
+final class GuideViewAbsent extends GuideViewStatus {
+  const GuideViewAbsent();
+}
+
+/// The native Guide view exists and is currently hidden.
+final class GuideViewHidden extends GuideViewStatus {
+  const GuideViewHidden(this.viewId);
+
+  final int viewId;
+}
+
+/// The native Guide view is shown as an interactive menu.
+final class GuideViewMenu extends GuideViewStatus {
+  const GuideViewMenu(this.viewId);
+
+  final int viewId;
+}
+
+/// The native Guide view is shown as a passive notice.
+final class GuideViewNotice extends GuideViewStatus {
+  const GuideViewNotice(this.viewId);
+
+  final int viewId;
+}
+
 @immutable
 class LauncherViewsState {
   const LauncherViewsState({
@@ -70,7 +101,11 @@ class LauncherViewsState {
     this.guideVisible = false,
     this.notice = false,
     this.error,
-  });
+  }) : assert(
+         guideViewId != null || !guideVisible,
+         'guideVisible requires a guideViewId',
+       ),
+       assert(guideVisible || !notice, 'notice requires guideVisible');
 
   final int? guideViewId;
   final bool guideVisible;
@@ -79,19 +114,36 @@ class LauncherViewsState {
   final bool notice;
   final Object? error;
 
-  bool get nativeGuideVisible => guideViewId != null && guideVisible && !notice;
+  GuideViewStatus get status => switch ((guideViewId, guideVisible, notice)) {
+    (null, _, _) => const GuideViewAbsent(),
+    (final id?, true, true) => GuideViewNotice(id),
+    (final id?, true, false) => GuideViewMenu(id),
+    (final id?, false, _) => GuideViewHidden(id),
+  };
 
+  bool get nativeGuideVisible => status is GuideViewMenu;
+
+  /// Copies the state while preserving invariants and keeping [error] unless
+  /// [error] is provided or [clearError] is true.
   LauncherViewsState copyWith({
     int? guideViewId,
     bool? guideVisible,
     bool? notice,
     Object? error,
-  }) => LauncherViewsState(
-    guideViewId: guideViewId ?? this.guideViewId,
-    guideVisible: guideVisible ?? this.guideVisible,
-    notice: notice ?? this.notice,
-    error: error,
-  );
+    bool clearError = false,
+  }) {
+    final nextViewId = guideViewId ?? this.guideViewId;
+    final nextVisible = nextViewId == null
+        ? false
+        : (guideVisible ?? this.guideVisible);
+    final nextNotice = nextVisible ? (notice ?? this.notice) : false;
+    return LauncherViewsState(
+      guideViewId: nextViewId,
+      guideVisible: nextVisible,
+      notice: nextNotice,
+      error: clearError ? null : (error ?? this.error),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -120,8 +172,8 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
   Future<void> _serial(Future<void> Function() operation) {
     final previous = _tail;
     final next = previous == null
-        ? operation()
-        : previous.then((_) => operation());
+        ? Future<void>.sync(operation)
+        : previous.catchError((Object _) {}).then((_) => operation());
     _tail = next;
     return next.whenComplete(() {
       if (identical(_tail, next)) _tail = null;
@@ -163,7 +215,11 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
       }
       await (notice ? platform.showNotice() : platform.show());
       if (!ref.mounted) return;
-      state = state.copyWith(guideVisible: true, notice: notice);
+      state = state.copyWith(
+        guideVisible: true,
+        notice: notice,
+        clearError: true,
+      );
       Log.guide.info(
         'Guide window shown (view $viewId${notice ? ', notice' : ''}, '
         '${showing.elapsedMilliseconds} ms)',
@@ -207,7 +263,7 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
         Log.guide.warning('Guide window not created', error, stack);
       }
     });
-    return ref.mounted && _aboveApplicationsOnly;
+    return ref.mounted && state.guideViewId != null;
   }
 
   @override
@@ -226,7 +282,11 @@ class LauncherViewsNotifier extends Notifier<LauncherViewsState>
     try {
       await ref.read(guideWindowPlatformProvider).hide();
       if (!ref.mounted) return;
-      state = state.copyWith(guideVisible: false, notice: false);
+      state = state.copyWith(
+        guideVisible: false,
+        notice: false,
+        clearError: true,
+      );
       Log.guide.info('Guide window hidden');
     } catch (error, stack) {
       Log.guide.warning('Guide window hide failed', error, stack);

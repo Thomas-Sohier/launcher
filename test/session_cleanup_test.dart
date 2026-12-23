@@ -53,6 +53,14 @@ class _Process implements ProcessPort {
   final _Steps steps;
   Duration? timeout;
   Completer<void>? gate;
+  bool resumeSucceeds = true;
+
+  @override
+  bool resume(ProcessScope scope) {
+    steps.calls.add('resume');
+    if (steps.failing.contains('resume')) throw StateError('resume failed');
+    return resumeSucceeds;
+  }
 
   @override
   Future<void> terminate(ProcessScope scope, Duration timeout) async {
@@ -244,5 +252,64 @@ void main() {
     process.gate!.complete();
     await running;
     expect(steps.calls, all);
+  });
+
+  test('failActive resumes before terminate when requested', () async {
+    await cleanup.failActive(inst, resumeBeforeTerminate: true);
+    expect(steps.calls, [
+      'hide',
+      'resume',
+      'terminate',
+      'clear',
+      'showLauncher',
+      'release',
+    ]);
+    expect(reports, isEmpty);
+  });
+
+  test('failActive still terminates when resume fails or throws', () async {
+    process.resumeSucceeds = false;
+    final loggedRefused = await warnings(
+      () => cleanup.failActive(inst, resumeBeforeTerminate: true),
+    );
+    expect(steps.calls, [
+      'hide',
+      'resume',
+      'terminate',
+      'clear',
+      'showLauncher',
+      'release',
+    ]);
+    expect(loggedRefused.single, contains('could not resume'));
+
+    steps.calls.clear();
+    await input.acquire();
+    steps.failing.add('resume');
+    final loggedThrow = await warnings(
+      () => cleanup.failActive(inst, resumeBeforeTerminate: true),
+    );
+    expect(steps.calls, [
+      'hide',
+      'resume',
+      'terminate',
+      'clear',
+      'showLauncher',
+      'release',
+    ]);
+    expect(loggedThrow.single, contains('resume failed'));
+  });
+
+  test('closeActive skips hideGuide and returns the first failure', () async {
+    expect(await cleanup.closeActive(inst), isNull);
+    expect(steps.calls, ['terminate', 'clear', 'showLauncher', 'release']);
+    expect(reports, isEmpty);
+
+    steps.calls.clear();
+    await input.acquire();
+    steps.failing.addAll(['clear', 'showLauncher']);
+    final failure = await cleanup.closeActive(inst);
+    expect(failure, 'could not clear paused session: Bad state: clear failed');
+    expect(steps.calls, ['terminate', 'clear', 'showLauncher', 'release']);
+    expect(reports, isEmpty);
   });
 }

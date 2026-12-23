@@ -58,11 +58,12 @@ static void guide_method_call_cb(FlMethodChannel* channel,
           "not-created", "The Guide window has not been created", nullptr));
     } else {
       if (g_strcmp0(method, "showNotice") == 0) {
-        guide_window_show_notice(self->guide_window);
+        guide_window_show_notice(self->guide_window, method_call);
       } else {
-        guide_window_show(self->guide_window);
+        guide_window_show(self->guide_window, method_call);
       }
-      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+      // Answered by guide_window once the first frame is presented.
+      return;
     }
   } else if (g_strcmp0(method, "aboveApplicationsOnly") == 0) {
     g_autoptr(FlValue) result = fl_value_new_bool(

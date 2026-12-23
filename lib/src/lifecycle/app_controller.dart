@@ -75,7 +75,7 @@ class AppController implements LifecycleControllerPort {
       compositor: compositor,
       process: process,
       pausedStore: pausedStore,
-      emit: _emit,
+      emit: _emitAndSettleExit,
       isActive: (inst) => identical(_active, inst),
     );
     _overlay = OverlayCoordinator(
@@ -249,7 +249,7 @@ class AppController implements LifecycleControllerPort {
           _events.signal(ControllerSignal.home);
         case LaunchPresented(:final inst):
           if (!_isStarting(inst)) return await _returnAfterAbandonedStart();
-          _emit(inst, LifecycleState.running);
+          _emitAndSettleExit(inst, LifecycleState.running);
           _setForeground(true);
         case LaunchStartFailed(
           :final inst,
@@ -423,6 +423,7 @@ class AppController implements LifecycleControllerPort {
           inst,
           LifecycleErrorKind.closeFailed,
           'could not resume process group for close: $error',
+          resumeBeforeTerminate: false,
         );
         return;
       }
@@ -431,24 +432,26 @@ class AppController implements LifecycleControllerPort {
           inst,
           LifecycleErrorKind.closeFailed,
           'could not resume process group for close',
+          resumeBeforeTerminate: false,
         );
         return;
       }
     }
     Log.lifecycle.info('closing "${inst.id}" on request');
     _emit(inst, LifecycleState.stopping);
-    try {
-      await _process.terminate(inst.scope, _options.closeTimeout);
-      await _clearPersisted();
-      await _returnToLauncher();
-      // A refused release is reported by the coordinator.
-      await _releaseInputIsolation();
-    } catch (e) {
-      await _failActive(
-        inst,
-        LifecycleErrorKind.closeFailed,
-        'could not close application: $e',
-      );
+    final failure = await _cleanup.closeActive(inst);
+    if (failure != null) {
+      Log.lifecycle.severe('"${inst.id}" failed: $failure');
+      _reportError(LifecycleErrorKind.closeFailed, failure, inst);
+      if (inst.state.canTransitionTo(LifecycleState.failed)) {
+        _emit(inst, LifecycleState.failed);
+      }
+      if (inst.state.canTransitionTo(LifecycleState.stopped)) {
+        _emit(inst, LifecycleState.stopped);
+      }
+      _finalize(inst);
+      Log.lifecycle.info('teardown "${inst.id}" done');
+      _events.signal(ControllerSignal.error);
       return;
     }
     if (inst.state.canTransitionTo(LifecycleState.stopped)) {
@@ -539,7 +542,11 @@ class AppController implements LifecycleControllerPort {
       unawaited(
         service
             .setApplicationForeground(foreground: foreground)
-            .catchError((Object _) {}),
+            .catchError(
+              (Object error) => Log.input.fine(
+                'could not update application foreground ($foreground): $error',
+              ),
+            ),
       );
     }
   }
@@ -630,8 +637,11 @@ class AppController implements LifecycleControllerPort {
   Future<void> _failActive(
     AppInstance inst,
     LifecycleErrorKind kind,
-    String reason,
-  ) async {
+    String reason, {
+    bool? resumeBeforeTerminate,
+  }) async {
+    final shouldResume =
+        resumeBeforeTerminate ?? inst.state == LifecycleState.paused;
     Log.lifecycle.severe('"${inst.id}" failed: $reason');
     _reportError(kind, reason, inst);
     if (inst.state.canTransitionTo(LifecycleState.failed)) {
@@ -639,7 +649,7 @@ class AppController implements LifecycleControllerPort {
     }
     await _endSession(
       inst,
-      _cleanup.failActive,
+      (inst) => _cleanup.failActive(inst, resumeBeforeTerminate: shouldResume),
       signal: ControllerSignal.error,
       markStopped: true,
     );
@@ -662,6 +672,7 @@ class AppController implements LifecycleControllerPort {
     _events.signal(signal);
   }
 
+  /// Records a state transition, logs it and publishes it.
   void _emit(AppInstance inst, LifecycleState to) {
     final from = inst.state;
     inst.transitionTo(to);
@@ -669,11 +680,19 @@ class AppController implements LifecycleControllerPort {
       '"${inst.id}" ${from.name} -> ${to.name} (pid=${inst.pid})',
     );
     _events.state(inst.state);
+  }
+
+  /// Emits a transition and schedules any natural exit that was deferred while
+  /// the session was in `starting`, `pausing` or `resuming`.
+  void _emitAndSettleExit(AppInstance inst, LifecycleState to) {
+    _emit(inst, to);
     if (identical(_exitDeferred, inst) &&
         (to == LifecycleState.running || to == LifecycleState.paused)) {
       _exitDeferred = null;
       // After the Guide operation, so that it cannot show over the teardown.
-      unawaited(_guide.waitIdle().then((_) => _handleNaturalExit(inst)));
+      unawaited(
+        _guide.runAfterCurrent(() => _handleNaturalExit(inst), track: false),
+      );
     }
   }
 
@@ -687,21 +706,11 @@ class AppController implements LifecycleControllerPort {
     }
   }
 
-  Future<void> _clearPersisted() => _pausedStore.clear();
-
   @override
   Future<void> dispose() async {
     Log.lifecycle.info('controller dispose (active=${_active?.id})');
     _disposed = true;
-    final guideOperation = _guide.operation;
-    if (guideOperation != null) {
-      try {
-        await guideOperation;
-      } catch (error) {
-        Log.lifecycle.warning('Guide operation failed while disposing: $error');
-      }
-    }
-    await _overlay.settleQuickMenu();
+    await _guide.drainAll();
     await _windows.dispose();
     try {
       await _guideWindow?.hide();

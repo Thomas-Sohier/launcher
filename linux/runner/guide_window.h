@@ -31,14 +31,18 @@ int64_t guide_window_view_id(GuideWindow* window);
  */
 gboolean guide_window_above_applications_only(GuideWindow* window);
 
-/** Requests visibility. The window is only shown after an explicit request. */
-void guide_window_show(GuideWindow* window);
+/**
+ * Requests visibility. The window is only shown after an explicit request.
+ * If @method_call is non-NULL, responds to it once the first frame has been
+ * presented (immediately if the first frame has already arrived).
+ */
+void guide_window_show(GuideWindow* window, FlMethodCall* method_call);
 
 /**
  * Like guide_window_show, but takes no keyboard focus and lets pointer and
  * touch through: a toast above a running game.
  */
-void guide_window_show_notice(GuideWindow* window);
+void guide_window_show_notice(GuideWindow* window, FlMethodCall* method_call);
 
 /** Hides the window without destroying its Flutter view. */
 void guide_window_hide(GuideWindow* window);

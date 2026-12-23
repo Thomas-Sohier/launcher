@@ -11,6 +11,8 @@
 // toutes les sessions, la base layer reste écrite sur la racine de la
 // principale (voir [X11SessionGroup] pour les identifiants de fenêtre).
 
+import 'dart:async';
+
 import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_app_ids.dart';
 import 'package:switch_launcher/src/gamescope/x11_session_group.dart';
@@ -41,6 +43,7 @@ class GamescopeCompositor implements CompositorPort {
   final Map<int, int> _knownPids = {};
   final Set<int> _announced = {};
   int? _currentAppWindow;
+  int? _launcherWindowId;
 
   /// Process and appid of the application presented: a game that replaces
   /// its window (Wine's splash, then the game window) keeps its appid, else
@@ -52,18 +55,41 @@ class GamescopeCompositor implements CompositorPort {
   int? _loggedFocus;
   int? _loggedBaseLayer;
 
+  late final StreamController<CompositorWindowEvent> _windowEvents =
+      StreamController<CompositorWindowEvent>.broadcast(
+        onListen: _startListening,
+        onCancel: _stopListening,
+      );
+  late final Stream<CompositorWindowEvent> _windowEventStream =
+      _windowEvents.stream;
+  StreamSubscription<CompositorWindowEvent?>? _eventsSubscription;
+
   @override
-  Stream<CompositorWindowEvent> get onWindow => _sessions.events
-      .asyncMap<CompositorWindowEvent?>((event) async {
-        try {
-          return await _translate(event.$1, event.$2);
-        } on X11Exception {
-          // Fenêtre disparue entre l'événement et la lecture : ignorée.
-          return null;
-        }
-      })
-      .where((event) => event != null)
-      .cast<CompositorWindowEvent>();
+  Stream<CompositorWindowEvent> get onWindow => _windowEventStream;
+
+  void _startListening() {
+    if (_eventsSubscription != null || _windowEvents.isClosed) return;
+    _eventsSubscription = _sessions.events
+        .asyncMap<CompositorWindowEvent?>((event) async {
+          try {
+            return await _translate(event.$1, event.$2);
+          } on X11Exception {
+            // Fenêtre disparue entre l'événement et la lecture : ignorée.
+            return null;
+          }
+        })
+        .listen((event) {
+          if (event != null && !_windowEvents.isClosed) {
+            _windowEvents.add(event);
+          }
+        });
+  }
+
+  Future<void> _stopListening() async {
+    final pending = _eventsSubscription?.cancel();
+    _eventsSubscription = null;
+    await pending;
+  }
 
   Future<CompositorWindowEvent?> _translate(int session, X11Event event) async {
     final id = X11SessionGroup.qualify(session, event.window);
@@ -71,6 +97,7 @@ class GamescopeCompositor implements CompositorPort {
       case X11EventKind.windowCreated:
         return _opened(id);
       case X11EventKind.windowDestroyed:
+        if (_launcherWindowId == id) _launcherWindowId = null;
         if (!_announced.remove(id)) return null;
         _appIds.remove(id);
         final pid = _knownPids.remove(id);
@@ -161,8 +188,9 @@ class GamescopeCompositor implements CompositorPort {
         final pid = window.pid;
         if (pid == null || !pids.contains(pid)) continue;
         final id = X11SessionGroup.qualify(i, window.id);
-        _knownPids[id] = pid;
         await _ensureAppId(id);
+        _knownPids[id] = pid;
+        _announced.add(id);
         return CompositorWindow(id: id, pid: pid);
       }
     }
@@ -212,20 +240,32 @@ class GamescopeCompositor implements CompositorPort {
 
   @override
   Future<void> showLauncher() => _guard(() async {
-    var found = false;
-    for (final window in await _sessions.primary.listWindows()) {
-      if (window.pid != _launcherPid) continue;
-      // La fenêtre Guide (overlay) ne doit pas porter d'appid de jeu.
-      final id = X11SessionGroup.qualify(0, window.id);
-      if (await _sessions.read(id, _overlayProperty) != null) continue;
-      await _sessions.write(id, _appIdProperty, [gamescopeLauncherAppId]);
-      found = true;
+    var target = _launcherWindowId;
+    if (target != null) {
+      try {
+        await _sessions.write(target, _appIdProperty, [gamescopeLauncherAppId]);
+      } on X11Exception {
+        // Fenêtre détruite avant l'événement : on la recherche à nouveau.
+        _launcherWindowId = target = null;
+      }
     }
-    if (!found) {
-      Log.gamescope.warning(
-        'showLauncher: launcher window (pid $_launcherPid) not found',
-      );
-      throw const CompositorException('gamescope: launcher window not found');
+    if (target == null) {
+      var found = false;
+      for (final window in await _sessions.primary.listWindows()) {
+        if (window.pid != _launcherPid) continue;
+        // La fenêtre Guide (overlay) ne doit pas porter d'appid de jeu.
+        final id = X11SessionGroup.qualify(0, window.id);
+        if (await _sessions.read(id, _overlayProperty) != null) continue;
+        await _sessions.write(id, _appIdProperty, [gamescopeLauncherAppId]);
+        _launcherWindowId ??= id;
+        found = true;
+      }
+      if (!found) {
+        Log.gamescope.warning(
+          'showLauncher: launcher window (pid $_launcherPid) not found',
+        );
+        throw const CompositorException('gamescope: launcher window not found');
+      }
     }
     await _setBaseLayer(gamescopeLauncherAppId);
   });
@@ -236,7 +276,11 @@ class GamescopeCompositor implements CompositorPort {
   Future<void> wakeDisplay() async {}
 
   @override
-  Future<void> close() => _sessions.close();
+  Future<void> close() async {
+    await _stopListening();
+    await _windowEvents.close();
+    await _sessions.close();
+  }
 
   Future<void> _setBaseLayer(int appId) async {
     final primary = _sessions.primary;

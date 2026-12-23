@@ -127,7 +127,10 @@ class WakeSignal {
   void signal() => _WaitFfi.instance.addToEventFd(fd);
 
   /// Forgets the signals received so far.
-  void clear() => _WaitFfi.instance.drainEventFd(fd);
+  void clear() => drain();
+
+  /// Returns and resets the number of signals received so far (0 if none).
+  int drain() => _WaitFfi.instance.drainEventFd(fd);
 
   void close() => _WaitFfi.instance.close(fd);
 }
@@ -192,8 +195,10 @@ class _WaitFfi {
         _write(fd, one.cast(), ffi.sizeOf<ffi.Uint64>());
       });
 
-  void drainEventFd(int fd) => using((arena) {
-        _read(fd, arena<ffi.Uint64>().cast(), ffi.sizeOf<ffi.Uint64>());
+  int drainEventFd(int fd) => using((arena) {
+        final value = arena<ffi.Uint64>();
+        final read = _read(fd, value.cast(), ffi.sizeOf<ffi.Uint64>());
+        return read == ffi.sizeOf<ffi.Uint64>() ? value.value : 0;
       });
 
   static _WaitFfi? _cached;

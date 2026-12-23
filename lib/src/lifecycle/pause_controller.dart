@@ -94,12 +94,15 @@ class PauseController {
     }
     String? failure;
     var kind = LifecycleErrorKind.pauseFailed;
+    var stopped = false;
     try {
       if (!_process.pause(inst.scope)) {
         failure = 'could not stop process group';
       } else if (!_process.isAlive(inst.scope)) {
         failure = 'application exited while pausing';
         kind = LifecycleErrorKind.appStopped;
+      } else {
+        stopped = true;
       }
     } catch (error) {
       failure = 'could not pause application for $context: $error';
@@ -114,6 +117,21 @@ class PauseController {
         return const PauseSucceeded();
       } catch (error) {
         failure = 'could not return to launcher after pause: $error';
+      }
+    }
+    // Wake the process before clearing the record or returning so a subsequent
+    // SIGTERM in teardown is delivered instead of sitting behind SIGSTOP.
+    if (stopped) {
+      try {
+        if (!_process.resume(inst.scope)) {
+          Log.lifecycle.warning(
+            'could not resume "${inst.id}" after failed pause',
+          );
+        }
+      } catch (error) {
+        Log.lifecycle.warning(
+          'could not resume "${inst.id}" after failed pause: $error',
+        );
       }
     }
     try {

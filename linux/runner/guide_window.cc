@@ -30,7 +30,27 @@ struct _GuideWindow {
   gboolean first_frame_received;
   // Passive notice: visible above the game without taking any input from it.
   gboolean notice;
+  // Pending show / showNotice call waiting for the first frame.
+  FlMethodCall* pending_show_call;
 };
+
+static void respond_success(FlMethodCall* call) {
+  if (call == nullptr) return;
+  g_autoptr(FlMethodResponse) response =
+      FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(call, response, &error)) {
+    g_warning("Failed to answer Guide window call: %s", error->message);
+  }
+}
+
+static void resolve_pending_show(GuideWindow* guide) {
+  FlMethodCall* call = guide->pending_show_call;
+  guide->pending_show_call = nullptr;
+  if (call == nullptr) return;
+  respond_success(call);
+  g_object_unref(call);
+}
 
 #ifdef GDK_WINDOWING_X11
 // Writes STEAM_OVERLAY (CARDINAL, 32 bits): 1 = overlay displayed, 0 = hidden.
@@ -75,6 +95,7 @@ static void guide_first_frame_cb(FlView* view, GuideWindow* guide) {
   // view is created hidden; only an explicit Dart `show` request may reveal it.
   if (guide->visible_requested) {
     guide_present(guide);
+    resolve_pending_show(guide);
   }
 }
 
@@ -199,27 +220,42 @@ gboolean guide_window_above_applications_only(GuideWindow* window) {
          g_getenv("GAMESCOPE_WAYLAND_DISPLAY") != nullptr;
 }
 
-static void guide_request(GuideWindow* window, gboolean notice) {
-  if (window == nullptr) return;
+static void guide_request(GuideWindow* window, gboolean notice,
+                          FlMethodCall* method_call) {
+  if (window == nullptr) {
+    respond_success(method_call);
+    return;
+  }
   window->notice = notice;
   window->visible_requested = TRUE;
   if (window->first_frame_received) {
     guide_present(window);
+    resolve_pending_show(window);
+    respond_success(method_call);
+    return;
+  }
+  // Replacing a previous pending show: answer it so Dart never hangs.
+  resolve_pending_show(window);
+  if (method_call != nullptr) {
+    window->pending_show_call = FL_METHOD_CALL(g_object_ref(method_call));
   }
   // Do not call gtk_window_present(): it maps the toplevel immediately and
   // can expose a blank secondary surface before Flutter has attached the
   // shared-engine view. The first-frame callback performs the actual map.
 }
 
-void guide_window_show(GuideWindow* window) { guide_request(window, FALSE); }
+void guide_window_show(GuideWindow* window, FlMethodCall* method_call) {
+  guide_request(window, FALSE, method_call);
+}
 
-void guide_window_show_notice(GuideWindow* window) {
-  guide_request(window, TRUE);
+void guide_window_show_notice(GuideWindow* window, FlMethodCall* method_call) {
+  guide_request(window, TRUE, method_call);
 }
 
 void guide_window_hide(GuideWindow* window) {
   if (window == nullptr) return;
   window->visible_requested = FALSE;
+  resolve_pending_show(window);
 #ifdef GDK_WINDOWING_X11
   if (window->mode == GUIDE_MODE_GAMESCOPE) set_steam_overlay(window, 0);
 #endif
@@ -228,6 +264,7 @@ void guide_window_hide(GuideWindow* window) {
 
 void guide_window_free(GuideWindow* window) {
   if (window == nullptr) return;
+  g_clear_object(&window->pending_show_call);
   gtk_widget_destroy(GTK_WIDGET(window->window));
   g_free(window);
 }

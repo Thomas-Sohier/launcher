@@ -535,6 +535,52 @@ void main() {
     expect(process.events, ['terminate']);
   });
 
+  test(
+    'closeActive failing at showLauncher does not terminate twice',
+    () async {
+      final process = _FakeProcess();
+      final sway = _FakeCompositor();
+      final controller = _controller(process, sway, _FakeStore());
+      addTearDown(controller.dispose);
+      final errors = <LifecycleError>[];
+      final signals = <ControllerSignal>[];
+      controller.onError.listen(errors.add);
+      controller.onSignal.listen(signals.add);
+
+      await controller.launch(_entry);
+      sway.launcherWindowMissing = 1;
+      await controller.closeActive();
+      await pumpEventQueue();
+
+      expect(process.events, ['terminate']);
+      expect(controller.active, isNull);
+      expect(controller.state, LifecycleState.stopped);
+      expect(errors.single.kind, LifecycleErrorKind.closeFailed);
+      expect(signals.last, ControllerSignal.error);
+    },
+  );
+
+  test(
+    'pause failing after SIGSTOP wakes the process before terminate',
+    () async {
+      final process = _FakeProcess();
+      final sway = _FakeCompositor();
+      final store = _FakeStore();
+      final controller = _controller(process, sway, store);
+      addTearDown(controller.dispose);
+
+      await controller.launch(_entry);
+      sway.launcherWindowMissing = 1;
+      await controller.pause();
+      await pumpEventQueue();
+
+      expect(process.events, ['stop', 'continue', 'terminate']);
+      expect(store.record, isNull);
+      expect(controller.active, isNull);
+      expect(controller.state, LifecycleState.stopped);
+    },
+  );
+
   test('leader exit keeps tracking live descendants', () async {
     final process = _FakeProcess();
     final controller = _controller(process, _FakeCompositor(), _FakeStore());

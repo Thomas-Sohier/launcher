@@ -215,6 +215,7 @@ class SwayEventClient {
   bool _closed = false;
   final _windows = StreamController<SwayWindowEvent>.broadcast();
   late final StreamSubscription<List<int>> _subscription;
+  Future<void>? _closing;
 
   Stream<SwayWindowEvent> get onWindow => _windows.stream;
 
@@ -261,13 +262,24 @@ class SwayEventClient {
   }
 
   void _notifySocketError(Object error, StackTrace stackTrace) {
+    if (_closed) return;
+    _closed = true;
     Log.sway.warning('event socket error', error, stackTrace);
     if (!_subscriptionAck.isCompleted) {
       _subscriptionAck.completeError(error, stackTrace);
     }
+    _closing = _disposeResources();
+    unawaited(_closing);
+  }
+
+  Future<void> _disposeResources() async {
+    await _subscription.cancel();
+    await _socket.close();
+    await _windows.close();
   }
 
   void _dispatch(SwayFrame f) {
+    if (_closed) return;
     if (!f.isEvent) {
       if (!_subscriptionAck.isCompleted) {
         try {
@@ -302,16 +314,14 @@ class SwayEventClient {
     }
   }
 
-  Future<void> close() async {
-    if (_closed) return;
+  Future<void> close() {
+    if (_closed) return _closing ?? Future<void>.value();
     _closed = true;
     if (!_subscriptionAck.isCompleted) {
       _subscriptionAck.completeError(
         const SocketException('Sway event socket closed'),
       );
     }
-    await _subscription.cancel();
-    await _socket.close();
-    await _windows.close();
+    return _closing = _disposeResources();
   }
 }

@@ -1,80 +1,63 @@
 // Implémentation de [X11Session] sur libX11 (Linux 64 bits).
 //
-// Deux connexions X distinctes : celle de l'isolate courant sert aux
-// requêtes (propriétés, liste des fenêtres), celle d'un isolate dédié lit les
-// événements. La bibliothèque n'est chargée qu'à l'appel de
-// [LinuxX11Session.open].
+// Une seule connexion X par serveur, ouverte et utilisée exclusivement dans un
+// isolate worker dédié (événements et requêtes). La bibliothèque n'est chargée
+// qu'à l'appel de [LinuxX11Session.open].
 
-import 'package:launcher_gamescope/src/x11_event_reader.dart';
 import 'package:launcher_gamescope/src/x11_session.dart';
-import 'package:launcher_gamescope/src/x_connection.dart';
+import 'package:launcher_gamescope/src/x11_worker.dart';
 
-/// Session X11 réelle. Les opérations sont synchrones côté Xlib ; l'API est
-/// asynchrone pour rester interchangeable avec d'autres implémentations.
+/// Session X11 réelle. Les opérations s'exécutent dans un worker isolate afin
+/// de ne jamais bloquer l'isolate UI Flutter.
 class LinuxX11Session implements X11Session {
-  LinuxX11Session._(this._connection, this._reader);
+  LinuxX11Session._(this._worker, {required bool watchEvents})
+      : _watchEvents = watchEvents;
 
   /// Ouvre [display] (ex. `:1`, `$DISPLAY` par défaut). Lève [X11Exception]
   /// hors Linux, sans libX11 ou sans serveur joignable.
   ///
-  /// Sans [watchEvents], [events] reste vide et aucun isolate ne tourne : à
-  /// préférer pour qui ne fait que lire et écrire des propriétés.
+  /// Sans [watchEvents], [events] reste vide et aucun événement n'est écouté :
+  /// à préférer pour qui ne fait que lire et écrire des propriétés.
+  ///
+  /// [requestTimeout] borne l'attente de chaque requête vers le worker.
   static Future<LinuxX11Session> open({
     String? display,
     bool watchEvents = true,
+    Duration requestTimeout = const Duration(seconds: 5),
   }) async {
-    final connection = XConnection.open(display);
-    try {
-      return LinuxX11Session._(
-        connection,
-        watchEvents ? await X11EventReader.start(display) : null,
-      );
-    } catch (_) {
-      connection.close();
-      rethrow;
-    }
+    final worker = await X11Worker.start(
+      display,
+      watchEvents: watchEvents,
+      requestTimeout: requestTimeout,
+    );
+    return LinuxX11Session._(worker, watchEvents: watchEvents);
   }
 
-  final XConnection _connection;
-  final X11EventReader? _reader;
+  final X11Worker _worker;
+  final bool _watchEvents;
 
   @override
-  int get rootWindow => _connection.root;
+  int get rootWindow => _worker.rootWindow;
 
   @override
-  Stream<X11Event> get events => _reader?.events ?? const Stream.empty();
+  Stream<X11Event> get events =>
+      _watchEvents ? _worker.events : const Stream.empty();
 
   @override
-  Future<List<X11Window>> listWindows() async => [
-        for (final id in _connection.children())
-          X11Window(id: id, pid: _pidOf(id)),
-      ];
-
-  /// Null aussi pour une fenêtre détruite depuis l'énumération : elle ne doit
-  /// pas faire échouer la liste des autres.
-  int? _pidOf(int window) {
-    try {
-      return _connection.readCardinals(window, '_NET_WM_PID')?.firstOrNull;
-    } on X11Exception {
-      return null;
-    }
-  }
+  Future<List<X11Window>> listWindows() => _worker.listWindows();
 
   @override
-  Future<List<int>?> readCardinals(int window, String property) async =>
-      _connection.readCardinals(window, property);
+  Future<List<int>?> readCardinals(int window, String property) =>
+      _worker.readCardinals(window, property);
 
   @override
   Future<void> writeCardinals(
     int window,
     String property,
     List<int> values,
-  ) async =>
-      _connection.writeCardinals(window, property, values);
+  ) =>
+      _worker.writeCardinals(window, property, values);
 
   @override
-  Future<void> close() async {
-    _connection.close();
-    await _reader?.close();
-  }
+  Future<void> close() => _worker.close();
 }

@@ -1,7 +1,17 @@
-// Input isolation ownership and Guide operation serialisation for
-// [AppController]. Policy: [runSingleFlight] ignores a request made while an
-// operation is in flight (held Guide button); [runAfterCurrent] queues it
-// behind the operation instead of dropping it.
+// Input isolation ownership and overlay/Guide operation serialisation for
+// [AppController].
+//
+// Serialisation policy:
+// - [runSingleFlight]: ignores a request made while a Guide operation is in
+//   flight (held Guide button), and claims the Guide slot before waiting for
+//   any in-flight quick menu opening so the quick menu sees the takeover.
+// - [runAfterCurrent]: queues behind any in-flight Guide operation. When
+//   [track] is true, it also claims the slot before waiting for an in-flight
+//   quick menu opening.
+// - [trackQuickMenuOpening]: tracked separately from [_operation] so Guide
+//   presses are not dropped as duplicates and closes/exits are not blocked.
+// - [drainAll]: waits for in-flight Guide operations and any quick menu
+//   opening (used on dispose).
 
 import 'dart:async';
 import 'package:launcher_input/launcher_input.dart';
@@ -25,11 +35,11 @@ class GuideInputCoordinator {
   bool _held = false;
   int _generation = 0;
   Future<void>? _operation;
+  Future<bool>? _quickMenuOpening;
 
   bool get held => _held;
   int get generation => _generation;
   InputIsolationService? get service => _service;
-  Future<void>? get operation => _operation;
   bool get busy => _operation != null;
 
   Future<bool> acquire() async {
@@ -84,8 +94,10 @@ class GuideInputCoordinator {
     return true;
   }
 
-  /// Runs [body] unless an operation is in flight; then waits for it and
-  /// returns without running (duplicate press ignored).
+  /// Runs [body] unless a Guide operation is in flight; then waits for it and
+  /// returns without running (duplicate press ignored). Claims the Guide slot
+  /// before awaiting any in-flight quick menu opening so the quick menu sees
+  /// the takeover.
   Future<void> runSingleFlight(Future<void> Function() body) async {
     final current = _operation;
     if (current != null) {
@@ -95,20 +107,34 @@ class GuideInputCoordinator {
       await _settle(current);
       return;
     }
-    await _track(body());
+    await _track(_runAfterQuickMenu(body));
   }
 
-  /// Waits for any in-flight operation, then runs [body]. With [track] the
-  /// body itself becomes the current operation.
+  /// Waits for any in-flight Guide operation, then runs [body]. With [track]
+  /// the body itself becomes the current Guide operation and waits for any
+  /// in-flight quick menu opening after claiming the slot.
   Future<void> runAfterCurrent(
     Future<void> Function() body, {
     bool track = true,
   }) async {
     await waitIdle();
     if (track) {
-      await _track(body());
+      await _track(_runAfterQuickMenu(body));
     } else {
       await body();
+    }
+  }
+
+  /// Tracks a quick menu opening separately from [_operation] so Guide presses
+  /// wait and take over instead of being dropped, and closes/exits do not wait.
+  Future<bool> trackQuickMenuOpening(Future<bool> Function() body) async {
+    if (_quickMenuOpening != null) return false;
+    final opening = body();
+    _quickMenuOpening = opening;
+    try {
+      return await opening;
+    } finally {
+      if (identical(_quickMenuOpening, opening)) _quickMenuOpening = null;
     }
   }
 
@@ -116,6 +142,37 @@ class GuideInputCoordinator {
     Future<void>? current;
     while ((current = _operation) != null) {
       await _settle(current!);
+    }
+  }
+
+  /// Waits for any in-flight Guide operations and any quick menu opening,
+  /// logging failures instead of rethrowing.
+  Future<void> drainAll() async {
+    Future<void>? current;
+    while ((current = _operation) != null) {
+      await _settle(
+        current!,
+        errorPrefix: 'Guide operation failed while disposing',
+      );
+    }
+    await _settleQuickMenu();
+  }
+
+  Future<void> _runAfterQuickMenu(Future<void> Function() body) async {
+    if (_quickMenuOpening != null) {
+      await _settleQuickMenu();
+    }
+    await body();
+  }
+
+  Future<void> _settleQuickMenu() async {
+    final opening = _quickMenuOpening;
+    if (opening != null) {
+      await _settle(
+        opening,
+        errorPrefix: 'quick menu opening failed',
+        logger: Log.quickMenu.warning,
+      );
     }
   }
 
@@ -128,10 +185,17 @@ class GuideInputCoordinator {
     }
   }
 
-  Future<void> _settle(Future<void> f) async {
+  Future<void> _settle(
+    Future<Object?> future, {
+    String? errorPrefix,
+    void Function(Object message)? logger,
+  }) async {
     try {
-      await f;
-    } on Object {
+      await future;
+    } on Object catch (error) {
+      if (errorPrefix != null) {
+        (logger ?? Log.lifecycle.warning)('$errorPrefix: $error');
+      }
       // Seule la fin compte : l'échec revient à l'appelant de l'opération.
     }
   }

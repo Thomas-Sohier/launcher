@@ -122,6 +122,39 @@ void main() {
   });
 
   test(
+    'drawsAboveApplication is true whenever a native overlay view exists',
+    () async {
+      // STEAM_OVERLAY (Gamescope) and wlr-layer-shell (Sway) report
+      // aboveApplicationsOnly = false because they can also draw above the
+      // launcher, yet they still composite above the running application.
+      final platform = _FakeGuideWindow()..aboveOnly = false;
+      final container = ProviderContainer(
+        overrides: [guideWindowPlatformProvider.overrideWithValue(platform)],
+      );
+      addTearDown(container.dispose);
+      final views = container.read(launcherViewsProvider.notifier);
+
+      expect(await views.drawsAboveApplication(), isTrue);
+      expect(platform.createCalls, 1);
+    },
+  );
+
+  test(
+    'drawsAboveApplication is false when native view creation fails',
+    () async {
+      final platform = _FakeGuideWindow()
+        ..createError = UnsupportedError('no overlay');
+      final container = ProviderContainer(
+        overrides: [guideWindowPlatformProvider.overrideWithValue(platform)],
+      );
+      addTearDown(container.dispose);
+      final views = container.read(launcherViewsProvider.notifier);
+
+      expect(await views.drawsAboveApplication(), isFalse);
+    },
+  );
+
+  test(
     'a window drawn above applications only leaves the launcher alone',
     () async {
       final platform = _FakeGuideWindow()..aboveOnly = true;
@@ -171,6 +204,59 @@ void main() {
     ]) {
       expect(other, isNot(state));
     }
+  });
+
+  test('view state preserves invariants and explicit error clearing', () {
+    const absent = LauncherViewsState();
+    expect(absent.status, isA<GuideViewAbsent>());
+    expect(absent.copyWith(guideVisible: true), absent);
+
+    const notice = LauncherViewsState(
+      guideViewId: 7,
+      guideVisible: true,
+      notice: true,
+    );
+    expect(notice.status, isA<GuideViewNotice>());
+    final hidden = notice.copyWith(guideVisible: false);
+    expect(hidden.status, isA<GuideViewHidden>());
+    expect(hidden.notice, isFalse);
+
+    final withError = hidden.copyWith(error: 'boom');
+    expect(withError.copyWith(guideVisible: true).error, 'boom');
+    expect(withError.copyWith(clearError: true).error, isNull);
+    expect(withError.copyWith(guideVisible: true).status, isA<GuideViewMenu>());
+  });
+
+  test('serial queue continues after an unexpected error', () async {
+    final platform = _FakeGuideWindow();
+    var attempts = 0;
+    final container = ProviderContainer(
+      overrides: [
+        guideWindowPlatformProvider.overrideWith((_) {
+          attempts++;
+          if (attempts == 1) throw StateError('unexpected provider error');
+          return platform;
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+    final views = container.read(launcherViewsProvider.notifier);
+
+    final first = views.showGuide();
+    container.invalidate(guideWindowPlatformProvider);
+    final second = views.showGuide();
+    await expectLater(
+      first,
+      throwsA(
+        predicate<Object>((e) => '$e'.contains('unexpected provider error')),
+      ),
+    );
+    await second;
+
+    expect(platform.createCalls, 1);
+    expect(platform.showCalls, 1);
+    expect(container.read(launcherViewsProvider).nativeGuideVisible, isTrue);
+    expect(container.read(launcherViewsProvider).error, isNull);
   });
 
   testWidgets(

@@ -129,6 +129,7 @@ class Xlib {
           'XGetAtomName',
         ),
         free = lib.lookupFunction<_FreeC, FreeD>('XFree'),
+        flush = lib.lookupFunction<_DisplayIntC, DisplayIntD>('XFlush'),
         sync = lib.lookupFunction<_SyncC, SyncD>('XSync'),
         selectInput = lib.lookupFunction<_SelectInputC, SelectInputD>(
           'XSelectInput',
@@ -165,6 +166,7 @@ class Xlib {
   final InternAtomD internAtom;
   final GetAtomNameD getAtomName;
   final FreeD free;
+  final DisplayIntD flush;
   final SyncD sync;
   final SelectInputD selectInput;
   final NextEventD nextEvent;

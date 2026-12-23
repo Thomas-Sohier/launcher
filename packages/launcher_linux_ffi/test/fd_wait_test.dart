@@ -27,7 +27,8 @@ void main() {
         ..signal()
         ..signal();
       expect(poller.wait([wake.fd]).readable, {wake.fd});
-      WakeSignal.attach(wake.fd).clear();
+      expect(WakeSignal.attach(wake.fd).drain(), 2);
+      expect(WakeSignal.attach(wake.fd).drain(), 0);
       expect(poller.wait([wake.fd], timeout: Duration.zero).readable, isEmpty);
     });
 

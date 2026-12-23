@@ -28,8 +28,11 @@ class _FakeX11 implements X11Session {
   final Map<(int, String), List<int>> properties = {};
   final List<X11Window> windows = [];
   final List<(int, String, List<int>)> writes = [];
+  int listWindowsCalls = 0;
+  int readCalls = 0;
   final StreamController<X11Event> controller = StreamController.broadcast();
   X11Exception? failure;
+  X11Exception? nextWriteFailure;
   bool closed = false;
 
   @override
@@ -44,12 +47,14 @@ class _FakeX11 implements X11Session {
 
   @override
   Future<List<X11Window>> listWindows() async {
+    listWindowsCalls++;
     _check();
     return List.of(windows);
   }
 
   @override
   Future<List<int>?> readCardinals(int window, String property) async {
+    readCalls++;
     _check();
     return properties[(window, property)];
   }
@@ -60,6 +65,10 @@ class _FakeX11 implements X11Session {
     String property,
     List<int> values,
   ) async {
+    if (nextWriteFailure case final error?) {
+      nextWriteFailure = null;
+      throw error;
+    }
     _check();
     properties[(window, property)] = values;
     writes.add((window, property, values));
@@ -298,6 +307,106 @@ void main() {
     await flush();
     expect(events, hasLength(count));
     await sub.cancel();
+  });
+
+  test(
+    'onWindow est un flux broadcast unique sans double traduction',
+    () async {
+      expect(identical(compositor.onWindow, compositor.onWindow), isTrue);
+      final eventsA = <CompositorWindowEvent>[];
+      final eventsB = <CompositorWindowEvent>[];
+      final subA = compositor.onWindow.listen(eventsA.add);
+      final subB = compositor.onWindow.listen(eventsB.add);
+
+      x11.properties[(30, '_NET_WM_PID')] = [77];
+      x11.controller.add(const X11Event(X11EventKind.windowCreated, 30));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(x11.readCalls, 1);
+      expect(eventsA, hasLength(1));
+      expect(eventsB, hasLength(1));
+      expect(eventsA.single.window.id, 30);
+      expect(eventsB.single.window.id, 30);
+      await subA.cancel();
+      await subB.cancel();
+    },
+  );
+
+  test(
+    'findWindow permet de suivre windowDestroyed et libérer la fenêtre',
+    () async {
+      final events = <CompositorWindowEvent>[];
+      final sub = compositor.onWindow.listen(events.add);
+      x11.windows.add(const X11Window(id: 15, pid: 42));
+      await compositor.findWindow({42});
+
+      x11.controller.add(const X11Event(X11EventKind.windowDestroyed, 15));
+      await Future<void>.delayed(Duration.zero);
+      expect(events.single.change, CompositorWindowChange.closed);
+      expect(events.single.window.id, 15);
+      expect(events.single.window.pid, 42);
+
+      // Une fois fermée, la fenêtre n'est plus résolue par le focus.
+      x11.properties[(_root, 'GAMESCOPE_FOCUSED_WINDOW')] = [15];
+      x11.controller.add(
+        const X11Event(
+          X11EventKind.propertyChanged,
+          _root,
+          property: 'GAMESCOPE_FOCUSED_WINDOW',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(events, hasLength(1));
+      await sub.cancel();
+    },
+  );
+
+  test('showLauncher met en cache la fenêtre et l\'invalide sur destruction '
+      'ou erreur', () async {
+    final sub = compositor.onWindow.listen((_) {});
+    x11.windows.add(const X11Window(id: 50, pid: _launcherPid));
+
+    await compositor.showLauncher();
+    expect(x11.listWindowsCalls, 1);
+    expect(x11.readCalls, 1);
+
+    // Deuxième appel : cache hit, aucune re-énumération ni lecture X11.
+    await compositor.showLauncher();
+    expect(x11.listWindowsCalls, 1);
+    expect(x11.readCalls, 1);
+
+    // Destruction de la fenêtre : cache invalidé.
+    x11.windows
+      ..clear()
+      ..add(const X11Window(id: 51, pid: _launcherPid));
+    x11.controller.add(const X11Event(X11EventKind.windowDestroyed, 50));
+    await Future<void>.delayed(Duration.zero);
+
+    await compositor.showLauncher();
+    expect(x11.listWindowsCalls, 2);
+    expect(x11.properties[(51, 'STEAM_GAME')], [gamescopeLauncherAppId]);
+
+    // Erreur d'écriture sur la fenêtre en cache : invalidation + recherche.
+    x11.windows
+      ..clear()
+      ..add(const X11Window(id: 52, pid: _launcherPid));
+    x11.nextWriteFailure = const X11Exception('BadWindow');
+    await compositor.showLauncher();
+    expect(x11.listWindowsCalls, 3);
+    expect(x11.properties[(52, 'STEAM_GAME')], [gamescopeLauncherAppId]);
+    await sub.cancel();
+  });
+
+  test('un id de fenêtre avec index de session invalide lève '
+      'CompositorException', () async {
+    expect(
+      compositor.presentApplication((5 << 32) | 10, fullscreen: true),
+      throwsA(isA<CompositorException>()),
+    );
+    expect(
+      compositor.presentApplication(-1, fullscreen: true),
+      throwsA(isA<CompositorException>()),
+    );
   });
 
   group('second Xwayland', () {

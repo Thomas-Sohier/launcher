@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -100,4 +101,27 @@ void main() {
       }
     });
   }
+
+  test(
+    'event client closes its stream when the socket drops after subscribe',
+    () async {
+      late Socket serverSide;
+      final (server, path) = await _server((socket) {
+        serverSide = socket;
+        socket.listen((_) {
+          socket.add(_frame(SwayMsgType.subscribe, '{"success": true}'));
+        });
+      });
+      addTearDown(server.close);
+
+      final client = await SwayEventClient.subscribe(path, const ['window']);
+      final done = Completer<void>();
+      final sub = client.onWindow.listen(null, onDone: done.complete);
+
+      await serverSide.close();
+      await done.future.timeout(const Duration(seconds: 2));
+      await client.close();
+      await sub.cancel();
+    },
+  );
 }

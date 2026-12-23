@@ -18,10 +18,23 @@ const int propertyNotify = 28;
 const int _xEventBytes = 192; // sizeof(XEvent) sur LP64.
 const int _maxCardinals = 1024;
 
+/// Opérations X11 synchrones utilisées par le worker isolate.
+abstract interface class X11WorkerConnection {
+  int get root;
+  int get fd;
+  List<int> children();
+  List<int>? readCardinals(int window, String property);
+  void writeCardinals(int window, String property, List<int> values);
+  void selectEvents(int window, int mask);
+  String? atomName(int atom);
+  void drainEvents(void Function(int type, int window, int atom) onEvent);
+  void close();
+}
+
 /// Une connexion X (affichage [display], `$DISPLAY` par défaut) et ses
 /// opérations synchrones.
-class XConnection {
-  XConnection._(this._x, this._handle) : root = _x.defaultRoot(_handle);
+class XConnection implements X11WorkerConnection {
+  XConnection.fromXlib(this._x, this._handle) : root = _x.defaultRoot(_handle);
 
   factory XConnection.open(String? name) {
     final x = Xlib.load();
@@ -34,13 +47,15 @@ class XConnection {
     if (display == nullptr) {
       throw X11Exception('XOpenDisplay(${name ?? r'$DISPLAY'}) failed');
     }
-    return XConnection._(x, display);
+    return XConnection.fromXlib(x, display);
   }
 
   final Xlib _x;
   final Pointer<Void> _handle;
+  @override
   final int root;
   final Map<String, int> _atoms = {};
+  final Map<int, String> _atomNames = {};
   bool _closed = false;
 
   /// Xlib libère le `Display` à la fermeture : s'en servir ensuite lirait de
@@ -48,18 +63,32 @@ class XConnection {
   Pointer<Void> get _display =>
       _closed ? throw const X11Exception('X11 connection is closed') : _handle;
 
-  int atom(String name) => _atoms[name] ??= using((arena) {
-        return _x.internAtom(_display, name.toNativeUtf8(allocator: arena), 0);
-      });
+  int atom(String name) {
+    final cached = _atoms[name];
+    if (cached != null) return cached;
+    final value = using((arena) {
+      return _x.internAtom(_display, name.toNativeUtf8(allocator: arena), 0);
+    });
+    _atoms[name] = value;
+    if (value != 0) _atomNames[value] = name;
+    return value;
+  }
 
+  @override
   String? atomName(int atom) {
+    if (atom == 0) return null;
+    final cached = _atomNames[atom];
+    if (cached != null) return cached;
     final ptr = _x.getAtomName(_display, atom);
     if (ptr == nullptr) return null;
     final name = ptr.toDartString();
     _x.free(ptr.cast());
+    _atomNames[atom] = name;
+    _atoms.putIfAbsent(name, () => atom);
     return name;
   }
 
+  @override
   List<int>? readCardinals(int window, String property) => using((arena) {
         final type = arena<Uint64>();
         final format = arena<Int32>();
@@ -87,14 +116,15 @@ class XConnection {
         if (buffer == nullptr) return null;
         try {
           if (type.value != _xaCardinal || format.value != 32) return null;
-          // Format 32 : un `long` (8 octets sur LP64) par élément.
-          final longs = buffer.cast<Int64>();
+          // Format 32 : un `unsigned long` (8 octets sur LP64) par élément.
+          final longs = buffer.cast<Uint64>();
           return [for (var i = 0; i < count.value; i++) longs[i]];
         } finally {
           _x.free(buffer.cast());
         }
       });
 
+  @override
   void writeCardinals(int window, String property, List<int> values) {
     using((arena) {
       final data = arena<Int64>(values.isEmpty ? 1 : values.length);
@@ -115,6 +145,7 @@ class XConnection {
     });
   }
 
+  @override
   List<int> children() => using((arena) {
         final rootReturn = arena<Uint64>();
         final parentReturn = arena<Uint64>();
@@ -138,17 +169,22 @@ class XConnection {
         }
       });
 
+  void flush() => _x.flush(_display);
+
+  @override
   void selectEvents(int window, int mask) {
     _x.selectInput(_display, window, mask);
-    _x.sync(_display, 0);
+    flush();
   }
 
   /// Lisible quand le serveur a envoyé quelque chose ; [drainEvents] doit
   /// avoir vidé la file avant d'attendre dessus.
+  @override
   int get fd => _x.connectionNumber(_display);
 
   /// Vide la file d'événements et appelle [onEvent] pour ceux qui nous
   /// intéressent (type, fenêtre concernée, atome éventuel).
+  @override
   void drainEvents(void Function(int type, int window, int atom) onEvent) {
     using((arena) {
       final event = arena<Uint8>(_xEventBytes);
@@ -171,6 +207,7 @@ class XConnection {
     });
   }
 
+  @override
   void close() {
     if (_closed) return;
     _closed = true;

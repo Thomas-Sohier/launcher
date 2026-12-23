@@ -106,7 +106,6 @@ class OverlayCoordinator {
   /// The operation is single-flight, so a held Guide button cannot open two
   /// sessions or let a late native response affect a new one.
   Future<void> openGuideMenu() => _input.runSingleFlight(() async {
-    if (_quickMenuOpening != null) await settleQuickMenu();
     if (_host.isDisposed) return;
     final inst = _host.activeSession;
     if (inst == null ||
@@ -139,18 +138,12 @@ class OverlayCoordinator {
       _events.signal(ControllerSignal.error);
       return;
     }
-    if (!_isActive(inst)) {
-      await _input.release();
-      return;
-    }
+    if (!_isActive(inst)) return _releaseStale();
 
     // From the home, the menu stays on the home.
     final above =
         inst.inFront && (await _guideWindow?.drawsAboveApplication() ?? false);
-    if (!_isActive(inst)) {
-      await _input.release();
-      return;
-    }
+    if (!_isActive(inst)) return _releaseStale();
     final wasRunning = inst.state == LifecycleState.running;
     if (wasRunning && inst.isPausable) {
       if (!await _host.pause(inst, context: 'Guide', keepOnScreen: above)) {
@@ -173,10 +166,7 @@ class OverlayCoordinator {
       }
     }
 
-    if (!_isActive(inst)) {
-      await _input.release();
-      return;
-    }
+    if (!_isActive(inst)) return _releaseStale();
     // Showing is deliberately after acquisition and pause/focus. The native
     // adapter may fall back to the main Flutter view when layer-shell is not
     // available; it must not make the menu interactive before this point.
@@ -194,13 +184,10 @@ class OverlayCoordinator {
       );
       return;
     }
-    if (!_isActive(inst)) {
-      // No hide here: the teardown asked for one after the show() above.
-      await _input.release();
-      return;
-    }
+    // No hide here: the teardown asked for one after the show() above.
+    if (!_isActive(inst)) return _releaseStale();
     // The window is the Guide's from here.
-    _overlay = const OverlayGuide(GuideSessionState.open);
+    _overlay = const OverlayGuide(GuideActiveState.open);
     _publishGuideState(inst);
     Log.guide.info('Guide menu open over "${inst.id}" (${inst.state.name})');
     _events.signal(ControllerSignal.guideMenu);
@@ -209,7 +196,6 @@ class OverlayCoordinator {
   /// Leaves the menu visible state but deliberately keeps the session and its
   /// input grab. Guide can open it again; no remote session is stopped here.
   Future<void> retainSessionAtLauncher() => _input.runAfterCurrent(() async {
-    if (_quickMenuOpening != null) await settleQuickMenu();
     if (_host.isDisposed) return;
     final inst = _host.activeSession;
     if (inst == null || inst.state.isTransitioning) return;
@@ -235,13 +221,13 @@ class OverlayCoordinator {
       _overlay = _overlay.windowTaken();
       await _guideWindow?.hide();
       if (!_isActive(inst)) {
-        await _input.release();
+        await _releaseStale();
         return;
       }
       await _compositor.showLauncher();
       inst.inFront = false;
       if (!_isActive(inst)) {
-        await _input.release();
+        await _releaseStale();
         return;
       }
       _overlay = _overlay.withGuide(GuideSessionState.retained);
@@ -315,81 +301,68 @@ class OverlayCoordinator {
         _input.busy ||
         guideState != GuideSessionState.closed ||
         quickMenuOpen ||
-        _quickMenuOpening != null) {
+        _overlay.quickMenuOpening) {
       return false;
     }
-    final opening = _openQuickMenu(inst);
-    _quickMenuOpening = opening;
-    try {
-      return await opening;
-    } finally {
-      _quickMenuOpening = null;
-    }
-  }
-
-  /// The opening in flight. It is not a Guide operation, so that a Guide press
-  /// is not dropped: the Guide waits for it, then takes over.
-  Future<bool>? _quickMenuOpening;
-
-  Future<void> settleQuickMenu() async {
-    try {
-      await _quickMenuOpening;
-    } catch (error) {
-      Log.quickMenu.warning('quick menu opening failed: $error');
-    }
+    return _input.trackQuickMenuOpening(() => _openQuickMenu(inst));
   }
 
   Future<bool> _openQuickMenu(AppInstance inst) async {
-    // The Guide took over meanwhile: it owns the window and the input.
-    bool guideTookOver() =>
-        _input.busy || guideState != GuideSessionState.closed;
-    bool sessionGone() =>
-        _host.isDisposed ||
-        !_isActive(inst) ||
-        inst.state != LifecycleState.running;
+    _overlay = _overlay.beginQuickMenuOpening();
+    try {
+      // The Guide took over meanwhile: it owns the window and the input.
+      bool guideTookOver() =>
+          _input.busy || guideState != GuideSessionState.closed;
+      bool sessionGone() =>
+          _host.isDisposed ||
+          !_isActive(inst) ||
+          inst.state != LifecycleState.running;
 
-    final opening = Stopwatch()..start();
-    Log.quickMenu.info('quick menu requested over "${inst.id}"');
-    if (!await _input.acquire()) {
-      if (!guideTookOver()) {
-        _report(
-          LifecycleErrorKind.quickMenuUnavailable,
-          'input isolation not acquired',
-          inst,
-        );
+      final opening = Stopwatch()..start();
+      Log.quickMenu.info('quick menu requested over "${inst.id}"');
+      if (!await _input.acquire()) {
+        if (!guideTookOver()) {
+          _report(
+            LifecycleErrorKind.quickMenuUnavailable,
+            'input isolation not acquired',
+            inst,
+          );
+        }
+        return false;
       }
-      return false;
-    }
-    var shown = false;
-    Object? showError;
-    if (!sessionGone() && !guideTookOver()) {
-      try {
-        await _guideWindow?.show();
-        shown = true;
-        _overlay = _overlay.windowShown();
-      } catch (error) {
-        showError = error;
+      var shown = false;
+      Object? showError;
+      if (!sessionGone() && !guideTookOver()) {
+        try {
+          await _guideWindow?.show();
+          shown = true;
+          _overlay = _overlay.windowShown();
+        } catch (error) {
+          showError = error;
+        }
       }
+      // Checked first: a Guide waiting on a gone session will not use the grab.
+      if (sessionGone()) {
+        if (shown) await _hideQuickWindow();
+        await _input.release();
+        return false;
+      }
+      if (guideTookOver()) return false;
+      if (showError != null) {
+        _report(LifecycleErrorKind.quickMenuUnavailable, showError, inst);
+        await _input.release();
+        return false;
+      }
+      _overlay = const OverlayQuickMenu();
+      _launch.dropVeil();
+      _events.state(inst.state);
+      Log.quickMenu.info(
+        'quick menu open after ${opening.elapsedMilliseconds} ms',
+      );
+      return true;
+    } finally {
+      _overlay = _overlay.endQuickMenuOpening();
     }
-    // Checked first: a Guide waiting on a gone session will not use the grab.
-    if (sessionGone()) {
-      if (shown) await _hideQuickWindow();
-      await _input.release();
-      return false;
-    }
-    if (guideTookOver()) return false;
-    if (showError != null) {
-      _report(LifecycleErrorKind.quickMenuUnavailable, showError, inst);
-      await _input.release();
-      return false;
-    }
-    _overlay = const OverlayQuickMenu();
-    _launch.dropVeil();
-    _events.state(inst.state);
-    Log.quickMenu.info(
-      'quick menu open after ${opening.elapsedMilliseconds} ms',
-    );
-    return true;
   }
 
   Future<void> closeQuickMenu() async {
@@ -429,13 +402,13 @@ class OverlayCoordinator {
     try {
       await _guideWindow?.hide();
       if (!_isActive(inst)) {
-        await _input.release();
+        await _releaseStale();
         return;
       }
       final resumed = await _pauser.resume(inst);
       // An exit teardown may still be running: do not fail the session again.
       if (!_isActive(inst)) {
-        await _releaseOrReport();
+        await _releaseStale(report: true);
         return;
       }
       switch (resumed) {
@@ -504,10 +477,7 @@ class OverlayCoordinator {
   }
 
   Future<void> _showGuideMenuAgain(AppInstance inst) async {
-    if (!_isActive(inst)) {
-      await _releaseOrReport();
-      return;
-    }
+    if (!_isActive(inst)) return _releaseStale(report: true);
     _overlay = _overlay.withGuide(GuideSessionState.open);
     _publishGuideState(inst);
     try {
@@ -544,10 +514,7 @@ class OverlayCoordinator {
     // A presentation error is not an application error. Try to restore the
     // previous foreground state, but keep a paused app if releasing the grab
     // is not acknowledged: that is safer than a running app with lost input.
-    if (!_isActive(inst)) {
-      await _releaseOrReport();
-      return;
-    }
+    if (!_isActive(inst)) return _releaseStale(report: true);
     if (inst.state == LifecycleState.paused) {
       switch (await _pauser.resume(inst)) {
         case ResumeSucceeded():
@@ -574,6 +541,16 @@ class OverlayCoordinator {
     _overlay = _overlay.withGuide(GuideSessionState.error);
     _publishGuideState(inst);
     _events.signal(ControllerSignal.error);
+  }
+
+  /// Releases input when a session ended mid-operation without adding an extra
+  /// microtask on the active path.
+  Future<void> _releaseStale({bool report = false}) async {
+    if (report) {
+      await _releaseOrReport();
+    } else {
+      await _input.release();
+    }
   }
 
   /// False as soon as the session ends: its teardown keeps it registered for a

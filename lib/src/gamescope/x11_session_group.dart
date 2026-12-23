@@ -28,8 +28,13 @@ class X11SessionGroup {
   /// Id X d'un identifiant qualifié, sans son serveur.
   static int xidOf(int id) => id & _xidMask;
 
-  (X11Session, int) _decode(int id) =>
-      (_sessions[id >> _sessionShift], xidOf(id));
+  (X11Session, int) _decode(int id) {
+    final index = id >> _sessionShift;
+    if (index < 0 || index >= _sessions.length) {
+      throw X11Exception('invalid window id: $id (session $index)');
+    }
+    return (_sessions[index], xidOf(id));
+  }
 
   Future<List<int>?> read(int id, String property) {
     final (session, xid) = _decode(id);
