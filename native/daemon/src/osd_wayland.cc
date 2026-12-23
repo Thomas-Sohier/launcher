@@ -274,6 +274,32 @@ const zwlr_layer_surface_v1_listener kLayerSurfaceListener = {
     .closed = layerSurfaceHandleClosed,
 };
 
+void outputHandleGeometry(void*, wl_output*, int32_t, int32_t, int32_t,
+                          int32_t, int32_t, const char*, const char*, int32_t) {
+}
+
+void outputHandleMode(void* data,
+                      wl_output*,
+                      uint32_t flags,
+                      int32_t width,
+                      int32_t height,
+                      int32_t) {
+  static_cast<WaylandOsd*>(data)->onOutputMode(flags, width, height);
+}
+
+void outputHandleDone(void*, wl_output*) {}
+
+void outputHandleScale(void*, wl_output*, int32_t) {}
+
+const wl_output_listener kOutputListener = {
+    .geometry = outputHandleGeometry,
+    .mode = outputHandleMode,
+    .done = outputHandleDone,
+    .scale = outputHandleScale,
+    .name = nullptr,
+    .description = nullptr,
+};
+
 #endif  // SWITCH_DAEMON_HAVE_OSD_WAYLAND
 
 }  // namespace
@@ -358,12 +384,19 @@ bool renderOsdToBuffer(const OsdRequest& request,
   cairo_paint(cr);
   cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 
+  // Scale logical vector layout cleanly to the target buffer size (e.g. 2x on
+  // 2560x1600 Legion Go).
+  const OsdDimensions base = osdDimensionsFor(request);
+  const double scale_x = static_cast<double>(width) / base.width;
+  const double scale_y = static_cast<double>(height) / base.height;
+  cairo_scale(cr, scale_x, scale_y);
+
   const bool is_alert = isErrorSeverity(request);
   const double inset = 2.0;
   const double box_x = inset;
   const double box_y = inset;
-  const double box_w = static_cast<double>(width) - 2.0 * inset;
-  const double box_h = static_cast<double>(height) - 2.0 * inset;
+  const double box_w = static_cast<double>(base.width) - 2.0 * inset;
+  const double box_h = static_cast<double>(base.height) - 2.0 * inset;
   const double radius = 16.0;
 
   // Rounded dark background (#141418 @ 0.92).
@@ -381,7 +414,7 @@ bool renderOsdToBuffer(const OsdRequest& request,
   }
   cairo_stroke(cr);
 
-  const double cy = static_cast<double>(height) * 0.5;
+  const double cy = static_cast<double>(base.height) * 0.5;
   cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL,
                          CAIRO_FONT_WEIGHT_BOLD);
 
@@ -482,6 +515,14 @@ void WaylandOsd::onRegistryGlobal(wl_registry* registry,
   } else if (std::strcmp(interface, wl_shm_interface.name) == 0) {
     shm_ = static_cast<wl_shm*>(wl_registry_bind(
         registry, name, &wl_shm_interface, std::min(version, 1u)));
+  } else if (std::strcmp(interface, wl_output_interface.name) == 0 &&
+             output_ == nullptr) {
+    output_ = static_cast<wl_output*>(
+        wl_registry_bind(registry, name, &wl_output_interface,
+                         std::min(version, 3u)));
+    if (output_ != nullptr) {
+      wl_output_add_listener(output_, &kOutputListener, this);
+    }
   } else if (std::strcmp(interface, zwlr_layer_shell_v1_interface.name) == 0) {
     layer_shell_ = static_cast<zwlr_layer_shell_v1*>(wl_registry_bind(
         registry, name, &zwlr_layer_shell_v1_interface, std::min(version, 1u)));
@@ -527,6 +568,29 @@ void WaylandOsd::onLayerSurfaceClosed(zwlr_layer_surface_v1* layer_surface) {
   hide();
 }
 
+void WaylandOsd::onOutputMode(uint32_t flags, int32_t width, int32_t height) {
+#if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
+  if ((flags & WL_OUTPUT_MODE_CURRENT) != 0 && width > 0 && height > 0) {
+    output_width_ = width;
+    output_height_ = height;
+  }
+#else
+  (void)flags;
+  (void)width;
+  (void)height;
+#endif
+}
+
+double WaylandOsd::uiScale() const noexcept {
+  if (output_height_ >= 1440) {
+    return 2.0;
+  }
+  if (output_height_ >= 1000) {
+    return 1.5;
+  }
+  return 1.0;
+}
+
 bool WaylandOsd::connect() {
 #if !defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
   return false;
@@ -558,6 +622,11 @@ bool WaylandOsd::connect() {
     disconnect();
     return false;
   }
+  // Second roundtrip receives wl_output mode (resolution for HiDPI scaling).
+  if (output_ != nullptr && wl_display_roundtrip(display_) < 0) {
+    disconnect();
+    return false;
+  }
 
   if (compositor_ == nullptr || shm_ == nullptr || layer_shell_ == nullptr) {
     disconnect();
@@ -580,7 +649,7 @@ void WaylandOsd::disconnect() {
   disarmTimer();
   timer_state_.hide();
   destroySurface();
-  destroyShmBuffer();
+  destroyAllShmSlots();
 
   if (timer_fd_ >= 0) {
     close(timer_fd_);
@@ -590,6 +659,12 @@ void WaylandOsd::disconnect() {
     zwlr_layer_shell_v1_destroy(layer_shell_);
     layer_shell_ = nullptr;
   }
+  if (output_ != nullptr) {
+    wl_output_destroy(output_);
+    output_ = nullptr;
+  }
+  output_width_ = 0;
+  output_height_ = 0;
   if (shm_ != nullptr) {
     wl_shm_destroy(shm_);
     shm_ = nullptr;
@@ -658,15 +733,17 @@ bool WaylandOsd::ensureSurface(OsdPlacement placement, int width, int height) {
     surface_height_ = height;
     surface_state_.onSurfaceCreated();
 
+    const int margin = static_cast<int>(std::lround(24.0 * uiScale()));
+    const int bottom_margin = static_cast<int>(std::lround(32.0 * uiScale()));
     if (placement == OsdPlacement::kTopLeft) {
       zwlr_layer_surface_v1_set_anchor(layer_surface_,
                                        ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
                                            ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT);
-      zwlr_layer_surface_v1_set_margin(layer_surface_, 24, 0, 0, 24);
+      zwlr_layer_surface_v1_set_margin(layer_surface_, margin, 0, 0, margin);
     } else {
       zwlr_layer_surface_v1_set_anchor(layer_surface_,
                                        ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
-      zwlr_layer_surface_v1_set_margin(layer_surface_, 0, 0, 32, 0);
+      zwlr_layer_surface_v1_set_margin(layer_surface_, 0, 0, bottom_margin, 0);
     }
     zwlr_layer_surface_v1_set_size(layer_surface_,
                                    static_cast<uint32_t>(width),
@@ -699,8 +776,9 @@ void WaylandOsd::destroySurface() {
 #endif
 }
 
-bool WaylandOsd::ensureShmBuffer(int width, int height) {
+bool WaylandOsd::ensureShmSlot(ShmSlot& slot, int width, int height) {
 #if !defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
+  (void)slot;
   (void)width;
   (void)height;
   return false;
@@ -708,12 +786,12 @@ bool WaylandOsd::ensureShmBuffer(int width, int height) {
   if (!connected_ || shm_ == nullptr || width <= 0 || height <= 0) {
     return false;
   }
-  if (buffer_ != nullptr && shm_data_ != nullptr && shm_width_ == width &&
-      shm_height_ == height) {
+  if (slot.buffer != nullptr && slot.data != nullptr && slot.width == width &&
+      slot.height == height) {
     return true;
   }
 
-  destroyShmBuffer();
+  destroyShmSlot(slot);
 
   const int stride = width * 4;
   const size_t size = static_cast<size_t>(stride) * static_cast<size_t>(height);
@@ -744,49 +822,59 @@ bool WaylandOsd::ensureShmBuffer(int width, int height) {
     return false;
   }
 
-  shm_fd_ = fd;
-  shm_data_ = static_cast<uint8_t*>(data);
-  shm_size_ = size;
-  shm_width_ = width;
-  shm_height_ = height;
-  shm_stride_ = stride;
-  buffer_ = buffer;
+  slot.fd = fd;
+  slot.data = static_cast<uint8_t*>(data);
+  slot.size = size;
+  slot.width = width;
+  slot.height = height;
+  slot.stride = stride;
+  slot.buffer = buffer;
   return true;
 #endif
 }
 
-void WaylandOsd::destroyShmBuffer() {
+void WaylandOsd::destroyShmSlot(ShmSlot& slot) {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  if (buffer_ != nullptr) {
-    wl_buffer_destroy(buffer_);
-    buffer_ = nullptr;
+  if (slot.buffer != nullptr) {
+    wl_buffer_destroy(slot.buffer);
+    slot.buffer = nullptr;
   }
-  if (shm_data_ != nullptr && shm_size_ > 0) {
-    munmap(shm_data_, shm_size_);
-    shm_data_ = nullptr;
-    shm_size_ = 0;
+  if (slot.data != nullptr && slot.size > 0) {
+    munmap(slot.data, slot.size);
+    slot.data = nullptr;
+    slot.size = 0;
   }
-  if (shm_fd_ >= 0) {
-    close(shm_fd_);
-    shm_fd_ = -1;
+  if (slot.fd >= 0) {
+    close(slot.fd);
+    slot.fd = -1;
   }
-  shm_width_ = 0;
-  shm_height_ = 0;
-  shm_stride_ = 0;
+  slot.width = 0;
+  slot.height = 0;
+  slot.stride = 0;
+#else
+  (void)slot;
 #endif
+}
+
+void WaylandOsd::destroyAllShmSlots() {
+  destroyShmSlot(slots_[0]);
+  destroyShmSlot(slots_[1]);
+  active_slot_ = 0;
 }
 
 void WaylandOsd::commitPendingBuffer() {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  if (surface_ == nullptr || layer_surface_ == nullptr || buffer_ == nullptr ||
-      display_ == nullptr || !surface_state_.configured()) {
+  const ShmSlot& slot = slots_[active_slot_];
+  if (surface_ == nullptr || layer_surface_ == nullptr ||
+      slot.buffer == nullptr || display_ == nullptr ||
+      !surface_state_.configured()) {
     return;
   }
-  wl_surface_attach(surface_, buffer_, 0, 0);
+  wl_surface_attach(surface_, slot.buffer, 0, 0);
   if (compositor_ != nullptr && wl_compositor_get_version(compositor_) >= 4) {
-    wl_surface_damage_buffer(surface_, 0, 0, shm_width_, shm_height_);
+    wl_surface_damage_buffer(surface_, 0, 0, slot.width, slot.height);
   } else {
-    wl_surface_damage(surface_, 0, 0, shm_width_, shm_height_);
+    wl_surface_damage(surface_, 0, 0, slot.width, slot.height);
   }
   wl_surface_commit(surface_);
   wl_display_flush(display_);
@@ -829,16 +917,22 @@ bool WaylandOsd::show(const OsdRequest& request) {
     return false;
   }
 
-  const OsdDimensions dims = osdDimensionsFor(request);
+  const OsdDimensions base = osdDimensionsFor(request);
+  const double scale = uiScale();
+  const int width = static_cast<int>(std::lround(base.width * scale));
+  const int height = static_cast<int>(std::lround(base.height * scale));
   const OsdPlacement placement = OsdTimerState::placementFor(request.kind);
-  if (!ensureShmBuffer(dims.width, dims.height)) {
+
+  const int next_slot = 1 - active_slot_;
+  if (!ensureShmSlot(slots_[next_slot], width, height)) {
     return false;
   }
-  if (!renderOsdToBuffer(request, shm_data_, dims.width, dims.height,
-                         shm_stride_)) {
+  if (!renderOsdToBuffer(request, slots_[next_slot].data, width, height,
+                         slots_[next_slot].stride)) {
     return false;
   }
-  if (!ensureSurface(placement, dims.width, dims.height)) {
+  active_slot_ = next_slot;
+  if (!ensureSurface(placement, width, height)) {
     return false;
   }
 

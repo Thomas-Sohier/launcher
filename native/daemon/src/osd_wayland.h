@@ -9,6 +9,7 @@
 struct wl_buffer;
 struct wl_compositor;
 struct wl_display;
+struct wl_output;
 struct wl_region;
 struct wl_registry;
 struct wl_shm;
@@ -194,12 +195,25 @@ class WaylandOsd {
                                uint32_t width,
                                uint32_t height);
   void onLayerSurfaceClosed(zwlr_layer_surface_v1* layer_surface);
+  void onOutputMode(uint32_t flags, int32_t width, int32_t height);
 
  private:
+  struct ShmSlot {
+    int fd = -1;
+    uint8_t* data = nullptr;
+    size_t size = 0;
+    int width = 0;
+    int height = 0;
+    int stride = 0;
+    wl_buffer* buffer = nullptr;
+  };
+
+  double uiScale() const noexcept;
   bool ensureSurface(OsdPlacement placement, int width, int height);
   void destroySurface();
-  bool ensureShmBuffer(int width, int height);
-  void destroyShmBuffer();
+  bool ensureShmSlot(ShmSlot& slot, int width, int height);
+  void destroyShmSlot(ShmSlot& slot);
+  void destroyAllShmSlots();
   void commitPendingBuffer();
   bool armTimer(int64_t duration_ms);
   void disarmTimer();
@@ -209,7 +223,10 @@ class WaylandOsd {
   wl_registry* registry_ = nullptr;
   wl_compositor* compositor_ = nullptr;
   wl_shm* shm_ = nullptr;
+  wl_output* output_ = nullptr;
   zwlr_layer_shell_v1* layer_shell_ = nullptr;
+  int output_width_ = 0;
+  int output_height_ = 0;
 
   wl_surface* surface_ = nullptr;
   zwlr_layer_surface_v1* layer_surface_ = nullptr;
@@ -219,13 +236,10 @@ class WaylandOsd {
   int surface_height_ = 0;
   OsdSurfaceState surface_state_;
 
-  int shm_fd_ = -1;
-  uint8_t* shm_data_ = nullptr;
-  size_t shm_size_ = 0;
-  int shm_width_ = 0;
-  int shm_height_ = 0;
-  int shm_stride_ = 0;
-  wl_buffer* buffer_ = nullptr;
+  // Double-buffered SHM slots: alternating wl_buffer handles guarantees that
+  // Gamescope/wlroots re-uploads updated pixels on rapid volume/brightness steps.
+  ShmSlot slots_[2];
+  int active_slot_ = 0;
 
   int timer_fd_ = -1;
   bool connected_ = false;
