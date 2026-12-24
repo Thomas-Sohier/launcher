@@ -190,7 +190,7 @@ void main() {
     expect(binding.guideViewVisible, isFalse);
     container.read(onScreen.notifier).toggle();
     expect(covered(), isFalse, reason: 'no window of its own');
-    views.set(const GuideViewMenu(42, aboveApplicationsOnly: false));
+    views.set(const GuideViewMenu(42));
     expect(covered(), isTrue);
     expect(binding.guideViewId, 42);
     expect(binding.guideViewVisible, isTrue);
@@ -199,7 +199,7 @@ void main() {
     expect(covered(), isFalse);
     container.read(onScreen.notifier).toggle();
     expect(covered(), isTrue);
-    views.set(const GuideViewHidden(42, aboveApplicationsOnly: false));
+    views.set(const GuideViewHidden(42));
     expect(covered(), isFalse);
     expect(binding.guideViewId, 42);
     expect(binding.guideViewVisible, isFalse);

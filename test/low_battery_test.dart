@@ -61,9 +61,6 @@ class _Controllers implements ControllerBatteryPort {
 }
 
 class _Window implements GuideWindowPlatform {
-  @override
-  Future<bool> aboveApplicationsOnly() async => false;
-
   final calls = <String>[];
 
   @override

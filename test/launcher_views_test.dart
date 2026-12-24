@@ -3,10 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
-import 'package:switch_launcher/src/lifecycle/app_controller.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_snapshot.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
-import 'package:switch_launcher/src/providers/compositor_providers.dart';
 
 class _FakeGuideWindow implements GuideWindowPlatform {
   int createCalls = 0;
@@ -24,11 +20,6 @@ class _FakeGuideWindow implements GuideWindowPlatform {
     }
     return 42;
   }
-
-  bool aboveOnly = false;
-
-  @override
-  Future<bool> aboveApplicationsOnly() async => aboveOnly;
 
   @override
   Future<void> show() async {
@@ -50,18 +41,6 @@ class _FakeGuideWindow implements GuideWindowPlatform {
       Error.throwWithStackTrace(error, StackTrace.current);
     }
   }
-}
-
-class _Controller extends Fake implements AppController {
-  bool inFront = false;
-
-  @override
-  LifecycleSnapshot get snapshot => FollowedSession(
-    state: LifecycleState.paused,
-    applicationId: 'a',
-    title: 'A',
-    applicationInFront: inFront,
-  );
 }
 
 void main() {
@@ -171,10 +150,7 @@ void main() {
   test(
     'drawsAboveApplication is true whenever a native overlay view exists',
     () async {
-      // STEAM_OVERLAY (Gamescope) and wlr-layer-shell (Sway) report
-      // aboveApplicationsOnly = false because they can also draw above the
-      // launcher, yet they still composite above the running application.
-      final platform = _FakeGuideWindow()..aboveOnly = false;
+      final platform = _FakeGuideWindow();
       final container = ProviderContainer(
         overrides: [guideWindowPlatformProvider.overrideWithValue(platform)],
       );
@@ -201,49 +177,15 @@ void main() {
     },
   );
 
-  test(
-    'a window drawn above applications only leaves the launcher alone',
-    () async {
-      final platform = _FakeGuideWindow()..aboveOnly = true;
-      final controller = _Controller();
-      final container = ProviderContainer(
-        overrides: [
-          guideWindowPlatformProvider.overrideWithValue(platform),
-          appControllerProvider.overrideWithValue(controller),
-        ],
-      );
-      addTearDown(container.dispose);
-      final views = container.read(launcherViewsProvider.notifier);
-      bool visible() => container.read(launcherViewsProvider) is GuideViewMenu;
-
-      expect(await views.drawsAboveApplication(), isTrue);
-      // Guide menu opened from the home: the launcher has the screen.
-      await views.show();
-      expect(platform.showCalls, 0);
-      expect(visible(), isFalse);
-
-      // Above the application, then the launcher comes back to the front.
-      controller.inFront = true;
-      await views.show();
-      expect(platform.showCalls, 1);
-      expect(visible(), isTrue);
-      controller.inFront = false;
-      await views.show();
-      expect(platform.hideCalls, 1);
-      expect(visible(), isFalse);
-    },
-  );
-
   test('view states are equal by value', () {
-    const state = GuideViewMenu(1, aboveApplicationsOnly: false);
-    final same = GuideViewMenu(state.viewId, aboveApplicationsOnly: false);
+    const state = GuideViewMenu(1);
+    final same = GuideViewMenu(state.viewId);
     expect(same, state);
     expect(same.hashCode, state.hashCode);
     for (final other in <GuideViewStatus>[
-      const GuideViewMenu(2, aboveApplicationsOnly: false),
-      const GuideViewMenu(1, aboveApplicationsOnly: true),
-      const GuideViewHidden(1, aboveApplicationsOnly: false),
-      const GuideViewNotice(1, aboveApplicationsOnly: false),
+      const GuideViewMenu(2),
+      const GuideViewHidden(1),
+      const GuideViewNotice(1),
       const GuideViewAbsent(),
     ]) {
       expect(other, isNot(state));

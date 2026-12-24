@@ -101,8 +101,7 @@ class GuideWindowDelegate {
 };
 
 // Handles binary payloads on `switch_launcher/guide_window` using
-// StandardMethodCodec, matching lib/src/app/guide_window.dart and
-// linux/runner/my_application.cc.
+// StandardMethodCodec, matching lib/src/app/guide_window.dart.
 class GuideWindowChannel {
  public:
   explicit GuideWindowChannel(GuideWindowDelegate& delegate) noexcept

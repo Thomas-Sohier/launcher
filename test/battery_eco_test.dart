@@ -81,9 +81,6 @@ class _Window implements GuideWindowPlatform {
   }
 
   @override
-  Future<bool> aboveApplicationsOnly() async => false;
-
-  @override
   Future<void> show() async => calls.add('show');
 
   @override

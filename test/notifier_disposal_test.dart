@@ -64,9 +64,6 @@ class _Gate {
 final _gate = _Gate();
 
 class _Window implements GuideWindowPlatform {
-  @override
-  Future<bool> aboveApplicationsOnly() async => false;
-
   final calls = <String>[];
 
   Future<void> _call(String name) async {

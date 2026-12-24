@@ -276,12 +276,6 @@ void testGuideWindowChannel() {
     }
   }
 
-  // The Dart app asks for aboveApplicationsOnly: always false.
-  {
-    auto ok = decodeSuccessEnvelope(call("aboveApplicationsOnly"));
-    CHECK(ok.has_value() && ok->isBool() && !ok->asBool());
-  }
-
   // show / showNotice / hide after create -> success null.
   {
     auto ok = decodeSuccessEnvelope(call("show"));

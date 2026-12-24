@@ -52,8 +52,7 @@ Future<void> main() async {
     frames.length < 2
         ? 'BENCH no frame'
         : 'BENCH ${guide.physicalSize.width.round()}x'
-              '${guide.physicalSize.height.round()} '
-              'aboveApplicationsOnly=${await window.aboveApplicationsOnly()}: '
+              '${guide.physicalSize.height.round()}: '
               '${_rate(frames).toStringAsFixed(1)} frames/s, '
               'raster median ${ms(.5)} ms, p95 ${ms(.95)} ms',
   );

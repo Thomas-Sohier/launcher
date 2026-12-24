@@ -154,9 +154,6 @@ class _FakeWindow implements GuideWindowPlatform {
   final calls = <String>[];
 
   @override
-  Future<bool> aboveApplicationsOnly() async => false;
-
-  @override
   Future<int> create() async {
     calls.add('create');
     return 7;

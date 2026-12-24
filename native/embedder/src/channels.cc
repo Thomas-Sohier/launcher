@@ -267,12 +267,6 @@ std::vector<uint8_t> GuideWindowChannel::handleMessage(
         CodecValue::fromInt64(*view_id));
   }
 
-  // Both backends can also draw the Guide above the home itself.
-  if (method == "aboveApplicationsOnly") {
-    return StandardMethodCodec::encodeSuccessEnvelope(
-        CodecValue::fromBool(false));
-  }
-
   if (method == "show") {
     if (!delegate_.showGuide()) {
       return StandardMethodCodec::encodeErrorEnvelope(
