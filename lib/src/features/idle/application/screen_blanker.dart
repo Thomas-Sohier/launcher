@@ -13,7 +13,28 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 
 typedef BlankerTimer = Timer Function(Duration, void Function());
 
-enum _Stage { awake, dimmed, off }
+/// Where the idle blanking stands. The deadline runs from the last activity
+/// through [_Awake], [_Dimmed], then [_Off].
+sealed class _Stage {
+  const _Stage();
+}
+
+final class _Awake extends _Stage {
+  const _Awake();
+}
+
+final class _Dimmed extends _Stage {
+  const _Dimmed();
+}
+
+final class _Off extends _Stage {
+  const _Off({required this.since, this.sleepAsked = false});
+
+  final Duration since;
+
+  /// The machine was asked to sleep: once per time off.
+  final bool sleepAsked;
+}
 
 class ScreenBlanker {
   ScreenBlanker({
@@ -63,26 +84,31 @@ class ScreenBlanker {
 
   StreamSubscription<void>? _resumeSub;
   Timer? _timer;
-  _Stage _stage = _Stage.awake;
+  _Stage _stage = const _Awake();
   Duration? _delay;
   Duration? _sleepDelay;
   bool _atHome = true;
   Duration _last = Duration.zero;
-  Duration? _offAt;
-  bool _sleepTriggered = false;
+
+  // Short input filters opened by a wake: they run out on their own, whatever
+  // the stage becomes meanwhile.
   Duration? _wokeAt;
   Duration? _resumedAt;
 
   /// Keys whose press woke the screen: their release is swallowed too.
   final Set<Object> _swallowed = {};
 
-  /// A switch-on failed: the next activity tries again.
+  /// A switch-on failed: the next activity tries again. Not part of the
+  /// stage: the screen may stay dark while the deadline runs again.
   bool _stuckOff = false;
 
   Future<void> _screenQueue = Future.value();
   Future<void> _lightQueue = Future.value();
-  double? _saved;
-  double? _applied;
+
+  /// The brightness to give back: the player's and the one dimming applied.
+  /// Not part of the stage: it is read and cleared on [_lightQueue], after the
+  /// stage has moved on.
+  ({double player, double applied})? _dimming;
   Future<void>? _restoring;
   Future<void>? _disposal;
 
@@ -94,7 +120,7 @@ class ScreenBlanker {
   Future<void>? get restoring => _restoring;
 
   /// True while a new input must not reach the interface.
-  bool get swallowing => _stage == _Stage.off || _within(_wokeAt, wakeGrace);
+  bool get swallowing => _stage is _Off || _within(_wokeAt, wakeGrace);
 
   bool _within(Duration? since, Duration span) =>
       since != null && _now() - since < span;
@@ -111,7 +137,7 @@ class ScreenBlanker {
   void setSleepDelay(Duration? delay) {
     if (delay == _sleepDelay) return;
     _sleepDelay = delay;
-    if (_stage == _Stage.off) _arm();
+    if (_stage is _Off) _arm();
   }
 
   /// False while an application is in the foreground or starting.
@@ -131,7 +157,7 @@ class ScreenBlanker {
   void activity() {
     if (_disposal != null) return;
     _last = _now();
-    if (_stage != _Stage.awake) {
+    if (_stage is! _Awake) {
       _wake();
       _arm();
       return;
@@ -165,52 +191,49 @@ class ScreenBlanker {
     _timer?.cancel();
     _timer = null;
     if (!_enabled) return;
-    if (_stage == _Stage.off) {
-      if (_sleepDelay == null ||
-          _onSleep == null ||
-          _offAt == null ||
-          _sleepTriggered) {
+    final Duration at;
+    switch (_stage) {
+      case _Awake() || _Dimmed():
+        at = _deadline;
+      case _Off(:final since, sleepAsked: false)
+          when _sleepDelay != null && _onSleep != null:
+        at = since + _sleepDelay!;
+      case _Off():
         return;
-      }
-      final wait = (_offAt! + _sleepDelay!) - _now();
-      _timer = _timerFactory(wait.isNegative ? Duration.zero : wait, _tick);
-      return;
     }
-    final wait = _deadline - _now();
+    final wait = at - _now();
     _timer = _timerFactory(wait.isNegative ? Duration.zero : wait, _tick);
   }
 
+  /// When the screen dims, or goes off once dimmed.
   Duration get _deadline =>
-      _last + _delay! - (_stage == _Stage.awake ? dimLead : Duration.zero);
+      _last + _delay! - (_stage is _Awake ? dimLead : Duration.zero);
 
   void _tick() {
     _timer = null;
     if (!_enabled) return;
-    if (_stage == _Stage.off) {
-      if (_sleepDelay != null &&
-          _onSleep != null &&
-          _offAt != null &&
-          !_sleepTriggered &&
-          _now() >= _offAt! + _sleepDelay!) {
-        if (_isOnBattery?.call() ?? true) {
-          _sleepTriggered = true;
+    switch (_stage) {
+      case _Awake() when _now() >= _deadline:
+        _stage = const _Dimmed();
+        _dim();
+      case _Dimmed() when _now() >= _deadline:
+        _stage = _Off(since: _now());
+        Log.app.info('screen: off (idle)');
+        _switch(on: false);
+      case _Awake() || _Dimmed():
+        break;
+      case _Off(:final since, :final sleepAsked):
+        // Nothing rearms from here: one look at the sleep delay.
+        if (!sleepAsked &&
+            _sleepDelay != null &&
+            _onSleep != null &&
+            _now() >= since + _sleepDelay! &&
+            (_isOnBattery?.call() ?? true)) {
+          _stage = _Off(since: since, sleepAsked: true);
           Log.app.info('screen: auto-sleep (idle on battery)');
           unawaited(_triggerSleep());
         }
-      }
-      return;
-    }
-    if (_now() >= _deadline) {
-      if (_stage == _Stage.awake) {
-        _stage = _Stage.dimmed;
-        _dim();
-      } else {
-        _stage = _Stage.off;
-        _offAt = _now();
-        _sleepTriggered = false;
-        Log.app.info('screen: off (idle)');
-        _switch(on: false);
-      }
+        return;
     }
     _arm();
   }
@@ -224,26 +247,25 @@ class ScreenBlanker {
   }
 
   void _wake() {
-    final from = _stage;
-    if (from == _Stage.awake) return;
-    _stage = _Stage.awake;
-    _offAt = null;
-    _sleepTriggered = false;
-    if (from == _Stage.off) {
-      _wokeAt = _now();
-      Log.app.info('screen: on');
-      _switch(on: true);
+    switch (_stage) {
+      case _Awake():
+        return;
+      case _Dimmed():
+        _stage = const _Awake();
+      case _Off():
+        _stage = const _Awake();
+        _wokeAt = _now();
+        Log.app.info('screen: on');
+        _switch(on: true);
     }
     _restore();
   }
 
   void _onResume() {
     if (_disposal != null) return;
-    if (_stage == _Stage.off) _resumedAt = _now();
+    if (_stage is _Off) _resumedAt = _now();
     _last = _now();
-    _stage = _Stage.awake;
-    _offAt = null;
-    _sleepTriggered = false;
+    _stage = const _Awake();
     _switch(on: true);
     _restore();
     _arm();
@@ -254,7 +276,7 @@ class ScreenBlanker {
     if (on) _stuckOff = false;
     _screenQueue = _screenQueue.then((_) async {
       // Woken before the command ran.
-      if (!on && _stage != _Stage.off) return;
+      if (!on && _stage is! _Off) return;
       try {
         await _screen.setOn(on: on);
       } on Object catch (e) {
@@ -277,8 +299,8 @@ class ScreenBlanker {
       Log.app.warning('screen: switch on failed', e);
       _stuckOff = true;
     }
-    if (_stage != _Stage.off) return;
-    _stage = _Stage.awake;
+    if (_stage is! _Off) return;
+    _stage = const _Awake();
     _timer?.cancel();
     _timer = null;
     _restore();
@@ -286,16 +308,15 @@ class ScreenBlanker {
 
   void _dim() {
     _lightQueue = _lightQueue.then((_) async {
-      if (_stage == _Stage.awake) return;
+      if (_stage is _Awake) return;
       try {
         final before = await _read();
-        if (before == null || _stage == _Stage.awake) return;
+        if (before == null || _stage is _Awake) return;
         final target = before * dimFactor;
-        _saved = before;
-        _applied = target;
+        _dimming = (player: before, applied: target);
         await _write(target);
         // What the hardware kept, to recognise a change made meanwhile.
-        _applied = await _read() ?? target;
+        _dimming = (player: before, applied: await _read() ?? target);
       } on Object catch (e) {
         Log.app.warning('screen: dimming unavailable', e);
       }
@@ -304,14 +325,16 @@ class ScreenBlanker {
 
   void _restore() {
     final done = _lightQueue.then((_) async {
-      final saved = _saved;
-      if (saved == null) return;
-      _saved = null;
+      final dimming = _dimming;
+      if (dimming == null) return;
+      _dimming = null;
       try {
         final current = await _read();
         // Changed by the player meanwhile: theirs wins.
-        if (current != null && (current - _applied!).abs() > 0.005) return;
-        await _write(saved);
+        if (current != null && (current - dimming.applied).abs() > 0.005) {
+          return;
+        }
+        await _write(dimming.player);
       } on Object catch (e) {
         Log.app.warning('screen: brightness not restored', e);
       }
@@ -331,8 +354,8 @@ class ScreenBlanker {
   Future<void> _dispose() async {
     _timer?.cancel();
     _timer = null;
-    final dark = _stage == _Stage.off || _stuckOff;
-    _stage = _Stage.awake;
+    final dark = _stage is _Off || _stuckOff;
+    _stage = const _Awake();
     if (dark) _switch(on: true);
     _restore();
     // Not awaited: the port's dispose closes the source anyway.
