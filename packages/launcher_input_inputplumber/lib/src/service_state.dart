@@ -57,6 +57,10 @@ final class ServiceSettings {
   /// Mode d'interception posé, null s'il est inconnu.
   int? mode;
 
+  /// Périphériques virtuels envoyés, null si inconnus (jamais écrits, ou
+  /// écriture en échec : InputPlumber l'a peut-être appliquée ou non).
+  List<String>? targets;
+
   /// Le profil du launcher (palettes et gyro courants) est chargé.
   bool profileLoaded = false;
 

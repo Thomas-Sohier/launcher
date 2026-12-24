@@ -20,6 +20,7 @@ class FakeSource implements InputPlumberSource {
   final activations = <InterceptActivation>[];
   int initial = InterceptMode.pass;
   bool failSet = false;
+  bool failTargets = false;
   bool closed = false;
 
   @override
@@ -37,7 +38,11 @@ class FakeSource implements InputPlumberSource {
       activations.add(a);
   final targets = <List<String>>[];
   @override
-  Future<void> setTargetDevices(List<String> types) async => targets.add(types);
+  Future<void> setTargetDevices(List<String> types) async {
+    targets.add(types);
+    if (failTargets) throw const InputPlumberException('timed out');
+  }
+
   String? profilePath = '/usr/share/inputplumber/profiles/default.yaml';
   String? profileYaml = '''
 version: 1
@@ -939,6 +944,40 @@ void main() {
       await pump();
       expect(src.targets, isEmpty);
       expect(src.modes, isEmpty);
+    });
+
+    test('setTargetGamepad writes again after a failed switch', () async {
+      src.targets.clear();
+      src.failTargets = true;
+      await expectLater(
+        svc.setTargetGamepad('ds5'),
+        throwsA(isA<InputPlumberException>()),
+      );
+      src.failTargets = false;
+      await svc.setTargetGamepad('ds5');
+      expect(src.targets, hasLength(2));
+      await svc.setTargetGamepad('ds5');
+      expect(src.targets, hasLength(2));
+    });
+
+    test('cible refusée au démarrage : la même demande l\'écrit', () async {
+      final refusing = FakeSource()..failTargets = true;
+      final other = InputPlumberInputService(source: refusing);
+      addTearDown(other.dispose);
+      await other.start([]);
+      refusing.failTargets = false;
+      await other.setTargetGamepad('xb360');
+      expect(refusing.targets, hasLength(2));
+    });
+
+    test('cible trouvée en place à la reprise : pas réécrite', () async {
+      await link(InputPlumberLink.lost);
+      src.reset();
+      src.current = ['xb360', 'keyboard', 'mouse'];
+      await link(InputPlumberLink.returned);
+      await clock.drain();
+      await svc.setTargetGamepad('xb360');
+      expect(src.targets, isEmpty);
     });
 
     test('setTargetGamepad switches target only on change and restores it',

@@ -171,7 +171,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
     await _loadLauncherProfile();
     try {
-      await _source.setTargetDevices(_targetDevices);
+      await _writeTargets();
     } on Object catch (e) {
       _errors.report('InputPlumber: $e');
     }
@@ -212,7 +212,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       );
 
   /// Change le type de manette virtuelle exposée (ex. `xb360` ou `ds5`).
-  /// Ne rappelle InputPlumber que si la cible change réellement.
+  /// Ne rappelle InputPlumber que s'il n'a pas déjà reçu cette cible.
   Future<void> setTargetGamepad(String target) async {
     final trimmed = target.trim();
     if (trimmed.isEmpty) {
@@ -224,15 +224,30 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
     final nextTargets =
         List<String>.unmodifiable([trimmed, 'keyboard', 'mouse']);
-    if (_sameList(_targetDevices, nextTargets)) return;
     _targetDevices = nextTargets;
     if (_life is! ServiceRunning) return;
+    final written = _settings.targets;
+    if (written != null && _sameList(written, nextTargets)) return;
     try {
-      await _source.setTargetDevices(_targetDevices);
+      await _writeTargets();
       _updateVirtualTargetInfo();
     } on Object catch (e) {
       _errors.report('InputPlumber: $e');
       if (!_link.recovering) rethrow;
+    }
+  }
+
+  /// Note la cible dès l'envoi, pour ne pas recréer les manettes sur une
+  /// demande identique faite pendant l'appel.
+  Future<void> _writeTargets() async {
+    final settings = _settings;
+    final targets = _targetDevices;
+    settings.targets = targets;
+    try {
+      await _source.setTargetDevices(targets);
+    } on Object {
+      settings.targets = null;
+      rethrow;
     }
   }
 
@@ -403,6 +418,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
             modeOk &&
             (targets == null || _hasTargets(targets))) {
           _settings.mode = mode;
+          if (targets != null) _settings.targets = _targetDevices;
           _link = LinkConnected();
           _log.info('InputPlumber controller restored, intercept mode $mode');
           return;
@@ -413,8 +429,10 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         if (stale()) return;
         // `SetTargetDevices` recrée les manettes : seulement si nécessaire.
         if (targets == null || !_hasTargets(targets)) {
-          await _source.setTargetDevices(_targetDevices);
+          await _writeTargets();
           if (stale()) return;
+        } else {
+          _settings.targets = _targetDevices;
         }
         if (!_settings.profileLoaded) {
           var base = _baseProfile;
