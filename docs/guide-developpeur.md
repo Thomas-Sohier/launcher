@@ -16,7 +16,7 @@ Comment le launcher est construit, et comment le modifier sans rien casser.
 export PATH="$HOME/flutter/bin:$PATH"
 flutter pub get
 flutter test                 # sans manette, sans Sway, sans console
-dart run tool/check.dart     # format + analyse + tous les tests : avant un commit
+dart run tool/check.dart     # format + analyse + tous les tests, C++ compris : avant un commit
 ```
 
 Pour *voir* l'interface sans machine cible, regarder les images de

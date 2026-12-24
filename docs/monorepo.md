@@ -18,7 +18,7 @@ packages/
   launcher_input_inputplumber/  backend InputPlumber (D-Bus), InputPlumberInputService
   launcher_daemon_client/       client IPC Dart pur du mini-OSD switch-launcherd (framing u32+JSON, transport injectable)
   launcher_ui/                  thème, motion et widgets de présentation (Flutter)
-tool/check.dart                 format, analyse et tests du workspace
+tool/check.dart                 format, analyse et tests du workspace et de native/
 ```
 
 ## Responsabilités et dépendances
@@ -71,7 +71,10 @@ dart run tool/check.dart --goldens
 La commande de contrôle vérifie le formatage (`dart format --output=none
 --set-exit-if-changed`, sans jamais réécrire de fichier), lance l'analyse, les
 tests de chaque package (`flutter test` pour `launcher_ui`, `dart test` pour les
-autres) et les tests Flutter de l'application. Les
+autres) et les tests Flutter de l'application. Elle construit aussi
+`native/daemon` et `native/embedder` (Ninja, Debug, sans moteur Flutter) dans
+`build/check/` et lance leurs tests ctest ; ces deux étapes sont sautées sous
+Windows ou sans cmake, ninja ou compilateur C++. Les
 comparaisons de captures sont opt-in (`--goldens`) car elles dépendent du rendu
 de la machine ; aucun golden n'est régénéré automatiquement. Les commandes
 Flutter habituelles restent disponibles. `flutter test` à la racine ne remplace

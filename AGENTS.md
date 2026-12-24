@@ -18,8 +18,9 @@ session kiosk Sway.
   export PATH="$HOME/flutter/bin:$PATH"
   ```
 - SDK Dart ≥ 3.9 / Flutter ≥ 3.47 (requis par la `ViewCollection` du Guide).
-- Le compilateur C (clang/cmake/ninja, via apt) n'est nécessaire que pour le
-  **build Linux natif**, pas pour les tests.
+- La chaîne C/C++ (compilateur, cmake, ninja, via apt) n'est nécessaire que
+  pour les **builds natifs** et les **tests C++** de `native/`, pas pour les
+  tests Dart et Flutter.
 - Le dossier `linux/` (runner GTK) est généré, partiellement git-ignoré. S'il
   manque : `flutter create --platforms=linux .` puis réappliquer le patch
   `app_id = fl_launcher` de `docs/linux-runner-patch.md`.
@@ -30,7 +31,7 @@ session kiosk Sway.
 export PATH="$HOME/flutter/bin:$PATH"
 
 flutter pub get              # dépendances (après clone / changement pubspec)
-dart run tool/check.dart     # tout : format + analyze + tests packages + tests app
+dart run tool/check.dart     # tout : format + analyze + tests packages, app et C++
 flutter analyze              # lint seul (analysis_options.yaml : casts, inférence et types stricts)
 flutter test                 # tests de logique pure (pas de matériel/Sway)
 dart run tool/rebuild_bench/run.dart  # rebuilds par action (Sway sans écran, fausses applis)
@@ -39,6 +40,15 @@ flutter build linux --release
 
 `tool/check.dart` lance ses étapes en parallèle (au plus 4 à la fois) et
 affiche la sortie de chacune d'un bloc.
+
+Deux de ces étapes configurent, construisent (Ninja, Debug) et testent (ctest)
+`native/daemon` et `native/embedder`, l'embedder sans moteur Flutter (mode
+*stub*, rien n'est téléchargé). Les dossiers `build/check/<projet>` sont gardés
+pour la construction incrémentale, à part de ceux du déploiement. Sous Windows,
+ou sans cmake, ninja ou compilateur C++, elles sont sautées et le résumé final
+le dit. Une bibliothèque de développement manquante fait échouer l'étape, et
+CMake la nomme (l'embedder demande `wayland-client`, `wayland-egl`,
+`wayland-protocols`, `wayland-scanner`, `egl`, `glesv2`, `x11`).
 
 Hook pre-push, à activer soi-même dans son clone (il lance `tool/check.dart` et
 refuse le push en cas d'échec) :
@@ -345,6 +355,7 @@ Complète § Portabilité (contrats `*Port`, sélection dans `providers/`).
   1. `dart format .`
   2. `flutter analyze` (ou `dart analyze` pour les packages pur Dart) → **0 erreur, 0 warning**.
   3. `flutter test` à la racine et dans les packages Flutter modifiés ; `dart test` dans les packages pur Dart modifiés.
+  4. Si `native/` change : les tests ctest, par `dart run tool/check.dart`, sans étape C++ sautée.
 - **Règles d'analyse** : `analysis_options.yaml` à la racine vaut pour tout le workspace. Les packages FFI (`launcher_linux_ffi`, `launcher_gamescope`, `launcher_input_windows`) l'incluent et n'y lèvent que les règles de nommage C et de signatures bas niveau.
 
 ## Git & workflow

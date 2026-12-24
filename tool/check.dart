@@ -4,8 +4,10 @@ import 'dart:typed_data';
 
 /// Run from the workspace root: dart run tool/check.dart [--goldens].
 /// Requires flutter and dart on PATH on both Windows and Linux.
-/// Checks formatting (read-only), analysis, every package's Dart tests and the
-/// application's Flutter tests. Independent steps run in parallel.
+/// Checks formatting (read-only), analysis, every package's Dart tests, the
+/// application's Flutter tests and the C++ tests of native/. Independent steps
+/// run in parallel. The C++ steps are skipped on Windows and on machines
+/// without cmake, ninja or a C++ compiler.
 Future<void> main(List<String> arguments) async {
   if (arguments.any((argument) => argument != '--goldens')) {
     stderr.writeln('Usage: dart run tool/check.dart [--goldens]');
@@ -44,6 +46,7 @@ Future<void> main(List<String> arguments) async {
           .map((file) => file.path)
           .toList()
         ..sort();
+  final noNative = await _whyNoNativeTests();
   // Started in this order: the longest first, so it does not end up alone.
   final steps = [
     _Step('flutter', [
@@ -59,6 +62,12 @@ Future<void> main(List<String> arguments) async {
       '--no-pub',
       '--reporter=failures-only',
     ], directory: 'packages/launcher_ui'),
+    if (noNative == null) ...[
+      _nativeStep('daemon'),
+      // Stub mode, even if the build folder was once given an engine: the
+      // check downloads nothing.
+      _nativeStep('embedder', ['-DFLUTTER_ENGINE_DIR=']),
+    ],
     // Read-only: --set-exit-if-changed alone would rewrite the files.
     _Step('dart', [
       'format',
@@ -77,26 +86,83 @@ Future<void> main(List<String> arguments) async {
       '\nGolden comparisons excluded; use --goldens to include the existing visual references.',
     );
   }
-  if (failures.isEmpty) {
-    stdout.writeln('\nAll ${steps.length} steps passed.');
-  } else {
+  if (failures.isNotEmpty) {
     stdout.writeln('\n=== ${failures.length} step(s) FAILED ===');
     failures.forEach(stdout.write);
+  }
+  if (noNative != null) {
+    stdout.writeln('\nSKIPPED, C++ tests NOT run (native/): $noNative.');
+  }
+  if (failures.isEmpty) {
+    stdout.writeln(
+      '\nAll ${steps.length} steps passed'
+      '${noNative == null ? '' : ' (C++ tests skipped)'}.',
+    );
   }
   exitCode = failures.isEmpty ? 0 : 1;
 }
 
-/// One command of the check.
+/// One step of the check: commands run in order, up to the first failure.
 class _Step {
-  _Step(this.executable, this.arguments, {this.directory, String? label})
-    : name =
-          '${directory ?? '.'}: '
-          '${label ?? '$executable ${arguments.join(' ')}'}';
+  _Step(
+    String executable,
+    List<String> arguments, {
+    this.directory,
+    String? label,
+  }) : commands = [
+         [executable, ...arguments],
+       ],
+       name =
+           '${directory ?? '.'}: '
+           '${label ?? '$executable ${arguments.join(' ')}'}';
 
-  final String executable;
-  final List<String> arguments;
+  _Step.chain(this.commands, {required this.name}) : directory = null;
+
+  /// Each one is an executable followed by its arguments.
+  final List<List<String>> commands;
   final String? directory;
   final String name;
+}
+
+/// Configures, builds and tests one C++ project of native/. The build folder is
+/// kept for incremental builds, apart from the deployment ones.
+_Step _nativeStep(String project, [List<String> options = const []]) {
+  final build = 'build/check/$project';
+  // Two of these run beside the Dart steps: a share of the cores each.
+  final jobs = (Platform.numberOfProcessors ~/ 4).clamp(1, 4);
+  return _Step.chain([
+    [
+      'cmake',
+      ...['-S', 'native/$project', '-B', build, '-G', 'Ninja'],
+      '-DCMAKE_BUILD_TYPE=Debug',
+      ...options,
+    ],
+    ['cmake', '--build', build, '--parallel', '$jobs'],
+    ['ctest', '--test-dir', build, '--output-on-failure'],
+  ], name: 'native/$project: cmake, build, ctest');
+}
+
+/// Why the C++ tests cannot run here, or null. Only the tools are probed: a
+/// missing development library fails the step, with CMake naming it.
+Future<String?> _whyNoNativeTests() async {
+  if (Platform.isWindows) return 'Linux only';
+  Future<bool> runs(String executable) async {
+    try {
+      return (await Process.run(executable, ['--version'])).exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }
+
+  if (!await runs('cmake')) return 'cmake not found';
+  if (!await runs('ninja')) return 'ninja not found';
+  final chosen = Platform.environment['CXX'];
+  for (final compiler in [
+    if (chosen != null) chosen else ...['c++', 'g++', 'clang++'],
+  ]) {
+    if (await runs(compiler)) return null;
+  }
+  return 'no C++ compiler found';
 }
 
 /// Runs the steps a few at a time (each one starts its own Dart VMs, and the
@@ -112,23 +178,27 @@ Future<List<String>> _runAll(List<_Step> steps) async {
       final step = steps[next++];
       final watch = Stopwatch()..start();
       final output = BytesBuilder(copy: false);
-      var code = 1;
-      try {
-        final process = await Process.start(
-          step.executable,
-          step.arguments,
-          workingDirectory: step.directory,
-          runInShell: Platform.isWindows,
-        );
-        await process.stdin.close();
-        final drained = Future.wait([
-          process.stdout.forEach(output.add),
-          process.stderr.forEach(output.add),
-        ]);
-        code = await process.exitCode;
-        await drained;
-      } on ProcessException catch (e) {
-        output.add(utf8.encode('$e\n'));
+      var code = 0;
+      for (final [executable, ...arguments] in step.commands) {
+        try {
+          final process = await Process.start(
+            executable,
+            arguments,
+            workingDirectory: step.directory,
+            runInShell: Platform.isWindows,
+          );
+          await process.stdin.close();
+          final drained = Future.wait([
+            process.stdout.forEach(output.add),
+            process.stderr.forEach(output.add),
+          ]);
+          code = await process.exitCode;
+          await drained;
+        } on ProcessException catch (e) {
+          output.add(utf8.encode('$e\n'));
+          code = 1;
+        }
+        if (code != 0) break;
       }
       final text = const Utf8Decoder(
         allowMalformed: true,

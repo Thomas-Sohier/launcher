@@ -642,11 +642,16 @@ busctl --system set-property org.shadowblip.InputPlumber \
 ```bash
 export PATH="$HOME/flutter/bin:$PATH"
 
-dart run tool/check.dart                        # format + analyze + tests paquets + tests app
+dart run tool/check.dart                        # format + analyze + tests paquets, app et C++
 flutter test --update-goldens test/screenshot_test.dart  # aperçus UI dans test/goldens/
 dart run tool/rebuild_bench/run.dart            # widgets reconstruits par action (Sway sans écran)
 dart run tool/play_sounds.dart                  # écouter les sons synthétisés (--wav <dossier>)
 ```
+
+Les tests C++ de `native/daemon` et `native/embedder` (sans le moteur Flutter)
+sont construits dans `build/check/`. Ils sont sautés, et le résumé le dit, sous
+Windows ou sans cmake, ninja ou compilateur C++. Une bibliothèque de
+développement manquante fait échouer l'étape, et CMake la nomme.
 
 Un hook pre-push peut lancer `tool/check.dart` avant chaque push et refuser le
 push s'il échoue. Il s'active au choix, dans chaque clone :

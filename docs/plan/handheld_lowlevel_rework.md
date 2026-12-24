@@ -31,7 +31,7 @@ Mesures actuelles sur Legion Go (voir `BUGS.md` et `docs/guide-window.md`) :
 2. **Contrats d'abord (`AGENTS.md`)** : aucun `Platform.is…` ni FFI hors des packages/providers dédiés ; repli propre pour les tests headless et Windows.
 3. **Validation obligatoire à chaque tâche** :
    - Côté Dart : `export PATH="$HOME/flutter/bin:$PATH" && dart run tool/check.dart` (0 erreur format/analyze/tests).
-   - Côté C++ : `cmake --build build/native && ctest --test-dir build/native --output-on-failure` avec `-Wall -Wextra -Werror`.
+   - Côté C++ : `dart run tool/check.dart` construit (`build/check/daemon`, `build/check/embedder`) et lance les tests ctest, avec `-Wall -Wextra -Werror`.
 4. **Documentation synchronisée** : mettre à jour `docs/monorepo.md`, `docs/guide-window.md`, `docs/ui-architecture.md`, `README.md` / `README.fr.md` et `BUGS.md` dans le même commit que chaque jalon.
 5. **Pas de push**, commits atomiques sur la branche/worktree de la tâche.
 
