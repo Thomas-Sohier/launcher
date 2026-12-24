@@ -88,18 +88,22 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   void _reconcileCapabilities() {
     final visible = _visibleCategoryIndexes();
     if (visible.isEmpty) return;
-    if (visible.contains(state.categoryIndex)) return _dropOrphanedActivity();
+    if (visible.contains(state.categoryIndex)) return _leaveMissingRow();
     _abandonLearning();
     state = SettingsNavState(categoryIndex: visible.first);
   }
 
-  /// Learning a button or setting a value only lasts as long as its row: the
-  /// cursor moves to a neighbour when the row goes away.
-  void _dropOrphanedActivity() {
+  /// The cursor moves to a neighbour when its row goes away or is disabled.
+  /// Learning a button or setting a value ends with the row.
+  void _leaveMissingRow() {
     final cursor = state.cursor;
-    if (cursor is! ContentCursor || cursor.activity is Browsing) return;
+    if (cursor is! ContentCursor) return;
     final rows = _selectable();
     if (rows.contains(cursor.rowIndex)) return;
+    // A read-only page: nowhere to walk, the page itself is what is shown.
+    if (rows.isEmpty && cursor.subPage != null && cursor.activity is Browsing) {
+      return;
+    }
     _abandonLearning();
     state = rows.isEmpty
         ? SettingsNavState(categoryIndex: state.categoryIndex)
@@ -366,8 +370,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       case null:
         break;
     }
-    // The reload may have disabled the row being set.
-    _dropOrphanedActivity();
+    // The reload may have disabled the row under the cursor.
+    _leaveMissingRow();
   }
 
   /// A list got shorter than where the cursor is.

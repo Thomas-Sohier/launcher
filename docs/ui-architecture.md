@@ -141,9 +141,10 @@ ordinaires du schéma (`settings_schema.dart`), sans vue dédiée.
 sous-page et son activité. Une sous-page ou une édition sans curseur dans le
 contenu ne s'écrit donc pas. L'activité (`SettingsActivity`) est `Browsing`,
 `LearningButton` ou `EditingValue(position)` ; hors `Browsing`, le curseur est
-bloqué. Si la ligne occupée disparaît ou se désactive (matériel parti,
-configuration relue), le notifier abandonne l'activité et passe à la ligne
-voisine, ou à la barre latérale quand la catégorie entière disparaît.
+bloqué. Si la ligne du curseur disparaît ou se désactive (matériel parti,
+configuration relue), le notifier passe à la ligne voisine et abandonne
+l'activité, ou revient à la barre latérale quand la catégorie entière
+disparaît. Une page en lecture seule reste ouverte.
 
 La sous-page (`SettingsSubPage`, scellé) dit quelle page remplace la liste de la
 catégorie dans le panneau de contenu ; la barre latérale reste.

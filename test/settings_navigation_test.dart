@@ -236,7 +236,7 @@ void main() {
     expect(container.read(settingsNavProvider).row!.label, 'Screen off');
   });
 
-  group('a value being set ends with its row', () {
+  group('the cursor leaves a row that goes away', () {
     int category(String title) =>
         kSettingsSchema.indexWhere((cat) => cat.title == title);
 
@@ -255,8 +255,12 @@ void main() {
       return container;
     }
 
-    /// Sets the low battery warning, then the battery goes away.
-    Future<SettingsNavState> loseBattery(ProviderContainer container) async {
+    /// On the low battery warning, setting it or not, then the battery goes
+    /// away.
+    Future<SettingsNavState> loseBattery(
+      ProviderContainer container, {
+      bool editing = true,
+    }) async {
       final navigation = container.read(settingsNavProvider.notifier);
       SettingsNavState nav() => container.read(settingsNavProvider);
       expect(navigation.selectCategory(category('Power & display')), isTrue);
@@ -264,7 +268,7 @@ void main() {
       while (nav().row!.label != 'Low battery warning') {
         expect(navigation.down(), isTrue);
       }
-      expect(navigation.startEditing(0), isTrue);
+      if (editing) expect(navigation.startEditing(0), isTrue);
 
       (container.read(batteryStatusProvider.notifier) as _FakeBattery).set(
         null,
@@ -287,6 +291,33 @@ void main() {
       expect(nav.category.title, 'Power & display');
       expect(nav.editValue, isNull);
       expect(nav.row!.label, 'Smart dock mode');
+    });
+
+    test('also while only browsing', () async {
+      final nav = await loseBattery(machine(blanking: true), editing: false);
+
+      expect(nav.category.title, 'Power & display');
+      expect(nav.row!.label, 'Smart dock mode');
+    });
+
+    test('a read-only page stays open', () async {
+      final container = machine(blanking: true);
+      final navigation = container.read(settingsNavProvider.notifier);
+      SettingsNavState nav() => container.read(settingsNavProvider);
+      expect(navigation.selectCategory(category('System')), isTrue);
+      expect(navigation.intoContent(), isTrue);
+      while (nav().row!.label != 'System information') {
+        expect(navigation.down(), isTrue);
+      }
+      expect(navigation.openSubMenu(), isTrue);
+      final opened = nav();
+
+      (container.read(batteryStatusProvider.notifier) as _FakeBattery).set(
+        null,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(nav(), opened);
     });
 
     test('the pad that brought the row is unplugged', () async {
