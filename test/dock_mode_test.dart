@@ -25,6 +25,10 @@ class _FakeResumeSource implements ResumeSource {
 
 class _FakeScreenPower implements ScreenPowerPort {
   final List<bool> internalCalls = [];
+  bool failRestore = false;
+
+  /// Holds the switch-off back until completed.
+  Completer<void>? holdOff;
 
   @override
   bool get isSupported => true;
@@ -38,6 +42,10 @@ class _FakeScreenPower implements ScreenPowerPort {
   @override
   Future<void> setInternalOn(bool on) async {
     internalCalls.add(on);
+    if (!on) await holdOff?.future;
+    if (on && failRestore) {
+      throw const ScreenPowerException('gamescopectl failed');
+    }
   }
 
   @override
@@ -51,9 +59,18 @@ class _FakeAudioRoutePort implements AudioRoutePort {
   List<AudioRoute> routes;
   final List<String> setDefaultCalls = [];
   bool failSetDefault = false;
+  Object? listError;
+
+  /// Holds the route listing back until completed.
+  Completer<void>? holdList;
 
   @override
-  Future<List<AudioRoute>> listRoutes() async => List.unmodifiable(routes);
+  Future<List<AudioRoute>> listRoutes() async {
+    await holdList?.future;
+    final error = listError;
+    if (error != null) Error.throwWithStackTrace(error, StackTrace.current);
+    return List.unmodifiable(routes);
+  }
 
   @override
   Future<void> setDefault(String id) async {
@@ -298,7 +315,7 @@ void main() {
       addTearDown(sub.close);
       await _settle();
 
-      expect(container.read(dockSyncProvider).docked, isFalse);
+      expect(container.read(dockSyncProvider), isA<Undocked>());
       expect(screen.internalCalls, isEmpty);
 
       display.emit(connected: true);
@@ -307,11 +324,7 @@ void main() {
 
       expect(
         container.read(dockSyncProvider),
-        const DockState(
-          docked: true,
-          savedAudioRouteId: 'eq-legion',
-          internalScreenBlanked: true,
-        ),
+        const Docked(savedAudioRouteId: 'eq-legion'),
       );
       expect(screen.internalCalls, [false]);
       expect(audio.setDefaultCalls, ['hdmi-0']);
@@ -320,7 +333,7 @@ void main() {
       await _settle();
       await _settle();
 
-      expect(container.read(dockSyncProvider), const DockState());
+      expect(container.read(dockSyncProvider), const Undocked());
       expect(screen.internalCalls, [false, true]);
       expect(audio.setDefaultCalls, ['hdmi-0', 'eq-legion']);
     });
@@ -337,7 +350,7 @@ void main() {
       await _settle();
       await _settle();
 
-      expect(container.read(dockSyncProvider), const DockState());
+      expect(container.read(dockSyncProvider), const Undocked());
       expect(screen.internalCalls, isEmpty);
       expect(audio.setDefaultCalls, isEmpty);
     });
@@ -353,15 +366,85 @@ void main() {
       display.emit(connected: true);
       await _settle();
       await _settle();
-      expect(container.read(dockSyncProvider).docked, isTrue);
+      expect(container.read(dockSyncProvider), isA<Docked>());
 
       container.read(_smartDockEnabledProvider.notifier).disable();
       await _settle();
       await _settle();
 
-      expect(container.read(dockSyncProvider), const DockState());
+      expect(container.read(dockSyncProvider), const Undocked());
       expect(screen.internalCalls, [false, true]);
       expect(audio.setDefaultCalls, ['hdmi-0', 'eq-legion']);
+    });
+
+    Future<void> plug(ProviderContainer container, {required bool into}) async {
+      display.emit(connected: into);
+      await _settle();
+      await _settle();
+    }
+
+    Future<ProviderContainer> start() async {
+      final container = makeContainer(smartDockEnabled: true);
+      addTearDown(container.dispose);
+      container.listen(dockSyncProvider, (_, __) {});
+      await _settle();
+      return container;
+    }
+
+    test('disposed while the screen is being switched off', () async {
+      final container = await start();
+      screen.holdOff = Completer<void>();
+      await plug(container, into: true);
+      container.dispose();
+      screen.holdOff!.complete();
+      await _settle();
+      expect(screen.internalCalls, [false, true]);
+    });
+
+    test('disposed while the audio route is being switched', () async {
+      final container = await start();
+      audio.holdList = Completer<void>();
+      await plug(container, into: true);
+      container.dispose();
+      await _settle();
+      expect(screen.internalCalls, [false, true]);
+      audio.holdList!.complete();
+      await _settle();
+      expect(screen.internalCalls, [false, true]);
+    });
+
+    test('unplugging relights even after an unexpected audio error', () async {
+      final container = await start();
+      audio.listError = StateError('broken backend');
+      await plug(container, into: true);
+      await plug(container, into: false);
+      expect(screen.internalCalls, [false, true]);
+    });
+
+    test('a failed switch-on is tried again at the next change', () async {
+      final container = await start();
+      await plug(container, into: true);
+      screen.failRestore = true;
+      await plug(container, into: false);
+      expect(screen.internalCalls, [false, true]);
+
+      screen.failRestore = false;
+      container.read(_smartDockEnabledProvider.notifier).disable();
+      await _settle();
+      await _settle();
+      expect(screen.internalCalls, [false, true, true]);
+    });
+
+    test('a failed switch-on is tried again on dispose', () async {
+      final container = await start();
+      await plug(container, into: true);
+      screen.failRestore = true;
+      await plug(container, into: false);
+
+      screen.failRestore = false;
+      container.dispose();
+      await _settle();
+      expect(screen.internalCalls, [false, true, true]);
     });
   });
 }

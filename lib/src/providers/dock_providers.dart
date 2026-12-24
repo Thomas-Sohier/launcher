@@ -43,32 +43,29 @@ Stream<bool> _watchExternalConnected(ExternalDisplayPort port) async* {
 }
 
 @immutable
-class DockState {
-  const DockState({
-    this.docked = false,
-    this.savedAudioRouteId,
-    this.internalScreenBlanked = false,
-  });
+sealed class DockState {
+  const DockState();
+}
 
-  final bool docked;
+final class Undocked extends DockState {
+  const Undocked();
+}
+
+final class Docked extends DockState {
+  const Docked({this.savedAudioRouteId});
+
+  /// The route to go back to on undocking.
   final String? savedAudioRouteId;
-  final bool internalScreenBlanked;
 
   @override
   bool operator ==(Object other) =>
-      other is DockState &&
-      other.docked == docked &&
-      other.savedAudioRouteId == savedAudioRouteId &&
-      other.internalScreenBlanked == internalScreenBlanked;
+      other is Docked && other.savedAudioRouteId == savedAudioRouteId;
 
   @override
-  int get hashCode =>
-      Object.hash(docked, savedAudioRouteId, internalScreenBlanked);
+  int get hashCode => savedAudioRouteId.hashCode;
 
   @override
-  String toString() =>
-      'DockState(docked: $docked, savedAudioRouteId: $savedAudioRouteId, '
-      'internalScreenBlanked: $internalScreenBlanked)';
+  String toString() => 'Docked(savedAudioRouteId: $savedAudioRouteId)';
 }
 
 final dockSyncProvider = NotifierProvider<DockSyncNotifier, DockState>(
@@ -82,17 +79,16 @@ class DockSyncNotifier extends Notifier<DockState> {
   );
 
   Future<void> _pending = Future<void>.value();
-  bool _internalScreenBlanked = false;
+
+  /// The port that switched the internal panel off, until it is on again.
+  /// The only record of it, and outside [state] for onDispose to read: an
+  /// interrupted docking or a failed switch-on can leave the panel dark while
+  /// [Undocked].
+  ScreenPowerPort? _darkPanel;
 
   @override
   DockState build() {
-    final screen = ref.watch(screenPowerPortProvider);
-    ref.onDispose(() {
-      if (_internalScreenBlanked && screen.isSupported) {
-        _internalScreenBlanked = false;
-        unawaited(_restoreInternalScreen(screen));
-      }
-    });
+    ref.onDispose(() => unawaited(_relight()));
 
     ref.listen<bool>(
       externalDisplayConnectedProvider.select((s) => s.value ?? false),
@@ -104,11 +100,17 @@ class DockSyncNotifier extends Notifier<DockState> {
       (_, __) => _scheduleSync(),
     );
 
-    return const DockState();
+    return const Undocked();
   }
 
   void _scheduleSync() {
-    _pending = _pending.then((_) => _sync());
+    // A failure must not end the chain: undocking has to stay possible.
+    _pending = _pending.then((_) => _sync()).catchError((
+      Object e,
+      StackTrace s,
+    ) {
+      Log.app.warning('dock: sync failed', e, s);
+    });
   }
 
   Future<void> _sync() async {
@@ -117,32 +119,30 @@ class DockSyncNotifier extends Notifier<DockState> {
     final connected = ref.read(externalDisplayConnectedProvider).value ?? false;
     final shouldDock = enabled && connected;
 
-    if (shouldDock && !state.docked) {
-      await _enterDockMode();
-    } else if (!shouldDock && state.docked) {
-      await _exitDockMode();
+    switch (state) {
+      case Undocked() when shouldDock:
+        await _enterDockMode();
+      case Undocked():
+        await _relight();
+      case Docked(:final savedAudioRouteId) when !shouldDock:
+        await _exitDockMode(savedAudioRouteId);
+      case Docked():
+        break;
     }
   }
 
   Future<void> _enterDockMode() async {
     final screen = ref.read(screenPowerPortProvider);
-    var blanked = false;
     if (screen.isSupported) {
       try {
         await screen.setInternalOn(false);
-        blanked = true;
-        _internalScreenBlanked = true;
+        _darkPanel = screen;
       } on ScreenPowerException catch (e) {
         Log.app.warning('dock: failed to blank internal screen', e);
       }
     }
-    if (!ref.mounted) {
-      if (blanked && screen.isSupported) {
-        _internalScreenBlanked = false;
-        unawaited(_restoreInternalScreen(screen));
-      }
-      return;
-    }
+    // Disposed meanwhile: onDispose ran before the panel went dark.
+    if (!ref.mounted) return _relight();
 
     String? savedRouteId;
     try {
@@ -161,22 +161,11 @@ class DockSyncNotifier extends Notifier<DockState> {
     }
 
     if (!ref.mounted) return;
-    state = DockState(
-      docked: true,
-      savedAudioRouteId: savedRouteId,
-      internalScreenBlanked: blanked,
-    );
+    state = Docked(savedAudioRouteId: savedRouteId);
   }
 
-  Future<void> _exitDockMode() async {
-    final savedRouteId = state.savedAudioRouteId;
-    final wasBlanked = state.internalScreenBlanked;
-
-    final screen = ref.read(screenPowerPortProvider);
-    if (wasBlanked && screen.isSupported) {
-      await _restoreInternalScreen(screen);
-      _internalScreenBlanked = false;
-    }
+  Future<void> _exitDockMode(String? savedRouteId) async {
+    await _relight();
     if (!ref.mounted) return;
 
     if (savedRouteId != null) {
@@ -192,12 +181,17 @@ class DockSyncNotifier extends Notifier<DockState> {
     }
 
     if (!ref.mounted) return;
-    state = const DockState();
+    state = const Undocked();
   }
 
-  static Future<void> _restoreInternalScreen(ScreenPowerPort screen) async {
+  /// Switches the internal panel back on if we switched it off. On failure it
+  /// stays recorded, for the next sync or the disposal to try again.
+  Future<void> _relight() async {
+    final screen = _darkPanel;
+    if (screen == null) return;
     try {
       await screen.setInternalOn(true);
+      _darkPanel = null;
     } on ScreenPowerException catch (e) {
       Log.app.warning('dock: failed to restore internal screen', e);
     }
