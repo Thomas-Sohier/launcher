@@ -653,7 +653,9 @@ auditeurs (une lecture par changement, dernière valeur rejouée).
 **Avis au joueur.** `inGameNoticeProvider` (`app/in_game_notice.dart`), commun
 aux alertes et au mode éco : en jeu l'OSD natif, sinon un toast et la fenêtre
 Guide en mode avis (`showNotice` : ni clavier, ni pointeur, ni tactile), créée à
-ce moment. Un avis à la fois ; un menu ouvert entre-temps garde la fenêtre.
+ce moment. Un avis à la fois ; un menu ouvert entre-temps garde la fenêtre. Sa
+durée ne court qu'à partir de la réponse de l'OSD : un repli tardif ne passe
+jamais après un avis plus récent.
 
 **Profils de performance.** `PerfProfileApplier`
 (`features/quick_menu/application/`) garde séparés le contexte (rien, accueil,

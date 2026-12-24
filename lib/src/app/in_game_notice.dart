@@ -39,25 +39,28 @@ class InGameNotices {
 
   final Ref _ref;
   final _pending = Queue<InGameNotice>();
-  InGameNotice? _current;
-  Timer? _timer;
+  _Slot _slot = const _Free();
 
   void show(InGameNotice notice) {
     final topic = notice.topic;
     if (topic != null) {
       _pending.removeWhere((n) => n.topic == topic);
-      if (_current?.topic == topic) {
+      final current = switch (_slot) {
+        _Free() => null,
+        _Sending(:final notice) || _Showing(:final notice) => notice,
+      };
+      if (current?.topic == topic) {
         _present(notice);
         return;
       }
     }
     _pending.add(notice);
-    if (_current == null) _next();
+    if (_slot is _Free) _next();
   }
 
   void _next() {
     if (_pending.isEmpty) {
-      _current = null;
+      _slot = const _Free();
       // No-op when a menu took the window over in the meantime.
       unawaited(_ref.read(launcherViewsProvider.notifier).hideNotice());
       return;
@@ -70,21 +73,25 @@ class InGameNotices {
       _ref.read(modalProvider) is! QuickMenuState;
 
   void _present(InGameNotice notice) {
+    _cancelExpiry();
     final duration = _ref.read(batteryAlertDurationProvider);
-    _current = notice;
-    _timer?.cancel();
-    _timer = Timer(duration, _next);
     if (_inGame) {
       final osd = _ref.read(nativeOsdPortProvider);
       if (osd.isAvailable) {
-        unawaited(_presentNative(notice, duration));
+        final sending = _Sending(notice);
+        _slot = sending;
+        unawaited(_presentNative(sending, duration));
         return;
       }
     }
+    _hold(notice, duration);
     _presentFlutter(notice);
   }
 
-  Future<void> _presentNative(InGameNotice notice, Duration duration) async {
+  /// The notice's time only starts once the daemon has answered, which may take
+  /// longer than that time: a fallback never comes after a newer notice.
+  Future<void> _presentNative(_Sending sending, Duration duration) async {
+    final notice = sending.notice;
     var shown = false;
     try {
       shown = await _ref
@@ -98,13 +105,14 @@ class InGameNotices {
     } on Object catch (e) {
       Log.battery.warning('native notice failed', e);
     }
-    // Replaced meanwhile by a newer notice of the same subject: stale.
-    final replaced =
-        notice.topic != null &&
-        _current?.topic == notice.topic &&
-        !identical(_current, notice);
-    if (shown || replaced || !_ref.mounted) return;
-    _presentFlutter(notice);
+    // Replaced by a newer notice of the same subject, or disposed.
+    if (!identical(_slot, sending)) return;
+    _hold(notice, duration);
+    if (!shown) _presentFlutter(notice);
+  }
+
+  void _hold(InGameNotice notice, Duration duration) {
+    _slot = _Showing(notice, Timer(duration, _next));
   }
 
   void _presentFlutter(InGameNotice notice) {
@@ -116,8 +124,36 @@ class InGameNotices {
     }
   }
 
+  void _cancelExpiry() {
+    if (_slot case _Showing(:final expiry)) expiry.cancel();
+  }
+
   void _dispose() {
-    _timer?.cancel();
+    _cancelExpiry();
+    _slot = const _Free();
     _pending.clear();
   }
+}
+
+/// Who has the one notice on screen.
+sealed class _Slot {
+  const _Slot();
+}
+
+class _Free extends _Slot {
+  const _Free();
+}
+
+/// Waiting for the native OSD to take [notice] or not.
+class _Sending extends _Slot {
+  const _Sending(this.notice);
+
+  final InGameNotice notice;
+}
+
+class _Showing extends _Slot {
+  const _Showing(this.notice, this.expiry);
+
+  final InGameNotice notice;
+  final Timer expiry;
 }

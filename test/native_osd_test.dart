@@ -7,6 +7,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_daemon_client/launcher_daemon_client.dart';
+import 'package:switch_launcher/src/app/in_game_notice.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/low_battery_alerts.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
@@ -724,6 +725,100 @@ void main() {
       await tester.pump(duration);
       await tester.pump();
       expect(env.window.calls, ['create', 'notice', 'hide']);
+    });
+
+    // The daemon may answer after the notice's own time: its request timeout is
+    // longer.
+    testWidgets('in game: a late native failure never follows a newer notice', (
+      tester,
+    ) async {
+      final answers = <Completer<bool>>[];
+      final osd = _FakeNativeOsd()
+        ..onShowBattery =
+            ({
+              required message,
+              required percent,
+              required critical,
+              required duration,
+            }) => (answers..add(Completer<bool>())).last.future;
+      final env = await start(inGame: true, osd: osd);
+      final toasts = <String>[];
+      env.container.listen(toastProvider, (_, toast) {
+        if (toast != null) toasts.add(toast.message);
+      });
+      env.battery.events
+        ..add(const BatteryStatus(percent: 14))
+        ..add(const BatteryStatus(percent: 5));
+      await tester.pump(duration + const Duration(seconds: 1));
+      while (answers.any((answer) => !answer.isCompleted)) {
+        // Newest first: the older failure is the late one.
+        answers.lastWhere((answer) => !answer.isCompleted).complete(false);
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump(duration);
+      }
+      await tester.pump(const Duration(milliseconds: 1));
+
+      expect(toasts, ['Battery low: 14 %', 'Battery critical: 5 %']);
+      expect(env.window.calls.last, 'hide');
+      env.container.dispose();
+    });
+
+    testWidgets('in game: a late fallback still closes its notice window', (
+      tester,
+    ) async {
+      final answer = Completer<bool>();
+      final osd = _FakeNativeOsd()
+        ..onShowBattery =
+            ({
+              required message,
+              required percent,
+              required critical,
+              required duration,
+            }) => answer.future;
+      final env = await start(inGame: true, osd: osd);
+      env.battery.events.add(const BatteryStatus(percent: 14));
+      await tester.pump(duration + const Duration(seconds: 1));
+      answer.complete(false);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(env.window.calls, ['create', 'notice']);
+
+      await tester.pump(duration);
+      await tester.pump();
+      expect(env.window.calls, ['create', 'notice', 'hide']);
+      env.container.dispose();
+    });
+
+    testWidgets('in game: a replaced notice is not shown when it fails', (
+      tester,
+    ) async {
+      final answers = <Completer<bool>>[];
+      final osd = _FakeNativeOsd()
+        ..onShowBattery =
+            ({
+              required message,
+              required percent,
+              required critical,
+              required duration,
+            }) => (answers..add(Completer<bool>())).last.future;
+      final env = await start(inGame: true, osd: osd);
+      final notices = env.container.read(inGameNoticeProvider);
+      for (final message in ['old', 'new']) {
+        notices.show((
+          message: message,
+          percent: 50,
+          critical: false,
+          severity: ToastSeverity.info,
+          topic: 'eco',
+        ));
+      }
+      answers.first.complete(false);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(env.container.read(toastProvider), isNull);
+
+      answers.last.complete(true);
+      await tester.pump(duration);
+      await tester.pump();
+      env.container.dispose();
     });
 
     testWidgets('outside game: keeps normal Flutter toast, skips native OSD', (
