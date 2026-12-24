@@ -843,7 +843,6 @@ void main() {
             address: 'AA:BB:CC:DD:EE:02',
             name: '8BitDo Pro 2',
             isGamepad: true,
-            rssi: -52,
           ),
         ],
       ),

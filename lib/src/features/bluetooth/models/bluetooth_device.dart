@@ -12,7 +12,6 @@ class BluetoothDevice {
     this.connected = false,
     this.trusted = false,
     this.isGamepad = false,
-    this.rssi,
     this.batteryPercent,
   });
 
@@ -22,7 +21,6 @@ class BluetoothDevice {
   final bool connected;
   final bool trusted;
   final bool isGamepad;
-  final int? rssi;
   final int? batteryPercent;
 
   BluetoothDevice copyWith({
@@ -32,7 +30,6 @@ class BluetoothDevice {
     bool? connected,
     bool? trusted,
     bool? isGamepad,
-    Object? rssi = _unset,
     Object? batteryPercent = _unset,
   }) {
     return BluetoothDevice(
@@ -42,7 +39,6 @@ class BluetoothDevice {
       connected: connected ?? this.connected,
       trusted: trusted ?? this.trusted,
       isGamepad: isGamepad ?? this.isGamepad,
-      rssi: identical(rssi, _unset) ? this.rssi : rssi as int?,
       batteryPercent: identical(batteryPercent, _unset)
           ? this.batteryPercent
           : batteryPercent as int?,
@@ -59,7 +55,6 @@ class BluetoothDevice {
           other.connected == connected &&
           other.trusted == trusted &&
           other.isGamepad == isGamepad &&
-          other.rssi == rssi &&
           other.batteryPercent == batteryPercent;
 
   @override
@@ -70,12 +65,11 @@ class BluetoothDevice {
     connected,
     trusted,
     isGamepad,
-    rssi,
     batteryPercent,
   );
 
   @override
   String toString() =>
       'BluetoothDevice($name [$address], paired:$paired, connected:$connected, '
-      'gamepad:$isGamepad, rssi:$rssi, battery:$batteryPercent)';
+      'gamepad:$isGamepad, battery:$batteryPercent)';
 }

@@ -1,9 +1,19 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/linux_bluetooth.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:switch_launcher/src/features/controllers/presentation/controllers_container.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class _FakeTimer implements Timer {
   _FakeTimer(this.duration, this.callback);
@@ -190,7 +200,7 @@ void main() {
   });
 
   test(
-    'filters unnamed BLE noise and sorts connected/paired/gamepads/rssi',
+    'filters unnamed BLE noise and sorts connected/paired/gamepads/name',
     () async {
       final source = _FakeBluezSource()
         ..objects = {
@@ -248,8 +258,8 @@ void main() {
       expect(ready.devices.map((d) => d.address).toList(), [
         '77:77:77:77:77:77', // connected
         '66:66:66:66:66:66', // paired
-        '55:55:55:55:55:55', // gamepad, higher rssi (-60)
-        '44:44:44:44:44:44', // gamepad, lower rssi (-70)
+        '44:44:44:44:44:44', // gamepad "8BitDo", despite its weaker signal
+        '55:55:55:55:55:55', // gamepad "DualSense"
         '33:33:33:33:33:33', // named non-gamepad
       ]);
       expect(ready.devices.first.batteryPercent, 85);
@@ -465,6 +475,7 @@ void main() {
             '/org/bluez/hci0/dev_01',
             'org.bluez.Device1',
             {
+              'RSSI': -48,
               'TxPower': 4,
               'ManufacturerData': <Object, Object>{},
               'ServiceData': <Object, Object>{},
@@ -481,6 +492,94 @@ void main() {
         );
       await _pump();
       expect(states, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'a signal announcement rebuilds nothing on the Controllers page',
+    (tester) async {
+      final source = _FakeBluezSource()
+        ..objects = {
+          '/org/bluez/hci0': _adapter(),
+          '/org/bluez/hci0/dev_01': _device(
+            address: '01:02:03:04:05:06',
+            name: 'DualSense',
+            rssi: -70,
+          ),
+        };
+      final input = ManualInputService();
+      await input.start([]);
+      final container = ProviderContainer(
+        overrides: [
+          inputServiceProvider.overrideWithValue(input),
+          bluetoothPortProvider.overrideWithValue(
+            LinuxBluetooth(source: source),
+          ),
+          assetsRootProvider.overrideWithValue(''),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await input.dispose();
+      });
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: LauncherScope(
+              theme: LauncherTheme(accent: Colors.cyan),
+              strings: const AppStrings('en'),
+              assetsRoot: '',
+              child: const ControllersContainer(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      var rebuilds = 0;
+      debugOnRebuildDirtyWidget = (_, _) => rebuilds++;
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      Future<void> announce(
+        String interface,
+        Map<String, Object?> changed,
+      ) async {
+        rebuilds = 0;
+        source.emit(
+          BluezPropertiesChanged(
+            '/org/bluez/hci0/dev_01',
+            interface,
+            changed,
+            const [],
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await announce('org.bluez.Device1', {'RSSI': -40});
+      expect(rebuilds, 0);
+
+      await announce('org.bluez.Device1', {'Alias': 'DualSense Edge'});
+      expect(rebuilds, isPositive);
+      expect(find.text('DualSense Edge'), findsOneWidget);
+
+      await announce('org.bluez.Device1', {'Connected': true});
+      expect(rebuilds, isPositive);
+
+      await announce('org.bluez.Battery1', {'Percentage': 64});
+      expect(find.text('64 %'), findsOneWidget);
+
+      source.emit(
+        BluezInterfacesAdded(
+          '/org/bluez/hci0/dev_02',
+          _device(address: '0A:0B:0C:0D:0E:0F', name: '8BitDo Pro 2'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('8BitDo Pro 2'), findsOneWidget);
+
+      // The reset has to happen before the binding checks its debug hooks.
+      debugOnRebuildDirtyWidget = null;
     },
   );
 }

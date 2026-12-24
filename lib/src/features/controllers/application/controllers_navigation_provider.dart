@@ -315,8 +315,8 @@ class ControllersNavigationNotifier
 
   List<ControllersItem> get _items => ref.read(controllersItemsProvider);
 
-  /// Keeps the cursor on the same entry when the list changes: a scan sorts it
-  /// by signal again and again, and A must not reach another device. An entry
+  /// Keeps the cursor on the same entry when the list changes: a device that
+  /// appears or connects moves the others, and A must not reach another one. An entry
   /// that is gone leaves the cursor at its place.
   void _follow(List<ControllersItem>? previous, List<ControllersItem> next) {
     final index = state.selectedIndex;

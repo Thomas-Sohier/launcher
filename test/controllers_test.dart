@@ -160,43 +160,57 @@ void main() {
     },
   );
 
-  test('the cursor stays on its device when a scan sorts the list', () async {
-    final input = ManualInputService();
-    const near = BluetoothDevice(address: 'AA', name: 'Near', isGamepad: true);
-    const other = BluetoothDevice(address: 'BB', name: 'Far', isGamepad: true);
-    final bt = _FakeBluetoothPort()
-      ..current = const BluetoothReady(devices: [near, other], scanning: true);
-    final container = ProviderContainer(
-      overrides: [
-        inputServiceProvider.overrideWithValue(input),
-        bluetoothPortProvider.overrideWithValue(bt),
-      ],
-    );
-    addTearDown(() async {
-      container.dispose();
-      await input.dispose();
-    });
-    final subscription = container.listen(
-      controllersNavigationProvider,
-      (_, _) {},
-    );
-    addTearDown(subscription.close);
-    await Future<void>.delayed(Duration.zero);
-    final nav = container.read(controllersNavigationProvider.notifier);
-    expect(nav.down(), isTrue);
-    expect(nav.currentItem(), const BluetoothDeviceItem(near));
+  test(
+    'the cursor stays on its device when the list is sorted again',
+    () async {
+      final input = ManualInputService();
+      const near = BluetoothDevice(
+        address: 'AA',
+        name: 'Near',
+        isGamepad: true,
+      );
+      const other = BluetoothDevice(
+        address: 'BB',
+        name: 'Far',
+        isGamepad: true,
+      );
+      final bt = _FakeBluetoothPort()
+        ..current = const BluetoothReady(
+          devices: [near, other],
+          scanning: true,
+        );
+      final container = ProviderContainer(
+        overrides: [
+          inputServiceProvider.overrideWithValue(input),
+          bluetoothPortProvider.overrideWithValue(bt),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await input.dispose();
+      });
+      final subscription = container.listen(
+        controllersNavigationProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await Future<void>.delayed(Duration.zero);
+      final nav = container.read(controllersNavigationProvider.notifier);
+      expect(nav.down(), isTrue);
+      expect(nav.currentItem(), const BluetoothDeviceItem(near));
 
-    // The other one comes closer and passes ahead.
-    final closer = other.copyWith(rssi: -30);
-    bt.emit(BluetoothReady(devices: [closer, near], scanning: true));
-    await Future<void>.delayed(Duration.zero);
-    expect(nav.currentItem(), const BluetoothDeviceItem(near));
+      // The other one gets paired and passes ahead.
+      final paired = other.copyWith(paired: true);
+      bt.emit(BluetoothReady(devices: [paired, near], scanning: true));
+      await Future<void>.delayed(Duration.zero);
+      expect(nav.currentItem(), const BluetoothDeviceItem(near));
 
-    // Gone: the cursor keeps its place, on what is left.
-    bt.emit(BluetoothReady(devices: [closer], scanning: true));
-    await Future<void>.delayed(Duration.zero);
-    expect(nav.currentItem(), BluetoothDeviceItem(closer));
-  });
+      // Gone: the cursor keeps its place, on what is left.
+      bt.emit(BluetoothReady(devices: [paired], scanning: true));
+      await Future<void>.delayed(Duration.zero);
+      expect(nav.currentItem(), BluetoothDeviceItem(paired));
+    },
+  );
 
   testWidgets('hides Bluetooth section when BluetoothUnavailable', (
     tester,

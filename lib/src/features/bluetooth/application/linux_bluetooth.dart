@@ -526,13 +526,6 @@ class LinuxBluetooth implements BluetoothPort {
     if (a.connected != b.connected) return a.connected ? -1 : 1;
     if (a.paired != b.paired) return a.paired ? -1 : 1;
     if (a.isGamepad != b.isGamepad) return a.isGamepad ? -1 : 1;
-    final rssiA = a.rssi;
-    final rssiB = b.rssi;
-    if (rssiA != rssiB) {
-      if (rssiA == null) return 1;
-      if (rssiB == null) return -1;
-      return rssiB.compareTo(rssiA);
-    }
     final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
     if (nameCmp != 0) return nameCmp;
     return a.address.compareTo(b.address);
@@ -759,7 +752,6 @@ class _BluezDeviceRecord {
   bool paired = false;
   bool connected = false;
   bool trusted = false;
-  int? rssi;
   int? batteryPercent;
 
   void applyDevice(
@@ -781,12 +773,7 @@ class _BluezDeviceRecord {
     if (props.containsKey('Trusted')) {
       trusted = props['Trusted'] as bool? ?? false;
     }
-    if (props.containsKey('RSSI')) {
-      final raw = props['RSSI'];
-      rssi = raw is num ? raw.toInt() : null;
-    }
     for (final key in invalidated) {
-      if (key == 'RSSI') rssi = null;
       if (key == 'Name') name = null;
       if (key == 'Alias') alias = null;
       if (key == 'Icon') icon = null;
@@ -836,7 +823,6 @@ class _BluezDeviceRecord {
       connected: connected,
       trusted: trusted,
       isGamepad: _isGamepad,
-      rssi: rssi,
       batteryPercent: batteryPercent,
     );
   }
