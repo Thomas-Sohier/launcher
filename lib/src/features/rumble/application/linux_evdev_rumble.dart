@@ -143,7 +143,13 @@ class LinuxEvdevRumble {
         await _writeEvent(devPath, payload);
         updated++;
       } on FileSystemException catch (e) {
-        Log.app.warning('rumble: failed writing FF_GAIN to $devPath', e);
+        if (e.osError?.errorCode == 13) {
+          Log.app.fine(
+            'rumble: skipping $devPath (permission denied, likely hidden by InputPlumber)',
+          );
+        } else {
+          Log.app.warning('rumble: failed writing FF_GAIN to $devPath', e);
+        }
       }
     }
     return updated;

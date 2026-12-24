@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart'
+    as opti_mod;
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -126,15 +128,19 @@ class _Display implements DisplayPerfPort {
     this.filter = ScalingFilter.linear,
     this.fps = 0,
     this.screenRates = const [],
+    this.refreshRate,
   ]);
   final ScalingFilter filter;
   final int fps;
   final List<int> screenRates;
+  final int? refreshRate;
   final calls = <String>[];
+  final refreshCalls = <int>[];
 
   @override
   Future<DisplayPerfState> read() async => DisplayPerfState(
     fpsLimit: fps,
+    refreshRate: refreshRate,
     scalingFilter: filter,
     sharpness: 5,
     screenRates: screenRates,
@@ -147,7 +153,7 @@ class _Display implements DisplayPerfPort {
   @override
   Future<void> setSharpness(int l) async => calls.add('sharp:$l');
   @override
-  Future<void> setRefreshRate(int hz) async {}
+  Future<void> setRefreshRate(int hz) async => refreshCalls.add(hz);
   @override
   Future<void> setScalingMode(ScalingMode m) async {}
   @override
@@ -356,7 +362,11 @@ void main() {
     expect(c.read(quickMenuProvider), QuickRow.performance);
     expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.controls);
     await press(shell, [NavKey.r]);
+    expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.graphics);
+    await press(shell, [NavKey.r]);
     expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.performance);
+    await press(shell, [NavKey.l]);
+    expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.graphics);
     await press(shell, [NavKey.l]);
     expect(c.read(quickMenuStateProvider)!.tab, QuickMenuTab.controls);
     expect(c.read(quickMenuProvider), QuickRow.performance);
@@ -640,15 +650,15 @@ void main() {
     );
     final display = c.read(displayPerfPortProvider) as _Display;
     final overlay = c.read(perfOverlayPortProvider) as _Overlay;
-    // mode, fps, filter, stats, advanced, tdp, gpu, sharpness.
+    // mode, fps, stats, advanced, tdp, gpu, filter, sharpness.
     await press(shell, [NavKey.quickMenu, NavKey.y, NavKey.right]);
-    await press(shell, [NavKey.down, NavKey.right]);
-    await press(shell, [NavKey.down, NavKey.right]);
-    await press(shell, [NavKey.down, NavKey.right]);
-    await press(shell, [NavKey.down, NavKey.a]);
-    await press(shell, [NavKey.down, NavKey.right]);
-    await press(shell, [NavKey.down, NavKey.right]);
-    await press(shell, [NavKey.down, NavKey.right]);
+    await press(shell, [NavKey.down, NavKey.right]); // fps
+    await press(shell, [NavKey.down, NavKey.right]); // stats
+    await press(shell, [NavKey.down, NavKey.a]); // advanced
+    await press(shell, [NavKey.down, NavKey.right]); // tdp
+    await press(shell, [NavKey.down, NavKey.right]); // gpu
+    await press(shell, [NavKey.down, NavKey.right]); // filter (nearest -> fsr)
+    await press(shell, [NavKey.down, NavKey.right]); // sharpness
     expect(overlay.calls, ['fps']);
     expect(display.calls, ['fps:30', 'filter:fsr', 'sharp:6']);
     expect(port.calls, ['p:performance', 't:16', 'g:800']);
@@ -696,7 +706,6 @@ void main() {
     for (var i = 0; i < 3; i++) {
       shell.navigate(NavKey.right);
     }
-    shell.navigate(NavKey.down); // filter
     shell.navigate(NavKey.down); // stats
     shell.navigate(NavKey.down); // advanced
     shell.navigate(NavKey.a);
@@ -722,6 +731,58 @@ void main() {
     display.calls.clear();
     await press(shell, List.filled(6, NavKey.left));
     expect(display.calls, ['fps:72', 'fps:60', 'fps:48', 'fps:30', 'fps:0']);
+  });
+
+  test('adjusting FPS limit syncs refresh rate on [60, 144] panel', () async {
+    expect(
+      PerfMenuNotifier.targetRefreshRateForFps(0, const [60, 144], 60),
+      144,
+    );
+    expect(
+      PerfMenuNotifier.targetRefreshRateForFps(0, const [60, 144], 0),
+      144,
+    );
+    expect(
+      PerfMenuNotifier.targetRefreshRateForFps(120, const [60, 144], 60),
+      144,
+    );
+    expect(
+      PerfMenuNotifier.targetRefreshRateForFps(72, const [60, 144], 60),
+      144,
+    );
+    expect(
+      PerfMenuNotifier.targetRefreshRateForFps(60, const [60, 144], 144),
+      60,
+    );
+
+    final display = _Display(ScalingFilter.linear, 60, const [60, 144], 60);
+    final (c, _, shell) = await setUp(
+      display: display,
+      autoHomePowerSave: false,
+    );
+    await press(shell, [NavKey.quickMenu, ...toFps, NavKey.right]);
+    expect(display.calls, ['fps:72']);
+    expect(display.refreshCalls, [144]);
+    var global = (await c.read(perfProfilesProvider.future)).global;
+    expect(global.fpsLimit, 72);
+    expect(global.refreshRate, 144);
+
+    // Dropping to 60 FPS lowers refresh rate back to 60 Hz.
+    display.calls.clear();
+    display.refreshCalls.clear();
+    await press(shell, [NavKey.left]);
+    expect(display.calls, ['fps:60']);
+    expect(display.refreshCalls, [60]);
+
+    // Going down through 48 (144 Hz) and 30 (60 Hz) to 0 (Unlimited, 144 Hz).
+    display.calls.clear();
+    display.refreshCalls.clear();
+    await press(shell, [NavKey.left, NavKey.left, NavKey.left]);
+    expect(display.calls, ['fps:48', 'fps:30', 'fps:0']);
+    expect(display.refreshCalls, [144, 60, 144]);
+    global = (await c.read(perfProfilesProvider.future)).global;
+    expect(global.fpsLimit, 0);
+    expect(global.refreshRate, 144);
   });
 
   test('adjusting the TDP switches to the custom profile first', () async {
@@ -766,7 +827,7 @@ void main() {
 
     shell.navigate(NavKey.quickMenu);
     await pumpEventQueue();
-    await press(shell, [NavKey.up, NavKey.a, NavKey.down]);
+    await press(shell, [NavKey.y, NavKey.down]);
     expect(c.read(quickMenuProvider), QuickRow.tdp);
     shell.navigate(NavKey.right);
     await pumpEventQueue();
@@ -904,5 +965,83 @@ void main() {
     await pumpEventQueue();
     expect(port.calls, contains('cores:15'));
     expect(c.read(quickSettingsProvider).cpuCores?.current, 15);
+  });
+
+  test('TDP is promoted directly under Performance in custom mode', () {
+    const customSettings = QuickSettings(
+      profiles: ['balanced', 'custom'],
+      profile: 'custom',
+      tdp: TdpRange(min: 5, max: 30, current: 18),
+      gpuClock: GpuClockRange(min: 800, max: 2700, current: 1500, manual: true),
+    );
+    final linesSimple = quickLines(
+      customSettings,
+      PerfMenuState.unavailable,
+      ConnectivityStatus.unavailable,
+      advancedOpen: false,
+    );
+    expect(linesSimple, [
+      [QuickRow.performance],
+      [QuickRow.tdp],
+      [QuickRow.advanced],
+    ]);
+
+    final balancedSettings = customSettings.copyWith(profile: 'balanced');
+    final linesBalanced = quickLines(
+      balancedSettings,
+      PerfMenuState.unavailable,
+      ConnectivityStatus.unavailable,
+      advancedOpen: false,
+    );
+    expect(linesBalanced, [
+      [QuickRow.performance],
+      [QuickRow.advanced],
+    ]);
+  });
+
+  test('Graphics tab groups MAKO and OptiScaler in exclusive accordions', () {
+    expect(opti_mod.optiscalerUpscaler.advanced, isFalse);
+    expect(opti_mod.optiscalerQuality.advanced, isFalse);
+    expect(opti_mod.optiscalerSharpness.advanced, isFalse);
+    expect(opti_mod.optiscalerShowFps.advanced, isFalse);
+
+    expect(opti_mod.optiscalerFrameGen.advanced, isTrue);
+    expect(opti_mod.optiscalerOutputScaling.advanced, isTrue);
+    expect(opti_mod.optiscalerCas.advanced, isTrue);
+    expect(opti_mod.optiscalerMipmapBias.advanced, isTrue);
+    expect(opti_mod.optiscalerOverlay.advanced, isTrue);
+
+    // Single engine detected: auto-opens OptiScaler even with default expanded.
+    final collapsed = quickGraphicsLines(const {QuickSubMenu.optiscaler});
+    expect(collapsed.first, [QuickSectionToggle.optiscaler]);
+    expect(collapsed.last, [QuickSectionToggle.graphicsExperts]);
+    expect(collapsed.length, 6); // header + 4 essentials + experts toggle
+
+    final expanded = quickGraphicsLines(const {
+      QuickSubMenu.optiscaler,
+    }, expertsOpen: true);
+    expect(expanded.length, 11); // header + 4 essentials + toggle + 5 experts
+
+    // Both engines detected: only one accordion opens at a time.
+    const both = {QuickSubMenu.mako, QuickSubMenu.optiscaler};
+    final makoOpen = quickGraphicsLines(both);
+    expect(makoOpen.first, [QuickSectionToggle.mako]);
+    expect(makoOpen.last, [QuickSectionToggle.optiscaler]);
+    expect(makoOpen.length, 6); // mako header + 4 mako options + opti header
+
+    final optiOpen = quickGraphicsLines(
+      both,
+      expanded: QuickSubMenu.optiscaler,
+    );
+    expect(optiOpen.first, [QuickSectionToggle.mako]);
+    expect(optiOpen[1], [QuickSectionToggle.optiscaler]);
+    expect(optiOpen.last, [QuickSectionToggle.graphicsExperts]);
+    expect(optiOpen.length, 7); // mako header + opti header + 4 + experts
+
+    final allClosed = quickGraphicsLines(both, expanded: null);
+    expect(allClosed, [
+      [QuickSectionToggle.mako],
+      [QuickSectionToggle.optiscaler],
+    ]);
   });
 }

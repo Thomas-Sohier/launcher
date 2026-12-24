@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/lifecycle/ports/compositor_port.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -121,6 +122,14 @@ class WindowTracker {
         'adopted window ${window.id} (pid ${window.pid}) of "${inst.id}"',
       );
     } catch (e) {
+      if (inst.state == LifecycleState.starting &&
+          e is CompositorException &&
+          e.message.contains('no application presented')) {
+        Log.lifecycle.fine(
+          'ignoring transient adopt failure while starting "${inst.id}": $e',
+        );
+        return;
+      }
       _onDisplayFailed(inst, e);
     }
   }

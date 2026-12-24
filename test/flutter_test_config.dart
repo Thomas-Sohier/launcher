@@ -27,6 +27,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_levels_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/features/screenshot/application/screenshot_port.dart';
@@ -78,6 +79,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createAppSourcePorts = unsupportedAppSources;
   // The quick menu never opens a D-Bus connection from a test.
   createQuickSettingsPort = () => const UnsupportedQuickSettings();
+  QuickLevelsStore.createDefault = MemoryQuickLevelsStore.new;
   // ...nor runs nmcli or rfkill.
   createConnectivityPort = () => const UnsupportedConnectivity();
   // ...nor filters the developer's controller, nor reads their choice.

@@ -54,12 +54,9 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
-import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/feedback_providers.dart';
-import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
-import 'package:switch_launcher/src/providers/rumble_providers.dart';
+import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/screenshot_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -179,6 +176,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late final RemoveConfirmInput _removeConfirm;
   late final TextEntryInput _textEntry;
   late final KeyRepeater _repeater;
+  late final KeyRepeater _volumeRepeater;
   late final PowerButton _powerButton;
   late final TouchRouter _touch;
   late ScreenBlanker _blanker;
@@ -216,14 +214,18 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
           ? KeyRepeater.repeatable.contains(key)
           : TextEntryInput.repeatable.contains(key),
     );
+    _volumeRepeater = KeyRepeater(
+      onRepeat: navigate,
+      surface: () => _volumeRepeatSurface,
+      repeats: (key) => key == NavKey.volumeUp || key == NavKey.volumeDown,
+      initialDelay: const Duration(milliseconds: 350),
+      interval: const Duration(milliseconds: 100),
+    );
     ref.onDispose(_repeater.cancel);
+    ref.onDispose(_volumeRepeater.cancel);
     _powerButton = PowerButton(onPress: _sleepFromPowerButton);
 
     _blanker = ref.watch(screenBlankerProvider);
-    ref.watch(ledSyncProvider);
-    ref.watch(rumbleSyncProvider);
-    ref.watch(dockSyncProvider);
-    ref.watch(controllerProfileSyncProvider);
 
     final input = _feedback.input;
     final subs = <StreamSubscription<dynamic>>[
@@ -262,13 +264,20 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       }),
       input.onLearned.listen(_onLearned),
       input.onError.listen((message) {
-        Log.input.warning('input error: $message');
-        _feedback.toast(_feedback.strings.text(message));
+        if (shouldToastInputError(message)) {
+          Log.input.warning('input error: $message');
+          _feedback.toast(_feedback.strings.text(message));
+        } else {
+          Log.input.fine('input error (transient): $message');
+        }
       }),
     ];
 
-    // Puts the player's touchpad and gyroscope choice back for the session.
-    ref.read(padSensorsKeeperProvider);
+    // Puts the player's touchpad, gyroscope, brightness and volume choices back
+    // for the session.
+    ref
+      ..read(padSensorsKeeperProvider)
+      ..read(quickLevelsKeeperProvider);
 
     // The Guide surface replaces whichever modal was up on the home. Its own
     // modals are opened while it keeps its selection, so they survive.
@@ -325,11 +334,15 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       );
     }
 
-    // Apply transient home power-save on startup when no game is active.
+    // Restore saved global performance profile (CPU boost, SMT, CPU cores,
+    // EPP…) and apply transient home power-save on startup when no game is
+    // active. Both share PerfProfileApplier's serial queue.
     if (!_applicationOnScreen) {
       scheduleMicrotask(() {
         if (!ref.mounted) return;
-        unawaited(ref.read(perfProfileApplierProvider).enterHome());
+        final applier = ref.read(perfProfileApplierProvider);
+        unawaited(applier.applyGlobalOnStartup());
+        unawaited(applier.enterHome());
       });
     }
 
@@ -348,6 +361,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     // The power button sleeps the machine from any surface, even in a game.
     if (e.key == NavKey.power) {
       _powerButton.handle(e);
+      return;
+    }
+    // Held volume buttons repeat everywhere, including over a running game.
+    if (e.key == NavKey.volumeUp || e.key == NavKey.volumeDown) {
+      if (e.isDown) navigate(e.key);
+      _volumeRepeater.handle(e);
       return;
     }
     if (e.isDown) navigate(e.key); // Press edge only
@@ -408,6 +427,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       overlay: ref.read(overlayProvider),
     );
   }
+
+  static const _volumeRepeatSurface = #volume;
 
   /// Token of the surface a repeated direction would act on; null when the
   /// launcher must stay still (transition, application in the foreground).
@@ -700,4 +721,26 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     }
     return ref.read(settingsActionsProvider).learned(learned);
   }
+}
+
+/// Whether an `InputService.onError` message should be shown as a toast.
+///
+/// Transient per-device evdev failures (InputPlumber hiding raw source nodes
+/// with mode `000` -> `EACCES`, or nodes vanishing mid-scan -> `ENXIO`/`ENODEV`/
+/// `ENOENT`) are always logged, but never toasted since they do not affect
+/// gameplay or navigation.
+bool shouldToastInputError(String message) {
+  if (!message.startsWith('Cannot read input device /dev/input/event')) {
+    return true;
+  }
+  const transientMarkers = [
+    'EACCES',
+    'Permission denied',
+    'POSIX errno: 6', // ENXIO: vanished mid-scan
+    'POSIX errno: 19', // ENODEV: unplugged mid-scan
+    'POSIX errno: 2', // ENOENT: gone before open
+    'No such device',
+    'No such file',
+  ];
+  return !transientMarkers.any(message.contains);
 }

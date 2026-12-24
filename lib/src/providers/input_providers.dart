@@ -71,7 +71,9 @@ final inputServiceProvider = Provider<InputService>((ref) {
         ]),
       ),
       secondary: LinuxInputService(
-        // Évite le doublon avec la manette virtuelle / interne gérée par InputPlumber.
+        // Évite le doublon avec la manette virtuelle / interne gérée par InputPlumber
+        // (uinput Xbox 360 et uhid DualSense sans lien physique BT/USB).
+        excludeVirtualDevices: true,
         excludedDevicePatterns: const [
           r'^Microsoft X-Box 360 pad$',
           r'^Generic X-Box pad$',
@@ -160,13 +162,17 @@ final inputDevicesProvider = StreamProvider<List<InputDeviceInfo>>((ref) {
   });
 });
 
-/// Liste filtrée des manettes actives uniquement.
+/// Liste filtrée des manettes logiques actives uniquement (hors cibles
+/// virtuelles d'émulation).
 /// Isolé pour éviter de réévaluer l'UI lors de l'ajout/retrait de claviers, souris, ou hubs USB.
 final connectedGamepadsProvider = Provider<List<InputDeviceInfo>>((ref) {
   final asyncDevices = ref.watch(inputDevicesProvider);
   return asyncDevices.maybeWhen(
-    data: (devices) =>
-        devices.where((d) => d.isGamepad).toList(growable: false),
+    data: (devices) => devices
+        .where(
+          (d) => d.isGamepad && d.origin != InputDeviceOrigin.virtualTarget,
+        )
+        .toList(growable: false),
     orElse: () => const <InputDeviceInfo>[],
   );
 });

@@ -280,6 +280,16 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **InputPlumber 0.86 — gyro fallback YAML sur Legion Go** : valider le
+  profil YAML généré pour le mode *Gyro fallback* (Souris / Stick droit) et
+  l'absence de doublon en cible virtuelle `DualSense`.
+- [ ] **144 Hz avec MAKO ×2 sur Legion Go** : valider que passer *Images/s* sur
+  *Illimité* (0) ou > 60 FPS, ou lancer un jeu depuis l'accueil, remonte bien
+  la dalle de 60 Hz à 144 Hz sous gamescope 3.17 (y compris avec MAKO ×2).
+- [ ] **Menu rapide OptiScaler sur Prey + Luma** : valider l'écriture par
+  `[Sections]` dans `OptiScaler.ini` (préservation des commentaires, clés
+  tierces et fins de ligne), la prise en compte au prochain lancement et
+  l'activation de *Afficher les FPS* pour confirmer FSR 3.1 en jeu.
 - [ ] **Micro-animations sur la Legion Go** : fluidité (fondus de page et de
   panneau, qui passent par un calque hors écran), lisibilité du soulèvement et
   de la pression à 120-150 ms, rangée qui suit une direction maintenue.
@@ -780,3 +790,10 @@ Relevé du 2026-12-21 (retours sur la Legion Go) :
   - Centre *Manettes & Bluetooth* : activation Bluetooth, scan BlueZ (30 s), appairage + `Trusted=true` + connexion d'une manette Bluetooth réelle, navigation dans le launcher + isolation (`EVIOCGRAB`) via `HybridInputService` sans double-input avec la manette intégrée.
   - Alerte batterie faible (5–25 % par pas de 5 %) et mode **Éco Max automatique** en jeu (plafond TDP / FPS / 60 Hz sans modifier le profil sauvegardé, hystérésis +3 %, restauration sur secteur, override manuel depuis le menu rapide).
   - *Filtres sur l'accueil* (`home_filters = false` par défaut → rangée unifiée *Tout*, bascule dans *Paramètres › Accueil › Grille*).
+- [x] **Configuration du jeu en 4 catégories (Lot 2, 23/12/2026)** : refonte de
+  `GameConfigPage` en 2 colonnes (*Performance*, *Affichage et graphismes*,
+  *Manette et gyro* masquée si non supportée, *Résumé* en mode par jeu avec
+  liste des overrides actifs et *Tout réinitialiser sur le global*), mode
+  Simple/Complet (`quickMenuComplete`), garde-fous discrets FSR+OptiScaler et
+  MAKO+OptiScaler FG, navigation barre latérale/contenu + `L/R` catégorie, et
+  correction de la dépendance circulaire Riverpod dans `gameConfigNavProvider`.

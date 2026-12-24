@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/game_config/presentation/game_config_page.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/presentation/file_panel_view.dart';
@@ -137,6 +138,12 @@ class _SettingsContentHost extends ConsumerWidget {
                 fixedNav: fixed,
                 folders: settings.gameFolders,
               ),
+              GameConfigSubPage() => GameConfigPage(
+                embedded: true,
+                parentTitle: context.launcher.strings.text(
+                  kSettingsSchema[category].title,
+                ),
+              ),
               SubMenuSubPage(:final returnRow) => _SettingsContentPane(
                 preview: preview,
                 categoryIndex: category,
@@ -172,17 +179,23 @@ class _SettingsHintHost extends ConsumerWidget {
   final SettingsPreview? preview;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _SettingsHintBar(
-    hints: switch (preview) {
-      final preview? => settingsHints(
-        preview.nav,
-        preview.view.structure,
-        preview.settings,
-        context.launcher.strings,
-      ),
-      null => ref.watch(settingsHintsProvider),
-    },
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final subPage =
+        preview?.nav.subPage ??
+        ref.watch(settingsNavProvider.select((n) => n.subPage));
+    if (subPage is GameConfigSubPage) return const SizedBox.shrink();
+    return _SettingsHintBar(
+      hints: switch (preview) {
+        final preview? => settingsHints(
+          preview.nav,
+          preview.view.structure,
+          preview.settings,
+          context.launcher.strings,
+        ),
+        null => ref.watch(settingsHintsProvider),
+      },
+    );
+  }
 }
 
 /// The categories may not all fit (large interface on a small screen): the

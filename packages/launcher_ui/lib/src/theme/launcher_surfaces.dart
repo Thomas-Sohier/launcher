@@ -74,6 +74,112 @@ class LauncherSurfaces {
     ),
   );
 
+  /// Track behind a full-height 1-line quick menu level slider.
+  BoxDecoration quickSliderTrack({required bool focused}) => BoxDecoration(
+    color: colors.background,
+    borderRadius: _radii.borderSmall,
+    border: Border.all(
+      color: focused ? colors.divider : colors.tileBorder,
+      width: rule,
+    ),
+  );
+
+  /// Filled part of a full-height 1-line quick menu level slider.
+  BoxDecoration quickSliderFill({required bool blocked}) =>
+      BoxDecoration(color: blocked ? colors.divider : colors.accent);
+
+  /// Hard-stop shader painting text/icons dark over the filled region of a
+  /// [FilledLevelBar] and light over the unfilled track.
+  Shader quickSliderTextShader(
+    Rect bounds, {
+    required double fraction,
+    required bool blocked,
+  }) {
+    final fgFilled = blocked ? colors.onSurfaceDisabled : colors.onAccent;
+    final fgEmpty = blocked ? colors.onSurfaceDisabled : colors.onSurface;
+    return LinearGradient(
+      colors: [fgFilled, fgFilled, fgEmpty, fgEmpty],
+      stops: [0.0, fraction, fraction, 1.0],
+    ).createShader(bounds);
+  }
+
+  /// Subtle pill framing a picker value (`‹ 60 ›`) in the quick menu.
+  BoxDecoration quickPickerPill({required bool focused}) => BoxDecoration(
+    color: focused ? colors.background : colors.tile,
+    borderRadius: _radii.borderSmall,
+    border: Border.all(
+      color: focused
+          ? colors.accent.withValues(alpha: .45)
+          : colors.dividerSoft,
+      width: rule,
+    ),
+  );
+
+  /// Compact toggle pill inside a quick menu row.
+  BoxDecoration quickTogglePill({
+    required bool on,
+    required double height,
+    bool disabled = false,
+  }) => BoxDecoration(
+    color: on
+        ? (disabled ? colors.divider : colors.accent)
+        : Colors.transparent,
+    borderRadius: _radii.pill(height),
+    border: Border.all(
+      color: disabled
+          ? colors.divider
+          : on
+          ? colors.accent
+          : colors.controlOffBorder,
+      width: rule,
+    ),
+  );
+
+  /// Knob of the compact quick menu toggle pill.
+  BoxDecoration quickToggleKnob({required bool on, bool disabled = false}) =>
+      BoxDecoration(
+        color: disabled
+            ? colors.muted
+            : on
+            ? colors.onAccent
+            : colors.controlOffKnob,
+        shape: BoxShape.circle,
+      );
+
+  /// Compact summary pill when the quick menu's upper block folds.
+  BoxDecoration get quickSummaryPill => BoxDecoration(
+    color: colors.background,
+    borderRadius: _radii.borderSmall,
+    border: Border.all(color: colors.dividerSoft, width: rule),
+  );
+
+  /// Active graphics pipeline bar at the top of the Graphics tab.
+  BoxDecoration get quickPipelineBar => BoxDecoration(
+    color: colors.background,
+    borderRadius: _radii.borderSmall,
+    border: Border.all(color: colors.dividerSoft, width: rule),
+  );
+
+  /// Warning card inside the Graphics tab (e.g. double upscaling / frame gen).
+  BoxDecoration get quickWarningCard => BoxDecoration(
+    color: colors.danger.withValues(alpha: .14),
+    borderRadius: _radii.borderSmall,
+    border: Border.all(
+      color: colors.danger.withValues(alpha: .55),
+      width: rule,
+    ),
+  );
+
+  /// Collapsed graphics engine accordion card (MAKO / OptiScaler).
+  BoxDecoration quickAccordionCard({required bool focused}) => BoxDecoration(
+    color: focused ? colors.focusedFill : colors.tile,
+    borderRadius: _radii.borderSmall,
+    border: Border.all(
+      color: focused ? colors.divider : colors.dividerSoft,
+      width: rule,
+    ),
+  );
+
   /// Trough of a segmented control.
   BoxDecoration get segmentTrack =>
       BoxDecoration(color: colors.background, borderRadius: _radii.borderPanel);

@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/session_follower.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 import 'support/lifecycle_fakes.dart';
@@ -62,24 +65,54 @@ class _Controller extends AppController {
 
   final _states = StreamController<LifecycleState>.broadcast(sync: true);
   LifecycleState _state = LifecycleState.stopped;
-  bool retained = false;
+  GuideSessionState _guideState = GuideSessionState.closed;
+  bool _quickMenuOpen = false;
 
-  void to(LifecycleState next) {
+  void to(
+    LifecycleState next, {
+    GuideSessionState? guideState,
+    bool? quickMenuOpen,
+  }) {
     _state = next;
+    if (guideState != null) _guideState = guideState;
+    if (quickMenuOpen != null) _quickMenuOpen = quickMenuOpen;
     _states.add(next);
   }
 
   @override
   Stream<LifecycleState> get onState => _states.stream;
   @override
-  GuideSessionState get guideState =>
-      retained ? GuideSessionState.retained : GuideSessionState.closed;
+  GuideSessionState get guideState => _guideState;
+  @override
+  bool get quickMenuOpen => _quickMenuOpen;
   @override
   LifecycleSnapshot get snapshot => LifecycleSnapshot(
     state: _state,
+    guideState: _guideState,
     applicationId: 'steam:1',
     title: 'Hades',
   );
+}
+
+class _CountingControllerPort implements ControllerProfilePort {
+  int paddleCalls = 0;
+  int gyroCalls = 0;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> setTargetGamepad(GamepadTarget target) async {}
+
+  @override
+  Future<void> setPaddleMappings(Map<String, String> mappings) async {
+    paddleCalls++;
+  }
+
+  @override
+  Future<void> setGyroConfig(GyroConfig config) async {
+    gyroCalls++;
+  }
 }
 
 void main() {
@@ -109,12 +142,62 @@ void main() {
     ctrl.to(LifecycleState.running);
     expect(applier.calls, ['apply:steam:1']);
 
-    ctrl.retained = true;
-    ctrl.to(LifecycleState.running);
-    ctrl.to(LifecycleState.resuming);
+    ctrl.to(LifecycleState.running, guideState: GuideSessionState.retained);
+    ctrl.to(LifecycleState.resuming, guideState: GuideSessionState.retained);
     expect(applier.calls, ['apply:steam:1']);
 
-    ctrl.to(LifecycleState.stopped);
+    ctrl.to(LifecycleState.stopped, guideState: GuideSessionState.closed);
     expect(applier.calls, ['apply:steam:1', 'enterHome']);
   });
+
+  test(
+    'overlay transitions do not reload the InputPlumber controller profile',
+    () async {
+      final ctrl = _Controller();
+      final applier = _Applier();
+      final port = _CountingControllerPort();
+      final follower = Provider(
+        (ref) => SessionFollower(ref, QuickMenuInput(ref)),
+      );
+      final c = ProviderContainer(
+        overrides: [
+          appControllerProvider.overrideWithValue(ctrl),
+          perfProfileApplierProvider.overrideWithValue(applier),
+          controllerProfilePortProvider.overrideWithValue(port),
+          launchHistoryProvider.overrideWith(_History.new),
+        ],
+      );
+      addTearDown(c.dispose);
+      addTearDown(ctrl.dispose);
+      final subs = c.read(follower).follow(ctrl);
+      addTearDown(() {
+        for (final s in subs) {
+          s.cancel();
+        }
+      });
+
+      ctrl.to(LifecycleState.running);
+      await pumpEventQueue();
+      expect(port.paddleCalls, 1);
+      expect(port.gyroCalls, 1);
+
+      // Opening Guide or Quick Menu emits `running` with overlay state:
+      // must not re-push YAML profiles to InputPlumber.
+      ctrl.to(LifecycleState.running, guideState: GuideSessionState.acquiring);
+      ctrl.to(LifecycleState.running, guideState: GuideSessionState.open);
+      ctrl.to(
+        LifecycleState.running,
+        guideState: GuideSessionState.closed,
+        quickMenuOpen: true,
+      );
+      ctrl.to(
+        LifecycleState.running,
+        guideState: GuideSessionState.closed,
+        quickMenuOpen: false,
+      );
+      await pumpEventQueue();
+      expect(port.paddleCalls, 1);
+      expect(port.gyroCalls, 1);
+    },
+  );
 }

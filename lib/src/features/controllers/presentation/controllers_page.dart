@@ -53,20 +53,27 @@ class ControllersPage extends StatelessWidget {
     final items = buildControllersItems(
       devices: devices,
       bluetooth: bluetoothState,
+      unmatchedBatteries: unmatchedBatteries,
     );
     final connectedItems = <({int index, ConnectedControllerItem item})>[];
+    final groupedBatteries = <ControllerBattery>{};
     int? actionIndex;
     final bluetoothItems = <({int index, BluetoothDeviceItem item})>[];
     for (final entry in items.indexed) {
       switch (entry.$2) {
         case final ConnectedControllerItem item:
           connectedItems.add((index: entry.$1, item: item));
+          groupedBatteries.addAll(item.detachableBatteries);
         case BluetoothActionItem():
           actionIndex = entry.$1;
         case final BluetoothDeviceItem item:
           bluetoothItems.add((index: entry.$1, item: item));
       }
     }
+    final remainingUnmatched = [
+      for (final battery in unmatchedBatteries)
+        if (!groupedBatteries.contains(battery)) battery,
+    ];
     final focusedItem =
         items.isNotEmpty && selectedIndex >= 0 && selectedIndex < items.length
         ? items[selectedIndex]
@@ -121,6 +128,9 @@ class ControllersPage extends StatelessWidget {
                                     bluetooth: entry.item.bluetooth,
                                     battery:
                                         batteries[entry.item.device.eventPath],
+                                    children: entry.item.children,
+                                    detachableBatteries:
+                                        entry.item.detachableBatteries,
                                     selected: entry.index == selectedIndex,
                                     onTap: onSelect == null
                                         ? null
@@ -133,8 +143,8 @@ class ControllersPage extends StatelessWidget {
                                           },
                                   ),
                                 ),
-                            if (unmatchedBatteries.isNotEmpty)
-                              for (final battery in unmatchedBatteries)
+                            if (remainingUnmatched.isNotEmpty)
+                              for (final battery in remainingUnmatched)
                                 Padding(
                                   padding: EdgeInsets.only(
                                     bottom: controllers.cardGap,
@@ -298,11 +308,19 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+String _virtualTargetLabel(String target) => switch (target) {
+  'ds5' => 'DualSense',
+  'xb360' => 'Xbox 360',
+  _ => target,
+};
+
 class _DeviceCard extends StatelessWidget {
   const _DeviceCard({
     required this.device,
     this.bluetooth,
     this.battery,
+    this.children = const [],
+    this.detachableBatteries = const [],
     this.onTap,
     this.selected = false,
   });
@@ -310,6 +328,8 @@ class _DeviceCard extends StatelessWidget {
   final InputDeviceInfo device;
   final BluetoothDevice? bluetooth;
   final ControllerBattery? battery;
+  final List<ControllerChildDevice> children;
+  final List<ControllerBattery> detachableBatteries;
   final VoidCallback? onTap;
   final bool selected;
 
@@ -319,7 +339,8 @@ class _DeviceCard extends StatelessWidget {
     final controllers = style.controllers;
     final strings = context.launcher.strings;
     final isBluetooth = bluetooth != null;
-    return FocusFrame(
+    final isBuiltin = device.origin == InputDeviceOrigin.builtin;
+    final card = FocusFrame(
       active: selected,
       radius: controllers.cardRadius,
       child: Material(
@@ -346,10 +367,33 @@ class _DeviceCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        device.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.text.menuItem,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              device.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: style.text.menuItem,
+                            ),
+                          ),
+                          if (isBuiltin && device.virtualTarget != null) ...[
+                            SizedBox(width: controllers.cardMetaGap * 2),
+                            DecoratedBox(
+                              decoration: controllers.statusChip(
+                                style.colors.accent,
+                              ),
+                              child: Padding(
+                                padding: controllers.statusPadding,
+                                child: Text(
+                                  '${strings.text('Emulating')}: ${_virtualTargetLabel(device.virtualTarget!)}',
+                                  style: style.text.chipLabel.copyWith(
+                                    color: style.colors.accent,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       SizedBox(height: controllers.cardTextGap),
                       Row(
@@ -366,6 +410,8 @@ class _DeviceCard extends StatelessWidget {
                             child: Text(
                               isBluetooth
                                   ? bluetooth!.address
+                                  : isBuiltin
+                                  ? strings.text('Built-in')
                                   : device.eventPath,
                               overflow: TextOverflow.ellipsis,
                               style: style.text.captionMono,
@@ -416,6 +462,120 @@ class _DeviceCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+    final totalRows = detachableBatteries.length + children.length;
+    if (totalRows == 0) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        for (var i = 0; i < detachableBatteries.length; i++)
+          _DetachableBatteryRow(
+            battery: detachableBatteries[i],
+            isLast: i == detachableBatteries.length - 1 && children.isEmpty,
+          ),
+        for (var i = 0; i < children.length; i++)
+          _ChildDeviceRow(child: children[i], isLast: i == children.length - 1),
+      ],
+    );
+  }
+}
+
+class _DetachableBatteryRow extends StatelessWidget {
+  const _DetachableBatteryRow({required this.battery, required this.isLast});
+
+  final ControllerBattery battery;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final controllers = style.controllers;
+    final strings = context.launcher.strings;
+    final linkLabel = strings.text(battery.docked ? 'Attached' : 'Wireless');
+    return Padding(
+      padding: EdgeInsets.only(
+        left: controllers.cardIconBox * .55,
+        top: controllers.cardTextGap,
+      ),
+      child: Row(
+        children: [
+          Text(
+            isLast ? '└─' : '├─',
+            style: style.text.captionMono.copyWith(color: style.colors.muted),
+          ),
+          SizedBox(width: controllers.cardMetaGap * 2),
+          Icon(
+            battery.docked
+                ? Icons.dock_outlined
+                : Icons.sports_esports_outlined,
+            color: style.colors.muted,
+            size: controllers.chipIconSize * 1.2,
+          ),
+          SizedBox(width: controllers.cardMetaGap * 1.5),
+          Expanded(
+            child: Text(
+              '${battery.name} · $linkLabel',
+              overflow: TextOverflow.ellipsis,
+              style: style.text.caption.copyWith(color: style.colors.muted),
+            ),
+          ),
+          ControllerBatteryBadge(battery: battery),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChildDeviceRow extends StatelessWidget {
+  const _ChildDeviceRow({required this.child, required this.isLast});
+
+  final ControllerChildDevice child;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final controllers = style.controllers;
+    final strings = context.launcher.strings;
+    final icon = switch (child.role) {
+      ControllerChildRole.motionSensors => Icons.screen_rotation_outlined,
+      ControllerChildRole.touchpad => Icons.touch_app_outlined,
+      ControllerChildRole.audio => Icons.headset_outlined,
+      ControllerChildRole.keyboard => Icons.keyboard_outlined,
+      ControllerChildRole.mouse => Icons.mouse_outlined,
+    };
+    return Padding(
+      padding: EdgeInsets.only(
+        left: controllers.cardIconBox * .55,
+        top: controllers.cardTextGap,
+      ),
+      child: Row(
+        children: [
+          Text(
+            isLast ? '└─' : '├─',
+            style: style.text.captionMono.copyWith(color: style.colors.muted),
+          ),
+          SizedBox(width: controllers.cardMetaGap * 2),
+          Icon(
+            icon,
+            color: style.colors.muted,
+            size: controllers.chipIconSize * 1.2,
+          ),
+          SizedBox(width: controllers.cardMetaGap * 1.5),
+          Expanded(
+            child: Text(
+              strings.text(child.label),
+              overflow: TextOverflow.ellipsis,
+              style: style.text.caption.copyWith(color: style.colors.muted),
+            ),
+          ),
+          Text(
+            child.device.eventPath,
+            style: style.text.captionMono.copyWith(color: style.colors.muted),
+          ),
+        ],
       ),
     );
   }

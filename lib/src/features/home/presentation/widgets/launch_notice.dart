@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_settin
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_labels.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/assets/asset_path.dart';
@@ -27,16 +28,23 @@ class LaunchNotice extends ConsumerWidget {
     // game has no process to follow for a while, and its window is found
     // before it draws. Behind a drawing game the screen is not seen, and it
     // comes to rest.
-    final (title, id, handedOver) = ref.watch(
-      lifecycleSnapshotProvider.select(
-        (async) => async.value?.launching == true
-            ? (
-                async.value?.title,
-                async.value?.applicationId,
-                async.value!.applicationOnScreen,
-              )
-            : (null, null, false),
-      ),
+    final (title, id, handedOver, closing) = ref.watch(
+      lifecycleSnapshotProvider.select((async) {
+        final snap = async.value;
+        if (snap == null) return (null, null, false, false);
+        if (snap.state == LifecycleState.stopping) {
+          return (snap.title, snap.applicationId, false, true);
+        }
+        if (snap.launching) {
+          return (
+            snap.title,
+            snap.applicationId,
+            snap.applicationOnScreen,
+            false,
+          );
+        }
+        return (null, null, false, false);
+      }),
     );
     // Null for an application that left the catalogue: the screen then draws
     // its generated cover.
@@ -52,15 +60,23 @@ class LaunchNotice extends ConsumerWidget {
           );
     // The profiles are read once for the whole run (the applier needs them as
     // soon as the game runs): nothing is re-read here.
-    final profile = id == null
+    final profile = closing || id == null
         ? null
         : ref.watch(
             perfProfilesProvider.select((p) => p.value?.effectiveFor(id)),
           );
-    final latched = id != null && ref.watch(launchProfileLatchProvider) == id;
+    final latched =
+        !closing && id != null && ref.watch(launchProfileLatchProvider) == id;
     return ModalScope(
-      builder: (context) =>
-          _notice(context, title, artwork, profile, latched, handedOver),
+      builder: (context) => _notice(
+        context,
+        title,
+        artwork,
+        profile,
+        latched,
+        handedOver,
+        closing: closing,
+      ),
     );
   }
 
@@ -87,8 +103,9 @@ class LaunchNotice extends ConsumerWidget {
     Uri? artwork,
     GamePerfProfile? profile,
     bool latched,
-    bool handedOver,
-  ) {
+    bool handedOver, {
+    bool closing = false,
+  }) {
     final strings = context.launcher.strings;
     final motion = context.motion;
     final summary = profile == null || profile.isEmpty
@@ -107,15 +124,18 @@ class LaunchNotice extends ConsumerWidget {
             // One announcement for the whole screen: the label names the
             // application, the screen below is its visual form.
             : Semantics(
-                key: const ValueKey('launch-notice'),
+                key: ValueKey(closing ? 'close-notice' : 'launch-notice'),
                 liveRegion: true,
                 excludeSemantics: true,
-                label: strings.labelled('Launching', snapshot),
+                label: strings.labelled(
+                  closing ? 'Closing' : 'Launching',
+                  snapshot,
+                ),
                 child: SizedBox.expand(
                   child: LaunchScreen(
-                    handedOver: handedOver,
+                    handedOver: closing ? false : handedOver,
                     title: snapshot,
-                    status: strings.text('Starting…'),
+                    status: strings.text(closing ? 'Closing…' : 'Starting…'),
                     artwork: fileImage(
                       AppArtwork.resolve(context.launcher.assetsRoot, artwork),
                     ),
@@ -126,24 +146,26 @@ class LaunchNotice extends ConsumerWidget {
                         showCaption: false,
                       ),
                     ),
-                    profile: summary.isEmpty
+                    profile: closing || summary.isEmpty
                         ? null
                         : strings.labelled('Profile', summary),
-                    message: latched
+                    message: !closing && latched
                         ? strings.text('The game profile will open when ready')
                         : null,
                     // Right-aligned, B last: it stays put when Y goes.
-                    hints: [
-                      if (!latched && summary.isNotEmpty)
-                        ControllerHint(
-                          button: 'Y',
-                          label: strings.text('Game profile'),
-                        ),
-                      ControllerHint(
-                        button: 'B',
-                        label: strings.text('Cancel'),
-                      ),
-                    ],
+                    hints: closing
+                        ? const []
+                        : [
+                            if (!latched && summary.isNotEmpty)
+                              ControllerHint(
+                                button: 'Y',
+                                label: strings.text('Game profile'),
+                              ),
+                            ControllerHint(
+                              button: 'B',
+                              label: strings.text('Cancel'),
+                            ),
+                          ],
                   ),
                 ),
               ),

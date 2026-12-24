@@ -137,7 +137,7 @@ final _fields =
         get: (s) => s.batteryEcoFpsLimit,
       ),
       'acBatteryProfileEnabled': (
-        set: (s) => s.copyWith(acBatteryProfileEnabled: true),
+        set: (s) => s.copyWith(acBatteryProfileEnabled: false),
         get: (s) => s.acBatteryProfileEnabled,
       ),
       'acTdpWatts': (
@@ -163,6 +163,10 @@ final _fields =
       'smartDockEnabled': (
         set: (s) => s.copyWith(smartDockEnabled: true),
         get: (s) => s.smartDockEnabled,
+      ),
+      'quickMenuComplete': (
+        set: (s) => s.copyWith(quickMenuComplete: true),
+        get: (s) => s.quickMenuComplete,
       ),
       'uiScale': (set: (s) => s.copyWith(uiScale: 1.25), get: (s) => s.uiScale),
       'folderSources': (

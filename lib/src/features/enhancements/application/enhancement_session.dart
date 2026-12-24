@@ -91,9 +91,16 @@ class EnhancementSession {
       }
       try {
         final next = await port.prepare(spec, values);
-        if (next == spec) continue;
+        final changedSpec = next != spec;
         spec = next;
-        loaded.add(port);
+        // Track ports that changed the launch spec, or non-live ports that
+        // passed obstacle() and prepared the game on disk (like OptiScaler
+        // editing OptiScaler.ini). Live-capable ports that left spec untouched
+        // (e.g. MAKO turned off) stay out of _loaded so a later refresh()
+        // never writes to a game started without them.
+        if (changedSpec || !port.system.options.any((o) => o.live)) {
+          loaded.add(port);
+        }
       } on EnhancementException catch (e) {
         Log.perf.warning('${port.system.id} left out', e);
         _onFailed(port.system, e);
@@ -105,7 +112,9 @@ class EnhancementSession {
       'enhancements in "${application.id}": '
       '${loaded.map((port) => port.system.id).join(', ')}',
     );
-    return _Prepared(application, spec);
+    return spec == application.launchSpec
+        ? application
+        : _Prepared(application, spec);
   }
 
   /// The store that started the game left the enhancements out.

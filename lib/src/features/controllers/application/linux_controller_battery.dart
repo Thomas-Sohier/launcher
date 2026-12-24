@@ -14,6 +14,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:launcher_input_linux/launcher_input_linux.dart';
 import 'package:launcher_linux_ffi/netlink.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
@@ -190,11 +191,15 @@ class LinuxControllerBattery implements ControllerBatteryPort {
       _ => null,
     };
     final status = await _read(p.join(supply, 'status'));
+    final isVirtual = InputDiscovery.isVirtualSysDevice(
+      p.join(supply, 'device'),
+    );
     return ControllerBattery(
       name: name,
       percent: capacity?.clamp(0, 100),
       level: capacity == null ? (level ?? BatteryLevel.unknown) : null,
       charging: status == 'Charging',
+      isVirtual: isVirtual,
       inputNode: inputNode,
     );
   }

@@ -91,11 +91,13 @@ class SessionCleanup {
 
   /// Closes an active session on request. The caller has already hidden the
   /// Guide window (if open) and resumed a paused process so that a failed hide
-  /// never kills a healthy app. Returns the first cleanup failure, if any,
-  /// without skipping the remaining steps.
+  /// never kills a healthy app. The launcher is brought forward first so the
+  /// closing transition screen is visible while the process exits. Returns the
+  /// first cleanup failure, if any, without skipping the remaining steps.
   Future<String?> closeActive(AppInstance inst) => _run(
     inst,
     terminate: true,
+    showLauncherFirst: true,
     clearRecord: true,
     hideGuide: false,
     releaseIsolation: true,
@@ -108,6 +110,7 @@ class SessionCleanup {
   Future<String?> _run(
     AppInstance inst, {
     bool resumeBeforeTerminate = false,
+    bool showLauncherFirst = false,
     required bool terminate,
     required bool clearRecord,
     required bool hideGuide,
@@ -134,6 +137,14 @@ class SessionCleanup {
       }
     }
 
+    Future<void> showLauncher() async {
+      try {
+        await _compositor.showLauncher();
+      } catch (e) {
+        failed('could not return to launcher$suffix: $e');
+      }
+    }
+
     if (hideGuide) {
       try {
         await _guideWindow?.hide();
@@ -141,6 +152,7 @@ class SessionCleanup {
         failed('could not hide Guide menu$suffix: $e');
       }
     }
+    if (showLauncherFirst) await showLauncher();
     if (terminate) {
       if (resumeBeforeTerminate) {
         try {
@@ -168,11 +180,7 @@ class SessionCleanup {
         failed('could not clear paused session$suffix: $e');
       }
     }
-    try {
-      await _compositor.showLauncher();
-    } catch (e) {
-      failed('could not return to launcher$suffix: $e');
-    }
+    if (!showLauncherFirst) await showLauncher();
     if (releaseIsolation) {
       try {
         await _input.release();

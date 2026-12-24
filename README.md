@@ -134,17 +134,42 @@ their respective publishers; no game is provided with this project.</sub>
   nothing goes to `config.toml`. Only shown when UPower can limit the battery.
 - **Desktop button (Bazzite)**: a dock button to switch to KDE through
   `steamos-manager` (only shown when available).
-- **Quick menu (Legion Go)**: a panel on the right with two tabs (**L/R** to
-  switch between *Controls* and *Performance*); the game keeps
-  running behind it. On *Controls*, brightness, volume and the **Wi-Fi**,
-  **Bluetooth** and **Airplane** tiles (**A** toggles; enabling Airplane mode
-  asks for a second **A** within 4 s to avoid cutting Bluetooth by mistake;
-  airplane = all radios
-  off), then **Touchpad** and **Gyroscope** (only with InputPlumber; the choice
-  is remembered and restored after sleep or a restart). The gyroscope does not
-  reach games yet: the virtual Xbox 360 controller has none. Below, the
+- **Quick menu (Legion Go)**: a panel on the right with three tabs (**L/R** to
+  switch between *Controls*, *Graphics* and *Performance*); the game keeps
+  running behind it. On *Controls*, compact 1-line full-height level bars for
+  brightness, volume, TDP, GPU clock and sharpness (with dual-contrast value
+  readout inside the bar; brightness, volume and global CPU/performance
+  settings — including CPU boost, SMT and CPU cores — are persisted in
+  `~/.local/state/switch-launcher/` and restored on startup across reboots),
+  1-line **Wi-Fi**, **Bluetooth** and **Airplane**
+  pills (**A** toggles; enabling Airplane mode asks for a second **A** within
+  4 s to avoid cutting Bluetooth by mistake; airplane = all radios off),
+  inline toggle switches for on/off options, and **Touchpad** / **Gyroscope**
+  pills (only with InputPlumber; the choice is remembered and restored after
+  sleep or a restart). On *Graphics*, an active pipeline micro-bar summarises
+  the image chain (`OptiScaler → MAKO`) and each detected engine (**MAKO** and
+  **OptiScaler**) opens as an exclusive full-height accordion with its role
+  subtitle and status badge (opening one collapses the other to a 1-line
+  summary), exposing full settings without needing the keyboard `Insert` menu
+  — including upscaler, render ratio, RCAS sharpness, frame generation, output
+  scaling, CAS, mipmap bias, overlay toggle and *Show FPS* (`OptiScaler.ini`
+  changes apply on the next game start, with section-aware updates that
+  preserve comments and unmanaged keys). A **Simple / Complete** toggle in
+  *System Settings* (`quick_menu_complete`) shows either essentials only or
+  every advanced/expert setting across the quick menu and game configuration.
+- **Game configuration (4 categories)**: a two-column view (*Performance*,
+  *Display & Graphics*, *Controller & Gyro* when supported, and *Summary* in
+  per-game mode) shared between global defaults and per-game overrides.
+  *Summary* lists only active overrides relative to the global profile with a
+  *Reset all to global* action; *Display & Graphics* flags conflicting
+  upscalers/frame generators (Gamescope FSR + OptiScaler, or MAKO + OptiScaler
+  frame generation). Use **L/R** to switch categories, **→/A** to enter a
+  category, **←/→** to adjust, **Y** to pin (global) or reset a row
+  (per-game), **+** for help, and **B** to return to the sidebar or close. Below on *Controls*, the
   performance profile: *Mode* (Eco, Balanced, Perf, Custom), *Frame rate* (only
-  the limits the screen holds exactly: 30, 48, 60, 72 and 144 on the Legion Go),
+  the limits the screen holds exactly: 30, 48, 60, 72 and 144 on the Legion Go;
+  changing it also syncs the panel refresh rate, raising back to 144 Hz for
+  *No limit* or > 60 FPS),
   *Image* (upscaling filter: FSR, NIS…), *Stats* (mangoapp) and, under
   *Advanced*, power (TDP), GPU clock (automatically preserves the observed
   upper bound and silently raises to the hardware minimum when `amdgpu` rejects
@@ -264,7 +289,9 @@ their respective publishers; no game is provided with this project.</sub>
   *Settings › Power & display* (hidden automatically when none of those
   capabilities exist on the machine). *Settings › Controllers* also lets you
   pick the *Virtual controller* target (`Xbox 360` or `DualSense` on
-  InputPlumber), keeps displaying unmatched detachable L/R controller
+  InputPlumber without creating duplicate virtual devices), configure *Gyro
+  mode* (Native, Mouse or Right stick fallback), keep displaying unmatched
+  detachable L/R controller
   batteries, and per-game target/back-paddle overrides are stored in
   `controller_profiles.json` and applied/restored automatically per session.
   Joystick ring LEDs show low-battery (red), Eco Max, and charging feedback

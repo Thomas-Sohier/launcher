@@ -104,6 +104,8 @@ String? _actionLabel(
       };
     case GameFoldersSubPage():
       return nav.rowIndex == 0 ? 'Add' : 'Remove';
+    case GameConfigSubPage():
+      return null;
     case SubMenuSubPage():
       break;
     case null:

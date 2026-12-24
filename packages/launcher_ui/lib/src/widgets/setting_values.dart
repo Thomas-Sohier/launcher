@@ -95,12 +95,45 @@ class _Chevron extends StatelessWidget {
 
 /// An on/off setting: a pill that slides its knob instead of the On/Off text.
 class ToggleSwitch extends StatelessWidget {
-  const ToggleSwitch({super.key, required this.on});
+  const ToggleSwitch({
+    super.key,
+    required this.on,
+    this.compact = false,
+    this.disabled = false,
+  });
+
   final bool on;
+  final bool compact;
+  final bool disabled;
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.style.settings;
+    final style = context.style;
+    if (compact) {
+      final modal = style.modal;
+      return AnimatedContainer(
+        duration: context.motion.medium,
+        curve: context.motion.standard,
+        width: modal.quickToggleWidth,
+        height: modal.quickToggleHeight,
+        padding: EdgeInsets.all(modal.quickToggleInset),
+        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+        decoration: style.surfaces.quickTogglePill(
+          on: on,
+          height: modal.quickToggleHeight,
+          disabled: disabled,
+        ),
+        child: Container(
+          width: modal.quickToggleKnobSize,
+          height: modal.quickToggleKnobSize,
+          decoration: style.surfaces.quickToggleKnob(
+            on: on,
+            disabled: disabled,
+          ),
+        ),
+      );
+    }
+    final settings = style.settings;
     return AnimatedContainer(
       duration: context.motion.medium,
       curve: context.motion.standard,

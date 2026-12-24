@@ -90,6 +90,7 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -1089,10 +1090,14 @@ void main() {
   Widget quickMenu({
     QuickItem selected = QuickRow.fpsLimit,
     bool advancedOpen = false,
+    QuickSubMenu? expandedGraphics = QuickSubMenu.mako,
+    bool graphicsExpertsOpen = false,
     bool inGame = true,
     QuickMenuTab tab = QuickMenuTab.controls,
     List<QuickPin> pins = const [],
     String? obstacle,
+    Map<String, String> enhancements = const {},
+    ScalingFilter scalingFilter = ScalingFilter.fsr,
   }) => Stack(
     children: [
       _homePreview(
@@ -1106,11 +1111,15 @@ void main() {
           menu: QuickMenuState(
             selected: selected,
             advancedOpen: advancedOpen,
+            expandedGraphics: expandedGraphics,
+            graphicsExpertsOpen: graphicsExpertsOpen,
             tab: tab,
           ),
           inGame: inGame,
           pins: pins,
           obstacle: obstacle,
+          enhancements: enhancements,
+          scalingFilter: scalingFilter,
         ),
       ),
     ],
@@ -1118,6 +1127,60 @@ void main() {
   testWidgets(
     'quick menu 2560x1600',
     (t) => capture(t, 'quick_menu_2560x1600', 2560, 1600, quickMenu()),
+  );
+  testWidgets(
+    'quick menu brightness focused 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_brightness_2560x1600',
+      2560,
+      1600,
+      quickMenu(selected: QuickRow.brightness),
+    ),
+  );
+  testWidgets(
+    'quick menu graphics tab mako 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_graphics_mako_2560x1600',
+      2560,
+      1600,
+      quickMenu(
+        tab: QuickMenuTab.graphics,
+        selected: const QuickPin(makoOutput),
+        scalingFilter: ScalingFilter.linear,
+        enhancements: const {
+          'mako': 'on',
+          'mako_output': 'x2',
+          'mako_quality': 'balanced',
+          'optiscaler_upscaler': 'fsr31',
+          'optiscaler_ratio': '1.5',
+          'optiscaler_sharpness': '0.6',
+        },
+      ),
+    ),
+  );
+  testWidgets(
+    'quick menu graphics tab optiscaler 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_graphics_optiscaler_2560x1600',
+      2560,
+      1600,
+      quickMenu(
+        tab: QuickMenuTab.graphics,
+        selected: QuickSectionToggle.optiscaler,
+        expandedGraphics: QuickSubMenu.optiscaler,
+        scalingFilter: ScalingFilter.linear,
+        enhancements: const {
+          'mako': 'on',
+          'mako_output': 'x2',
+          'optiscaler_upscaler': 'fsr31',
+          'optiscaler_ratio': '1.5',
+          'optiscaler_sharpness': '0.6',
+        },
+      ),
+    ),
   );
   testWidgets(
     'quick menu perf tab 2560x1600',
@@ -1248,6 +1311,10 @@ void main() {
           gaps,
         ),
         GameConfigControllerTargetItem() ||
+        GameConfigGyroModeItem() ||
+        GameConfigGyroActivationItem() ||
+        GameConfigGyroSensitivityItem() ||
+        GameConfigGyroInvertYItem() ||
         GameConfigPaddleItem() ||
         GameConfigResetAllItem() => null,
       };
@@ -2366,16 +2433,29 @@ class _FixedSensors extends PadSensorsNotifier {
   PadSensors build() => const PadSensors(touchpad: true, gyroscope: false);
 }
 
+class _FixedMissing extends MissingEnhancementsNotifier {
+  _FixedMissing(this._missing);
+
+  final Map<String, EnhancementStatus> _missing;
+
+  @override
+  ValueMap<String, EnhancementStatus> build() => ValueMap(_missing);
+}
+
 class _QuickMenuHost extends StatelessWidget {
   const _QuickMenuHost({
     required this.menu,
     required this.inGame,
     required this.pins,
     this.obstacle,
+    this.enhancements = const {},
+    this.scalingFilter = ScalingFilter.fsr,
   });
 
   final List<QuickPin> pins;
   final String? obstacle;
+  final Map<String, String> enhancements;
+  final ScalingFilter scalingFilter;
 
   final QuickMenuState menu;
   final bool inGame;
@@ -2391,13 +2471,20 @@ class _QuickMenuHost extends StatelessWidget {
         quickMenuStateProvider.overrideWithValue(menu),
         quickPinsProvider.overrideWithValue(ValueList(pins)),
         quickPinObstacleProvider.overrideWith((ref, option) => obstacle),
+        missingEnhancementsProvider.overrideWith(() => _FixedMissing(const {})),
+        if (enhancements.isNotEmpty)
+          quickEnhancementsProvider.overrideWithValue(
+            EnhancementValues(enhancements),
+          ),
 
         clockProvider.overrideWithValue(() => _kNow),
         ..._stripBatteries,
         quickSettingsProvider.overrideWith(_FixedQuickSettings.new),
         connectivityProvider.overrideWith(_FixedConnectivity.new),
         padSensorsProvider.overrideWith(_FixedSensors.new),
-        perfMenuProvider.overrideWith(() => _FixedPerfMenu(inGame: inGame)),
+        perfMenuProvider.overrideWith(
+          () => _FixedPerfMenu(inGame: inGame, scalingFilter: scalingFilter),
+        ),
         gameUsageProvider.overrideWith(() => _FixedUsage(inGame: inGame)),
         systemMonitorProvider.overrideWith(_FixedSystemMonitor.new),
       ],
@@ -2425,14 +2512,18 @@ class _FixedSystemMonitor extends SystemMonitorNotifier {
 }
 
 class _FixedPerfMenu extends PerfMenuNotifier {
-  _FixedPerfMenu({required this.inGame});
+  _FixedPerfMenu({
+    required this.inGame,
+    this.scalingFilter = ScalingFilter.fsr,
+  });
   final bool inGame;
+  final ScalingFilter scalingFilter;
 
   @override
   PerfMenuState build() => PerfMenuState(
-    display: const DisplayPerfState(
+    display: DisplayPerfState(
       fpsLimit: 60,
-      scalingFilter: ScalingFilter.fsr,
+      scalingFilter: scalingFilter,
       sharpness: 14,
     ),
     overlay: PerfOverlayLevel.off,

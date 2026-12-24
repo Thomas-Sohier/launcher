@@ -12,6 +12,7 @@ enum PerfField {
   scalingMode,
   scalingFilter,
   sharpness,
+  displayScalePercent,
   allowTearing,
   vrs,
   performanceProfile,
@@ -34,6 +35,7 @@ class GamePerfProfile {
     this.scalingMode,
     this.scalingFilter,
     this.sharpness,
+    this.displayScalePercent,
     this.allowTearing,
     this.vrs,
     this.performanceProfile,
@@ -57,6 +59,11 @@ class GamePerfProfile {
   final ScalingMode? scalingMode;
   final ScalingFilter? scalingFilter;
   final int? sharpness;
+
+  /// Optional per-game toolkit display scale percentage (`100`..`250`, step
+  /// `25`), applied at launch via `QT_SCALE_FACTOR`, `GDK_SCALE` and
+  /// `GDK_DPI_SCALE`. Null inherits / leaves environment untouched.
+  final int? displayScalePercent;
   final bool? allowTearing;
   final VrsMode? vrs;
   final String? performanceProfile;
@@ -87,6 +94,7 @@ class GamePerfProfile {
     PerfField.scalingMode => scalingMode,
     PerfField.scalingFilter => scalingFilter,
     PerfField.sharpness => sharpness,
+    PerfField.displayScalePercent => displayScalePercent,
     PerfField.allowTearing => allowTearing,
     PerfField.vrs => vrs,
     PerfField.performanceProfile => performanceProfile,
@@ -115,6 +123,7 @@ class GamePerfProfile {
     scalingMode: scalingMode ?? base.scalingMode,
     scalingFilter: scalingFilter ?? base.scalingFilter,
     sharpness: sharpness ?? base.sharpness,
+    displayScalePercent: displayScalePercent ?? base.displayScalePercent,
     allowTearing: allowTearing ?? base.allowTearing,
     vrs: vrs ?? base.vrs,
     performanceProfile: performanceProfile ?? base.performanceProfile,
@@ -141,6 +150,9 @@ class GamePerfProfile {
         ? value as ScalingFilter?
         : scalingFilter,
     sharpness: field == PerfField.sharpness ? value as int? : sharpness,
+    displayScalePercent: field == PerfField.displayScalePercent
+        ? value as int?
+        : displayScalePercent,
     allowTearing: field == PerfField.allowTearing
         ? value as bool?
         : allowTearing,
@@ -173,6 +185,7 @@ class GamePerfProfile {
     scalingMode: scalingMode,
     scalingFilter: scalingFilter,
     sharpness: sharpness,
+    displayScalePercent: displayScalePercent,
     allowTearing: allowTearing,
     vrs: vrs,
     performanceProfile: performanceProfile,
@@ -199,6 +212,7 @@ class GamePerfProfile {
     scalingMode: scalingMode,
     scalingFilter: scalingFilter,
     sharpness: sharpness,
+    displayScalePercent: displayScalePercent,
     allowTearing: allowTearing,
     vrs: vrs,
     performanceProfile: performanceProfile,
@@ -242,6 +256,7 @@ class GamePerfProfile {
       scalingMode: e('scalingMode', ScalingMode.values),
       scalingFilter: e('scalingFilter', ScalingFilter.values),
       sharpness: i('sharpness'),
+      displayScalePercent: i('displayScalePercent'),
       allowTearing: json['allowTearing'] is bool
           ? json['allowTearing']! as bool
           : null,

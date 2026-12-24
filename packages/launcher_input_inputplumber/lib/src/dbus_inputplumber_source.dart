@@ -5,6 +5,9 @@ import 'dart:async';
 
 import 'package:dbus/dbus.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_source.dart';
+import 'package:logging/logging.dart';
+
+final _log = Logger('input');
 
 const _service = 'org.shadowblip.InputPlumber';
 const _defaultComposite = '/org/shadowblip/InputPlumber/CompositeDevice0';
@@ -13,9 +16,15 @@ const _compositeIface = 'org.shadowblip.Input.CompositeDevice';
 const _targetIface = 'org.shadowblip.Input.DBusDevice';
 const _virtualIface = 'org.shadowblip.Input.Target';
 const _root = '/org/shadowblip/InputPlumber';
+const _targetNamespace = '$_root/devices/target';
 const _properties = 'org.freedesktop.DBus.Properties';
 const _objectManager = 'org.freedesktop.DBus.ObjectManager';
 const _timeout = Duration(seconds: 3);
+
+/// Tight timeout for latency-sensitive intercept mode switches (overlay open /
+/// close): a local D-Bus property write completes in a few ms, and a slow call
+/// must never wedge the mode queue past the 2 s isolation budget.
+const _fastTimeout = Duration(milliseconds: 700);
 final _compositePattern = RegExp('^$_root/CompositeDevice[0-9]+\$');
 
 /// Sonde : InputPlumber est-il présent sur le bus système ? Faux en cas
@@ -38,6 +47,7 @@ class DBusInputPlumberSource implements InputPlumberSource {
 
   final String _preferredPath;
   String _compositePath;
+  String _activeTargetPath = _fallbackTarget;
   DBusClient? _client;
   DBusRemoteObject? _composite;
   final _events = StreamController<InputPlumberEvent>.broadcast();
@@ -54,10 +64,13 @@ class DBusInputPlumberSource implements InputPlumberSource {
         path: DBusObjectPath(_compositePath),
       );
 
-  Future<T> _guard<T>(Future<T> Function() call) async {
+  Future<T> _guard<T>(
+    Future<T> Function() call, {
+    Duration timeout = _timeout,
+  }) async {
     try {
       // Un service qui redémarre ne doit pas bloquer les écritures suivantes.
-      return await call().timeout(_timeout);
+      return await call().timeout(timeout);
     } on DBusMethodResponseException catch (e) {
       throw InputPlumberException('${e.errorName}: ${e.response.values}');
     } on Object catch (e) {
@@ -72,30 +85,38 @@ class DBusInputPlumberSource implements InputPlumberSource {
       });
 
   @override
-  Future<int> readInterceptMode() => _guard(() async {
-        final v = await _obj.getProperty(_compositeIface, 'InterceptMode');
-        return v.asUint32();
-      });
+  Future<int> readInterceptMode() => _guard(
+        () async {
+          final v = await _obj.getProperty(_compositeIface, 'InterceptMode');
+          return v.asUint32();
+        },
+        timeout: _fastTimeout,
+      );
 
   @override
-  Future<void> setInterceptMode(int mode) => _guard(() async {
-        await _obj.setProperty(
-            _compositeIface, 'InterceptMode', DBusUint32(mode));
-      });
+  Future<void> setInterceptMode(int mode) => _guard(
+        () async {
+          await _obj.setProperty(
+              _compositeIface, 'InterceptMode', DBusUint32(mode));
+        },
+        timeout: _fastTimeout,
+      );
 
   @override
-  Future<void> setInterceptActivation(InterceptActivation activation) =>
-      _guard(() async {
-        await _obj.callMethod(
-          _compositeIface,
-          'SetInterceptActivation',
-          [
-            DBusArray.string(activation.buttons),
-            DBusString(activation.target),
-          ],
-          replySignature: DBusSignature(''),
-        );
-      });
+  Future<void> setInterceptActivation(InterceptActivation activation) => _guard(
+        () async {
+          await _obj.callMethod(
+            _compositeIface,
+            'SetInterceptActivation',
+            [
+              DBusArray.string(activation.buttons),
+              DBusString(activation.target),
+            ],
+            replySignature: DBusSignature(''),
+          );
+        },
+        timeout: _fastTimeout,
+      );
 
   @override
   Future<void> setTargetDevices(List<String> types) => _guard(() async {
@@ -242,12 +263,16 @@ class DBusInputPlumberSource implements InputPlumberSource {
   Future<void> refresh() => _guard(() async {
         _compositePath = await _findComposite();
         _composite = null;
-        final old = _signals;
-        if (old == null || _events.isClosed) return;
-        // Remplacé sans attendre : deux appels ne doublent pas l'abonnement.
-        final cancelled = old.cancel();
-        _signals = _openSignals();
-        await cancelled;
+        final target = await _targetPath();
+        if (target != _activeTargetPath) {
+          _activeTargetPath = target;
+          _log.info(
+            'InputPlumber target updated: composite=$_compositePath target=$target',
+          );
+        }
+        if (_signals == null && !_events.isClosed) {
+          _signals = _openSignals();
+        }
       });
 
   /// La manette habituelle, sinon la première annoncée.
@@ -267,24 +292,33 @@ class DBusInputPlumberSource implements InputPlumberSource {
 
   @override
   Stream<InputPlumberEvent> get events {
-    _signals ??= _openSignals();
+    if (_signals == null && !_events.isClosed) {
+      _signals = _openSignals();
+      unawaited(
+        _targetPath().then((path) {
+          _activeTargetPath = path;
+          _log.info(
+            'InputPlumber listening: composite=$_compositePath target=$path',
+          );
+        }),
+      );
+    }
     return _events.stream;
   }
 
+  /// Un seul abonnement stable sur le namespace des cibles D-Bus : évite les
+  /// cycles RemoveMatch/AddMatch et les courses lors des reconnexions USB.
   StreamSubscription<DBusSignal> _openSignals() {
-    final stream = _targetPath().asStream().asyncExpand(
-          (path) => DBusRemoteObjectSignalStream(
-            object: DBusRemoteObject(
-              _client ??= DBusClient.system(),
-              name: _service,
-              path: DBusObjectPath(path),
-            ),
-            interface: _targetIface,
-            name: 'InputEvent',
-          ),
-        );
+    final stream = DBusSignalStream(
+      _client ??= DBusClient.system(),
+      sender: _service,
+      pathNamespace: DBusObjectPath(_targetNamespace),
+      interface: _targetIface,
+      name: 'InputEvent',
+    );
     return stream.listen(
       (signal) {
+        if (signal.path.value != _activeTargetPath) return;
         if (signal.values.length < 2) return;
         _events.add(
           InputPlumberEvent(

@@ -92,6 +92,8 @@ void main() {
     addNode('event3', 'Wacom Stylus Controller');
     addNode('event4', 'Gaming Mouse Controller');
     addNode('event5', 'Xbox Wireless Controller');
+    addNode('event6', 'DualSense Wireless Controller Motion Sensors');
+    addNode('event7', 'DualSense Wireless Controller Headset Jack');
 
     final found = InputDiscovery.scan(
       byIdDirPath: byId.path,
@@ -104,6 +106,8 @@ void main() {
     expect(byName['DualSense Wireless Controller Touchpad'], isFalse);
     expect(byName['Wacom Stylus Controller'], isFalse);
     expect(byName['Gaming Mouse Controller'], isFalse);
+    expect(byName['DualSense Wireless Controller Motion Sensors'], isFalse);
+    expect(byName['DualSense Wireless Controller Headset Jack'], isFalse);
     expect(byName['Xbox Wireless Controller'], isTrue);
   });
 
@@ -126,5 +130,125 @@ void main() {
 
     expect(touchEvents, isEmpty);
     expect(padEvents, hasLength(1));
+  });
+
+  test(
+      'excludeVirtualDevices skips uinput/uhid/BUS_VIRTUAL but keeps real BT/USB',
+      () {
+    final temp = Directory.systemTemp.createTempSync('discovery_virtual_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+
+    final byId = Directory('${temp.path}/by-id')..createSync();
+    final devInput = Directory('${temp.path}/dev')..createSync();
+    final sysInput = Directory('${temp.path}/sys')..createSync();
+
+    // Fake sysfs target trees mimicking Linux kernel layouts.
+    final fakeVirtualUinput = Directory('${temp.path}/virtual/input/input10')
+      ..createSync(recursive: true);
+    final fakeVirtualUhid =
+        Directory('${temp.path}/virtual/misc/uhid/0005:054C:0CE6.0001')
+          ..createSync(recursive: true);
+    final fakeRealBtUhid =
+        Directory('${temp.path}/virtual/misc/uhid/0005:054C:0CE6.0002')
+          ..createSync(recursive: true);
+    final fakeRealUsb =
+        Directory('${temp.path}/pci0000:00/usb1/0003:054C:0CE6.0003')
+          ..createSync(recursive: true);
+    final fakeBusVirtual = Directory('${temp.path}/plain/bus_virtual')
+      ..createSync(recursive: true);
+    // InputPlumber virtual ds5 uhid: BUS_USB (0003), empty phys, synthetic MAC
+    // in uniq. Must still be classified as virtualTarget.
+    final fakeInputPlumberDs5 =
+        Directory('${temp.path}/virtual/misc/uhid/0003:054C:0CE6.000C')
+          ..createSync(recursive: true);
+
+    void addNode(
+      String event,
+      String name, {
+      required Directory target,
+      required String bustype,
+      String? phys,
+      String? uniq,
+    }) {
+      File('${devInput.path}/$event').createSync();
+      File('${target.path}/name').writeAsStringSync('$name\n');
+      Directory('${target.path}/id').createSync(recursive: true);
+      File('${target.path}/id/bustype').writeAsStringSync('$bustype\n');
+      if (phys != null) {
+        File('${target.path}/phys').writeAsStringSync('$phys\n');
+      }
+      if (uniq != null) {
+        File('${target.path}/uniq').writeAsStringSync('$uniq\n');
+      }
+      Directory('${sysInput.path}/$event').createSync(recursive: true);
+      Link('${sysInput.path}/$event/device').createSync(target.path);
+    }
+
+    addNode(
+      'event1',
+      'Microsoft X-Box 360 pad',
+      target: fakeVirtualUinput,
+      bustype: '0003',
+    );
+    addNode(
+      'event2',
+      'Sony Interactive Entertainment DualSense Wireless Controller',
+      target: fakeVirtualUhid,
+      bustype: '0005',
+    );
+    addNode(
+      'event3',
+      'DualSense Wireless Controller',
+      target: fakeRealBtUhid,
+      bustype: '0005',
+      phys: '1c:91:80:aa:bb:cc',
+      uniq: '90:b6:85:11:22:33',
+    );
+    addNode(
+      'event4',
+      'DualSense Wireless Controller USB',
+      target: fakeRealUsb,
+      bustype: '0003',
+    );
+    addNode(
+      'event5',
+      'Virtual Bus Controller',
+      target: fakeBusVirtual,
+      bustype: '0006',
+    );
+    addNode(
+      'event6',
+      'Sony Interactive Entertainment DualSense Wireless Controller',
+      target: fakeInputPlumberDs5,
+      bustype: '0003',
+      phys: '',
+      uniq: '9d:4c:d6:d5:05:02',
+    );
+
+    final all = InputDiscovery.scan(
+      byIdDirPath: byId.path,
+      devInputDirPath: devInput.path,
+      sysInputDirPath: sysInput.path,
+    );
+    final origins = {
+      for (final d in all) d.eventPath.split('/').last: d.origin
+    };
+    expect(origins['event1'], InputDeviceOrigin.virtualTarget);
+    expect(origins['event2'], InputDeviceOrigin.virtualTarget);
+    expect(origins['event3'], InputDeviceOrigin.external);
+    expect(origins['event4'], InputDeviceOrigin.external);
+    expect(origins['event5'], InputDeviceOrigin.virtualTarget);
+    expect(origins['event6'], InputDeviceOrigin.virtualTarget);
+
+    final filtered = InputDiscovery.scan(
+      excludeVirtualDevices: true,
+      byIdDirPath: byId.path,
+      devInputDirPath: devInput.path,
+      sysInputDirPath: sysInput.path,
+    );
+    expect(filtered.map((d) => d.eventPath.split('/').last).toList(), [
+      'event3',
+      'event4',
+    ]);
   });
 }

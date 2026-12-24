@@ -1,9 +1,10 @@
 // What each line of the quick menu shows: icons, labels and the value of a
 // row, derived so that a row only rebuilds when its own content changes.
 
-import 'package:flutter/widgets.dart' show IconData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show IconData, Icons;
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -15,6 +16,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 
@@ -24,19 +26,40 @@ export 'package:switch_launcher/src/features/quick_menu/models/perf_presentation
 IconData quickIcon(QuickItem item) => switch (item) {
   final QuickRow row => quickIcons[row]!,
   QuickPin(:final option) => option.icon,
+  QuickSectionToggle.mako => Icons.animation_rounded,
+  QuickSectionToggle.optiscaler => Icons.high_quality_rounded,
+  QuickSectionToggle() => Icons.tune_rounded,
 };
 
 String quickLabel(QuickItem item) => switch (item) {
   final QuickRow row => quickRowLabels[row]!,
   QuickPin(:final option) => option.label,
+  QuickSectionToggle.mako => 'MAKO',
+  QuickSectionToggle.optiscaler => 'OptiScaler',
+  QuickSectionToggle() => 'Expert settings',
+};
+
+/// Whether an [EnhancementOption] is a pure binary on/off switch.
+bool isQuickToggleOption(EnhancementOption option) =>
+    option.choices.length == 2 &&
+    option.choices[0].id == 'off' &&
+    option.choices[1].id == 'on';
+
+/// Whether [item] should be presented and toggled as a binary on/off switch.
+bool isQuickToggleItem(QuickItem item) => switch (item) {
+  QuickRow.cpuBoost || QuickRow.smt => true,
+  QuickPin(:final option) => isQuickToggleOption(option),
+  _ => false,
 };
 
 String quickPercent(double? v) => '${((v ?? 0) * 100).round()} %';
 
-/// The content of one row; [fraction] is null for the rows without a slider.
+/// The content of one row; [fraction] is non-null for full-height slider bars,
+/// and [toggle] is non-null for binary switch rows.
 typedef QuickRowView = ({
   String text,
   double? fraction,
+  bool? toggle,
   String? detail,
   bool blocked,
 });
@@ -48,23 +71,48 @@ final quickRowViewProvider = Provider.autoDispose
       switch (item) {
         case QuickPin(:final option):
           return _pinView(ref, option, strings);
+        case QuickSectionToggle():
+          return (
+            text: '',
+            fraction: null,
+            toggle: null,
+            detail: null,
+            blocked: false,
+          );
         case final QuickRow own:
           row = own;
       }
+      final perf = ref.watch(perfMenuProvider);
+      final appId = perf.appId;
+      final effectiveGyro = ref.watch(
+        controllerProfilesProvider.select(
+          (p) => appId == null
+              ? (p.global.gyro ?? GyroConfig.off)
+              : (p.forApp(appId).gyro ?? p.global.gyro ?? GyroConfig.off),
+        ),
+      );
       final values = _Values(
         strings,
         ref.watch(quickSettingsProvider),
-        ref.watch(perfMenuProvider),
+        perf,
         ref.watch(audioRoutesProvider),
         ref.watch(eppStateProvider),
+        effectiveGyro,
       );
       return (
         text: values.text(row),
         fraction: values.fraction(row),
+        toggle: values.toggle(row),
         detail: values.detail(row),
         blocked: rowBlockedReason(row, values.settings, values.perf) != null,
       );
     });
+
+double? _pinFraction(EnhancementOption option, String value) {
+  if (option.key != 'optiscaler_sharpness') return null;
+  if (value == 'auto' || value == 'off') return 0;
+  return (double.tryParse(value) ?? 0).clamp(0.0, 1.0);
+}
 
 QuickRowView _pinView(Ref ref, EnhancementOption option, AppStrings strings) {
   final value = ref.watch(quickEnhancementsProvider.select((v) => v[option]));
@@ -81,7 +129,8 @@ QuickRowView _pinView(Ref ref, EnhancementOption option, AppStrings strings) {
               .isLoaded(enhancementOf(option), appId);
   return (
     text: strings.text(option.choice(value).label),
-    fraction: null,
+    fraction: _pinFraction(option, value),
+    toggle: isQuickToggleOption(option) ? value == 'on' : null,
     detail: obstacle != null
         ? strings.text(obstacle)
         : follows
@@ -98,6 +147,7 @@ class _Values {
     this.perf,
     this.audioRoutes,
     this.epp,
+    this.gyro,
   );
 
   final AppStrings strings;
@@ -105,6 +155,7 @@ class _Values {
   final PerfMenuState perf;
   final List<AudioRoute> audioRoutes;
   final EppState epp;
+  final GyroConfig gyro;
 
   String text(QuickRow row) {
     final tdp = settings.tdp;
@@ -145,18 +196,28 @@ class _Values {
       QuickRow.epp =>
         epp.current == null ? '—' : eppPreferenceLabel(strings, epp.current!),
       QuickRow.sharpness => '${display.sharpness ?? 0}',
+      QuickRow.gyroMode => gyroModeLabel(strings, gyro.mode),
       QuickRow.wifi ||
       QuickRow.bluetooth ||
       QuickRow.airplane ||
       QuickRow.touchpad ||
       QuickRow.gyroscope ||
       QuickRow.performance ||
+      QuickRow.mako ||
+      QuickRow.optiscaler => '',
       QuickRow.advanced => '',
     };
   }
 
   static double _fraction(int value, int min, int max) =>
       max == min ? 0 : (value - min) / (max - min);
+
+  /// Non-null for binary on/off rows rendered with a toggle switch.
+  bool? toggle(QuickRow row) => switch (row) {
+    QuickRow.cpuBoost => settings.cpuBoost ?? false,
+    QuickRow.smt => settings.smtEnabled ?? false,
+    _ => null,
+  };
 
   /// Null for the rows without a slider.
   double? fraction(QuickRow row) {

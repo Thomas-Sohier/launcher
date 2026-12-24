@@ -163,7 +163,7 @@ class _ControllerBatteriesSlot extends ConsumerWidget {
     )) {
       return const SizedBox.shrink();
     }
-    final batteries = ref.watch(controllerBatteriesProvider);
+    final batteries = ref.watch(visibleControllerBatteriesProvider);
     if (batteries.isEmpty) return const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,

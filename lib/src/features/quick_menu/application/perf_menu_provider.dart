@@ -94,6 +94,32 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
             if (fps == 0 || screenRates.any((hz) => hz % fps == 0)) fps,
         ];
 
+  /// Computes the target display refresh rate to pair with [fpsLimit] given
+  /// the panel's supported [screenRates] and [currentRefresh]. Returns null
+  /// when no refresh rate change is needed or [screenRates] is empty.
+  static int? targetRefreshRateForFps(
+    int fpsLimit,
+    List<int> screenRates,
+    int? currentRefresh,
+  ) {
+    if (screenRates.isEmpty) return null;
+    final sorted = [...screenRates]..sort();
+    final maxHz = sorted.last;
+    if (fpsLimit == 0) {
+      if (currentRefresh == null || currentRefresh < maxHz) return maxHz;
+      return null;
+    }
+    for (final hz in sorted) {
+      if (hz >= fpsLimit && hz % fpsLimit == 0) {
+        return hz;
+      }
+    }
+    if (currentRefresh == null || fpsLimit > currentRefresh) {
+      return maxHz;
+    }
+    return null;
+  }
+
   @override
   PerfMenuState build() => PerfMenuState.unavailable;
 
@@ -197,28 +223,41 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     applier: ref.read(perfProfileApplierProvider),
   );
 
-  Future<void> _record(
+  Future<void> _record(_ProfileTarget target, PerfField field, Object? value) =>
+      _recordFields(target, [(field, value)]);
+
+  Future<void> _recordFields(
     _ProfileTarget target,
-    PerfField field,
-    Object? value,
+    List<(PerfField, Object?)> updates,
   ) async {
+    if (updates.isEmpty) return;
     final (appId: id, profiles: notifier, :loaded, :applier) = target;
     final profiles = await loaded;
-    Log.perf.info(
-      'profile ${id != null ? 'of "$id"' : 'global'}: '
-      '${field.name} = $value',
-    );
-    if (id != null) {
-      final current = profiles.apps[id] ?? GamePerfProfile.empty;
-      await notifier.setApp(
-        id,
-        current.withEnabled(enabled: true).withField(field, value),
+    for (final (field, value) in updates) {
+      Log.perf.info(
+        'profile ${id != null ? 'of "$id"' : 'global'}: '
+        '${field.name} = $value',
       );
+    }
+    if (id != null) {
+      var next = (profiles.apps[id] ?? GamePerfProfile.empty).withEnabled(
+        enabled: true,
+      );
+      for (final (field, value) in updates) {
+        next = next.withField(field, value);
+      }
+      await notifier.setApp(id, next);
       if (ref.mounted) state = state.copyWith(hasOverride: true);
     } else {
-      await notifier.setGlobal(profiles.global.withField(field, value));
+      var next = profiles.global;
+      for (final (field, value) in updates) {
+        next = next.withField(field, value);
+      }
+      await notifier.setGlobal(next);
     }
-    applier.markTouched(field);
+    for (final (field, _) in updates) {
+      applier.markTouched(field);
+    }
   }
 
   /// Un cran sur une ligne d'affichage ou d'overlay. Lève
@@ -253,10 +292,29 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         if (next == current) return;
         await prepare();
         await display.setFpsLimit(next);
-        if (ref.mounted) {
-          state = state.copyWith(display: _with(state.display, fpsLimit: next));
+        final targetHz = targetRefreshRateForFps(
+          next,
+          s.display.screenRates,
+          s.display.refreshRate,
+        );
+        final updateRefresh =
+            targetHz != null && targetHz != s.display.refreshRate;
+        if (updateRefresh) {
+          await display.setRefreshRate(targetHz);
         }
-        await _record(target, PerfField.fpsLimit, next);
+        if (ref.mounted) {
+          state = state.copyWith(
+            display: _with(
+              state.display,
+              fpsLimit: next,
+              refreshRate: updateRefresh ? targetHz : null,
+            ),
+          );
+        }
+        await _recordFields(target, [
+          (PerfField.fpsLimit, next),
+          if (updateRefresh) (PerfField.refreshRate, targetHz),
+        ]);
       case QuickRow.scalingFilter:
         final current = s.display.scalingFilter;
         if (current == null) return;
@@ -334,11 +392,12 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
   static DisplayPerfState _with(
     DisplayPerfState d, {
     int? fpsLimit,
+    int? refreshRate,
     ScalingFilter? scalingFilter,
     int? sharpness,
   }) => DisplayPerfState(
     fpsLimit: fpsLimit ?? d.fpsLimit,
-    refreshRate: d.refreshRate,
+    refreshRate: refreshRate ?? d.refreshRate,
     scalingFilter: scalingFilter ?? d.scalingFilter,
     scalingMode: d.scalingMode,
     sharpness: sharpness ?? d.sharpness,

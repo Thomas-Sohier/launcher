@@ -91,10 +91,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   bool _isolated = false;
   int? _initialMode;
   int? _appliedMode;
+  bool _activationApplied = false;
+  int _modeRequestSeq = 0;
   String? _initialProfilePath;
   String? _baseProfileYaml;
   bool _hasBaseProfileYaml = false;
   Map<String, String> _paddleMappings = const {};
+  InputPlumberGyroFallback? _gyroFallback;
   String? _patchedProfileYaml;
   bool _profileApplied = false;
   Future<void>? _disposal;
@@ -166,6 +169,8 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
           eventPath: 'inputplumber:CompositeDevice0',
           name: name,
           isGamepad: true,
+          origin: InputDeviceOrigin.builtin,
+          virtualTarget: currentTargetGamepad,
         ),
       ];
       _devices.add(_currentDevices);
@@ -194,9 +199,11 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       _patchedProfileYaml = patchInputPlumberProfile(
         baseYaml,
         paddleMappings: _paddleMappings,
+        gyroFallback: _gyroFallback,
       );
       await _source.loadProfileFromYaml(_patchedProfileYaml!);
       _profileApplied = true;
+      _activationApplied = false;
     } on Object catch (e) {
       _profileApplied = false;
       _log.warning('InputPlumber: cannot apply launcher profile', e);
@@ -222,10 +229,23 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     if (!_started || _disposed) return;
     try {
       await _source.setTargetDevices(_targetDevices);
+      _updateVirtualTargetInfo();
     } on Object catch (e) {
       _errors.add('InputPlumber: $e');
       if (!_restoring) rethrow;
     }
+  }
+
+  void _updateVirtualTargetInfo() {
+    if (_currentDevices.isEmpty || _devices.isClosed) return;
+    _currentDevices = List.unmodifiable([
+      for (final d in _currentDevices)
+        if (d.origin == InputDeviceOrigin.builtin)
+          d.copyWith(virtualTarget: currentTargetGamepad)
+        else
+          d,
+    ]);
+    _devices.add(_currentDevices);
   }
 
   /// Re-patche le profil à partir du YAML de base mis en cache avec
@@ -235,6 +255,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     final validated = patchInputPlumberProfile(
       _hasBaseProfileYaml ? _baseProfileYaml : null,
       paddleMappings: mappings,
+      gyroFallback: _gyroFallback,
     );
     _paddleMappings = Map<String, String>.unmodifiable(mappings);
     if (!_started || _disposed) return;
@@ -246,13 +267,53 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         patched = patchInputPlumberProfile(
           _baseProfileYaml,
           paddleMappings: _paddleMappings,
+          gyroFallback: _gyroFallback,
         );
       } else {
         patched = validated;
       }
+      if (_profileApplied && _patchedProfileYaml == patched) return;
       _patchedProfileYaml = patched;
       await _source.loadProfileFromYaml(patched);
       _profileApplied = true;
+      _activationApplied = false;
+    } on Object catch (e) {
+      _profileApplied = false;
+      _errors.add('InputPlumber: $e');
+      if (!_restoring) rethrow;
+    }
+  }
+
+  /// Re-patche le profil à partir du YAML de base mis en cache avec
+  /// [fallback] (gyro fallback vers souris ou stick droit, ou `null` pour
+  /// le retirer) puis recharge le profil.
+  Future<void> setGyroFallback(InputPlumberGyroFallback? fallback) async {
+    // Valide tout de suite les entrées (lève ArgumentError si invalide).
+    final validated = patchInputPlumberProfile(
+      _hasBaseProfileYaml ? _baseProfileYaml : null,
+      paddleMappings: _paddleMappings,
+      gyroFallback: fallback,
+    );
+    _gyroFallback = fallback;
+    if (!_started || _disposed) return;
+    try {
+      final String patched;
+      if (!_hasBaseProfileYaml) {
+        _baseProfileYaml = await _source.readProfileYaml();
+        _hasBaseProfileYaml = true;
+        patched = patchInputPlumberProfile(
+          _baseProfileYaml,
+          paddleMappings: _paddleMappings,
+          gyroFallback: _gyroFallback,
+        );
+      } else {
+        patched = validated;
+      }
+      if (_profileApplied && _patchedProfileYaml == patched) return;
+      _patchedProfileYaml = patched;
+      await _source.loadProfileFromYaml(patched);
+      _profileApplied = true;
+      _activationApplied = false;
     } on Object catch (e) {
       _profileApplied = false;
       _errors.add('InputPlumber: $e');
@@ -301,13 +362,20 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   // --- Coupure du service ----------------------------------------------------
 
   void _onLink(InputPlumberLink link) {
-    if (_disposed || (link == InputPlumberLink.changed && !_lost)) return;
+    if (_disposed) return;
+    if (link == InputPlumberLink.changed && !_lost) {
+      // A detached controller handle (e.g. Legion Go Joy-Con) dropped or
+      // reconnected: release any held launcher keys so nothing stays stuck.
+      _releaseHeld();
+      return;
+    }
     if (!_lost) {
       _lost = true;
       _log.warning('InputPlumber controller lost, waiting for its return');
     }
     _linkEpoch++;
     _appliedMode = null;
+    _activationApplied = false;
     _profileApplied = false;
     _releaseHeld();
     _restoring = true;
@@ -373,12 +441,14 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
               patchInputPlumberProfile(
                 _baseProfileYaml,
                 paddleMappings: _paddleMappings,
+                gyroFallback: _gyroFallback,
               );
           if (stale()) return;
           _patchedProfileYaml = patched;
           await _source.loadProfileFromYaml(patched);
           if (stale()) return;
           _profileApplied = true;
+          _activationApplied = false;
         }
         _appliedMode = null;
         await _applyMode();
@@ -414,20 +484,27 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       _appForeground && !_isolated ? InterceptMode.pass : InterceptMode.always;
 
   Future<void> _applyMode() {
-    // Sérialise : deux changements rapides ne se croisent pas sur le bus.
-    final next = _modeQueue.catchError((Object _) {}).then((_) => _applyNow());
+    // Sérialise et coalesce : si une demande plus récente arrive pendant
+    // qu'un appel D-Bus précédent attend, les demandes intermédiaires obsolètes
+    // sont sautées au lieu d'empiler des timeouts sur le bus.
+    final seq = ++_modeRequestSeq;
+    final next =
+        _modeQueue.catchError((Object _) {}).then((_) => _applyNow(seq));
     _modeQueue = next.catchError((Object _) {});
     return next;
   }
 
-  Future<void> _applyNow() async {
+  Future<void> _applyNow(int seq) async {
     if (_disposed && _initialMode == null) return;
+    if (seq != _modeRequestSeq) return;
     final mode = _wantedMode;
     final epoch = _linkEpoch;
     try {
-      if (mode == InterceptMode.pass) {
+      if (mode == InterceptMode.pass && !_activationApplied) {
         await _source.setInterceptActivation(passActivation);
+        if (epoch == _linkEpoch) _activationApplied = true;
       }
+      if (seq != _modeRequestSeq) return;
       if (_appliedMode != mode) {
         await _source.setInterceptMode(mode);
         _log.info(
@@ -438,6 +515,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       // Une coupure pendant l'écriture : le service ne l'a pas forcément.
       if (epoch == _linkEpoch) _appliedMode = mode;
     } on Object catch (e) {
+      if (epoch == _linkEpoch) _appliedMode = null;
       if (!_restoring) {
         _log.warning('InputPlumber intercept mode $mode failed', e);
       }

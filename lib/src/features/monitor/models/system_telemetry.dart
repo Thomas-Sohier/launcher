@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 class SystemTelemetry {
   SystemTelemetry({
     this.cpuPercent,
-    List<int> corePercents = const [],
+    List<int?> corePercents = const [],
     this.gpuPercent,
     this.gpuClockMhz,
     this.ramUsedBytes,
@@ -36,8 +36,16 @@ class SystemTelemetry {
   /// Aggregate CPU utilization (0..100).
   final int? cpuPercent;
 
-  /// Per-logical-core CPU utilization (0..100 each).
-  final List<int> corePercents;
+  /// Per-logical-core CPU utilization (0..100 each), or `null` for an offline
+  /// core.
+  final List<int?> corePercents;
+
+  /// Number of online logical cores represented in [corePercents].
+  int get onlineCoreCount => corePercents.where((c) => c != null).length;
+
+  /// Total number of logical cores represented in [corePercents] (online +
+  /// offline).
+  int get totalCoreCount => corePercents.length;
 
   /// GPU busy percentage (0..100).
   final int? gpuPercent;

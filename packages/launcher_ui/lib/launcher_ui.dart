@@ -23,6 +23,7 @@ export 'src/widgets/app_placeholder_cover.dart';
 export 'src/widgets/artwork_image.dart';
 export 'src/widgets/content_switcher.dart';
 export 'src/widgets/controller_hints.dart';
+export 'src/widgets/filled_level_bar.dart';
 export 'src/widgets/focus_feedback.dart';
 export 'src/widgets/focus_frame.dart';
 export 'src/widgets/launch_screen.dart';

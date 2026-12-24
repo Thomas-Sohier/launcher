@@ -139,6 +139,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       ref.read(settingsProvider).gameFolders.length + 1,
       (i) => i,
     ),
+    GameConfigSubPage() => const [],
     ApplicationSubPage(:final id) => _applicationRows(_entry(id)),
   };
 
@@ -157,7 +158,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     final editable = switch (state.subPage) {
       null || SubMenuSubPage() => state.row?.editor != null,
       ApplicationSubPage() => kApplicationRows[state.rowIndex].editor != null,
-      GameFoldersSubPage() => false,
+      GameFoldersSubPage() || GameConfigSubPage() => false,
     };
     if (_busy || !state.onContent || !editable) return false;
     state = state.copyWith(editValue: value);
@@ -190,6 +191,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
                 large: large,
               );
       case GameFoldersSubPage():
+      case GameConfigSubPage():
         next = null;
     }
     if (next == null || next == value) return false;
@@ -293,6 +295,13 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     return true;
   }
 
+  /// Opens the global Game configuration sub-page inside the Settings tree.
+  bool openGameConfig() {
+    if (_busy || state.subPage != null) return false;
+    _open(GameConfigSubPage(state.rowIndex));
+    return true;
+  }
+
   /// Opens the declarative sub-menu belonging to the focused row.
   bool openSubMenu() {
     if (_busy || state.subPage != null) return false;
@@ -351,6 +360,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       case GameFoldersSubPage():
         final count = config.settings.gameFolders.length;
         if (state.rowIndex > count) state = state.copyWith(rowIndex: count);
+      case GameConfigSubPage():
+        break;
       case SubMenuSubPage():
         break;
       case null:

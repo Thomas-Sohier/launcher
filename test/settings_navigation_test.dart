@@ -482,6 +482,7 @@ void main() {
         'Battery',
         'Charge limit',
         'Low battery warning',
+        'Controller low battery warning',
         'Auto eco mode',
         'AC / Battery profile',
       ],
@@ -502,7 +503,7 @@ void main() {
         chargeLimit: true,
         hasBattery: true,
       ),
-      [1, 2, 3, 5, 6, 7, 8],
+      [1, 2, 3, 5, 6, 7, 8, 9],
     );
     final ecoRow = power.rows.firstWhere((r) => r.label == 'Auto eco mode');
     expect(

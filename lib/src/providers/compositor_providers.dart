@@ -128,37 +128,56 @@ final processPortProvider = Provider<ProcessPort>((ref) {
   ref.onDispose(port.dispose);
   // Read at each launch: resolve the game's unified config once, apply
   // enhancements, and wrap the command/env with CPU affinity when requested.
-  return EnhancedProcess(
-    port,
-    (application) async {
-      final prepared = await ref
-          .read(enhancementSessionProvider)
-          .prepare(application);
-      final profiles = await ref.read(perfProfilesProvider.future);
-      final config = profiles.resolveConfigForGame(application.id);
-      final cores = config.cpuAffinityCores;
-      if (cores == null || cores <= 0) return prepared;
-      final topology = await ref.read(cpuTopologyProvider.future);
-      final cpuIds = topology.logicalCpusFor(
-        physicalCores: cores,
-        smtEnabled: config.smtEnabled ?? true,
+  return EnhancedProcess(port, (application) async {
+    var prepared = await ref
+        .read(enhancementSessionProvider)
+        .prepare(application);
+    final profiles = await ref.read(perfProfilesProvider.future);
+    final config = profiles.resolveConfigForGame(application.id);
+    if (config.displayScalePercent case final percent?
+        when percent >= 100 && percent <= 250) {
+      final factor = percent / 100.0;
+      final gdkScale = factor.round().clamp(1, 3);
+      final gdkDpiScale = factor / gdkScale;
+      final spec = prepared.launchSpec;
+      prepared = _AffinityPrepared(
+        prepared,
+        spec.copyWith(
+          environment: {
+            ...spec.environment,
+            'QT_SCALE_FACTOR': factor.toStringAsFixed(2),
+            'QT_AUTO_SCREEN_SCALE_FACTOR': '0',
+            'GDK_SCALE': '$gdkScale',
+            'GDK_DPI_SCALE': gdkDpiScale.toStringAsFixed(3),
+          },
+        ),
       );
-      if (cpuIds.isEmpty) return prepared;
-      final strategy = selectCpuAffinityStrategy(
-        prepared.launchSpec,
-        exeRunner: ref.read(settingsProvider).exeRunner,
-      );
-      final nextSpec = strategy.apply(prepared.launchSpec, cpuIds);
-      if (nextSpec == prepared.launchSpec) return prepared;
       Log.process.info(
-        'cpu affinity for "${application.id}": '
-        'cores=$cores smt=${config.smtEnabled ?? true} cpus=${cpuIds.join(',')}',
+        'display scale for "${application.id}": $percent % '
+        '(QT_SCALE_FACTOR=${factor.toStringAsFixed(2)}, '
+        'GDK_SCALE=$gdkScale, GDK_DPI_SCALE=${gdkDpiScale.toStringAsFixed(3)})',
       );
-      return _AffinityPrepared(prepared, nextSpec);
-    },
-    onStoreIssue: (issue) =>
-        ref.read(enhancementSessionProvider).leftOut(issue),
-  );
+    }
+    final cores = config.cpuAffinityCores;
+    if (cores == null || cores <= 0) return prepared;
+    final topology = await ref.read(cpuTopologyProvider.future);
+    final cpuIds = topology.logicalCpusFor(
+      physicalCores: cores,
+      smtEnabled: config.smtEnabled ?? true,
+    );
+    if (cpuIds.isEmpty) return prepared;
+    final strategy = selectCpuAffinityStrategy(
+      prepared.launchSpec,
+      exeRunner: ref.read(settingsProvider).exeRunner,
+    );
+    final nextSpec = strategy.apply(prepared.launchSpec, cpuIds);
+    if (nextSpec == prepared.launchSpec) return prepared;
+    Log.process.info(
+      'cpu affinity for "${application.id}": '
+      'cores=$cores smt=${config.smtEnabled ?? true} cpus=${cpuIds.join(',')}',
+    );
+    return _AffinityPrepared(prepared, nextSpec);
+  }, onStoreIssue: (issue) => ref.read(enhancementSessionProvider).leftOut(issue));
 });
 
 final pausedSessionStoreProvider = Provider<PausedSessionStore>(

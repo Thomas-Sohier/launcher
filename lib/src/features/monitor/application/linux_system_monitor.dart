@@ -15,13 +15,13 @@ typedef SysDirLister = Future<List<String>> Function(String path);
 /// Cumulative jiffies from a single `/proc/stat` line.
 typedef CpuSample = ({int active, int total});
 
-/// Parsed `/proc/stat` snapshot.
-typedef ProcStatSnapshot = ({CpuSample? aggregate, List<CpuSample> cores});
+/// Parsed `/proc/stat` snapshot, keyed by logical CPU index.
+typedef ProcStatSnapshot = ({CpuSample? aggregate, Map<int, CpuSample> cores});
 
 /// Parses `/proc/stat` into aggregate and per-core CPU counters.
 ProcStatSnapshot parseProcStat(String raw) {
   CpuSample? aggregate;
-  final cores = <({int index, CpuSample sample})>[];
+  final cores = <int, CpuSample>{};
 
   for (final line in raw.split('\n')) {
     final trimmed = line.trim();
@@ -40,11 +40,34 @@ ProcStatSnapshot parseProcStat(String raw) {
       aggregate = sample;
     } else {
       final index = int.tryParse(key.substring(3));
-      if (index != null) cores.add((index: index, sample: sample));
+      if (index != null) cores[index] = sample;
     }
   }
-  cores.sort((a, b) => a.index.compareTo(b.index));
-  return (aggregate: aggregate, cores: [for (final c in cores) c.sample]);
+  return (aggregate: aggregate, cores: cores);
+}
+
+/// Parses a Linux CPU list such as `0-15` or `0-3,8-11` into sorted indices.
+List<int> parseCpuList(String raw) {
+  final indices = <int>{};
+  for (final part in raw.trim().split(',')) {
+    final token = part.trim();
+    if (token.isEmpty) continue;
+    final dash = token.indexOf('-');
+    if (dash < 0) {
+      final value = int.tryParse(token);
+      if (value != null && value >= 0) indices.add(value);
+    } else {
+      final start = int.tryParse(token.substring(0, dash).trim());
+      final end = int.tryParse(token.substring(dash + 1).trim());
+      if (start != null && end != null && start >= 0 && end >= start) {
+        for (var i = start; i <= end; i++) {
+          indices.add(i);
+        }
+      }
+    }
+  }
+  final sorted = indices.toList()..sort();
+  return sorted;
 }
 
 /// Computes integer utilization percentage (0..100) between two samples.
@@ -115,6 +138,7 @@ class LinuxSystemMonitor implements SystemMonitorPort {
   LinuxSystemMonitor({
     this.procRoot = '/proc',
     this.sysClassRoot = '/sys/class',
+    this.sysDevicesRoot = '/sys/devices',
     ProcFileReader? readFile,
     SysDirLister? listDirs,
   }) : _readFile = readFile ?? _defaultReadFile,
@@ -122,6 +146,7 @@ class LinuxSystemMonitor implements SystemMonitorPort {
 
   final String procRoot;
   final String sysClassRoot;
+  final String sysDevicesRoot;
   final ProcFileReader _readFile;
   final SysDirLister _listDirs;
 
@@ -135,12 +160,15 @@ class LinuxSystemMonitor implements SystemMonitorPort {
   @override
   Future<SystemTelemetry?> read() async {
     final statRaw = await _readFile(p.join(procRoot, 'stat'));
+    final presentRaw = await _readFile(
+      p.join(sysDevicesRoot, 'system', 'cpu', 'present'),
+    );
     final meminfoRaw = await _readFile(p.join(procRoot, 'meminfo'));
     final gpu = await _readDrm();
     final hwmon = await _readHwmon();
 
     int? cpuPercent;
-    var corePercents = const <int>[];
+    var corePercents = const <int?>[];
     if (statRaw != null) {
       final current = parseProcStat(statRaw);
       final previous = _previousStat;
@@ -149,13 +177,22 @@ class LinuxSystemMonitor implements SystemMonitorPort {
         if (previous.aggregate != null && current.aggregate != null) {
           cpuPercent = computeCpuUsage(previous.aggregate!, current.aggregate!);
         }
-        final count = previous.cores.length < current.cores.length
-            ? previous.cores.length
-            : current.cores.length;
-        if (count > 0) {
+        final present = presentRaw == null
+            ? const <int>[]
+            : parseCpuList(presentRaw);
+        final indices = present.isNotEmpty
+            ? present
+            : (current.cores.keys.toList()..sort());
+        if (indices.isNotEmpty) {
           corePercents = [
-            for (var i = 0; i < count; i++)
-              computeCpuUsage(previous.cores[i], current.cores[i]) ?? 0,
+            for (final index in indices)
+              if (current.cores[index] case final cur?)
+                switch (previous.cores[index]) {
+                  final prev? => computeCpuUsage(prev, cur) ?? 0,
+                  null => 0,
+                }
+              else
+                null,
           ];
         }
       }

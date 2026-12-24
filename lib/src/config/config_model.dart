@@ -351,13 +351,14 @@ class Settings {
     this.batteryEcoThresholdPercent = defaultBatteryEcoThresholdPercent,
     this.batteryEcoTdpWatts = defaultBatteryEcoTdpWatts,
     this.batteryEcoFpsLimit = defaultBatteryEcoFpsLimit,
-    this.acBatteryProfileEnabled = false,
+    this.acBatteryProfileEnabled = true,
     this.acTdpWatts = defaultAcTdpWatts,
     this.acRefreshRate = defaultAcRefreshRate,
     this.batteryTdpWatts = defaultBatteryTdpWatts,
     this.batteryRefreshRate = defaultBatteryRefreshRate,
     this.targetGamepad = GamepadTarget.xb360,
     this.smartDockEnabled = false,
+    this.quickMenuComplete = false,
   }) : _fallbackBindings = fallbackBindings,
        _folderSources = folderSources,
        _hiddenEntryIds = hiddenEntryIds,
@@ -636,6 +637,10 @@ class Settings {
   /// audio to HDMI/DP when an external display is connected.
   final bool smartDockEnabled;
 
+  /// When `true`, the quick menu opens with all expert controls expanded
+  /// (`quick_menu_complete`). Defaults to `false` (Simple mode).
+  final bool quickMenuComplete;
+
   factory Settings.fromMap(Map<String, dynamic> m) {
     Duration ms(String key, Duration fallback) {
       final v = m[key];
@@ -770,7 +775,7 @@ class Settings {
       },
       batteryEcoFpsLimit: _ecoFpsFrom(m['battery_eco_fps_limit']),
       acBatteryProfileEnabled:
-          (m['ac_battery_profile_enabled'] as bool?) ?? false,
+          (m['ac_battery_profile_enabled'] as bool?) ?? true,
       acTdpWatts: switch (m['ac_tdp_watts']) {
         final num w => w.round().clamp(
           minPowerSourceTdpWatts,
@@ -797,6 +802,7 @@ class Settings {
           GamepadTarget.values.asNameMap()[m['target_gamepad']] ??
           GamepadTarget.xb360,
       smartDockEnabled: (m['smart_dock_enabled'] as bool?) ?? false,
+      quickMenuComplete: (m['quick_menu_complete'] as bool?) ?? false,
     );
   }
 
@@ -864,6 +870,7 @@ class Settings {
     int? batteryRefreshRate,
     GamepadTarget? targetGamepad,
     bool? smartDockEnabled,
+    bool? quickMenuComplete,
   }) {
     return Settings(
       background: background ?? this.background,
@@ -933,6 +940,7 @@ class Settings {
       batteryRefreshRate: batteryRefreshRate ?? this.batteryRefreshRate,
       targetGamepad: targetGamepad ?? this.targetGamepad,
       smartDockEnabled: smartDockEnabled ?? this.smartDockEnabled,
+      quickMenuComplete: quickMenuComplete ?? this.quickMenuComplete,
     );
   }
 
@@ -1019,6 +1027,7 @@ class Settings {
       batteryRefreshRate: pick((s) => s.batteryRefreshRate),
       targetGamepad: pick((s) => s.targetGamepad),
       smartDockEnabled: pick((s) => s.smartDockEnabled),
+      quickMenuComplete: pick((s) => s.quickMenuComplete),
     );
   }
 
@@ -1088,6 +1097,7 @@ class Settings {
       'battery_refresh_rate': batteryRefreshRate,
       'target_gamepad': targetGamepad.name,
       'smart_dock_enabled': smartDockEnabled,
+      'quick_menu_complete': quickMenuComplete,
     };
   }
 
@@ -1161,7 +1171,8 @@ class Settings {
           batteryTdpWatts == other.batteryTdpWatts &&
           batteryRefreshRate == other.batteryRefreshRate &&
           targetGamepad == other.targetGamepad &&
-          smartDockEnabled == other.smartDockEnabled;
+          smartDockEnabled == other.smartDockEnabled &&
+          quickMenuComplete == other.quickMenuComplete;
 
   @override
   int get hashCode => Object.hashAll([
@@ -1227,6 +1238,7 @@ class Settings {
     batteryRefreshRate,
     targetGamepad,
     smartDockEnabled,
+    quickMenuComplete,
   ]);
 }
 

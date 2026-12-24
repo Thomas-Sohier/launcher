@@ -21,8 +21,39 @@ cpu1 90 0 30 880 0 0 0 0 0 0
     expect(s1.aggregate, isNotNull);
     expect(s1.cores, hasLength(2));
     expect(computeCpuUsage(s1.aggregate!, s2.aggregate!), 15);
-    expect(computeCpuUsage(s1.cores[0], s2.cores[0]), 20);
-    expect(computeCpuUsage(s1.cores[1], s2.cores[1]), 10);
+    expect(computeCpuUsage(s1.cores[0]!, s2.cores[0]!), 20);
+    expect(computeCpuUsage(s1.cores[1]!, s2.cores[1]!), 10);
+  });
+
+  test('parseCpuList parses ranges and comma-separated indices', () {
+    expect(parseCpuList('0-3\n'), [0, 1, 2, 3]);
+    expect(parseCpuList('0-1,4,6-7\n'), [0, 1, 4, 6, 7]);
+    expect(parseCpuList(''), isEmpty);
+  });
+
+  test('LinuxSystemMonitor marks offline present CPUs as null', () async {
+    var statStep = 0;
+    final monitor = LinuxSystemMonitor(
+      readFile: (path) async {
+        if (path == '/sys/devices/system/cpu/present') return '0-3\n';
+        if (path == '/proc/stat') {
+          statStep++;
+          if (statStep == 1) {
+            return 'cpu 100 0 0 900 0\ncpu0 50 0 0 450 0\ncpu1 50 0 0 450 0\n';
+          }
+          return 'cpu 250 0 0 1250 0\ncpu0 150 0 0 600 0\ncpu1 100 0 0 650 0\n';
+        }
+        return null;
+      },
+      listDirs: (_) async => const [],
+    );
+
+    await monitor.read();
+    final second = await monitor.read();
+    expect(second, isNotNull);
+    expect(second!.corePercents, [40, 20, null, null]);
+    expect(second.onlineCoreCount, 2);
+    expect(second.totalCoreCount, 4);
   });
 
   test('parseProcMeminfo returns used and total bytes', () {

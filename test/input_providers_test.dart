@@ -27,4 +27,47 @@ void main() {
       await service.dispose();
     },
   );
+
+  test(
+    'connectedGamepadsProvider and gamepadCountProvider exclude virtualTarget',
+    () async {
+      final service = ManualInputService();
+      await service.start([]);
+      service.setDevices(const [
+        InputDeviceInfo(
+          eventPath: 'inputplumber:CompositeDevice0',
+          name: 'Legion Go',
+          isGamepad: true,
+          origin: InputDeviceOrigin.builtin,
+          virtualTarget: 'ds5',
+        ),
+        InputDeviceInfo(
+          eventPath: '/dev/input/event15',
+          name: 'Sony Interactive Entertainment DualSense Wireless Controller',
+          isGamepad: true,
+          origin: InputDeviceOrigin.virtualTarget,
+        ),
+        InputDeviceInfo(
+          eventPath: '/dev/input/event20',
+          name: '8BitDo Pro 2',
+          isGamepad: true,
+        ),
+      ]);
+      final container = ProviderContainer(
+        overrides: [inputServiceProvider.overrideWithValue(service)],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await service.dispose();
+      });
+      final subscription = container.listen(inputDevicesProvider, (_, _) {});
+      addTearDown(subscription.close);
+      await container.read(inputDevicesProvider.future);
+      expect(container.read(gamepadCountProvider), 2);
+      expect(
+        container.read(connectedGamepadsProvider).map((d) => d.name).toList(),
+        ['Legion Go', '8BitDo Pro 2'],
+      );
+    },
+  );
 }

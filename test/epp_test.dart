@@ -25,6 +25,21 @@ void main() {
       expect(await epp.read(), isNull);
     });
 
+    test(
+      'reports unavailable when cpu0 EPP attribute is not writable',
+      () async {
+        final epp = LinuxEpp(
+          exists: (_) => true,
+          isWritable: (_) => false,
+          readFile: (_) async => 'balance_performance\n',
+          writeFile: (_, _) async {},
+          listCpuDirs: (_) async => const ['$base/cpu0'],
+        );
+        expect(epp.isAvailable(), isFalse);
+        expect(await epp.read(), isNull);
+      },
+    );
+
     test('reads available preferences and current value', () async {
       final files = <String, String>{
         cpu0Avail:
@@ -44,7 +59,6 @@ void main() {
         'balance_performance',
         'balance_power',
         'power',
-        'custom',
         'dynamic',
       ]);
       expect(await epp.read(), 'balance_performance');
@@ -90,6 +104,28 @@ void main() {
         throwsA(isA<EppException>()),
       );
       expect(writes, isEmpty);
+    });
+
+    test('skips offline CPUs whose online file is 0', () async {
+      final writes = <String, String>{};
+      final epp = LinuxEpp(
+        exists: (_) => true,
+        readFile: (path) async {
+          if (path == cpu0Avail) return 'power balance_performance\n';
+          if (path.endsWith('/cpu12/online')) return '0\n';
+          if (path.endsWith('/online')) return '1\n';
+          return 'performance\n';
+        },
+        writeFile: (path, value) async {
+          if (path.contains('/cpu12/')) {
+            throw const FileSystemException('writeFrom failed');
+          }
+          writes[path] = value;
+        },
+        listCpuDirs: (_) async => const ['$base/cpu0', '$base/cpu12'],
+      );
+      await epp.setPreference('balance_performance');
+      expect(writes, {cpu0Pref: 'balance_performance'});
     });
 
     test('wraps FileSystemException in EppException', () async {

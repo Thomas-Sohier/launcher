@@ -137,7 +137,13 @@ class AppCgroups {
       target.writeAsStringSync(value);
       return true;
     } on FileSystemException catch (e) {
-      Log.process.warning('cannot write $value to $file of $group', e);
+      if (file == 'cgroup.kill' && e.osError?.errorCode == 13) {
+        Log.process.fine(
+          'cannot write $value to $file of $group (permission denied)',
+        );
+      } else {
+        Log.process.warning('cannot write $value to $file of $group', e);
+      }
       return false;
     }
   }

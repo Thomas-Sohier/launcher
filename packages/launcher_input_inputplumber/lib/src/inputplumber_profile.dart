@@ -12,6 +12,44 @@ const Set<String> supportedPaddleButtons = {
   'RightPaddle3',
 };
 
+/// Name prefix used for managed gyroscope fallback entries so they can be
+/// cleanly replaced or removed on re-patch.
+const String gyroFallbackEntryPrefix = 'Gyro Fallback';
+
+const Set<String> _supportedGyroModes = {'mouse', 'right_stick'};
+
+const Set<String> _supportedGyroActivations = {
+  'always',
+  'LeftTrigger',
+  'LeftBumper',
+  'LeftPaddle1',
+  'toggle',
+};
+
+/// Pure Dart configuration for injecting an InputPlumber gyroscope fallback
+/// mapping (`mouse` or `right_stick`) into a `DeviceProfile` v1 YAML.
+class InputPlumberGyroFallback {
+  const InputPlumberGyroFallback({
+    required this.mode,
+    this.activation = 'LeftTrigger',
+    this.sensitivity = 1.0,
+    this.invertY = false,
+  });
+
+  /// Output target: `'mouse'` or `'right_stick'`.
+  final String mode;
+
+  /// Activation rule: `'always'`, `'LeftTrigger'`, `'LeftBumper'`,
+  /// `'LeftPaddle1'`, or `'toggle'`.
+  final String activation;
+
+  /// Multiplier applied to default gyro speed/sensitivity (must be `> 0`).
+  final double sensitivity;
+
+  /// Whether to invert the vertical (pitch / Y) axis.
+  final bool invertY;
+}
+
 const _managedMappings = <({String name, String button, String dbus})>[
   (name: 'Guide', button: 'Guide', dbus: 'ui_guide'),
   (name: 'Quick Access', button: 'QuickAccess', dbus: 'ui_quick'),
@@ -35,12 +73,16 @@ final _buttonValuePattern = RegExp(
 /// Minimal valid `DeviceProfile` v1 YAML used when no base profile is readable.
 String minimalInputPlumberProfile({
   Map<String, String> paddleMappings = const {},
+  InputPlumberGyroFallback? gyroFallback,
 }) =>
     _buildMinimalProfile(
-        paddleMappings: _validatedPaddleEntries(paddleMappings));
+      paddleMappings: _validatedPaddleEntries(paddleMappings),
+      gyroFallback: _validateGyroFallback(gyroFallback),
+    );
 
 String _buildMinimalProfile({
   List<MapEntry<String, String>> paddleMappings = const [],
+  InputPlumberGyroFallback? gyroFallback,
 }) {
   final buffer = StringBuffer()
     ..writeln('version: 1')
@@ -53,6 +95,9 @@ String _buildMinimalProfile({
   for (final entry in paddleMappings) {
     _writePaddleMapping(buffer, entry.key, entry.value, indent: '  ');
   }
+  if (gyroFallback != null) {
+    _writeGyroFallbackMapping(buffer, gyroFallback, indent: '  ');
+  }
   return buffer.toString();
 }
 
@@ -60,21 +105,27 @@ String _buildMinimalProfile({
 /// - `Gamepad:Button:Guide` -> `target_events: [{ dbus: ui_guide }]`
 /// - `Gamepad:Button:QuickAccess` -> `target_events: [{ dbus: ui_quick }]`
 /// - any custom [paddleMappings] (`source paddle` -> `target gamepad button`)
+/// - optional [gyroFallback] (`mouse` or `right_stick` mapping)
 ///
 /// All other mappings and top-level keys from [baseYaml] are preserved verbatim.
 /// Calling this function on its own output produces the same result.
 String patchInputPlumberProfile(
   String? baseYaml, {
   Map<String, String> paddleMappings = const {},
+  InputPlumberGyroFallback? gyroFallback,
 }) {
   final validatedPaddles = _validatedPaddleEntries(paddleMappings);
+  final validatedGyro = _validateGyroFallback(gyroFallback);
   final buttonsToRemove = <String>{
     ..._managedButtons,
     for (final entry in validatedPaddles) entry.key,
   };
 
   if (baseYaml == null || baseYaml.trim().isEmpty) {
-    return _buildMinimalProfile(paddleMappings: validatedPaddles);
+    return _buildMinimalProfile(
+      paddleMappings: validatedPaddles,
+      gyroFallback: validatedGyro,
+    );
   }
 
   final normalized = baseYaml.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
@@ -105,6 +156,9 @@ String patchInputPlumberProfile(
     for (final entry in validatedPaddles) {
       _writePaddleMapping(buffer, entry.key, entry.value, indent: '  ');
     }
+    if (validatedGyro != null) {
+      _writeGyroFallbackMapping(buffer, validatedGyro, indent: '  ');
+    }
     return hadTrailingNewline
         ? buffer.toString()
         : _trimTrailingNewline(buffer.toString());
@@ -125,7 +179,9 @@ String patchInputPlumberProfile(
   final parsed = _splitMappingItems(blockLines);
   final kept = <List<String>>[
     for (final item in parsed.items)
-      if (!_isButtonInSetItem(item, buttonsToRemove)) item,
+      if (!_isButtonInSetItem(item, buttonsToRemove) &&
+          !_isGyroFallbackItem(item))
+        item,
   ];
   final itemIndent = parsed.itemIndent ?? '  ';
 
@@ -147,6 +203,9 @@ String patchInputPlumberProfile(
   }
   for (final entry in validatedPaddles) {
     _writePaddleMapping(buffer, entry.key, entry.value, indent: itemIndent);
+  }
+  if (validatedGyro != null) {
+    _writeGyroFallbackMapping(buffer, validatedGyro, indent: itemIndent);
   }
   for (final line in parsed.trailingLines) {
     buffer.writeln(line);
@@ -202,6 +261,81 @@ void _writeMapping(
     ..writeln('$indent      button: ${entry.button}')
     ..writeln('$indent  target_events:')
     ..writeln('$indent    - dbus: ${entry.dbus}');
+}
+
+InputPlumberGyroFallback? _validateGyroFallback(
+  InputPlumberGyroFallback? fallback,
+) {
+  if (fallback == null) return null;
+  if (!_supportedGyroModes.contains(fallback.mode)) {
+    throw ArgumentError.value(
+      fallback.mode,
+      'gyroFallback.mode',
+      'Must be one of $_supportedGyroModes.',
+    );
+  }
+  if (!_supportedGyroActivations.contains(fallback.activation)) {
+    throw ArgumentError.value(
+      fallback.activation,
+      'gyroFallback.activation',
+      'Must be one of $_supportedGyroActivations.',
+    );
+  }
+  if (!fallback.sensitivity.isFinite || fallback.sensitivity <= 0) {
+    throw ArgumentError.value(
+      fallback.sensitivity,
+      'gyroFallback.sensitivity',
+      'Must be a positive finite number.',
+    );
+  }
+  return fallback;
+}
+
+void _writeGyroFallbackMapping(
+  StringBuffer buffer,
+  InputPlumberGyroFallback fallback, {
+  required String indent,
+}) {
+  final targetLabel = fallback.mode == 'mouse' ? 'Mouse' : 'Right Stick';
+  final speedPps = (800 * fallback.sensitivity).round().clamp(100, 4000);
+  // Strictly conforms to InputPlumber 0.86 `device_profile_v1.json`
+  // (`additionalProperties: false` on Mapping, GyroEvent, MouseMotionEvent,
+  // and AxisEvent).
+  buffer
+    ..writeln('$indent- name: $gyroFallbackEntryPrefix ($targetLabel)')
+    ..writeln('$indent  source_event:')
+    ..writeln('$indent    gamepad:')
+    ..writeln('$indent      gyro:')
+    ..writeln('$indent        name: Gyro1')
+    ..writeln('$indent  target_events:');
+  if (fallback.mode == 'mouse') {
+    buffer
+      ..writeln('$indent    - mouse:')
+      ..writeln('$indent        motion:')
+      ..writeln('$indent          speed_pps: $speedPps');
+  } else {
+    buffer
+      ..writeln('$indent    - gamepad:')
+      ..writeln('$indent        axis:')
+      ..writeln('$indent          name: RightStick');
+  }
+}
+
+final _gyroNamePattern = RegExp(
+  r'''^name:\s*['"]?Gyro Fallback\b''',
+);
+
+bool _isGyroFallbackItem(List<String> itemLines) {
+  if (itemLines.isEmpty) return false;
+  final match = _listItemPattern.firstMatch(itemLines.first);
+  if (match == null) return false;
+  final firstRest = (match.group(2) ?? '').trimLeft();
+  if (_gyroNamePattern.hasMatch(firstRest)) return true;
+  for (final line in itemLines.skip(1)) {
+    final trimmed = line.trim();
+    if (_gyroNamePattern.hasMatch(trimmed)) return true;
+  }
+  return false;
 }
 
 void _writePaddleMapping(

@@ -129,10 +129,6 @@ void destroyBackingStore(GlBackingStore* store) {
   delete store;
 }
 
-void onBackingStoreDestroy(void* user_data) {
-  destroyBackingStore(static_cast<GlBackingStore*>(user_data));
-}
-
 bool onCreateBackingStore(const FlutterBackingStoreConfig* config,
                           FlutterBackingStore* backing_store_out,
                           void* user_data) {
@@ -204,8 +200,10 @@ bool onCreateBackingStore(const FlutterBackingStoreConfig* config,
   backing_store_out->open_gl.framebuffer.target = GL_RGBA8;
   backing_store_out->open_gl.framebuffer.name = store->fbo;
   backing_store_out->open_gl.framebuffer.user_data = store;
-  backing_store_out->open_gl.framebuffer.destruction_callback =
-      onBackingStoreDestroy;
+  // Ownership is transferred to collect_backing_store_callback; setting
+  // destruction_callback too causes a double-free when a render target is
+  // destroyed (e.g. on output/resolution change).
+  backing_store_out->open_gl.framebuffer.destruction_callback = nullptr;
   return true;
 }
 

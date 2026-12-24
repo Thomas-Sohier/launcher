@@ -79,12 +79,13 @@
   - `patchInputPlumberProfile` étendu avec `paddleMappings` (`supportedPaddleButtons`) et `InputPlumberInputService.setPaddleMappings` re-patchant depuis `_baseProfileYaml` sans perte (`packages/launcher_input_inputplumber/test/inputplumber_profile_test.dart`, `inputplumber_input_service_test.dart`).
   - Persistance globale et par jeu dans `ControllerProfileStore` (`controller_profiles.json`), appliquée/restaurée automatiquement dans `session_follower.dart` (`test/controller_profile_store_test.dart`).
   - Lignes *Manette virtuelle* et *Palettes arrière* intégrées dans `GameConfigPage` (globales et par jeu, masquées si `!controllerProfilePort.isSupported`).
-- [x] **Batteries individuelles des contrôleurs détachables (L / R)** — *code prêt, à valider manettes détachées* :
+- [x] **Batteries individuelles des contrôleurs détachables (L / R)** — *implémenté & protocole validé sur la cible (23/12/2026)* :
   - `unmatchedControllerBatteriesProvider` et `weakestControllerBatteryProvider` prennent désormais en compte toutes les batteries rapportées (plus aucune batterie L/R ignorée sur *Manettes*), et `controllerBatterySide` ajoute un repère `L`/`R` subtil dans `ControllerBatteriesRow` (`test/controller_battery_test.dart`).
-  - *Reste* : vérifier les vrais noms `/sys/class/power_supply/*` sur la Legion Go avec manettes détachées.
-- [x] **Bouton Capture d'écran (`QuickAccess2`)** — *implémenté, à valider sur la cible* :
+  - **Constat matériel (23/12/2026)** : les manettes ne passent pas par Bluetooth (`hci0` bloqué) ni `/sys/class/power_supply/*`, mais par le récepteur interne `hid-lenovo-go` (`17ef:61eb` / `hidraw1` ou `17ef:61ed` / `hidraw2`, interface `input2`, rapport HID passif `0x04` à ~125 Hz : `byte[5/6]` gauche, `byte[7/8]` droite, `0x04` = en charge).
+  - Helper C++20 `switch-launcher-legion-battery` (`native/daemon/`, 56 Ko) + `switch-launcher-legion-battery.service` prêts (contournent le `chmod 000` d'InputPlumber via `/run/switch-launcher/legion-go-battery`), lus par `LinuxControllerBattery` (`legion_go_battery_parser.dart`). Alerte batterie faible manette configurable par pas de 5 % (`low_controller_battery_warning_percent`, défaut 25 %).
+- [x] **Bouton Capture d'écran (`QuickAccess2`)** — *implémenté, `grim` absent sur Bazzite* :
   - Contrat `ScreenshotPort` + `UnsupportedScreenshot` + `LinuxScreenshot` (`grim` vers `~/Pictures/switch-launcher/`) + `screenshotPortProvider`, câblage `NavKey.screenshot` / `ui_screenshot` dans le shell avec toast traduit (`test/screenshot_port_test.dart`).
-  - *Reste* : vérifier en session gamescope réelle si `grim` capture bien la sortie gamescope (sinon ajouter une stratégie gamescope dédiée) et valider le mapping `QuickAccess2` → `ui_screenshot` dans InputPlumber.
+  - **Constat matériel (23/12/2026)** : `grim` n'est **pas installé** sur la Legion Go (et `gamescopectl screenshot` n'existe pas sur cette version). Nécessite une stratégie gamescope/pipewire dédiée ou un outil installé.
 
 ---
 
@@ -101,7 +102,7 @@
   - `ArtworkImage` utilise déjà `ResizeImage.resizeIfNeeded((width * dpr).round(), null, image)` (et `LaunchScreen` utilise `ResizeImage` avec `ResizeImagePolicy.fit`). Tous les appelants (`catalog_tile.dart`, `folder_tile_preview.dart`, `overlay_menu.dart`, `switch_game_dialog.dart`, `status_bar.dart`, `application_cover.dart`, `home_screen.dart`) passent `width`.
   - *Micro-optimisation faite* : dans `folder_tile_preview.dart`, passage de la demi-largeur des vignettes 2×2 (`(width - gap - 2 * home.folderGridPadding(gap)) / 2`, clampée > 0) au lieu de `width`.
 - [x] **Audit RAM session dédiée** *(relevé le 23/12/2026, `ogui-steam-embedder`)* :
-  - **Total** : 15 151 Mo | **Utilisé** : 2 945 Mo | **Disponible** : 12 205 Mo | **Swap** : 48 / 7 575 Mo.
+  - **Total** : 15 151 Mo | **Utilisé** : 2 808 Mo | **Disponible** : 12 342 Mo | **Swap** : 0 / 7 575 Mo *(dernier relevé `free -m`, 20:44)*.
   - Principaux RSS : `switch_launcher_embedder` **179 Mo**, `Xwayland :0` **98 Mo**, `mangoapp` **90 Mo**, `cardwired` **83 Mo**, `Xwayland :1` **73 Mo**, `gamescope` **65 Mo**, `firewalld` **57 Mo**, `wireplumber` **51 Mo**, `steamos-manager` **49 Mo** (+20 Mo root), `inputplumber` **33 Mo**, `pipewire` **32 Mo**.
   - `switch-launcherd.service` est `inactive` (binaire présent dans `~/.local/bin/switch-launcherd`).
 - [x] *(Rappel BIOS Legion Go — vérifié le 23/12/2026)* :

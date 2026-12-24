@@ -6,6 +6,7 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
@@ -161,6 +162,7 @@ class CloseGameInput extends ShellInput {
           return closeModal(SoundEffect.menuClose);
         }
         modal.hide();
+        ref.read(overlayProvider.notifier).hide();
         sfx(SoundEffect.select);
         run(lifecycle?.closeActive());
       case NavKey.b:

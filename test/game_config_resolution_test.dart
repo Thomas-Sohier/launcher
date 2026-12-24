@@ -3,11 +3,23 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
+import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 class _Config extends ConfigNotifier {
@@ -286,4 +298,253 @@ void main() {
       },
     );
   });
+
+  group('GameConfig 4-category schema & navigation', () {
+    test(
+      'buildGameConfigCategories adapts to scope and controller support',
+      () {
+        expect(
+          buildGameConfigCategories(
+            includeResetAll: false,
+            includeControllerProfile: false,
+          ),
+          [GameConfigCategory.performance, GameConfigCategory.graphics],
+        );
+        expect(
+          buildGameConfigCategories(
+            includeResetAll: false,
+            includeControllerProfile: true,
+          ),
+          [
+            GameConfigCategory.performance,
+            GameConfigCategory.graphics,
+            GameConfigCategory.controller,
+          ],
+        );
+        expect(
+          buildGameConfigCategories(
+            includeResetAll: true,
+            includeControllerProfile: true,
+          ),
+          [
+            GameConfigCategory.performance,
+            GameConfigCategory.graphics,
+            GameConfigCategory.controller,
+            GameConfigCategory.summary,
+          ],
+        );
+      },
+    );
+
+    test(
+      'completeMode toggles advanced performance and OptiScaler options',
+      () {
+        final simplePerf = buildGameConfigCategoryItems(
+          GameConfigCategory.performance,
+          includeResetAll: false,
+          completeMode: false,
+        ).whereType<GameConfigPerfItem>().map((i) => i.field).toList();
+        final completePerf = buildGameConfigCategoryItems(
+          GameConfigCategory.performance,
+          includeResetAll: false,
+        ).whereType<GameConfigPerfItem>().map((i) => i.field).toList();
+
+        expect(simplePerf, isNot(contains(PerfField.gpuClockMhz)));
+        expect(simplePerf, isNot(contains(PerfField.cpuBoost)));
+        expect(
+          completePerf,
+          containsAll([
+            PerfField.gpuClockMhz,
+            PerfField.cpuBoost,
+            PerfField.smtEnabled,
+            PerfField.cpuAffinityCores,
+            PerfField.epp,
+          ]),
+        );
+
+        final simpleOpti = buildGameConfigCategoryItems(
+          GameConfigCategory.graphics,
+          includeResetAll: false,
+          completeMode: false,
+        ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
+        final completeOpti = buildGameConfigCategoryItems(
+          GameConfigCategory.graphics,
+          includeResetAll: false,
+        ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
+
+        expect(simpleOpti, contains(optiscalerUpscaler));
+        expect(simpleOpti, isNot(contains(optiscalerFrameGen)));
+        expect(completeOpti, contains(optiscalerFrameGen));
+      },
+    );
+
+    test('gameConfigGraphicsWarnings detects FSR+OptiScaler and dual FG', () {
+      final fsrAndOpti = gameConfigGraphicsWarnings(
+        effectiveProfile: const GamePerfProfile(
+          scalingFilter: ScalingFilter.fsr,
+        ),
+        effectiveEnhancements: const EnhancementValues({
+          'optiscaler_upscaler': 'fsr31',
+        }),
+        missing: const {},
+      );
+      expect(fsrAndOpti.length, 1);
+      expect(fsrAndOpti.first, contains('Gamescope FSR'));
+
+      final dualFg = gameConfigGraphicsWarnings(
+        effectiveProfile: GamePerfProfile.empty,
+        effectiveEnhancements: const EnhancementValues({
+          'mako': 'on',
+          'mako_output': 'x2',
+          'optiscaler_frame_gen': 'optifg',
+        }),
+        missing: const {},
+      );
+      expect(dualFg.length, 1);
+      expect(dualFg.first, contains('MAKO and OptiScaler'));
+
+      final clean = gameConfigGraphicsWarnings(
+        effectiveProfile: const GamePerfProfile(
+          scalingFilter: ScalingFilter.linear,
+        ),
+        effectiveEnhancements: const EnhancementValues({
+          'mako': 'on',
+          'mako_output': 'x2',
+          'optiscaler_upscaler': 'fsr31',
+          'optiscaler_frame_gen': 'nofg',
+        }),
+        missing: const {},
+      );
+      expect(clean, isEmpty);
+    });
+
+    test('buildGameConfigOverrides lists only active per-game overrides', () {
+      final empty = buildGameConfigOverrides(
+        gameOverride: null,
+        controllerOverride: null,
+        strings: const AppStrings('en'),
+      );
+      expect(empty, isEmpty);
+
+      final entries = buildGameConfigOverrides(
+        gameOverride: const GamePerfProfile(
+          fpsLimit: 40,
+          enhancements: {'mako_output': 'x3'},
+        ),
+        controllerOverride: ControllerProfile(
+          targetGamepad: GamepadTarget.ds5,
+          paddleMappings: const {'LeftPaddle1': 'South'},
+        ),
+        strings: const AppStrings('en'),
+      );
+      expect(entries.map((e) => e.category).toList(), [
+        GameConfigCategory.performance,
+        GameConfigCategory.graphics,
+        GameConfigCategory.controller,
+        GameConfigCategory.controller,
+      ]);
+      expect(entries[0].valueText, '40 FPS');
+      expect(entries[1].valueText, '×3');
+      expect(entries[2].valueText, 'DualSense');
+      expect(entries[3].valueText, 'South');
+    });
+
+    test(
+      'sidebar/content navigation, L/R switching and no circular dependency',
+      () async {
+        const game = CatalogApplicationAdapter(
+          namespace: 'local',
+          sourceId: 'prey',
+          title: 'Prey',
+          source: CatalogSource(kind: CatalogSourceKind.local),
+          launchSpec: ApplicationLaunchSpec(executable: 'prey'),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            configProvider.overrideWith(
+              () => _Config(const Settings(quickMenuComplete: true)),
+            ),
+            controllerProfilePortProvider.overrideWithValue(
+              const _FakeControllerProfilePort(supported: true),
+            ),
+            enhancementPortsProvider.overrideWithValue(const []),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(configProvider.future);
+        await container.read(perfProfilesProvider.future);
+
+        final shell = container.read(shellControllerProvider.notifier);
+        shell.openGameConfig(game: game);
+
+        final press = shell.navigate;
+        expect(container.read(gameConfigNavProvider).onContent, isFalse);
+        expect(container.read(gameConfigCategoriesProvider), [
+          GameConfigCategory.performance,
+          GameConfigCategory.graphics,
+          GameConfigCategory.controller,
+          GameConfigCategory.summary,
+        ]);
+
+        // Down in sidebar moves to Graphics.
+        press(NavKey.down);
+        expect(
+          container.read(gameConfigActiveCategoryProvider),
+          GameConfigCategory.graphics,
+        );
+
+        // Right or A enters content.
+        press(NavKey.right);
+        expect(container.read(gameConfigNavProvider).onContent, isTrue);
+
+        // R switches directly to Controller & Gyro and resets rowIndex to 0.
+        press(NavKey.r);
+        expect(
+          container.read(gameConfigActiveCategoryProvider),
+          GameConfigCategory.controller,
+        );
+        expect(container.read(gameConfigNavProvider).rowIndex, 0);
+
+        // R again goes to Summary.
+        press(NavKey.r);
+        expect(
+          container.read(gameConfigActiveCategoryProvider),
+          GameConfigCategory.summary,
+        );
+        expect(container.read(gameConfigCategoryItemsProvider), [
+          isA<GameConfigResetAllItem>(),
+        ]);
+
+        // B from content returns to sidebar.
+        press(NavKey.b);
+        expect(container.read(gameConfigNavProvider).onContent, isFalse);
+
+        // L moves back to Controller & Gyro.
+        press(NavKey.l);
+        expect(
+          container.read(gameConfigActiveCategoryProvider),
+          GameConfigCategory.controller,
+        );
+      },
+    );
+  });
+}
+
+class _FakeControllerProfilePort implements ControllerProfilePort {
+  const _FakeControllerProfilePort({required this.supported});
+
+  final bool supported;
+
+  @override
+  bool get isSupported => supported;
+
+  @override
+  Future<void> setTargetGamepad(GamepadTarget target) async {}
+
+  @override
+  Future<void> setPaddleMappings(Map<String, String> mappings) async {}
+
+  @override
+  Future<void> setGyroConfig(GyroConfig config) async {}
 }

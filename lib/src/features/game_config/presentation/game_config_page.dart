@@ -1,6 +1,5 @@
 // Unified reusable Game Configuration page (Global & Per-game override modes).
-// Aligned visually and interactively with the Quick Menu (`launcher_ui` +
-// `context.style`).
+// Two-column layout (sidebar + content pane) aligned with `SettingsPage`.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -23,7 +22,14 @@ import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class GameConfigPage extends ConsumerStatefulWidget {
-  const GameConfigPage({super.key});
+  const GameConfigPage({super.key, this.embedded = false, this.parentTitle});
+
+  /// True when rendered as a sub-page inside the Settings content pane
+  /// (omits the outer full-screen scaffold/header and shows a breadcrumb).
+  final bool embedded;
+
+  /// Parent Settings category title shown in the breadcrumb when [embedded].
+  final String? parentTitle;
 
   @override
   ConsumerState<GameConfigPage> createState() => _GameConfigPageState();
@@ -43,9 +49,15 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
       _follow(false);
     });
     ref.listenManual(
-      gameConfigNavProvider.select((n) => (n.rowIndex, n.mode)),
-      (_, _) =>
-          WidgetsBinding.instance.addPostFrameCallback((_) => _follow(true)),
+      gameConfigNavProvider.select(
+        (n) => (n.categoryIndex, n.rowIndex, n.onContent, n.mode),
+      ),
+      (previous, next) {
+        final categoryChanged = previous != null && previous.$1 != next.$1;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _follow(!categoryChanged),
+        );
+      },
     );
   }
 
@@ -55,7 +67,7 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
     final motion = animate
         ? context.motion
         : const LauncherMotion(enabled: false);
-    if (nav.rowIndex == 0) {
+    if (!nav.onContent || nav.rowIndex == 0) {
       _scroll.scrollTo(0, motion: motion);
       return;
     }
@@ -78,7 +90,10 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
   @override
   Widget build(BuildContext context) {
     final nav = ref.watch(gameConfigNavProvider);
-    final items = ref.watch(gameConfigItemsProvider);
+    final categories = ref.watch(gameConfigCategoriesProvider);
+    final activeCategory = ref.watch(gameConfigActiveCategoryProvider);
+    final activeCatIndex = categories.indexOf(activeCategory);
+    final items = ref.watch(gameConfigCategoryItemsProvider);
     final profiles =
         ref.watch(perfProfilesProvider).value ?? PerfProfiles.empty;
     final controllerProfiles = ref.watch(controllerProfilesProvider);
@@ -124,7 +139,9 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
         ? strings.text('Game configuration')
         : strings.labelled('Profile', game.title);
 
-    final selectedItem = items.elementAtOrNull(nav.rowIndex);
+    final selectedItem = nav.onContent
+        ? items.elementAtOrNull(nav.rowIndex)
+        : null;
     final selectedOverridden = _isOverridden(
       selectedItem,
       gameOverride,
@@ -138,112 +155,195 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
         selectedItem is GameConfigEnhancementItem &&
         pins.contains(selectedItem.option.key);
     final selectedHasHelp = _hasHelp(selectedItem);
+    final selectedAdjustable = _isAdjustable(selectedItem);
 
-    return LauncherStyleScope.settings(
-      child: Builder(
-        builder: (context) {
-          final style = context.style;
-          return ColoredBox(
-            color: style.colors.background,
-            child: SafeArea(
-              child: Column(
+    final warnings = activeCategory == GameConfigCategory.graphics
+        ? gameConfigGraphicsWarnings(
+            effectiveProfile: effectiveProfile,
+            effectiveEnhancements: effectiveEnhancements,
+            missing: missing,
+          )
+        : const <String>[];
+
+    final overrides =
+        activeCategory == GameConfigCategory.summary && game != null
+        ? buildGameConfigOverrides(
+            gameOverride: gameOverride,
+            controllerOverride: controllerOverride,
+            strings: strings,
+          )
+        : const <GameConfigOverrideEntry>[];
+
+    final body = LayoutBuilder(
+      builder: (context, constraints) {
+        final style = context.style;
+        final sidebarWidth = SettingsStyle.sidebarWidthFor(
+          constraints.maxWidth,
+        );
+        return Column(
+          children: [
+            if (widget.embedded && widget.parentTitle != null)
+              PageBreadcrumb(parent: widget.parentTitle!, current: title)
+            else if (!widget.embedded)
+              PageHeaderBar(icon: Icons.tune_rounded, title: title),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  PageHeaderBar(icon: Icons.tune_rounded, title: title),
-                  Expanded(
-                    child: Scrollbar(
-                      controller: _scroll,
+                  SizedBox(
+                    width: sidebarWidth,
+                    child: ColoredBox(
+                      color: style.colors.background,
                       child: SingleChildScrollView(
-                        controller: _scroll,
-                        padding: style.settings.contentPadding,
+                        padding: style.settings.sidebarPadding,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (game != null) ...[
-                              Padding(
-                                padding: EdgeInsets.only(
-                                  bottom: style.settings.valuePartGap,
+                            for (var i = 0; i < categories.length; i++)
+                              Touchable(
+                                target: TouchItem(
+                                  TouchArea.settingsCategory,
+                                  i,
                                 ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        hasOverrides
-                                            ? strings.text(
-                                                'Custom overrides active for this game',
-                                              )
-                                            : strings.text(
-                                                'Inheriting all global defaults',
-                                              ),
-                                        style: style.text.bodyMuted,
-                                      ),
-                                    ),
-                                    StatusChip(
-                                      label: strings.text(
-                                        hasOverrides ? 'Modified' : 'Global',
-                                      ),
-                                      muted: !hasOverrides,
-                                    ),
-                                  ],
+                                child: SidebarItem(
+                                  title: strings.text(categories[i].label),
+                                  icon: categories[i].icon,
+                                  isCurrent: activeCatIndex == i,
+                                  dimmed: activeCatIndex == i && nav.onContent,
                                 ),
                               ),
-                            ],
-                            for (var i = 0; i < items.length; i++) ...[
-                              if (items[i].section case final section?)
-                                SectionHeading(label: strings.text(section)),
-                              KeyedSubtree(
-                                key: _rowKeys[i],
-                                child: Touchable(
-                                  target: TouchItem(TouchArea.settingsRow, i),
-                                  child: _GameConfigRow(
-                                    item: items[i],
-                                    selected: nav.rowIndex == i,
-                                    isGlobal: game == null,
-                                    effectiveProfile: effectiveProfile,
-                                    effectiveEnhancements:
-                                        effectiveEnhancements,
-                                    gameOverride: gameOverride,
-                                    controllerProfile: game == null
-                                        ? controllerProfiles.global
-                                        : controllerProfiles.forApp(game.id),
-                                    defaultTarget: defaultTarget,
-                                    hasOverrides: hasOverrides,
-                                    physicalCores: physicalCores,
-                                    hardware: hardware,
-                                    missing: missing,
-                                    obstacles: obstacles,
-                                    pinned:
-                                        items[i] is GameConfigEnhancementItem &&
-                                        pins.contains(
-                                          (items[i]
-                                                  as GameConfigEnhancementItem)
-                                              .option
-                                              .key,
-                                        ),
-                                    showRule:
-                                        i + 1 < items.length &&
-                                        items[i + 1].section == null,
-                                  ),
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ),
                     ),
                   ),
-                  _GameConfigHintBar(
-                    isGlobal: game == null,
-                    canResetRow: game != null && selectedOverridden,
-                    canResetAll: game != null && hasOverrides,
-                    canPin: selectedCanPin,
-                    isPinned: selectedPinned,
-                    hasHelp: selectedHasHelp,
+                  Container(
+                    width: style.settings.hairline,
+                    color: style.colors.divider,
+                  ),
+                  Expanded(
+                    child: ContentSwitcher(
+                      value: activeCatIndex,
+                      child: Scrollbar(
+                        key: ValueKey(activeCategory),
+                        controller: _scroll,
+                        child: SingleChildScrollView(
+                          controller: _scroll,
+                          padding: style.settings.contentPadding,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (game != null &&
+                                  activeCategory !=
+                                      GameConfigCategory.summary) ...[
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom: style.settings.valuePartGap,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          hasOverrides
+                                              ? strings.text(
+                                                  'Custom overrides active for this game',
+                                                )
+                                              : strings.text(
+                                                  'Inheriting all global defaults',
+                                                ),
+                                          style: style.text.bodyMuted,
+                                        ),
+                                      ),
+                                      StatusChip(
+                                        label: strings.text(
+                                          hasOverrides ? 'Modified' : 'Global',
+                                        ),
+                                        muted: !hasOverrides,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              for (final warning in warnings)
+                                _WarningBanner(text: strings.text(warning)),
+                              if (activeCategory == GameConfigCategory.summary)
+                                _SummaryOverridesPanel(overrides: overrides),
+                              for (var i = 0; i < items.length; i++) ...[
+                                if (items[i].section case final section?)
+                                  SectionHeading(label: strings.text(section)),
+                                KeyedSubtree(
+                                  key: _rowKeys[i],
+                                  child: Touchable(
+                                    target: TouchItem(TouchArea.settingsRow, i),
+                                    child: _GameConfigRow(
+                                      item: items[i],
+                                      selected:
+                                          nav.onContent && nav.rowIndex == i,
+                                      isGlobal: game == null,
+                                      effectiveProfile: effectiveProfile,
+                                      effectiveEnhancements:
+                                          effectiveEnhancements,
+                                      gameOverride: gameOverride,
+                                      controllerProfile: game == null
+                                          ? controllerProfiles.global
+                                          : controllerProfiles.forApp(game.id),
+                                      globalControllerProfile:
+                                          controllerProfiles.global,
+                                      defaultTarget: defaultTarget,
+                                      hasOverrides: hasOverrides,
+                                      physicalCores: physicalCores,
+                                      hardware: hardware,
+                                      missing: missing,
+                                      obstacles: obstacles,
+                                      pinned:
+                                          items[i]
+                                              is GameConfigEnhancementItem &&
+                                          pins.contains(
+                                            (items[i]
+                                                    as GameConfigEnhancementItem)
+                                                .option
+                                                .key,
+                                          ),
+                                      showRule:
+                                          i + 1 < items.length &&
+                                          items[i + 1].section == null,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-          );
-        },
+            _GameConfigHintBar(
+              isGlobal: game == null,
+              onContent: nav.onContent,
+              canAdjust: selectedAdjustable,
+              canResetRow: game != null && selectedOverridden,
+              canResetAll: game != null && hasOverrides,
+              canPin: selectedCanPin,
+              isPinned: selectedPinned,
+              hasHelp: selectedHasHelp,
+              canSwitchCategory: categories.length > 1,
+            ),
+          ],
+        );
+      },
+    );
+
+    if (widget.embedded) return body;
+
+    return LauncherStyleScope.settings(
+      child: Builder(
+        builder: (context) => ColoredBox(
+          color: context.style.colors.background,
+          child: SafeArea(child: body),
+        ),
       ),
     );
   }
@@ -263,6 +363,10 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
             override.enhancements.containsKey(option.key),
       GameConfigControllerTargetItem() =>
         controllerOverride?.targetGamepad != null,
+      GameConfigGyroModeItem() ||
+      GameConfigGyroActivationItem() ||
+      GameConfigGyroSensitivityItem() ||
+      GameConfigGyroInvertYItem() => controllerOverride?.gyro != null,
       GameConfigPaddleItem(:final paddle) =>
         controllerOverride?.paddleMappings.containsKey(paddle) ?? false,
       GameConfigEnhancementStatusItem() || GameConfigResetAllItem() => false,
@@ -274,6 +378,144 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
     GameConfigEnhancementItem() || GameConfigEnhancementStatusItem() => true,
     _ => false,
   };
+
+  static bool _isAdjustable(GameConfigItem? item) => switch (item) {
+    GameConfigPerfItem() ||
+    GameConfigEnhancementItem() ||
+    GameConfigControllerTargetItem() ||
+    GameConfigGyroModeItem() ||
+    GameConfigGyroActivationItem() ||
+    GameConfigGyroSensitivityItem() ||
+    GameConfigGyroInvertYItem() ||
+    GameConfigPaddleItem() => true,
+    _ => false,
+  };
+}
+
+class _WarningBanner extends StatelessWidget {
+  const _WarningBanner({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final gap = style.settings.valuePartGap;
+    return Padding(
+      padding: EdgeInsets.only(bottom: gap),
+      child: DecoratedBox(
+        decoration: style.surfaces.quickInfoCard,
+        child: Padding(
+          padding: EdgeInsets.all(gap),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded, color: style.colors.dangerSoft),
+              SizedBox(width: gap),
+              Expanded(
+                child: Text(
+                  text,
+                  style: style.text.bodyMuted.copyWith(
+                    color: style.colors.dangerSoft,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryOverridesPanel extends StatelessWidget {
+  const _SummaryOverridesPanel({required this.overrides});
+
+  final List<GameConfigOverrideEntry> overrides;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final strings = context.launcher.strings;
+    final gap = style.settings.valuePartGap;
+
+    if (overrides.isEmpty) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: gap),
+        child: DecoratedBox(
+          decoration: style.surfaces.quickInfoCard,
+          child: Padding(
+            padding: EdgeInsets.all(gap),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.check_circle_outline_rounded,
+                  color: style.colors.muted,
+                ),
+                SizedBox(width: gap),
+                Expanded(
+                  child: Text(
+                    strings.text(
+                      'No custom settings: this game uses the global profile',
+                    ),
+                    style: style.text.bodyMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeading(label: strings.text('Active overrides')),
+        DecoratedBox(
+          decoration: style.surfaces.perfCard,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: gap, vertical: gap / 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < overrides.length; i++) ...[
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: gap / 2),
+                    child: Row(
+                      children: [
+                        Icon(overrides[i].icon, color: style.colors.accent),
+                        SizedBox(width: gap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(overrides[i].label, style: style.text.body),
+                              Text(
+                                strings.text(overrides[i].category.label),
+                                style: style.text.bodyMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                        StatusChip(label: overrides[i].valueText),
+                      ],
+                    ),
+                  ),
+                  if (i + 1 < overrides.length)
+                    DecoratedBox(
+                      decoration: style.surfaces.rowRule,
+                      child: SizedBox(height: style.settings.hairline),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        SizedBox(height: gap),
+      ],
+    );
+  }
 }
 
 class _GameConfigRow extends StatelessWidget {
@@ -285,6 +527,7 @@ class _GameConfigRow extends StatelessWidget {
     required this.effectiveEnhancements,
     required this.gameOverride,
     required this.controllerProfile,
+    required this.globalControllerProfile,
     required this.defaultTarget,
     required this.hasOverrides,
     required this.physicalCores,
@@ -302,6 +545,7 @@ class _GameConfigRow extends StatelessWidget {
   final EnhancementValues effectiveEnhancements;
   final GamePerfProfile? gameOverride;
   final ControllerProfile controllerProfile;
+  final ControllerProfile globalControllerProfile;
   final GamepadTarget defaultTarget;
   final bool hasOverrides;
   final int physicalCores;
@@ -374,6 +618,10 @@ class _GameConfigRow extends StatelessWidget {
         strings,
       ),
       GameConfigControllerTargetItem() => _controllerTargetRowData(strings),
+      GameConfigGyroModeItem() => _gyroModeRowData(strings),
+      GameConfigGyroActivationItem() => _gyroActivationRowData(strings),
+      GameConfigGyroSensitivityItem() => _gyroSensitivityRowData(strings),
+      GameConfigGyroInvertYItem() => _gyroInvertYRowData(strings),
       GameConfigPaddleItem(:final paddle) => _paddleRowData(paddle, strings),
       _ => (null, false, '', false, false, null, null),
     };
@@ -562,6 +810,74 @@ class _GameConfigRow extends StatelessWidget {
     );
   }
 
+  (IconData?, bool, String, bool, bool, double?, String?) _gyroModeRowData(
+    AppStrings strings,
+  ) {
+    final override = controllerProfile.gyro;
+    final label = override == null
+        ? strings.text(isGlobal ? 'Off' : 'Global')
+        : gyroModeLabel(strings, override.mode);
+    return (
+      Icons.screen_rotation_rounded,
+      !isGlobal && override != null,
+      label,
+      false,
+      false,
+      null,
+      null,
+    );
+  }
+
+  GyroConfig get _effectiveGyro =>
+      controllerProfile.gyro ?? globalControllerProfile.gyro ?? GyroConfig.off;
+
+  (IconData?, bool, String, bool, bool, double?, String?)
+  _gyroActivationRowData(AppStrings strings) {
+    final effective = _effectiveGyro;
+    return (
+      Icons.touch_app_rounded,
+      !isGlobal && controllerProfile.gyro != null,
+      gyroActivationLabel(strings, effective.activation),
+      false,
+      false,
+      null,
+      null,
+    );
+  }
+
+  (IconData?, bool, String, bool, bool, double?, String?)
+  _gyroSensitivityRowData(AppStrings strings) {
+    final effective = _effectiveGyro;
+    final level = ((effective.sensitivityPercent - 50) / (200 - 50)).clamp(
+      0.0,
+      1.0,
+    );
+    return (
+      Icons.tune_rounded,
+      !isGlobal && controllerProfile.gyro != null,
+      '${effective.sensitivityPercent} %',
+      false,
+      false,
+      level,
+      null,
+    );
+  }
+
+  (IconData?, bool, String, bool, bool, double?, String?) _gyroInvertYRowData(
+    AppStrings strings,
+  ) {
+    final effective = _effectiveGyro;
+    return (
+      Icons.swap_vert_rounded,
+      !isGlobal && controllerProfile.gyro != null,
+      strings.text(effective.invertY ? 'On' : 'Off'),
+      true,
+      effective.invertY,
+      null,
+      null,
+    );
+  }
+
   (IconData?, bool, String, bool, bool, double?, String?) _paddleRowData(
     String paddle,
     AppStrings strings,
@@ -582,19 +898,25 @@ class _GameConfigRow extends StatelessWidget {
 class _GameConfigHintBar extends StatelessWidget {
   const _GameConfigHintBar({
     required this.isGlobal,
+    required this.onContent,
+    required this.canAdjust,
     required this.canResetRow,
     required this.canResetAll,
     required this.canPin,
     required this.isPinned,
     required this.hasHelp,
+    required this.canSwitchCategory,
   });
 
   final bool isGlobal;
+  final bool onContent;
+  final bool canAdjust;
   final bool canResetRow;
   final bool canResetAll;
   final bool canPin;
   final bool isPinned;
   final bool hasHelp;
+  final bool canSwitchCategory;
 
   @override
   Widget build(BuildContext context) {
@@ -603,31 +925,42 @@ class _GameConfigHintBar extends StatelessWidget {
     return ControllerHintBar(
       children: [
         ControllerHint(button: 'B', label: strings.text('Back')),
-        gap,
-        ControllerHint(
-          button: ControllerButtonGlyph.leftRight,
-          label: strings.text('Adjust'),
-        ),
-        if (hasHelp) ...[
+        if (canSwitchCategory) ...[
           gap,
-          ControllerHint(button: '+', label: strings.text('Help')),
+          ControllerHint(button: 'L/R', label: strings.text('Category')),
         ],
-        if (isGlobal && canPin) ...[
+        if (!onContent) ...[
           gap,
-          ControllerHint(
-            button: 'Y',
-            label: strings.text(
-              isPinned ? 'Remove from quick menu' : 'Add to quick menu',
+          ControllerHint(button: 'A', label: strings.text('Select')),
+        ] else ...[
+          if (canAdjust) ...[
+            gap,
+            ControllerHint(
+              button: ControllerButtonGlyph.leftRight,
+              label: strings.text('Adjust'),
             ),
-          ),
-        ],
-        if (!isGlobal && canResetRow) ...[
-          gap,
-          ControllerHint(button: 'Y', label: strings.text('Reset')),
-        ],
-        if (!isGlobal && canResetAll) ...[
-          gap,
-          ControllerHint(button: 'X', label: strings.text('Reset all')),
+          ],
+          if (hasHelp) ...[
+            gap,
+            ControllerHint(button: '+', label: strings.text('Help')),
+          ],
+          if (isGlobal && canPin) ...[
+            gap,
+            ControllerHint(
+              button: 'Y',
+              label: strings.text(
+                isPinned ? 'Remove from quick menu' : 'Add to quick menu',
+              ),
+            ),
+          ],
+          if (!isGlobal && canResetRow) ...[
+            gap,
+            ControllerHint(button: 'Y', label: strings.text('Reset')),
+          ],
+          if (!isGlobal && canResetAll) ...[
+            gap,
+            ControllerHint(button: 'X', label: strings.text('Reset all')),
+          ],
         ],
       ],
     );

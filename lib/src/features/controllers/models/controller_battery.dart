@@ -11,6 +11,8 @@ class ControllerBattery {
     this.percent,
     BatteryLevel? level,
     this.charging = false,
+    this.docked = false,
+    this.isVirtual = false,
     this.inputNode,
   }) : _level = level;
 
@@ -27,6 +29,13 @@ class ControllerBattery {
   final int? percent;
   final BatteryLevel? _level;
   final bool charging;
+
+  /// Whether a detachable controller is attached to the console rails.
+  final bool docked;
+
+  /// Whether this battery belongs to an emulated virtual controller (e.g.
+  /// InputPlumber's DualSense `uhid` node).
+  final bool isVirtual;
 
   /// Coarse level: given by the driver, else derived from [percent].
   BatteryLevel get level =>
@@ -72,8 +81,11 @@ class ControllerBattery {
       other.percent == percent &&
       other.level == level &&
       other.charging == charging &&
+      other.docked == docked &&
+      other.isVirtual == isVirtual &&
       other.inputNode == inputNode;
 
   @override
-  int get hashCode => Object.hash(name, percent, level, charging, inputNode);
+  int get hashCode =>
+      Object.hash(name, percent, level, charging, docked, isVirtual, inputNode);
 }

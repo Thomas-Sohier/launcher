@@ -1,4 +1,5 @@
-// One line of the quick menu: label, value or slider, and the mode segments.
+// One line of the quick menu: full-height 1-line slider bar, compact toggle
+// switch, pill picker, or segmented performance mode selector.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -18,15 +19,21 @@ class QuickRowItem extends ConsumerWidget {
     required this.row,
     required this.open,
     required this.layout,
+    this.hideNextLaunchNote = false,
   });
 
   final QuickItem row;
 
-  /// Advanced settings expanded.
+  /// Section expanded (Advanced or Graphics experts).
   final bool open;
 
   /// What decides where the row sits, for [QuickReveal].
   final Object layout;
+
+  /// Inside a graphics engine accordion whose header already states whether
+  /// changes apply live or on next launch, avoid repeating the same note on
+  /// every row (blockers/obstacles still show).
+  final bool hideNextLaunchNote;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,107 +45,138 @@ class QuickRowItem extends ConsumerWidget {
     final strings = context.launcher.strings;
     final view = ref.watch(quickRowViewProvider((row, strings)));
     final blocked = view.blocked;
-    final color = blocked
-        ? style.colors.onSurfaceDisabled
-        : style.colors.onSurface;
-    final label = Text(
-      strings.text(quickLabel(row)),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: style.text.menuItem.copyWith(color: color),
-    );
-    final icon = Icon(quickIcon(row), color: color, size: modal.itemIconSize);
     final fraction = view.fraction;
-    final detail = view.detail;
+    final toggle = view.toggle;
+    final detail = hideNextLaunchNote && !blocked ? null : view.detail;
+    final labelText = strings.text(quickLabel(row));
 
-    final trailing = switch (row) {
-      QuickRow.performance => const SizedBox.shrink(),
-      QuickRow.advanced => Icon(
-        open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
-        color: highlighted ? style.colors.accent : style.colors.muted,
-        size: modal.itemIconSize,
-      ),
-      QuickPin() ||
-      QuickRow.audioOutput ||
-      QuickRow.fpsLimit ||
-      QuickRow.scalingFilter ||
-      QuickRow.overlay ||
-      QuickRow.cpuBoost ||
-      QuickRow.smt ||
-      QuickRow.cpuCores ||
-      QuickRow.epp => _Picker(
-        value: view.text,
+    final Widget framedChild;
+    if (fraction != null) {
+      framedChild = FilledLevelBar(
+        fraction: fraction,
+        icon: quickIcon(row),
+        label: labelText,
+        valueText: view.text,
+        focused: highlighted,
+        blocked: blocked,
+        detail: detail,
+      );
+    } else {
+      final color = blocked
+          ? style.colors.onSurfaceDisabled
+          : style.colors.onSurface;
+      final label = Text(
+        labelText,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style.text.quickRowLabel.copyWith(color: color),
+      );
+      final icon = Icon(
+        quickIcon(row),
         color: color,
-        highlighted: highlighted && !blocked,
-      ),
-      _ => Text(view.text, style: style.text.quickValue.copyWith(color: color)),
-    };
+        size: modal.quickRowIconSize,
+      );
 
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: row == QuickRow.performance
-              ? modal.segmentHeight + modal.segmentTrackPadding.vertical
-              : modal.quickLineHeight,
-          child: Row(
-            children: [
-              icon,
-              SizedBox(width: modal.itemIconGap),
-              if (row == QuickRow.performance) ...[
-                SizedBox(width: modal.modeLabelWidth, child: label),
-                const Expanded(child: _Segments()),
-              ] else ...[
-                Expanded(child: label),
-                trailing,
-              ],
-            ],
+      final Widget trailing;
+      if (toggle != null) {
+        trailing = Semantics(
+          toggled: toggle,
+          child: ToggleSwitch(on: toggle, compact: true, disabled: blocked),
+        );
+      } else {
+        trailing = switch (row) {
+          QuickRow.performance => const SizedBox.shrink(),
+          QuickRow.mako || QuickRow.optiscaler => Icon(
+            Icons.chevron_right_rounded,
+            color: highlighted ? style.colors.accent : style.colors.muted,
+            size: modal.quickRowIconSize,
           ),
-        ),
-        if (fraction != null) ...[
-          SizedBox(height: modal.sliderGap),
-          ClipRRect(
-            borderRadius: style.radii.borderSmall,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: fraction.clamp(0.0, 1.0)),
-              duration: context.motion.medium,
-              curve: context.motion.standard,
-              builder: (context, level, _) => LinearProgressIndicator(
-                value: level,
-                minHeight: modal.sliderHeight,
-                color: style.colors.accent,
-                backgroundColor: style.colors.divider,
-              ),
+          QuickRow.advanced || QuickSectionToggle() => Icon(
+            open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+            color: highlighted ? style.colors.accent : style.colors.muted,
+            size: modal.quickRowIconSize,
+          ),
+          QuickPin() ||
+          QuickRow.audioOutput ||
+          QuickRow.fpsLimit ||
+          QuickRow.scalingFilter ||
+          QuickRow.overlay ||
+          QuickRow.cpuCores ||
+          QuickRow.epp ||
+          QuickRow.gyroMode => _Picker(
+            value: view.text,
+            color: color,
+            highlighted: highlighted && !blocked,
+          ),
+          _ => Text(
+            view.text,
+            style: style.text.quickValue.copyWith(color: color),
+          ),
+        };
+      }
+
+      final content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: row == QuickRow.performance
+                ? modal.segmentHeight + modal.segmentTrackPadding.vertical
+                : modal.quickLineHeight,
+            child: Row(
+              children: [
+                icon,
+                SizedBox(width: modal.quickRowIconGap),
+                if (row == QuickRow.performance) ...[
+                  SizedBox(width: modal.modeLabelWidth, child: label),
+                  const Expanded(child: _Segments()),
+                ] else ...[
+                  Expanded(child: label),
+                  SizedBox(width: modal.quickRowIconGap),
+                  trailing,
+                ],
+              ],
             ),
           ),
+          if (detail != null) ...[
+            SizedBox(height: modal.quickBarDetailGap),
+            Text(detail, style: style.text.itemDetail),
+          ],
         ],
-        if (detail != null) Text(detail, style: style.text.itemDetail),
-      ],
-    );
+      );
+
+      framedChild = AnimatedContainer(
+        duration: context.motion.fast,
+        curve: context.motion.standard,
+        padding: modal.quickRowPadding,
+        decoration: style.surfaces.menuRow(focused: highlighted),
+        child: content,
+      );
+    }
 
     final item = Padding(
       padding: modal.quickRowMargin,
       child: FocusFrame(
         active: highlighted,
         radius: style.radii.small,
-        child: AnimatedContainer(
-          duration: context.motion.fast,
-          curve: context.motion.standard,
-          padding: modal.quickRowPadding,
-          decoration: style.surfaces.menuRow(focused: highlighted),
-          child: content,
-        ),
+        child: framedChild,
       ),
     );
-    // Touch: a first tap selects the row; on the selected row the left half
-    // is ← and the right half →, like the D-pad on the value.
+    // Touch: a first tap selects the row; on the selected row a toggle flips
+    // on tap anywhere, while value/slider rows map left half to ← and right
+    // half to →, like the D-pad.
     final onTouch = TouchInput.maybeOf(context);
     if (onTouch == null) return _revealed(highlighted, item);
     final tappable = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (details) {
-        if (!highlighted || row == QuickRow.advanced) {
+        if (!highlighted ||
+            row == QuickRow.advanced ||
+            row is QuickSectionToggle) {
           onTouch(TouchItem(TouchArea.choice, row));
+          return;
+        }
+        if (toggle != null) {
+          onTouch(const TouchKey(NavKey.a));
           return;
         }
         final width = context.size?.width ?? 0;
@@ -157,7 +195,8 @@ class QuickRowItem extends ConsumerWidget {
       QuickReveal(active: highlighted, layout: (row, layout), child: child);
 }
 
-/// `‹ value ›`, the chevrons in the accent while focused.
+/// Compact pill holding `‹ value ›`; chevrons stay muted at rest and light up
+/// in the accent while focused.
 class _Picker extends StatelessWidget {
   const _Picker({
     required this.value,
@@ -173,25 +212,32 @@ class _Picker extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final modal = style.modal;
-    Widget chevron(IconData icon) => Icon(
-      icon,
-      color: highlighted ? style.colors.accent : style.colors.muted,
-      size: modal.itemIconSize,
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        chevron(Icons.chevron_left_rounded),
-        ConstrainedBox(
-          constraints: BoxConstraints(minWidth: modal.pickerValueWidth),
-          child: Text(
-            value,
-            textAlign: TextAlign.center,
-            style: style.text.quickValue.copyWith(color: color),
+    final chevronColor = style.settings.valueChevron(lit: highlighted);
+    Widget chevron(IconData icon) =>
+        Icon(icon, color: chevronColor, size: modal.pickerChevronSize);
+    return Container(
+      padding: modal.pickerPillPadding,
+      decoration: style.surfaces.quickPickerPill(focused: highlighted),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          chevron(Icons.chevron_left_rounded),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: modal.pickerValueWidth,
+              maxWidth: modal.pickerValueMaxWidth,
+            ),
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: style.text.quickValue.copyWith(color: color),
+            ),
           ),
-        ),
-        chevron(Icons.chevron_right_rounded),
-      ],
+          chevron(Icons.chevron_right_rounded),
+        ],
+      ),
     );
   }
 }

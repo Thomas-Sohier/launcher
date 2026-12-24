@@ -119,14 +119,20 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
       switch (row) {
         case QuickRow.brightness:
           final v = _step(s.brightness, direction);
+          final keeper = ref.read(quickLevelsKeeperProvider)
+            ..markBrightnessTouched();
           state = s.copyWith(brightness: v);
           _showLevel(LevelKind.brightness, v);
           await port.setBrightness(v);
+          await keeper.rememberBrightness(v);
         case QuickRow.volume:
           final v = _step(s.volume, direction);
+          final keeper = ref.read(quickLevelsKeeperProvider)
+            ..markVolumeTouched();
           state = s.copyWith(volume: v);
           _showLevel(LevelKind.volume, v);
           await port.setVolume(v);
+          await keeper.rememberVolume(v);
         case QuickRow.performance:
           if (!s.hasProfiles) return;
           final i = s.profiles.indexOf(s.profile!);
@@ -193,7 +199,10 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
         case QuickRow.touchpad || QuickRow.gyroscope:
           // Sensors belong to PadSensorsNotifier.
           return;
-        case QuickRow.advanced:
+        case QuickRow.gyroMode:
+          // Gyro fallback mode belongs to ControllerProfilesNotifier.
+          return;
+        case QuickRow.mako || QuickRow.optiscaler || QuickRow.advanced:
           return;
         case QuickRow.overlay ||
             QuickRow.fpsLimit ||

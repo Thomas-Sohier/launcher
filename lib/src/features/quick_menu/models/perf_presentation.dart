@@ -2,7 +2,12 @@
 // Menu, the Game Configuration page and the launch notice.
 
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/mako.dart'
+    as mako_mod;
+import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart'
+    as opti_mod;
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
@@ -53,6 +58,22 @@ String eppPreferenceLabel(AppStrings strings, String id) => switch (id) {
   _ => id,
 };
 
+String gyroModeLabel(AppStrings strings, GyroMode mode) => switch (mode) {
+  GyroMode.off => strings.text('Off'),
+  GyroMode.native => strings.text('Native'),
+  GyroMode.asMouse => strings.text('Mouse'),
+  GyroMode.asRightStick => strings.text('Right stick'),
+};
+
+String gyroActivationLabel(AppStrings strings, GyroActivation activation) =>
+    switch (activation) {
+      GyroActivation.always => strings.text('Always'),
+      GyroActivation.holdL2 => strings.text('Hold L2'),
+      GyroActivation.holdL1 => strings.text('Hold L1'),
+      GyroActivation.holdPaddle => strings.text('Hold paddle'),
+      GyroActivation.toggle => strings.text('Toggle'),
+    };
+
 const quickIcons = <QuickRow, IconData>{
   QuickRow.brightness: Icons.light_mode_rounded,
   QuickRow.volume: Icons.volume_up_rounded,
@@ -66,6 +87,8 @@ const quickIcons = <QuickRow, IconData>{
   QuickRow.fpsLimit: Icons.timer_rounded,
   QuickRow.scalingFilter: Icons.aspect_ratio_rounded,
   QuickRow.overlay: Icons.monitor_heart_rounded,
+  QuickRow.mako: Icons.animation_rounded,
+  QuickRow.optiscaler: Icons.high_quality_rounded,
   QuickRow.advanced: Icons.tune_rounded,
   QuickRow.tdp: Icons.bolt_rounded,
   QuickRow.gpuClock: Icons.developer_board_rounded,
@@ -74,6 +97,7 @@ const quickIcons = <QuickRow, IconData>{
   QuickRow.cpuCores: Icons.grid_view_rounded,
   QuickRow.epp: Icons.energy_savings_leaf_rounded,
   QuickRow.sharpness: Icons.deblur_rounded,
+  QuickRow.gyroMode: Icons.screen_rotation_rounded,
 };
 
 const quickRowLabels = <QuickRow, String>{
@@ -86,9 +110,11 @@ const quickRowLabels = <QuickRow, String>{
   QuickRow.touchpad: 'Touchpad',
   QuickRow.gyroscope: 'Gyroscope',
   QuickRow.performance: 'Mode',
-  QuickRow.fpsLimit: 'Frame rate',
+  QuickRow.fpsLimit: 'FPS limit',
   QuickRow.scalingFilter: 'Image',
   QuickRow.overlay: 'Stats',
+  QuickRow.mako: 'MAKO',
+  QuickRow.optiscaler: 'OptiScaler',
   QuickRow.advanced: 'Advanced',
   QuickRow.tdp: 'Power (TDP)',
   QuickRow.gpuClock: 'GPU clock',
@@ -97,6 +123,7 @@ const quickRowLabels = <QuickRow, String>{
   QuickRow.cpuCores: 'CPU cores',
   QuickRow.epp: 'Power preference (EPP)',
   QuickRow.sharpness: 'Sharpness',
+  QuickRow.gyroMode: 'Gyro mode',
 };
 
 IconData perfFieldIcon(PerfField field) => switch (field) {
@@ -113,6 +140,7 @@ IconData perfFieldIcon(PerfField field) => switch (field) {
   PerfField.scalingMode => Icons.fit_screen_rounded,
   PerfField.scalingFilter => Icons.aspect_ratio_rounded,
   PerfField.sharpness => Icons.deblur_rounded,
+  PerfField.displayScalePercent => Icons.zoom_in_rounded,
   PerfField.allowTearing => Icons.sync_disabled_rounded,
   PerfField.vrs => Icons.gradient_rounded,
   PerfField.perfOverlayLevel => Icons.monitor_heart_rounded,
@@ -127,11 +155,12 @@ String perfFieldLabel(PerfField field) => switch (field) {
   PerfField.cpuCores => 'CPU cores',
   PerfField.cpuAffinityCores => 'CPU affinity',
   PerfField.epp => 'Power preference (EPP)',
-  PerfField.fpsLimit => 'Frame rate',
-  PerfField.refreshRate => 'Refresh rate',
+  PerfField.fpsLimit => 'FPS limit',
+  PerfField.refreshRate => 'Screen refresh rate',
   PerfField.scalingMode => 'Scaling mode',
   PerfField.scalingFilter => 'Image',
   PerfField.sharpness => 'Sharpness',
+  PerfField.displayScalePercent => 'Display scale',
   PerfField.allowTearing => 'Allow tearing',
   PerfField.vrs => 'VRS',
   PerfField.perfOverlayLevel => 'Stats',
@@ -175,10 +204,22 @@ HelpBubbleState? perfFieldHelp(PerfField field) => switch (field) {
     note:
         'Some hardware enforces a minimum manual clock higher than Automatic.',
   ),
+  PerfField.fpsLimit => const HelpBubbleState('FPS limit', [
+    'Caps how many frames per second the game outputs (Gamescope frame limiter).',
+    'A lower cap saves battery, lowers heat and smooths out uneven frame times. When MAKO frame generation is on, this limit counts generated frames too.',
+  ], note: 'Saved per game and restored automatically when you leave it.'),
+  PerfField.refreshRate => const HelpBubbleState('Screen refresh rate', [
+    'Sets the physical refresh rate of the screen in Hz (for example 60 Hz or 144 Hz).',
+    'This is separate from the FPS limit: choose a multiple of your FPS limit (e.g. 60 Hz for 30 or 60 FPS, 120 Hz for 40 or 60 FPS) for the smoothest motion.',
+  ], note: 'Saved per game and restored automatically when you leave it.'),
   PerfField.sharpness => const HelpBubbleState('Sharpness', [
     'Controls edge sharpening applied by the FSR and NIS scaling filters.',
     'Has no visible effect when another scaling filter is active.',
   ]),
+  PerfField.displayScalePercent => const HelpBubbleState('Display scale', [
+    'Passes toolkit scaling environment variables (QT_SCALE_FACTOR, GDK_SCALE, GDK_DPI_SCALE) when starting this app or game.',
+    'Useful for desktop apps or launchers that draw too small on high-DPI displays.',
+  ], note: 'Applies the next time the app starts (not live).'),
   _ => null,
 };
 
@@ -217,6 +258,13 @@ HelpBubbleState? quickRowHelp(
   QuickRow.epp => perfFieldHelp(PerfField.epp),
   QuickRow.tdp => perfFieldHelp(PerfField.tdpWatts),
   QuickRow.gpuClock => perfFieldHelp(PerfField.gpuClockMhz),
+  QuickRow.fpsLimit => perfFieldHelp(PerfField.fpsLimit),
+  QuickRow.mako ||
+  QuickSectionToggle.mako => enhancementSystemHelp(mako_mod.mako, missing),
+  QuickRow.optiscaler || QuickSectionToggle.optiscaler => enhancementSystemHelp(
+    opti_mod.optiscaler,
+    missing,
+  ),
   QuickRow.sharpness => perfFieldHelp(PerfField.sharpness),
   QuickPin(:final option) => enhancementOptionHelp(option, missing),
   _ => null,
@@ -251,6 +299,7 @@ String formatPerfFieldValue(
       quickFilterLabels[value as ScalingFilter] ?? '',
     ),
     PerfField.sharpness => '$value',
+    PerfField.displayScalePercent => '$value %',
     PerfField.vrs => switch (value as VrsMode) {
       VrsMode.off => strings.text('Off'),
       VrsMode.x2 => '×2',

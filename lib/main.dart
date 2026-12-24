@@ -35,7 +35,11 @@ import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/led_providers.dart';
+import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
@@ -160,6 +164,12 @@ class _ShellHost extends ConsumerWidget {
     ref.watch(frameMonitorProvider);
     ref.watch(coveredMainViewProvider);
     ref.watch(imageCacheTrimmerProvider);
+    // Effets de bord matériels hébergés ici plutôt que dans ShellController
+    // afin qu'une réévaluation ne coupe jamais les abonnements d'entrées.
+    ref.watch(ledSyncProvider);
+    ref.watch(rumbleSyncProvider);
+    ref.watch(dockSyncProvider);
+    ref.watch(controllerProfileSyncProvider);
 
     final shell = ref.read(shellControllerProvider.notifier);
     return MotionGate(

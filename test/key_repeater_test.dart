@@ -170,4 +170,29 @@ void main() {
       expect(fired, isEmpty);
     });
   });
+
+  test('custom volume repeater repeats held volume keys until release', () {
+    fakeAsync((async) {
+      final r = KeyRepeater(
+        onRepeat: fired.add,
+        surface: () => #volume,
+        repeats: (key) => key == NavKey.volumeUp || key == NavKey.volumeDown,
+        initialDelay: const Duration(milliseconds: 350),
+        interval: const Duration(milliseconds: 100),
+        fastInterval: const Duration(milliseconds: 100),
+      )..handle(const NavEvent(NavKey.volumeDown, pressed: true));
+
+      async.elapse(ms * 349);
+      expect(fired, isEmpty);
+      async.elapse(ms * 1);
+      expect(fired, [NavKey.volumeDown]);
+      async.elapse(ms * 200);
+      expect(fired, [NavKey.volumeDown, NavKey.volumeDown, NavKey.volumeDown]);
+
+      r.handle(const NavEvent(NavKey.volumeDown, pressed: false));
+      async.elapse(ms * 500);
+      expect(fired, hasLength(3));
+      r.cancel();
+    });
+  });
 }

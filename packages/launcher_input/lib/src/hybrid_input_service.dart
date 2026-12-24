@@ -130,36 +130,67 @@ class HybridInputService implements InputService, InputForegroundAware {
     await Future.wait<void>(futures);
   }
 
+  /// Upper bound for best-effort secondary (evdev) isolation so a noisy or
+  /// non-neutral external gamepad cannot stall overlay opening by seconds.
+  static const _secondaryAcquireCap = Duration(milliseconds: 350);
+
   @override
   Future<InputIsolationResult> acquireIsolation({
     InputIsolationRequirements requirements =
         const InputIsolationRequirements(),
     Duration timeout = const Duration(seconds: 2),
   }) async {
-    final primaryResult = await primary.acquireIsolation(
+    final runSecondary = _secondaryStarted &&
+        secondary.currentDevices.any((device) => device.isGamepad);
+    if (!runSecondary) {
+      return primary.acquireIsolation(
+        requirements: requirements,
+        timeout: timeout,
+      );
+    }
+    final secondaryTimeout =
+        timeout < _secondaryAcquireCap ? timeout : _secondaryAcquireCap;
+    final primaryFuture = primary.acquireIsolation(
       requirements: requirements,
       timeout: timeout,
     );
-    if (primaryResult.acquired &&
-        _secondaryStarted &&
-        secondary.currentDevices.any((device) => device.isGamepad)) {
-      try {
-        final secondaryResult = await secondary.acquireIsolation(
-          requirements: requirements,
-          timeout: timeout,
-        );
-        if (!secondaryResult.acquired &&
-            secondaryResult.code != InputIsolationResultCode.unsupported &&
-            !_errors.isClosed) {
-          _errors.add(
-            'Secondary input isolation skipped: ${secondaryResult.message ?? secondaryResult.code.name}',
-          );
-        }
-      } on Object catch (error) {
+    final secondaryFuture = secondary
+        .acquireIsolation(
+      requirements: requirements,
+      timeout: secondaryTimeout,
+    )
+        .then<InputIsolationResult?>(
+      (result) => result,
+      onError: (Object error) {
         if (!_errors.isClosed) {
           _errors.add('Secondary input isolation failed: $error');
         }
+        return null;
+      },
+    );
+    final primaryResult = await primaryFuture;
+    final secondaryResult = await secondaryFuture;
+    if (!primaryResult.acquired) {
+      if (secondaryResult?.acquired ?? false) {
+        unawaited(
+          secondary
+              .releaseIsolation(timeout: secondaryTimeout)
+              .catchError((Object _) => const InputIsolationResult(
+                    code: InputIsolationResultCode.failed,
+                    state: InputIsolationState.failed,
+                    generation: 0,
+                  )),
+        );
       }
+      return primaryResult;
+    }
+    if (secondaryResult != null &&
+        !secondaryResult.acquired &&
+        secondaryResult.code != InputIsolationResultCode.unsupported &&
+        !_errors.isClosed) {
+      _errors.add(
+        'Secondary input isolation skipped: ${secondaryResult.message ?? secondaryResult.code.name}',
+      );
     }
     return primaryResult;
   }

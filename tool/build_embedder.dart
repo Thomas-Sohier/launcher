@@ -156,6 +156,7 @@ Future<void> main(List<String> arguments) async {
   if (options.dryRun) {
     stdout.writeln('[dry-run] assemble bundle into $bundleDir');
     stdout.writeln('  binary:  switch_launcher_embedder');
+    stdout.writeln('  script:  start-embedder.sh');
     stdout.writeln('  lib:     libflutter_engine.so');
     if (options.mode != EngineMode.debug) {
       stdout.writeln('  lib:     libapp.so');
@@ -175,6 +176,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   await _assembleBundle(
+    projectRoot: projectRoot,
     bundleDir: bundleDir,
     cmakeBuildDir: cmakeBuildDir,
     engineDir: engineDir,
@@ -336,6 +338,7 @@ Future<bool> _runCommand(
 }
 
 Future<void> _assembleBundle({
+  required String projectRoot,
   required String bundleDir,
   required String cmakeBuildDir,
   required String engineDir,
@@ -359,6 +362,16 @@ Future<void> _assembleBundle({
   final targetBinary = File(p.join(bundleDir, 'switch_launcher_embedder'));
   binary.copySync(targetBinary.path);
   await _makeExecutable(targetBinary.path);
+
+  // Copy launcher wrapper so replacing the bundle directory never removes it.
+  final startScript = File(
+    p.join(projectRoot, 'deploy', 'bazzite', 'start-embedder.sh'),
+  );
+  if (startScript.existsSync()) {
+    final targetScript = File(p.join(bundleDir, 'start-embedder.sh'));
+    startScript.copySync(targetScript.path);
+    await _makeExecutable(targetScript.path);
+  }
 
   // Copy libflutter_engine.so.
   final engineLib = File(p.join(engineDir, 'libflutter_engine.so'));

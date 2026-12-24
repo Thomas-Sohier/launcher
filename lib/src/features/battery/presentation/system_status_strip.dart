@@ -23,7 +23,7 @@ class SystemStatusStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final format = ref.watch(settingsProvider.select((s) => s.clockFormat));
     final battery = ref.watch(batteryStatusProvider);
-    final controllers = ref.watch(controllerBatteriesProvider);
+    final controllers = ref.watch(visibleControllerBatteriesProvider);
     final style = context.style;
     final modal = style.modal;
     final strings = context.launcher.strings;

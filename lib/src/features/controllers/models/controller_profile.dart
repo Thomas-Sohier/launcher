@@ -4,21 +4,145 @@
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 
+/// How the controller's gyroscope should be handled.
+enum GyroMode {
+  /// Gyro disabled (no fallback mapping injected).
+  off,
+
+  /// Native gyro exposed directly to games that support it (e.g. DualSense).
+  native,
+
+  /// Fallback: map gyro motion to relative mouse movement.
+  asMouse,
+
+  /// Fallback: map gyro motion to right analog stick deflection.
+  asRightStick,
+}
+
+/// When gyro fallback mapping is active.
+enum GyroActivation { always, holdL2, holdL1, holdPaddle, toggle }
+
+/// Gyroscope configuration for fallback mapping (mouse / right stick) or
+/// explicit native / off selection.
+@immutable
+class GyroConfig {
+  const GyroConfig({
+    this.mode = GyroMode.off,
+    this.activation = GyroActivation.holdL2,
+    this.sensitivityPercent = 100,
+    this.invertY = false,
+  }) : assert(
+         sensitivityPercent >= minSensitivity &&
+             sensitivityPercent <= maxSensitivity,
+         'sensitivityPercent must be between $minSensitivity and $maxSensitivity',
+       );
+
+  static const int minSensitivity = 25;
+  static const int maxSensitivity = 200;
+  static const List<int> sensitivityChoices = [50, 75, 100, 125, 150, 175, 200];
+
+  static const off = GyroConfig();
+
+  final GyroMode mode;
+  final GyroActivation activation;
+  final int sensitivityPercent;
+  final bool invertY;
+
+  bool get isFallback =>
+      mode == GyroMode.asMouse || mode == GyroMode.asRightStick;
+
+  GyroConfig copyWith({
+    GyroMode? mode,
+    GyroActivation? activation,
+    int? sensitivityPercent,
+    bool? invertY,
+  }) => GyroConfig(
+    mode: mode ?? this.mode,
+    activation: activation ?? this.activation,
+    sensitivityPercent: (sensitivityPercent ?? this.sensitivityPercent).clamp(
+      minSensitivity,
+      maxSensitivity,
+    ),
+    invertY: invertY ?? this.invertY,
+  );
+
+  Map<String, Object?> toJson() => {
+    'mode': mode.name,
+    'activation': activation.name,
+    'sensitivityPercent': sensitivityPercent,
+    'invertY': invertY,
+  };
+
+  factory GyroConfig.fromJson(Object? raw) {
+    if (raw is! Map) return off;
+    final rawMode = raw['mode'];
+    var mode = GyroMode.off;
+    if (rawMode is String) {
+      for (final value in GyroMode.values) {
+        if (value.name == rawMode) {
+          mode = value;
+          break;
+        }
+      }
+    }
+    final rawActivation = raw['activation'];
+    var activation = GyroActivation.holdL2;
+    if (rawActivation is String) {
+      for (final value in GyroActivation.values) {
+        if (value.name == rawActivation) {
+          activation = value;
+          break;
+        }
+      }
+    }
+    final rawSensitivity = raw['sensitivityPercent'];
+    final sensitivity = rawSensitivity is num
+        ? rawSensitivity.round().clamp(minSensitivity, maxSensitivity)
+        : 100;
+    final rawInvertY = raw['invertY'];
+    final invertY = rawInvertY is bool && rawInvertY;
+    return GyroConfig(
+      mode: mode,
+      activation: activation,
+      sensitivityPercent: sensitivity,
+      invertY: invertY,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GyroConfig &&
+      other.mode == mode &&
+      other.activation == activation &&
+      other.sensitivityPercent == sensitivityPercent &&
+      other.invertY == invertY;
+
+  @override
+  int get hashCode =>
+      Object.hash(mode, activation, sensitivityPercent, invertY);
+}
+
 /// Virtual controller overrides applied globally or for a single game.
 ///
-/// A `null` [targetGamepad] inherits from the layer below (game -> global ->
-/// settings default). [paddleMappings] entries override matching paddles from
-/// the layer below.
+/// A `null` [targetGamepad] or [gyro] inherits from the layer below
+/// (game -> global -> defaults). [paddleMappings] entries override matching
+/// paddles from the layer below.
 @immutable
 class ControllerProfile {
-  const ControllerProfile._({this.targetGamepad, required this.paddleMappings});
+  const ControllerProfile._({
+    this.targetGamepad,
+    required this.paddleMappings,
+    this.gyro,
+  });
 
   factory ControllerProfile({
     GamepadTarget? targetGamepad,
     Map<String, String> paddleMappings = const {},
+    GyroConfig? gyro,
   }) => ControllerProfile._(
     targetGamepad: targetGamepad,
     paddleMappings: Map.unmodifiable(paddleMappings),
+    gyro: gyro,
   );
 
   static const empty = ControllerProfile._(paddleMappings: {});
@@ -51,16 +175,30 @@ class ControllerProfile {
   /// Back-paddle remappings (paddle name -> target button name).
   final Map<String, String> paddleMappings;
 
-  bool get isEmpty => targetGamepad == null && paddleMappings.isEmpty;
+  /// Gyroscope override, or `null` to inherit.
+  final GyroConfig? gyro;
+
+  bool get isEmpty =>
+      targetGamepad == null && paddleMappings.isEmpty && gyro == null;
 
   /// Merges this profile over [base]: explicit fields here win, others inherit.
   ControllerProfile over(ControllerProfile base) => ControllerProfile(
     targetGamepad: targetGamepad ?? base.targetGamepad,
     paddleMappings: {...base.paddleMappings, ...paddleMappings},
+    gyro: gyro ?? base.gyro,
   );
 
-  ControllerProfile withTarget(GamepadTarget? target) =>
-      ControllerProfile(targetGamepad: target, paddleMappings: paddleMappings);
+  ControllerProfile withTarget(GamepadTarget? target) => ControllerProfile(
+    targetGamepad: target,
+    paddleMappings: paddleMappings,
+    gyro: gyro,
+  );
+
+  ControllerProfile withGyro(GyroConfig? gyro) => ControllerProfile(
+    targetGamepad: targetGamepad,
+    paddleMappings: paddleMappings,
+    gyro: gyro,
+  );
 
   /// Sets [paddle] to [target], or removes the mapping when [target] is null
   /// or empty.
@@ -74,12 +212,14 @@ class ControllerProfile {
     return ControllerProfile(
       targetGamepad: targetGamepad,
       paddleMappings: next,
+      gyro: gyro,
     );
   }
 
   Map<String, Object?> toJson() => {
     if (targetGamepad != null) 'targetGamepad': targetGamepad!.name,
     if (paddleMappings.isNotEmpty) 'paddleMappings': paddleMappings,
+    if (gyro != null) 'gyro': gyro!.toJson(),
   };
 
   factory ControllerProfile.fromJson(Object? raw) {
@@ -108,19 +248,27 @@ class ControllerProfile {
         }
       }
     }
-    if (target == null && paddles.isEmpty) return empty;
-    return ControllerProfile(targetGamepad: target, paddleMappings: paddles);
+    final rawGyro = raw['gyro'];
+    final gyro = rawGyro is Map ? GyroConfig.fromJson(rawGyro) : null;
+    if (target == null && paddles.isEmpty && gyro == null) return empty;
+    return ControllerProfile(
+      targetGamepad: target,
+      paddleMappings: paddles,
+      gyro: gyro,
+    );
   }
 
   @override
   bool operator ==(Object other) =>
       other is ControllerProfile &&
       other.targetGamepad == targetGamepad &&
+      other.gyro == gyro &&
       mapEquals(other.paddleMappings, paddleMappings);
 
   @override
   int get hashCode => Object.hash(
     targetGamepad,
+    gyro,
     Object.hashAllUnordered(
       paddleMappings.entries.map((e) => Object.hash(e.key, e.value)),
     ),

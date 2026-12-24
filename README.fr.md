@@ -145,18 +145,45 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   UPower peut limiter la batterie.
 - **Bouton Bureau (Bazzite)** : pastille du dock pour basculer vers KDE via
   `steamos-manager` (affichée uniquement si disponible).
-- **Menu rapide (Legion Go)** : panneau à droite avec deux onglets (**L/R**
-  pour basculer entre *Réglages* et *Performances*) ; le jeu continue
-  derrière. Sur *Réglages*, luminosité, volume et tuiles **Wi-Fi**, **Bluetooth** et
-  **Avion** (**A** bascule ; activer le mode avion demande un second appui sur
-  **A** dans les 4 s pour éviter de couper le Bluetooth par erreur ; avion =
-  toutes les radios coupées), puis **Pavé
-  tactile** et **Gyroscope** (avec InputPlumber seulement ; choix mémorisé et
-  remis après une veille ou un redémarrage). Le gyroscope n'arrive pas encore
-  aux jeux : la manette virtuelle Xbox 360 n'en a pas. En dessous, le
+- **Menu rapide (Legion Go)** : panneau à droite avec trois onglets (**L/R**
+  pour basculer entre *Réglages*, *Graphismes* et *Performance*) ; le jeu
+  continue derrière. Sur *Réglages*, des jauges 1 ligne pleine hauteur à
+  contraste dynamique pour la luminosité, le volume, le TDP, la fréquence GPU
+  et la netteté (valeur intégrée dans la barre ; luminosité, volume et réglages
+  CPU/performance globaux — dont CPU boost, SMT et cœurs CPU — sont enregistrés
+  dans `~/.local/state/switch-launcher/` et rétablis au démarrage après un
+  redémarrage), des pilules compactes 1 ligne
+  **Wi-Fi**, **Bluetooth** et **Avion** (**A** bascule ; activer le mode avion
+  demande un second appui sur **A** dans les 4 s pour éviter de couper le
+  Bluetooth par erreur ; avion = toutes les radios coupées), des interrupteurs
+  compacts pour les options Oui/Non, puis **Pavé tactile** et **Gyroscope**
+  (avec InputPlumber seulement ; choix mémorisé et remis après une veille ou un
+  redémarrage). Sur *Graphismes*, une micro-barre « Pipeline » résume la
+  chaîne active (`OptiScaler → MAKO`) et chaque moteur détecté (**MAKO** et
+  **OptiScaler**) s'ouvre en dépliant exclusif pleine hauteur avec sous-titre
+  de rôle et pastille d'état (ouvrir l'un replie l'autre en 1 ligne résumée),
+  exposant les réglages sans passer par la touche clavier `Inser` : upscaler,
+  ratio de rendu, netteté RCAS, gén. d'images, mise à l'échelle sortie, CAS,
+  biais mipmap, menu OptiScaler et *Afficher les FPS* (les changements
+  d'`OptiScaler.ini` s'appliquent au prochain lancement, avec mise à jour par
+  section préservant commentaires et clés tierces). Une bascule
+  **Simple / Complet** dans les *Paramètres* (`quick_menu_complete`) affiche
+  soit l'essentiel, soit tous les réglages avancés/experts du menu rapide et de
+  la configuration des jeux.
+- **Configuration des jeux (4 catégories)** : vue à deux colonnes
+  (*Performance*, *Affichage et graphismes*, *Manette et gyro* si supporté, et
+  *Résumé* en mode par jeu) partagée entre les réglages globaux et les
+  surcharges par jeu. *Résumé* liste uniquement les réglages personnalisés
+  actifs par rapport au profil global avec un bouton *Tout réinitialiser sur
+  le global* ; *Affichage et graphismes* signale discrètement les conflits
+  (FSR Gamescope + OptiScaler, ou génération d'images MAKO + OptiScaler).
+  **L/R** changent de catégorie, **→/A** entrent dans le contenu, **←/→**
+  ajustent, **Y** épingle (global) ou réinitialise la ligne (par jeu), **+**
+  ouvre l'aide et **B** revient à la barre latérale ou ferme la page. En dessous sur *Réglages*, le
   profil de performance : *Mode* (Éco, Équilibré, Perf, Perso), *Images/s*
   (seulement les limites que l'écran tient exactement : 30, 48, 60, 72 et 144
-  sur la Legion Go),
+  sur la Legion Go ; son ajustement synchronise aussi la fréquence d'écran et
+  remonte à 144 Hz sur *Illimité* ou > 60 FPS),
   *Image* (filtre d'agrandissement : FSR, NIS…), *Stats* (mangoapp) et, sous
   *Avancé*, puissance (TDP), fréquence GPU (conserve la borne haute observée et
   remonte silencieusement au plancher matériel si `amdgpu` refuse une valeur
@@ -282,7 +309,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   disponible) et *Profil secteur / batterie* sont dans *Paramètres › Énergie &
   écran* (catégorie masquée automatiquement si la machine n'expose aucune de
   ces capacités). *Paramètres › Manettes* permet aussi de choisir la *Manette
-  virtuelle* (`Xbox 360` ou `DualSense` sous InputPlumber), continue
+  virtuelle* (`Xbox 360` ou `DualSense` sous InputPlumber, sans doublon de
+  périphérique virtuel), configurer le *Mode gyro* (Natif, Souris ou Stick
+  droit en repli), continue
   d'afficher les batteries L/R détachables non appairées à un nœud d'entrée, et
   les overrides par jeu de cible/palettes arrière sont persistés dans
   `controller_profiles.json` et appliqués/restaurés automatiquement par session.

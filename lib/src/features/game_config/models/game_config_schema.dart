@@ -1,19 +1,56 @@
 // Schema of the unified Game Configuration page, reused in both Global mode
 // and Per-game override mode. Every row reads/writes through `PerfProfiles`.
 
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
+import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 
 export 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart'
     show formatEnhancementValue, formatPerfFieldValue;
+
+/// Categories shown in the two-column Game Configuration sidebar.
+enum GameConfigCategory {
+  performance,
+  graphics,
+  controller,
+  summary;
+
+  String get label => switch (this) {
+    GameConfigCategory.performance => 'Performance',
+    GameConfigCategory.graphics => 'Display & Graphics',
+    GameConfigCategory.controller => 'Controller & Gyro',
+    GameConfigCategory.summary => 'Summary',
+  };
+
+  IconData get icon => switch (this) {
+    GameConfigCategory.performance => Icons.speed_rounded,
+    GameConfigCategory.graphics => Icons.display_settings_rounded,
+    GameConfigCategory.controller => Icons.sports_esports_rounded,
+    GameConfigCategory.summary => Icons.checklist_rounded,
+  };
+}
+
+/// Ordered list of visible categories for the current scope and capabilities.
+List<GameConfigCategory> buildGameConfigCategories({
+  required bool includeResetAll,
+  required bool includeControllerProfile,
+}) => List.unmodifiable([
+  GameConfigCategory.performance,
+  GameConfigCategory.graphics,
+  if (includeControllerProfile) GameConfigCategory.controller,
+  if (includeResetAll) GameConfigCategory.summary,
+]);
 
 /// What a row of the unified game configuration page edits or reports.
 @immutable
@@ -82,6 +119,31 @@ final class GameConfigPaddleItem extends GameConfigItem {
   final String paddle;
 }
 
+/// Selects gyroscope mode (Inherit / Off / Native / Mouse / Right stick).
+final class GameConfigGyroModeItem extends GameConfigItem {
+  const GameConfigGyroModeItem({super.section})
+    : super(
+        label: 'Gyro mode',
+        description:
+            'Maps the gyroscope to mouse or right stick in games without native support',
+      );
+}
+
+/// Selects when gyro fallback mapping is active.
+final class GameConfigGyroActivationItem extends GameConfigItem {
+  const GameConfigGyroActivationItem() : super(label: 'Gyro activation');
+}
+
+/// Adjusts gyro fallback sensitivity percentage (50–200 %).
+final class GameConfigGyroSensitivityItem extends GameConfigItem {
+  const GameConfigGyroSensitivityItem() : super(label: 'Gyro sensitivity');
+}
+
+/// Inverts the vertical (Y) axis of gyro fallback mapping.
+final class GameConfigGyroInvertYItem extends GameConfigItem {
+  const GameConfigGyroInvertYItem() : super(label: 'Invert gyro Y axis');
+}
+
 /// Touch target for selecting a performance mode segment in `GameConfigPage`.
 @immutable
 class GameConfigSegmentTarget {
@@ -97,33 +159,182 @@ class GameConfigSegmentTarget {
   int get hashCode => profileId.hashCode;
 }
 
-/// Ordered rows of the unified game configuration page.
-/// [includeResetAll] is true in Per-game mode only.
-List<GameConfigItem> buildGameConfigItems({
+/// One active per-game override shown in the Summary category.
+@immutable
+class GameConfigOverrideEntry {
+  const GameConfigOverrideEntry({
+    required this.category,
+    required this.label,
+    required this.valueText,
+    required this.icon,
+  });
+
+  final GameConfigCategory category;
+  final String label;
+  final String valueText;
+  final IconData icon;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GameConfigOverrideEntry &&
+      other.category == category &&
+      other.label == label &&
+      other.valueText == valueText &&
+      other.icon == icon;
+
+  @override
+  int get hashCode => Object.hash(category, label, valueText, icon);
+}
+
+const _performanceCoreFields = <PerfField>[
+  PerfField.performanceProfile,
+  PerfField.tdpWatts,
+  PerfField.fpsLimit,
+  PerfField.refreshRate,
+  PerfField.perfOverlayLevel,
+];
+
+const _performanceAdvancedFields = <PerfField>[
+  PerfField.gpuClockMhz,
+  PerfField.cpuBoost,
+  PerfField.smtEnabled,
+  PerfField.cpuAffinityCores,
+  PerfField.epp,
+];
+
+const _displayFields = <PerfField>[
+  PerfField.displayScalePercent,
+  PerfField.scalingMode,
+  PerfField.scalingFilter,
+  PerfField.sharpness,
+  PerfField.allowTearing,
+  PerfField.vrs,
+];
+
+String? _perfFieldDescription(PerfField field) => switch (field) {
+  PerfField.performanceProfile =>
+    'Hardware power profile requested while the game runs',
+  PerfField.tdpWatts => 'Power limit in watts (custom profile)',
+  PerfField.gpuClockMhz => 'Fixed GPU frequency in MHz, or Automatic',
+  PerfField.cpuBoost => 'Enables or disables CPU turbo boost',
+  PerfField.smtEnabled => 'Simultaneous multithreading (2 threads per core)',
+  PerfField.cpuAffinityCores =>
+    'Physical cores assigned to the game process (no kernel hotplug)',
+  PerfField.epp => 'Hints the CPU frequency governor (amd_pstate_epp)',
+  PerfField.sharpness => 'Used by FSR and NIS scaling filters',
+  PerfField.displayScalePercent =>
+    'Custom toolkit scale (100–250 %) applied at launch',
+  PerfField.vrs => 'Variable rate shading',
+  _ => null,
+};
+
+GameConfigCategory _categoryForPerfField(PerfField field) => switch (field) {
+  PerfField.performanceProfile ||
+  PerfField.tdpWatts ||
+  PerfField.fpsLimit ||
+  PerfField.refreshRate ||
+  PerfField.perfOverlayLevel ||
+  PerfField.gpuClockMhz ||
+  PerfField.cpuBoost ||
+  PerfField.smtEnabled ||
+  PerfField.cpuAffinityCores ||
+  PerfField.cpuCores ||
+  PerfField.epp => GameConfigCategory.performance,
+  PerfField.displayScalePercent ||
+  PerfField.scalingMode ||
+  PerfField.scalingFilter ||
+  PerfField.sharpness ||
+  PerfField.allowTearing ||
+  PerfField.vrs => GameConfigCategory.graphics,
+};
+
+/// Ordered rows for a single [GameConfigCategory].
+List<GameConfigItem> buildGameConfigCategoryItems(
+  GameConfigCategory category, {
   required bool includeResetAll,
   EnhancementGaps missing = const {},
   CatalogSourceKind? gameSource,
   bool includeControllerProfile = false,
+  bool includeGyroFallbackDetails = false,
+  bool completeMode = true,
 }) {
   final isGlobal = !includeResetAll;
+  switch (category) {
+    case GameConfigCategory.performance:
+      return List.unmodifiable([
+        for (final (i, field) in _performanceCoreFields.indexed)
+          GameConfigPerfItem(
+            field: field,
+            section: i == 0 ? 'Performance' : null,
+            description: _perfFieldDescription(field),
+          ),
+        if (completeMode)
+          for (final (i, field) in _performanceAdvancedFields.indexed)
+            GameConfigPerfItem(
+              field: field,
+              section: i == 0 ? 'Advanced' : null,
+              description: _perfFieldDescription(field),
+            ),
+      ]);
+
+    case GameConfigCategory.graphics:
+      final enhancementItems = _buildEnhancementItems(
+        isGlobal: isGlobal,
+        missing: missing,
+        gameSource: gameSource,
+        completeMode: completeMode,
+      );
+      return List.unmodifiable([
+        for (final (i, field) in _displayFields.indexed)
+          GameConfigPerfItem(
+            field: field,
+            section: i == 0 ? 'Display' : null,
+            description: _perfFieldDescription(field),
+          ),
+        ...enhancementItems,
+      ]);
+
+    case GameConfigCategory.controller:
+      if (!includeControllerProfile) return const [];
+      return List.unmodifiable([
+        const GameConfigControllerTargetItem(section: 'Controller'),
+        const GameConfigGyroModeItem(),
+        if (includeGyroFallbackDetails) ...[
+          const GameConfigGyroActivationItem(),
+          const GameConfigGyroSensitivityItem(),
+          const GameConfigGyroInvertYItem(),
+        ],
+        for (final (i, paddle) in ControllerProfile.paddleButtons.indexed)
+          GameConfigPaddleItem(
+            paddle: paddle,
+            section: i == 0 ? 'Back paddles' : null,
+          ),
+      ]);
+
+    case GameConfigCategory.summary:
+      if (!includeResetAll) return const [];
+      return const [GameConfigResetAllItem()];
+  }
+}
+
+List<GameConfigItem> _buildEnhancementItems({
+  required bool isGlobal,
+  required EnhancementGaps missing,
+  required CatalogSourceKind? gameSource,
+  required bool completeMode,
+}) {
   final enhancementItems = <GameConfigItem>[];
-  var firstEnhancementSection = true;
 
   for (final system in kEnhancements) {
-    final sectionTitle = firstEnhancementSection
-        ? 'Graphics & Upscaling'
-        : system.name;
-
     if (missing[system.id] case final status?) {
       if (isGlobal) {
         enhancementItems.add(
           GameConfigEnhancementStatusItem(
             system: system,
             status: status,
-            section: sectionTitle,
+            section: system.name,
           ),
         );
-        firstEnhancementSection = false;
       }
       // In Per-game mode, hide missing enhancement systems completely.
       continue;
@@ -145,93 +356,217 @@ List<GameConfigItem> buildGameConfigItems({
 
     final options = [
       for (final option in system.options)
-        if (isGlobal || !option.globalOnly) option,
+        if ((isGlobal || !option.globalOnly) &&
+            (completeMode || !option.advanced))
+          option,
     ];
     if (options.isEmpty) continue;
 
-    for (final (optIndex, option) in options.indexed) {
+    final basic = [
+      for (final o in options)
+        if (!o.advanced) o,
+    ];
+    final advanced = [
+      for (final o in options)
+        if (o.advanced) o,
+    ];
+
+    for (final (optIndex, option) in basic.indexed) {
       enhancementItems.add(
         GameConfigEnhancementItem(
           option: option,
-          section: optIndex == 0 ? sectionTitle : null,
+          section: optIndex == 0 ? system.name : null,
         ),
       );
     }
-    firstEnhancementSection = false;
+    for (final (optIndex, option) in advanced.indexed) {
+      enhancementItems.add(
+        GameConfigEnhancementItem(
+          option: option,
+          section: optIndex == 0
+              ? (basic.isEmpty ? system.name : '${system.name} — Advanced')
+              : null,
+        ),
+      );
+    }
   }
 
-  return List.unmodifiable([
-    // --- CPU & Performance ---
-    GameConfigPerfItem(
-      field: PerfField.performanceProfile,
-      section: 'CPU & Performance',
-      description: 'Hardware power profile requested while the game runs',
-    ),
-    GameConfigPerfItem(
-      field: PerfField.tdpWatts,
-      description: 'Power limit in watts (custom profile)',
-    ),
-    GameConfigPerfItem(
-      field: PerfField.gpuClockMhz,
-      description: 'Fixed GPU frequency in MHz, or Automatic',
-    ),
-    GameConfigPerfItem(
-      field: PerfField.cpuBoost,
-      description: 'Enables or disables CPU turbo boost',
-    ),
-    GameConfigPerfItem(
-      field: PerfField.smtEnabled,
-      description: 'Simultaneous multithreading (2 threads per core)',
-    ),
-    GameConfigPerfItem(
-      field: PerfField.cpuAffinityCores,
-      description:
-          'Physical cores assigned to the game process (no kernel hotplug)',
-    ),
-    GameConfigPerfItem(
-      field: PerfField.epp,
-      description: 'Hints the CPU frequency governor (amd_pstate_epp)',
-    ),
+  return enhancementItems;
+}
 
-    // --- Display & Upscaling ---
-    GameConfigPerfItem(
-      field: PerfField.fpsLimit,
-      section: 'Display & Upscaling',
+/// Ordered rows across all visible categories of the Game Configuration page.
+/// [includeResetAll] is true in Per-game mode only.
+List<GameConfigItem> buildGameConfigItems({
+  required bool includeResetAll,
+  EnhancementGaps missing = const {},
+  CatalogSourceKind? gameSource,
+  bool includeControllerProfile = false,
+  bool includeGyroFallbackDetails = false,
+  bool completeMode = true,
+}) => List.unmodifiable([
+  for (final category in buildGameConfigCategories(
+    includeResetAll: includeResetAll,
+    includeControllerProfile: includeControllerProfile,
+  ))
+    ...buildGameConfigCategoryItems(
+      category,
+      includeResetAll: includeResetAll,
+      missing: missing,
+      gameSource: gameSource,
+      includeControllerProfile: includeControllerProfile,
+      includeGyroFallbackDetails: includeGyroFallbackDetails,
+      completeMode: completeMode,
     ),
-    GameConfigPerfItem(field: PerfField.refreshRate),
-    GameConfigPerfItem(field: PerfField.scalingMode),
-    GameConfigPerfItem(field: PerfField.scalingFilter),
-    GameConfigPerfItem(
-      field: PerfField.sharpness,
-      description: 'Used by FSR and NIS scaling filters',
-    ),
-    GameConfigPerfItem(field: PerfField.allowTearing),
-    GameConfigPerfItem(
-      field: PerfField.vrs,
-      description: 'Variable rate shading',
-    ),
+]);
 
-    // --- Graphics & Enhancements (FSR 4, MAKO) ---
-    ...enhancementItems,
+/// Discreet warnings for conflicting upscalers or frame generators.
+List<String> gameConfigGraphicsWarnings({
+  required GamePerfProfile effectiveProfile,
+  required EnhancementValues effectiveEnhancements,
+  required EnhancementGaps missing,
+}) {
+  final warnings = <String>[];
+  final optiAvailable = !missing.containsKey(optiscaler.id);
+  final makoAvailable = !missing.containsKey(mako.id);
 
-    // --- System / Overlay ---
-    GameConfigPerfItem(
-      field: PerfField.perfOverlayLevel,
-      section: 'System / Overlay',
-    ),
+  if (optiAvailable &&
+      effectiveProfile.scalingFilter == ScalingFilter.fsr &&
+      (effectiveEnhancements[optiscalerUpscaler] != 'auto' ||
+          effectiveEnhancements[optiscalerQuality] != 'auto')) {
+    warnings.add(
+      'Gamescope FSR is active with OptiScaler. Set Image to Smooth to avoid stacking two upscalers.',
+    );
+  }
 
-    // --- Controllers (InputPlumber only) ---
-    if (includeControllerProfile) ...[
-      const GameConfigControllerTargetItem(section: 'Controllers'),
-      for (final (i, paddle) in ControllerProfile.paddleButtons.indexed)
-        GameConfigPaddleItem(
-          paddle: paddle,
-          section: i == 0 ? 'Back paddles' : null,
+  final makoFgActive =
+      makoAvailable &&
+      effectiveEnhancements.isOn(makoLoad) &&
+      effectiveEnhancements[makoOutput] != 'off';
+  final optiFg = effectiveEnhancements[optiscalerFrameGen];
+  final optiFgActive =
+      optiAvailable && (optiFg == 'optifg' || optiFg == 'nukems');
+  if (makoFgActive && optiFgActive) {
+    warnings.add(
+      'MAKO and OptiScaler frame generation are both active. Disable one to avoid double frame generation.',
+    );
+  }
+
+  return warnings;
+}
+
+/// Active per-game overrides (perf + enhancements + controller/gyro) formatted
+/// for the Summary category.
+List<GameConfigOverrideEntry> buildGameConfigOverrides({
+  required GamePerfProfile? gameOverride,
+  required ControllerProfile? controllerOverride,
+  required AppStrings strings,
+}) {
+  final entries = <GameConfigOverrideEntry>[];
+
+  if (gameOverride != null && gameOverride.enabled) {
+    const perfOrder = <PerfField>[
+      ..._performanceCoreFields,
+      ..._performanceAdvancedFields,
+      ..._displayFields,
+    ];
+    for (final field in perfOrder) {
+      final value = gameOverride.valueOf(field);
+      if (value == null) continue;
+      entries.add(
+        GameConfigOverrideEntry(
+          category: _categoryForPerfField(field),
+          label: strings.text(perfFieldLabel(field)),
+          valueText: formatPerfFieldValue(field, value, strings),
+          icon: perfFieldIcon(field),
         ),
-    ],
+      );
+    }
 
-    if (includeResetAll) const GameConfigResetAllItem(),
-  ]);
+    for (final system in kEnhancements) {
+      for (final option in system.options) {
+        final raw = gameOverride.enhancements[option.key];
+        if (raw == null) continue;
+        entries.add(
+          GameConfigOverrideEntry(
+            category: GameConfigCategory.graphics,
+            label: strings.text(option.label),
+            valueText: formatEnhancementValue(option, raw, strings),
+            icon: option.icon,
+          ),
+        );
+      }
+    }
+  }
+
+  if (controllerOverride != null) {
+    if (controllerOverride.targetGamepad case final target?) {
+      entries.add(
+        GameConfigOverrideEntry(
+          category: GameConfigCategory.controller,
+          label: strings.text('Virtual controller'),
+          valueText: switch (target) {
+            GamepadTarget.xb360 => 'Xbox 360',
+            GamepadTarget.ds5 => 'DualSense',
+          },
+          icon: Icons.sports_esports_rounded,
+        ),
+      );
+    }
+
+    if (controllerOverride.gyro case final gyro?) {
+      entries.add(
+        GameConfigOverrideEntry(
+          category: GameConfigCategory.controller,
+          label: strings.text('Gyro mode'),
+          valueText: gyroModeLabel(strings, gyro.mode),
+          icon: Icons.screen_rotation_rounded,
+        ),
+      );
+      if (gyro.isFallback) {
+        entries.add(
+          GameConfigOverrideEntry(
+            category: GameConfigCategory.controller,
+            label: strings.text('Gyro activation'),
+            valueText: gyroActivationLabel(strings, gyro.activation),
+            icon: Icons.touch_app_rounded,
+          ),
+        );
+        entries.add(
+          GameConfigOverrideEntry(
+            category: GameConfigCategory.controller,
+            label: strings.text('Gyro sensitivity'),
+            valueText: '${gyro.sensitivityPercent} %',
+            icon: Icons.tune_rounded,
+          ),
+        );
+        if (gyro.invertY) {
+          entries.add(
+            GameConfigOverrideEntry(
+              category: GameConfigCategory.controller,
+              label: strings.text('Invert gyro Y axis'),
+              valueText: strings.text('On'),
+              icon: Icons.swap_vert_rounded,
+            ),
+          );
+        }
+      }
+    }
+
+    for (final paddle in ControllerProfile.paddleButtons) {
+      final mapped = controllerOverride.paddleMappings[paddle];
+      if (mapped == null) continue;
+      entries.add(
+        GameConfigOverrideEntry(
+          category: GameConfigCategory.controller,
+          label: strings.text(paddle),
+          valueText: mapped,
+          icon: Icons.gamepad_rounded,
+        ),
+      );
+    }
+  }
+
+  return List.unmodifiable(entries);
 }
 
 /// Offered choices for a [PerfField]. `null` means Automatic / default.
@@ -285,6 +620,8 @@ List<Object?> perfFieldChoices(
       return const [null, ...ScalingFilter.values];
     case PerfField.sharpness:
       return [null, for (var s = 0; s <= DisplayPerfPort.maxSharpness; s++) s];
+    case PerfField.displayScalePercent:
+      return const [null, 100, 125, 150, 175, 200, 225, 250];
     case PerfField.vrs:
       return const [null, ...VrsMode.values];
     case PerfField.perfOverlayLevel:
@@ -329,6 +666,10 @@ bool isGameConfigItemEnabled({
         !obstacles.containsKey(option.key),
   GameConfigEnhancementStatusItem() => true,
   GameConfigControllerTargetItem() => true,
+  GameConfigGyroModeItem() => true,
+  GameConfigGyroActivationItem() => true,
+  GameConfigGyroSensitivityItem() => true,
+  GameConfigGyroInvertYItem() => true,
   GameConfigPaddleItem() => true,
   GameConfigResetAllItem() => hasOverrides,
 };

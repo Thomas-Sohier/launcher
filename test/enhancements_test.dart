@@ -7,12 +7,14 @@ import 'package:switch_launcher/src/features/enhancements/application/enhancemen
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
 import 'package:switch_launcher/src/features/enhancements/application/linux_fsr4.dart';
 import 'package:switch_launcher/src/features/enhancements/application/linux_mako.dart';
+import 'package:switch_launcher/src/features/enhancements/application/linux_optiscaler.dart';
 import 'package:switch_launcher/src/features/enhancements/application/linux_programs.dart';
 
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/enhancements/models/fsr4.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
@@ -559,6 +561,29 @@ void main() {
       values = const EnhancementValues({'mako': 'on'});
       await s.refresh();
       expect(written, isEmpty);
+    });
+
+    test('file-based port (OptiScaler) is tracked in isLoaded even when spec '
+        'is unchanged', () async {
+      String? writtenIni;
+      final s = EnhancementSession(
+        ports: [
+          LinuxOptiscaler(
+            exists: (path) async => path == '/games/OptiScaler.ini',
+            read: (_) async => '[Upscalers]\nDx11Upscaler=auto\n',
+            write: (_, content) async => writtenIni = content,
+          ),
+        ],
+        values: (_) async =>
+            const EnhancementValues({'optiscaler_upscaler': 'fsr31'}),
+        onFailed: (system, _) => failures.add(system.id),
+      );
+      final game = _game();
+      final prepared = await s.prepare(game);
+      expect(prepared, same(game));
+      expect(s.isLoaded(optiscaler, game.id), isTrue);
+      expect(writtenIni, contains('Dx11Upscaler=fsr31'));
+      expect(failures, isEmpty);
     });
   });
 }

@@ -720,5 +720,90 @@ void main() {
       expect(src.loadedProfileYamls.last, contains('button: LeftTop'));
       expect(src.loadedProfileYamls.last, isNot(contains('button: East')));
     });
+
+    test('setGyroFallback caches base YAML, preserves paddles, and clears',
+        () async {
+      src.loadedProfileYamls.clear();
+      await svc.setPaddleMappings({'LeftPaddle1': 'South'});
+      await svc.setGyroFallback(
+        const InputPlumberGyroFallback(
+          mode: 'mouse',
+          sensitivity: 1.5,
+          invertY: true,
+        ),
+      );
+      expect(src.loadedProfileYamls, hasLength(2));
+      expect(src.loadedProfileYamls.last, contains('button: South'));
+      expect(
+        src.loadedProfileYamls.last,
+        contains('Gyro Fallback (Mouse)'),
+      );
+      expect(src.loadedProfileYamls.last, contains('name: Gyro1'));
+      expect(src.loadedProfileYamls.last, contains('speed_pps: 1200'));
+
+      // Clearing gyro keeps paddle mapping.
+      await svc.setGyroFallback(null);
+      expect(src.loadedProfileYamls, hasLength(3));
+      expect(src.loadedProfileYamls.last, contains('button: South'));
+      expect(src.loadedProfileYamls.last, isNot(contains('Gyro Fallback')));
+
+      // Re-applying identical paddle or gyro values skips redundant D-Bus YAML
+      // reloads.
+      await svc.setPaddleMappings({'LeftPaddle1': 'South'});
+      await svc.setGyroFallback(null);
+      expect(src.loadedProfileYamls, hasLength(3));
+    });
+
+    test(
+      'setInterceptActivation is only sent once per profile/epoch and '
+      'superseded mode requests are coalesced',
+      () async {
+        src.activations.clear();
+        src.modes.clear();
+        await svc.setApplicationForeground(foreground: true);
+        expect(src.activations, hasLength(1));
+
+        // Opening and closing an overlay reuses the already-set activation.
+        final acq = await svc.acquireIsolation();
+        expect(acq.acquired, isTrue);
+        final rel = await svc.releaseIsolation(generation: acq.generation);
+        expect(rel.released, isTrue);
+        expect(src.activations, hasLength(1));
+
+        // Superseded mode transitions in the queue are skipped so the latest
+        // acquireIsolation is not delayed behind obsolete calls.
+        final gate = Completer<void>();
+        final slowSource = _GatedModeSource(gate);
+        final slowSvc = InputPlumberInputService(source: slowSource);
+        await slowSvc.start(const []);
+        slowSource.modes.clear();
+        slowSource.blockNextSetMode = true;
+
+        final fgFuture = slowSvc.setApplicationForeground(foreground: true);
+        final acqFuture = slowSvc.acquireIsolation();
+        gate.complete();
+        await fgFuture;
+        final res = await acqFuture;
+        expect(res.acquired, isTrue);
+        expect(slowSvc.appliedMode, InterceptMode.always);
+        await slowSvc.dispose();
+      },
+    );
   });
+}
+
+class _GatedModeSource extends FakeSource {
+  _GatedModeSource(this.gate);
+
+  final Completer<void> gate;
+  bool blockNextSetMode = false;
+
+  @override
+  Future<void> setInterceptMode(int mode) async {
+    if (blockNextSetMode) {
+      blockNextSetMode = false;
+      await gate.future;
+    }
+    await super.setInterceptMode(mode);
+  }
 }

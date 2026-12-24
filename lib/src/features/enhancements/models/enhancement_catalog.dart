@@ -4,9 +4,10 @@
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/fsr4.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart';
 
 /// Display order, in Settings › Graphics.
-const kEnhancements = <Enhancement>[fsr4, mako];
+const kEnhancements = <Enhancement>[fsr4, mako, optiscaler];
 
 /// The option stored under [key]; null when this version does not know it.
 EnhancementOption? enhancementOption(String key) {

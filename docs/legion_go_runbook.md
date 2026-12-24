@@ -146,6 +146,7 @@ tar -C build/embedder/release/bundle -czf - . \
  | ssh thomas@10.0.0.76 'rm -rf ~/.local/lib/switch-launcher-embedder.new && mkdir -p ~/.local/lib/switch-launcher-embedder.new \
    && tar -C ~/.local/lib/switch-launcher-embedder.new -xzf - \
    && rm -rf ~/.local/lib/switch-launcher-embedder && mv ~/.local/lib/switch-launcher-embedder.new ~/.local/lib/switch-launcher-embedder'
+ssh thomas@10.0.0.76 'install -Dm755 /dev/stdin ~/.local/lib/switch-launcher-embedder/start-embedder.sh' < deploy/bazzite/start-embedder.sh
 ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam-embedder
 ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam.service'
 

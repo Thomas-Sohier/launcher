@@ -1,5 +1,5 @@
-// The toggle tiles of the quick menu (radios, controller sensors), and the one-line summary of the upper
-// block while the advanced settings are open.
+// Compact 1-line toggle pills of the quick menu (radios, controller sensors),
+// and the folded one-line summary pill while Advanced settings are open.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -12,7 +12,7 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_revea
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
-/// The rows of one line as toggle tiles.
+/// The rows of one line as compact 1-line toggle pills.
 class QuickToggleTiles extends StatelessWidget {
   const QuickToggleTiles({super.key, required this.rows, required this.layout});
 
@@ -24,14 +24,8 @@ class QuickToggleTiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final modal = context.style.modal;
-    final margin = modal.quickRowMargin;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        margin.left,
-        modal.itemInset,
-        margin.right,
-        margin.bottom,
-      ),
+      padding: modal.quickRowMargin,
       child: Row(
         children: [
           for (final (index, row) in rows.indexed) ...[
@@ -80,22 +74,25 @@ class _Tile extends ConsumerWidget {
       child: AnimatedContainer(
         duration: context.motion.fast,
         height: modal.tileHeight,
+        padding: modal.tilePadding,
         decoration: style.surfaces.quickTile(on: on),
-        child: Column(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               quickIcons[row],
               color: on ? style.colors.accent : style.colors.muted,
-              size: modal.itemIconSize,
+              size: modal.tileIconSize,
             ),
-            SizedBox(height: modal.tileLabelGap),
-            Text(
-              strings.text(quickRowLabels[row]!),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.chipLabel.copyWith(
-                color: on ? style.colors.onSurface : style.colors.muted,
+            SizedBox(width: modal.tileLabelGap),
+            Flexible(
+              child: Text(
+                strings.text(quickRowLabels[row]!),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.chipLabel.copyWith(
+                  color: on ? style.colors.onSurface : style.colors.muted,
+                ),
               ),
             ),
           ],
@@ -114,7 +111,7 @@ class _Tile extends ConsumerWidget {
   }
 }
 
-/// The upper block folded to one line; a tap goes back to it.
+/// The upper block folded to one pill; a tap goes back to it.
 class QuickSummary extends ConsumerWidget {
   const QuickSummary({super.key});
 
@@ -157,13 +154,17 @@ class QuickSummary extends ConsumerWidget {
       ),
       child: Padding(
         padding: modal.summaryPadding,
-        child: Row(
-          children: [
-            for (final (index, child) in children.indexed) ...[
-              if (index > 0) SizedBox(width: modal.summaryGap),
-              child,
+        child: Container(
+          padding: modal.summaryPillPadding,
+          decoration: style.surfaces.quickSummaryPill,
+          child: Row(
+            children: [
+              for (final (index, child) in children.indexed) ...[
+                if (index > 0) SizedBox(width: modal.summaryGap),
+                child,
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

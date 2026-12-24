@@ -84,6 +84,7 @@ mapping:
 class _FakeControllerProfilePort implements ControllerProfilePort {
   final targets = <GamepadTarget>[];
   final paddles = <Map<String, String>>[];
+  final gyros = <GyroConfig>[];
 
   @override
   bool get isSupported => true;
@@ -96,6 +97,11 @@ class _FakeControllerProfilePort implements ControllerProfilePort {
   @override
   Future<void> setPaddleMappings(Map<String, String> mappings) async {
     paddles.add(mappings);
+  }
+
+  @override
+  Future<void> setGyroConfig(GyroConfig config) async {
+    gyros.add(config);
   }
 }
 
@@ -156,6 +162,22 @@ void main() {
       await port.setPaddleMappings({'LeftPaddle1': 'South'});
       expect(source.loadedYamls.last, contains('button: LeftPaddle1'));
       expect(source.loadedYamls.last, contains('button: South'));
+
+      await port.setGyroConfig(
+        const GyroConfig(
+          mode: GyroMode.asMouse,
+          activation: GyroActivation.holdL1,
+          sensitivityPercent: 125,
+          invertY: true,
+        ),
+      );
+      expect(source.loadedYamls.last, contains('Gyro Fallback (Mouse)'));
+      expect(source.loadedYamls.last, contains('activation: LeftBumper'));
+      expect(source.loadedYamls.last, contains('speed_pps: 1000'));
+      expect(source.loadedYamls.last, contains('invert_y: true'));
+
+      await port.setGyroConfig(const GyroConfig(mode: GyroMode.native));
+      expect(source.loadedYamls.last, isNot(contains('Gyro Fallback')));
     },
   );
 
@@ -281,4 +303,78 @@ void main() {
       });
     },
   );
+
+  test(
+    'GyroConfig JSON round-trip, clamping, and ControllerProfile inheritance',
+    () {
+      const config = GyroConfig(
+        mode: GyroMode.asRightStick,
+        activation: GyroActivation.holdPaddle,
+        sensitivityPercent: 150,
+        invertY: true,
+      );
+      expect(GyroConfig.fromJson(config.toJson()), config);
+
+      final clamped = GyroConfig.fromJson(const {
+        'mode': 'asMouse',
+        'activation': 'toggle',
+        'sensitivityPercent': 999,
+        'invertY': true,
+      });
+      expect(clamped.mode, GyroMode.asMouse);
+      expect(clamped.activation, GyroActivation.toggle);
+      expect(clamped.sensitivityPercent, GyroConfig.maxSensitivity);
+      expect(clamped.invertY, isTrue);
+
+      final global = ControllerProfile(gyro: config);
+      final inherited = ControllerProfile.empty.over(global);
+      expect(inherited.gyro, config);
+
+      final overridden = ControllerProfile(gyro: GyroConfig.off).over(global);
+      expect(overridden.gyro, GyroConfig.off);
+
+      expect(ControllerProfile.fromJson(global.toJson()), global);
+    },
+  );
+
+  test('controllerProfileApplier applies and restores gyro config', () async {
+    final fakePort = _FakeControllerProfilePort();
+    const globalGyro = GyroConfig(
+      mode: GyroMode.asRightStick,
+      activation: GyroActivation.always,
+      sensitivityPercent: 75,
+    );
+    const gameGyro = GyroConfig(
+      mode: GyroMode.asMouse,
+      sensitivityPercent: 125,
+      invertY: true,
+    );
+    final store = MemoryControllerProfileStore(
+      ControllerProfiles(
+        global: ControllerProfile(gyro: globalGyro),
+        apps: {'game:fps': ControllerProfile(gyro: gameGyro)},
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        controllerProfilePortProvider.overrideWithValue(fakePort),
+        controllerProfileStoreProvider.overrideWithValue(store),
+        settingsProvider.overrideWith(
+          (ref) => ref.watch(_targetSettingsProvider),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    container.listen(controllerProfileSyncProvider, (_, __) {});
+    await pumpEventQueue();
+    expect(fakePort.gyros.last, globalGyro);
+
+    final applier = container.read(controllerProfileApplierProvider);
+    await applier.apply('game:fps');
+    expect(fakePort.gyros.last, gameGyro);
+
+    await applier.restoreHome();
+    expect(fakePort.gyros.last, globalGyro);
+  });
 }

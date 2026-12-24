@@ -24,29 +24,58 @@ class GameConfigInput extends ShellInput {
 
   final ShellRoutes _routes;
 
-  void handle(NavKey key) {
+  void handle(NavKey key, {void Function()? onBack}) {
     final nav = ref.read(gameConfigNavProvider);
     final notifier = ref.read(gameConfigNavProvider.notifier);
-    final items = ref.read(gameConfigItemsProvider);
-    final item = items.elementAtOrNull(nav.rowIndex);
 
     switch (key) {
       case NavKey.up:
         cursor(moved: notifier.up());
+        return;
       case NavKey.down:
         cursor(moved: notifier.down());
+        return;
       case NavKey.l2:
         cursor(moved: notifier.pageUp());
+        return;
       case NavKey.r2:
         cursor(moved: notifier.pageDown());
+        return;
+      case NavKey.l:
+        cursor(moved: notifier.previousCategory());
+        return;
+      case NavKey.r:
+        cursor(moved: notifier.nextCategory());
+        return;
+      default:
+        break;
+    }
+
+    if (!nav.onContent) {
+      switch (key) {
+        case NavKey.right || NavKey.a:
+          cursor(moved: notifier.enterContent());
+        case NavKey.b:
+          sfx(SoundEffect.back);
+          if (onBack != null) {
+            onBack();
+          } else {
+            _routes.leaveGameConfig();
+          }
+        default:
+          break;
+      }
+      return;
+    }
+
+    final items = ref.read(gameConfigCategoryItemsProvider);
+    final item = items.elementAtOrNull(nav.rowIndex);
+
+    switch (key) {
       case NavKey.left:
         _adjust(nav, item, -1);
       case NavKey.right:
         _adjust(nav, item, 1);
-      case NavKey.l:
-        _adjust(nav, item, -3);
-      case NavKey.r:
-        _adjust(nav, item, 3);
       case NavKey.a:
         _activate(nav, item);
       case NavKey.y:
@@ -61,7 +90,7 @@ class GameConfigInput extends ShellInput {
         _showHelp(item);
       case NavKey.b:
         sfx(SoundEffect.back);
-        _routes.leaveGameConfig();
+        notifier.leaveContent();
       default:
         break;
     }
@@ -70,13 +99,13 @@ class GameConfigInput extends ShellInput {
   /// Direct selection of a performance mode segment (from touch).
   void selectPerformanceMode(String profileId) {
     final nav = ref.read(gameConfigNavProvider);
-    final items = ref.read(gameConfigItemsProvider);
-    final modeIndex = items.indexWhere(
-      (i) => i is GameConfigPerfItem && i.field == PerfField.performanceProfile,
-    );
-    if (modeIndex >= 0) {
-      ref.read(gameConfigNavProvider.notifier).selectRow(modeIndex);
-    }
+    ref
+        .read(gameConfigNavProvider.notifier)
+        .focusItem(
+          (i) =>
+              i is GameConfigPerfItem &&
+              i.field == PerfField.performanceProfile,
+        );
     sfx(SoundEffect.move);
     run(_saveField(nav.mode.game?.id, PerfField.performanceProfile, profileId));
   }
@@ -129,6 +158,10 @@ class GameConfigInput extends ShellInput {
       for (final c in option.choices) c.id,
     ],
     GameConfigControllerTargetItem() => [null, ...GamepadTarget.values],
+    GameConfigGyroModeItem() => [null, ...GyroMode.values],
+    GameConfigGyroActivationItem() => GyroActivation.values,
+    GameConfigGyroSensitivityItem() => GyroConfig.sensitivityChoices,
+    GameConfigGyroInvertYItem() => const [false, true],
     GameConfigPaddleItem() => [null, ...ControllerProfile.targetButtonChoices],
     GameConfigEnhancementStatusItem() || GameConfigResetAllItem() => const [],
   };
@@ -151,6 +184,11 @@ class GameConfigInput extends ShellInput {
     final gameId = nav.mode.game?.id;
     final effective = _effectiveProfile(profiles, gameId);
     final controllerProfiles = ref.read(controllerProfilesProvider);
+    final effectiveGyro = gameId == null
+        ? (controllerProfiles.global.gyro ?? GyroConfig.off)
+        : (controllerProfiles.forApp(gameId).gyro ??
+              controllerProfiles.global.gyro ??
+              GyroConfig.off);
     final current = switch (item) {
       GameConfigPerfItem(:final field) => effective.valueOf(field),
       GameConfigEnhancementItem(:final option) =>
@@ -159,6 +197,13 @@ class GameConfigInput extends ShellInput {
         gameId == null
             ? controllerProfiles.global.targetGamepad
             : controllerProfiles.forApp(gameId).targetGamepad,
+      GameConfigGyroModeItem() =>
+        gameId == null
+            ? controllerProfiles.global.gyro?.mode
+            : controllerProfiles.forApp(gameId).gyro?.mode,
+      GameConfigGyroActivationItem() => effectiveGyro.activation,
+      GameConfigGyroSensitivityItem() => effectiveGyro.sensitivityPercent,
+      GameConfigGyroInvertYItem() => effectiveGyro.invertY,
       GameConfigPaddleItem(:final paddle) =>
         gameId == null
             ? controllerProfiles.global.paddleMappings[paddle]
@@ -188,6 +233,21 @@ class GameConfigInput extends ShellInput {
                   : repo.setAppTarget(gameId, target))
               .then((_) => _applyControllerLive(gameId)),
         );
+      case GameConfigGyroModeItem():
+        final nextMode = nextValue as GyroMode?;
+        final nextConfig = nextMode == null
+            ? null
+            : effectiveGyro.copyWith(mode: nextMode);
+        _saveGyro(gameId, nextConfig);
+      case GameConfigGyroActivationItem():
+        final nextActivation = nextValue as GyroActivation;
+        _saveGyro(gameId, effectiveGyro.copyWith(activation: nextActivation));
+      case GameConfigGyroSensitivityItem():
+        final nextSens = nextValue as int;
+        _saveGyro(gameId, effectiveGyro.copyWith(sensitivityPercent: nextSens));
+      case GameConfigGyroInvertYItem():
+        final nextInvert = nextValue as bool;
+        _saveGyro(gameId, effectiveGyro.copyWith(invertY: nextInvert));
       case GameConfigPaddleItem(:final paddle):
         final repo = ref.read(controllerProfilesProvider.notifier);
         final mapped = nextValue as String?;
@@ -246,9 +306,24 @@ class GameConfigInput extends ShellInput {
         };
         sfx(SoundEffect.select);
         run(_saveField(gameId, field, next));
+      case GameConfigGyroInvertYItem():
+        final controllerProfiles = ref.read(controllerProfilesProvider);
+        final effectiveGyro = gameId == null
+            ? (controllerProfiles.global.gyro ?? GyroConfig.off)
+            : (controllerProfiles.forApp(gameId).gyro ??
+                  controllerProfiles.global.gyro ??
+                  GyroConfig.off);
+        sfx(SoundEffect.select);
+        _saveGyro(
+          gameId,
+          effectiveGyro.copyWith(invertY: !effectiveGyro.invertY),
+        );
       case GameConfigPerfItem() ||
           GameConfigEnhancementItem() ||
           GameConfigControllerTargetItem() ||
+          GameConfigGyroModeItem() ||
+          GameConfigGyroActivationItem() ||
+          GameConfigGyroSensitivityItem() ||
           GameConfigPaddleItem():
         _showHelp(item);
     }
@@ -294,6 +369,13 @@ class GameConfigInput extends ShellInput {
               .then((_) => _applyControllerLive(gameId)),
         );
         say('Reset to global default');
+      case GameConfigGyroModeItem() ||
+          GameConfigGyroActivationItem() ||
+          GameConfigGyroSensitivityItem() ||
+          GameConfigGyroInvertYItem():
+        sfx(SoundEffect.select);
+        _saveGyro(gameId, null);
+        say('Reset to global default');
       case GameConfigPaddleItem(:final paddle):
         sfx(SoundEffect.select);
         run(
@@ -325,6 +407,16 @@ class GameConfigInput extends ShellInput {
     say('Overrides reset to global defaults');
   }
 
+  void _saveGyro(String? gameId, GyroConfig? config) {
+    final repo = ref.read(controllerProfilesProvider.notifier);
+    run(
+      (gameId == null
+              ? repo.setGlobalGyro(config)
+              : repo.setAppGyro(gameId, config))
+          .then((_) => _applyControllerLive(gameId)),
+    );
+  }
+
   Future<void> _applyControllerLive(String? gameId) async {
     final applier = ref.read(controllerProfileApplierProvider);
     if (gameId != null && applier.activeAppId == gameId) {
@@ -351,6 +443,10 @@ class GameConfigInput extends ShellInput {
         missing,
       ),
       GameConfigControllerTargetItem() ||
+      GameConfigGyroModeItem() ||
+      GameConfigGyroActivationItem() ||
+      GameConfigGyroSensitivityItem() ||
+      GameConfigGyroInvertYItem() ||
       GameConfigPaddleItem() ||
       GameConfigResetAllItem() => null,
     };

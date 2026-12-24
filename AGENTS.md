@@ -76,10 +76,12 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `switch_game_1920x1080.png`, `close_game_confirm_1920x1080.png` | depuis le menu Guide : liste des 3 derniers jeux, confirmation « Fermer le jeu » |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `options_menu_1920x1080.png`, `options_details_1920x1080.png` | menu Options d'une tuile (X) : *Informations* sélectionnée, *Retirer de la liste*, *Fermer le logiciel* ; puis le panneau Informations (source, profil, commande, identifiant) |
-| `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, luminosité, volume, tuiles radio et capteurs, profil de Prey « Modifié » et sa consommation (« Processeur 23 % du total · Mémoire 4,2 Go »), *Images/s* sélectionnée |
-| `quick_menu_advanced_2560x1600.png` | même menu, *Avancé* déplié (TDP sélectionné, GPU, netteté), bloc du haut résumé en une ligne |
-| `quick_menu_home_1280x720.png` | menu rapide depuis l'accueil, petit écran : *Profil par défaut*, tuile Wi-Fi sélectionnée |
-| `quick_menu_enhancements_1920x1080.png` | menu rapide depuis l'accueil avec deux options ajoutées : *Génération d'images* (×2, sélectionnée) et *Mesures de MAKO* |
+| `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, jauges 1 ligne pleine hauteur (luminosité, volume, TDP), pilules radio 1 ligne, profil de Prey « Modifié » et sa consommation, *Limite d'images par seconde* sélectionnée |
+| `quick_menu_brightness_2560x1600.png` | même menu, *Luminosité* sélectionnée (marge haute dégagée sous l'en-tête) |
+| `quick_menu_graphics_mako_2560x1600.png`, `quick_menu_graphics_optiscaler_2560x1600.png` | onglet *Graphismes* : micro-barre pipeline actif (`OptiScaler → MAKO`), dépliants exclusifs pleine hauteur avec sous-titre de catégorie (MAKO ouvert / OptiScaler replié, puis inversement avec jauge *Netteté OptiScaler*) |
+| `quick_menu_advanced_2560x1600.png` | même menu, *Avancé* déplié (TDP sélectionné, pilules capteurs, GPU, Image, netteté), bloc du haut résumé en une pilule |
+| `quick_menu_home_1280x720.png` | menu rapide depuis l'accueil, petit écran : *Profil par défaut*, pilule Wi-Fi sélectionnée |
+| `quick_menu_enhancements_1920x1080.png` | menu rapide depuis l'accueil avec deux options ajoutées : *Génération d'images* (×2, sélectionnée) et *Mesures de MAKO* (interrupteur) |
 | `settings_graphics_1920x1080.png`, `settings_graphics_missing_1920x1080.png` | Paramètres › Graphismes (français) : FSR 4 et MAKO « Détecté », extension Flatpak « Non installé », *Génération d'images* épinglée au menu rapide ; puis FSR 4 « Non configuré » et MAKO « Non installé » |
 | `quick_menu_enhancement_blocked_1920x1080.png` | menu rapide sur un jeu Steam : *Génération d'images* grisée, avec la raison |
 | `help_bubble_1920x1080.png`, `help_bubble_ui_scale_150_1280x720.png` | bulle d'aide de *Génération d'images*, puis la même à 150 % sur petit écran |

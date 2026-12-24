@@ -1,5 +1,7 @@
-// Quick menu: one console-style panel on the right edge with two tabs:
-// - Controls: brightness, volume, toggle tiles and performance profile.
+// Quick menu: one console-style panel on the right edge with three tabs:
+// - Controls: 1-line full-height sliders, compact toggle pills and profile.
+// - Graphics: active pipeline micro-bar and exclusive full-height accordions
+//   for MAKO and OptiScaler.
 // - Performance: live system telemetry (1s polling only while mounted).
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,13 +16,17 @@ import 'package:switch_launcher/src/features/quick_menu/application/game_usage_p
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/presentation/quick_graphics_tab.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_perf_tab.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_row.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_tiles.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_usage.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
@@ -31,15 +37,24 @@ final _structureProvider = Provider.autoDispose((ref) {
   final advancedOpen = ref.watch(
     quickMenuStateProvider.select((m) => m?.advancedOpen ?? false),
   );
+  final missing = ref.watch(missingEnhancementsProvider);
+  final subMenus = {
+    if (!missing.containsKey('mako')) QuickSubMenu.mako,
+    if (!missing.containsKey('optiscaler')) QuickSubMenu.optiscaler,
+  };
   final perf = ref.watch(perfMenuProvider);
+  final settings = ref.watch(quickSettingsProvider);
   final lines = quickLines(
-    ref.watch(quickSettingsProvider),
+    settings,
     perf,
     ref.watch(connectivityProvider),
     sensors: ref.watch(padSensorsProvider),
     audioRoutes: ref.watch(audioRoutesProvider),
     epp: ref.watch(eppStateProvider),
     pins: ref.watch(quickPinsProvider),
+    controllerProfileSupported: ref
+        .watch(controllerProfilePortProvider)
+        .isSupported,
     advancedOpen: advancedOpen,
   );
   final ecoActive = ref.watch(
@@ -47,10 +62,13 @@ final _structureProvider = Provider.autoDispose((ref) {
   );
   return (
     lines: ValueList([for (final line in lines) ValueList(line)]),
+    tdpDirect: settings.profile == customProfile && settings.tdp != null,
+    subMenus: ValueList(subMenus.toList()),
     hasGame: perf.hasGame,
     appTitle: perf.appTitle,
     hasOverride: perf.hasOverride,
     ecoActive: ecoActive,
+    scalingFilter: perf.display.scalingFilter,
   );
 });
 
@@ -65,8 +83,11 @@ class QuickMenu extends ConsumerWidget {
             ? null
             : (
                 advancedOpen: m.advancedOpen,
+                expandedGraphics: m.expandedGraphics,
+                graphicsExpertsOpen: m.graphicsExpertsOpen,
                 loaded: m.loaded,
                 tab: m.tab,
+                subMenu: m.subMenu,
                 // Advanced settings take the room of the upper block, which
                 // folds to one line until the selection comes back to it.
                 folded: m.advancedOpen && m.selected.inProfile,
@@ -78,30 +99,52 @@ class QuickMenu extends ConsumerWidget {
     if (menu.help case final help?) {
       return ModalPresence(child: HelpBubblePanel(help: help));
     }
-    final (:lines, :hasGame, :appTitle, :hasOverride, :ecoActive) = ref.watch(
+    final (
+      :lines,
+      :tdpDirect,
+      :subMenus,
+      :hasGame,
+      :appTitle,
+      :hasOverride,
+      :ecoActive,
+      :scalingFilter,
+    ) = ref.watch(
       _structureProvider,
     );
     ref.watch(connectivityFollowerProvider);
     // Only its appearing: each reading rebuilds its own line.
     final usage = ref.watch(gameUsageProvider.select((u) => u != null));
     // Advanced settings and new lines move the rows: reveal the selection.
-    final layout = (menu.advancedOpen, lines, usage);
+    final layout = (
+      menu.advancedOpen,
+      menu.expandedGraphics,
+      menu.graphicsExpertsOpen,
+      lines,
+      usage,
+    );
     final isPerfTab = menu.tab == QuickMenuTab.performance;
+    final isGraphicsTab = menu.tab == QuickMenuTab.graphics;
+    final subMenuSet = subMenus.toSet();
     final panel = ModalScope(
       builder: (context) {
         final strings = context.launcher.strings;
         final style = context.style;
         final modal = style.modal;
-        Widget line(List<QuickItem> rows) => rows.first.isTile
+        Widget line(List<QuickItem> rows, {bool? open}) => rows.first.isTile
             ? QuickToggleTiles(rows: rows.cast<QuickRow>(), layout: layout)
             : QuickRowItem(
                 row: rows.first,
-                open: menu.advancedOpen,
+                open: open ?? menu.advancedOpen,
                 layout: layout,
               );
+        bool inAdvanced(QuickItem item) =>
+            item is QuickRow &&
+            (item == QuickRow.tdp
+                ? !tdpDirect
+                : isQuickRowInAdvanced(item, QuickSettings.unavailable));
         final top = [
           for (final l in lines)
-            if (!l.first.inProfile) l,
+            if (!l.first.inProfile && !inAdvanced(l.first)) l,
         ];
         final profile = [
           for (final l in lines)
@@ -109,37 +152,79 @@ class QuickMenu extends ConsumerWidget {
         ];
         final basicProfile = [
           for (final l in profile)
-            if (l.first != QuickRow.advanced &&
-                !(l.first is QuickRow && (l.first as QuickRow).isAdvanced))
-              l,
+            if (l.first != QuickRow.advanced && !inAdvanced(l.first)) l,
         ];
         final advancedHeader = [
           for (final l in profile)
             if (l.first == QuickRow.advanced) l,
         ];
         final advancedChildren = [
-          for (final l in profile)
-            if (l.first is QuickRow && (l.first as QuickRow).isAdvanced) l,
+          for (final l in lines)
+            if (inAdvanced(l.first)) l,
         ];
         final folded = menu.folded && top.isNotEmpty;
+        final subMenu = menu.subMenu;
+        final subLines = subMenu == null
+            ? const <List<QuickItem>>[]
+            : quickSubMenuLines(subMenu);
+
+        final profileStrip = Padding(
+          padding: modal.quickProfilePadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionHeader(
+                hasGame: hasGame,
+                appTitle: appTitle,
+                hasOverride: hasOverride,
+                ecoActive: ecoActive,
+              ),
+              if (!isGraphicsTab && subMenu == null) const QuickGameUsage(),
+            ],
+          ),
+        );
 
         return ModalPanel(
           placement: ModalPlacement.right,
           statusStrip: const SystemStatusStrip(),
           panelKey: const ValueKey('quick-panel'),
+          bodyPadding: modal.quickBodyPadding,
           fillBody: true,
           header: ModalHeader(
             padding: modal.quickHeaderPadding,
             leading: Icon(
-              isPerfTab ? Icons.monitor_heart_rounded : Icons.tune_rounded,
+              subMenu != null
+                  ? Icons.chevron_left_rounded
+                  : isGraphicsTab
+                  ? Icons.auto_awesome_rounded
+                  : isPerfTab
+                  ? Icons.monitor_heart_rounded
+                  : Icons.tune_rounded,
               color: style.colors.accent,
               size: modal.quickHeaderIconSize,
             ),
-            title: strings.text('Quick settings'),
+            title: subMenu != null
+                ? subMenu.title
+                : strings.text('Quick settings'),
           ),
-          subHeader: _QuickTabBar(tab: menu.tab),
+          subHeader: subMenu != null ? null : _QuickTabBar(tab: menu.tab),
           body: [
-            if (isPerfTab)
+            if (subMenu != null) ...[
+              profileStrip,
+              for (final l in subLines) line(l),
+              SizedBox(height: modal.itemInset),
+            ] else if (isGraphicsTab)
+              ...buildGraphicsTabBody(
+                context: context,
+                ref: ref,
+                profileHeader: profileStrip,
+                subMenus: subMenuSet,
+                expanded: menu.expandedGraphics,
+                expertsOpen: menu.graphicsExpertsOpen,
+                scalingFilter: scalingFilter,
+                layout: layout,
+              )
+            else if (isPerfTab)
               const QuickPerfTab()
             else ...[
               _Unfold(
@@ -151,25 +236,10 @@ class QuickMenu extends ConsumerWidget {
                       ),
               ),
               if (profile.isNotEmpty || menu.loaded) ...[
-                SizedBox(height: modal.sliderGap),
+                if (!folded && top.isNotEmpty)
+                  SizedBox(height: modal.quickGroupGap),
                 const Rule(),
-                Container(
-                  margin: modal.quickInfoMargin,
-                  padding: modal.quickInfoPadding,
-                  decoration: style.surfaces.quickInfoCard,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _SectionHeader(
-                        hasGame: hasGame,
-                        appTitle: appTitle,
-                        hasOverride: hasOverride,
-                        ecoActive: ecoActive,
-                      ),
-                      const QuickGameUsage(),
-                    ],
-                  ),
-                ),
+                profileStrip,
                 if (profile.isEmpty)
                   Padding(
                     padding: modal.sectionPadding,
@@ -200,17 +270,18 @@ class QuickMenu extends ConsumerWidget {
                       ),
                     ),
                   )
-                else
+                else ...[
                   for (final l in advancedHeader) line(l),
-              ],
+                  SizedBox(height: modal.itemInset),
+                ],
+              ] else
+                SizedBox(height: modal.itemInset),
             ],
-            if (!(menu.advancedOpen &&
-                !isPerfTab &&
-                advancedChildren.isNotEmpty))
-              SizedBox(height: modal.itemInset),
           ],
           footer: _HintFooter(
             tab: menu.tab,
+            subMenu: subMenu,
+            subMenus: subMenuSet,
             hasProfile: profile.isNotEmpty,
             hasGame: hasGame,
             hasOverride: hasOverride,
@@ -241,9 +312,11 @@ class _QuickTabBar extends StatelessWidget {
               items: QuickMenuTab.values,
               selected: tab,
               height: modal.quickTabHeight,
-              labelBuilder: (item) => strings.text(
-                item == QuickMenuTab.controls ? 'Controls' : 'Performance',
-              ),
+              labelBuilder: (item) => strings.text(switch (item) {
+                QuickMenuTab.controls => 'Controls',
+                QuickMenuTab.graphics => 'Graphics',
+                QuickMenuTab.performance => 'Performance',
+              }),
               targetBuilder: (item) => TouchItem(TouchArea.choice, item),
             ),
           ),
@@ -257,12 +330,16 @@ class _QuickTabBar extends StatelessWidget {
 class _HintFooter extends ConsumerWidget {
   const _HintFooter({
     required this.tab,
+    required this.subMenu,
+    required this.subMenus,
     required this.hasProfile,
     required this.hasGame,
     required this.hasOverride,
   });
 
   final QuickMenuTab tab;
+  final QuickSubMenu? subMenu;
+  final Set<QuickSubMenu> subMenus;
   final bool hasProfile;
   final bool hasGame;
   final bool hasOverride;
@@ -270,6 +347,26 @@ class _HintFooter extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = context.launcher.strings;
+    if (subMenu != null) {
+      final (:isToggle, :hasHelp) = ref.watch(
+        quickMenuStateProvider.select(
+          (m) => (
+            isToggle: m != null && isQuickToggleItem(m.selected),
+            hasHelp: m != null && quickRowHelp(m.selected) != null,
+          ),
+        ),
+      );
+      return ModalHintFooter(
+        hints: [
+          if (hasHelp) ControllerHint(button: '+', label: strings.text('Help')),
+          ControllerHint(
+            button: isToggle ? 'A' : ControllerButtonGlyph.leftRight,
+            label: strings.text(isToggle ? 'Toggle' : 'Adjust'),
+          ),
+          ControllerHint(button: 'B', label: strings.text('Back')),
+        ],
+      );
+    }
     if (tab == QuickMenuTab.performance) {
       return ModalHintFooter(
         hints: [
@@ -279,31 +376,47 @@ class _HintFooter extends ConsumerWidget {
       );
     }
     final (:action, :hasHelp) = ref.watch(
-      quickMenuStateProvider.select(
-        (m) => (
-          action: switch (m?.selected) {
-            final selected? when selected.isTile => (
+      quickMenuStateProvider.select((m) {
+        final selected = m?.selected;
+        final ({String button, String label})? act = switch (selected) {
+          final item? when item.isTile => (button: 'A', label: 'Toggle'),
+          final item? when isQuickToggleItem(item) => (
+            button: 'A',
+            label: 'Toggle',
+          ),
+          QuickRow.mako || QuickRow.optiscaler => (button: 'A', label: 'Open'),
+          QuickRow.advanced => (
+            button: 'A',
+            label: m!.advancedOpen ? 'Collapse' : 'Open',
+          ),
+          final QuickSectionToggle toggle => () {
+            if (toggle.subMenu case final sub?) {
+              final open =
+                  resolveExpandedGraphics(subMenus, m!.expandedGraphics) == sub;
+              return (button: 'A', label: open ? 'Collapse' : 'Open');
+            }
+            return (
               button: 'A',
-              label: 'Toggle',
-            ),
-            QuickRow.cpuBoost || QuickRow.smt => (button: 'A', label: 'Toggle'),
-            QuickRow.advanced => (
-              button: 'A',
-              label: m!.advancedOpen ? 'Collapse' : 'Open',
-            ),
-            final selected? when selected is QuickPin || selected is QuickRow =>
-              (button: ControllerButtonGlyph.leftRight, label: 'Adjust'),
-            _ => null,
-          },
+              label: m!.graphicsExpertsOpen ? 'Collapse' : 'Open',
+            );
+          }(),
+          final item? when item is QuickPin || item is QuickRow => (
+            button: ControllerButtonGlyph.leftRight,
+            label: 'Adjust',
+          ),
+          _ => null,
+        };
+        return (
+          action: act,
           hasHelp: m != null && quickRowHelp(m.selected) != null,
-        ),
-      ),
+        );
+      }),
     );
     return ModalHintFooter(
       hints: [
         ControllerHint(button: 'L/R', label: strings.text('Tab')),
         if (hasHelp) ControllerHint(button: '+', label: strings.text('Help')),
-        if (hasProfile)
+        if (hasProfile && tab == QuickMenuTab.controls)
           ControllerHint(
             button: 'Y',
             label: strings.text(hasGame ? 'Game profile' : 'Default profile'),

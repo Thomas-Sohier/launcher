@@ -24,6 +24,9 @@ const legionGoBatteryReportId = 0x04;
 /// Status byte value observed when a controller is docked and charging.
 const legionGoBatteryStatusCharging = 0x04;
 
+/// Link byte value observed when a controller is attached to the console rails.
+const legionGoBatteryLinkDocked = 0x02;
+
 /// Name used for the left detachable controller (matched by
 /// `controllerBatterySide` → `'L'`).
 const legionGoLeftControllerName = 'Legion Go Controller Left';
@@ -47,6 +50,7 @@ List<ControllerBattery> parseLegionGoBatteryReport(List<int> report) {
     name: legionGoLeftControllerName,
     percent: report[5],
     status: report[6],
+    link: report[12],
   );
   if (left != null) batteries.add(left);
 
@@ -54,6 +58,7 @@ List<ControllerBattery> parseLegionGoBatteryReport(List<int> report) {
     name: legionGoRightControllerName,
     percent: report[7],
     status: report[8],
+    link: report[13],
   );
   if (right != null) batteries.add(right);
 
@@ -69,6 +74,8 @@ List<ControllerBattery> parseLegionGoBatteryReport(List<int> report) {
 /// left_status=4
 /// right_percent=96
 /// right_status=1
+/// left_link=2
+/// right_link=3
 /// ```
 ///
 /// Returns an empty list if the content has no valid side.
@@ -92,6 +99,7 @@ List<ControllerBattery> parseLegionGoBatteryFile(String content) {
       name: legionGoLeftControllerName,
       percent: leftPercent,
       status: leftStatus,
+      link: values['left_link'],
     );
     if (left != null) batteries.add(left);
   }
@@ -103,6 +111,7 @@ List<ControllerBattery> parseLegionGoBatteryFile(String content) {
       name: legionGoRightControllerName,
       percent: rightPercent,
       status: rightStatus,
+      link: values['right_link'],
     );
     if (right != null) batteries.add(right);
   }
@@ -114,13 +123,16 @@ ControllerBattery? _parseSide({
   required String name,
   required int percent,
   required int status,
+  int? link,
 }) {
   if (percent < 0 || percent > 100) return null;
   // A disconnected handle reports 0% with status 0.
   if (percent == 0 && status == 0) return null;
+  final charging = status == legionGoBatteryStatusCharging;
   return ControllerBattery(
     name: name,
     percent: percent,
-    charging: status == legionGoBatteryStatusCharging,
+    charging: charging,
+    docked: link == null ? charging : link == legionGoBatteryLinkDocked,
   );
 }

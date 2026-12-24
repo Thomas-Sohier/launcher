@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/lifecycle/window_tracker.dart';
 
 import 'support/lifecycle_fakes.dart';
@@ -220,6 +221,31 @@ void main() {
       expect(session.windowId, 1);
       expect(failures.single, isA<CompositorException>());
     });
+
+    test(
+      'ignores transient no-application-presented failure while starting',
+      () async {
+        final starting =
+            AppInstance(
+                entry: inst.entry,
+                launch: ProcessLaunch(
+                  process: _Handle(),
+                  scope: const ProcessScope.group(4242),
+                ),
+              )
+              ..transitionTo(LifecycleState.starting)
+              ..attachWindow(const CompositorWindow(id: 1, pid: 4242));
+        active = starting;
+
+        desktop.announce(CompositorWindowChange.opened, 2);
+        desktop.adoption.completeError(
+          const CompositorException('gamescope: no application presented'),
+        );
+        await pumpEventQueue();
+        expect(starting.windowId, 1);
+        expect(failures, isEmpty);
+      },
+    );
 
     test('is no longer followed after dispose', () async {
       await windows.dispose();

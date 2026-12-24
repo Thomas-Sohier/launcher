@@ -99,7 +99,7 @@ void main() {
           } else {
             // The focused row is on screen.
             final row = find.text(open ? 'Netteté' : 'Avancé');
-            final view = tester.getRect(find.byType(SingleChildScrollView));
+            final view = tester.getRect(find.byType(Scrollable));
             expect(view.contains(tester.getCenter(row)), isTrue);
           }
           await tester.pumpWidget(const SizedBox());
@@ -107,4 +107,39 @@ void main() {
       }
     }
   }
+
+  testWidgets('Brightness focus frame keeps clearance below the header rule', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(2560, 1600);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          quickMenuStateProvider.overrideWithValue(const QuickMenuState()),
+          quickSettingsProvider.overrideWith(_Settings.new),
+          connectivityProvider.overrideWith(_Radios.new),
+          padSensorsProvider.overrideWith(_Sensors.new),
+          perfMenuProvider.overrideWith(_Perf.new),
+        ],
+        child: MaterialApp(
+          home: LauncherScope(
+            theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
+            strings: const AppStrings('fr'),
+            assetsRoot: '',
+            child: const Scaffold(body: QuickMenu()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scrollRect = tester.getRect(find.byType(Scrollable));
+    final barRect = tester.getRect(find.byType(FilledLevelBar).first);
+    final unit = ModalStyle.unitFor(1600, 1);
+    // FocusFrame draws ~12.5 * unit outside its child: keep clear of header.
+    expect(barRect.top - scrollRect.top, greaterThanOrEqualTo(16 * unit));
+    await tester.pumpWidget(const SizedBox());
+  });
 }

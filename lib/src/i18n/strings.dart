@@ -366,6 +366,9 @@ const _fr = <String, String>{
       'Au moins deux cœurs restent actifs pour garder le système réactif.',
   'Upscaling': 'Mise à l’échelle',
   'Sharpness': 'Netteté',
+  'Display scale': 'Échelle d’affichage',
+  'Custom toolkit scale (100–250 %) applied at launch':
+      'Échelle d’affichage personnalisée (100–250 %) appliquée au lancement',
   'Linear': 'Linéaire',
   'Nearest': 'Plus proche voisin',
   'Pixel': 'Pixel',
@@ -501,6 +504,8 @@ const _fr = <String, String>{
   'Adjust': 'Ajuster',
   'Launching': 'Lancement',
   'Starting…': 'Démarrage…',
+  'Closing': 'Fermeture',
+  'Closing…': 'Fermeture…',
   'Refresh': 'Actualiser',
   'About': 'À propos',
   'Version': 'Version',
@@ -648,7 +653,19 @@ const _fr = <String, String>{
       'Affinité CPU, TDP, affichage, FSR 4, MAKO et overlay',
   'CPU & Performance': 'CPU et performances',
   'Display & Upscaling': 'Affichage et mise à l’échelle',
+  'Display & Graphics': 'Affichage et graphismes',
+  'Controller & Gyro': 'Manette et gyro',
+  'Summary': 'Résumé',
   'Graphics & Upscaling': 'Graphismes et upscaling',
+  'OptiScaler — Advanced': 'OptiScaler — Avancé',
+  'Active overrides': 'Réglages personnalisés actifs',
+  'No custom settings: this game uses the global profile':
+      'Aucun réglage personnalisé : ce jeu utilise le profil global',
+  'Gamescope FSR is active with OptiScaler. Set Image to Smooth to avoid stacking two upscalers.':
+      'Le FSR de Gamescope est actif avec OptiScaler. Réglez Image sur Lisse pour éviter de cumuler deux upscalers.',
+  'MAKO and OptiScaler frame generation are both active. Disable one to avoid double frame generation.':
+      'La génération d’images MAKO et celle d’OptiScaler sont toutes deux actives. Désactivez-en une pour éviter un doublon.',
+  'Category': 'Catégorie',
   'System / Overlay': 'Système et overlay',
   'Reset all to global': 'Tout réinitialiser sur le global',
   'Clears every override saved for this game':
@@ -744,6 +761,15 @@ const _fr = <String, String>{
   'Collapse': 'Replier',
   'Airplane': 'Avion',
   'Touchpad': 'Pavé tactile',
+  'Motion sensors': 'Capteurs de mouvement',
+  'Keyboard': 'Clavier',
+  'Mouse': 'Souris',
+  'Built-in': 'Intégrée',
+  'Emulating': 'Émulation',
+  'Virtual': 'Virtuelle',
+  'External': 'Externe',
+  'Attached': 'Attachée',
+  'Wireless': 'Sans fil',
   'Gyroscope': 'Gyroscope',
   'The touchpad could not be switched': 'Impossible de changer le pavé tactile',
   'The gyroscope could not be switched': 'Impossible de changer le gyroscope',
@@ -976,6 +1002,16 @@ const _fr = <String, String>{
   'Virtual controller': 'Manette virtuelle',
   'DualSense enables native gyro and touchpad where supported':
       'DualSense active le gyroscope natif et le pavé tactile si pris en charge',
+  'Gyro mode': 'Mode gyroscope',
+  'Maps the gyroscope to mouse or right stick in games without native support':
+      'Associe le gyroscope à la souris ou au stick droit dans les jeux sans support natif',
+  'Gyro activation': 'Activation gyroscope',
+  'Gyro sensitivity': 'Sensibilité gyroscope',
+  'Invert gyro Y axis': 'Inverser axe Y',
+  'Always': 'Toujours',
+  'Hold L2': 'Maintenir L2',
+  'Hold L1': 'Maintenir L1',
+  'Hold paddle': 'Maintenir palette',
   'Back paddles': 'Palettes arrière',
   'LeftPaddle1': 'Palette gauche 1',
   'LeftPaddle2': 'Palette gauche 2',
@@ -1036,4 +1072,131 @@ const _fr = <String, String>{
   'General': 'Général',
   'Device': 'Appareil',
   'System information': 'Informations système',
+  // FPS limit vs screen refresh rate.
+  'Screen refresh rate': 'Fréquence d’écran',
+  'Caps how many frames per second the game outputs (Gamescope frame limiter).':
+      'Plafonne le nombre d’images par seconde produites par le jeu (limiteur Gamescope).',
+  'A lower cap saves battery, lowers heat and smooths out uneven frame times. When MAKO frame generation is on, this limit counts generated frames too.':
+      'Une limite plus basse économise la batterie, chauffe moins et stabilise le frame pacing. Quand MAKO est actif, cette limite compte aussi les images générées.',
+  'Sets the physical refresh rate of the screen in Hz (for example 60 Hz or 144 Hz).':
+      'Règle le taux de rafraîchissement physique de la dalle en Hz (ex. 60 Hz ou 144 Hz).',
+  'This is separate from the FPS limit: choose a multiple of your FPS limit (e.g. 60 Hz for 30 or 60 FPS, 120 Hz for 40 or 60 FPS) for the smoothest motion.':
+      'Distinct de la limite de FPS : choisissez un multiple de votre limite (ex. 60 Hz pour 30 ou 60 FPS, 120 Hz pour 40 ou 60 FPS) pour une fluidité optimale.',
+  // OptiScaler enhancement.
+  'Upscaler': 'Mise à l’échelle',
+  'Temporal upscaler used by OptiScaler':
+      'Upscaler temporel utilisé par OptiScaler',
+  'Chooses which upscaler OptiScaler runs when a game exposes DLSS, FSR or XeSS inputs (or via Luma in older games like Prey).':
+      'Choisit l’upscaler exécuté par OptiScaler quand un jeu expose DLSS, FSR ou XeSS (ou via Luma sur d’anciens jeux comme Prey).',
+  'FSR 3.1 runs natively in DX11 and is the best default on AMD handhelds. FSR 3.1 (DX12) bridges through DX11on12 to allow FSR 4 on supported GPUs.':
+      'FSR 3.1 tourne nativement en DX11 (meilleur choix par défaut sur console AMD). FSR 3.1 (DX12) passe par DX11on12 pour permettre FSR 4 sur les GPU compatibles.',
+  'Set your TARGET resolution in the game settings (for example 1920×1200 or 2560×1600): OptiScaler renders lower internally and upscales while keeping the HUD sharp.':
+      'Réglez votre résolution CIBLE dans les paramètres du jeu (ex. 1920×1200 ou 2560×1600) : OptiScaler rend en interne plus bas puis upscale tout en gardant le HUD net.',
+  'Unlike Gamescope’s FSR filter (which expects a low in-game resolution), leave Gamescope’s scaling filter on Smooth (Linear) so you do not stack two upscalers.':
+      'Contrairement au filtre FSR de gamescope (qui demande une résolution basse dans le jeu), laissez le filtre gamescope sur Lisse (Linéaire) pour ne pas cumuler deux upscalers.',
+  'FSR 3.1': 'FSR 3.1',
+  'FSR 3.1 (DX12)': 'FSR 3.1 (DX12)',
+  'FSR 2.2': 'FSR 2.2',
+  'XeSS': 'XeSS',
+  'DLSS': 'DLSS',
+  'OptiScaler sharpness': 'Netteté OptiScaler',
+  'Edge sharpening after upscaling': 'Accentuation après upscaling',
+  'Overrides OptiScaler’s RCAS sharpening pass. Leave on Automatic to follow the game or OptiScaler.ini.':
+      'Remplace la netteté RCAS d’OptiScaler. Laissez sur Automatique pour suivre le jeu ou OptiScaler.ini.',
+  '20 %': '20 %',
+  '40 %': '40 %',
+  '60 %': '60 %',
+  '80 %': '80 %',
+  '100 %': '100 %',
+  'OptiScaler frame gen': 'Gén. d’images OptiScaler',
+  'Built-in OptiScaler frame generation':
+      'Génération d’images intégrée à OptiScaler',
+  'Selects OptiScaler’s internal frame generation backend (FGType in OptiScaler.ini).':
+      'Choisit le moteur de génération d’images interne d’OptiScaler (FGType dans OptiScaler.ini).',
+  'Leave this off (No FG or Automatic) when MAKO frame generation is enabled to avoid stacking two frame generators.':
+      'Laissez sur Désactivée (Sans FG ou Automatique) quand MAKO est actif pour ne pas cumuler deux générateurs d’images.',
+  'No FG': 'Sans FG',
+  'OptiFG': 'OptiFG',
+  'Nukem’s': 'Nukem’s',
+  'Output scaling': 'Mise à l’échelle sortie',
+  'Post-upscale output resolution multiplier':
+      'Multiplicateur de résolution après upscaling',
+  'Scales the image after upscaling before sending it to the game window (OutputScaling in OptiScaler.ini).':
+      'Redimensionne l’image après upscaling avant l’envoi à la fenêtre du jeu (OutputScaling dans OptiScaler.ini).',
+  'Leave on Automatic or Off unless you intentionally want supersampling or downsampling after FSR 3.1.':
+      'Laissez sur Automatique ou Désactivé sauf si vous souhaitez volontairement du supersampling ou downsampling après FSR 3.1.',
+  '1.0×': '1,0×',
+  '1.25×': '1,25×',
+  '1.5×': '1,5×',
+  '1.75×': '1,75×',
+  '2.0×': '2,0×',
+  'CAS sharpening': 'Netteté CAS',
+  'Contrast Adaptive Sharpening pass': 'Passe Contrast Adaptive Sharpening',
+  'Enables or disables OptiScaler’s CAS pass in [CAS]. Leave on Automatic to follow OptiScaler.ini.':
+      'Active ou désactive la passe CAS d’OptiScaler dans [CAS]. Laissez sur Automatique pour suivre OptiScaler.ini.',
+  'Mipmap bias': 'Biais mipmap',
+  'Texture sharpness bias override': 'Forcer le biais de netteté des textures',
+  'Adjusts texture mipmap LOD bias to keep textures crisp when rendering at a lower internal resolution (negative values are sharper).':
+      'Ajuste le biais LOD des textures pour les garder nettes à plus basse résolution interne (valeurs négatives = plus nettes).',
+  'Leave on Automatic to let OptiScaler pick a bias matching the ratio.':
+      'Laissez sur Automatique pour laisser OptiScaler choisir un biais adapté au ratio.',
+  'Off (0.0)': 'Désactivé (0,0)',
+  '-0.5': '-0,5',
+  '-1.0': '-1,0',
+  '-1.5': '-1,5',
+  'OptiScaler menu': 'Menu OptiScaler',
+  'In-game Insert overlay': 'Surimpression en jeu (touche Inser)',
+  'Show FPS': 'Afficher les FPS',
+  'In-game OptiScaler FPS counter': 'Compteur FPS OptiScaler en jeu',
+  'Shows OptiScaler’s own FPS overlay inside the game so you can confirm visually that FSR 3 / OptiScaler is active.':
+      'Affiche le compteur FPS d’OptiScaler en jeu pour confirmer visuellement que FSR 3 / OptiScaler est actif.',
+  'Render ratio': 'Ratio de rendu',
+  'Internal scaling ratio override': 'Forcer le ratio de rendu interne',
+  'Overrides the upscaler’s internal render scale ratio (same setting as in OptiScaler’s Insert menu).':
+      'Remplace le ratio de rendu interne de l’upscaler (même réglage que dans le menu Inser d’OptiScaler).',
+  'Set your TARGET resolution in the game settings (e.g. 1920×1200 or 2560×1600): OptiScaler renders lower internally according to this ratio (e.g. 1.5× Quality) then upscales back up with a sharp HUD.':
+      'Réglez votre résolution CIBLE dans les paramètres du jeu (ex. 1920×1200 ou 2560×1600) : OptiScaler rend en interne plus bas selon le ratio choisi (ex. 1,5× Qualité) puis upscale vers cette résolution tout en gardant le HUD net.',
+  'Leave on Automatic to let the game or Luma choose the quality mode.':
+      'Laissez sur Automatique pour laisser le jeu ou Luma choisir le mode qualité.',
+  'Native AA (1.0×)': 'AA natif (1,0×)',
+  'Ultra Quality (1.3×)': 'Ultra Qualité (1,3×)',
+  'Quality (1.5×)': 'Qualité (1,5×)',
+  'Balanced (1.7×)': 'Équilibré (1,7×)',
+  'Performance (2.0×)': 'Performance (2,0×)',
+  'Ultra Performance (3.0×)': 'Ultra Performance (3,0×)',
+  'Frame generation is handled separately in MAKO.':
+      'La génération d’images est gérée séparément dans MAKO.',
+  'No graphics enhancements detected': 'Aucune amélioration graphique détectée',
+  'Controls whether the OptiScaler overlay can be opened with the Insert key inside the game.':
+      'Autorise ou non l’ouverture du menu OptiScaler avec la touche Inser en jeu.',
+  'Turn it off once your settings are tuned if you never use it.':
+      'Coupez-le une fois vos réglages terminés si vous ne l’utilisez plus.',
+  'OptiScaler replaces a game’s upscaler (DLSS, FSR, XeSS) with FSR 3.1, FSR 2.2 or XeSS. In older games such as Prey (2017), it pairs with Luma.':
+      'OptiScaler remplace l’upscaler d’un jeu (DLSS, FSR, XeSS) par FSR 3.1, FSR 2.2 ou XeSS. Sur d’anciens jeux comme Prey (2017), il s’associe à Luma.',
+  'Set your TARGET resolution in the game settings (for example 1920×1200 or 2560×1600): OptiScaler renders lower internally according to the chosen ratio (e.g. 1.5× Quality) then upscales while keeping the HUD sharp.':
+      'Réglez votre résolution CIBLE dans les paramètres du jeu (ex. 1920×1200 ou 2560×1600) : OptiScaler rend en interne plus bas selon le ratio choisi (ex. 1,5× Qualité) puis upscale vers cette résolution tout en gardant le HUD net.',
+  'OptiScaler.ini changes apply the next time the game starts. Enable “Show FPS” to confirm in-game that OptiScaler is active.':
+      'Les changements d’OptiScaler.ini s’appliquent au prochain lancement du jeu. Activez « Afficher les FPS » pour confirmer en jeu qu’OptiScaler est actif.',
+  'It is installed per game in the game’s executable folder (OptiScaler.ini) and complements MAKO frame generation.':
+      'Installé par jeu dans le dossier de l’exécutable (OptiScaler.ini), il complète la génération d’images de MAKO.',
+  'Leave OptiScaler’s own frame generation off when MAKO is enabled to avoid double frame generation.':
+      'Laissez la génération d’images d’OptiScaler coupée quand MAKO est actif pour éviter un doublon.',
+  'Not installed for this game: place OptiScaler (dxgi.dll and OptiScaler.ini) next to the game executable.':
+      'Non installé pour ce jeu : placez OptiScaler (dxgi.dll et OptiScaler.ini) à côté de l’exécutable du jeu.',
+  'OptiScaler is not installed for this game':
+      'OptiScaler n’est pas installé pour ce jeu',
+  'OptiScaler.ini could not be updated for this game':
+      'Impossible de mettre à jour OptiScaler.ini pour ce jeu',
+  'Complete quick menu': 'Menu rapide complet',
+  'Show all expert controls by default in the quick menu':
+      'Afficher tous les réglages experts par défaut dans le menu rapide',
+  'Expert settings': 'Réglages experts',
+  'Frame generation · Live': 'Génération d’images · En direct',
+  'Frame generation · On launch': 'Génération d’images · Au lancement',
+  'Upscaling · On launch': 'Mise à l’échelle · Au lancement',
+  'Pipeline': 'Pipeline',
+  'Gamescope FSR and OptiScaler are both active: set Gamescope Image filter to Smooth to avoid double upscaling.':
+      'FSR de Gamescope et OptiScaler sont actifs en même temps : passez le filtre Image de Gamescope sur Lissé pour éviter un double upscaling.',
+  'MAKO and OptiScaler frame generation are both active: disable one to avoid double frame generation.':
+      'Les générations d’images de MAKO et d’OptiScaler sont actives en même temps : coupez-en une pour éviter un doublon.',
 };

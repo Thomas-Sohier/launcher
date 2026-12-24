@@ -80,60 +80,107 @@ class ModalStyle {
 
   /// Compact header: everything below must fit a 720p screen.
   EdgeInsets get quickHeaderPadding =>
-      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 12 * unit);
-  double get quickHeaderIconSize => 36 * unit;
+      EdgeInsets.fromLTRB(26 * unit, 10 * unit, 26 * unit, 10 * unit);
+  double get quickHeaderIconSize => 34 * unit;
 
-  /// Around a focus-framed quick row.
+  /// Top clearance inside the scrollable body so the focus frame on the first
+  /// row (Brightness, pipeline, cards) never clips against the header rule.
+  EdgeInsets get quickBodyPadding => EdgeInsets.only(top: 16 * unit);
+
+  /// Around a focus-framed quick row: leaves room for the outer focus halo.
   EdgeInsets get quickRowMargin =>
-      EdgeInsets.symmetric(horizontal: 18 * unit, vertical: 2 * unit);
+      EdgeInsets.symmetric(horizontal: 22 * unit, vertical: 6 * unit);
   EdgeInsets get quickRowPadding =>
-      EdgeInsets.symmetric(horizontal: 22 * unit, vertical: 9 * unit);
+      EdgeInsets.symmetric(horizontal: 16 * unit, vertical: 5 * unit);
 
   /// Height of the line holding icon, label and value.
   double get quickLineHeight => 36 * unit;
+  double get quickRowIconSize => 24 * unit;
+  double get quickRowIconGap => 14 * unit;
+
+  /// Full-height 1-line slider bar (Brightness, Volume, TDP, GPU, Sharpness…).
+  double get quickBarHeight => 46 * unit;
+  EdgeInsets get quickBarPadding => EdgeInsets.symmetric(horizontal: 16 * unit);
+  double get quickBarDetailGap => 5 * unit;
 
   double get sliderGap => 6 * unit;
   double get sliderHeight => 8 * unit;
 
-  double get tileHeight => 70 * unit;
-  double get tileGap => 14 * unit;
-  double get tileLabelGap => 4 * unit;
+  /// Compact 1-line horizontal pill tiles (radios, controller sensors).
+  double get tileHeight => 42 * unit;
+  double get tileIconSize => 20 * unit;
+  EdgeInsets get tilePadding => EdgeInsets.symmetric(horizontal: 10 * unit);
+  double get tileGap => 10 * unit;
+  double get tileLabelGap => 7 * unit;
+
+  /// Vertical separation between logical groups in the quick menu.
+  double get quickGroupGap => 8 * unit;
 
   /// Width of the label column left of the segmented control.
-  double get modeLabelWidth => 130 * unit;
-  double get segmentHeight => 46 * unit;
-  EdgeInsets get segmentTrackPadding => EdgeInsets.all(4 * unit);
+  double get modeLabelWidth => 112 * unit;
+  double get segmentHeight => 34 * unit;
+  EdgeInsets get segmentTrackPadding => EdgeInsets.all(3 * unit);
 
-  /// Minimum width of a picker value, so the chevrons do not jump around.
-  double get pickerValueWidth => 190 * unit;
+  /// Minimum and maximum widths of a picker value, so the chevrons stay stable
+  /// without stealing width from the row label.
+  double get pickerValueWidth => 116 * unit;
+  double get pickerValueMaxWidth => 200 * unit;
+  EdgeInsets get pickerPillPadding =>
+      EdgeInsets.symmetric(horizontal: 6 * unit, vertical: 3 * unit);
+  double get pickerChevronSize => 22 * unit;
+
+  /// Compact toggle switch inside a quick menu row.
+  double get quickToggleWidth => 48 * unit;
+  double get quickToggleHeight => 26 * unit;
+  double get quickToggleInset => 3 * unit;
+  double get quickToggleKnobSize => quickToggleHeight - quickToggleInset * 2;
 
   EdgeInsets get sectionPadding =>
-      EdgeInsets.fromLTRB(40 * unit, 14 * unit, 40 * unit, 8 * unit);
+      EdgeInsets.fromLTRB(26 * unit, 12 * unit, 26 * unit, 8 * unit);
 
-  /// Card wrapping the game profile header and CPU/memory usage.
+  /// Compact header strip for the game/default profile and resource usage.
+  EdgeInsets get quickProfilePadding =>
+      EdgeInsets.fromLTRB(26 * unit, 10 * unit, 26 * unit, 6 * unit);
+
+  /// Card wrapping standalone info/warnings in sub-menus or Graphics tab.
   EdgeInsets get quickInfoMargin =>
-      EdgeInsets.fromLTRB(18 * unit, 8 * unit, 18 * unit, 4 * unit);
+      EdgeInsets.fromLTRB(22 * unit, 4 * unit, 22 * unit, 8 * unit);
   EdgeInsets get quickInfoPadding =>
-      EdgeInsets.symmetric(horizontal: 18 * unit, vertical: 9 * unit);
+      EdgeInsets.symmetric(horizontal: 16 * unit, vertical: 9 * unit);
   double get quickInfoGap => 5 * unit;
 
-  /// Full-width recessed section wrapping the expanded Advanced controls.
-  EdgeInsets get quickAdvancedMargin => EdgeInsets.only(top: 10 * unit);
+  /// Full-width recessed section wrapping expanded Advanced or Graphics engine
+  /// controls.
+  EdgeInsets get quickAdvancedMargin => EdgeInsets.only(top: 8 * unit);
   EdgeInsets get quickAdvancedPadding =>
       EdgeInsets.symmetric(vertical: 8 * unit);
   EdgeInsets get quickAdvancedRuleMargin =>
-      EdgeInsets.symmetric(horizontal: 18 * unit, vertical: 4 * unit);
+      EdgeInsets.symmetric(horizontal: 22 * unit, vertical: 6 * unit);
+
+  /// Active pipeline micro-bar at the top of the Graphics tab.
+  EdgeInsets get quickPipelineMargin =>
+      EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 10 * unit);
+  EdgeInsets get quickPipelinePadding =>
+      EdgeInsets.symmetric(horizontal: 14 * unit, vertical: 8 * unit);
+  double get quickPipelineGap => 8 * unit;
+  double get quickPipelineArrowSize => 18 * unit;
+
+  /// Spacing inside a graphics engine accordion header (title + role subtitle).
+  double get quickAccordionSubtitleGap => 2 * unit;
+  double get quickAccordionSummaryGap => 10 * unit;
 
   /// The game's consumption, under its profile header.
-  EdgeInsets get usagePadding => EdgeInsets.only(top: 5 * unit);
+  EdgeInsets get usagePadding => EdgeInsets.only(top: 4 * unit);
   EdgeInsets get chipPadding =>
       EdgeInsets.symmetric(horizontal: 12 * unit, vertical: 2 * unit);
 
   /// The collapsed brightness / volume / radios summary.
   EdgeInsets get summaryPadding =>
-      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 8 * unit);
-  double get summaryIconSize => 24 * unit;
-  double get summaryGap => 26 * unit;
+      EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 8 * unit);
+  EdgeInsets get summaryPillPadding =>
+      EdgeInsets.symmetric(horizontal: 16 * unit, vertical: 8 * unit);
+  double get summaryIconSize => 20 * unit;
+  double get summaryGap => 20 * unit;
 
   // --- Guide panel ----------------------------------------------------------
 
@@ -182,12 +229,12 @@ class ModalStyle {
   // --- Quick menu tabs & performance monitor --------------------------------
 
   EdgeInsets get quickTabsMargin =>
-      EdgeInsets.fromLTRB(40 * unit, 0, 40 * unit, 10 * unit);
-  double get quickTabHeight => 36 * unit;
+      EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 12 * unit);
+  double get quickTabHeight => 34 * unit;
   double get quickTabGap => 8 * unit;
   EdgeInsets get perfCardPadding => EdgeInsets.all(16 * unit);
   EdgeInsets get perfBodyPadding =>
-      EdgeInsets.symmetric(horizontal: 18 * unit, vertical: 6 * unit);
+      EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 12 * unit);
   double get perfCardGap => 12 * unit;
   double get perfLineGap => 8 * unit;
   double get perfCoreBarHeight => 34 * unit;

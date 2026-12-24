@@ -14,12 +14,22 @@ import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dar
 typedef EppReadFile = Future<String> Function(String path);
 typedef EppWriteFile = Future<void> Function(String path, String value);
 typedef EppFileExists = bool Function(String path);
+typedef EppFileWritable = bool Function(String path);
 typedef EppListCpuDirs = Future<List<String>> Function(String basePath);
 
 Future<String> _defaultRead(String path) => File(path).readAsString();
 Future<void> _defaultWrite(String path, String value) =>
     File(path).writeAsString(value);
 bool _defaultExists(String path) => File(path).existsSync();
+bool _defaultIsWritable(String path) {
+  try {
+    final file = File(path).openSync(mode: FileMode.writeOnlyAppend);
+    file.closeSync();
+    return true;
+  } on FileSystemException {
+    return false;
+  }
+}
 
 final _cpuDirPattern = RegExp(r'^cpu\d+$');
 
@@ -43,10 +53,13 @@ class LinuxEpp implements EppPort {
     EppReadFile? readFile,
     EppWriteFile? writeFile,
     EppFileExists? exists,
+    EppFileWritable? isWritable,
     EppListCpuDirs? listCpuDirs,
   }) : _read = readFile ?? _defaultRead,
        _write = writeFile ?? _defaultWrite,
        _exists = exists ?? _defaultExists,
+       _isWritable =
+           isWritable ?? (exists != null ? (_) => true : _defaultIsWritable),
        _listCpuDirs = listCpuDirs ?? _defaultListCpuDirs;
 
   static const defaultBasePath = '/sys/devices/system/cpu';
@@ -64,6 +77,7 @@ class LinuxEpp implements EppPort {
   final EppReadFile _read;
   final EppWriteFile _write;
   final EppFileExists _exists;
+  final EppFileWritable _isWritable;
   final EppListCpuDirs _listCpuDirs;
 
   String get _cpu0PrefPath =>
@@ -77,7 +91,12 @@ class LinuxEpp implements EppPort {
   );
 
   @override
-  bool isAvailable() => _exists(_cpu0PrefPath);
+  bool isAvailable() => _exists(_cpu0PrefPath) && _isWritable(_cpu0PrefPath);
+
+  /// Preferences reported by `energy_performance_available_preferences` that
+  /// cannot actually be written back to sysfs (`amd_pstate_epp` returns EINVAL
+  /// for `custom`, which is a read-only sentinel).
+  static const _unwritablePreferences = <String>{'custom'};
 
   @override
   Future<List<String>> availablePreferences() async {
@@ -88,7 +107,11 @@ class LinuxEpp implements EppPort {
       final seen = <String>{};
       final prefs = <String>[];
       for (final token in raw.split(RegExp(r'\s+'))) {
-        if (token.isNotEmpty && seen.add(token)) prefs.add(token);
+        if (token.isNotEmpty &&
+            !_unwritablePreferences.contains(token) &&
+            seen.add(token)) {
+          prefs.add(token);
+        }
       }
       return prefs.isEmpty ? fallbackPreferences : List.unmodifiable(prefs);
     } on FileSystemException catch (e) {
@@ -131,8 +154,33 @@ class LinuxEpp implements EppPort {
         await _write(_cpu0PrefPath, pref);
         return;
       }
+      var wroteAny = false;
+      Object? lastError;
       for (final target in targets) {
-        await _write(target, pref);
+        // Offline CPUs (e.g. SMT/core cap) keep their cpufreq sysfs entry but
+        // reject writes with ENODEV/EINVAL: skip them cleanly.
+        final onlinePath = p.join(p.dirname(p.dirname(target)), 'online');
+        if (_exists(onlinePath)) {
+          try {
+            if ((await _read(onlinePath)).trim() == '0') continue;
+          } on Object {
+            // Unreadable `online` file: try writing anyway.
+          }
+        }
+        try {
+          await _write(target, pref);
+          wroteAny = true;
+        } on Object catch (e) {
+          lastError = e;
+        }
+      }
+      if (!wroteAny && lastError != null) {
+        if (lastError is FileSystemException) {
+          throw EppException(
+            'Could not set EPP preference: ${lastError.message}',
+          );
+        }
+        throw EppException('Could not set EPP preference: $lastError');
       }
     } on EppException {
       rethrow;

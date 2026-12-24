@@ -3,8 +3,67 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
+import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+
+/// Role of a companion input node attached to a parent controller (e.g.
+/// DualSense exposes separate Motion Sensors, Touchpad and Headset Jack nodes).
+enum ControllerChildRole { motionSensors, touchpad, audio, keyboard, mouse }
+
+/// A secondary input node grouped under its parent controller in the tree view.
+@immutable
+class ControllerChildDevice {
+  const ControllerChildDevice({
+    required this.device,
+    required this.role,
+    required this.label,
+  });
+
+  final InputDeviceInfo device;
+  final ControllerChildRole role;
+  final String label;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ControllerChildDevice &&
+          other.device == device &&
+          other.role == role &&
+          other.label == label;
+
+  @override
+  int get hashCode => Object.hash(device, role, label);
+}
+
+const _childSuffixes =
+    <(String suffix, ControllerChildRole role, String label)>[
+      (' motion sensors', ControllerChildRole.motionSensors, 'Motion sensors'),
+      (' touchpad', ControllerChildRole.touchpad, 'Touchpad'),
+      (' headset jack', ControllerChildRole.audio, 'Audio'),
+      (' keyboard', ControllerChildRole.keyboard, 'Keyboard'),
+      (' mouse', ControllerChildRole.mouse, 'Mouse'),
+      (' imu', ControllerChildRole.motionSensors, 'Motion sensors'),
+      (' gyro', ControllerChildRole.motionSensors, 'Motion sensors'),
+    ];
+
+/// Returns `(role, label, parentPrefix)` if [name] looks like a companion
+/// sub-device of a controller (such as DualSense Motion Sensors / Touchpad).
+(ControllerChildRole, String, String)? matchControllerChild(String name) {
+  final trimmed = name.trim();
+  final lower = trimmed.toLowerCase();
+  for (final (suffix, role, label) in _childSuffixes) {
+    if (lower.endsWith(suffix) && trimmed.length > suffix.length) {
+      final prefix = trimmed
+          .substring(0, trimmed.length - suffix.length)
+          .trim();
+      return (role, label, prefix);
+    }
+  }
+  return null;
+}
 
 /// A focusable entry on the Controllers & Bluetooth page.
 @immutable
@@ -12,10 +71,17 @@ sealed class ControllersItem {
   const ControllersItem();
 }
 
-/// A connected controller exposed by the input subsystem.
+/// A connected controller exposed by the input subsystem, with any companion
+/// input nodes (motion sensors, touchpad, audio…) and detachable controller
+/// halves grouped underneath.
 @immutable
 final class ConnectedControllerItem extends ControllersItem {
-  const ConnectedControllerItem(this.device, {this.bluetooth});
+  const ConnectedControllerItem(
+    this.device, {
+    this.bluetooth,
+    this.children = const [],
+    this.detachableBatteries = const [],
+  });
 
   final InputDeviceInfo device;
 
@@ -23,15 +89,30 @@ final class ConnectedControllerItem extends ControllersItem {
   /// quick Disconnect / Forget actions.
   final BluetoothDevice? bluetooth;
 
+  /// Companion input nodes grouped under this controller in the tree view.
+  final List<ControllerChildDevice> children;
+
+  /// Detachable left/right controller batteries grouped under a built-in
+  /// controller (e.g. Legion Go Joy-Cons).
+  final List<ControllerBattery> detachableBatteries;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ConnectedControllerItem &&
           other.device == device &&
-          other.bluetooth == bluetooth;
+          other.bluetooth == bluetooth &&
+          listEquals(other.children, children) &&
+          listEquals(other.detachableBatteries, detachableBatteries);
 
   @override
-  int get hashCode => Object.hash(ConnectedControllerItem, device, bluetooth);
+  int get hashCode => Object.hash(
+    ConnectedControllerItem,
+    device,
+    bluetooth,
+    Object.hashAll(children),
+    Object.hashAll(detachableBatteries),
+  );
 }
 
 /// Primary Bluetooth action tile ("Turn on Bluetooth" / "Search" / "Stop").
@@ -62,10 +143,15 @@ final class BluetoothDeviceItem extends ControllersItem {
   int get hashCode => Object.hash(BluetoothDeviceItem, device);
 }
 
+bool _isDetachableBattery(ControllerBattery battery) =>
+    battery.name == legionGoLeftControllerName ||
+    battery.name == legionGoRightControllerName;
+
 /// Builds the flat, predictable focus list for the Controllers & Bluetooth page.
 List<ControllersItem> buildControllersItems({
   required List<InputDeviceInfo> devices,
   required BluetoothState bluetooth,
+  List<ControllerBattery> unmatchedBatteries = const [],
 }) {
   final items = <ControllersItem>[];
   final btDevices = switch (bluetooth) {
@@ -74,7 +160,48 @@ List<ControllersItem> buildControllersItems({
   };
   final matchedAddresses = <String>{};
 
+  final parents = <InputDeviceInfo>[];
+  final pendingChildren =
+      <(InputDeviceInfo, ControllerChildRole, String, String)>[];
   for (final device in devices) {
+    final matchedChild = matchControllerChild(device.name);
+    if (matchedChild != null) {
+      pendingChildren.add((
+        device,
+        matchedChild.$1,
+        matchedChild.$2,
+        matchedChild.$3.toLowerCase(),
+      ));
+    } else {
+      parents.add(device);
+    }
+  }
+
+  final childrenByParent = <int, List<ControllerChildDevice>>{};
+  for (final (child, role, label, prefix) in pendingChildren) {
+    final parentIdx = parents.indexWhere(
+      (p) => p.name.trim().toLowerCase() == prefix,
+    );
+    if (parentIdx >= 0) {
+      (childrenByParent[parentIdx] ??= []).add(
+        ControllerChildDevice(device: child, role: role, label: label),
+      );
+    } else {
+      // Orphan companion node (parent not listed): keep it visible.
+      parents.add(child);
+    }
+  }
+
+  final detachableBatteries = [
+    for (final b in unmatchedBatteries)
+      if (_isDetachableBattery(b)) b,
+  ];
+  final builtinIndex = parents.indexWhere(
+    (p) => p.origin == InputDeviceOrigin.builtin,
+  );
+
+  for (var i = 0; i < parents.length; i++) {
+    final device = parents[i];
     BluetoothDevice? matched;
     final lowerName = device.name.trim().toLowerCase();
     for (final bt in btDevices) {
@@ -85,7 +212,19 @@ List<ControllersItem> buildControllersItems({
         break;
       }
     }
-    items.add(ConnectedControllerItem(device, bluetooth: matched));
+    final children = childrenByParent[i];
+    final attachedDetachable =
+        i == builtinIndex && detachableBatteries.isNotEmpty
+        ? List<ControllerBattery>.unmodifiable(detachableBatteries)
+        : const <ControllerBattery>[];
+    items.add(
+      ConnectedControllerItem(
+        device,
+        bluetooth: matched,
+        children: children == null ? const [] : List.unmodifiable(children),
+        detachableBatteries: attachedDetachable,
+      ),
+    );
   }
 
   switch (bluetooth) {
@@ -132,7 +271,12 @@ final controllersDevicesProvider = Provider<List<InputDeviceInfo>>(
 final controllersItemsProvider = Provider<List<ControllersItem>>((ref) {
   final devices = ref.watch(controllersDevicesProvider);
   final bluetooth = ref.watch(bluetoothStateProvider);
-  return buildControllersItems(devices: devices, bluetooth: bluetooth);
+  final unmatchedBatteries = ref.watch(unmatchedControllerBatteriesProvider);
+  return buildControllersItems(
+    devices: devices,
+    bluetooth: bluetooth,
+    unmatchedBatteries: unmatchedBatteries,
+  );
 });
 
 final controllersNavigationProvider =

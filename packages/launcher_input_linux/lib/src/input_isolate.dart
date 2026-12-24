@@ -77,22 +77,31 @@ bool shouldDecodeAbsForDevice(String path, Set<String> gamepadPaths) =>
     gamepadPaths.contains(path);
 
 /// [args]: port of the service, descriptor of the [WakeSignal] it signals
-/// after each command, and case-insensitive regex patterns for devices to skip.
-void inputIsolateMain((SendPort, int, List<String>) args) {
-  final (mainSend, wakeFd, excludedPatterns) = args;
+/// after each command, case-insensitive regex patterns for devices to skip,
+/// and whether virtual devices (uinput / uhid without physical transport)
+/// should be excluded.
+void inputIsolateMain((SendPort, int, List<String>, bool) args) {
+  final (mainSend, wakeFd, excludedPatterns, excludeVirtualDevices) = args;
   _InputLoop(
     mainSend,
     WakeSignal.attach(wakeFd),
     [for (final p in excludedPatterns) RegExp(p, caseSensitive: false)],
+    excludeVirtualDevices: excludeVirtualDevices,
   ).start();
 }
 
 class _InputLoop {
-  _InputLoop(this._out, this._wake, this._excludedPatterns);
+  _InputLoop(
+    this._out,
+    this._wake,
+    this._excludedPatterns, {
+    required this.excludeVirtualDevices,
+  });
 
   final SendPort _out;
   final WakeSignal _wake;
   final List<RegExp> _excludedPatterns;
+  final bool excludeVirtualDevices;
   final ReceivePort _in = ReceivePort();
 
   final Map<String, EvdevDevice> _devices = {};
@@ -439,7 +448,10 @@ class _InputLoop {
   void _openDevices() {
     _hotplug.rearm();
     final previouslyOpen = _devices.keys.toSet();
-    final infos = InputDiscovery.scan(excludedPatterns: _excludedPatterns);
+    final infos = InputDiscovery.scan(
+      excludedPatterns: _excludedPatterns,
+      excludeVirtualDevices: excludeVirtualDevices,
+    );
     final targets = infos.map((device) => device.eventPath).toList();
     _gamepadPaths = {
       for (final info in infos)
@@ -519,6 +531,7 @@ class _InputLoop {
           'path': d.eventPath,
           'name': d.name,
           'pad': d.isGamepad,
+          'origin': d.origin.name,
           'status': unavailable.containsKey(d.eventPath)
               ? InputDeviceStatus.unavailable.name
               : InputDeviceStatus.connected.name,

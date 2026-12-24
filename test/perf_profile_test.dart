@@ -486,7 +486,8 @@ void main() {
       });
 
       test(
-        'caps dynamic refresh (0) when active rate is above 60 Hz',
+        'caps dynamic refresh (0) when active rate is above 60 Hz and restores '
+        'explicit max refresh rate on exit',
         () async {
           final d = _Display(
             log,
@@ -504,8 +505,13 @@ void main() {
           await home.enterHome();
           expect(log, ['hz:60', 'fps:60']);
 
-          // When active rate is already <= 60 Hz, nothing written.
+          // Exiting home power-save with dynamic baseline (0) and unlimited
+          // fpsLimit (0) must explicitly push 144 Hz instead of 0.
+          log.clear();
           await home.restore();
+          expect(log, ['fps:0', 'hz:144']);
+
+          // When active rate is already <= 60 Hz, nothing written.
           log.clear();
           d.activeRate = 60;
           await home.enterHome();
@@ -941,5 +947,79 @@ void main() {
         expect(log, ['fps:40']);
       });
     });
+
+    group('startup global restore', () {
+      test(
+        'restores CPU boost, SMT, CPU cores and EPP on boot before enterHome',
+        () async {
+          final quick = _Quick(log)
+            ..cpuBoost = true
+            ..smtEnabled = true
+            ..cpuCores = const CpuCoresRange(min: 2, max: 16, current: 16);
+          final epp = _Epp(log);
+          profiles = const PerfProfiles(
+            global: GamePerfProfile(
+              cpuBoost: false,
+              smtEnabled: false,
+              cpuCores: 8,
+              epp: 'power',
+              tdpWatts: 20,
+              performanceProfile: 'custom',
+            ),
+          );
+          final startupApplier = PerfProfileApplier(
+            profiles: () async => profiles,
+            display: display,
+            quick: quick,
+            overlay: _Overlay(log),
+            epp: epp,
+            delay: (_) async {},
+          );
+
+          final failed = await startupApplier.applyGlobalOnStartup();
+          expect(failed, isEmpty);
+          // SMT before cores; 20 W TDP skipped so enterHome caps cleanly to 8 W.
+          expect(log, ['boost:false', 'smt:false', 'cores:8', 'epp:power']);
+        },
+      );
+
+      test('retries transient cold-boot failures on startup', () async {
+        final quick = _FlakyCpuQuick(log, failBoostCount: 1)
+          ..cpuBoost = true
+          ..cpuCores = const CpuCoresRange(min: 2, max: 16, current: 16);
+        profiles = const PerfProfiles(
+          global: GamePerfProfile(cpuBoost: false, cpuCores: 6),
+        );
+        final startupApplier = PerfProfileApplier(
+          profiles: () async => profiles,
+          display: display,
+          quick: quick,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        );
+
+        final failed = await startupApplier.applyGlobalOnStartup();
+        expect(failed, isEmpty);
+        expect(log, ['cores:6', 'boost:false']);
+      });
+    });
   });
+}
+
+class _FlakyCpuQuick extends _Quick {
+  _FlakyCpuQuick(super.log, {required this.failBoostCount});
+
+  int failBoostCount;
+
+  @override
+  Future<void> setCpuBoost({required bool enabled}) async {
+    if (failBoostCount > 0) {
+      failBoostCount--;
+      throw const QuickSettingsException(
+        QuickSetting.cpuBoost,
+        'PowerStation starting',
+      );
+    }
+    return super.setCpuBoost(enabled: enabled);
+  }
 }

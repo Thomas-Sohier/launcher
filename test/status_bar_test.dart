@@ -331,6 +331,26 @@ void main() {
       expect(battery.isLow, isTrue);
     });
 
+    test('flags virtual uhid power supplies as isVirtual', () async {
+      final fakeUhid = Directory(
+        '${tree.root}/virtual/misc/uhid/0005:054C:0CE6.0001',
+      )..createSync(recursive: true);
+      const dir = '/sys/class/power_supply/ps-controller-battery-virtual';
+      tree
+        ..file('$dir/type', 'Battery')
+        ..file('$dir/scope', 'Device')
+        ..file('$dir/capacity', '100')
+        ..file('$dir/status', 'Discharging')
+        ..file(
+          '$dir/model_name',
+          'Sony Interactive Entertainment DualSense Wireless Controller',
+        );
+      Link('${tree.root}$dir/device').createSync(fakeUhid.path);
+
+      final [battery] = await batteries();
+      expect(battery.isVirtual, isTrue);
+    });
+
     test('no power_supply directory: no battery', () async {
       expect(await batteries(), isEmpty);
     });

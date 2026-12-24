@@ -128,11 +128,9 @@ void main() {
     } else {
       shell.openGameConfig(game: game);
     }
-    final items = c.read(gameConfigItemsProvider);
-    final idx = items.indexWhere(predicate);
-    expect(idx, greaterThanOrEqualTo(0));
-    c.read(gameConfigNavProvider.notifier).selectRow(idx);
-    return idx;
+    final row = c.read(gameConfigNavProvider.notifier).focusItem(predicate);
+    expect(row, greaterThanOrEqualTo(0));
+    return row;
   }
 
   test('globalOnly options appear only in Global mode', () {
@@ -181,6 +179,7 @@ void main() {
       expect(missing, {
         'fsr4': EnhancementStatus.unsupported,
         'mako': EnhancementStatus.notInstalled,
+        'optiscaler': EnhancementStatus.unsupported,
       });
 
       final globalItems = buildGameConfigItems(
@@ -192,7 +191,7 @@ void main() {
         globalItems.whereType<GameConfigEnhancementStatusItem>().map(
           (s) => s.system.id,
         ),
-        ['fsr4', 'mako'],
+        ['fsr4', 'mako', 'optiscaler'],
       );
 
       final perGameItems = buildGameConfigItems(

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
@@ -123,6 +124,7 @@ void main() {
           name: legionGoLeftControllerName,
           percent: 98,
           charging: true,
+          docked: true,
         ),
         ControllerBattery(name: legionGoRightControllerName, percent: 96),
       ]);
@@ -163,11 +165,90 @@ right_link=3
           name: legionGoLeftControllerName,
           percent: 98,
           charging: true,
+          docked: true,
         ),
         ControllerBattery(name: legionGoRightControllerName, percent: 96),
       ]);
       expect(parseLegionGoBatteryFile('bad=data\n'), isEmpty);
     });
+
+    test(
+      'visibleControllerBatteries hides docked charging and emulated gamepad',
+      () {
+        const leftDocked = ControllerBattery(
+          name: legionGoLeftControllerName,
+          percent: 100,
+          charging: true,
+          docked: true,
+        );
+        const rightDocked = ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 100,
+          charging: true,
+          docked: true,
+        );
+        const rightWireless = ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 72,
+        );
+        const emulatedDs5 = ControllerBattery(
+          name: 'Sony Interactive Entertainment DualSense Wireless Controller',
+          percent: 100,
+        );
+        const realOther = ControllerBattery(
+          name: 'Xbox Wireless Controller',
+          percent: 55,
+        );
+
+        expect(
+          visibleControllerBatteries(
+            const [leftDocked, rightDocked, emulatedDs5],
+            inputPlumberPresent: true,
+            targetGamepad: GamepadTarget.ds5,
+          ),
+          isEmpty,
+        );
+
+        expect(
+          visibleControllerBatteries(
+            const [leftDocked, rightWireless, emulatedDs5, realOther],
+            inputPlumberPresent: true,
+            targetGamepad: GamepadTarget.ds5,
+          ),
+          const [rightWireless, realOther],
+        );
+
+        // Without InputPlumber, a real DualSense remains visible.
+        expect(
+          visibleControllerBatteries(
+            const [leftDocked, emulatedDs5],
+            inputPlumberPresent: false,
+            targetGamepad: GamepadTarget.ds5,
+          ),
+          const [emulatedDs5],
+        );
+
+        // Batteries flagged isVirtual are always hidden, even when a real
+        // Bluetooth DualSense with the same name is also present.
+        const virtualDs5 = ControllerBattery(
+          name: 'Sony Interactive Entertainment DualSense Wireless Controller',
+          percent: 100,
+          isVirtual: true,
+        );
+        const realBtDs5 = ControllerBattery(
+          name: 'Sony Interactive Entertainment DualSense Wireless Controller',
+          percent: 64,
+        );
+        expect(
+          visibleControllerBatteries(
+            const [virtualDs5, rightWireless, realBtDs5],
+            inputPlumberPresent: true,
+            targetGamepad: GamepadTarget.xb360,
+          ),
+          const [rightWireless, realBtDs5],
+        );
+      },
+    );
   });
 
   group('LinuxControllerBattery Legion Go sources', () {
@@ -196,6 +277,7 @@ right_link=3
           name: legionGoLeftControllerName,
           percent: 98,
           charging: true,
+          docked: true,
         ),
         ControllerBattery(name: legionGoRightControllerName, percent: 96),
       ]);
@@ -237,6 +319,7 @@ right_link=3
           name: legionGoLeftControllerName,
           percent: 98,
           charging: true,
+          docked: true,
         ),
         ControllerBattery(name: legionGoRightControllerName, percent: 96),
       ]);

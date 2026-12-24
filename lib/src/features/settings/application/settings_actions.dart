@@ -78,6 +78,13 @@ class SettingsActions {
             _strings.text(enabled ? 'On' : 'Off'),
           ),
         );
+      case SettingsRowAction.toggleQuickMenuComplete:
+        final settings = ref.read(settingsProvider);
+        await _toggled(
+          'Complete quick menu',
+          settings.quickMenuComplete,
+          settings.copyWith(quickMenuComplete: !settings.quickMenuComplete),
+        );
       case SettingsRowAction.toggleChargeLimit:
         await _toggleChargeLimit();
       case SettingsRowAction.toggleHomeFilters:

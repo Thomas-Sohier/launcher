@@ -16,6 +16,8 @@ class InputDiscovery {
     'touchpad',
     'stylus',
     'mouse',
+    'motion sensors',
+    'headset jack',
   ];
 
   static const List<String> _gamepadKeywords = [
@@ -37,6 +39,7 @@ class InputDiscovery {
   /// Scanne le système pour lister tous les périphériques d'entrée disponibles.
   static List<InputDeviceInfo> scan({
     List<RegExp> excludedPatterns = const [],
+    bool excludeVirtualDevices = false,
     String byIdDirPath = _byId,
     String devInputDirPath = _devInput,
     String sysInputDirPath = _sysInput,
@@ -70,6 +73,11 @@ class InputDiscovery {
             continue;
           }
 
+          final isVirtual = isVirtualSysDevice(
+            '$sysInputDirPath/$eventNode/device',
+          );
+          if (excludeVirtualDevices && isVirtual) continue;
+
           final isPad = !_matchesNonGamepad(displayName) &&
               !_matchesNonGamepad(linkName) &&
               (_matchesGamepad(linkName) || _matchesGamepad(displayName));
@@ -78,6 +86,9 @@ class InputDiscovery {
             eventPath: resolved,
             name: displayName,
             isGamepad: isPad,
+            origin: isVirtual
+                ? InputDeviceOrigin.virtualTarget
+                : InputDeviceOrigin.external,
           );
         }
       } catch (error) {
@@ -99,12 +110,20 @@ class InputDiscovery {
           final displayName = sysName.isNotEmpty ? sysName : eventNode;
           if (isExcluded(displayName, excludedPatterns)) continue;
 
+          final isVirtual = isVirtualSysDevice(
+            '$sysInputDirPath/$eventNode/device',
+          );
+          if (excludeVirtualDevices && isVirtual) continue;
+
           final isPad =
               !_matchesNonGamepad(displayName) && _matchesGamepad(displayName);
           results[entity.path] = InputDeviceInfo(
             eventPath: entity.path,
             name: displayName,
             isGamepad: isPad,
+            origin: isVirtual
+                ? InputDeviceOrigin.virtualTarget
+                : InputDeviceOrigin.external,
           );
         }
       } catch (error) {
@@ -120,6 +139,72 @@ class InputDiscovery {
       });
 
     return list;
+  }
+
+  /// Vrai si [deviceDirPath] (ex. `/sys/class/input/eventX/device` ou
+  /// `/sys/class/power_supply/xxx/device`) correspond à un périphérique virtuel
+  /// (`BUS_VIRTUAL` = `0x06`, `uinput` sous `/virtual/input/`, ou `uhid` sans
+  /// transport Bluetooth réel).
+  ///
+  /// Une vraie manette Bluetooth (BlueZ expose ses périphériques HID via
+  /// `/sys/devices/virtual/misc/uhid/` sur les noyaux Linux récents) annonce
+  /// `BUS_BLUETOOTH` (`0x05`) et l'adresse MAC de l'adaptateur dans `phys`.
+  /// Les manettes virtuelles d'InputPlumber (ex. cible `ds5` en `uhid`)
+  /// fabriquent une adresse MAC dans `uniq` mais laissent `phys` vide (et
+  /// utilisent `BUS_USB` = `0x03`) : elles restent classées virtuelles.
+  static bool isVirtualSysDevice(String deviceDirPath) {
+    final bustype = _readTrimmed('$deviceDirPath/id/bustype');
+    final parsedBus = bustype == null ? null : int.tryParse(bustype, radix: 16);
+    if (parsedBus == 0x06) return true; // BUS_VIRTUAL
+
+    final resolved = _resolveDevicePath(deviceDirPath);
+    if (resolved == null) return false;
+
+    final normalized = resolved.replaceAll('\\', '/');
+    if (!normalized.contains('/virtual/')) return false;
+
+    if (normalized.contains('/virtual/misc/uhid/')) {
+      if (parsedBus != 0x05) return true; // BUS_BLUETOOTH only
+      final phys = _readTrimmed('$deviceDirPath/phys') ?? '';
+      return !_hasPhysicalTransportHint(phys);
+    }
+
+    return true;
+  }
+
+  static final RegExp _macPattern = RegExp(
+    r'^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$',
+  );
+
+  static bool _hasPhysicalTransportHint(String value) {
+    if (value.isEmpty) return false;
+    return _macPattern.hasMatch(value) ||
+        value.startsWith('usb-') ||
+        value.startsWith('bluetooth');
+  }
+
+  static String? _resolveDevicePath(String deviceDirPath) {
+    try {
+      final link = Link(deviceDirPath);
+      if (link.existsSync()) return link.resolveSymbolicLinksSync();
+      final dir = Directory(deviceDirPath);
+      if (dir.existsSync()) return dir.resolveSymbolicLinksSync();
+    } on FileSystemException {
+      // Nœud débranché ou illisible.
+    }
+    return null;
+  }
+
+  static String? _readTrimmed(String filePath) {
+    try {
+      final file = File(filePath);
+      if (file.existsSync()) {
+        return file.readAsStringSync().trim();
+      }
+    } on FileSystemException {
+      // Nœud débranché ou illisible.
+    }
+    return null;
   }
 
   /// Vrai si [name] correspond à l'un des motifs d'exclusion.

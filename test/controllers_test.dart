@@ -9,6 +9,8 @@ import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_por
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_container.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -264,4 +266,98 @@ void main() {
     expect(bt.calls, contains('pairAndConnect:AA:BB:CC:DD:EE:FF'));
     expect(find.text('72 %'), findsOneWidget);
   });
+
+  test(
+    'buildControllersItems groups detachable Joy-Con batteries under builtin controller',
+    () {
+      const builtin = InputDeviceInfo(
+        eventPath: 'inputplumber:CompositeDevice0',
+        name: 'Legion Go',
+        isGamepad: true,
+        origin: InputDeviceOrigin.builtin,
+        virtualTarget: 'ds5',
+      );
+      const externalPad = InputDeviceInfo(
+        eventPath: '/dev/input/event20',
+        name: '8BitDo Pro 2',
+        isGamepad: true,
+      );
+      const leftJoyCon = ControllerBattery(
+        name: legionGoLeftControllerName,
+        percent: 98,
+        charging: true,
+        docked: true,
+      );
+      const rightJoyCon = ControllerBattery(
+        name: legionGoRightControllerName,
+        percent: 72,
+      );
+
+      final items = buildControllersItems(
+        devices: const [builtin, externalPad],
+        bluetooth: const BluetoothUnavailable(),
+        unmatchedBatteries: const [leftJoyCon, rightJoyCon],
+      );
+
+      expect(items, const [
+        ConnectedControllerItem(
+          builtin,
+          detachableBatteries: [leftJoyCon, rightJoyCon],
+        ),
+        ConnectedControllerItem(externalPad),
+      ]);
+    },
+  );
+
+  testWidgets(
+    'ControllersPage displays builtin emulation badge and nested Joy-Cons',
+    (tester) async {
+      const builtin = InputDeviceInfo(
+        eventPath: 'inputplumber:CompositeDevice0',
+        name: 'Legion Go',
+        isGamepad: true,
+        origin: InputDeviceOrigin.builtin,
+        virtualTarget: 'ds5',
+      );
+      const leftJoyCon = ControllerBattery(
+        name: legionGoLeftControllerName,
+        percent: 98,
+        charging: true,
+        docked: true,
+      );
+      const rightJoyCon = ControllerBattery(
+        name: legionGoRightControllerName,
+        percent: 72,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LauncherScope(
+            theme: LauncherTheme(accent: Colors.cyan),
+            strings: const AppStrings('en'),
+            assetsRoot: '',
+            child: const ControllersPage(
+              devices: [builtin],
+              unmatchedBatteries: [leftJoyCon, rightJoyCon],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Legion Go'), findsOneWidget);
+      expect(find.text('Emulating: DualSense'), findsOneWidget);
+      expect(find.text('Built-in'), findsOneWidget);
+      expect(
+        find.text('$legionGoLeftControllerName · Attached'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('$legionGoRightControllerName · Wireless'),
+        findsOneWidget,
+      );
+      // Must not be duplicated as standalone unmatched cards.
+      expect(find.text(legionGoLeftControllerName), findsNothing);
+      expect(find.text(legionGoRightControllerName), findsNothing);
+    },
+  );
 }

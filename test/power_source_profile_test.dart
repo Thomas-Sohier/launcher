@@ -346,7 +346,7 @@ void main() {
 
     test('does nothing when disabled and clears when disabled later', () {
       final (container, battery, applier) = setUpController(
-        settings: const Settings(),
+        settings: const Settings(acBatteryProfileEnabled: false),
       );
       battery.events.add(_ac());
       expect(
@@ -369,7 +369,9 @@ void main() {
       );
       expect(applier.calls, ['apply:28:144']);
 
-      container.read(_settingsState.notifier).state = const Settings();
+      container.read(_settingsState.notifier).state = const Settings(
+        acBatteryProfileEnabled: false,
+      );
       expect(
         container.read(powerSourceProfileStateProvider),
         const PowerSourceProfileInactive(),

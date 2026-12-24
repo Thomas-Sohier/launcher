@@ -2,6 +2,7 @@
 // and Controllers. B (or the page's own exit) leaves through [ShellRoutes].
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/shell/input/game_config_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
@@ -9,6 +10,7 @@ import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.da
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
@@ -18,10 +20,13 @@ import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
 class SettingsInput extends ShellInput {
-  SettingsInput(super.ref, this._routes) : _browser = FileBrowserInput(ref);
+  SettingsInput(super.ref, this._routes)
+    : _browser = FileBrowserInput(ref),
+      _gameConfig = GameConfigInput(ref, _routes);
 
   final ShellRoutes _routes;
   final FileBrowserInput _browser;
+  final GameConfigInput _gameConfig;
 
   void handle(NavKey key) {
     final nav = ref.read(settingsNavProvider);
@@ -30,6 +35,10 @@ class SettingsInput extends ShellInput {
     // The file browser sits above the page and owns every key.
     if (ref.read(filePanelProvider) case final panel?) {
       return _browser.handle(key, panel);
+    }
+
+    if (nav.subPage is GameConfigSubPage) {
+      return _gameConfig.handle(key, onBack: notifier.closeSubPage);
     }
 
     if (nav.editValue case final value?) return _edit(key, nav, value);
@@ -82,6 +91,8 @@ class SettingsInput extends ShellInput {
             _activateApplicationRow(id, kApplicationRows[nav.rowIndex]);
           case GameFoldersSubPage():
             _activateFolderRow(nav.rowIndex);
+          case GameConfigSubPage():
+            break;
           case SubMenuSubPage():
             _activateRow(nav.row);
           case null when nav.category.listsApplications:
@@ -128,7 +139,8 @@ class SettingsInput extends ShellInput {
         _routes.openControllers();
       case SettingsRowAction.openGameConfig:
         sfx(SoundEffect.select);
-        _routes.openGameConfig(returnToSettings: true);
+        ref.read(gameConfigNavProvider.notifier).openGlobal();
+        ref.read(settingsNavProvider.notifier).openGameConfig();
       case final action?:
         sfx(SoundEffect.select);
         // SettingsActions owns persistence and learning side effects.

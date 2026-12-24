@@ -49,6 +49,7 @@ class EnhancementOption {
     this.needs,
     this.live = false,
     this.globalOnly = false,
+    this.advanced = false,
     this.requirement,
   });
 
@@ -62,6 +63,7 @@ class EnhancementOption {
     this.needs,
     this.live = false,
     this.globalOnly = false,
+    this.advanced = false,
     this.requirement,
   }) : choices = const [_off, _on],
        initial = 'off';
@@ -90,6 +92,9 @@ class EnhancementOption {
 
   /// Source-level policy option edited only in Global mode, never per game.
   final bool globalOnly;
+
+  /// Expert option hidden under the expandable section in the quick menu.
+  final bool advanced;
 
   /// What to install when the option needs more than its system.
   final String? requirement;

@@ -50,6 +50,19 @@ final class SubMenuSubPage extends SettingsSubPage {
   int get hashCode => returnRow;
 }
 
+/// Library › Game configuration (global defaults) shown inline as a Settings
+/// sub-page while keeping the sidebar and header visible.
+final class GameConfigSubPage extends SettingsSubPage {
+  const GameConfigSubPage(super.returnRow);
+
+  @override
+  bool operator ==(Object other) =>
+      other is GameConfigSubPage && returnRow == other.returnRow;
+
+  @override
+  int get hashCode => returnRow;
+}
+
 @immutable
 class SettingsNavState {
   const SettingsNavState({

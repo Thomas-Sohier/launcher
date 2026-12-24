@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/enhancements/application/enhancemen
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
 import 'package:switch_launcher/src/features/enhancements/application/linux_fsr4.dart';
 import 'package:switch_launcher/src/features/enhancements/application/linux_mako.dart';
+import 'package:switch_launcher/src/features/enhancements/application/linux_optiscaler.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/lifecycle/linux/steam_launch_options.dart';
@@ -33,6 +34,7 @@ List<EnhancementPort> platformEnhancements(String Function() windowsRunner) =>
           ).toolFor,
         ),
         LinuxMako(environment: Platform.environment),
+        LinuxOptiscaler(),
       ]
     : [for (final system in kEnhancements) UnsupportedEnhancement(system)];
 

@@ -625,6 +625,12 @@ final List<CatDef> kSettingsSchema = [
       action: SettingsRowAction.toggleAnimations,
       toggle: (v, s) => s.animations,
     ),
+    RowDef(
+      'Complete quick menu',
+      action: SettingsRowAction.toggleQuickMenuComplete,
+      toggle: (v, s) => s.quickMenuComplete,
+      description: 'Show all expert controls by default in the quick menu',
+    ),
   ]),
   CatDef('Home', Icons.home_outlined, zone: 'Interface', [
     const RowDef('Layout', isSectionHeading: true),
@@ -871,6 +877,7 @@ final List<CatDef> kSettingsSchema = [
     RowDef(
       'Controller low battery warning',
       editor: _lowControllerBatteryWarningEditor,
+      needsBattery: true,
     ),
     RowDef(
       'Auto eco mode',

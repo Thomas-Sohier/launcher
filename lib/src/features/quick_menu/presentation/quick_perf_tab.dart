@@ -54,6 +54,9 @@ class QuickPerfTab extends ConsumerWidget {
               title: strings.text('CPU'),
               value: _join([
                 if (telemetry?.cpuPercent case final pct?) '$pct %',
+                if (telemetry != null &&
+                    telemetry.onlineCoreCount < telemetry.totalCoreCount)
+                  '${telemetry.onlineCoreCount}/${telemetry.totalCoreCount}',
                 if (telemetry?.cpuTempC case final temp?) '$temp °C',
               ]),
               fraction: telemetry?.cpuPercent == null
@@ -209,7 +212,7 @@ class _MetricCard extends StatelessWidget {
 class _CoreBars extends StatelessWidget {
   const _CoreBars({required this.cores});
 
-  final List<int> cores;
+  final List<int?> cores;
 
   @override
   Widget build(BuildContext context) {
@@ -223,16 +226,22 @@ class _CoreBars extends StatelessWidget {
           for (var i = 0; i < cores.length; i++) ...[
             if (i > 0) SizedBox(width: modal.perfCoreBarGap),
             Expanded(
-              child: Container(
-                height: modal.perfCoreBarHeight,
-                alignment: Alignment.bottomCenter,
-                decoration: style.settings.levelTrack,
-                child: FractionallySizedBox(
-                  heightFactor: (cores[i] / 100.0).clamp(0.04, 1.0),
-                  widthFactor: 1.0,
-                  child: DecoratedBox(decoration: style.settings.levelFill),
+              child: switch (cores[i]) {
+                final int pct => Container(
+                  height: modal.perfCoreBarHeight,
+                  alignment: Alignment.bottomCenter,
+                  decoration: style.settings.levelTrack,
+                  child: FractionallySizedBox(
+                    heightFactor: (pct / 100.0).clamp(0.04, 1.0),
+                    widthFactor: 1.0,
+                    child: DecoratedBox(decoration: style.settings.levelFill),
+                  ),
                 ),
-              ),
+                null => DecoratedBox(
+                  decoration: style.settings.levelTrack,
+                  child: SizedBox(height: modal.perfCoreBarHeight * 0.2),
+                ),
+              },
             ),
           ],
         ],

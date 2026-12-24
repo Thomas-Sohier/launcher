@@ -10,7 +10,7 @@ import 'package:launcher_input_inputplumber/src/inputplumber_source.dart';
 const _service = 'org.shadowblip.InputPlumber';
 const _composite = '/org/shadowblip/InputPlumber/CompositeDevice0';
 const _iface = 'org.shadowblip.Input.CompositeDevice';
-const _timeout = Duration(seconds: 3);
+const _timeout = Duration(seconds: 1);
 
 class DBusInputPlumberFilterSource implements InputPlumberFilterSource {
   late final DBusClient _client = _open();

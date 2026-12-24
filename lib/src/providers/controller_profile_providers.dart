@@ -33,6 +33,34 @@ final class InputPlumberControllerProfile implements ControllerProfilePort {
   @override
   Future<void> setPaddleMappings(Map<String, String> mappings) =>
       _service.setPaddleMappings(mappings);
+
+  @override
+  Future<void> setGyroConfig(GyroConfig config) =>
+      _service.setGyroFallback(_toInputPlumberGyroFallback(config));
+
+  static InputPlumberGyroFallback? _toInputPlumberGyroFallback(
+    GyroConfig config,
+  ) {
+    final mode = switch (config.mode) {
+      GyroMode.off || GyroMode.native => null,
+      GyroMode.asMouse => 'mouse',
+      GyroMode.asRightStick => 'right_stick',
+    };
+    if (mode == null) return null;
+    final activation = switch (config.activation) {
+      GyroActivation.always => 'always',
+      GyroActivation.holdL2 => 'LeftTrigger',
+      GyroActivation.holdL1 => 'LeftBumper',
+      GyroActivation.holdPaddle => 'LeftPaddle1',
+      GyroActivation.toggle => 'toggle',
+    };
+    return InputPlumberGyroFallback(
+      mode: mode,
+      activation: activation,
+      sensitivity: config.sensitivityPercent / 100.0,
+      invertY: config.invertY,
+    );
+  }
 }
 
 ControllerProfilePort _adaptInputService(InputService service) {
@@ -117,6 +145,12 @@ class ControllerProfilesNotifier extends Notifier<ControllerProfiles> {
         (p) => p.withApp(appId, p.forApp(appId).withPaddle(paddle, target)),
       );
 
+  Future<void> setGlobalGyro(GyroConfig? config) =>
+      _update((p) => p.withGlobal(p.global.withGyro(config)));
+
+  Future<void> setAppGyro(String appId, GyroConfig? config) =>
+      _update((p) => p.withApp(appId, p.forApp(appId).withGyro(config)));
+
   Future<void> resetApp(String appId) => _update((p) => p.withoutApp(appId));
 
   Future<void> _update(
@@ -153,13 +187,17 @@ class ControllerProfileApplier {
   final GamepadTarget Function() _defaultTarget;
 
   String? _activeAppId;
+  GamepadTarget? _appliedTarget;
+  Map<String, String>? _appliedPaddles;
+  GyroConfig? _appliedGyro;
 
   /// Currently active game whose controller profile is applied, or `null` when
   /// on home.
   String? get activeAppId => _activeAppId;
 
   /// Applies the effective profile (`game` over `global` over `defaultTarget`)
-  /// for [appId]. Best effort: logs warnings and never throws.
+  /// for [appId], skipping D-Bus calls for fields that already match what was
+  /// pushed. Best effort: logs warnings and never throws.
   Future<void> apply(String appId) async {
     _activeAppId = appId;
     final port = _port();
@@ -169,12 +207,13 @@ class ControllerProfileApplier {
     final fallback = _defaultTarget();
     final effective = profiles.effectiveFor(appId, defaultTarget: fallback);
     final target = effective.targetGamepad ?? fallback;
-    await _pushTarget(port, target);
-    await _pushPaddles(port, effective.paddleMappings);
+    final gyro = effective.gyro ?? GyroConfig.off;
+    await _pushIfChanged(port, target, effective.paddleMappings, gyro);
   }
 
-  /// Restores the global target (`global.targetGamepad ?? defaultTarget`) and
-  /// global paddle mappings. Best effort: logs warnings and never throws.
+  /// Restores the global target (`global.targetGamepad ?? defaultTarget`),
+  /// global paddle mappings, and global gyro config. Best effort: logs
+  /// warnings and never throws.
   Future<void> restoreHome() async {
     _activeAppId = null;
     final port = _port();
@@ -183,33 +222,78 @@ class ControllerProfileApplier {
     if (_activeAppId != null) return;
     final fallback = _defaultTarget();
     final target = profiles.global.targetGamepad ?? fallback;
-    await _pushTarget(port, target);
-    await _pushPaddles(port, profiles.global.paddleMappings);
+    final gyro = profiles.global.gyro ?? GyroConfig.off;
+    await _pushIfChanged(port, target, profiles.global.paddleMappings, gyro);
   }
 
-  Future<void> _pushTarget(
+  Future<void> _pushIfChanged(
+    ControllerProfilePort port,
+    GamepadTarget target,
+    Map<String, String> paddles,
+    GyroConfig gyro,
+  ) async {
+    if (_appliedTarget != target) {
+      if (await _pushTarget(port, target)) _appliedTarget = target;
+    }
+    if (_appliedPaddles == null || !_sameMap(_appliedPaddles!, paddles)) {
+      if (await _pushPaddles(port, paddles)) {
+        _appliedPaddles = Map<String, String>.unmodifiable(paddles);
+      }
+    }
+    if (_appliedGyro != gyro) {
+      if (await _pushGyro(port, gyro)) _appliedGyro = gyro;
+    }
+  }
+
+  static bool _sameMap(Map<String, String> a, Map<String, String> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  Future<bool> _pushTarget(
     ControllerProfilePort port,
     GamepadTarget target,
   ) async {
     try {
       await port.setTargetGamepad(target);
+      return true;
     } on Object catch (error, st) {
       Log.input.warning(
         'Failed to switch virtual gamepad target to ${target.name}',
         error,
         st,
       );
+      return false;
     }
   }
 
-  Future<void> _pushPaddles(
+  Future<bool> _pushPaddles(
     ControllerProfilePort port,
     Map<String, String> mappings,
   ) async {
     try {
       await port.setPaddleMappings(mappings);
+      return true;
     } on Object catch (error, st) {
       Log.input.warning('Failed to apply back-paddle mappings', error, st);
+      return false;
+    }
+  }
+
+  Future<bool> _pushGyro(ControllerProfilePort port, GyroConfig config) async {
+    try {
+      await port.setGyroConfig(config);
+      return true;
+    } on Object catch (error, st) {
+      Log.input.warning(
+        'Failed to apply gyro config (${config.mode.name})',
+        error,
+        st,
+      );
+      return false;
     }
   }
 }
@@ -222,9 +306,9 @@ final controllerProfileApplierProvider = Provider<ControllerProfileApplier>(
   ),
 );
 
-/// Keeps the active backend's virtual gamepad target synchronized with
-/// `global.targetGamepad ?? settingsProvider.targetGamepad` when no game is
-/// actively overriding it.
+/// Keeps the active backend's virtual gamepad target and global gyro config
+/// synchronized with settings/global profile when no game is actively
+/// overriding them.
 final controllerProfileSyncProvider = Provider<void>((ref) {
   final port = ref.watch(controllerProfilePortProvider);
   final defaultTarget = ref.watch(
@@ -232,6 +316,9 @@ final controllerProfileSyncProvider = Provider<void>((ref) {
   );
   final globalTarget = ref.watch(
     controllerProfilesProvider.select((p) => p.global.targetGamepad),
+  );
+  final globalGyro = ref.watch(
+    controllerProfilesProvider.select((p) => p.global.gyro),
   );
   if (!port.isSupported) return;
   final applier = ref.read(controllerProfileApplierProvider);
@@ -241,6 +328,16 @@ final controllerProfileSyncProvider = Provider<void>((ref) {
     port.setTargetGamepad(target).catchError((Object error, StackTrace st) {
       Log.input.warning(
         'Failed to switch virtual gamepad target to ${target.name}',
+        error,
+        st,
+      );
+    }),
+  );
+  final gyro = globalGyro ?? GyroConfig.off;
+  unawaited(
+    port.setGyroConfig(gyro).catchError((Object error, StackTrace st) {
+      Log.input.warning(
+        'Failed to apply gyro config (${gyro.mode.name})',
         error,
         st,
       );

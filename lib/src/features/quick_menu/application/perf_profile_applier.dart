@@ -149,6 +149,16 @@ class PerfProfileApplier {
   /// Remet le global (ou l'état initial pour les champs qu'il ne fixe pas).
   Future<List<PerfField>> restore() => _serial(_restore);
 
+  /// Applies the saved global profile on startup (CPU boost, SMT, CPU cores,
+  /// EPP, GPU clock, scaling/overlay…) so kernel-reset settings survive reboot.
+  /// Retries briefly on cold-boot D-Bus races (PowerStation / steamos-manager).
+  Future<List<PerfField>> applyGlobalOnStartup({
+    List<Duration> retryDelays = const [
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+    ],
+  }) => _serial(() => _applyGlobalOnStartup(retryDelays));
+
   /// Applies transient runtime power-save while on Home (60 Hz + low TDP),
   /// without modifying the user's saved default profile.
   /// No-op while already in Home power-save so manual Home tweaks are never
@@ -682,9 +692,77 @@ class PerfProfileApplier {
         );
         _mode = const _Idle();
         if (touched.isEmpty) return const [];
-        final target = (await profiles()).activeGlobal.over(baseline);
+        var target = (await profiles()).activeGlobal.over(baseline);
+        // Under gamescope 3.17, writing 0 to GAMESCOPE_DYNAMIC_REFRESH does
+        // not always raise the panel back from 60 Hz to 144 Hz. Explicitly
+        // push the highest supported refresh rate when targeting unlimited or
+        // > 60 FPS with a dynamic/unset baseline.
+        if (touched.contains(PerfField.refreshRate) &&
+            (target.refreshRate == null || target.refreshRate == 0)) {
+          final fps = target.fpsLimit;
+          if (fps == null || fps == 0 || fps > homeMaxRefreshRate) {
+            try {
+              final d = await display.read();
+              if (d.screenRates.isNotEmpty) {
+                final maxHz = d.screenRates.reduce((a, b) => a > b ? a : b);
+                target = target.withField(PerfField.refreshRate, maxHz);
+              }
+            } on Object catch (e) {
+              Log.perf.warning(
+                'home power-save: display unreadable on restore',
+                e,
+              );
+            }
+          }
+        }
         return _write(target, touched);
     }
+  }
+
+  Future<List<PerfField>> _applyGlobalOnStartup(
+    List<Duration> retryDelays,
+  ) async {
+    if (_mode is _GameActive) return const [];
+    final global = (await profiles()).activeGlobal;
+    if (global.isEmpty) return const [];
+    // Skip fields that transient home power-save is about to cap immediately
+    // after, unless the global profile is already more economical than the
+    // home idle cap.
+    final fields = global.fields.where((f) {
+      return switch (f) {
+        PerfField.fpsLimit =>
+          global.fpsLimit != null &&
+              global.fpsLimit! > 0 &&
+              global.fpsLimit! <= homeMaxRefreshRate,
+        PerfField.refreshRate =>
+          global.refreshRate != null &&
+              global.refreshRate! > 0 &&
+              global.refreshRate! <= homeMaxRefreshRate,
+        PerfField.tdpWatts =>
+          global.tdpWatts != null && global.tdpWatts! <= homeIdleTdpWatts,
+        PerfField.performanceProfile =>
+          global.performanceProfile == 'low-power' ||
+              (global.performanceProfile == customProfile &&
+                  global.tdpWatts != null &&
+                  global.tdpWatts! <= homeIdleTdpWatts),
+        _ => true,
+      };
+    }).toSet();
+    if (fields.isEmpty) return const [];
+    Log.perf.info(
+      'restoring global profile on startup: '
+      '${fields.map((f) => f.name).join(', ')}',
+    );
+    var remaining = fields;
+    var failed = await _write(global, remaining);
+    for (final wait in retryDelays) {
+      if (failed.isEmpty || _mode is _GameActive) break;
+      remaining = failed.toSet();
+      await delay(wait);
+      if (_mode is _GameActive) break;
+      failed = await _write(global, remaining);
+    }
+    return failed;
   }
 
   Future<List<PerfField>> _enterHome() async {

@@ -113,7 +113,24 @@ class LauncherText {
     textTheme.titleLarge,
     colors.onSurface,
     weight: FontWeight.w600,
+    scale: .84,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+  /// Label of a compact 1-line quick menu row or filled level bar.
+  late final TextStyle quickRowLabel = role(
+    textTheme.titleLarge,
+    colors.onSurface,
+    weight: FontWeight.w700,
+    scale: .84,
   );
+
+  /// Value inside a full-height quick menu level bar.
+  late final TextStyle quickBarValue = role(
+    textTheme.titleLarge,
+    colors.onSurface,
+    weight: FontWeight.w700,
+    scale: .84,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
   // --- Running text --------------------------------------------------------
 

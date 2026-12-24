@@ -59,13 +59,16 @@ class SessionFollower extends ShellInput {
     }
   }
 
-  /// `running`/`resuming` apply the game's controller profile; the end of the
-  /// session restores the global target and paddle mappings. Best effort.
+  /// `running`/`resuming` apply the game's controller profile once; overlay
+  /// state transitions (`acquiring`/`open`/`returning` or quick menu) must not
+  /// reload InputPlumber's YAML profile right in the middle of isolation.
+  /// The end of the session restores the global target and paddle mappings.
   void _applyControllerProfile(LifecycleSnapshot snapshot) {
     final applier = ref.read(controllerProfileApplierProvider);
     if (snapshot.state.isTerminal) {
       unawaited(applier.restoreHome());
-    } else if (lifecycle?.guideState != GuideSessionState.retained &&
+    } else if (snapshot.guideState == GuideSessionState.closed &&
+        !(lifecycle?.quickMenuOpen ?? false) &&
         (snapshot.state == LifecycleState.running ||
             snapshot.state == LifecycleState.resuming)) {
       unawaited(applier.apply(snapshot.applicationId));

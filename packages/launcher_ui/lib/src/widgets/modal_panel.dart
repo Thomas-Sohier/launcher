@@ -72,6 +72,7 @@ class ModalPanel extends StatefulWidget {
     required this.header,
     this.subHeader,
     required this.body,
+    this.bodyPadding,
     this.fillBody = false,
     this.hints = const [],
     this.footer,
@@ -91,6 +92,10 @@ class ModalPanel extends StatefulWidget {
   /// Fixed slot rendered below [header] and above the body rule (e.g. tabs).
   final Widget? subHeader;
   final List<Widget> body;
+
+  /// Optional padding applied inside the scrollable body of a side panel so
+  /// the first item's focus frame never clips against the header rule.
+  final EdgeInsets? bodyPadding;
 
   /// On a side placement, stretches the body column to at least the viewport
   /// height so an `Expanded` section fills the remaining space down to the
@@ -169,6 +174,7 @@ class _ModalPanelState extends State<ModalPanel>
       :header,
       :subHeader,
       :body,
+      :bodyPadding,
       :fillBody,
       :hints,
     ) = widget;
@@ -176,6 +182,13 @@ class _ModalPanelState extends State<ModalPanel>
     final modal = style.modal;
     final footer = widget.footer ?? ModalHintFooter(hints: hints);
     final side = placement != ModalPlacement.center;
+    final bodyColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: body,
+    );
+    final paddedBody = bodyPadding == null
+        ? bodyColumn
+        : Padding(padding: bodyPadding, child: bodyColumn);
     return ModalScrim(
       alignment: switch (placement) {
         ModalPlacement.center => Alignment.center,
@@ -205,23 +218,13 @@ class _ModalPanelState extends State<ModalPanel>
                     slivers: [
                       SliverFillRemaining(
                         hasScrollBody: false,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: body,
-                        ),
+                        child: paddedBody,
                       ),
                     ],
                   ),
                 )
               else if (side)
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: body,
-                    ),
-                  ),
-                )
+                Expanded(child: SingleChildScrollView(child: paddedBody))
               else
                 ...body,
               if (side) ...[

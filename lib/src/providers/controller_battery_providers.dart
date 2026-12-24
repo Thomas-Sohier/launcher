@@ -9,9 +9,12 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
+import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/stream_notifier.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
@@ -98,12 +101,62 @@ final unmatchedControllerBatteriesProvider =
       return ValueList(_matchBatteries(batteries, gamepads).unmatched);
     });
 
-/// The emptiest battery among all reported controller batteries (matched and
-/// unmatched), or null when none reports one: the footer shows it next to the
-/// gamepad glyph.
+/// Filters controller batteries for the Home status bar, footer and Quick Menu
+/// strip:
+/// - Always hides batteries flagged [ControllerBattery.isVirtual] (emulated
+///   uinput / uhid targets such as InputPlumber's DualSense).
+/// - Hides detachable controllers while they are docked and charging on the
+///   console rails.
+/// - Fallback: hides InputPlumber's emulated virtual controller battery by name
+///   when detachable Legion Go controllers are present and sysfs metadata was
+///   not available.
+List<ControllerBattery> visibleControllerBatteries(
+  List<ControllerBattery> batteries, {
+  required bool inputPlumberPresent,
+  required GamepadTarget targetGamepad,
+}) {
+  if (batteries.isEmpty) return const [];
+  final hasLegion = batteries.any(
+    (b) =>
+        b.name == legionGoLeftControllerName ||
+        b.name == legionGoRightControllerName,
+  );
+  final emulatedName = switch (targetGamepad) {
+    GamepadTarget.ds5 =>
+      'Sony Interactive Entertainment DualSense Wireless Controller',
+    GamepadTarget.xb360 => 'Microsoft X-Box 360 pad',
+  };
+  return [
+    for (final b in batteries)
+      if (!b.isVirtual &&
+          !(b.docked && b.charging) &&
+          !(inputPlumberPresent && hasLegion && b.name == emulatedName))
+        b,
+  ];
+}
+
+/// Batteries shown on Home, Quick Menu and Guide status strips.
+final visibleControllerBatteriesProvider =
+    Provider.autoDispose<List<ControllerBattery>>((ref) {
+      final batteries = ref.watch(controllerBatteriesProvider);
+      final inputPlumberPresent = ref.watch(inputPlumberPresentProvider);
+      final targetGamepad = ref.watch(
+        settingsProvider.select((s) => s.targetGamepad),
+      );
+      return ValueList(
+        visibleControllerBatteries(
+          batteries,
+          inputPlumberPresent: inputPlumberPresent,
+          targetGamepad: targetGamepad,
+        ),
+      );
+    });
+
+/// The emptiest battery among all visible controller batteries, or null when
+/// none reports one: the footer shows it next to the gamepad glyph.
 final weakestControllerBatteryProvider =
     Provider.autoDispose<ControllerBattery?>((ref) {
-      final batteries = ref.watch(controllerBatteriesProvider);
+      final batteries = ref.watch(visibleControllerBatteriesProvider);
       if (batteries.isEmpty) return null;
       return batteries.reduce((a, b) => b.fill < a.fill ? b : a);
     });

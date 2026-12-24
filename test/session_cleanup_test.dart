@@ -299,17 +299,23 @@ void main() {
     expect(loggedThrow.single, contains('resume failed'));
   });
 
-  test('closeActive skips hideGuide and returns the first failure', () async {
-    expect(await cleanup.closeActive(inst), isNull);
-    expect(steps.calls, ['terminate', 'clear', 'showLauncher', 'release']);
-    expect(reports, isEmpty);
+  test(
+    'closeActive skips hideGuide, shows launcher first and returns the first failure',
+    () async {
+      expect(await cleanup.closeActive(inst), isNull);
+      expect(steps.calls, ['showLauncher', 'terminate', 'clear', 'release']);
+      expect(reports, isEmpty);
 
-    steps.calls.clear();
-    await input.acquire();
-    steps.failing.addAll(['clear', 'showLauncher']);
-    final failure = await cleanup.closeActive(inst);
-    expect(failure, 'could not clear paused session: Bad state: clear failed');
-    expect(steps.calls, ['terminate', 'clear', 'showLauncher', 'release']);
-    expect(reports, isEmpty);
-  });
+      steps.calls.clear();
+      await input.acquire();
+      steps.failing.addAll(['clear', 'showLauncher']);
+      final failure = await cleanup.closeActive(inst);
+      expect(
+        failure,
+        'could not return to launcher: Bad state: showLauncher failed',
+      );
+      expect(steps.calls, ['showLauncher', 'terminate', 'clear', 'release']);
+      expect(reports, isEmpty);
+    },
+  );
 }

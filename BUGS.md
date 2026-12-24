@@ -112,3 +112,47 @@ dans le journal d'InputPlumber) : toujours relire la propriété après écritur
   2. la fenêtre principale reste en X11 : l'accueil, et les menus ouverts depuis
      l'accueil, passent encore par la relecture (raster p95 25 à 40 ms relevé
      le 22/12/2026).
+
+## Pistes d'amélioration et garde-fous (retour d'expérience du 24/12/2026)
+
+Contexte : après débranchement des manettes, plus aucun input n'arrivait dans
+l'UI malgré `InterceptMode = 2` et des signaux `InputEvent` valides sur
+`dbus0`. Cause racine : `ShellController.build()` faisait `ref.watch` sur des
+providers d'effets de bord (`ledSyncProvider`, `rumbleSyncProvider`,
+`dockSyncProvider`, `controllerProfileSyncProvider`) ; dès que l'un d'eux se
+réévaluait (~150 ms après le boot), Riverpod 3 appelait `onDispose()` sur
+`ShellController` et annulait les 12 abonnements d'entrées sans relancer
+`build()` (`_ShellHost` ne surveillant que `shellControllerProvider.notifier`).
+Corrigé par passage en `ref.listen(..., (_, __) {})` dans `shell_controller.dart`
+et abonnement `DBusSignalStream` stable sur `pathNamespace` dans
+`dbus_inputplumber_source.dart`.
+
+Points traités (à déployer / valider sur la cible) :
+
+1. **Fait — `SyncProvider` sortis de `ShellController`** : `ledSyncProvider`,
+   `rumbleSyncProvider`, `dockSyncProvider` et `controllerProfileSyncProvider`
+   sont désormais montés directement dans `_ShellHost` (`lib/main.dart`).
+   `ShellController` ne dépend plus d'aucun effet de bord matériel.
+2. **Fait — test de non-régression Riverpod** :
+   `test/shell_controller_input_test.dart` vérifie que l'invalidation des
+   `SyncProvider` ne détache pas les abonnements d'entrées de `ShellController`
+   et qu'aucun `ref.watch(...SyncProvider)` ne réapparaît dans
+   `shell_controller.dart`.
+3. **Fait — `start-embedder.sh` inclus dans le bundle** :
+   `tool/build_embedder.dart` copie désormais
+   `deploy/bazzite/start-embedder.sh` dans le bundle généré (exécutable), pour
+   qu'un `mv` du dossier `~/.local/lib/switch-launcher-embedder` ne le supprime
+   plus et ne fasse pas basculer SDDM vers KDE.
+4. **Fait — bruit des warnings evdev réduit** : les erreurs transitoires
+   `Cannot read input device /dev/input/event…` (`EACCES`, `ENXIO`, `ENODEV`,
+   `ENOENT`) sont désormais journalisées en `fine` au lieu de `warning` dans
+   `LinuxInputService._dispatchError` et `ShellController` (seules les vraies
+   erreurs restent en `warning` et en toast).
+
+Reste à surveiller sur la cible :
+
+5. **Changement de mode USB `61eb` ↔ `61ed` et `CompositeDevice1` (`DP-3`)** :
+   le moniteur HDMI/DP expose un périphérique CEC créant `CompositeDevice1`.
+   À surveiller pour confirmer que le filtre `pathNamespace` de
+   `DBusInputPlumberSource` ignore toujours proprement `dbus1`.
+

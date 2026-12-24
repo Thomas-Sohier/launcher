@@ -93,11 +93,11 @@ class TouchRouter extends ShellInput {
         quickMenu.selectProfile(value.profile);
         return _TouchAction.ignore;
       }
+      if (modal is QuickMenuState && value is QuickMenuTab) {
+        quickMenu.switchTab(value);
+        return _TouchAction.ignore;
+      }
       final LauncherModal? next = switch ((modal, value)) {
-        (final QuickMenuState m, final QuickMenuTab tab) => m.copyWith(
-          tab: tab,
-          clearHelp: true,
-        ),
         (final QuickMenuState m, final QuickItem row) => m.at(row),
         (PowerMenuState(), final PowerAction action) => PowerMenuState(action),
         (final PowerConfirmState c, final PowerConfirmChoice choice) =>
@@ -119,8 +119,9 @@ class TouchRouter extends ShellInput {
       if (next == null) return _TouchAction.ignore;
       final isInstantQuickRow =
           modal is QuickMenuState &&
-          value is QuickRow &&
-          (value.isTile || value == QuickRow.advanced);
+          ((value is QuickRow &&
+                  (value.isTile || value == QuickRow.advanced)) ||
+              value is QuickSectionToggle);
       if (next == modal) return _TouchAction.activate;
       ref.read(modalProvider.notifier).show(next);
       return isInstantQuickRow
@@ -183,9 +184,19 @@ class TouchRouter extends ShellInput {
         return ref.read(settingsNavProvider.notifier).selectRow(value)
             ? _TouchAction.selected
             : _TouchAction.ignore;
+      case (ShellMode.gameConfig, TouchArea.settingsCategory):
+        final nav = ref.read(gameConfigNavProvider);
+        if (nav.onContent && nav.categoryIndex == value) {
+          return _TouchAction.ignore;
+        }
+        return ref
+                .read(gameConfigNavProvider.notifier)
+                .selectCategory(value, enter: true)
+            ? _TouchAction.selected
+            : _TouchAction.ignore;
       case (ShellMode.gameConfig, TouchArea.settingsRow):
         final nav = ref.read(gameConfigNavProvider);
-        if (nav.rowIndex == value) {
+        if (nav.onContent && nav.rowIndex == value) {
           return _TouchAction.activate;
         }
         return ref.read(gameConfigNavProvider.notifier).selectRow(value)

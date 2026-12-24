@@ -18,11 +18,18 @@ import 'package:logging/logging.dart';
 final _log = Logger('input');
 
 class LinuxInputService implements InputService {
-  LinuxInputService({this.excludedDevicePatterns = const []});
+  LinuxInputService({
+    this.excludedDevicePatterns = const [],
+    this.excludeVirtualDevices = false,
+  });
 
   /// Case-insensitive regex patterns matched against device names to skip
   /// during discovery (never opened or grabbed).
   final List<String> excludedDevicePatterns;
+
+  /// When true, skips virtual input devices (uinput / uhid without physical
+  /// transport) while keeping real USB and Bluetooth controllers.
+  final bool excludeVirtualDevices;
 
   Isolate? _isolate;
   SendPort? _cmd;
@@ -311,7 +318,12 @@ class LinuxInputService implements InputService {
       await Future.wait<void>([
         Isolate.spawn(
           inputIsolateMain,
-          (recv.sendPort, wake.fd, excludedDevicePatterns),
+          (
+            recv.sendPort,
+            wake.fd,
+            excludedDevicePatterns,
+            excludeVirtualDevices,
+          ),
           onError: errorPort.sendPort,
           onExit: exitPort.sendPort,
           debugName: 'evdev-input',
@@ -369,11 +381,17 @@ class LinuxInputService implements InputService {
               (value) => value.name == statusName,
               orElse: () => InputDeviceStatus.connected,
             );
+            final originName = m['origin'] as String?;
+            final origin = InputDeviceOrigin.values.firstWhere(
+              (value) => value.name == originName,
+              orElse: () => InputDeviceOrigin.external,
+            );
             return InputDeviceInfo(
               eventPath: m['path'] as String,
               name: m['name'] as String,
               isGamepad: m['pad'] as bool,
               status: status,
+              origin: origin,
               error: m['error'] as String?,
             );
           },
@@ -495,8 +513,28 @@ class LinuxInputService implements InputService {
   }
 
   void _dispatchError(String msg) {
-    _log.warning(msg);
+    if (_isTransientEvdevError(msg)) {
+      _log.fine(msg);
+    } else {
+      _log.warning(msg);
+    }
     if (!_errors.isClosed) _errors.add(msg);
+  }
+
+  static bool _isTransientEvdevError(String message) {
+    if (!message.startsWith('Cannot read input device /dev/input/event')) {
+      return false;
+    }
+    const transientMarkers = [
+      'EACCES',
+      'Permission denied',
+      'POSIX errno: 6', // ENXIO: vanished mid-scan
+      'POSIX errno: 19', // ENODEV: unplugged mid-scan
+      'POSIX errno: 2', // ENOENT: gone before open
+      'No such device',
+      'No such file',
+    ];
+    return transientMarkers.any(message.contains);
   }
 
   @override

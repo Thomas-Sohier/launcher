@@ -24,4 +24,5 @@ enum SettingsRowAction {
   toggleBatteryEco,
   toggleAcBatteryProfile,
   toggleSmartDock,
+  toggleQuickMenuComplete,
 }

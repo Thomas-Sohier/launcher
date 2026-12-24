@@ -254,4 +254,40 @@ void main() {
     await sub.cancel();
     await hybrid.dispose();
   });
+
+  test('acquireIsolation caps best-effort secondary timeout', () async {
+    final primary = _TrackingInput();
+    final secondary = _TimeoutRecordingInput();
+    final hybrid = HybridInputService(primary: primary, secondary: secondary);
+    await hybrid.start([]);
+    secondary.setDevices(const [
+      InputDeviceInfo(
+        eventPath: '/dev/input/event20',
+        name: 'External Pad',
+        isGamepad: true,
+      ),
+    ]);
+
+    final res = await hybrid.acquireIsolation();
+    expect(res.acquired, isTrue);
+    expect(
+      secondary.lastTimeout,
+      lessThanOrEqualTo(const Duration(milliseconds: 350)),
+    );
+    await hybrid.dispose();
+  });
+}
+
+class _TimeoutRecordingInput extends _TrackingInput {
+  Duration? lastTimeout;
+
+  @override
+  Future<InputIsolationResult> acquireIsolation({
+    InputIsolationRequirements requirements =
+        const InputIsolationRequirements(),
+    Duration timeout = const Duration(seconds: 2),
+  }) {
+    lastTimeout = timeout;
+    return super.acquireIsolation(requirements: requirements, timeout: timeout);
+  }
 }

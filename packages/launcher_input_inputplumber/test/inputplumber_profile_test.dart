@@ -270,4 +270,124 @@ mapping:
       );
     });
   });
+
+  group('gyroFallback', () {
+    test('injects mouse fallback mapping and is idempotent', () {
+      const base = '''
+version: 1
+kind: DeviceProfile
+name: LegionGo
+mapping:
+  - name: Left Top
+    source_event:
+      gamepad:
+        button: LeftTop
+    target_events:
+      - gamepad:
+          button: LeftPaddle1
+''';
+      const fallback = InputPlumberGyroFallback(
+        mode: 'mouse',
+        sensitivity: 1.25,
+        invertY: true,
+      );
+      final patched = patchInputPlumberProfile(base, gyroFallback: fallback);
+      expect(patched, contains('button: LeftTop'));
+      expect(patched, contains('- name: Gyro Fallback (Mouse)'));
+      expect(patched, contains('name: Gyro1'));
+      expect(patched, contains('speed_pps: 1000'));
+      expect(patched, isNot(contains('options:')));
+      expect(patched, isNot(contains('invert_y:')));
+      expect(
+        patchInputPlumberProfile(patched, gyroFallback: fallback),
+        patched,
+      );
+    });
+
+    test('injects right_stick fallback using schema-valid AxisEvent', () {
+      const fallback = InputPlumberGyroFallback(
+        mode: 'right_stick',
+        activation: 'always',
+        sensitivity: 0.75,
+      );
+      final patched = patchInputPlumberProfile(null, gyroFallback: fallback);
+      expect(patched, contains('- name: Gyro Fallback (Right Stick)'));
+      expect(patched, contains('name: Gyro1'));
+      expect(patched, isNot(contains('options:')));
+      expect(patched, contains('name: RightStick'));
+      expect(patched, isNot(contains('speed:')));
+      expect(patched, isNot(contains('invert_y:')));
+      expect(
+        patchInputPlumberProfile(patched, gyroFallback: fallback),
+        patched,
+      );
+    });
+
+    test('removes existing gyro fallback entry when gyroFallback is null', () {
+      const withFallback = InputPlumberGyroFallback(
+        mode: 'mouse',
+        activation: 'LeftBumper',
+      );
+      final patched = patchInputPlumberProfile(
+        null,
+        gyroFallback: withFallback,
+      );
+      expect(patched, contains('Gyro Fallback (Mouse)'));
+      final cleared = patchInputPlumberProfile(patched);
+      expect(cleared, isNot(contains('Gyro Fallback')));
+      expect(cleared, contains('dbus: ui_guide'));
+      expect(cleared, contains('dbus: ui_quick'));
+    });
+
+    test('replaces previous gyro fallback entry when switching mode', () {
+      final mouse = patchInputPlumberProfile(
+        null,
+        gyroFallback: const InputPlumberGyroFallback(mode: 'mouse'),
+      );
+      final stick = patchInputPlumberProfile(
+        mouse,
+        gyroFallback: const InputPlumberGyroFallback(
+          mode: 'right_stick',
+          activation: 'LeftPaddle1',
+        ),
+      );
+      expect(stick, isNot(contains('Gyro Fallback (Mouse)')));
+      expect(
+        RegExp(r'Gyro Fallback').allMatches(stick),
+        hasLength(1),
+      );
+      expect(stick, contains('Gyro Fallback (Right Stick)'));
+      expect(stick, contains('name: RightStick'));
+    });
+
+    test('rejects invalid mode, activation, or sensitivity', () {
+      expect(
+        () => patchInputPlumberProfile(
+          null,
+          gyroFallback: const InputPlumberGyroFallback(mode: 'invalid'),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => patchInputPlumberProfile(
+          null,
+          gyroFallback: const InputPlumberGyroFallback(
+            mode: 'mouse',
+            activation: 'invalid',
+          ),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => patchInputPlumberProfile(
+          null,
+          gyroFallback: const InputPlumberGyroFallback(
+            mode: 'mouse',
+            sensitivity: 0,
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
 }
