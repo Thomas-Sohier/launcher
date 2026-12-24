@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -69,6 +71,24 @@ const _childSuffixes =
 @immutable
 sealed class ControllersItem {
   const ControllersItem();
+
+  /// Whether [other] is the same entry, whatever changed in it since: signal,
+  /// battery, or a paired device that became a connected controller.
+  bool isSameEntry(ControllersItem other) => switch ((this, other)) {
+    (BluetoothActionItem(), BluetoothActionItem()) => true,
+    (
+      ConnectedControllerItem(device: final a),
+      ConnectedControllerItem(device: final b),
+    ) =>
+      a.eventPath == b.eventPath,
+    _ => _address != null && _address == other._address,
+  };
+
+  String? get _address => switch (this) {
+    ConnectedControllerItem(:final bluetooth) => bluetooth?.address,
+    BluetoothDeviceItem(:final device) => device.address,
+    BluetoothActionItem() => null,
+  };
 }
 
 /// A connected controller exposed by the input subsystem, with any companion
@@ -289,20 +309,24 @@ class ControllersNavigationNotifier
     extends Notifier<ControllersNavigationState> {
   @override
   ControllersNavigationState build() {
-    ref.listen(controllersItemsProvider, (_, next) => _clamp(next));
+    ref.listen(controllersItemsProvider, _follow);
     return const ControllersNavigationState();
   }
 
   List<ControllersItem> get _items => ref.read(controllersItemsProvider);
 
-  void _clamp(List<ControllersItem> items) {
-    if (items.isEmpty) {
-      if (state.selectedIndex != 0) state = state.copyWith(selectedIndex: 0);
-      return;
-    }
-    if (state.selectedIndex >= items.length) {
-      state = state.copyWith(selectedIndex: items.length - 1);
-    }
+  /// Keeps the cursor on the same entry when the list changes: a scan sorts it
+  /// by signal again and again, and A must not reach another device. An entry
+  /// that is gone leaves the cursor at its place.
+  void _follow(List<ControllersItem>? previous, List<ControllersItem> next) {
+    final index = state.selectedIndex;
+    final selected = previous?.elementAtOrNull(index);
+    final moved = selected == null ? -1 : next.indexWhere(selected.isSameEntry);
+    state = state.copyWith(
+      selectedIndex: moved >= 0
+          ? moved
+          : index.clamp(0, math.max(0, next.length - 1)),
+    );
   }
 
   bool up() {
