@@ -6,10 +6,10 @@
 # (deploy/sway/config) gives the user manager the session environment, then
 # (re)starts this unit, and stops it when Sway ends.
 #
-# The service restarts the launcher on crash. Crash recovery of a *paused*
-# application is handled inside the launcher at startup (AppController
-# .recoverOrphans), which SIGCONTs any group left frozen by a previous run so
-# an app never stays blocked (§6.13).
+# The service restarts the launcher on crash. The running application ends with
+# it: its scope is bound to this unit (app_cgroups.dart), so that a paused one
+# never stays frozen. One that escaped is resumed by the launcher at startup
+# (AppController.recoverOrphans, §6.13).
 
 [Unit]
 Description=Switch Launcher (Flutter kiosk shell)

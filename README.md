@@ -419,14 +419,14 @@ leaving Settings closes the keyboard without confirming.
    ```
 
 4. **Xbox One controller (Bluetooth)**: install `xpadneo` (`xone` for the 2.4 GHz
-   dongle), then enable the kiosk session:
+   dongle):
    ```bash
    git clone https://github.com/atar-axis/xpadneo && cd xpadneo && sudo ./install.sh
-   systemctl --user enable switch-launcher.service
-   sudo systemctl daemon-reload
    ```
    Add `deploy/getty/bash_profile.snippet` to `~/.bash_profile` to start Sway
-   automatically on `tty1`.
+   automatically on `tty1` (if it still runs `dbus-run-session sway`, replace
+   that with `sway`). The Sway config starts `switch-launcher.service`, the only
+   thing that launches the launcher: do not `systemctl enable` it.
 
 ### Bazzite / Legion Go (gamescope)
 
@@ -588,6 +588,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Guide button not detected | Permissions on `/dev/input/event*` (`input` group or udev rule) and the binding learned in *Settings › Controllers* |
 | The screen does not turn off when idle (game session) | The *Screen off* row only appears with `XDG_CURRENT_DESKTOP=gamescope` in the launcher's environment; otherwise, check `launcher.log` (`screen:`) and run `gamescopectl drm_sleep_internal_screen 1` / `0` by hand |
 | The *Charge limit* row is missing or refuses to change | `upower -d` must show `charge-threshold-supported: yes`; the current state is in brackets in `/sys/class/power_supply/BAT*/charge_types` (`Long_Life` = limited). Otherwise, check `launcher.log` (`charge limit`) |
+| Launcher does not start under Sway | `systemctl --user status switch-launcher.service` and `journalctl --user -u switch-launcher`; the Sway config must come from `deploy/sway/config` |
 | Launcher misplaced under Sway | `swaymsg -t get_tree` must show `app_id: fl_launcher`, which `deploy/sway/config` expects: start the launcher with `--backend wayland` (under X11 the window has a class instead) |
 | Blurry text | `swaymsg -t get_outputs`: keep `scale 1` in Sway and use *Interface size* |
 | Launcher screen or empty window while the game is running (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` then `xprop -id <game window> STEAM_GAME`: the game window must carry the base layer's appid. The launcher sets it on every window opened by the application's process group (an AppImage frontend that starts the real game); see [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |
