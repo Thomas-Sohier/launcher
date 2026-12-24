@@ -308,8 +308,13 @@ class _Bench {
   /// Where the launcher is, to see at a glance that the scenario was followed.
   String _state() {
     final session = _container.read(lifecycleSnapshotProvider).value;
+    final focus = _container.read(focusProvider);
     return [
       _mode.name,
+      if (focus.isTilesRegion)
+        '${focus.currentSection?.name} ${focus.tileIndex + 1}'
+      else
+        focus.selectedDock.name,
       if (_container.read(modalProvider) case final modal?)
         '${modal.runtimeType}',
       if (session?.applicationOnScreen ?? false) 'application',

@@ -179,8 +179,10 @@ language = "en"
 show_date = true
 sound_effects = false
 favorite_entries = ["local:app1", "local:app3"]
+home_filters = true
 ''');
-  // Several sections: the home opens on all of them, not on the favourites.
+  // With its filters and several sections, the home opens on all of them, not
+  // on the favourites.
   const sections = {1: 'Games', 19: 'Media', 25: 'Tools'};
   for (var i = 1; i <= 28; i++) {
     if (sections[i] case final name?) {

@@ -382,9 +382,6 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## Architecture
 
-- [ ] **Banc de reconstructions, partie `home`** : `dart run
-  tool/rebuild_bench/run.dart home` s'arrête sur « expected the third tile »,
-  déjà le cas sur `2d4d599`. Les parties `pages` et `app` passent.
 - [ ] **Banc de reconstructions, bus système** : le banc coupe le bus de session
   mais pas le bus D-Bus système. La page *Manettes* y lit le Bluetooth réel de
   la machine, et ses chiffres varient d'un passage à l'autre.
