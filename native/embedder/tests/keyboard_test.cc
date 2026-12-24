@@ -250,9 +250,22 @@ void testRawKeyMessage() {
   CHECK(gdkModifiers(1u | 4u | 64u) == (1u | 4u | (1u << 26)));
 }
 
+void testLifecycleFollowsTheFocus() {
+  // Never focused: the app keeps its default.
+  CHECK(!lifecycleChange(std::nullopt, false));
+  CHECK(lifecycleChange(std::nullopt, true) == AppLifecycle::kResumed);
+  CHECK(!lifecycleChange(AppLifecycle::kResumed, true));
+  CHECK(lifecycleChange(AppLifecycle::kResumed, false) ==
+        AppLifecycle::kInactive);
+  CHECK(!lifecycleChange(AppLifecycle::kInactive, false));
+  CHECK(lifecycleChange(AppLifecycle::kInactive, true) ==
+        AppLifecycle::kResumed);
+}
+
 }  // namespace
 
 int main() {
+  testLifecycleFollowsTheFocus();
   testKeyMapping();
   testAzertyKeymap();
   testPressAndReleaseArePaired();

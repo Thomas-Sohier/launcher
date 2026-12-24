@@ -508,6 +508,16 @@ std::string keyMessageJson(const KeyEvent& event) {
          R"(,"unicodeScalarValues":)" + std::to_string(event.codepoint) + "}";
 }
 
+std::optional<AppLifecycle> lifecycleChange(std::optional<AppLifecycle> told,
+                                            bool focused) noexcept {
+  const AppLifecycle now =
+      focused ? AppLifecycle::kResumed : AppLifecycle::kInactive;
+  if (told == now || (!told && !focused)) {
+    return std::nullopt;
+  }
+  return now;
+}
+
 uint32_t gdkModifiers(uint32_t x_state) noexcept {
   // Shift, Lock, Control, Mod1 and Mod2 share their bits; Mod4 is Meta.
   constexpr uint32_t kShared = 0x1f;

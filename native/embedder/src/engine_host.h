@@ -6,6 +6,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "frame_pacer.h"
@@ -111,11 +112,15 @@ class EngineHost {
     // The engine's side of the Guide view; its surface may come and go.
     bool guide_view_added = false;
     Keyboard keyboard{};
+    // The last state sent on flutter/lifecycle.
+    std::optional<AppLifecycle> lifecycle{};
   };
 
   // Sends the keys and schedules the next repetition.
   void applyKeyboard(const Keyboard::Output& output);
   void sendKeyEvent(const KeyEvent& event);
+  void updateLifecycle();
+  void sendMessage(const char* channel, std::string_view data);
   // Sends the view its metrics and, if it is visible, asks for a frame.
   void refreshView(ViewId view_id);
   // Tells the pacer and the engine the screen's refresh rate.

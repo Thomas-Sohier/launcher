@@ -706,9 +706,41 @@ bool EngineHost::sendPointerEvents(
 }
 
 void EngineHost::handleKeyboard(const KeyboardInput& input) {
-  if (running_) {
-    applyKeyboard(
-        running_->keyboard.handle(input, EventLoop::monotonicNowNs()));
+  if (!running_) {
+    return;
+  }
+  const bool was_focused = running_->keyboard.focusedView().has_value();
+  const auto output =
+      running_->keyboard.handle(input, EventLoop::monotonicNowNs());
+  const bool focused = running_->keyboard.focusedView().has_value();
+  if (focused && !was_focused) {
+    // Before the keys, which a parked focus would miss.
+    updateLifecycle();
+  }
+  applyKeyboard(output);
+  if (!focused && was_focused) {
+    // Later: the focus may only be moving from one of our views to the other.
+    event_loop_.postTask(0, [this] { updateLifecycle(); });
+  }
+}
+
+void EngineHost::updateLifecycle() {
+  if (!running_) {
+    return;
+  }
+  const auto next = lifecycleChange(
+      running_->lifecycle, running_->keyboard.focusedView().has_value());
+  if (!next) {
+    return;
+  }
+  running_->lifecycle = next;
+  switch (*next) {
+    case AppLifecycle::kResumed:
+      sendMessage("flutter/lifecycle", "AppLifecycleState.resumed");
+      break;
+    case AppLifecycle::kInactive:
+      sendMessage("flutter/lifecycle", "AppLifecycleState.inactive");
+      break;
   }
 }
 
@@ -753,15 +785,26 @@ void EngineHost::sendKeyEvent(const KeyEvent& event) {
   FlutterEngineSendKeyEvent(asEngine(running_->engine), &fe, nullptr, nullptr);
 
   // The framework holds the key data until this message.
-  const std::string json = keyMessageJson(event);
-  FlutterPlatformMessage message{};
-  message.struct_size = sizeof(FlutterPlatformMessage);
-  message.channel = "flutter/keyevent";
-  message.message = reinterpret_cast<const uint8_t*>(json.data());
-  message.message_size = json.size();
-  FlutterEngineSendPlatformMessage(asEngine(running_->engine), &message);
+  sendMessage("flutter/keyevent", keyMessageJson(event));
 #else
   (void)event;
+#endif
+}
+
+void EngineHost::sendMessage(const char* channel, std::string_view data) {
+#if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
+  if (!running_ || running_->engine == nullptr) {
+    return;
+  }
+  FlutterPlatformMessage message{};
+  message.struct_size = sizeof(FlutterPlatformMessage);
+  message.channel = channel;
+  message.message = reinterpret_cast<const uint8_t*>(data.data());
+  message.message_size = data.size();
+  FlutterEngineSendPlatformMessage(asEngine(running_->engine), &message);
+#else
+  (void)channel;
+  (void)data;
 #endif
 }
 

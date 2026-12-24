@@ -201,6 +201,12 @@ le focus arrive est ignorée. Les événements clavier de Flutter n'ont pas de
 vue : le compositeur choisit la surface, le framework le nœud qui a le focus.
 Les touches mortes ne composent pas de caractère.
 
+`flutter/lifecycle` suit ce focus : `resumed` quand une des vues l'a,
+`inactive` quand aucune ne l'a (le framework suspend alors le focus clavier de
+l'application). `hidden` n'est pas envoyé : un compositeur Wayland ne signale
+pas qu'une fenêtre est masquée à la version de xdg-shell utilisée, et Flutter
+arrêterait de dessiner.
+
 Validé sur Legion Go le 23/12/2026 en release (2560×1600 @ 144 Hz : accueil à
 **`raster p95 1,8 ms`**, `build p95 0,5–0,8 ms`, menus Guide et rapide en
 surimpression sur jeu). Déploiement opt-in via `bazzite-embedder` (voir

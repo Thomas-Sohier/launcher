@@ -82,6 +82,18 @@ struct KeyEvent {
 // The framework dispatches a key only once this message follows the key data.
 std::string keyMessageJson(const KeyEvent& event);
 
+// The states of flutter/lifecycle this embedder reports. The framework parks
+// the keyboard focus of the app while it is inactive.
+enum class AppLifecycle {
+  kResumed,   // one of our views has the keyboard
+  kInactive,  // none has
+};
+
+// What to tell the app, given what it was last told. Nothing until a first
+// focus: without a keyboard the app must keep its default, resumed.
+std::optional<AppLifecycle> lifecycleChange(std::optional<AppLifecycle> told,
+                                            bool focused) noexcept;
+
 // The GDK modifier mask of a core X modifier state.
 uint32_t gdkModifiers(uint32_t x_state) noexcept;
 
