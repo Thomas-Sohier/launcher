@@ -501,7 +501,8 @@ coupée alors que le firmware l'applique.
 - Config Sway kiosk : pas de barre, pas de raccourcis parasites, focus launcher au démarrage, veille écran gérée avec inhibition pendant les applis (cf. Annexe A).
 
 ### Décisions v1
-- **Superviseur systemd/user obligatoire pour le launcher** : redémarrage automatique en cas de crash et récupération d’une application éventuellement pausée. L’unité n’est pas activée (`systemctl enable`) : seule la config Sway la démarre, et elle l’arrête à la fin de Sway.
+- **Superviseur systemd/user obligatoire pour le launcher** : redémarrage automatique en cas de crash. L’unité n’est pas activée (`systemctl enable`) : seule la config Sway la démarre, et elle l’arrête à la fin de Sway.
+- **Un crash du launcher ferme le jeu en cours**, même en pause (décidé le 24/12/2026) : son scope est lié à l’unité du launcher (`app_cgroups.dart`), pour ne jamais laisser un jeu figé. `recoverOrphans` ne reprend que ce qui y aurait échappé.
 - Un crash ou une fermeture naturelle d’une application ne redémarre pas le launcher : le cycle de vie de l’application revient au launcher.
 - **greetd n’est pas retenu en V1**. L’autologin getty actuel reste le mécanisme de session ; greetd pourra être évalué ultérieurement si le besoin apparaît.
 

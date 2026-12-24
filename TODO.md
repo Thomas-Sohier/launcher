@@ -140,10 +140,6 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   relance après plantage, `swaymsg exit` puis nouvelle session ; luminosité et
   menu Alimentation depuis un service utilisateur. Sur une installation
   existante, retirer `dbus-run-session` du `~/.bash_profile`.
-- [ ] **Plantage du launcher et jeu en cours** : le scope d'un jeu est lié à
-  l'unité du launcher (`_launcherUnit`, `app_cgroups.dart`) ; un plantage arrête
-  donc le jeu au lieu de le laisser à `recoverOrphans` (lu dans le code, pas
-  essayé). Décider si c'est voulu.
 - [ ] **`deploy/install.sh user`** écrase `config.toml` à chaque passage, et
   `install.sh all` écrit dans le dossier de `kiosk` sous l'utilisateur courant.
 - [ ] **InputPlumber après une isolation échouée** : sur la Legion Go, après une
