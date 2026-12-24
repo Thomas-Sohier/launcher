@@ -71,7 +71,6 @@ std::optional<DecodedError> decodeErrorEnvelope(
 class FakeGuideWindowDelegate final : public GuideWindowDelegate {
  public:
   bool supported = true;
-  bool above_only = false;
   bool created = false;
   int64_t next_view_id = kGuideViewId;
   int show_count = 0;
@@ -85,8 +84,6 @@ class FakeGuideWindowDelegate final : public GuideWindowDelegate {
     created = true;
     return next_view_id;
   }
-
-  bool aboveApplicationsOnly() override { return above_only; }
 
   bool showGuide() override {
     if (!created) {
@@ -279,16 +276,10 @@ void testGuideWindowChannel() {
     }
   }
 
-  // aboveApplicationsOnly reflects delegate.
-  delegate.above_only = false;
+  // The Dart app asks for aboveApplicationsOnly: always false.
   {
     auto ok = decodeSuccessEnvelope(call("aboveApplicationsOnly"));
     CHECK(ok.has_value() && ok->isBool() && !ok->asBool());
-  }
-  delegate.above_only = true;
-  {
-    auto ok = decodeSuccessEnvelope(call("aboveApplicationsOnly"));
-    CHECK(ok.has_value() && ok->isBool() && ok->asBool());
   }
 
   // show / showNotice / hide after create -> success null.

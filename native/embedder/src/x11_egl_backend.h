@@ -23,7 +23,6 @@ struct X11EglBackendOptions {
   bool steam_overlay_support = true;
   // Optional STEAM_GAME atom value for gamescope baselayer targeting.
   uint32_t steam_game_id = 0;
-  bool above_applications_only = false;
 };
 
 // Pure X11 + EGL_KHR_platform_x11 surface backend.
@@ -46,7 +45,6 @@ class X11EglBackend final : public SurfaceBackend {
 
   void setVisible(ViewId id, SurfaceMode mode) override;
   SurfaceSize size(ViewId id) const override;
-  bool aboveApplicationsOnly() const override;
 
   std::vector<int> pollFds() const override;
   void dispatchEvents() override;

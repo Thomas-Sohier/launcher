@@ -69,7 +69,7 @@ native/
 
 ## 4. Phase 1 — Embedder natif EGL/Wayland sans GTK (`native/embedder/`)
 
-> **Avancement** : Vagues **E1–E3 prêtes** (socle CMake/engine, backends EGL Wayland/X11/hybride, `EngineHost` epoll multi-vues, canal `switch_launcher/guide_window` + entrées, `tool/overlay_bench/run.sh --embedder`, déploiement opt-in `deploy/install.sh bazzite-embedder` et documentation). **Reste à faire** : validation matérielle sur la Legion Go avant bascule par défaut.
+> **Avancement** : Vagues **E1–E3 prêtes** (socle CMake/engine, backends EGL Wayland/X11, `EngineHost` epoll multi-vues, canal `switch_launcher/guide_window` + entrées, `tool/overlay_bench/run.sh --embedder`, déploiement opt-in `deploy/install.sh bazzite-embedder` et documentation). **Reste à faire** : validation matérielle sur la Legion Go avant bascule par défaut.
 
 **But** : éliminer `glReadPixels` (25–40 ms → < 4 ms sur l'accueil) et supprimer définitivement le conflit GLX/EGL sous Gamescope, tout en gardant exactement la même API Dart (`switch_launcher/guide_window` + `ViewCollection`).
 
@@ -97,10 +97,11 @@ native/
   - **`X11EglBackend`** (`x11_egl_backend.cc`) :
     - Utilisé **uniquement** pour la fenêtre principale sous Gamescope (où `GAMESCOPECTRL_BASELAYER_APPID` cible les fenêtres X11 portant `STEAM_GAME`).
     - Utilise **`EGL_KHR_platform_x11` (`eglGetPlatformDisplay(EGL_PLATFORM_X11_KHR, xdisplay, ...)`)** — **zéro GLX, zéro GTK, zéro `glReadPixels`** : Flutter rend directement dans l'`EGLSurface` du `Window` X11 plein écran (dimensionné à la géométrie du moniteur XRandR, équivalent de `screen_fit.cc`).
-  - **`HybridGamescopeBackend`** (composition légère de `X11EglBackend` pour `view_id = 0` + `WaylandBackend` layer-shell pour `view_id = 1`) :
-    - Les deux surfaces utilisent **EGL uniquement** (chacune son `EGLDisplay` + `EGLContext` propre, bascule propre via `eglMakeCurrent`, aucun conflit GLX/EGL).
+  - `HybridGamescopeBackend` (accueil X11 + Guide layer-shell) a été essayé puis
+    **retiré** : avec deux `EGLDisplay`, les FBO de Flutter ne sont pas partagés
+    et la surimpression reste transparente (voir la décision technique plus bas).
 - **Critères d'acceptation** :
-  - Tests unitaires C++ sur la machine à états des surfaces (`visible`, `notice`, `aboveApplicationsOnly`, taille).
+  - Tests unitaires C++ sur la machine à états des surfaces (`visible`, `notice`, taille).
   - Test de smoke sur Sway headless (`WLR_BACKENDS=headless`, voir `docs/monorepo.md`) : création fenêtre principale + surface layer-shell + unmap propre.
 
 ---
@@ -124,7 +125,7 @@ native/
 - **Périmètre** :
   - Implémenter dans `channels.cc` le décodeur/encodeur `StandardMethodCodec` minimal (uniquement les types utilisés : `null`, `bool`, `int32/64`, `string`, `MethodCall`, `SuccessEnvelope`, `ErrorEnvelope`) et enregistrer `switch_launcher/guide_window` avec les 5 méthodes exactes de [guide_window.dart](file:///home/thomas/projets/switch_launcher/lib/src/app/guide_window.dart) :
     - `create` → retourne `int` (`view_id = 1`)
-    - `aboveApplicationsOnly` → retourne `bool` (`true` en mode hybride Gamescope)
+    - `aboveApplicationsOnly` → retourne `bool`, toujours `false` : les deux backends dessinent aussi le Guide au-dessus de l'accueil
     - `show` / `showNotice` / `hide` → pilote `SurfaceBackend::setVisible(...)`
   - Implémenter `input_router.cc` :
     - Clavier Wayland (`wl_keyboard` + `xkbcommon`) et X11 (`KeyPress`/`KeyRelease`) → `FlutterEngineSendKeyEvent` (avec `view_id`).

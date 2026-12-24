@@ -155,8 +155,8 @@ même canal `switch_launcher/guide_window`, zéro `glReadPixels` :
   L'accueil (`view 0`) et l'overlay (`view 1`) partagent ainsi un **seul**
   `EGLDisplay` et un **seul** `EGLContext`, ce qui permet au contexte OpenGL
   unique de Flutter de bliter ses FBO `GlBackingStore` directement GPU-à-GPU
-  (un backend hybride X11 + Wayland sur deux `EGLDisplay` distincts rend
-  l'overlay transparent faute de partage FBO entre displays).
+  (ne pas répartir les vues entre X11 et Wayland : avec deux `EGLDisplay`
+  distincts, l'overlay reste transparent faute de partage des FBO).
 - **Sous Sway / Wayland (`--backend wayland`)** : `WaylandBackend` (`xdg_toplevel`
   + `zwlr_layer_shell_v1` avec attente du `configure` / `ack_configure` après
   création et après unmap avant tout `eglSwapBuffers`).

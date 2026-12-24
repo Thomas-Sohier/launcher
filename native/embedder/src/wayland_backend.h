@@ -32,7 +32,6 @@ struct WaylandBackendOptions {
   std::string guide_namespace = "switch-launcher-guide";
   int default_width = 1280;
   int default_height = 720;
-  bool above_applications_only = false;
 };
 
 // Pure Wayland + EGL (EGL_KHR_platform_wayland) surface backend.
@@ -55,7 +54,6 @@ class WaylandBackend final : public SurfaceBackend {
 
   void setVisible(ViewId id, SurfaceMode mode) override;
   SurfaceSize size(ViewId id) const override;
-  bool aboveApplicationsOnly() const override;
 
   std::vector<int> pollFds() const override;
   void dispatchEvents() override;

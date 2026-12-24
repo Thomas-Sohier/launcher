@@ -61,9 +61,6 @@ struct SurfaceState {
 // mode, configure status, and whether presenting a frame is allowed.
 class SurfaceViewTracker {
  public:
-  explicit SurfaceViewTracker(bool above_applications_only = false) noexcept
-      : above_applications_only_(above_applications_only) {}
-
   bool registerView(ViewId id,
                     SurfaceRole role,
                     SurfaceSize initial_size = {}) {
@@ -96,14 +93,6 @@ class SurfaceViewTracker {
   SurfaceState state(ViewId id) const noexcept {
     const auto* s = find(id);
     return s != nullptr ? *s : SurfaceState{.id = id};
-  }
-
-  bool aboveApplicationsOnly() const noexcept {
-    return above_applications_only_;
-  }
-
-  void setAboveApplicationsOnly(bool value) noexcept {
-    above_applications_only_ = value;
   }
 
   SurfaceMode mode(ViewId id) const noexcept {
@@ -234,7 +223,6 @@ class SurfaceViewTracker {
     s.mapped = true;
   }
 
-  bool above_applications_only_ = false;
   std::unordered_map<ViewId, SurfaceState> states_;
 };
 
@@ -255,7 +243,6 @@ class SurfaceBackend {
 
   virtual void setVisible(ViewId id, SurfaceMode mode) = 0;
   virtual SurfaceSize size(ViewId id) const = 0;
-  virtual bool aboveApplicationsOnly() const = 0;
 
   virtual std::vector<int> pollFds() const = 0;
   virtual void dispatchEvents() = 0;

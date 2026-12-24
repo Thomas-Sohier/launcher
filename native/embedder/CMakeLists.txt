@@ -141,7 +141,6 @@ endif()
 set(EMBEDDER_CORE_SOURCES
   src/wayland_backend.cc
   src/x11_egl_backend.cc
-  src/hybrid_gamescope_backend.cc
   src/event_loop.cc
   src/engine_host.cc
 )

@@ -90,8 +90,7 @@ constexpr uint32_t kAllEdgesAnchor =
 }  // namespace
 
 WaylandBackend::WaylandBackend(WaylandBackendOptions options)
-    : options_(std::move(options)),
-      tracker_(options_.above_applications_only) {}
+    : options_(std::move(options)) {}
 
 WaylandBackend::~WaylandBackend() { shutdown(); }
 
@@ -412,10 +411,6 @@ void WaylandBackend::setVisible(ViewId id, SurfaceMode mode) {
 }
 
 SurfaceSize WaylandBackend::size(ViewId id) const { return tracker_.size(id); }
-
-bool WaylandBackend::aboveApplicationsOnly() const {
-  return tracker_.aboveApplicationsOnly();
-}
 
 std::vector<int> WaylandBackend::pollFds() const {
   if (display_ == nullptr) {

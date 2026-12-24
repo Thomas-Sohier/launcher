@@ -95,7 +95,6 @@ class GuideWindowDelegate {
   virtual ~GuideWindowDelegate() = default;
 
   virtual std::optional<int64_t> createGuideView() = 0;
-  virtual bool aboveApplicationsOnly() = 0;
   virtual bool showGuide() = 0;
   virtual bool showGuideNotice() = 0;
   virtual void hideGuide() = 0;

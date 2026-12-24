@@ -14,7 +14,6 @@
 #include "channels.h"
 #include "engine_host.h"
 #include "event_loop.h"
-#include "hybrid_gamescope_backend.h"
 #include "surface_backend.h"
 #include "wayland_backend.h"
 #include "x11_egl_backend.h"
@@ -26,7 +25,6 @@ using switch_launcher::embedder::EngineHostConfig;
 using switch_launcher::embedder::EventLoop;
 using switch_launcher::embedder::GuideWindowChannel;
 using switch_launcher::embedder::GuideWindowDelegate;
-using switch_launcher::embedder::HybridGamescopeBackend;
 using switch_launcher::embedder::kGuideViewId;
 using switch_launcher::embedder::kGuideWindowChannelName;
 using switch_launcher::embedder::PlatformMessage;
@@ -42,10 +40,6 @@ class EngineGuideDelegate final : public GuideWindowDelegate {
   std::optional<int64_t> createGuideView() override {
     if (!host_.createGuideView()) return std::nullopt;
     return kGuideViewId;
-  }
-
-  bool aboveApplicationsOnly() override {
-    return host_.backend().aboveApplicationsOnly();
   }
 
   bool showGuide() override {
@@ -148,15 +142,10 @@ BackendMode ResolveBackend(BackendMode requested) {
 
 std::unique_ptr<SurfaceBackend> CreateBackend(BackendMode mode) {
   switch (mode) {
-    case BackendMode::kGamescope: {
-      // Single X11 EGLDisplay + EGLContext for both Home (view 0) and
-      // STEAM_OVERLAY (view 1): Flutter's single GL context shares backing
-      // store FBOs directly with zero glReadPixels and ARGB32 alpha.
-      switch_launcher::embedder::X11EglBackendOptions opts;
-      opts.steam_overlay_support = true;
-      opts.above_applications_only = false;
-      return std::make_unique<X11EglBackend>(std::move(opts));
-    }
+    // Gamescope uses the X11 backend too: a single EGLDisplay and EGLContext
+    // for Home (view 0) and STEAM_OVERLAY (view 1), so Flutter's one GL context
+    // blits its backing stores directly, with ARGB32 alpha and no glReadPixels.
+    case BackendMode::kGamescope:
     case BackendMode::kX11:
       return std::make_unique<X11EglBackend>();
     case BackendMode::kWayland:

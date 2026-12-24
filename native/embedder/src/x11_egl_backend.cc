@@ -98,8 +98,7 @@ constexpr unsigned long kMwmHintsDecorations = 1UL << 1;
 }  // namespace
 
 X11EglBackend::X11EglBackend(X11EglBackendOptions options)
-    : options_(std::move(options)),
-      tracker_(options_.above_applications_only) {}
+    : options_(std::move(options)) {}
 
 X11EglBackend::~X11EglBackend() { shutdown(); }
 
@@ -595,10 +594,6 @@ void X11EglBackend::setVisible(ViewId id, SurfaceMode mode) {
 }
 
 SurfaceSize X11EglBackend::size(ViewId id) const { return tracker_.size(id); }
-
-bool X11EglBackend::aboveApplicationsOnly() const {
-  return tracker_.aboveApplicationsOnly();
-}
 
 std::vector<int> X11EglBackend::pollFds() const {
   if (display_ == nullptr) {

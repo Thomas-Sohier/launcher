@@ -186,7 +186,6 @@ class MockBackend final : public SurfaceBackend {
   }
 
   SurfaceSize size(ViewId) const override { return SurfaceSize{1920, 1080, 1.0}; }
-  bool aboveApplicationsOnly() const override { return false; }
   std::vector<int> pollFds() const override { return {}; }
   void dispatchEvents() override {}
   void* resolveGlProc(const char*) const override { return nullptr; }

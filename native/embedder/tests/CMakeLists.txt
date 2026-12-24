@@ -66,7 +66,6 @@ else()
   add_library(surface_backends STATIC
     "${EMBEDDER_ROOT}/src/wayland_backend.cc"
     "${EMBEDDER_ROOT}/src/x11_egl_backend.cc"
-    "${EMBEDDER_ROOT}/src/hybrid_gamescope_backend.cc"
     "${EMBEDDER_ROOT}/src/event_loop.cc"
     "${EMBEDDER_ROOT}/src/engine_host.cc"
     "${EMBEDDER_ROOT}/src/channels.cc"

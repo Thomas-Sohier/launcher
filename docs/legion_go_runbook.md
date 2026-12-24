@@ -162,8 +162,8 @@ ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam
 - **Backend `--backend gamescope` unifié sur X11 EGL (`X11EglBackend`)** :
   l'embedder utilise un **seul** `EGLDisplay` + `EGLContext` X11
   (`EGL_KHR_platform_x11`, visuel ARGB32 `Depth: 32`) pour l'accueil (`view 0`)
-  et l'overlay `STEAM_OVERLAY` (`view 1`). Un backend hybride (X11 pour
-  `view 0` + Wayland pour `view 1`) échoue en multi-vues car le contexte OpenGL
+  et l'overlay `STEAM_OVERLAY` (`view 1`). Répartir les vues entre X11 pour
+  `view 0` et Wayland pour `view 1` échoue en multi-vues car le contexte OpenGL
   unique de Flutter ne peut pas partager ni bliter ses FBO `GlBackingStore`
   entre deux `EGLDisplay` distincts (surface overlay transparente).
 - **`_NET_WM_PID` obligatoire** sur la fenêtre X11 de l'embedder pour que
