@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/main.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
@@ -202,28 +201,6 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
     }
-  });
-
-  testWidgets('the Guide window still draws once its menu is closed', (
-    tester,
-  ) async {
-    final container = await _app(tester, animations: true);
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const GuideWindowContent(),
-      ),
-    );
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(OverlayMenu), findsNothing);
-    // Not fully transparent: the engine would skip it, and the window would
-    // keep the picture of the menu.
-    expect(LauncherColors.surfaceTrace.a, greaterThan(0));
-    expect(
-      find.byType(SurfaceTrace),
-      paints..rect(color: LauncherColors.surfaceTrace),
-    );
-    await tester.pumpWidget(const SizedBox());
   });
 
   group('animations off: one frame gives the end state', () {

@@ -84,7 +84,7 @@ class GuideWindowContent extends ConsumerWidget {
     return MotionGate(
       child: TouchInput(
         onTouch: ref.read(shellControllerProvider.notifier).touch,
-        child: SurfaceTrace(child: FocusPulseOff(child: content)),
+        child: FocusPulseOff(child: content),
       ),
     );
   }

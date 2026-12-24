@@ -7,7 +7,6 @@ import 'dart:ui';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/app/launcher_binding.dart';
 
@@ -87,10 +86,7 @@ Future<void> _reopenEmpty(
     ),
   );
   await window.hide();
-  const empty = bool.fromEnvironment('BENCH_NO_TRACE')
-      ? SizedBox.expand()
-      : SurfaceTrace(child: SizedBox.expand());
-  mount(empty);
+  mount(const SizedBox.expand());
   await Future<void>.delayed(const Duration(milliseconds: 500));
   await window.show();
   stdout.writeln('BENCH empty window shown');

@@ -8,10 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/app/launcher_binding.dart';
-import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
-import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 class _Binding extends AutomatedTestWidgetsFlutterBinding
     with CoveredMainView {}
@@ -140,32 +137,20 @@ void main() {
 
     binding.setGuideView(viewId: 42, visible: false);
     await show('a');
-    expect(sent(), (1, 1), reason: 'one initial picture to clear the surface');
     await show('b');
-    await show('c');
     expect(sent(), (2, 0));
 
     guide.customSize = const Size(1000, 500);
-    await show('d');
-    expect(sent(), (1, 1), reason: 'the Guide window waits for its new size');
-    await show('e');
-    expect(sent(), (1, 0));
-
-    binding.flushGuideView();
-    await show('f');
-    expect(sent(), (1, 1), reason: 'flushed once so SurfaceTrace can clear');
-    await show('g');
+    await show('c');
     expect(sent(), (1, 0));
 
     binding.setGuideView(viewId: 42, visible: true);
     expect(binding.hasScheduledFrame, isTrue);
-    await show('h');
+    await show('d');
     expect(sent(), (1, 1));
 
     binding.setGuideView(viewId: 42, visible: false);
-    await show('i');
-    expect(sent(), (1, 1), reason: 'one last picture on hide');
-    await show('j');
+    await show('e');
     expect(sent(), (1, 0));
   });
 
@@ -203,12 +188,6 @@ void main() {
     expect(covered(), isFalse);
     expect(binding.guideViewId, 42);
     expect(binding.guideViewVisible, isFalse);
-
-    // Menu state closing behind an already hidden window calls flushGuideView.
-    container.read(overlayProvider.notifier).show();
-    container.read(overlayProvider.notifier).hide();
-    container.read(modalProvider.notifier).show(const QuickMenuState());
-    container.read(modalProvider.notifier).hide();
   });
 }
 

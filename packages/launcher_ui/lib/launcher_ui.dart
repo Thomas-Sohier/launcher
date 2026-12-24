@@ -37,6 +37,5 @@ export 'src/widgets/setting_row.dart';
 export 'src/widgets/setting_values.dart';
 export 'src/widgets/settings_navigation.dart';
 export 'src/widgets/status_chip.dart';
-export 'src/widgets/surface_trace.dart';
 export 'src/widgets/tile_overlays.dart';
 export 'src/widgets/virtual_keyboard.dart';

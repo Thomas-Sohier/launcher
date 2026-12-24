@@ -17,10 +17,6 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
   /// Selection and focus colour, chosen in Settings › Appearance.
   final Color accent;
 
-  /// The least a pixel can hold without being fully transparent, which Flutter
-  /// would not draw (see `SurfaceTrace`).
-  static const surfaceTrace = Color(0x01000000);
-
   // --- Surfaces -------------------------------------------------------------
 
   /// Page background of every screen.
