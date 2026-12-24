@@ -346,7 +346,6 @@ Future<void> _loadFonts() async {
   // Complete icon font from the SDK (a release bundle copy is tree-shaken).
   await _loadFontIfPresent('MaterialIcons', [
     '$materialFonts/MaterialIcons-Regular.otf',
-    'build/linux/x64/release/bundle/data/flutter_assets/fonts/MaterialIcons-Regular.otf',
     'build/flutter_assets/fonts/MaterialIcons-Regular.otf',
   ]);
 }

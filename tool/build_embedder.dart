@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import 'fetch_flutter_engine.dart';
 
 const _usage = '''
-Builds the native EGL/Wayland embedder bundle (no GTK).
+Builds the native EGL (Wayland or X11) embedder bundle.
 
 Steps:
   1. Fetch/cache flutter_embedder.h + libflutter_engine.so via
@@ -118,6 +118,7 @@ Future<void> main(List<String> arguments) async {
       flutterArgs,
       dryRun: options.dryRun,
     );
+    if (!options.dryRun) _removeGtkArtifacts(projectRoot);
     if (!ok) {
       exitCode = 1;
       return;
@@ -149,10 +150,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   // 4. Assemble relocatable bundle.
-  final icuSource = _resolveIcuDataFile(
-    flutterRoot: flutterRoot,
-    projectRoot: projectRoot,
-  );
+  final icuSource = _resolveIcuDataFile(flutterRoot);
   if (options.dryRun) {
     stdout.writeln('[dry-run] assemble bundle into $bundleDir');
     stdout.writeln('  binary:  switch_launcher_embedder');
@@ -167,10 +165,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   if (icuSource == null) {
-    stderr.writeln(
-      'Error: Could not find icudtl.dat in Flutter cache or '
-      'linux/flutter/ephemeral/.',
-    );
+    stderr.writeln('Error: Could not find icudtl.dat in the Flutter cache.');
     exitCode = 1;
     return;
   }
@@ -299,27 +294,32 @@ String _cmakeBuildType(EngineMode mode) {
   };
 }
 
-String? _resolveIcuDataFile({
-  required String? flutterRoot,
-  required String projectRoot,
-}) {
-  final candidates = <String>[
-    if (flutterRoot != null)
-      p.join(
-        flutterRoot,
-        'bin',
-        'cache',
-        'artifacts',
-        'engine',
-        'linux-x64',
-        'icudtl.dat',
-      ),
-    p.join(projectRoot, 'linux', 'flutter', 'ephemeral', 'icudtl.dat'),
-  ];
-  for (final candidate in candidates) {
-    if (File(candidate).existsSync()) return candidate;
+/// `flutter assemble` has no target that builds the AOT library alone: the Linux
+/// one also unpacks the GTK embedding into `linux/`, which this project lacks.
+void _removeGtkArtifacts(String projectRoot) {
+  final ephemeral = Directory(
+    p.join(projectRoot, 'linux', 'flutter', 'ephemeral'),
+  );
+  if (!ephemeral.existsSync()) return;
+  ephemeral.deleteSync(recursive: true);
+  for (var dir = ephemeral.parent; dir.path != projectRoot; dir = dir.parent) {
+    if (dir.listSync().isNotEmpty) return;
+    dir.deleteSync();
   }
-  return null;
+}
+
+String? _resolveIcuDataFile(String? flutterRoot) {
+  if (flutterRoot == null) return null;
+  final icu = p.join(
+    flutterRoot,
+    'bin',
+    'cache',
+    'artifacts',
+    'engine',
+    'linux-x64',
+    'icudtl.dat',
+  );
+  return File(icu).existsSync() ? icu : null;
 }
 
 Future<bool> _runCommand(
