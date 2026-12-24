@@ -185,7 +185,7 @@ bool WaylandBackend::createRole(Surface& surface, SurfaceRole role) {
   }
 
   surface.layer_surface = zwlr_layer_shell_v1_get_layer_surface(
-      layer_shell_, surface.surface, firstOutput(),
+      layer_shell_, surface.surface, shownOutput(),
       ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, options_.guide_namespace.c_str());
   if (surface.layer_surface == nullptr) {
     return false;
@@ -390,8 +390,7 @@ void WaylandBackend::applyInputRegion(Surface& surface, bool empty) {
 }
 
 double WaylandBackend::refreshRate() const {
-  const wl_output* shown =
-      main_output_ != nullptr ? main_output_ : firstOutput();
+  const wl_output* shown = shownOutput();
   for (const auto& output : outputs_) {
     if (output->proxy == shown) {
       return output->refresh_mhz / 1000.0;
@@ -417,6 +416,10 @@ void WaylandBackend::dropFrameCallback(Surface& surface) {
 
 wl_output* WaylandBackend::firstOutput() const noexcept {
   return outputs_.empty() ? nullptr : outputs_.front()->proxy;
+}
+
+wl_output* WaylandBackend::shownOutput() const noexcept {
+  return main_output_ != nullptr ? main_output_ : firstOutput();
 }
 
 void WaylandBackend::notifyDisplayChanged() {

@@ -142,6 +142,8 @@ class WaylandBackend final : public SurfaceBackend,
 
   // The first output: it gives the scale and takes the Guide.
   wl_output* firstOutput() const noexcept;
+  // The screen of the main view, where the Guide opens too.
+  wl_output* shownOutput() const noexcept;
   void notifyDisplayChanged();
 
   // Wayland callbacks
