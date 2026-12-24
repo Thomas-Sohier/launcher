@@ -510,7 +510,8 @@ class LinuxBluetooth implements BluetoothPort {
   }
 
   void _emit(BluetoothState next) {
-    if (_disposed) return;
+    // BlueZ announces far more than what a state holds (every advertisement).
+    if (_disposed || next == _currentState) return;
     _currentState = next;
     if (!_stateController.isClosed) _stateController.add(next);
   }

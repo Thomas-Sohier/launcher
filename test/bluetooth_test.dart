@@ -438,4 +438,49 @@ void main() {
       expect((states.last as BluetoothReady).devices, isEmpty);
     },
   );
+
+  test(
+    'publishes nothing when an announcement changes nothing shown',
+    () async {
+      final source = _FakeBluezSource()
+        ..objects = {
+          '/org/bluez/hci0': _adapter(),
+          '/org/bluez/hci0/dev_01': _device(
+            address: '01:02:03:04:05:06',
+            name: 'DualSense',
+          ),
+        };
+      final bt = LinuxBluetooth(source: source);
+      addTearDown(bt.dispose);
+
+      final states = <BluetoothState>[];
+      final sub = bt.watch().listen(states.add);
+      addTearDown(sub.cancel);
+      await _pump();
+      states.clear();
+
+      source
+        ..emit(
+          const BluezPropertiesChanged(
+            '/org/bluez/hci0/dev_01',
+            'org.bluez.Device1',
+            {
+              'TxPower': 4,
+              'ManufacturerData': <Object, Object>{},
+              'ServiceData': <Object, Object>{},
+            },
+            [],
+          ),
+        )
+        // Unnamed noise, never listed.
+        ..emit(
+          BluezInterfacesAdded(
+            '/org/bluez/hci0/dev_02',
+            _device(address: '0A:0B:0C:0D:0E:0F'),
+          ),
+        );
+      await _pump();
+      expect(states, isEmpty);
+    },
+  );
 }
