@@ -121,7 +121,9 @@ class SwitchDaemonApp {
                                       ? defaultDaemonSocketPath()
                                       : opts_.socket_path;
     ipc_.setCommandHandler(
-        [this](int fd, const DaemonCommand& cmd) { handleCommand(fd, cmd); });
+        [this](int fd, const DaemonCommand& cmd) {
+          ipc_.sendReply(fd, replyTo(cmd));
+        });
     ipc_.setDisconnectHandler([this](int fd) { removeEpollFd(fd); });
     ipc_.setProtocolErrorHandler([](int fd, const std::string& reason) {
       std::fprintf(stderr, "switch-launcherd: IPC protocol error on fd %d: %s\n",
@@ -212,55 +214,41 @@ class SwitchDaemonApp {
     }
   }
 
-  JsonValue buildHelloResult() const {
-    JsonValue osd_info = JsonValue::object();
-    osd_info["available"] = osd_.isConnected();
-    osd_info["visible"] = osd_.isVisible();
-
-    JsonValue res = JsonValue::object();
-    res["protocolVersion"] = kDaemonProtocolVersion;
-    res["osd"] = std::move(osd_info);
-    return res;
+  JsonValue::Object buildHelloResult() const {
+    return {
+        {"protocolVersion", kDaemonProtocolVersion},
+        {"osd", JsonValue::Object{{"available", osd_.isConnected()},
+                                  {"visible", osd_.isVisible()}}},
+    };
   }
 
-  void handleCommand(int client_fd, const DaemonCommand& cmd) {
-    DaemonResponse response;
-    switch (cmd.kind) {
+  std::string replyTo(const DaemonCommand& cmd) {
+    switch (parseCommandKind(cmd.cmd)) {
       case CommandKind::kHello: {
-        if (const auto* ver = cmd.params.find("protocolVersion");
-            ver != nullptr && ver->isInt() &&
-            ver->asInt() != kDaemonProtocolVersion) {
-          response = DaemonResponse::makeError(
-              cmd.id, error_codes::kIncompatibleVersion,
-              "Unsupported protocol version");
-        } else {
-          response = DaemonResponse::makeOk(cmd.id, buildHelloResult());
+        const auto* version = cmd.params.find("protocolVersion");
+        const auto* number = version ? version->as<int64_t>() : nullptr;
+        if (number != nullptr && *number != kDaemonProtocolVersion) {
+          return errorReply(cmd.id, error_codes::kIncompatibleVersion,
+                            "Unsupported protocol version");
         }
-        break;
+        return okReply(cmd.id, buildHelloResult());
       }
 
       case CommandKind::kShowOsd: {
         OsdRequest req;
         std::string parse_err;
         if (!OsdRequest::fromJson(cmd.params, req, parse_err)) {
-          response = DaemonResponse::makeError(
-              cmd.id, error_codes::kInvalidRequest, parse_err);
-          break;
+          return errorReply(cmd.id, error_codes::kInvalidRequest, parse_err);
         }
-        JsonValue ok_payload = JsonValue::object();
-        ok_payload["shown"] = !opts_.no_osd && osd_.show(req);
-        response = DaemonResponse::makeOk(cmd.id, std::move(ok_payload));
-        break;
+        const bool shown = !opts_.no_osd && osd_.show(req);
+        return okReply(cmd.id, {{"shown", shown}});
       }
 
       case CommandKind::kUnknown:
-        response = DaemonResponse::makeError(
-            cmd.id, error_codes::kUnsupportedCommand,
-            "Unsupported command: " + cmd.cmd);
         break;
     }
-
-    ipc_.sendResponse(client_fd, response);
+    return errorReply(cmd.id, error_codes::kUnsupportedCommand,
+                      describe("Unsupported command", cmd.cmd));
   }
 
   void addEpollFd(int fd) {

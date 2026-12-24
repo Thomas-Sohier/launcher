@@ -220,8 +220,7 @@ bool IpcServer::wantsWrite(int fd) const {
   return it->second.out_offset < it->second.out_buffer.size();
 }
 
-bool IpcServer::sendResponse(int fd, const DaemonResponse& response) {
-  const std::string payload = serializeJson(response.toJson());
+bool IpcServer::sendReply(int fd, const std::string& payload) {
   const auto frame = encodeFrame(payload);
   if (frame.empty()) return false;
   return enqueueFrame(fd, frame);
@@ -297,8 +296,8 @@ bool IpcServer::readClient(int fd) {
       std::string error;
       auto it = clients_.find(fd);
       if (it == clients_.end()) return false;
-      if (it->second.decoder.feed(buf, static_cast<std::size_t>(n), frames,
-                                  error) != FrameDecoder::Status::kOk) {
+      if (!it->second.decoder.feed(buf, static_cast<std::size_t>(n), frames,
+                                   error)) {
         if (on_protocol_error_) {
           on_protocol_error_(fd, error);
         }
@@ -325,7 +324,8 @@ bool IpcServer::readClient(int fd) {
 void IpcServer::dispatchPayload(int fd, const std::string& payload) {
   JsonValue doc;
   std::string error;
-  if (!parseJson(payload, doc, error) || !doc.isObject()) {
+  if (!parseJson(payload, doc, error) ||
+      doc.as<JsonValue::Object>() == nullptr) {
     if (on_protocol_error_) {
       on_protocol_error_(fd, error.empty() ? "JSON payload is not an object" : error);
     }
@@ -335,11 +335,10 @@ void IpcServer::dispatchPayload(int fd, const std::string& payload) {
 
   DaemonCommand cmd;
   if (!DaemonCommand::fromJson(doc, cmd, error)) {
-    const auto* id_v = doc.find("id");
-    if (id_v && id_v->isInt() && id_v->asInt() >= 1) {
-      sendResponse(fd, DaemonResponse::makeError(id_v->asInt(),
-                                                 error_codes::kInvalidRequest,
-                                                 error));
+    const auto* id = doc.find("id");
+    const auto* id_value = id ? id->as<int64_t>() : nullptr;
+    if (id_value != nullptr && *id_value >= 1) {
+      sendReply(fd, errorReply(*id_value, error_codes::kInvalidRequest, error));
     } else {
       if (on_protocol_error_) {
         on_protocol_error_(fd, error);
@@ -352,9 +351,8 @@ void IpcServer::dispatchPayload(int fd, const std::string& payload) {
   if (on_command_) {
     on_command_(fd, cmd);
   } else {
-    sendResponse(fd, DaemonResponse::makeError(
-                         cmd.id, error_codes::kUnsupportedCommand,
-                         "No command handler registered"));
+    sendReply(fd, errorReply(cmd.id, error_codes::kUnsupportedCommand,
+                             "No command handler registered"));
   }
 }
 

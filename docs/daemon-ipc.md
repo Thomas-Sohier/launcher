@@ -37,12 +37,14 @@ Socket Unix de flux (`AF_UNIX`, `SOCK_STREAM`), répertoire `0700`, fichier
 ```text
 +-------------------------------+----------------------------------------+
 | length : uint32_t big-endian  | payload : UTF-8 JSON (length octets)   |
-| (4 octets)                    | (1 <= length <= 1 048 576 octets)      |
+| (4 octets)                    | (1 <= length <= 65 536 octets)         |
 +-------------------------------+----------------------------------------+
 ```
 
 Le payload est un objet JSON en UTF-8. Une longueur nulle ou supérieure à
-1 MiB, ou un JSON invalide, ferme la connexion. Une trame peut arriver en
+64 Kio, un JSON invalide ou trop imbriqué (environ 64 niveaux), ferme la
+connexion. Un daemon antérieur acceptait 1 Mio ; aucun message réel
+n'approche 64 Kio. Une trame peut arriver en
 plusieurs lectures, et plusieurs trames en une seule.
 
 ---

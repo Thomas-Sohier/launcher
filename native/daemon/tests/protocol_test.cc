@@ -40,42 +40,76 @@ int g_failures = 0;
 
 // --- Protocol tests ---
 
-void testJsonRoundTrip() {
-  JsonValue obj = JsonValue::object();
-  obj["nullVal"] = nullptr;
-  obj["boolTrue"] = true;
-  obj["boolFalse"] = false;
-  obj["intPos"] = int64_t{42};
-  obj["intNeg"] = int64_t{-9876543210LL};
-  obj["dbl"] = 3.25;
-  obj["str"] = "héllo \"world\"\n\t\\/\x01";
-  JsonValue::Array arr;
-  arr.emplace_back(1);
-  arr.emplace_back("two");
-  arr.emplace_back(nullptr);
-  obj["arr"] = JsonValue(std::move(arr));
+std::string stringAt(const JsonValue& json, const char* key) {
+  const auto* member = json.find(key);
+  const auto* text = member ? member->as<std::string>() : nullptr;
+  return text ? *text : "<not a string>";
+}
 
-  const std::string encoded = serializeJson(obj);
+bool parses(const std::string& input) {
+  JsonValue out;
+  std::string err;
+  return parseJson(input, out, err);
+}
+
+void testJsonRoundTrip() {
+  const JsonValue obj = JsonValue::Object{
+      {"nullVal", JsonValue()},
+      {"boolTrue", true},
+      {"boolFalse", false},
+      {"intPos", 42},
+      {"intNeg", int64_t{-9876543210LL}},
+      {"str", "héllo \"world\"\n\t\\/\x01"},
+      {"empty", JsonValue::Object{}},
+  };
+
   JsonValue decoded;
   std::string err;
-  EXPECT_TRUE(parseJson(encoded, decoded, err));
+  EXPECT_TRUE(parseJson(serializeJson(obj), decoded, err));
   EXPECT_EQ(decoded, obj);
 
   // Unicode escape & surrogate pair decoding (😀 = U+1F600 = \uD83D\uDE00).
   JsonValue uni;
   EXPECT_TRUE(parseJson("{\"e\":\"\\uD83D\\uDE00\",\"fr\":\"\\u00e9\"}",
                         uni, err));
-  EXPECT_EQ(uni.find("e")->asString(), "\xF0\x9F\x98\x80");
-  EXPECT_EQ(uni.find("fr")->asString(), "\xC3\xA9");
+  EXPECT_EQ(stringAt(uni, "e"), "\xF0\x9F\x98\x80");
+  EXPECT_EQ(stringAt(uni, "fr"), "\xC3\xA9");
+}
 
-  // Invalid inputs rejected.
-  JsonValue bad;
-  EXPECT_TRUE(!parseJson("", bad, err));
-  EXPECT_TRUE(!parseJson("{bad}", bad, err));
-  EXPECT_TRUE(!parseJson("{\"a\":1} trailing", bad, err));
-  EXPECT_TRUE(!parseJson("{\"a\":01}", bad, err));
-  EXPECT_TRUE(!parseJson("{\"a\":\"\\uD800\"}", bad, err));
-  EXPECT_TRUE(!parseJson("\"\xFF\xFE\"", bad, err));
+// Unknown fields of a newer client may hold anything valid.
+void testUnusedTypesAreIgnored() {
+  JsonValue json;
+  DaemonCommand cmd;
+  std::string err;
+  EXPECT_TRUE(parseJson(
+      R"({"id":1,"cmd":"hello","a":[1,[2.5,{}],null],"b":-1.5e+3,"c":1e999,"d":99999999999999999999})",
+      json, err));
+  EXPECT_TRUE(DaemonCommand::fromJson(json, cmd, err));
+}
+
+void testInvalidJsonIsRejected() {
+  for (const char* bad :
+       {"", "{bad}", "{\"a\":1} trailing", "{\"a\":01}", "{\"a\":1,}", "[1,]",
+        "{\"a\" 1}", "{\"a\":1", "[1", "-", "1.", "1e", "+1", "tru", "\"open",
+        "\"\\x\"", "\"\\u12\"", "\"\\u+123\"", "\"\\uD800\"", "\"\\uDC00\"",
+        "\"\\uD800\\u0041\"", "\"\x01\"",
+        // Invalid byte, overlong, raw surrogate, past U+10FFFF, truncated.
+        "\"\xFF\xFE\"", "\"\xC0\xAF\"", "\"\xED\xA0\x80\"",
+        "\"\xF4\x90\x80\x80\"", "\"\xE2\x82\""}) {
+    if (parses(bad)) {
+      std::fprintf(stderr, "FAIL: accepted invalid JSON: %s\n", bad);
+      ++g_failures;
+    }
+  }
+}
+
+void testNestingIsBounded() {
+  const auto nested = [](std::size_t depth) {
+    return std::string(depth, '[') + std::string(depth, ']');
+  };
+  EXPECT_TRUE(parses(nested(65)));
+  EXPECT_TRUE(!parses(nested(66)));
+  EXPECT_TRUE(!parses(std::string(kMaxFrameSize, '[')));
 }
 
 void testFraming() {
@@ -90,7 +124,7 @@ void testFraming() {
   std::vector<std::string> frames;
   std::string err;
   for (uint8_t b : f1) {
-    EXPECT_EQ(decoder.feed(&b, 1, frames, err), FrameDecoder::Status::kOk);
+    EXPECT_TRUE(decoder.feed(&b, 1, frames, err));
   }
   EXPECT_EQ(frames.size(), std::size_t{1});
   EXPECT_EQ(frames[0], p1);
@@ -100,20 +134,16 @@ void testFraming() {
   frames.clear();
   std::vector<uint8_t> combined = f1;
   combined.insert(combined.end(), f2.begin(), f2.end());
-  EXPECT_EQ(decoder.feed(combined.data(), combined.size(), frames, err),
-            FrameDecoder::Status::kOk);
+  EXPECT_TRUE(decoder.feed(combined.data(), combined.size(), frames, err));
   EXPECT_EQ(frames.size(), std::size_t{2});
   EXPECT_EQ(frames[0], p1);
   EXPECT_EQ(frames[1], p2);
 
   // Length == 0 rejected.
-  decoder.reset();
   const uint8_t zero_hdr[4] = {0, 0, 0, 0};
-  EXPECT_EQ(decoder.feed(zero_hdr, 4, frames, err),
-            FrameDecoder::Status::kFramingError);
+  EXPECT_TRUE(!decoder.feed(zero_hdr, 4, frames, err));
 
-  // Length > 1 MiB rejected.
-  decoder.reset();
+  // Oversized length rejected from the header alone.
   const uint32_t too_big = kMaxFrameSize + 1;
   const uint8_t big_hdr[4] = {
       static_cast<uint8_t>((too_big >> 24) & 0xFF),
@@ -121,13 +151,12 @@ void testFraming() {
       static_cast<uint8_t>((too_big >> 8) & 0xFF),
       static_cast<uint8_t>(too_big & 0xFF),
   };
-  EXPECT_EQ(decoder.feed(big_hdr, 4, frames, err),
-            FrameDecoder::Status::kFramingError);
+  EXPECT_TRUE(!decoder.feed(big_hdr, 4, frames, err));
 
   // encodeFrame rejects empty and oversized payloads.
   EXPECT_TRUE(encodeFrame("").empty());
-  std::string huge(kMaxFrameSize + 1, 'a');
-  EXPECT_TRUE(encodeFrame(huge).empty());
+  EXPECT_TRUE(!encodeFrame(std::string(kMaxFrameSize, 'a')).empty());
+  EXPECT_TRUE(encodeFrame(std::string(kMaxFrameSize + 1, 'a')).empty());
 }
 
 // The exact requests the Dart client writes (pinned on its side by
@@ -143,15 +172,16 @@ void testWireFormat() {
       json, err));
   EXPECT_TRUE(DaemonCommand::fromJson(json, cmd, err));
   EXPECT_EQ(cmd.id, int64_t{1});
-  EXPECT_EQ(cmd.kind, CommandKind::kHello);
-  EXPECT_EQ(cmd.params.find("protocolVersion")->asInt(), kDaemonProtocolVersion);
+  EXPECT_EQ(parseCommandKind(cmd.cmd), CommandKind::kHello);
+  EXPECT_EQ(*cmd.params.find("protocolVersion"),
+            JsonValue(kDaemonProtocolVersion));
 
   OsdRequest osd;
   EXPECT_TRUE(parseJson(
       R"({"id":2,"cmd":"showOsd","params":{"kind":"volume","level":45,"durationMs":1200}})",
       json, err));
   EXPECT_TRUE(DaemonCommand::fromJson(json, cmd, err));
-  EXPECT_EQ(cmd.kind, CommandKind::kShowOsd);
+  EXPECT_EQ(parseCommandKind(cmd.cmd), CommandKind::kShowOsd);
   EXPECT_TRUE(OsdRequest::fromJson(cmd.params, osd, err));
   EXPECT_EQ(osd.kind, OsdKind::kVolume);
   EXPECT_EQ(osd.level, std::optional<int64_t>{45});
@@ -166,13 +196,10 @@ void testWireFormat() {
   EXPECT_EQ(osd.text, std::optional<std::string>{"Low"});
   EXPECT_EQ(osd.severity, std::optional<std::string>{"critical"});
 
-  JsonValue shown = JsonValue::object();
-  shown["shown"] = true;
-  EXPECT_EQ(serializeJson(DaemonResponse::makeOk(2, shown).toJson()),
+  EXPECT_EQ(okReply(2, {{"shown", true}}),
             R"({"id":2,"ok":true,"result":{"shown":true}})");
-  EXPECT_EQ(serializeJson(DaemonResponse::makeError(
-                              4, error_codes::kUnsupportedCommand, "nope")
-                              .toJson()),
+  EXPECT_EQ(okReply(1), R"({"id":1,"ok":true,"result":{}})");
+  EXPECT_EQ(errorReply(4, error_codes::kUnsupportedCommand, "nope"),
             R"({"error":{"code":"unsupported_command","message":"nope"},"id":4,"ok":false})");
 }
 
@@ -184,19 +211,27 @@ void testRejectedRequests() {
 
   EXPECT_TRUE(parseJson(R"({"id":1,"cmd":"launch","params":{}})", json, err));
   EXPECT_TRUE(DaemonCommand::fromJson(json, cmd, err));
-  EXPECT_EQ(cmd.kind, CommandKind::kUnknown);
+  EXPECT_EQ(parseCommandKind(cmd.cmd), CommandKind::kUnknown);
 
-  EXPECT_TRUE(parseJson(R"({"id":0,"cmd":"hello"})", json, err));
-  EXPECT_TRUE(!DaemonCommand::fromJson(json, cmd, err));
-  EXPECT_TRUE(parseJson(R"({"id":1,"cmd":"hello","params":[]})", json, err));
-  EXPECT_TRUE(!DaemonCommand::fromJson(json, cmd, err));
+  for (const char* bad :
+       {R"({"id":0,"cmd":"hello"})", R"({"id":1.0,"cmd":"hello"})",
+        R"({"id":99999999999999999999,"cmd":"hello"})", R"({"id":1,"cmd":""})",
+        R"({"id":1,"cmd":"hello","params":[]})"}) {
+    EXPECT_TRUE(parseJson(bad, json, err));
+    EXPECT_TRUE(!DaemonCommand::fromJson(json, cmd, err));
+  }
 
   for (const char* bad :
        {R"({})", R"({"kind":"nope"})", R"({"kind":"volume","level":"45"})",
-        R"({"kind":"info","text":1})", R"({"kind":"info","durationMs":-1})"}) {
+        R"({"kind":"volume","level":4.5})", R"({"kind":"info","text":1})",
+        R"({"kind":"info","durationMs":-1})"}) {
     EXPECT_TRUE(parseJson(bad, json, err));
     EXPECT_TRUE(!OsdRequest::fromJson(json, osd, err));
   }
+
+  // A long value is not echoed back into the reply.
+  EXPECT_EQ(describe("Unknown", "x"), "Unknown: x");
+  EXPECT_EQ(describe("Unknown", std::string(65, 'x')), "Unknown");
 }
 
 void testIpcServerRoundTripAndDisconnect() {
@@ -209,7 +244,7 @@ void testIpcServerRoundTripAndDisconnect() {
 
   server.setCommandHandler([&](int fd, const DaemonCommand& cmd) {
     seen_cmds.push_back(cmd.cmd);
-    server.sendResponse(fd, DaemonResponse::makeOk(cmd.id));
+    server.sendReply(fd, okReply(cmd.id));
   });
   server.setDisconnectHandler([&](int fd) {
     (void)fd;
@@ -256,8 +291,8 @@ void testIpcServerRoundTripAndDisconnect() {
   EXPECT_TRUE(got > 4);
   FrameDecoder dec;
   std::vector<std::string> resp_frames;
-  EXPECT_EQ(dec.feed(resp_buf, static_cast<std::size_t>(got), resp_frames, err),
-            FrameDecoder::Status::kOk);
+  EXPECT_TRUE(dec.feed(resp_buf, static_cast<std::size_t>(got), resp_frames,
+                       err));
   EXPECT_EQ(resp_frames.size(), std::size_t{1});
   EXPECT_EQ(resp_frames[0], R"({"id":1,"ok":true,"result":{}})");
 
@@ -275,6 +310,9 @@ void testIpcServerRoundTripAndDisconnect() {
 
 int main() {
   testJsonRoundTrip();
+  testUnusedTypesAreIgnored();
+  testInvalidJsonIsRejected();
+  testNestingIsBounded();
   testFraming();
   testWireFormat();
   testRejectedRequests();

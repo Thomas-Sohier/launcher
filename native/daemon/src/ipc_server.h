@@ -25,7 +25,7 @@ class IpcServer {
   using ProtocolErrorHandler =
       std::function<void(int client_fd, const std::string& reason)>;
 
-  static constexpr std::size_t kMaxOutboundBytes = 4u * 1024u * 1024u;
+  static constexpr std::size_t kMaxOutboundBytes = 4u * kMaxFrameSize;
 
   IpcServer() = default;
   ~IpcServer();
@@ -69,8 +69,8 @@ class IpcServer {
   /// Returns true when buffered outbound bytes are waiting to be flushed.
   bool wantsWrite(int fd) const;
 
-  /// Enqueues a response frame to a single client and attempts immediate flush.
-  bool sendResponse(int fd, const DaemonResponse& response);
+  /// Enqueues a serialized reply to a single client and attempts immediate flush.
+  bool sendReply(int fd, const std::string& payload);
 
   /// Closes and removes a client without affecting any active session or other
   /// connected clients.

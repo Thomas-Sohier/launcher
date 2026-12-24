@@ -11,19 +11,16 @@ class DaemonClient {
   DaemonClient({
     required DaemonTransportConnector connector,
     this.requestTimeout = const Duration(seconds: 5),
-    int maxPayloadBytes = kDaemonMaxPayloadBytes,
   }) : assert(requestTimeout > Duration.zero, 'requestTimeout must be > 0'),
-       _connector = connector,
-       _encoder = FrameEncoder(maxPayloadBytes: maxPayloadBytes),
-       _decoder = FrameDecoder(maxPayloadBytes: maxPayloadBytes);
+       _connector = connector;
 
   static final Logger _log = Logger('launcher_daemon_client');
 
   final DaemonTransportConnector _connector;
   final Duration requestTimeout;
 
-  final FrameEncoder _encoder;
-  final FrameDecoder _decoder;
+  final FrameEncoder _encoder = const FrameEncoder();
+  final FrameDecoder _decoder = FrameDecoder();
 
   final Map<int, _PendingRequest> _pending = <int, _PendingRequest>{};
 
@@ -61,10 +58,7 @@ class DaemonClient {
   ///
   /// Throws [DaemonException] if disconnected, disposed, timed out, or if the
   /// daemon responds with `ok: false`.
-  Future<Map<String, Object?>> send(
-    DaemonCommand command, {
-    Duration? timeout,
-  }) {
+  Future<Map<String, Object?>> send(DaemonCommand command) {
     final transport = _transport;
     if (_disposed) {
       return Future<Map<String, Object?>>.error(
@@ -90,11 +84,10 @@ class DaemonClient {
     }
 
     final id = _nextId++;
-    final effectiveTimeout = timeout ?? requestTimeout;
     final frame = _encoder.encodeJson(command.toJson(id: id));
 
     final completer = Completer<Map<String, Object?>>();
-    final timer = Timer(effectiveTimeout, () {
+    final timer = Timer(requestTimeout, () {
       final pending = _pending.remove(id);
       if (pending == null || pending.completer.isCompleted) return;
       pending.completer.completeError(
@@ -103,7 +96,7 @@ class DaemonClient {
             code: DaemonErrorCodes.timeout,
             message:
                 'Request "${command.cmd}" timed out after '
-                '${effectiveTimeout.inMilliseconds} ms',
+                '${requestTimeout.inMilliseconds} ms',
           ),
           cmd: command.cmd,
           requestId: id,
@@ -138,19 +131,8 @@ class DaemonClient {
   }
 
   /// Sends the v1 `hello` handshake command.
-  Future<Map<String, Object?>> sendHello({
-    int protocolVersion = kDaemonProtocolVersion,
-    String? clientName,
-    String? clientVersion,
-    Duration? timeout,
-  }) => send(
-    DaemonCommand.hello(
-      protocolVersion: protocolVersion,
-      clientName: clientName,
-      clientVersion: clientVersion,
-    ),
-    timeout: timeout,
-  );
+  Future<Map<String, Object?>> sendHello({String? clientName}) =>
+      send(DaemonCommand.hello(clientName: clientName));
 
   /// Releases the transport and fails every pending request.
   Future<void> dispose() async {

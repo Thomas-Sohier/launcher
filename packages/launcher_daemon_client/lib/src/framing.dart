@@ -4,8 +4,9 @@ import 'dart:typed_data';
 /// Size of the binary length prefix preceding every IPC JSON frame.
 const int kDaemonFrameHeaderBytes = 4;
 
-/// Maximum permitted UTF-8 JSON payload length (1 MiB).
-const int kDaemonMaxPayloadBytes = 1024 * 1024;
+/// Maximum permitted UTF-8 JSON payload length, same as the daemon's
+/// `kMaxFrameSize`.
+const int kDaemonMaxPayloadBytes = 64 * 1024;
 
 /// Raised when an incoming or outgoing IPC frame violates framing or JSON rules.
 class DaemonFramingException implements Exception {

@@ -26,16 +26,11 @@ enum DaemonOsdKind { volume, brightness, battery, toast, info, error }
 class DaemonCommand {
   DaemonCommand(this.cmd, {Map<String, Object?> params = const {}})
     : params = Map<String, Object?>.unmodifiable(params);
-  factory DaemonCommand.hello({
-    int protocolVersion = kDaemonProtocolVersion,
-    String? clientName,
-    String? clientVersion,
-  }) => DaemonCommand(
+  factory DaemonCommand.hello({String? clientName}) => DaemonCommand(
     DaemonCommands.hello,
     params: <String, Object?>{
-      'protocolVersion': protocolVersion,
+      'protocolVersion': kDaemonProtocolVersion,
       if (clientName != null) 'clientName': clientName,
-      if (clientVersion != null) 'clientVersion': clientVersion,
     },
   );
 
@@ -74,14 +69,6 @@ class DaemonErrorDto {
 
   final String code;
   final String message;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DaemonErrorDto && other.code == code && other.message == message;
-
-  @override
-  int get hashCode => Object.hash(code, message);
 
   @override
   String toString() => 'DaemonErrorDto(code: $code, message: $message)';
