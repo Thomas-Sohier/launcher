@@ -2,20 +2,18 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <variant>
 #include <vector>
+
+#include <poll.h>
+#include <sys/timerfd.h>
+#include <unistd.h>
 
 #include "osd_wayland.h"
 
 namespace {
 
-using switch_launcher::daemon::OsdDimensions;
-using switch_launcher::daemon::OsdKind;
-using switch_launcher::daemon::OsdPlacement;
-using switch_launcher::daemon::OsdRequest;
-using switch_launcher::daemon::OsdSurfaceState;
-using switch_launcher::daemon::OsdTimerState;
-using switch_launcher::daemon::osdDimensionsFor;
-using switch_launcher::daemon::renderOsdToBuffer;
+using namespace switch_launcher::daemon;
 
 struct PixelCounts {
   size_t non_zero = 0;
@@ -50,115 +48,77 @@ PixelCounts inspectBuffer(const std::vector<uint8_t>& buf,
   return counts;
 }
 
-void testOsdTimerStateDefaults() {
-  OsdTimerState state;
-  assert(!state.active());
-  assert(!state.current().has_value());
-  assert(state.remainingMs(0) == 0);
-  assert(!state.tick(1000));
-
-  // Volume: top-left, 1500 ms default.
-  OsdRequest vol;
-  vol.kind = OsdKind::kVolume;
-  vol.level = 45;
-  state.show(vol, 1000);
-  assert(state.active());
-  assert(state.placement() == OsdPlacement::kTopLeft);
-  assert(state.durationMs() == 1500);
-  assert(state.expiresAtMs() == 2500);
-  assert(state.remainingMs(1500) == 1000);
-  assert(!state.tick(2499));
-  assert(state.active());
-  assert(state.tick(2500));
-  assert(!state.active());
-  assert(!state.current().has_value());
-  // Calling tick again after expiration returns false.
-  assert(!state.tick(3000));
-
-  // Brightness: top-left, 1500 ms default.
-  OsdRequest bright;
-  bright.kind = OsdKind::kBrightness;
-  bright.level = 80;
-  state.show(bright, 5000);
-  assert(state.placement() == OsdPlacement::kTopLeft);
-  assert(state.durationMs() == 1500);
-  assert(state.expiresAtMs() == 6500);
-
-  // Replacement resets timer and switches placement cleanly.
-  OsdRequest battery;
-  battery.kind = OsdKind::kBattery;
-  battery.level = 11;
-  battery.text = "Low battery: 11%";
-  state.show(battery, 5200);
-  assert(state.active());
-  assert(state.placement() == OsdPlacement::kBottomCenter);
-  assert(state.durationMs() == 4000);
-  assert(state.expiresAtMs() == 9200);
-  assert(state.current().has_value());
-  assert(state.current()->kind == OsdKind::kBattery);
-  assert(!state.tick(6500));
-  assert(state.tick(9200));
-  assert(!state.active());
-
-  // Toast: bottom-center, 4000 ms default + explicit custom duration.
-  OsdRequest toast;
-  toast.kind = OsdKind::kToast;
-  toast.text = "Profile saved";
-  state.show(toast, 100);
-  assert(state.placement() == OsdPlacement::kBottomCenter);
-  assert(state.durationMs() == 4000);
-
-  toast.duration_ms = 2200;
-  state.show(toast, 200);
-  assert(state.durationMs() == 2200);
-  assert(state.expiresAtMs() == 2400);
-
-  state.hide();
-  assert(!state.active());
-  assert(state.remainingMs(500) == 0);
+void testPlacementAndDuration() {
+  OsdRequest request;
+  for (const OsdKind kind : {OsdKind::kVolume, OsdKind::kBrightness}) {
+    request.kind = kind;
+    assert(osdPlacementFor(kind) == OsdPlacement::kTopLeft);
+    assert(osdDurationMs(request) == 1500);
+  }
+  for (const OsdKind kind : {OsdKind::kBattery, OsdKind::kToast,
+                             OsdKind::kInfo, OsdKind::kError}) {
+    request.kind = kind;
+    assert(osdPlacementFor(kind) == OsdPlacement::kBottomCenter);
+    assert(osdDurationMs(request) == 4000);
+  }
+  request.duration_ms = 2200;
+  assert(osdDurationMs(request) == 2200);
+  request.duration_ms = 0;
+  assert(osdDurationMs(request) == 4000);
+  request.duration_ms = 1;
+  assert(osdDurationMs(request) == 100);
+  request.duration_ms = 3600000;
+  assert(osdDurationMs(request) == 60000);
 }
 
-void testOsdSurfaceStateProtocolSafety() {
-  OsdSurfaceState gate;
-  // Never commit before initial configure + ack_configure.
-  gate.onSurfaceCreated();
-  assert(!gate.configured());
-  assert(!gate.pendingCommit());
-  assert(!gate.requestCommit());
-  assert(gate.pendingCommit());
+// Whether [fd] becomes readable within [timeout_ms].
+bool readable(int fd, int timeout_ms) {
+  pollfd pfd{fd, POLLIN, 0};
+  return poll(&pfd, 1, timeout_ms) == 1;
+}
 
-  // First configure ack flushes the deferred buffer commit.
-  assert(gate.onConfigureAcked());
-  assert(gate.configured());
-  gate.onBufferCommitted();
-  assert(!gate.pendingCommit());
+// The only expiry path of the OSD: WaylandOsd hides when this timer elapses.
+void testExpiryTimer() {
+  const int fd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+  assert(fd >= 0);
+  assert(!takeOsdExpiry(fd));
 
-  // Subsequent show while still mapped & configured can commit immediately.
-  assert(gate.requestCommit());
-  gate.onBufferCommitted();
-  assert(!gate.pendingCommit());
+  assert(armOsdTimer(fd, 1));
+  assert(readable(fd, 1000));
+  assert(takeOsdExpiry(fd));
+  assert(!takeOsdExpiry(fd));  // Once only.
 
-  // Compositor-initiated reconfigure without a pending buffer does not trigger
-  // an unsolicited commit.
-  assert(!gate.onConfigureAcked());
-  assert(gate.configured());
+  // A new request replaces the pending expiry, even an elapsed one.
+  assert(armOsdTimer(fd, 1));
+  assert(readable(fd, 1000));
+  assert(armOsdTimer(fd, 60000));
+  assert(!takeOsdExpiry(fd));
 
-  // Hide / unmap / destroy MUST clear configured state so re-show waits for a
-  // fresh configure + ack_configure handshake.
-  gate.onUnmapped();
-  assert(!gate.configured());
-  assert(!gate.pendingCommit());
-  assert(!gate.requestCommit());
-  assert(gate.pendingCommit());
-  assert(gate.onConfigureAcked());
-  gate.onBufferCommitted();
+  assert(armOsdTimer(fd, 1));
+  assert(armOsdTimer(fd, 0));  // Hidden before expiry.
+  assert(!readable(fd, 20));
+  assert(!takeOsdExpiry(fd));
+  close(fd);
+}
 
-  // Hide before configure arrives cancels the deferred commit.
-  gate.onSurfaceCreated();
-  assert(!gate.requestCommit());
-  gate.onUnmapped();
-  assert(!gate.pendingCommit());
-  assert(!gate.onConfigureAcked());
+void testSurfaceStates() {
+  OsdState state;
+  assert(std::holds_alternative<OsdHidden>(state));
+  assert(osdSurfaceOf(state) == nullptr);
+  // A stray configure does not reveal anything.
+  assert(!acknowledgeConfigure(state));
+  assert(std::holds_alternative<OsdHidden>(state));
+
+  // The first configure commits the awaiting buffer.
+  state = OsdAwaitingConfigure{OsdSurface{.width = 340, .height = 64}};
+  assert(osdSurfaceOf(state)->width == 340);
+  assert(acknowledgeConfigure(state));
+  assert(std::holds_alternative<OsdReady>(state));
+  assert(osdSurfaceOf(state)->height == 64);
+
+  // A reconfigure does not trigger an unsolicited commit.
+  assert(!acknowledgeConfigure(state));
+  assert(std::holds_alternative<OsdReady>(state));
 }
 
 void testRenderOsdToBuffer() {
@@ -239,8 +199,9 @@ void testRenderOsdToBuffer() {
 }  // namespace
 
 int main() {
-  testOsdTimerStateDefaults();
-  testOsdSurfaceStateProtocolSafety();
+  testPlacementAndDuration();
+  testExpiryTimer();
+  testSurfaceStates();
   testRenderOsdToBuffer();
   std::puts("osd_test: all assertions passed");
   return 0;

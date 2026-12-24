@@ -3,7 +3,7 @@
 #include "protocol.h"
 
 #include <cstdint>
-#include <optional>
+#include <variant>
 #include <vector>
 
 struct wl_buffer;
@@ -32,109 +32,47 @@ struct OsdDimensions {
   int height = 0;
 };
 
-/// Pure, testable state machine tracking the active OSD request, placement,
-/// replacement semantics, and auto-hide deadline.
-class OsdTimerState {
- public:
-  static constexpr int64_t kVolumeBrightnessDurationMs = 1500;
-  static constexpr int64_t kBatteryToastDurationMs = 4000;
-  static constexpr int64_t kMinDurationMs = 100;
-  static constexpr int64_t kMaxDurationMs = 60000;
+/// Where a kind of OSD is anchored.
+OsdPlacement osdPlacementFor(OsdKind kind) noexcept;
 
-  static constexpr int64_t defaultDurationMs(OsdKind kind) noexcept {
-    switch (kind) {
-      case OsdKind::kVolume:
-      case OsdKind::kBrightness:
-        return kVolumeBrightnessDurationMs;
-      case OsdKind::kBattery:
-      case OsdKind::kToast:
-      case OsdKind::kInfo:
-      case OsdKind::kError:
-        return kBatteryToastDurationMs;
-    }
-    return kBatteryToastDurationMs;
-  }
+/// How long [request] stays on screen: its own positive duration, else the
+/// default of its kind, clamped to [100 ms, 60 s].
+int64_t osdDurationMs(const OsdRequest& request) noexcept;
 
-  static constexpr OsdPlacement placementFor(OsdKind kind) noexcept {
-    switch (kind) {
-      case OsdKind::kVolume:
-      case OsdKind::kBrightness:
-        return OsdPlacement::kTopLeft;
-      case OsdKind::kBattery:
-      case OsdKind::kToast:
-      case OsdKind::kInfo:
-      case OsdKind::kError:
-        return OsdPlacement::kBottomCenter;
-    }
-    return OsdPlacement::kBottomCenter;
-  }
+/// Arms [timer_fd] (a timerfd) once, replacing any pending expiry. 0 disarms.
+bool armOsdTimer(int timer_fd, int64_t duration_ms) noexcept;
 
-  /// Displays [request] at [now_ms], cleanly replacing any active OSD.
-  void show(const OsdRequest& request, int64_t now_ms);
+/// Consumes the expiry of a non-blocking timerfd. True if it had elapsed.
+bool takeOsdExpiry(int timer_fd) noexcept;
 
-  /// Advances the state machine to [now_ms]. Returns true exactly once when
-  /// the active OSD expires and should be hidden.
-  bool tick(int64_t now_ms) noexcept;
-
-  /// Explicitly clears the active OSD.
-  void hide() noexcept;
-
-  bool active() const noexcept { return active_; }
-  const std::optional<OsdRequest>& current() const noexcept { return current_; }
-  OsdPlacement placement() const noexcept { return placement_; }
-  int64_t startedAtMs() const noexcept { return started_at_ms_; }
-  int64_t expiresAtMs() const noexcept { return expires_at_ms_; }
-  int64_t durationMs() const noexcept { return duration_ms_; }
-  int64_t remainingMs(int64_t now_ms) const noexcept;
-
- private:
-  bool active_ = false;
-  std::optional<OsdRequest> current_;
-  OsdPlacement placement_ = OsdPlacement::kTopLeft;
-  int64_t started_at_ms_ = 0;
-  int64_t expires_at_ms_ = 0;
-  int64_t duration_ms_ = 0;
+/// The layer surface currently requested from the compositor.
+struct OsdSurface {
+  wl_surface* surface = nullptr;
+  zwlr_layer_surface_v1* layer = nullptr;
+  wl_region* input_region = nullptr;
+  OsdPlacement placement = OsdPlacement::kTopLeft;
+  int width = 0;
+  int height = 0;
 };
 
-/// Pure state machine tracking zwlr_layer_surface_v1 configure/ack/unmap
-/// gating so a buffer is never attached or committed before the compositor
-/// sends configure + ack_configure (including after hide/unmap or recreation).
-class OsdSurfaceState {
- public:
-  void onSurfaceCreated() noexcept {
-    configured_ = false;
-    pending_commit_ = false;
-  }
-
-  /// Marks a rendered buffer as ready to commit. Returns true only when the
-  /// surface is already configured and safe to attach/commit immediately.
-  bool requestCommit() noexcept {
-    pending_commit_ = true;
-    return configured_;
-  }
-
-  /// Records that a configure event was acknowledged. Returns true if a
-  /// deferred buffer commit should now be flushed to the surface.
-  bool onConfigureAcked() noexcept {
-    configured_ = true;
-    return pending_commit_;
-  }
-
-  void onBufferCommitted() noexcept { pending_commit_ = false; }
-
-  /// Resets configure state whenever the surface is unmapped or destroyed.
-  void onUnmapped() noexcept {
-    configured_ = false;
-    pending_commit_ = false;
-  }
-
-  bool configured() const noexcept { return configured_; }
-  bool pendingCommit() const noexcept { return pending_commit_; }
-
- private:
-  bool configured_ = false;
-  bool pending_commit_ = false;
+struct OsdHidden {};
+/// Created, the latest buffer waits for the first configure: attaching one
+/// before it is a protocol error.
+struct OsdAwaitingConfigure {
+  OsdSurface surface;
 };
+/// Configured, buffers are committed as soon as they are rendered.
+struct OsdReady {
+  OsdSurface surface;
+};
+using OsdState = std::variant<OsdHidden, OsdAwaitingConfigure, OsdReady>;
+
+/// The surface of [state], or null when hidden.
+const OsdSurface* osdSurfaceOf(const OsdState& state) noexcept;
+
+/// Records an acknowledged configure. True when the awaiting buffer must now be
+/// committed.
+bool acknowledgeConfigure(OsdState& state) noexcept;
 
 /// Returns the surface pixel size for a given OSD request.
 OsdDimensions osdDimensionsFor(const OsdRequest& request) noexcept;
@@ -151,8 +89,7 @@ bool renderOsdToBuffer(const OsdRequest& request,
 /// Native Wayland SHM + Cairo mini-OSD rendered onto a dedicated
 /// zwlr_layer_shell_v1 overlay surface with an empty input region.
 ///
-/// When hidden, the surface receives a null buffer and is unmapped (0 GPU cost,
-/// 0 Flutter wakeups).
+/// Hiding destroys the surface (0 GPU cost, 0 Flutter wakeups).
 class WaylandOsd {
  public:
   WaylandOsd() = default;
@@ -168,16 +105,15 @@ class WaylandOsd {
   /// Disconnects and destroys all Wayland, SHM, and timerfd resources.
   void disconnect();
 
-  bool isConnected() const noexcept { return connected_; }
-  bool isVisible() const noexcept { return timer_state_.active(); }
-  const OsdTimerState& timerState() const noexcept { return timer_state_; }
+  bool isConnected() const noexcept { return display_ != nullptr; }
+  bool isVisible() const noexcept { return osdSurfaceOf(state_) != nullptr; }
 
   /// Renders [request] via Cairo, attaches the SHM buffer, commits the layer
   /// surface, and arms the auto-hide timerfd.
   bool show(const OsdRequest& request);
 
-  /// Unmaps and destroys the layer surface so the next show() goes through a
-  /// fresh configure/ack_configure handshake.
+  /// Destroys the layer surface, so the next show() goes through a fresh
+  /// configure/ack_configure handshake.
   void hide();
 
   /// File descriptors (wl_display fd and timerfd) for epoll integration.
@@ -212,14 +148,12 @@ class WaylandOsd {
 
   double uiScale() const noexcept;
   bool ensureSurface(OsdPlacement placement, int width, int height);
+  void destroyObjects(const OsdSurface& surface);
   void destroySurface();
   bool ensureShmSlot(ShmSlot& slot, int width, int height);
   void destroyShmSlot(ShmSlot& slot);
   void destroyAllShmSlots();
-  void commitPendingBuffer();
-  bool armTimer(int64_t duration_ms);
-  void disarmTimer();
-  static int64_t monotonicNowMs() noexcept;
+  void commitBuffer(const OsdSurface& surface);
 
   wl_display* display_ = nullptr;
   wl_registry* registry_ = nullptr;
@@ -230,13 +164,7 @@ class WaylandOsd {
   int output_width_ = 0;
   int output_height_ = 0;
 
-  wl_surface* surface_ = nullptr;
-  zwlr_layer_surface_v1* layer_surface_ = nullptr;
-  wl_region* empty_input_region_ = nullptr;
-  OsdPlacement surface_placement_ = OsdPlacement::kTopLeft;
-  int surface_width_ = 0;
-  int surface_height_ = 0;
-  OsdSurfaceState surface_state_;
+  OsdState state_;
 
   // Double-buffered SHM slots: alternating wl_buffer handles guarantees that
   // Gamescope/wlroots re-uploads updated pixels on rapid volume/brightness steps.
@@ -244,8 +172,6 @@ class WaylandOsd {
   int active_slot_ = 0;
 
   int timer_fd_ = -1;
-  bool connected_ = false;
-  OsdTimerState timer_state_;
 };
 
 }  // namespace switch_launcher::daemon

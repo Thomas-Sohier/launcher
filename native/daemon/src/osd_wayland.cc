@@ -1,12 +1,14 @@
 #include "osd_wayland.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+
+#include <sys/timerfd.h>
+#include <unistd.h>
 
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
 #include <cairo.h>
@@ -14,8 +16,6 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/mman.h>
-#include <sys/timerfd.h>
-#include <unistd.h>
 #include <wayland-client.h>
 
 #define namespace wl_namespace
@@ -32,9 +32,13 @@ constexpr int kLevelOsdHeight = 64;
 constexpr int kToastOsdWidth = 460;
 constexpr int kToastOsdHeight = 64;
 
-int64_t clampDurationMs(int64_t ms) noexcept {
-  return std::clamp(ms, OsdTimerState::kMinDurationMs,
-                    OsdTimerState::kMaxDurationMs);
+constexpr int64_t kLevelDurationMs = 1500;
+constexpr int64_t kNoticeDurationMs = 4000;
+constexpr int64_t kMinDurationMs = 100;
+constexpr int64_t kMaxDurationMs = 60000;
+
+bool isLevelKind(OsdKind kind) noexcept {
+  return kind == OsdKind::kVolume || kind == OsdKind::kBrightness;
 }
 
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
@@ -312,48 +316,51 @@ const wl_buffer_listener kBufferListener = {
 
 }  // namespace
 
-void OsdTimerState::show(const OsdRequest& request, int64_t now_ms) {
-  const int64_t raw_duration =
-      request.duration_ms.has_value() && *request.duration_ms > 0
-          ? *request.duration_ms
-          : defaultDurationMs(request.kind);
-  active_ = true;
-  current_ = request;
-  placement_ = placementFor(request.kind);
-  started_at_ms_ = now_ms;
-  duration_ms_ = clampDurationMs(raw_duration);
-  expires_at_ms_ = now_ms + duration_ms_;
+OsdPlacement osdPlacementFor(OsdKind kind) noexcept {
+  return isLevelKind(kind) ? OsdPlacement::kTopLeft
+                           : OsdPlacement::kBottomCenter;
 }
 
-bool OsdTimerState::tick(int64_t now_ms) noexcept {
-  if (!active_) {
-    return false;
-  }
-  if (now_ms >= expires_at_ms_) {
-    hide();
-    return true;
-  }
-  return false;
+int64_t osdDurationMs(const OsdRequest& request) noexcept {
+  const int64_t requested = request.duration_ms.value_or(0);
+  const int64_t fallback =
+      isLevelKind(request.kind) ? kLevelDurationMs : kNoticeDurationMs;
+  return std::clamp(requested > 0 ? requested : fallback, kMinDurationMs,
+                    kMaxDurationMs);
 }
 
-void OsdTimerState::hide() noexcept {
-  active_ = false;
-  current_.reset();
-  started_at_ms_ = 0;
-  expires_at_ms_ = 0;
-  duration_ms_ = 0;
+bool armOsdTimer(int timer_fd, int64_t duration_ms) noexcept {
+  struct itimerspec spec {};
+  spec.it_value.tv_sec = static_cast<time_t>(duration_ms / 1000);
+  spec.it_value.tv_nsec = static_cast<long>((duration_ms % 1000) * 1000000);
+  return timerfd_settime(timer_fd, 0, &spec, nullptr) == 0;
 }
 
-int64_t OsdTimerState::remainingMs(int64_t now_ms) const noexcept {
-  if (!active_) {
-    return 0;
+bool takeOsdExpiry(int timer_fd) noexcept {
+  uint64_t expirations = 0;
+  return read(timer_fd, &expirations, sizeof(expirations)) ==
+         static_cast<ssize_t>(sizeof(expirations));
+}
+
+const OsdSurface* osdSurfaceOf(const OsdState& state) noexcept {
+  if (const auto* awaiting = std::get_if<OsdAwaitingConfigure>(&state)) {
+    return &awaiting->surface;
   }
-  return std::max<int64_t>(0, expires_at_ms_ - now_ms);
+  if (const auto* ready = std::get_if<OsdReady>(&state)) {
+    return &ready->surface;
+  }
+  return nullptr;
+}
+
+bool acknowledgeConfigure(OsdState& state) noexcept {
+  const auto* awaiting = std::get_if<OsdAwaitingConfigure>(&state);
+  if (awaiting == nullptr) return false;
+  state = OsdReady{awaiting->surface};
+  return true;
 }
 
 OsdDimensions osdDimensionsFor(const OsdRequest& request) noexcept {
-  if (request.kind == OsdKind::kVolume ||
-      request.kind == OsdKind::kBrightness) {
+  if (isLevelKind(request.kind)) {
     return {kLevelOsdWidth, kLevelOsdHeight};
   }
   return {kToastOsdWidth, kToastOsdHeight};
@@ -506,12 +513,6 @@ WaylandOsd::~WaylandOsd() {
   disconnect();
 }
 
-int64_t WaylandOsd::monotonicNowMs() noexcept {
-  using namespace std::chrono;
-  return duration_cast<milliseconds>(steady_clock::now().time_since_epoch())
-      .count();
-}
-
 void WaylandOsd::onRegistryGlobal(wl_registry* registry,
                                   uint32_t name,
                                   const char* interface,
@@ -548,13 +549,13 @@ void WaylandOsd::onLayerSurfaceConfigure(zwlr_layer_surface_v1* layer_surface,
                                          uint32_t,
                                          uint32_t) {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  if (layer_surface == nullptr || layer_surface != layer_surface_) {
+  const OsdSurface* current = osdSurfaceOf(state_);
+  if (current == nullptr || layer_surface != current->layer) {
     return;
   }
   zwlr_layer_surface_v1_ack_configure(layer_surface, serial);
-  const bool should_commit = surface_state_.onConfigureAcked();
-  if (should_commit && timer_state_.active()) {
-    commitPendingBuffer();
+  if (acknowledgeConfigure(state_)) {
+    commitBuffer(*osdSurfaceOf(state_));
   } else if (display_ != nullptr) {
     wl_display_flush(display_);
   }
@@ -566,8 +567,9 @@ void WaylandOsd::onLayerSurfaceConfigure(zwlr_layer_surface_v1* layer_surface,
 
 void WaylandOsd::onLayerSurfaceClosed(zwlr_layer_surface_v1* layer_surface) {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  if (layer_surface != nullptr && layer_surface_ != nullptr &&
-      layer_surface != layer_surface_) {
+  const OsdSurface* current = osdSurfaceOf(state_);
+  if (layer_surface != nullptr && current != nullptr &&
+      layer_surface != current->layer) {
     return;
   }
 #else
@@ -603,7 +605,7 @@ bool WaylandOsd::connect() {
 #if !defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
   return false;
 #else
-  if (connected_) {
+  if (isConnected()) {
     return true;
   }
 
@@ -647,15 +649,12 @@ bool WaylandOsd::connect() {
     return false;
   }
 
-  connected_ = true;
   return true;
 #endif
 }
 
 void WaylandOsd::disconnect() {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  disarmTimer();
-  timer_state_.hide();
   destroySurface();
   destroyAllShmSlots();
 
@@ -690,7 +689,6 @@ void WaylandOsd::disconnect() {
     display_ = nullptr;
   }
 #endif
-  connected_ = false;
 }
 
 bool WaylandOsd::ensureSurface(OsdPlacement placement, int width, int height) {
@@ -700,88 +698,85 @@ bool WaylandOsd::ensureSurface(OsdPlacement placement, int width, int height) {
   (void)height;
   return false;
 #else
-  if (!connected_ || compositor_ == nullptr || layer_shell_ == nullptr) {
+  if (!isConnected() || compositor_ == nullptr || layer_shell_ == nullptr) {
     return false;
   }
 
-  if (surface_ != nullptr && layer_surface_ != nullptr &&
-      (surface_placement_ != placement || surface_width_ != width ||
-       surface_height_ != height)) {
+  if (const OsdSurface* current = osdSurfaceOf(state_)) {
+    if (current->placement == placement && current->width == width &&
+        current->height == height) {
+      return true;
+    }
     destroySurface();
   }
 
-  if (surface_ == nullptr) {
-    surface_ = wl_compositor_create_surface(compositor_);
-    if (surface_ == nullptr) {
-      return false;
-    }
-
-    // Empty input region so all clicks, touches, and keys pass through.
-    empty_input_region_ = wl_compositor_create_region(compositor_);
-    if (empty_input_region_ != nullptr) {
-      wl_surface_set_input_region(surface_, empty_input_region_);
-    }
-
-    layer_surface_ = zwlr_layer_shell_v1_get_layer_surface(
-        layer_shell_, surface_, nullptr, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
-        "switch-osd");
-    if (layer_surface_ == nullptr) {
-      destroySurface();
-      return false;
-    }
-
-    zwlr_layer_surface_v1_add_listener(layer_surface_, &kLayerSurfaceListener,
-                                       this);
-    zwlr_layer_surface_v1_set_keyboard_interactivity(
-        layer_surface_, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
-    zwlr_layer_surface_v1_set_exclusive_zone(layer_surface_, 0);
-
-    surface_placement_ = placement;
-    surface_width_ = width;
-    surface_height_ = height;
-    surface_state_.onSurfaceCreated();
-
-    const int margin = static_cast<int>(std::lround(24.0 * uiScale()));
-    const int bottom_margin = static_cast<int>(std::lround(32.0 * uiScale()));
-    if (placement == OsdPlacement::kTopLeft) {
-      zwlr_layer_surface_v1_set_anchor(layer_surface_,
-                                       ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
-                                           ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT);
-      zwlr_layer_surface_v1_set_margin(layer_surface_, margin, 0, 0, margin);
-    } else {
-      zwlr_layer_surface_v1_set_anchor(layer_surface_,
-                                       ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
-      zwlr_layer_surface_v1_set_margin(layer_surface_, 0, 0, bottom_margin, 0);
-    }
-    zwlr_layer_surface_v1_set_size(layer_surface_,
-                                   static_cast<uint32_t>(width),
-                                   static_cast<uint32_t>(height));
-    wl_surface_commit(surface_);
-    wl_display_flush(display_);
+  OsdSurface next{.placement = placement, .width = width, .height = height};
+  next.surface = wl_compositor_create_surface(compositor_);
+  if (next.surface == nullptr) {
+    return false;
   }
 
+  // Empty input region so all clicks, touches, and keys pass through.
+  next.input_region = wl_compositor_create_region(compositor_);
+  if (next.input_region != nullptr) {
+    wl_surface_set_input_region(next.surface, next.input_region);
+  }
+
+  next.layer = zwlr_layer_shell_v1_get_layer_surface(
+      layer_shell_, next.surface, nullptr, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
+      "switch-osd");
+  if (next.layer == nullptr) {
+    destroyObjects(next);
+    return false;
+  }
+
+  zwlr_layer_surface_v1_add_listener(next.layer, &kLayerSurfaceListener, this);
+  zwlr_layer_surface_v1_set_keyboard_interactivity(
+      next.layer, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
+  zwlr_layer_surface_v1_set_exclusive_zone(next.layer, 0);
+
+  const int margin = static_cast<int>(std::lround(24.0 * uiScale()));
+  const int bottom_margin = static_cast<int>(std::lround(32.0 * uiScale()));
+  if (placement == OsdPlacement::kTopLeft) {
+    zwlr_layer_surface_v1_set_anchor(next.layer,
+                                     ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+                                         ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT);
+    zwlr_layer_surface_v1_set_margin(next.layer, margin, 0, 0, margin);
+  } else {
+    zwlr_layer_surface_v1_set_anchor(next.layer,
+                                     ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
+    zwlr_layer_surface_v1_set_margin(next.layer, 0, 0, bottom_margin, 0);
+  }
+  zwlr_layer_surface_v1_set_size(next.layer, static_cast<uint32_t>(width),
+                                 static_cast<uint32_t>(height));
+  wl_surface_commit(next.surface);
+  wl_display_flush(display_);
+  state_ = OsdAwaitingConfigure{next};
   return true;
 #endif
 }
 
-void WaylandOsd::destroySurface() {
+void WaylandOsd::destroyObjects(const OsdSurface& surface) {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  surface_state_.onUnmapped();
-  surface_width_ = 0;
-  surface_height_ = 0;
-  if (layer_surface_ != nullptr) {
-    zwlr_layer_surface_v1_destroy(layer_surface_);
-    layer_surface_ = nullptr;
+  if (surface.layer != nullptr) {
+    zwlr_layer_surface_v1_destroy(surface.layer);
   }
-  if (empty_input_region_ != nullptr) {
-    wl_region_destroy(empty_input_region_);
-    empty_input_region_ = nullptr;
+  if (surface.input_region != nullptr) {
+    wl_region_destroy(surface.input_region);
   }
-  if (surface_ != nullptr) {
-    wl_surface_destroy(surface_);
-    surface_ = nullptr;
+  if (surface.surface != nullptr) {
+    wl_surface_destroy(surface.surface);
   }
+#else
+  (void)surface;
 #endif
+}
+
+void WaylandOsd::destroySurface() {
+  if (const OsdSurface* current = osdSurfaceOf(state_)) {
+    destroyObjects(*current);
+  }
+  state_ = OsdHidden{};
 }
 
 bool WaylandOsd::ensureShmSlot(ShmSlot& slot, int width, int height) {
@@ -791,7 +786,7 @@ bool WaylandOsd::ensureShmSlot(ShmSlot& slot, int width, int height) {
   (void)height;
   return false;
 #else
-  if (!connected_ || shm_ == nullptr || width <= 0 || height <= 0) {
+  if (!isConnected() || shm_ == nullptr || width <= 0 || height <= 0) {
     return false;
   }
   if (slot.pool == nullptr || slot.data == nullptr || slot.width != width ||
@@ -881,53 +876,26 @@ void WaylandOsd::destroyAllShmSlots() {
   active_slot_ = 0;
 }
 
-void WaylandOsd::commitPendingBuffer() {
+void WaylandOsd::commitBuffer(const OsdSurface& surface) {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
   ShmSlot& slot = slots_[active_slot_];
-  if (surface_ == nullptr || layer_surface_ == nullptr ||
-      slot.buffer == nullptr || display_ == nullptr ||
-      !surface_state_.configured()) {
+  if (slot.buffer == nullptr || display_ == nullptr) {
     return;
   }
   // Transfer ownership of the committed wl_buffer to kBufferListener (it will
   // be destroyed automatically on wl_buffer::release).
   wl_buffer* committed = slot.buffer;
   slot.buffer = nullptr;
-  wl_surface_attach(surface_, committed, 0, 0);
+  wl_surface_attach(surface.surface, committed, 0, 0);
   if (compositor_ != nullptr && wl_compositor_get_version(compositor_) >= 4) {
-    wl_surface_damage_buffer(surface_, 0, 0, slot.width, slot.height);
+    wl_surface_damage_buffer(surface.surface, 0, 0, slot.width, slot.height);
   } else {
-    wl_surface_damage(surface_, 0, 0, slot.width, slot.height);
+    wl_surface_damage(surface.surface, 0, 0, slot.width, slot.height);
   }
-  wl_surface_commit(surface_);
+  wl_surface_commit(surface.surface);
   wl_display_flush(display_);
-  surface_state_.onBufferCommitted();
-#endif
-}
-
-bool WaylandOsd::armTimer(int64_t duration_ms) {
-#if !defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  (void)duration_ms;
-  return false;
 #else
-  if (timer_fd_ < 0) {
-    return false;
-  }
-  struct itimerspec spec {};
-  spec.it_value.tv_sec = static_cast<time_t>(duration_ms / 1000);
-  spec.it_value.tv_nsec =
-      static_cast<long>((duration_ms % 1000) * 1000000LL);
-  return timerfd_settime(timer_fd_, 0, &spec, nullptr) == 0;
-#endif
-}
-
-void WaylandOsd::disarmTimer() {
-#if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  if (timer_fd_ < 0) {
-    return;
-  }
-  struct itimerspec spec {};
-  timerfd_settime(timer_fd_, 0, &spec, nullptr);
+  (void)surface;
 #endif
 }
 
@@ -936,7 +904,7 @@ bool WaylandOsd::show(const OsdRequest& request) {
   (void)request;
   return false;
 #else
-  if (!connected_) {
+  if (!isConnected()) {
     return false;
   }
 
@@ -944,7 +912,7 @@ bool WaylandOsd::show(const OsdRequest& request) {
   const double scale = uiScale();
   const int width = static_cast<int>(std::lround(base.width * scale));
   const int height = static_cast<int>(std::lround(base.height * scale));
-  const OsdPlacement placement = OsdTimerState::placementFor(request.kind);
+  const OsdPlacement placement = osdPlacementFor(request.kind);
 
   const int next_slot = 1 - active_slot_;
   if (!ensureShmSlot(slots_[next_slot], width, height)) {
@@ -959,23 +927,23 @@ bool WaylandOsd::show(const OsdRequest& request) {
     return false;
   }
 
-  timer_state_.show(request, monotonicNowMs());
-  if (surface_state_.requestCommit()) {
-    commitPendingBuffer();
+  if (const auto* ready = std::get_if<OsdReady>(&state_)) {
+    commitBuffer(ready->surface);
   }
-  return armTimer(timer_state_.durationMs());
+  return armOsdTimer(timer_fd_, osdDurationMs(request));
 #endif
 }
 
 void WaylandOsd::hide() {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  disarmTimer();
-  timer_state_.hide();
+  if (timer_fd_ >= 0) {
+    armOsdTimer(timer_fd_, 0);
+  }
   // Destroy the layer surface rather than attaching a null buffer so the next
   // show() always runs a fresh initial-commit -> configure -> ack_configure
   // handshake (avoids wlroots/Gamescope "layer_surface has never been
   // configured" protocol errors after unmap).
-  const bool had_surface = (surface_ != nullptr || layer_surface_ != nullptr);
+  const bool had_surface = isVisible();
   destroySurface();
   if (had_surface && display_ != nullptr) {
     wl_display_flush(display_);
@@ -1001,13 +969,8 @@ std::vector<int> WaylandOsd::pollFds() const {
 
 void WaylandOsd::dispatchEvents() {
 #if defined(SWITCH_DAEMON_HAVE_OSD_WAYLAND)
-  if (timer_fd_ >= 0) {
-    uint64_t expirations = 0;
-    while (read(timer_fd_, &expirations, sizeof(expirations)) > 0) {
-      if (expirations > 0) {
-        hide();
-      }
-    }
+  if (timer_fd_ >= 0 && takeOsdExpiry(timer_fd_)) {
+    hide();
   }
 
   if (display_ == nullptr) {
