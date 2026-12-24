@@ -112,7 +112,7 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
     wl_surface_add_listener(surface->surface, &kSurfaceListener, this);
   }
 
-  const int scale = std::max(1, output_scale_);
+  const int scale = outputScale();
   const SurfaceSize size{
       .width = std::max(1, options_.default_width),
       .height = std::max(1, options_.default_height),
@@ -184,8 +184,10 @@ bool WaylandBackend::createRole(Surface& surface, SurfaceRole role) {
     return true;
   }
 
+  const Output* output = shownOutput();
   surface.layer_surface = zwlr_layer_shell_v1_get_layer_surface(
-      layer_shell_, surface.surface, shownOutput(),
+      layer_shell_, surface.surface,
+      output == nullptr ? nullptr : output->proxy,
       ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, options_.guide_namespace.c_str());
   if (surface.layer_surface == nullptr) {
     return false;
@@ -390,13 +392,8 @@ void WaylandBackend::applyInputRegion(Surface& surface, bool empty) {
 }
 
 double WaylandBackend::refreshRate() const {
-  const wl_output* shown = shownOutput();
-  for (const auto& output : outputs_) {
-    if (output->proxy == shown) {
-      return output->refresh_mhz / 1000.0;
-    }
-  }
-  return 0.0;
+  const Output* output = shownOutput();
+  return output == nullptr ? 0.0 : output->refresh_mhz / 1000.0;
 }
 
 bool WaylandBackend::frameCallbackPending() const {
@@ -414,15 +411,40 @@ void WaylandBackend::dropFrameCallback(Surface& surface) {
   }
 }
 
-wl_output* WaylandBackend::firstOutput() const noexcept {
-  return outputs_.empty() ? nullptr : outputs_.front()->proxy;
+const WaylandBackend::Output* WaylandBackend::shownOutput() const noexcept {
+  for (const auto& output : outputs_) {
+    if (output->proxy == main_output_) {
+      return output.get();
+    }
+  }
+  return outputs_.empty() ? nullptr : outputs_.front().get();
 }
 
-wl_output* WaylandBackend::shownOutput() const noexcept {
-  return main_output_ != nullptr ? main_output_ : firstOutput();
+int WaylandBackend::outputScale() const noexcept {
+  const Output* output = shownOutput();
+  return output == nullptr ? 1 : output->scale;
 }
 
-void WaylandBackend::notifyDisplayChanged() {
+void WaylandBackend::applyOutputScale() {
+  const double scale = outputScale();
+  std::vector<ViewId> resized;
+  {
+    const std::lock_guard<std::mutex> lock(views_.mutex);
+    for (auto& [id, view] : views_.views) {
+      SurfaceSize size = view.state.size;
+      size.pixel_ratio = scale;
+      if (resizeView(view, size)) {
+        resized.push_back(id);
+      }
+    }
+  }
+  for (const ViewId id : resized) {
+    notifyViewChanged(id);
+  }
+}
+
+void WaylandBackend::onDisplayChanged() {
+  applyOutputScale();
   if (display_changed_) {
     display_changed_();
   }
@@ -613,7 +635,7 @@ void WaylandBackend::onRegistryGlobalRemove(void* data,
   }
   wl_output_destroy((*removed)->proxy);
   self->outputs_.erase(removed);
-  self->notifyDisplayChanged();
+  self->onDisplayChanged();
 }
 
 void WaylandBackend::onXdgWmBasePing(void* data,
@@ -774,42 +796,28 @@ void WaylandBackend::onSurfaceEnter(void* data,
   (void)surface;
   auto* self = static_cast<WaylandBackend*>(data);
   self->main_output_ = output;
-  self->notifyDisplayChanged();
+  self->onDisplayChanged();
 }
 
 void WaylandBackend::onSurfaceLeave(void* data,
                                     wl_surface* surface,
                                     wl_output* output) {
+  // Also sent when a game covers the home: its screen is still the right one.
+  (void)data;
   (void)surface;
-  auto* self = static_cast<WaylandBackend*>(data);
-  if (self->main_output_ == output) {
-    self->main_output_ = nullptr;
-    self->notifyDisplayChanged();
-  }
+  (void)output;
 }
 
 void WaylandBackend::onOutputScale(void* data,
                                    wl_output* output,
                                    int32_t factor) {
   auto* self = static_cast<WaylandBackend*>(data);
-  if (output != self->firstOutput()) {
-    return;
-  }
-  self->output_scale_ = std::max(1, factor);
-  std::vector<ViewId> resized;
-  {
-    const std::lock_guard<std::mutex> lock(self->views_.mutex);
-    for (auto& [id, view] : self->views_.views) {
-      SurfaceSize size = view.state.size;
-      size.pixel_ratio = static_cast<double>(self->output_scale_);
-      if (self->resizeView(view, size)) {
-        resized.push_back(id);
-      }
+  for (const auto& known : self->outputs_) {
+    if (known->proxy == output) {
+      known->scale = std::max(1, factor);
     }
   }
-  for (const ViewId id : resized) {
-    self->notifyViewChanged(id);
-  }
+  self->applyOutputScale();
 }
 
 void WaylandBackend::onOutputGeometry(void* data,
@@ -849,7 +857,7 @@ void WaylandBackend::onOutputMode(void* data,
   for (const auto& known : self->outputs_) {
     if (known->proxy == output && known->refresh_mhz != refresh) {
       known->refresh_mhz = refresh;
-      self->notifyDisplayChanged();
+      self->onDisplayChanged();
     }
   }
 }

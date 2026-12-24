@@ -106,8 +106,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   sous gamescope, sans déchirement (`eglSwapInterval(0)`) ni saccade, et suivi
   d'un passage 60 / 90 / 144 Hz sans relancer. Même essai en branchant un écran
   externe.
-- [ ] **Embedder sous Wayland avec deux écrans** : la fréquence suit l'écran de
-  l'accueil, mais l'échelle et la place du Guide viennent toujours du premier.
+- [ ] **Embedder sous Wayland avec deux écrans** : la fréquence, l'échelle et la
+  place du Guide suivent l'écran de l'accueil (vérifié dans un Sway sans écran).
+  La fenêtre du Guide reste ensuite sur l'écran où elle a été créée, tant qu'il
+  est branché. À vérifier avec un vrai écran externe.
 - [ ] **Entrées de l'embedder** : tactile de la Legion Go (XInput2 sous
   gamescope, `wl_touch` sous Sway : jamais reçu de vrai appui), souris, clavier
   AZERTY dans les champs de texte, clavier branché et retiré en marche, et

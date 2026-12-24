@@ -115,6 +115,7 @@ class WaylandBackend final : public SurfaceBackend,
     uint32_t name = 0;  // of the registry global
     wl_output* proxy = nullptr;
     int refresh_mhz = 0;  // 0 until its current mode is known
+    int scale = 1;
   };
 
   using Views = ViewStore<std::unique_ptr<Surface>>;
@@ -140,11 +141,12 @@ class WaylandBackend final : public SurfaceBackend,
   void unmap(Surface& surface);
   static void dropFrameCallback(Surface& surface);
 
-  // The first output: it gives the scale and takes the Guide.
-  wl_output* firstOutput() const noexcept;
-  // The screen of the main view, where the Guide opens too.
-  wl_output* shownOutput() const noexcept;
-  void notifyDisplayChanged();
+  // The screen of the main view, else the first one: it gives the refresh rate
+  // and the scale, and the Guide opens there. Null without any screen.
+  const Output* shownOutput() const noexcept;
+  int outputScale() const noexcept;
+  void applyOutputScale();
+  void onDisplayChanged();
 
   // Wayland callbacks
   static void onRegistryGlobal(void* data,
@@ -204,11 +206,10 @@ class WaylandBackend final : public SurfaceBackend,
   wl_shm* shm_ = nullptr;
   std::unique_ptr<WaylandSeat> seat_;
   std::vector<std::unique_ptr<Output>> outputs_;
-  // The one the main surface is on, null before it is shown.
+  // The last one the main surface entered, null before it is shown.
   wl_output* main_output_ = nullptr;
   xdg_wm_base* xdg_wm_base_ = nullptr;
   zwlr_layer_shell_v1* layer_shell_ = nullptr;
-  int output_scale_ = 1;
 
   ViewChangedHandler view_changed_;
   std::function<void()> frame_done_;
