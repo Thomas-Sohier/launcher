@@ -1,3 +1,7 @@
+# The tests run from the build folder: they find libflutter_engine.so where it
+# was linked, not beside them as in the bundle.
+set(CMAKE_BUILD_WITH_INSTALL_RPATH OFF)
+
 add_executable(surface_backend_test
   surface_backend_test.cc
 )
