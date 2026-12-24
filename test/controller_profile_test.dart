@@ -106,6 +106,74 @@ class _FakeControllerProfilePort implements ControllerProfilePort {
   }
 }
 
+/// Une écriture ne prend effet qu'à sa résolution, comme sur le bus.
+class _GatedPort implements ControllerProfilePort {
+  final sent = <GamepadTarget>[];
+  final gates = <Completer<void>>[];
+  GamepadTarget? current;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> setTargetGamepad(GamepadTarget target) async {
+    sent.add(target);
+    final gate = Completer<void>();
+    gates.add(gate);
+    await gate.future;
+    current = target;
+  }
+
+  @override
+  Future<void> setPaddleMappings(Map<String, String> mappings) async {}
+
+  @override
+  Future<void> setGyroConfig(GyroConfig config) async {}
+}
+
+/// Applique la valeur puis échoue, comme un appel expiré côté client.
+class _TimingOutPort extends _FakeControllerProfilePort {
+  bool timingOut = false;
+
+  void _expire() {
+    if (timingOut) throw TimeoutException('bus');
+  }
+
+  @override
+  Future<void> setTargetGamepad(GamepadTarget target) async {
+    await super.setTargetGamepad(target);
+    _expire();
+  }
+
+  @override
+  Future<void> setPaddleMappings(Map<String, String> mappings) async {
+    await super.setPaddleMappings(mappings);
+    _expire();
+  }
+
+  @override
+  Future<void> setGyroConfig(GyroConfig config) async {
+    await super.setGyroConfig(config);
+    _expire();
+  }
+}
+
+ProviderContainer _container(
+  ControllerProfilePort port,
+  ControllerProfiles profiles,
+) {
+  final container = ProviderContainer(
+    overrides: [
+      controllerProfilePortProvider.overrideWithValue(port),
+      controllerProfileStoreProvider.overrideWithValue(
+        MemoryControllerProfileStore(profiles),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
 class _TargetSettings extends Notifier<Settings> {
   @override
   Settings build() => const Settings();
@@ -379,5 +447,97 @@ void main() {
 
     await applier.restoreHome();
     expect(fakePort.gyros.last, globalGyro);
+  });
+
+  test('a game profile is written again after home changed the pad', () async {
+    const gyro = GyroConfig(mode: GyroMode.asMouse);
+    const homeGyro = GyroConfig(mode: GyroMode.asRightStick);
+    final port = _FakeControllerProfilePort();
+    final container = _container(
+      port,
+      ControllerProfiles(
+        apps: {
+          'game:x': ControllerProfile(
+            targetGamepad: GamepadTarget.xb360,
+            gyro: gyro,
+          ),
+        },
+      ),
+    );
+    container.listen(controllerProfileSyncProvider, (_, _) {});
+    final applier = container.read(controllerProfileApplierProvider);
+    await applier.apply('game:x');
+    await applier.restoreHome();
+
+    final profiles = container.read(controllerProfilesProvider.notifier);
+    await profiles.setGlobalTarget(GamepadTarget.ds5);
+    await profiles.setGlobalGyro(homeGyro);
+    await pumpEventQueue();
+    expect(port.targets.last, GamepadTarget.ds5);
+    expect(port.gyros.last, homeGyro);
+
+    await applier.apply('game:x');
+    expect(port.targets.last, GamepadTarget.xb360);
+    expect(port.gyros.last, gyro);
+  });
+
+  test('a slow home write never lands after the game one', () async {
+    final port = _GatedPort();
+    final container = _container(
+      port,
+      ControllerProfiles(
+        apps: {'game:x': ControllerProfile(targetGamepad: GamepadTarget.ds5)},
+      ),
+    );
+    final applier = container.read(controllerProfileApplierProvider);
+
+    unawaited(applier.restoreHome());
+    await pumpEventQueue();
+    unawaited(applier.apply('game:x'));
+    await pumpEventQueue();
+    expect(port.sent, [GamepadTarget.xb360]);
+
+    // Résolues dans l'ordre inverse de l'envoi : le pire cas.
+    while (port.gates.any((g) => !g.isCompleted)) {
+      port.gates.lastWhere((g) => !g.isCompleted).complete();
+      await pumpEventQueue();
+    }
+    expect(port.current, GamepadTarget.ds5);
+  });
+
+  test('a failed write leaves the value unknown', () async {
+    const gyro = GyroConfig(mode: GyroMode.asMouse);
+    final port = _TimingOutPort();
+    final container = _container(
+      port,
+      ControllerProfiles(
+        apps: {
+          'game:x': ControllerProfile(
+            targetGamepad: GamepadTarget.ds5,
+            paddleMappings: const {'LeftPaddle1': 'A'},
+            gyro: gyro,
+          ),
+        },
+      ),
+    );
+    final applier = container.read(controllerProfileApplierProvider);
+    await applier.restoreHome();
+
+    port.timingOut = true;
+    await applier.apply('game:x');
+    port.timingOut = false;
+    await applier.restoreHome();
+
+    expect(port.targets, [
+      GamepadTarget.xb360,
+      GamepadTarget.ds5,
+      GamepadTarget.xb360,
+    ]);
+    expect(port.paddles, [
+      isEmpty,
+      {'LeftPaddle1': 'A'},
+      isEmpty,
+    ]);
+    expect(port.gyros, [GyroConfig.off, gyro, GyroConfig.off]);
   });
 }

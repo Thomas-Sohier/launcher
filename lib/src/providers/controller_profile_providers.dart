@@ -6,6 +6,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
@@ -15,6 +16,7 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/async/latest_wins.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
@@ -172,8 +174,9 @@ class ControllerProfilesNotifier extends Notifier<ControllerProfiles> {
   }
 }
 
-/// Applies per-game controller profiles when a session runs and restores the
-/// global profile when returning home.
+/// The only writer of the [ControllerProfilePort]: the running game's profile,
+/// or the global one at home. Writes are serialized and the latest request
+/// wins, so a slow home write cannot land after a game's.
 class ControllerProfileApplier {
   ControllerProfileApplier({
     required ControllerProfilePort Function() port,
@@ -187,10 +190,15 @@ class ControllerProfileApplier {
   final Future<ControllerProfiles> Function() _profiles;
   final GamepadTarget Function() _defaultTarget;
 
+  /// The requested profile: a game's id, or `null` for home.
   String? _activeAppId;
+
+  // What the port holds. `null` = unknown, so the next request writes it.
   GamepadTarget? _appliedTarget;
   Map<String, String>? _appliedPaddles;
   GyroConfig? _appliedGyro;
+
+  late final _writes = LatestWins<String?>(_write);
 
   /// Currently active game whose controller profile is applied, or `null` when
   /// on home.
@@ -199,101 +207,76 @@ class ControllerProfileApplier {
   /// Applies the effective profile (`game` over `global` over `defaultTarget`)
   /// for [appId], skipping D-Bus calls for fields that already match what was
   /// pushed. Best effort: logs warnings and never throws.
-  Future<void> apply(String appId) async {
-    _activeAppId = appId;
-    final port = _port();
-    if (!port.isSupported) return;
-    final profiles = await _profiles();
-    if (_activeAppId != appId) return;
-    final fallback = _defaultTarget();
-    final effective = profiles.effectiveFor(appId, defaultTarget: fallback);
-    final target = effective.targetGamepad ?? fallback;
-    final gyro = profiles.gyroFor(appId);
-    await _pushIfChanged(port, target, effective.paddleMappings, gyro);
-  }
+  Future<void> apply(String appId) => _request(appId);
 
   /// Restores the global target (`global.targetGamepad ?? defaultTarget`),
   /// global paddle mappings, and global gyro config. Best effort: logs
   /// warnings and never throws.
-  Future<void> restoreHome() async {
-    _activeAppId = null;
+  Future<void> restoreHome() => _request(null);
+
+  /// [restoreHome] after a change of the defaults; a running game keeps its
+  /// own profile.
+  Future<void> refreshHome() async {
+    if (_activeAppId == null) await restoreHome();
+  }
+
+  Future<void> _request(String? appId) {
+    _activeAppId = appId;
+    return _writes(appId);
+  }
+
+  Future<void> _write(String? appId) async {
     final port = _port();
     if (!port.isSupported) return;
     final profiles = await _profiles();
-    if (_activeAppId != null) return;
+    // Superseded while loading: the queued request writes instead.
+    if (_activeAppId != appId) return;
     final fallback = _defaultTarget();
-    final target = profiles.global.targetGamepad ?? fallback;
-    final gyro = profiles.gyroFor(null);
-    await _pushIfChanged(port, target, profiles.global.paddleMappings, gyro);
-  }
+    final profile = appId == null
+        ? profiles.global
+        : profiles.effectiveFor(appId, defaultTarget: fallback);
+    final target = profile.targetGamepad ?? fallback;
+    final paddles = profile.paddleMappings;
+    final gyro = profiles.gyroFor(appId);
 
-  Future<void> _pushIfChanged(
-    ControllerProfilePort port,
-    GamepadTarget target,
-    Map<String, String> paddles,
-    GyroConfig gyro,
-  ) async {
     if (_appliedTarget != target) {
-      if (await _pushTarget(port, target)) _appliedTarget = target;
+      _appliedTarget = null;
+      if (await _attempt(
+        () => port.setTargetGamepad(target),
+        'Failed to switch virtual gamepad target to ${target.name}',
+      )) {
+        _appliedTarget = target;
+      }
     }
-    if (_appliedPaddles == null || !_sameMap(_appliedPaddles!, paddles)) {
-      if (await _pushPaddles(port, paddles)) {
+    if (!mapEquals(_appliedPaddles, paddles)) {
+      _appliedPaddles = null;
+      if (await _attempt(
+        () => port.setPaddleMappings(paddles),
+        'Failed to apply back-paddle mappings',
+      )) {
         _appliedPaddles = Map<String, String>.unmodifiable(paddles);
       }
     }
     if (_appliedGyro != gyro) {
-      if (await _pushGyro(port, gyro)) _appliedGyro = gyro;
+      _appliedGyro = null;
+      if (await _attempt(
+        () => port.setGyroConfig(gyro),
+        'Failed to apply gyro config (${gyro.mode.name})',
+      )) {
+        _appliedGyro = gyro;
+      }
     }
   }
 
-  static bool _sameMap(Map<String, String> a, Map<String, String> b) {
-    if (a.length != b.length) return false;
-    for (final entry in a.entries) {
-      if (b[entry.key] != entry.value) return false;
-    }
-    return true;
-  }
-
-  Future<bool> _pushTarget(
-    ControllerProfilePort port,
-    GamepadTarget target,
+  static Future<bool> _attempt(
+    Future<void> Function() write,
+    String failure,
   ) async {
     try {
-      await port.setTargetGamepad(target);
+      await write();
       return true;
     } on Object catch (error, st) {
-      Log.input.warning(
-        'Failed to switch virtual gamepad target to ${target.name}',
-        error,
-        st,
-      );
-      return false;
-    }
-  }
-
-  Future<bool> _pushPaddles(
-    ControllerProfilePort port,
-    Map<String, String> mappings,
-  ) async {
-    try {
-      await port.setPaddleMappings(mappings);
-      return true;
-    } on Object catch (error, st) {
-      Log.input.warning('Failed to apply back-paddle mappings', error, st);
-      return false;
-    }
-  }
-
-  Future<bool> _pushGyro(ControllerProfilePort port, GyroConfig config) async {
-    try {
-      await port.setGyroConfig(config);
-      return true;
-    } on Object catch (error, st) {
-      Log.input.warning(
-        'Failed to apply gyro config (${config.mode.name})',
-        error,
-        st,
-      );
+      Log.input.warning(failure, error, st);
       return false;
     }
   }
@@ -307,41 +290,12 @@ final controllerProfileApplierProvider = Provider<ControllerProfileApplier>(
   ),
 );
 
-/// Keeps the active backend's virtual gamepad target and global gyro config
-/// synchronized with settings/global profile when no game is actively
-/// overriding them.
+/// Re-applies the home profile when the backend, the default target or the
+/// global profile changes.
 final controllerProfileSyncProvider = Provider<void>((ref) {
-  final port = ref.watch(controllerProfilePortProvider);
-  final defaultTarget = ref.watch(
-    settingsProvider.select((s) => s.targetGamepad),
-  );
-  final globalTarget = ref.watch(
-    controllerProfilesProvider.select((p) => p.global.targetGamepad),
-  );
-  final globalGyro = ref.watch(
-    controllerProfilesProvider.select((p) => p.global.gyro),
-  );
-  if (!port.isSupported) return;
-  final applier = ref.read(controllerProfileApplierProvider);
-  if (applier.activeAppId != null) return;
-  final target = globalTarget ?? defaultTarget;
-  unawaited(
-    port.setTargetGamepad(target).catchError((Object error, StackTrace st) {
-      Log.input.warning(
-        'Failed to switch virtual gamepad target to ${target.name}',
-        error,
-        st,
-      );
-    }),
-  );
-  final gyro = globalGyro ?? GyroConfig.off;
-  unawaited(
-    port.setGyroConfig(gyro).catchError((Object error, StackTrace st) {
-      Log.input.warning(
-        'Failed to apply gyro config (${gyro.mode.name})',
-        error,
-        st,
-      );
-    }),
-  );
+  ref
+    ..watch(controllerProfilePortProvider)
+    ..watch(settingsProvider.select((s) => s.targetGamepad))
+    ..watch(controllerProfilesProvider.select((p) => p.global));
+  unawaited(ref.read(controllerProfileApplierProvider).refreshHome());
 });
