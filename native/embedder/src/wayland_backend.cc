@@ -159,8 +159,8 @@ bool WaylandBackend::createRole(Surface& surface, SurfaceRole role) {
     static constexpr xdg_toplevel_listener kToplevelListener = {
         .configure = &WaylandBackend::onXdgToplevelConfigure,
         .close = &WaylandBackend::onXdgToplevelClose,
-        .configure_bounds = nullptr,
-        .wm_capabilities = nullptr,
+        .configure_bounds = nullptr,  // since version 4, not bound
+        .wm_capabilities = nullptr,   // since version 5, not bound
     };
     xdg_toplevel_add_listener(surface.toplevel, &kToplevelListener, &surface);
     xdg_toplevel_set_app_id(surface.toplevel, options_.app_id.c_str());
@@ -495,8 +495,10 @@ void WaylandBackend::onRegistryGlobal(void* data,
       wl_output_add_listener(self->output_, &kOutputListener, self);
     }
   } else if (std::strcmp(interface, xdg_wm_base_interface.name) == 0) {
+    // Versions 4 and 5 add toplevel events nobody handles here, and libwayland
+    // aborts on an event without a listener.
     self->xdg_wm_base_ = static_cast<xdg_wm_base*>(wl_registry_bind(
-        registry, name, &xdg_wm_base_interface, std::min(version, 5u)));
+        registry, name, &xdg_wm_base_interface, std::min(version, 3u)));
     static constexpr xdg_wm_base_listener kWmBaseListener = {
         .ping = &WaylandBackend::onXdgWmBasePing,
     };
