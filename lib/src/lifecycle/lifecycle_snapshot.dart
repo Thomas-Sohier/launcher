@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 
 /// State of the launcher interface around an active application.
@@ -13,8 +12,6 @@ class LifecycleSnapshot {
     required this.applicationId,
     required this.title,
     this.guideState = GuideSessionState.closed,
-    this.inputIsolationState = InputIsolationState.released,
-    this.inputIsolationGeneration = 0,
     this.launching = false,
     this.applicationInFront = false,
   });
@@ -23,8 +20,6 @@ class LifecycleSnapshot {
   final String applicationId;
   final String title;
   final GuideSessionState guideState;
-  final InputIsolationState inputIsolationState;
-  final int inputIsolationGeneration;
 
   /// The launch veil is up: from the A press (a Steam game may take minutes
   /// to start, with no process to follow yet) until the player comes back to
@@ -49,8 +44,6 @@ class LifecycleSnapshot {
       applicationId == other.applicationId &&
       title == other.title &&
       guideState == other.guideState &&
-      inputIsolationState == other.inputIsolationState &&
-      inputIsolationGeneration == other.inputIsolationGeneration &&
       launching == other.launching &&
       applicationInFront == other.applicationInFront;
 
@@ -62,7 +55,5 @@ class LifecycleSnapshot {
     applicationId,
     title,
     guideState,
-    inputIsolationState,
-    inputIsolationGeneration,
   );
 }

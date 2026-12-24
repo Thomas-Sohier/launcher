@@ -176,9 +176,6 @@ class AppController implements LifecycleControllerPort {
             title: instance.entry.title,
             guideState: guideState,
             applicationInFront: instance.inFront && instance.state.isActive,
-            inputIsolationState:
-                _guide.service?.isolationState ?? InputIsolationState.released,
-            inputIsolationGeneration: _guide.generation,
           );
   }
 

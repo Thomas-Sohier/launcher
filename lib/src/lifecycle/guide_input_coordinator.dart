@@ -38,7 +38,6 @@ class GuideInputCoordinator {
   Future<bool>? _quickMenuOpening;
 
   bool get held => _held;
-  int get generation => _generation;
   InputIsolationService? get service => _service;
   bool get busy => _operation != null;
 
