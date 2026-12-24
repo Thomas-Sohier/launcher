@@ -22,16 +22,17 @@ ConditionEnvironment=WAYLAND_DISPLAY
 
 [Service]
 Type=simple
-ExecStart=/opt/switch_launcher/switch_launcher
+ExecStart=/opt/switch_launcher/switch_launcher_embedder --backend wayland
 Restart=on-failure
 RestartSec=1
 # A natural app exit/crash must NOT restart the launcher (§9): the launcher
 # stays alive and regains control, so only restart when the launcher itself
 # fails.
 SuccessExitStatus=0
-# Let the launcher inherit the session bus / Wayland display.
-Environment=GDK_BACKEND=wayland
-Environment=LD_LIBRARY_PATH=/opt/switch_launcher/lib
+# The orderly shutdown (controller and screens given back) is bounded to about
+# 9 s by the launcher itself; do not hold the session for systemd's 90 s if it
+# hangs.
+TimeoutStopSec=15
 
 [Install]
 WantedBy=graphical-session.target

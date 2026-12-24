@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # switch_launcher — build & deploy helper.
 #
-# Builds the Flutter app and installs the binary + system integration files.
+# Builds the native embedder bundle and installs it with the system integration
+# files.
 # Run the system steps with sudo where noted; the per-user steps as `kiosk`.
 #
 # This script is deliberately explicit and idempotent-ish; read before running.
@@ -12,28 +13,59 @@ INSTALL_DIR="${INSTALL_DIR:-/opt/switch_launcher}"
 KIOSK_USER="${KIOSK_USER:-kiosk}"
 
 log() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+die() { echo "$*" >&2; exit 1; }
+
+# The native embedder bundle (tool/build_embedder.dart).
+BUNDLE_SRC="$REPO_DIR/build/embedder/release/bundle"
+
+# A partial bundle must never replace a working installation.
+require_bundle() {
+  local file
+  for file in switch_launcher_embedder lib/libflutter_engine.so lib/libapp.so \
+    data/icudtl.dat data/flutter_assets; do
+    [ -e "$1/$file" ] || die "No complete embedder bundle in $1 ($file is missing); run build first."
+  done
+}
+
+# replace_dir SRC DEST [sudo]: swaps the whole folder, so that nothing of the
+# previous installation stays behind.
+replace_dir() {
+  local src="$1" dest="$2"
+  shift 2
+  "$@" rm -rf "$dest.new" "$dest.old"
+  "$@" mkdir -p "$dest.new"
+  "$@" cp -r "$src"/. "$dest.new/"
+  # Readable by another user whatever the builder's umask.
+  "$@" chmod -R a+rX "$dest.new"
+  if [ -e "$dest" ]; then "$@" mv "$dest" "$dest.old"; fi
+  "$@" mv "$dest.new" "$dest"
+  "$@" rm -rf "$dest.old"
+}
 
 build() {
-  log "Building Flutter Linux release…"
+  log "Building the native embedder (release)…"
   cd "$REPO_DIR"
   flutter config --enable-linux-desktop >/dev/null
+  # `flutter assemble` does not fetch the AOT compiler by itself.
+  flutter precache --linux
   flutter pub get
-  flutter build linux --release
-  log "Build output: build/linux/*/release/bundle/"
+  dart run tool/build_embedder.dart --mode=release ||
+    die "Build failed. Google publishes no release engine: see docs/legion_go_runbook.md §2."
+  log "Build output: $BUNDLE_SRC"
 }
 
 install_binary() {
-  log "Installing bundle to $INSTALL_DIR (needs sudo)…"
-  local bundle
-  # Always deploy the release bundle. A previous debug build may still exist
-  # under build/linux and would be picked up by mistake.
-  bundle="$(find "$REPO_DIR/build/linux" -type d -path '*/release/bundle' -print -quit)"
-  [ -n "$bundle" ] || { echo "No release bundle found; run build first." >&2; exit 1; }
-  sudo mkdir -p "$INSTALL_DIR"
-  sudo cp -r "$bundle"/. "$INSTALL_DIR/"
-  # The Flutter runner binary is named after the pubspec `name`.
-  sudo ln -sf "$INSTALL_DIR/switch_launcher" "$INSTALL_DIR/switch_launcher"
-  log "Installed. Launcher binary: $INSTALL_DIR/switch_launcher"
+  local dest="${INSTALL_DIR%/}"
+  require_bundle "$BUNDLE_SRC"
+  [[ "$dest" == /* ]] || die "INSTALL_DIR must be an absolute folder, not '$INSTALL_DIR'."
+  # The folder is replaced: refuse one that holds something else.
+  if [ -n "$(ls -A "$dest" 2>/dev/null)" ] &&
+    [ ! -e "$dest/switch_launcher_embedder" ] && [ ! -e "$dest/switch_launcher" ]; then
+    die "$dest is not a launcher installation; not replacing it."
+  fi
+  log "Installing bundle to $dest (needs sudo)…"
+  replace_dir "$BUNDLE_SRC" "$dest" sudo
+  log "Installed. Launcher binary: $dest/switch_launcher_embedder"
 }
 
 install_system() {

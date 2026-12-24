@@ -1,6 +1,6 @@
 # Append to ~/.bash_profile of user `kiosk` (Annexe A.2)
-# Starts Sway only on tty1; dbus-run-session provides the session bus GTK/
-# Flutter need.
+# Starts Sway only on tty1; dbus-run-session provides the session bus the
+# launcher needs.
 
 if [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_VTNR" = "1" ]; then
     exec dbus-run-session sway
