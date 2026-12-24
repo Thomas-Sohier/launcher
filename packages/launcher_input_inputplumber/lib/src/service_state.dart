@@ -98,7 +98,7 @@ sealed class Isolation {
         IsolationReleased() => InputIsolationState.released,
         IsolationAcquiring() => InputIsolationState.acquiring,
         IsolationAcquired() => InputIsolationState.acquired,
-        IsolationReleasing(:final shown) => shown,
+        IsolationReleasing(:final previous) => previous.published,
         IsolationFailed() => InputIsolationState.failed,
       };
 }
@@ -119,10 +119,12 @@ final class IsolationAcquired extends Isolation {
 }
 
 final class IsolationReleasing extends Isolation {
-  IsolationReleasing(this.shown);
+  IsolationReleasing(this.previous);
 
-  /// Annoncé tant que la libération n'a pas abouti.
-  final InputIsolationState shown;
+  /// Ce que la libération remplace : annoncé tant qu'elle n'a pas abouti, et
+  /// repris si elle échoue. Si c'est une demande encore en cours, son issue
+  /// vient ici la remplacer.
+  Isolation previous;
 }
 
 final class IsolationFailed extends Isolation {

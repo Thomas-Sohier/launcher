@@ -487,6 +487,80 @@ void main() {
 
     tearDown(() => svc.dispose());
 
+    /// Libère pendant que la bascule vers le jeu traîne : la libération
+    /// expire avant d'avoir pu écrire.
+    Future<InputIsolationResult> releaseDuringSlowSwitch() async {
+      await svc.setApplicationForeground(foreground: false);
+      final gate = src.gate = Completer<void>();
+      final switching = svc.setApplicationForeground(foreground: true);
+      await pump();
+      final result = await svc.releaseIsolation(timeout: Duration.zero);
+      gate.complete();
+      await switching;
+      await pump();
+      return result;
+    }
+
+    test('libération échouée sans isolation : le jeu garde la manette',
+        () async {
+      final result = await releaseDuringSlowSwitch();
+      expect(result.code, InputIsolationResultCode.timeout);
+      expect(svc.isolationState, InputIsolationState.released);
+      expect(src.mode, InterceptMode.pass);
+    });
+
+    test('libération échouée après une acquisition échouée', () async {
+      src.failures = 1;
+      await svc.acquireIsolation();
+      await pump();
+      final result = await releaseDuringSlowSwitch();
+      expect(result.code, InputIsolationResultCode.timeout);
+      expect(svc.isolationState, InputIsolationState.failed);
+      expect(src.mode, InterceptMode.pass);
+    });
+
+    test('libération abandonnée pendant une acquisition : celle-ci aboutit',
+        () async {
+      final gate = src.gate = Completer<void>();
+      final acquiring = svc.acquireIsolation();
+      await pump();
+      await svc.releaseIsolation(timeout: Duration.zero);
+      expect(svc.isolationState, InputIsolationState.acquiring);
+      gate.complete();
+      expect((await acquiring).acquired, isTrue);
+      await pump();
+      expect(svc.isolationState, InputIsolationState.acquired);
+      expect(src.mode, InterceptMode.always);
+    });
+
+    test('libération refusée après la fin de l\'acquisition en cours',
+        () async {
+      final gate = src.gate = Completer<void>();
+      final acquiring = svc.acquireIsolation();
+      await pump();
+      final releasing = svc.releaseIsolation();
+      src.failures = 2; // l'acquisition puis la libération
+      gate.complete();
+      await Future.wait([acquiring, releasing]);
+      await pump();
+      expect(svc.isolationState, InputIsolationState.failed);
+      expect(src.mode, InterceptMode.pass);
+    });
+
+    test('deux libérations refusées : retour à l\'état acquis', () async {
+      await svc.acquireIsolation();
+      final gate = src.gate = Completer<void>();
+      final first = svc.releaseIsolation();
+      await pump();
+      final second = svc.releaseIsolation();
+      src.failures = 2;
+      gate.complete();
+      await Future.wait([first, second]);
+      await pump();
+      expect(svc.isolationState, InputIsolationState.acquired);
+      expect(src.mode, InterceptMode.always);
+    });
+
     test('acquisition échouée : le jeu retrouve la manette', () async {
       src.failures = 1;
       final result = await svc.acquireIsolation();
@@ -590,6 +664,78 @@ void main() {
       timer.call();
       await pump();
       expect(src.modes, isEmpty);
+    });
+  });
+
+  test('premier mode refusé au démarrage : réessayé', () async {
+    final src = _ModeSource()..failSet = true;
+    final clock = FakeClock();
+    final svc = InputPlumberInputService(source: src, delayed: clock.call);
+    addTearDown(svc.dispose);
+    await svc.start([]);
+    await pump();
+    expect(src.modes, isEmpty);
+    src.failSet = false;
+    await clock.next();
+    expect(src.modes, [InterceptMode.always]);
+  });
+
+  group('profil envoyé pendant une coupure', () {
+    late _SlowProfileSource src;
+    late FakeClock clock;
+    late InputPlumberInputService svc;
+
+    setUp(() {
+      src = _SlowProfileSource();
+      clock = FakeClock();
+      svc = InputPlumberInputService(source: src, delayed: clock.call);
+    });
+
+    tearDown(() => svc.dispose());
+
+    Future<void> restart() async {
+      src.links.add(InputPlumberLink.lost);
+      await pump();
+      src.reset();
+      src.links.add(InputPlumberLink.returned);
+      await pump();
+    }
+
+    test('au démarrage, succès tardif : la reprise recharge', () async {
+      final gate = src.profileGate = Completer<void>();
+      final started = svc.start([]);
+      await pump();
+      await restart();
+      gate.complete();
+      await started;
+      await clock.drain();
+      expect(src.loadedProfileYamls, hasLength(1));
+    });
+
+    test('réglage, succès tardif : la reprise recharge', () async {
+      await svc.start([]);
+      final gate = src.profileGate = Completer<void>();
+      final update = svc.setPaddleMappings({'LeftPaddle1': 'South'});
+      await pump();
+      await restart();
+      gate.complete();
+      await update;
+      await clock.drain();
+      expect(src.loadedProfileYamls.single, contains('button: South'));
+    });
+
+    test('réglage, échec tardif : le profil reposé reste acquis', () async {
+      await svc.start([]);
+      final gate = src.profileGate = Completer<void>();
+      final update = svc.setPaddleMappings({'LeftPaddle1': 'South'});
+      final failed = expectLater(update, throwsA(isA<InputPlumberException>()));
+      await pump();
+      await restart();
+      await clock.drain();
+      gate.completeError(const InputPlumberException('NoReply'));
+      await failed;
+      await svc.setPaddleMappings({'LeftPaddle1': 'South'});
+      expect(src.loadedProfileYamls, hasLength(1));
     });
   });
 
@@ -953,5 +1099,18 @@ class _ModeSource extends FakeSource {
       failures--;
       throw const InputPlumberException('timeout');
     }
+  }
+}
+
+/// Un envoi de profil retenu, parti vers le service d'avant la coupure.
+class _SlowProfileSource extends RestartSource {
+  Completer<void>? profileGate;
+
+  @override
+  Future<void> loadProfileFromYaml(String yaml) async {
+    final held = profileGate;
+    if (held == null) return super.loadProfileFromYaml(yaml);
+    profileGate = null;
+    await held.future;
   }
 }

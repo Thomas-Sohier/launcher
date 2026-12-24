@@ -181,20 +181,24 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       await _applyMode();
     } on Object catch (e) {
       _errors.report('InputPlumber: $e');
+      _reconcileMode();
     }
   }
 
   Future<void> _loadLauncherProfile() async {
+    // Pris avant les appels : après une coupure, leur issue ne dit plus rien
+    // du service redémarré.
+    final settings = _settings;
     try {
       _initialProfilePath = await _source.readProfilePath();
       final base = BaseProfileRead(await _source.readProfileYaml());
       _baseProfile = base;
       await _source.loadProfileFromYaml(_patched(base));
-      _settings
+      settings
         ..profileLoaded = true
         ..activationSet = false;
     } on Object catch (e) {
-      _settings.profileLoaded = false;
+      settings.profileLoaded = false;
       _log.warning('InputPlumber: cannot apply launcher profile', e);
       _errors.report('InputPlumber: $e');
     }
@@ -275,6 +279,8 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     _paddleMappings = paddleMappings;
     _gyroFallback = gyroFallback;
     if (_life is! ServiceRunning) return;
+    // Voir [_loadLauncherProfile].
+    final settings = _settings;
     try {
       final base = switch (_baseProfile) {
         final BaseProfileRead read => read,
@@ -284,11 +290,11 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       final patched = _patched(base);
       if (_settings.profileLoaded && previous == patched) return;
       await _source.loadProfileFromYaml(patched);
-      _settings
+      settings
         ..profileLoaded = true
         ..activationSet = false;
     } on Object catch (e) {
-      _settings.profileLoaded = false;
+      settings.profileLoaded = false;
       _errors.report('InputPlumber: $e');
       if (!_link.recovering) rethrow;
     }
@@ -555,17 +561,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     try {
       await _applyMode().timeout(timeout);
     } on Object catch (e) {
-      if (identical(_isolation, acquiring)) {
-        _isolation = const IsolationFailed();
-      }
+      _settleIsolation(acquiring, const IsolationFailed());
       _reconcileMode();
       return _fail(e);
     }
     _generation++;
     _log.info('InputPlumber isolation acquired (generation $_generation)');
-    if (identical(_isolation, acquiring)) {
-      _isolation = const IsolationAcquired();
-    }
+    _settleIsolation(acquiring, const IsolationAcquired());
     _emit(InputIsolationState.acquired);
     return InputIsolationResult(
       code: InputIsolationResultCode.acquired,
@@ -587,28 +589,42 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         generation: _generation,
       );
     }
-    final releasing = IsolationReleasing(_isolation.published);
+    final releasing = IsolationReleasing(_isolation);
     _isolation = releasing;
     try {
       await _applyMode().timeout(timeout);
     } on Object catch (e) {
-      // La libération n'a pas eu lieu : tout reste intercepté.
-      if (identical(_isolation, releasing)) {
-        _isolation = const IsolationAcquired();
-      }
+      // La libération n'a pas eu lieu.
+      _settleIsolation(releasing, releasing.previous);
       _reconcileMode();
       return _fail(e);
     }
     _log.info('InputPlumber isolation released (generation $_generation)');
-    if (identical(_isolation, releasing)) {
-      _isolation = const IsolationReleased();
-    }
+    _settleIsolation(releasing, const IsolationReleased());
     _emit(InputIsolationState.released);
     return InputIsolationResult(
       code: InputIsolationResultCode.released,
       state: InputIsolationState.released,
       generation: _generation,
     );
+  }
+
+  /// Remplace la demande terminée [request] par son issue, qu'elle soit
+  /// courante ou sous des libérations en cours. Dépassée par une acquisition
+  /// plus récente, elle ne change rien.
+  void _settleIsolation(Isolation request, Isolation outcome) {
+    if (identical(_isolation, request)) {
+      _isolation = outcome;
+      return;
+    }
+    var above = _isolation;
+    while (above is IsolationReleasing) {
+      if (identical(above.previous, request)) {
+        above.previous = outcome;
+        return;
+      }
+      above = above.previous;
+    }
   }
 
   InputIsolationResult _notStarted() => const InputIsolationResult(
