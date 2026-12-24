@@ -17,6 +17,33 @@ import 'package:logging/logging.dart';
 
 final _log = Logger('input');
 
+/// The service is single-use: it only moves down this list.
+sealed class _Life {
+  const _Life();
+}
+
+final class _Unstarted extends _Life {
+  const _Unstarted();
+}
+
+/// Waiting for the isolate to send its command port; [ready] fails if it
+/// cannot.
+final class _Starting extends _Life {
+  _Starting();
+
+  final Completer<void> ready = Completer<void>();
+}
+
+final class _Running extends _Life {
+  const _Running(this.commands);
+
+  final SendPort commands;
+}
+
+final class _Disposed extends _Life {
+  const _Disposed();
+}
+
 class LinuxInputService implements InputService {
   LinuxInputService({
     this.excludedDevicePatterns = const [],
@@ -31,8 +58,8 @@ class LinuxInputService implements InputService {
   /// transport) while keeping real USB and Bluetooth controllers.
   final bool excludeVirtualDevices;
 
+  _Life _life = const _Unstarted();
   Isolate? _isolate;
-  SendPort? _cmd;
 
   /// Wakes the isolate after each command; closed once it has exited.
   WakeSignal? _wake;
@@ -41,9 +68,6 @@ class LinuxInputService implements InputService {
   ReceivePort? _exitPort;
   final _exited = Completer<void>();
   Future<void>? _disposal;
-  bool _startRequested = false;
-
-  bool _isDisposed = false;
 
   final _guide = StreamController<Binding>.broadcast();
   final _learned = StreamController<Binding>.broadcast();
@@ -61,8 +85,9 @@ class LinuxInputService implements InputService {
   InputIsolationState _isolationState = InputIsolationState.released;
   int _isolationGeneration = 0;
   int _nextIsolationRequest = 0;
-  int? _isolationPendingRequest;
-  Completer<InputIsolationResult>? _isolationPending;
+
+  /// The request sent to the worker and not answered yet.
+  ({int request, Completer<InputIsolationResult> result})? _pending;
 
   // Cache mémoire synchrone des périphériques actuels
   List<InputDeviceInfo> _currentDevices = const [];
@@ -136,9 +161,7 @@ class LinuxInputService implements InputService {
         const InputIsolationRequirements(),
     Duration timeout = const Duration(seconds: 2),
   }) {
-    if (_isDisposed || !_started.isCompleted) {
-      return Future.value(_notStartedResult());
-    }
+    if (_life is! _Running) return Future.value(_notStartedResult());
     if (!isolationCapabilities.satisfies(requirements)) {
       _isolationState = InputIsolationState.failed;
       final result = InputIsolationResult.unsupported(
@@ -151,7 +174,7 @@ class LinuxInputService implements InputService {
       ));
       return Future.value(result);
     }
-    if (_isolationPending != null) {
+    if (_pending != null) {
       return Future.value(const InputIsolationResult(
         code: InputIsolationResultCode.busy,
         state: InputIsolationState.acquiring,
@@ -161,8 +184,7 @@ class LinuxInputService implements InputService {
     }
     final completer = Completer<InputIsolationResult>();
     final request = ++_nextIsolationRequest;
-    _isolationPending = completer;
-    _isolationPendingRequest = request;
+    _pending = (request: request, result: completer);
     _send({
       'tag': InputCmd.acquireIsolation,
       'request': request,
@@ -188,7 +210,7 @@ class LinuxInputService implements InputService {
     try {
       return await future.timeout(timeout + const Duration(milliseconds: 100));
     } on TimeoutException {
-      if (_isolationPendingRequest == request) {
+      if (_pending?.request == request) {
         if (cancelAcquireOnTimeout) {
           // The worker may have passed its neutral-state wait while the
           // response was queued. Cancel the request there as well, otherwise
@@ -203,8 +225,7 @@ class LinuxInputService implements InputService {
             _log.warning('isolation not cancelled: $error');
           }
         }
-        _isolationPending = null;
-        _isolationPendingRequest = null;
+        _pending = null;
         _markIsolationFailed(
             'Isolation request timed out in the input service.');
       }
@@ -222,9 +243,7 @@ class LinuxInputService implements InputService {
     Duration timeout = const Duration(seconds: 2),
     int? generation,
   }) {
-    if (_isDisposed || !_started.isCompleted) {
-      return Future.value(_notStartedResult());
-    }
+    if (_life is! _Running) return Future.value(_notStartedResult());
     if (_isolationState == InputIsolationState.released) {
       return Future.value(InputIsolationResult(
         code: InputIsolationResultCode.released,
@@ -233,7 +252,7 @@ class LinuxInputService implements InputService {
         message: 'Isolation was not active.',
       ));
     }
-    if (_isolationPending != null) {
+    if (_pending != null) {
       return Future.value(const InputIsolationResult(
         code: InputIsolationResultCode.busy,
         state: InputIsolationState.releasing,
@@ -243,8 +262,7 @@ class LinuxInputService implements InputService {
     }
     final completer = Completer<InputIsolationResult>();
     final request = ++_nextIsolationRequest;
-    _isolationPending = completer;
-    _isolationPendingRequest = request;
+    _pending = (request: request, result: completer);
     _send({
       'tag': InputCmd.releaseIsolation,
       'request': request,
@@ -259,9 +277,14 @@ class LinuxInputService implements InputService {
     );
   }
 
+  /// Dropped unless the worker is running.
   void _send(Map<String, Object?> command) {
-    final port = _cmd;
-    if (port == null) return;
+    if (_life case _Running(:final commands)) {
+      _post(commands, command);
+    }
+  }
+
+  void _post(SendPort port, Map<String, Object?> command) {
     port.send(command);
     _wake?.signal();
   }
@@ -269,18 +292,17 @@ class LinuxInputService implements InputService {
   void _sendRawInput(bool enabled) =>
       _send({'tag': InputCmd.rawInput, 'enabled': enabled});
 
-  final Completer<void> _started = Completer<void>();
-
   /// Démarre l'isolate d'entrée et configure la communication bidirectionnelle.
   @override
   Future<void> start(List<Binding> bindings) async {
-    if (_isDisposed || _startRequested) {
+    if (_life is! _Unstarted) {
       throw StateError('Input service is single-use.');
     }
     if (!Platform.isLinux) {
       throw UnsupportedError('LinuxInputService requires Linux.');
     }
-    _startRequested = true;
+    final starting = _Starting();
+    _life = starting;
     final recv = ReceivePort();
     _recv = recv;
     recv.listen(_onMessage);
@@ -289,8 +311,8 @@ class LinuxInputService implements InputService {
     final errorPort = ReceivePort();
     _errorPort = errorPort;
     errorPort.listen((dynamic errorData) {
-      if (!_started.isCompleted) {
-        _started.completeError(
+      if (!starting.ready.isCompleted) {
+        starting.ready.completeError(
           Exception('Input Isolate failed to start: $errorData'),
         );
       } else {
@@ -304,10 +326,10 @@ class LinuxInputService implements InputService {
       _wake?.close();
       _wake = null;
       if (!_exited.isCompleted) _exited.complete();
-      if (!_started.isCompleted) {
-        _started.completeError(
+      if (!starting.ready.isCompleted) {
+        starting.ready.completeError(
             StateError('Input isolate exited before readiness.'));
-      } else if (!_isDisposed) {
+      } else if (_life is! _Disposed) {
         _markIsolationFailed('Input isolate exited unexpectedly.');
         _dispatchError('Input isolate exited unexpectedly.');
       }
@@ -328,16 +350,18 @@ class LinuxInputService implements InputService {
           onExit: exitPort.sendPort,
           debugName: 'evdev-input',
         ).then((isolate) {
-          if (_isDisposed) {
+          if (_life is _Disposed) {
             isolate.kill(priority: Isolate.immediate);
             _wake?.signal();
           } else {
             _isolate = isolate;
           }
         }),
-        _started.future,
+        starting.ready.future,
       ], eagerError: true);
-      if (_isDisposed) throw StateError('Input service disposed during start.');
+      if (_life is _Disposed) {
+        throw StateError('Input service disposed during start.');
+      }
       setBindings(bindings);
       if (_inputs.hasListener) _sendRawInput(true);
     } catch (e) {
@@ -347,12 +371,14 @@ class LinuxInputService implements InputService {
   }
 
   void _onMessage(dynamic raw) {
-    if (_isDisposed || raw is! Map) return;
+    if (_life is _Disposed || raw is! Map) return;
 
     switch (raw['tag']) {
       case InputMsg.ready:
-        _cmd = raw['port'] as SendPort;
-        if (!_started.isCompleted) _started.complete();
+        if (_life case _Starting(:final ready) when !ready.isCompleted) {
+          _life = _Running(raw['port'] as SendPort);
+          ready.complete();
+        }
 
       case InputMsg.guide:
         try {
@@ -434,8 +460,7 @@ class LinuxInputService implements InputService {
 
       case InputMsg.isolationStatus:
         final statusRequest = raw['request'] as int?;
-        if (statusRequest != null &&
-            statusRequest != _isolationPendingRequest) {
+        if (statusRequest != null && statusRequest != _pending?.request) {
           break;
         }
         final state = InputIsolationState.values.byName(raw['state'] as String);
@@ -453,7 +478,8 @@ class LinuxInputService implements InputService {
 
       case InputMsg.isolationResult:
         final request = raw['request'] as int?;
-        if (request == null || request != _isolationPendingRequest) {
+        final pending = _pending;
+        if (pending == null || request != pending.request) {
           // A response can arrive after the caller timed out. It belongs to
           // the old generation and must not complete a later operation.
           break;
@@ -470,10 +496,8 @@ class LinuxInputService implements InputService {
         _isolationState = state;
         _isolationGeneration =
             raw['generation'] as int? ?? _isolationGeneration;
-        final pending = _isolationPending;
-        _isolationPending = null;
-        _isolationPendingRequest = null;
-        pending?.complete(InputIsolationResult(
+        _pending = null;
+        pending.result.complete(InputIsolationResult(
           code: code,
           state: state,
           generation: _isolationGeneration,
@@ -501,10 +525,9 @@ class LinuxInputService implements InputService {
       message: message,
       devices: _currentDevices,
     ));
-    final pending = _isolationPending;
-    _isolationPending = null;
-    _isolationPendingRequest = null;
-    pending?.complete(InputIsolationResult(
+    final pending = _pending;
+    _pending = null;
+    pending?.result.complete(InputIsolationResult(
       code: InputIsolationResultCode.failed,
       state: _isolationState,
       generation: _isolationGeneration,
@@ -545,32 +568,31 @@ class LinuxInputService implements InputService {
   Future<void> dispose() => _disposal ??= _dispose();
 
   Future<void> _dispose() async {
-    if (_isDisposed) return;
-    _isDisposed = true;
-    if (_startRequested && !_started.isCompleted) {
-      _started
-          .completeError(StateError('Input service disposed during start.'));
+    final life = _life;
+    _life = const _Disposed();
+    if (life case _Starting(:final ready) when !ready.isCompleted) {
+      ready.completeError(StateError('Input service disposed during start.'));
     }
-    final pending = _isolationPending;
-    _isolationPending = null;
-    _isolationPendingRequest = null;
-    pending?.complete(const InputIsolationResult(
+    final pending = _pending;
+    _pending = null;
+    pending?.result.complete(const InputIsolationResult(
       code: InputIsolationResultCode.failed,
       state: InputIsolationState.failed,
       generation: 0,
       message: 'Input service was disposed.',
     ));
 
-    try {
-      _send({'tag': InputCmd.shutdown});
-    } catch (error) {
-      _log.fine('input worker not told to stop: $error');
-    }
-
-    // Let the worker release its evdev descriptors and malloc buffers first.
-    if (_isolate != null && _cmd != null) {
-      await _exited.future
-          .timeout(const Duration(seconds: 1), onTimeout: () {});
+    if (life case _Running(:final commands)) {
+      try {
+        _post(commands, {'tag': InputCmd.shutdown});
+      } catch (error) {
+        _log.fine('input worker not told to stop: $error');
+      }
+      // Let the worker release its evdev descriptors and malloc buffers first.
+      if (_isolate != null) {
+        await _exited.future
+            .timeout(const Duration(seconds: 1), onTimeout: () {});
+      }
     }
     _isolate?.kill(priority: Isolate.immediate);
     // A kill only takes effect once the isolate is awake.

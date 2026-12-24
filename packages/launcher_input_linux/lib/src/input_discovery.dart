@@ -245,16 +245,4 @@ class InputDiscovery {
     }
     return false;
   }
-
-  /// Liste ordonnée et dédoublonnée de tous les chemins à écouter (manettes en priorité).
-  static List<String> listenTargets({
-    List<RegExp> excludedPatterns = const [],
-  }) {
-    final all = scan(excludedPatterns: excludedPatterns);
-    final targets = <String>{};
-    for (var i = 0; i < all.length; i++) {
-      targets.add(all[i].eventPath);
-    }
-    return targets.toList(growable: false);
-  }
 }
