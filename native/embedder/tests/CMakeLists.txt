@@ -25,3 +25,11 @@ target_compile_options(channels_input_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(channels_input_test PRIVATE switch_launcher_embedder_core)
 
 add_test(NAME channels_input_test COMMAND channels_input_test)
+
+add_executable(frame_pacer_test
+  frame_pacer_test.cc
+)
+target_compile_options(frame_pacer_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(frame_pacer_test PRIVATE switch_launcher_embedder_core)
+
+add_test(NAME frame_pacer_test COMMAND frame_pacer_test)

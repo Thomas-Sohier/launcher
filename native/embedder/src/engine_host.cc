@@ -344,6 +344,10 @@ void onPostTask(FlutterTask task, uint64_t target_time_nanos, void* user_data) {
   });
 }
 
+void onVsyncRequest(void* user_data, intptr_t baton) {
+  static_cast<EngineHost*>(user_data)->requestVsync(baton);
+}
+
 void onPlatformMessage(const FlutterPlatformMessage* message, void* user_data) {
   if (message == nullptr) {
     return;
@@ -390,6 +394,10 @@ bool EngineHost::start(const EngineHostConfig& config) {
   }
 
   registerBackendFds();
+  {
+    const std::lock_guard<std::mutex> lock(pacer_mutex_);
+    pacer_ = FramePacer{};
+  }
 
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
   FlutterRendererConfig renderer_config{};
@@ -455,6 +463,7 @@ bool EngineHost::start(const EngineHostConfig& config) {
   project_args.command_line_argc = static_cast<int>(argv.size());
   project_args.command_line_argv = argv.empty() ? nullptr : argv.data();
   project_args.platform_message_callback = onPlatformMessage;
+  project_args.vsync_callback = onVsyncRequest;
   project_args.custom_task_runners = &custom_task_runners;
   project_args.compositor = &compositor;
 
@@ -477,7 +486,10 @@ bool EngineHost::start(const EngineHostConfig& config) {
   running_ = Running{};
 #endif
 
+  updateDisplay();
   sendWindowMetrics(kMainViewId);
+  backend_.setFrameDoneHandler([this] { onFrameDone(); });
+  backend_.setDisplayChangedHandler([this] { updateDisplay(); });
   backend_.setPointerEventHandler(
       [this](const std::vector<NormalizedPointerEvent>& events) {
         sendPointerEvents(events);
@@ -490,6 +502,14 @@ void EngineHost::shutdown() {
   if (!running_) {
     return;
   }
+
+  // The engine wants its batons back before it shuts down.
+  std::optional<FramePacer::Vsync> vsync;
+  {
+    const std::lock_guard<std::mutex> lock(pacer_mutex_);
+    vsync = pacer_.stop(EventLoop::monotonicNowNs());
+  }
+  answerVsync(vsync);
 
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
   if (running_->engine != nullptr) {
@@ -694,7 +714,91 @@ bool EngineHost::presentViewIfVisible(ViewId view_id) {
   return backend_.presentFrame(view_id, {});
 }
 
+void EngineHost::requestVsync(intptr_t baton) {
+  std::optional<FramePacer::Vsync> at_once;
+  {
+    const std::lock_guard<std::mutex> lock(pacer_mutex_);
+    at_once = pacer_.request(baton, EventLoop::monotonicNowNs());
+    armPacerTimer();
+  }
+  if (at_once) {
+    // This may be an engine thread: the answer goes from the platform one.
+    event_loop_.postTask(0, [this, at_once] { answerVsync(at_once); });
+  }
+}
+
+void EngineHost::onFrameDone() {
+  std::optional<FramePacer::Vsync> vsync;
+  {
+    const std::lock_guard<std::mutex> lock(pacer_mutex_);
+    vsync = pacer_.frameDone(EventLoop::monotonicNowNs());
+  }
+  answerVsync(vsync);
+}
+
+void EngineHost::onPacerTimer() {
+  // Asked first: the backend's lock is held for whole frames.
+  const bool done_expected = backend_.frameCallbackPending();
+  std::optional<FramePacer::Vsync> vsync;
+  {
+    const std::lock_guard<std::mutex> lock(pacer_mutex_);
+    const std::optional<uint64_t> before = pacer_.deadline();
+    vsync = pacer_.timer(EventLoop::monotonicNowNs(), done_expected);
+    // Only for a new deadline: re-arming a stale timer would multiply them.
+    if (pacer_.deadline() != before) {
+      armPacerTimer();
+    }
+  }
+  answerVsync(vsync);
+}
+
+void EngineHost::armPacerTimer() {
+  if (const auto deadline = pacer_.deadline()) {
+    event_loop_.postTask(*deadline, [this] { onPacerTimer(); });
+  }
+}
+
+void EngineHost::answerVsync(const std::optional<FramePacer::Vsync>& vsync) {
+  if (!vsync || !running_) {
+    return;
+  }
+#if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
+  if (running_->engine != nullptr) {
+    FlutterEngineOnVsync(asEngine(running_->engine), vsync->baton,
+                         vsync->start_ns, vsync->target_ns);
+  }
+#endif
+}
+
+void EngineHost::updateDisplay() {
+  const double rate = sanitizedRefreshRate(backend_.refreshRate());
+  {
+    const std::lock_guard<std::mutex> lock(pacer_mutex_);
+    pacer_.setRefreshRate(rate);
+  }
+#if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
+  const auto view = backend_.view(kMainViewId);
+  if (running_ && running_->engine != nullptr && view) {
+    // One screen: the engine then ignores display_id.
+    FlutterEngineDisplay display{};
+    display.struct_size = sizeof(FlutterEngineDisplay);
+    display.single_display = true;
+    display.refresh_rate = rate;
+    display.width = static_cast<size_t>(view->size.physicalWidth());
+    display.height = static_cast<size_t>(view->size.physicalHeight());
+    display.device_pixel_ratio = view->size.pixel_ratio;
+    FlutterEngineNotifyDisplayUpdate(asEngine(running_->engine),
+                                     kFlutterEngineDisplaysUpdateTypeStartup,
+                                     &display, 1);
+  }
+#endif
+}
+
 void EngineHost::refreshView(ViewId view_id) {
+  // The display is the main view's screen: its size follows.
+  if (view_id == kMainViewId) {
+    updateDisplay();
+  }
   if (!sendWindowMetrics(view_id) || !isViewVisible(view_id)) {
     return;
   }

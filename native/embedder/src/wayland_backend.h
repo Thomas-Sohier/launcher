@@ -61,6 +61,10 @@ class WaylandBackend final : public SurfaceBackend {
   void prepareEvents() override;
   void dispatchEvents(bool readable) override;
   void* resolveGlProc(const char* name) const override;
+  double refreshRate() const override;
+  void setDisplayChangedHandler(std::function<void()> handler) override {
+    display_changed_ = std::move(handler);
+  }
   void setViewChangedHandler(ViewChangedHandler handler) override {
     view_changed_ = std::move(handler);
   }
@@ -94,6 +98,12 @@ class WaylandBackend final : public SurfaceBackend {
     std::optional<BufferResize> resize;
   };
 
+  struct Output {
+    uint32_t name = 0;  // of the registry global
+    wl_output* proxy = nullptr;
+    int refresh_mhz = 0;  // 0 until its current mode is known
+  };
+
   using Views = ViewStore<std::unique_ptr<Surface>>;
 
   bool initEgl();
@@ -107,6 +117,10 @@ class WaylandBackend final : public SurfaceBackend {
   bool resizeView(Views::View& view, SurfaceSize size);  // true if it changed
   void requestResize(Views::View& view);
   void unmap(Surface& surface);
+
+  // The first output: it gives the scale and takes the Guide.
+  wl_output* firstOutput() const noexcept;
+  void notifyDisplayChanged();
 
   // Wayland callbacks
   static void onRegistryGlobal(void* data,
@@ -154,6 +168,8 @@ class WaylandBackend final : public SurfaceBackend {
                            int32_t refresh);
   static void onOutputDone(void* data, wl_output* output);
   static void onUnmapSynced(void* data, wl_callback* callback, uint32_t serial);
+  static void onSurfaceEnter(void* data, wl_surface* surface, wl_output* output);
+  static void onSurfaceLeave(void* data, wl_surface* surface, wl_output* output);
 
   WaylandBackendOptions options_;
 
@@ -161,12 +177,15 @@ class WaylandBackend final : public SurfaceBackend {
   wl_registry* registry_ = nullptr;
   wl_compositor* compositor_ = nullptr;
   wl_seat* seat_ = nullptr;
-  wl_output* output_ = nullptr;
+  std::vector<std::unique_ptr<Output>> outputs_;
+  // The one the main surface is on, null before it is shown.
+  wl_output* main_output_ = nullptr;
   xdg_wm_base* xdg_wm_base_ = nullptr;
   zwlr_layer_shell_v1* layer_shell_ = nullptr;
   int output_scale_ = 1;
 
   ViewChangedHandler view_changed_;
+  std::function<void()> display_changed_;
   // Between prepareEvents() and dispatchEvents().
   bool reading_ = false;
 

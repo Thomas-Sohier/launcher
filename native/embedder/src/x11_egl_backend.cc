@@ -1,5 +1,7 @@
 #include "x11_egl_backend.h"
 
+#include "frame_pacer.h"
+
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <X11/Xatom.h>
@@ -88,6 +90,7 @@ bool X11EglBackend::initialize() {
     shutdown();
     return false;
   }
+  refresh_hz_ = queryPrimaryMonitor().refresh_hz;
   return true;
 }
 
@@ -178,6 +181,15 @@ X11EglBackend::MonitorRect X11EglBackend::queryPrimaryMonitor() const {
           rect.y = crtc->y;
           rect.width = static_cast<int>(crtc->width);
           rect.height = static_cast<int>(crtc->height);
+          for (int i = 0; i < res->nmode; ++i) {
+            const XRRModeInfo& mode = res->modes[i];
+            if (mode.id == crtc->mode) {
+              rect.refresh_hz = modeRefreshRate(
+                  mode.dotClock, mode.hTotal, mode.vTotal,
+                  (mode.modeFlags & RR_Interlace) != 0,
+                  (mode.modeFlags & RR_DoubleScan) != 0);
+            }
+          }
           found = true;
         }
         XRRFreeCrtcInfo(crtc);
@@ -412,7 +424,7 @@ bool X11EglBackend::makeCurrent() {
   const std::lock_guard<std::mutex> lock(views_.mutex);
   const Views::View* main = views_.find(kMainViewId);
   // Interval 0: with 1, a window that is covered makes eglSwapBuffers block the
-  // raster thread for a second under Xwayland.
+  // raster thread for a second under Xwayland. The vsync timer paces.
   return main != nullptr && egl_->makeCurrent(main->surface.egl_surface, 0);
 }
 
@@ -513,6 +525,10 @@ void X11EglBackend::dispatchEvents(bool readable) {
       // Only this thread adds views: the keys may be read unlocked.
       for (const auto& [id, view] : views_.views) {
         fitViewToMonitor(id);
+      }
+      refresh_hz_ = queryPrimaryMonitor().refresh_hz;
+      if (display_changed_) {
+        display_changed_();
       }
       continue;
     }

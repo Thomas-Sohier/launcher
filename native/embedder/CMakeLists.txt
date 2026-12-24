@@ -133,6 +133,7 @@ set(EMBEDDER_CORE_SOURCES
   src/event_loop.cc
   src/engine_host.cc
   src/channels.cc
+  src/frame_pacer.cc
   src/input_router.cc
 )
 pkg_check_modules(XKBCOMMON IMPORTED_TARGET xkbcommon)

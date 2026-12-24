@@ -60,7 +60,7 @@ bool WaylandBackend::initialize() {
   }
 
   // Second roundtrip collects initial output properties (e.g. scale).
-  if (output_ != nullptr) {
+  if (!outputs_.empty()) {
     wl_display_roundtrip(display_);
   }
 
@@ -95,6 +95,15 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
   surface->surface = wl_compositor_create_surface(compositor_);
   if (surface->surface == nullptr) {
     return false;
+  }
+
+  if (role == SurfaceRole::kMain) {
+    // To know which screen's refresh rate to report.
+    static constexpr wl_surface_listener kSurfaceListener = {
+        .enter = &WaylandBackend::onSurfaceEnter,
+        .leave = &WaylandBackend::onSurfaceLeave,
+    };
+    wl_surface_add_listener(surface->surface, &kSurfaceListener, this);
   }
 
   const int scale = std::max(1, output_scale_);
@@ -170,7 +179,7 @@ bool WaylandBackend::createRole(Surface& surface, SurfaceRole role) {
   }
 
   surface.layer_surface = zwlr_layer_shell_v1_get_layer_surface(
-      layer_shell_, surface.surface, output_,
+      layer_shell_, surface.surface, firstOutput(),
       ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, options_.guide_namespace.c_str());
   if (surface.layer_surface == nullptr) {
     return false;
@@ -206,8 +215,8 @@ bool WaylandBackend::makeCurrent() {
   if (main == nullptr) {
     return false;
   }
-  // Frame pacing on Wayland is driven by wl_surface_frame / scheduler so
-  // eglSwapBuffers never stalls on unmapped surfaces.
+  // Interval 0: an interval of 1 would block the raster thread on a surface
+  // the compositor does not draw. The vsync timer paces.
   return egl_->makeCurrent(main->surface->egl_surface, 0);
 }
 
@@ -352,6 +361,27 @@ void WaylandBackend::applyInputRegion(Surface& surface, bool empty) {
   }
 }
 
+double WaylandBackend::refreshRate() const {
+  const wl_output* shown =
+      main_output_ != nullptr ? main_output_ : firstOutput();
+  for (const auto& output : outputs_) {
+    if (output->proxy == shown) {
+      return output->refresh_mhz / 1000.0;
+    }
+  }
+  return 0.0;
+}
+
+wl_output* WaylandBackend::firstOutput() const noexcept {
+  return outputs_.empty() ? nullptr : outputs_.front()->proxy;
+}
+
+void WaylandBackend::notifyDisplayChanged() {
+  if (display_changed_) {
+    display_changed_();
+  }
+}
+
 void WaylandBackend::unmap(Surface& surface) {
   wl_surface_attach(surface.surface, nullptr, 0, 0);
   wl_surface_commit(surface.surface);
@@ -442,10 +472,11 @@ void WaylandBackend::shutdown() {
     xdg_wm_base_destroy(xdg_wm_base_);
     xdg_wm_base_ = nullptr;
   }
-  if (output_ != nullptr) {
-    wl_output_destroy(output_);
-    output_ = nullptr;
+  for (const auto& output : outputs_) {
+    wl_output_destroy(output->proxy);
   }
+  outputs_.clear();
+  main_output_ = nullptr;
   if (seat_ != nullptr) {
     wl_seat_destroy(seat_);
     seat_ = nullptr;
@@ -478,22 +509,21 @@ void WaylandBackend::onRegistryGlobal(void* data,
              self->seat_ == nullptr) {
     self->seat_ = static_cast<wl_seat*>(wl_registry_bind(
         registry, name, &wl_seat_interface, std::min(version, 7u)));
-  } else if (std::strcmp(interface, wl_output_interface.name) == 0 &&
-             self->output_ == nullptr) {
-    const uint32_t bind_ver = std::min(version, 3u);
-    self->output_ = static_cast<wl_output*>(
-        wl_registry_bind(registry, name, &wl_output_interface, bind_ver));
-    if (bind_ver >= 2) {
-      static constexpr wl_output_listener kOutputListener = {
-          .geometry = &WaylandBackend::onOutputGeometry,
-          .mode = &WaylandBackend::onOutputMode,
-          .done = &WaylandBackend::onOutputDone,
-          .scale = &WaylandBackend::onOutputScale,
-          .name = nullptr,
-          .description = nullptr,
-      };
-      wl_output_add_listener(self->output_, &kOutputListener, self);
-    }
+  } else if (std::strcmp(interface, wl_output_interface.name) == 0) {
+    auto output = std::make_unique<Output>();
+    output->name = name;
+    output->proxy = static_cast<wl_output*>(wl_registry_bind(
+        registry, name, &wl_output_interface, std::min(version, 3u)));
+    static constexpr wl_output_listener kOutputListener = {
+        .geometry = &WaylandBackend::onOutputGeometry,
+        .mode = &WaylandBackend::onOutputMode,
+        .done = &WaylandBackend::onOutputDone,
+        .scale = &WaylandBackend::onOutputScale,
+        .name = nullptr,         // since version 4, not bound
+        .description = nullptr,  // since version 4, not bound
+    };
+    wl_output_add_listener(output->proxy, &kOutputListener, self);
+    self->outputs_.push_back(std::move(output));
   } else if (std::strcmp(interface, xdg_wm_base_interface.name) == 0) {
     // Versions 4 and 5 add toplevel events nobody handles here, and libwayland
     // aborts on an event without a listener.
@@ -512,9 +542,20 @@ void WaylandBackend::onRegistryGlobal(void* data,
 void WaylandBackend::onRegistryGlobalRemove(void* data,
                                             wl_registry* registry,
                                             uint32_t name) {
-  (void)data;
   (void)registry;
-  (void)name;
+  auto* self = static_cast<WaylandBackend*>(data);
+  const auto removed = std::ranges::find_if(
+      self->outputs_,
+      [name](const auto& output) { return output->name == name; });
+  if (removed == self->outputs_.end()) {
+    return;
+  }
+  if (self->main_output_ == (*removed)->proxy) {
+    self->main_output_ = nullptr;
+  }
+  wl_output_destroy((*removed)->proxy);
+  self->outputs_.erase(removed);
+  self->notifyDisplayChanged();
 }
 
 void WaylandBackend::onXdgWmBasePing(void* data,
@@ -642,11 +683,33 @@ void WaylandBackend::onUnmapSynced(void* data,
   }
 }
 
+void WaylandBackend::onSurfaceEnter(void* data,
+                                    wl_surface* surface,
+                                    wl_output* output) {
+  (void)surface;
+  auto* self = static_cast<WaylandBackend*>(data);
+  self->main_output_ = output;
+  self->notifyDisplayChanged();
+}
+
+void WaylandBackend::onSurfaceLeave(void* data,
+                                    wl_surface* surface,
+                                    wl_output* output) {
+  (void)surface;
+  auto* self = static_cast<WaylandBackend*>(data);
+  if (self->main_output_ == output) {
+    self->main_output_ = nullptr;
+    self->notifyDisplayChanged();
+  }
+}
+
 void WaylandBackend::onOutputScale(void* data,
                                    wl_output* output,
                                    int32_t factor) {
-  (void)output;
   auto* self = static_cast<WaylandBackend*>(data);
+  if (output != self->firstOutput()) {
+    return;
+  }
   self->output_scale_ = std::max(1, factor);
   std::vector<ViewId> resized;
   {
@@ -692,12 +755,18 @@ void WaylandBackend::onOutputMode(void* data,
                                   int32_t width,
                                   int32_t height,
                                   int32_t refresh) {
-  (void)data;
-  (void)output;
-  (void)flags;
   (void)width;
   (void)height;
-  (void)refresh;
+  if ((flags & WL_OUTPUT_MODE_CURRENT) == 0) {
+    return;
+  }
+  auto* self = static_cast<WaylandBackend*>(data);
+  for (const auto& known : self->outputs_) {
+    if (known->proxy == output && known->refresh_mhz != refresh) {
+      known->refresh_mhz = refresh;
+      self->notifyDisplayChanged();
+    }
+  }
 }
 
 void WaylandBackend::onOutputDone(void* data, wl_output* output) {

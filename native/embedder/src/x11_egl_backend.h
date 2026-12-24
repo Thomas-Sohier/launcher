@@ -50,6 +50,10 @@ class X11EglBackend final : public SurfaceBackend {
   std::vector<int> pollFds() const override;
   void dispatchEvents(bool readable) override;
   void* resolveGlProc(const char* name) const override;
+  double refreshRate() const override { return refresh_hz_; }
+  void setDisplayChangedHandler(std::function<void()> handler) override {
+    display_changed_ = std::move(handler);
+  }
   void setPointerEventHandler(PointerEventHandler handler) override {
     pointer_handler_ = std::move(handler);
   }
@@ -66,6 +70,7 @@ class X11EglBackend final : public SurfaceBackend {
     int y = 0;
     int width = 0;
     int height = 0;
+    double refresh_hz = 0.0;  // of its current mode, 0 if unknown
   };
 
   // The objects of one view.
@@ -94,6 +99,9 @@ class X11EglBackend final : public SurfaceBackend {
   InputRouter input_router_;
   PointerEventHandler pointer_handler_;
   ViewChangedHandler view_changed_;
+  std::function<void()> display_changed_;
+  // Of the primary monitor, read again on every screen change.
+  double refresh_hz_ = 0.0;
 
   _XDisplay* display_ = nullptr;
   int screen_ = 0;

@@ -3,10 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "frame_pacer.h"
 #include "surface_backend.h"
 
 namespace switch_launcher::embedder {
@@ -82,6 +84,9 @@ class EngineHost {
   // Presents `view_id` if it may be shown, returns true without swapping if not.
   bool presentViewIfVisible(ViewId view_id);
 
+  // The engine's vsync_callback, from any thread.
+  void requestVsync(intptr_t baton);
+
   SurfaceBackend& backend() noexcept { return backend_; }
   const SurfaceBackend& backend() const noexcept { return backend_; }
   // For the engine's platform task runner. The loop must not run again once
@@ -103,6 +108,14 @@ class EngineHost {
 
   // Sends the view its metrics and, if it is visible, asks for a frame.
   void refreshView(ViewId view_id);
+  // Tells the pacer and the engine the screen's refresh rate.
+  void updateDisplay();
+  // The four below run on the platform thread, which called FlutterEngineRun.
+  void onFrameDone();
+  void onPacerTimer();
+  void answerVsync(const std::optional<FramePacer::Vsync>& vsync);
+  // Posts the timer for the pacer's deadline. Needs pacer_mutex_.
+  void armPacerTimer();
   void registerBackendFds();
   void unregisterBackendFds();
 
@@ -111,6 +124,9 @@ class EngineHost {
   PlatformMessageHandler message_handler_;
 
   std::optional<Running> running_;
+  // The vsync callback comes from an engine thread.
+  std::mutex pacer_mutex_;
+  FramePacer pacer_;
   std::vector<int> registered_fds_;
 };
 

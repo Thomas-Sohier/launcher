@@ -42,6 +42,18 @@ class SurfaceBackend {
   // Around each wait of the event loop on pollFds(): see EventLoop::addSource.
   virtual void prepareEvents() {}
   virtual void dispatchEvents(bool readable) = 0;
+  // Refresh rate of the screen shown on, in Hz. 0 if unknown.
+  virtual double refreshRate() const { return 0.0; }
+  // Whether a view on screen awaits a frame callback from the compositor, each
+  // one reported to the handler. Without them, a timer alone paces.
+  virtual bool frameCallbackPending() const { return false; }
+  virtual void setFrameDoneHandler(std::function<void()> handler) {
+    (void)handler;
+  }
+  // Called when the screen, its mode or its refresh rate may have changed.
+  virtual void setDisplayChangedHandler(std::function<void()> handler) {
+    (void)handler;
+  }
   virtual void* resolveGlProc(const char* name) const = 0;
   virtual void setPointerEventHandler(PointerEventHandler /*handler*/) {}
   virtual void setViewChangedHandler(ViewChangedHandler /*handler*/) {}
