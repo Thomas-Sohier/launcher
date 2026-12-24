@@ -33,7 +33,7 @@ fi
 
 run=$(mktemp -d) && mkdir "$run/home" || exit 1
 trap 'kill "$sway" 2>/dev/null; wait "$sway" 2>/dev/null; rm -rf "$run"' EXIT
-sed 's/1920x1080/2560x1600/' deploy/sway/headless.conf > "$run/conf"
+sed 's/1920x1080/2560x1600/' tool/headless_sway.conf > "$run/conf"
 echo "exec sh -c 'echo \$DISPLAY > $run/display'" >> "$run/conf"
 clean=(env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$run/home"
   XDG_RUNTIME_DIR="$run" DBUS_SESSION_BUS_ADDRESS="unix:path=$run/none")

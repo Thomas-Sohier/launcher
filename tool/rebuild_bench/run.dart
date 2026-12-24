@@ -105,7 +105,7 @@ Future<String> _play(String part, Directory directory, File widgets) async {
 
   final sway = await start(
     'sway',
-    ['-c', File('deploy/sway/headless.conf').absolute.path],
+    ['-c', File('tool/headless_sway.conf').absolute.path],
     const {
       'WLR_BACKENDS': 'headless',
       // The software renderer is too slow: actions would overlap.

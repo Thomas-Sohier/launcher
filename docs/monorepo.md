@@ -105,13 +105,13 @@ Les abonnements de périphériques reçoivent le snapshot actuel avant les chang
 
 ### Vérifier contre un vrai Sway, sans écran
 
-`deploy/sway/headless.conf` démarre Sway et son Xwayland sans GPU ni moniteur. Le `XDG_RUNTIME_DIR` dédié l'isole de la session en cours :
+`tool/headless_sway.conf`, aussi utilisé par les bancs, démarre Sway et son Xwayland sans GPU ni moniteur. Le `XDG_RUNTIME_DIR` dédié l'isole de la session en cours :
 
 ```sh
 mkdir -p -m 700 /tmp/sway-test
 env -u DISPLAY -u WAYLAND_DISPLAY XDG_RUNTIME_DIR=/tmp/sway-test \
   WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
-  sway -c "$PWD/deploy/sway/headless.conf" &
+  sway -c "$PWD/tool/headless_sway.conf" &
 # $DISPLAY du Xwayland : swaymsg exec 'sh -c "echo $DISPLAY > /tmp/sway-test/x"'
 cd packages/launcher_gamescope
 X11_TEST_DISPLAY=:0 dart test test/live_x11_session_test.dart
