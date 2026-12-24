@@ -2317,7 +2317,7 @@ Widget _homePreview({
       (ref) => Stream.value(
         launching == null
             ? null
-            : LifecycleSnapshot(
+            : FollowedSession(
                 state: LifecycleState.starting,
                 launching: true,
                 applicationId: launchingArtwork == null

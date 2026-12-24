@@ -206,14 +206,9 @@ class HomeInput extends ShellInput {
     }
     // Closing is only meaningful for the application that is actually running,
     // possibly kept on the home screen as a retained session.
-    final runningId = lifecycle?.snapshot.applicationId ?? '';
+    final runningId = lifecycle?.snapshot.applicationId;
     sfx(SoundEffect.menuOpen);
-    modal.show(
-      OptionsMenuState(
-        node: node,
-        canClose: runningId.isNotEmpty && runningId == node.id,
-      ),
-    );
+    modal.show(OptionsMenuState(node: node, canClose: runningId == node.id));
   }
 
   /// Y pins the selected tile into the favourites row, or unpins it. Folders

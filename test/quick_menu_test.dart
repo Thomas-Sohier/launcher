@@ -286,11 +286,8 @@ class _Running extends AppController {
   GuideSessionState get guideState =>
       retained ? GuideSessionState.retained : GuideSessionState.closed;
   @override
-  LifecycleSnapshot get snapshot => LifecycleSnapshot(
-    state: _state,
-    applicationId: 'steam:1',
-    title: 'Hades',
-  );
+  LifecycleSnapshot get snapshot =>
+      FollowedSession(state: _state, applicationId: 'steam:1', title: 'Hades');
   @override
   bool get quickMenuOpen => _open;
   @override

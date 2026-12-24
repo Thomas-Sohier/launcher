@@ -194,7 +194,11 @@ class _Bench {
 
   bool get _onScreen => _container.read(applicationOnScreenProvider);
   GuideSessionState? get _guide =>
-      _container.read(lifecycleSnapshotProvider).value?.guideState;
+      switch (_container.read(lifecycleSnapshotProvider).value) {
+        null => null,
+        FollowedSession(:final guideState) => guideState,
+        NoSession() || PendingLaunch() => GuideSessionState.closed,
+      };
   ShellMode get _mode => _container.read(shellControllerProvider);
 
   Future<void> _home() async {
@@ -309,7 +313,7 @@ class _Bench {
       if (_container.read(modalProvider) case final modal?)
         '${modal.runtimeType}',
       if (session?.applicationOnScreen ?? false) 'application',
-      if (session != null) 'guide ${session.guideState.name}',
+      if (_guide case final guide?) 'guide ${guide.name}',
     ].join(', ');
   }
 

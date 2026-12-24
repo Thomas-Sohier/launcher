@@ -239,7 +239,7 @@ Le registre en mémoire contient au minimum :
 
 Le registre runtime est distinct de la configuration utilisateur et n’est jamais persisté dans `config.toml`.
 
-L’interface observe `lifecycleSnapshotProvider`, un snapshot immuable ; elle ne dépend pas de l’identité mutable d’`AppController` pour afficher l’état.
+L’interface observe `lifecycleSnapshotProvider`, un snapshot immuable et scellé (`NoSession`, `PendingLaunch` pour un lancement qui attend son processus, `FollowedSession`) ; elle ne dépend pas de l’identité mutable d’`AppController` pour afficher l’état.
 
 ### 6.4 Association processus ↔ fenêtre Sway
 

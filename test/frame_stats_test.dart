@@ -121,7 +121,7 @@ void main() {
           appControllerProvider.overrideWithValue(null),
           lifecycleSnapshotProvider.overrideWithValue(
             AsyncData(
-              LifecycleSnapshot(
+              FollowedSession(
                 state: state,
                 applicationId: 'a',
                 title: 'A',

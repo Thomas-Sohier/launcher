@@ -56,7 +56,7 @@ class _Controller extends Fake implements AppController {
   bool inFront = false;
 
   @override
-  LifecycleSnapshot get snapshot => LifecycleSnapshot(
+  LifecycleSnapshot get snapshot => FollowedSession(
     state: LifecycleState.paused,
     applicationId: 'a',
     title: 'A',

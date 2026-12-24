@@ -53,13 +53,15 @@ LifecycleSnapshot _snapshot(
   LifecycleState state, {
   GuideSessionState guide = GuideSessionState.closed,
   bool launching = false,
-}) => LifecycleSnapshot(
-  state: state,
-  applicationId: 'game',
-  title: 'Game',
-  guideState: guide,
-  launching: launching,
-);
+}) => state == LifecycleState.stopped && launching
+    ? const PendingLaunch(applicationId: 'game', title: 'Game')
+    : FollowedSession(
+        state: state,
+        applicationId: 'game',
+        title: 'Game',
+        guideState: guide,
+        launching: launching,
+      );
 
 void main() {
   test('only the dedicated gamescope session blanks', () {

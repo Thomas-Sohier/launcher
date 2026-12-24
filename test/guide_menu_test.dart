@@ -77,7 +77,7 @@ class _Paused extends AppController {
   @override
   LifecycleState get state => LifecycleState.paused;
   @override
-  LifecycleSnapshot get snapshot => LifecycleSnapshot(
+  LifecycleSnapshot get snapshot => FollowedSession(
     state: LifecycleState.paused,
     applicationId: _running.id,
     title: _running.title,

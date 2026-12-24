@@ -54,11 +54,13 @@ final idleClockProvider = Provider<Duration Function()?>((_) => null);
 
 /// The launcher owns the screen: no application on it nor about to be. A
 /// session retained behind the home does not count.
-bool _atHome(LifecycleSnapshot? snapshot) =>
-    snapshot == null ||
-    (!snapshot.launching &&
-        (snapshot.state.isTerminal ||
-            snapshot.guideState == GuideSessionState.retained));
+bool _atHome(LifecycleSnapshot? snapshot) => switch (snapshot) {
+  null || NoSession() => true,
+  PendingLaunch() => false,
+  FollowedSession(:final launching, :final state, :final guideState) =>
+    !launching &&
+        (state.isTerminal || guideState == GuideSessionState.retained),
+};
 
 final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
   final quick = ref.watch(quickSettingsPortProvider);

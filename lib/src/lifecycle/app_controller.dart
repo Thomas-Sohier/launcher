@@ -137,9 +137,7 @@ class AppController implements LifecycleControllerPort {
     if (hasPendingLaunch) _launch.cancel();
   }
 
-  bool get _veiled {
-    final inst = _active;
-    if (inst == null) return _launch.pending != null;
+  bool _veiledOver(AppInstance inst) {
     final showing =
         inst.state == LifecycleState.starting ||
         inst.state == LifecycleState.running;
@@ -153,30 +151,24 @@ class AppController implements LifecycleControllerPort {
 
   @override
   LifecycleSnapshot get snapshot {
-    final instance = _active;
-    final pending = _launch.pending;
-    if (instance == null && pending != null) {
-      return LifecycleSnapshot(
-        state: LifecycleState.stopped,
-        applicationId: pending.id,
-        title: pending.title,
-        launching: true,
+    final inst = _active;
+    if (inst != null) {
+      return FollowedSession(
+        state: inst.state,
+        applicationId: inst.id,
+        title: inst.entry.title,
+        guideState: guideState,
+        launching: _veiledOver(inst),
+        applicationInFront: inst.inFront && inst.state.isActive,
       );
     }
-    return instance == null
-        ? const LifecycleSnapshot(
-            state: LifecycleState.stopped,
-            applicationId: '',
-            title: '',
-          )
-        : LifecycleSnapshot(
-            launching: _veiled,
-            state: instance.state,
-            applicationId: instance.id,
-            title: instance.entry.title,
-            guideState: guideState,
-            applicationInFront: instance.inFront && instance.state.isActive,
-          );
+    return switch (_launch.pending) {
+      final entry? => PendingLaunch(
+        applicationId: entry.id,
+        title: entry.title,
+      ),
+      null => const NoSession(),
+    };
   }
 
   final _events = LifecycleEvents();

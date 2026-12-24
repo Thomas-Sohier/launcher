@@ -434,7 +434,7 @@ void main() {
     addTearDown(catalog.close);
     for (final state in [LifecycleState.starting, LifecycleState.running]) {
       events.add(
-        LifecycleSnapshot(
+        FollowedSession(
           state: state,
           applicationId: '0',
           title: 'App 0',

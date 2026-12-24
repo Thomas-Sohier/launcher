@@ -44,7 +44,7 @@ class _Session {
     GuideSessionState guide = GuideSessionState.closed,
     bool overGame = false,
   }) => tracker.observe(
-    LifecycleSnapshot(
+    FollowedSession(
       state: state,
       applicationId: id,
       title: id,

@@ -92,7 +92,7 @@ void main() {
 
   Future<void> play(WidgetTester tester) async {
     lifecycle.add(
-      const LifecycleSnapshot(
+      const FollowedSession(
         state: LifecycleState.running,
         applicationId: 'game',
         title: 'Game',

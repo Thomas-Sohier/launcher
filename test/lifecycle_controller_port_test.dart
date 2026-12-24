@@ -38,11 +38,7 @@ class FakeLifecycleController implements LifecycleControllerPort {
   bool _inputIsolationHeld = false;
   bool _hasPendingLaunch = false;
   LifecycleState _state = LifecycleState.stopped;
-  LifecycleSnapshot _snapshot = const LifecycleSnapshot(
-    state: LifecycleState.stopped,
-    applicationId: '',
-    title: '',
-  );
+  LifecycleSnapshot _snapshot = const NoSession();
 
   void emit({
     AppInstance? active,
@@ -74,14 +70,18 @@ class FakeLifecycleController implements LifecycleControllerPort {
     if (state != null) _state = state;
 
     final current = _active;
-    _snapshot = LifecycleSnapshot(
-      state: _state,
-      applicationId: applicationId ?? current?.id ?? '',
-      title: title ?? current?.entry.title ?? '',
-      guideState: _guideState,
-      applicationInFront: applicationInFront ?? false,
-      launching: launching ?? false,
-    );
+    _snapshot = current != null
+        ? FollowedSession(
+            state: _state,
+            applicationId: applicationId ?? current.id,
+            title: title ?? current.entry.title,
+            guideState: _guideState,
+            applicationInFront: applicationInFront ?? false,
+            launching: launching ?? false,
+          )
+        : (launching ?? false)
+        ? PendingLaunch(applicationId: applicationId!, title: title!)
+        : const NoSession();
     _states.add(_state);
     if (signal != null) _signals.add(signal);
   }
@@ -335,7 +335,7 @@ void main() {
       expect(container.read(applicationOnScreenProvider), isFalse);
       expect(container.read(applicationInFrontProvider), isFalse);
       expect(container.read(retainedSessionProvider), isNull);
-      expect(snapshots.last?.state, LifecycleState.stopped);
+      expect(snapshots.last, const NoSession());
     },
   );
 

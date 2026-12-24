@@ -74,7 +74,7 @@ class _Config extends ConfigNotifier {
 }
 
 LifecycleSnapshot _snapshot(String id, LifecycleState state) =>
-    LifecycleSnapshot(state: state, applicationId: id, title: id);
+    FollowedSession(state: state, applicationId: id, title: id);
 
 Future<({ProviderContainer container, MemoryLaunchHistoryStore store})> _setUp(
   List<String> entries, {
@@ -422,15 +422,14 @@ class _Controller extends AppController {
       );
 
   final _states = StreamController<LifecycleState>.broadcast();
-  LifecycleSnapshot _snapshot = const LifecycleSnapshot(
-    state: LifecycleState.stopped,
-    applicationId: '',
-    title: '',
-  );
+  LifecycleSnapshot _snapshot = const NoSession();
 
   void emit(LifecycleSnapshot snapshot) {
     _snapshot = snapshot;
-    _states.add(snapshot.state);
+    _states.add(switch (snapshot) {
+      FollowedSession(:final state) => state,
+      NoSession() || PendingLaunch() => LifecycleState.stopped,
+    });
   }
 
   @override

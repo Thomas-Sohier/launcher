@@ -280,7 +280,11 @@ final applicationInFrontProvider = Provider<bool>(
 final retainedSessionProvider = Provider<CatalogApplication?>((ref) {
   final retained = ref.watch(
     lifecycleSnapshotProvider.select(
-      (snapshot) => snapshot.value?.guideState == GuideSessionState.retained,
+      (snapshot) => switch (snapshot.value) {
+        FollowedSession(:final guideState) =>
+          guideState == GuideSessionState.retained,
+        null || NoSession() || PendingLaunch() => false,
+      },
     ),
   );
   if (!retained) return null;

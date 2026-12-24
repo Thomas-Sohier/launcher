@@ -50,12 +50,18 @@ class SessionFollower extends ShellInput {
   /// restores it and enters transient home power-save. Best effort.
   void _applyPerfProfile(LifecycleSnapshot snapshot) {
     final applier = ref.read(perfProfileApplierProvider);
-    if (snapshot.state.isTerminal) {
-      unawaited(applier.enterHome());
-    } else if (lifecycle?.guideState != GuideSessionState.retained &&
-        (snapshot.state == LifecycleState.running ||
-            snapshot.state == LifecycleState.resuming)) {
-      unawaited(applier.apply(snapshot.applicationId));
+    switch (snapshot) {
+      // A launch still waiting for its process keeps the home's profile.
+      case NoSession() || PendingLaunch():
+        unawaited(applier.enterHome());
+      case FollowedSession(:final state) when state.isTerminal:
+        unawaited(applier.enterHome());
+      case FollowedSession(:final state, :final applicationId):
+        if (lifecycle?.guideState != GuideSessionState.retained &&
+            (state == LifecycleState.running ||
+                state == LifecycleState.resuming)) {
+          unawaited(applier.apply(applicationId));
+        }
     }
   }
 
@@ -65,13 +71,23 @@ class SessionFollower extends ShellInput {
   /// The end of the session restores the global target and paddle mappings.
   void _applyControllerProfile(LifecycleSnapshot snapshot) {
     final applier = ref.read(controllerProfileApplierProvider);
-    if (snapshot.state.isTerminal) {
-      unawaited(applier.restoreHome());
-    } else if (snapshot.guideState == GuideSessionState.closed &&
-        !(lifecycle?.quickMenuOpen ?? false) &&
-        (snapshot.state == LifecycleState.running ||
-            snapshot.state == LifecycleState.resuming)) {
-      unawaited(applier.apply(snapshot.applicationId));
+    switch (snapshot) {
+      // A launch still waiting for its process: nothing of a game applies yet.
+      case NoSession() || PendingLaunch():
+        unawaited(applier.restoreHome());
+      case FollowedSession(:final state) when state.isTerminal:
+        unawaited(applier.restoreHome());
+      case FollowedSession(
+        :final state,
+        :final guideState,
+        :final applicationId,
+      ):
+        if (guideState == GuideSessionState.closed &&
+            !(lifecycle?.quickMenuOpen ?? false) &&
+            (state == LifecycleState.running ||
+                state == LifecycleState.resuming)) {
+          unawaited(applier.apply(applicationId));
+        }
     }
   }
 
@@ -81,12 +97,16 @@ class SessionFollower extends ShellInput {
     final latched = ref.read(launchProfileLatchProvider);
     if (latched == null) return;
     final same = snapshot.applicationId == latched;
-    final starting =
-        snapshot.state == LifecycleState.starting ||
-        (snapshot.state == LifecycleState.stopped && snapshot.launching);
+    final starting = switch (snapshot) {
+      NoSession() => false,
+      PendingLaunch() => true,
+      FollowedSession(:final state) => state == LifecycleState.starting,
+    };
     if (same && starting) return;
     ref.read(launchProfileLatchProvider.notifier).drop();
-    if (same && snapshot.state == LifecycleState.running) {
+    if (same &&
+        snapshot is FollowedSession &&
+        snapshot.state == LifecycleState.running) {
       quickMenu.openOnProfile();
     }
   }

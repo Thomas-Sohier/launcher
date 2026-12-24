@@ -29,7 +29,7 @@ void main() {
       bool launching = true,
       String id = 'retroarch',
       String title = 'RetroArch',
-    }) => LifecycleSnapshot(
+    }) => FollowedSession(
       state: state,
       applicationId: id,
       title: title,

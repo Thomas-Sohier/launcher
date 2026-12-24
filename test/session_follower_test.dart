@@ -87,7 +87,7 @@ class _Controller extends AppController {
   @override
   bool get quickMenuOpen => _quickMenuOpen;
   @override
-  LifecycleSnapshot get snapshot => LifecycleSnapshot(
+  LifecycleSnapshot get snapshot => FollowedSession(
     state: _state,
     guideState: _guideState,
     applicationId: 'steam:1',

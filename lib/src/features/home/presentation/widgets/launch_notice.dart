@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_settin
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_labels.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_snapshot.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -30,20 +31,30 @@ class LaunchNotice extends ConsumerWidget {
     // comes to rest.
     final (title, id, handedOver, closing) = ref.watch(
       lifecycleSnapshotProvider.select((async) {
-        final snap = async.value;
-        if (snap == null) return (null, null, false, false);
-        if (snap.state == LifecycleState.stopping) {
-          return (snap.title, snap.applicationId, false, true);
-        }
-        if (snap.launching) {
-          return (
-            snap.title,
-            snap.applicationId,
-            snap.applicationOnScreen,
+        return switch (async.value) {
+          FollowedSession(
+            state: LifecycleState.stopping,
+            :final title,
+            :final applicationId,
+          ) =>
+            (title, applicationId, false, true),
+          PendingLaunch(:final title, :final applicationId) => (
+            title,
+            applicationId,
             false,
-          );
-        }
-        return (null, null, false, false);
+            false,
+          ),
+          FollowedSession(
+            launching: true,
+            :final title,
+            :final applicationId,
+            :final applicationOnScreen,
+          ) =>
+            (title, applicationId, applicationOnScreen, false),
+          null ||
+          NoSession() ||
+          FollowedSession() => (null, null, false, false),
+        };
       }),
     );
     // Null for an application that left the catalogue: the screen then draws

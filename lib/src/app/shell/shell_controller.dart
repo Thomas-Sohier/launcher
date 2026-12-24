@@ -473,9 +473,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   }
 
   void _requestLaunchProfileLatch(LifecycleControllerPort? lifecycle) {
-    if (lifecycle == null) return;
-    final latch = ref.read(launchProfileLatchProvider.notifier);
-    if (latch.request(lifecycle.snapshot.applicationId)) {
+    final id = lifecycle?.snapshot.applicationId;
+    if (id == null) return;
+    if (ref.read(launchProfileLatchProvider.notifier).request(id)) {
       _feedback.sfx(SoundEffect.select);
     }
   }

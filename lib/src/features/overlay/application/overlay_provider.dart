@@ -19,8 +19,7 @@ final guideApplicationIdProvider = Provider<String?>((ref) {
   final id = ref.watch(
     lifecycleSnapshotProvider.select((s) => s.value?.applicationId),
   );
-  if (id != null && id.isNotEmpty) return id;
-  return ref.watch(appControllerProvider)?.active?.entry.id;
+  return id ?? ref.watch(appControllerProvider)?.active?.entry.id;
 });
 
 /// How many applications "switch game" offers.

@@ -205,16 +205,18 @@ class LaunchHistoryNotifier extends AsyncNotifier<List<LaunchRecord>> {
       ref.read(launchHistoryStoreProvider).read();
 
   void observe(LifecycleSnapshot snapshot) {
-    if (snapshot.state.isTerminal) {
-      _recordedRun = null;
-      return;
+    switch (snapshot) {
+      case NoSession() || PendingLaunch():
+        _recordedRun = null;
+      case FollowedSession(:final state) when state.isTerminal:
+        _recordedRun = null;
+      case FollowedSession(:final state, :final applicationId, :final title):
+        if (state != LifecycleState.running || applicationId == _recordedRun) {
+          return;
+        }
+        _recordedRun = applicationId;
+        record(applicationId, title: title);
     }
-    final id = snapshot.applicationId;
-    if (snapshot.state != LifecycleState.running || id == _recordedRun) {
-      return;
-    }
-    _recordedRun = id;
-    record(id, title: snapshot.title);
   }
 
   /// Moves [id] to the front of the history and saves it.

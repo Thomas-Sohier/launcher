@@ -475,6 +475,7 @@ void main() {
     // Spawn not answered yet (a Steam client starting): already veiled.
     expect(controller.snapshot.launching, isTrue);
     expect(controller.snapshot.title, _entry.title);
+    expect(controller.snapshot, isA<PendingLaunch>());
     await launch;
     expect(controller.state, LifecycleState.running);
     expect(controller.snapshot.launching, isTrue);
@@ -482,6 +483,7 @@ void main() {
 
     await controller.closeActive();
     expect(controller.snapshot.launching, isFalse);
+    expect(controller.snapshot, const NoSession());
   });
 
   test('startup presents the launcher once its window exists', () async {
@@ -1201,13 +1203,18 @@ void main() {
     addTearDown(controller.dispose);
     await controller.launch(_entry);
     final seen = <GuideSessionState>[];
-    controller.onState.listen((_) => seen.add(controller.snapshot.guideState));
+    controller.onState.listen(
+      (_) => seen.add((controller.snapshot as FollowedSession).guideState),
+    );
 
     await controller.openGuideMenu();
     await pumpEventQueue();
 
     expect(seen, contains(GuideSessionState.error));
-    expect(controller.snapshot.guideState, GuideSessionState.error);
+    expect(
+      (controller.snapshot as FollowedSession).guideState,
+      GuideSessionState.error,
+    );
     expect(controller.snapshot.launching, isFalse);
     expect(controller.state, LifecycleState.running);
   });

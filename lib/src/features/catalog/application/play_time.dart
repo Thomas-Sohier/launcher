@@ -141,16 +141,25 @@ class PlayTimeNotifier extends AsyncNotifier<Map<String, Duration>> {
   /// [menuOverApplication]: the Guide menu leaves the application running on
   /// screen (realtime stream) instead of covering it with the launcher.
   void observe(LifecycleSnapshot snapshot, {bool menuOverApplication = false}) {
-    final guide = snapshot.guideState;
-    if (snapshot.state.isTerminal || guide == GuideSessionState.closed) {
-      _away = false;
-    } else if (guide == GuideSessionState.retained ||
-        (guide == GuideSessionState.open && !menuOverApplication)) {
-      _away = true;
+    final String? id;
+    switch (snapshot) {
+      case FollowedSession(
+            :final state,
+            :final guideState,
+            :final applicationId,
+          )
+          when !state.isTerminal:
+        if (guideState == GuideSessionState.closed) {
+          _away = false;
+        } else if (guideState == GuideSessionState.retained ||
+            (guideState == GuideSessionState.open && !menuOverApplication)) {
+          _away = true;
+        }
+        id = state == LifecycleState.running && !_away ? applicationId : null;
+      case NoSession() || PendingLaunch() || FollowedSession():
+        _away = false;
+        id = null;
     }
-    final id = snapshot.state == LifecycleState.running && !_away
-        ? snapshot.applicationId
-        : null;
     if (id == _counting) return;
     unawaited(stop());
     if (id == null) return;

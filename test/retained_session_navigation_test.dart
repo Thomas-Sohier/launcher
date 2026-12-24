@@ -232,7 +232,7 @@ class _RetainedController extends AppController {
   LifecycleState get state => LifecycleState.running;
 
   @override
-  LifecycleSnapshot get snapshot => LifecycleSnapshot(
+  LifecycleSnapshot get snapshot => FollowedSession(
     state: LifecycleState.paused,
     applicationId: session?.id ?? '',
     title: session?.title ?? '',
