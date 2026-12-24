@@ -669,7 +669,9 @@ jusqu'à la ligne sélectionnée quand l'interface est agrandie ; à 100 % tout
 tient sans défiler, de 1280x720 à 2560x1600.
 
 **Menu rapide — lignes.** `quickLines(...)` (`models/quick_menu_state.dart`)
-est la seule source des lignes visibles, pour le widget comme pour les touches :
+est la seule source des lignes visibles, pour le widget comme pour les touches ;
+il lit un `QuickMachine` (capacités et état courant), réuni par
+`quickMachineProvider` :
 capacité absente = ligne masquée, blocage passager = raison sous la ligne
 (`rowBlockedReason`). Le panneau ne regarde que les lignes présentes et l'en-tête ;
 les rappels de boutons (`_HintFooter`, emplacement `footer` de `ModalPanel`)

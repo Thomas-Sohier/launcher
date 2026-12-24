@@ -168,48 +168,6 @@ bool isQuickRowInAdvanced(QuickRow row, QuickSettings s) => switch (row) {
   _ => row.isAdvanced,
 };
 
-/// Whether the machine can offer [row] at all; a row it cannot is not drawn.
-bool rowAvailable(
-  QuickRow row,
-  QuickSettings s,
-  PerfMenuState p, [
-  ConnectivityStatus radios = ConnectivityStatus.unavailable,
-  PadSensors sensors = PadSensors.unavailable,
-  List<AudioRoute> audioRoutes = const [],
-  EppState epp = EppState.unavailable,
-]) => switch (row) {
-  QuickRow.brightness => s.brightness != null,
-  QuickRow.volume => s.volume != null,
-  QuickRow.audioOutput => audioRoutes.length >= 2,
-  QuickRow.wifi => radios.wifi != null,
-  QuickRow.bluetooth => radios.bluetooth != null,
-  QuickRow.airplane => radios.airplane != null,
-  QuickRow.touchpad => sensors.touchpad != null,
-  QuickRow.gyroscope => sensors.gyroscope != null,
-  QuickRow.performance => s.profiles.isNotEmpty,
-  QuickRow.fpsLimit => p.display.fpsLimit != null,
-  QuickRow.scalingFilter => p.display.scalingFilter != null,
-  QuickRow.overlay => p.overlayAvailable,
-  QuickRow.advanced => QuickRow.values.any(
-    (r) =>
-        isQuickRowInAdvanced(r, s) &&
-        rowAvailable(r, s, p, radios, sensors, audioRoutes, epp),
-  ),
-  // Outside the custom profile, adjusting it switches to that profile first.
-  QuickRow.tdp => s.tdp != null || s.profiles.contains(customProfile),
-  QuickRow.gpuClock => s.gpuClock != null,
-  QuickRow.cpuBoost => s.cpuBoost != null,
-  QuickRow.smt => s.smtEnabled != null,
-  QuickRow.cpuCores => s.cpuCores != null,
-  QuickRow.epp => epp.isSupported,
-  // Only the FSR and NIS filters sharpen.
-  QuickRow.sharpness =>
-    p.display.sharpness != null &&
-        (p.display.scalingFilter == ScalingFilter.fsr ||
-            p.display.scalingFilter == ScalingFilter.nis),
-  QuickRow.gyroMode => false,
-};
-
 /// Why an available row cannot be driven right now (English, translated by the
 /// widget), or null.
 String? rowBlockedReason(QuickRow row, QuickSettings s, PerfMenuState p) =>
@@ -221,71 +179,65 @@ String? rowBlockedReason(QuickRow row, QuickSettings s, PerfMenuState p) =>
       _ => null,
     };
 
-/// Available and not blocked: left / right / A do something.
-bool rowEnabled(
-  QuickRow row,
-  QuickSettings s,
-  PerfMenuState p, [
-  ConnectivityStatus radios = ConnectivityStatus.unavailable,
-  PadSensors sensors = PadSensors.unavailable,
-  List<AudioRoute> audioRoutes = const [],
-  EppState epp = EppState.unavailable,
-]) =>
-    rowAvailable(row, s, p, radios, sensors, audioRoutes, epp) &&
-    rowBlockedReason(row, s, p) == null;
+/// What the machine can do and where it stands: everything that decides which
+/// rows exist and which of them answer.
+@immutable
+class QuickMachine {
+  const QuickMachine({
+    this.settings = QuickSettings.unavailable,
+    this.perf = PerfMenuState.unavailable,
+    this.radios = ConnectivityStatus.unavailable,
+    this.sensors = PadSensors.unavailable,
+    this.audioRoutes = const [],
+    this.epp = EppState.unavailable,
+    this.controllerProfileSupported = false,
+  });
 
-/// Same as [rowAvailable], with optional named [controllerProfileSupported]
-/// for [QuickRow.gyroMode].
-bool quickRowAvailable(
-  QuickRow row,
-  QuickSettings s,
-  PerfMenuState p, {
-  ConnectivityStatus radios = ConnectivityStatus.unavailable,
-  PadSensors sensors = PadSensors.unavailable,
-  List<AudioRoute> audioRoutes = const [],
-  EppState epp = EppState.unavailable,
-  bool controllerProfileSupported = false,
-}) => switch (row) {
-  QuickRow.gyroMode => controllerProfileSupported,
-  QuickRow.advanced => QuickRow.values.any(
-    (r) =>
-        isQuickRowInAdvanced(r, s) &&
-        quickRowAvailable(
-          r,
-          s,
-          p,
-          radios: radios,
-          sensors: sensors,
-          audioRoutes: audioRoutes,
-          epp: epp,
-          controllerProfileSupported: controllerProfileSupported,
-        ),
-  ),
-  _ => rowAvailable(row, s, p, radios, sensors, audioRoutes, epp),
-};
+  final QuickSettings settings;
+  final PerfMenuState perf;
+  final ConnectivityStatus radios;
+  final PadSensors sensors;
+  final List<AudioRoute> audioRoutes;
+  final EppState epp;
+  final bool controllerProfileSupported;
 
-/// Same as [rowEnabled], with optional named [controllerProfileSupported].
-bool quickRowEnabled(
-  QuickRow row,
-  QuickSettings s,
-  PerfMenuState p, {
-  ConnectivityStatus radios = ConnectivityStatus.unavailable,
-  PadSensors sensors = PadSensors.unavailable,
-  List<AudioRoute> audioRoutes = const [],
-  EppState epp = EppState.unavailable,
-  bool controllerProfileSupported = false,
-}) =>
-    quickRowAvailable(
-      row,
-      s,
-      p,
-      radios: radios,
-      sensors: sensors,
-      audioRoutes: audioRoutes,
-      epp: epp,
-      controllerProfileSupported: controllerProfileSupported,
-    ) &&
-    rowBlockedReason(row, s, p) == null;
+  /// Whether the machine can offer [row] at all; a row it cannot is not drawn.
+  bool available(QuickRow row) => switch (row) {
+    QuickRow.brightness => settings.brightness != null,
+    QuickRow.volume => settings.volume != null,
+    QuickRow.audioOutput => audioRoutes.length >= 2,
+    QuickRow.wifi => radios.wifi != null,
+    QuickRow.bluetooth => radios.bluetooth != null,
+    QuickRow.airplane => radios.airplane != null,
+    QuickRow.touchpad => sensors.touchpad != null,
+    QuickRow.gyroscope => sensors.gyroscope != null,
+    QuickRow.performance => settings.profiles.isNotEmpty,
+    QuickRow.fpsLimit => perf.display.fpsLimit != null,
+    QuickRow.scalingFilter => perf.display.scalingFilter != null,
+    QuickRow.overlay => perf.overlayAvailable,
+    QuickRow.advanced => QuickRow.values.any(
+      (r) => isQuickRowInAdvanced(r, settings) && available(r),
+    ),
+    // Outside the custom profile, adjusting it switches to that profile first.
+    QuickRow.tdp =>
+      settings.tdp != null || settings.profiles.contains(customProfile),
+    QuickRow.gpuClock => settings.gpuClock != null,
+    QuickRow.cpuBoost => settings.cpuBoost != null,
+    QuickRow.smt => settings.smtEnabled != null,
+    QuickRow.cpuCores => settings.cpuCores != null,
+    QuickRow.epp => epp.isSupported,
+    // Only the FSR and NIS filters sharpen.
+    QuickRow.sharpness =>
+      perf.display.sharpness != null &&
+          (perf.display.scalingFilter == ScalingFilter.fsr ||
+              perf.display.scalingFilter == ScalingFilter.nis),
+    QuickRow.gyroMode => controllerProfileSupported,
+  };
+
+  /// Available and not blocked: left / right / A do something.
+  bool enabled(QuickRow row) =>
+      available(row) && rowBlockedReason(row, settings, perf) == null;
+}
 
 /// Resolves which graphics engine accordion is currently expanded among
 /// [subMenus]. Returns null when the user explicitly collapsed all accordions,
@@ -339,28 +291,13 @@ List<List<QuickItem>> quickGraphicsLines(
 
 /// The lines on screen, top to bottom; only the tile lines have several rows.
 List<List<QuickItem>> quickLines(
-  QuickSettings s,
-  PerfMenuState p,
-  ConnectivityStatus radios, {
-  PadSensors sensors = PadSensors.unavailable,
-  List<AudioRoute> audioRoutes = const [],
-  EppState epp = EppState.unavailable,
+  QuickMachine machine, {
   List<QuickPin> pins = const [],
-  bool controllerProfileSupported = false,
   required bool advancedOpen,
 }) {
+  final s = machine.settings;
   bool shown(QuickRow row) =>
-      (advancedOpen || !isQuickRowInAdvanced(row, s)) &&
-      quickRowAvailable(
-        row,
-        s,
-        p,
-        radios: radios,
-        sensors: sensors,
-        audioRoutes: audioRoutes,
-        epp: epp,
-        controllerProfileSupported: controllerProfileSupported,
-      );
+      (advancedOpen || !isQuickRowInAdvanced(row, s)) && machine.available(row);
   final tdpDirect =
       !isQuickRowInAdvanced(QuickRow.tdp, s) && shown(QuickRow.tdp);
   final radioTiles = QuickRow.values
@@ -422,7 +359,6 @@ class QuickMenuState implements LauncherModal {
     this.advancedOpen = false,
     this.expandedGraphics = QuickSubMenu.mako,
     this.graphicsExpertsOpen = false,
-    this.loaded = true,
     this.tab = QuickMenuTab.controls,
     this.help,
   });
@@ -434,10 +370,6 @@ class QuickMenuState implements LauncherModal {
   /// collapsed.
   final QuickSubMenu? expandedGraphics;
   final bool graphicsExpertsOpen;
-
-  /// False until the values have been read once: nothing is declared
-  /// unavailable before that.
-  final bool loaded;
 
   /// Active tab: controls (sliders/profile), graphics, or live performance.
   final QuickMenuTab tab;
@@ -451,7 +383,6 @@ class QuickMenuState implements LauncherModal {
     QuickSubMenu? expandedGraphics,
     bool clearExpandedGraphics = false,
     bool? graphicsExpertsOpen,
-    bool? loaded,
     QuickMenuTab? tab,
     HelpBubbleState? help,
     bool clearHelp = false,
@@ -462,7 +393,6 @@ class QuickMenuState implements LauncherModal {
         ? null
         : (expandedGraphics ?? this.expandedGraphics),
     graphicsExpertsOpen: graphicsExpertsOpen ?? this.graphicsExpertsOpen,
-    loaded: loaded ?? this.loaded,
     tab: tab ?? this.tab,
     help: clearHelp ? null : (help ?? this.help),
   );
@@ -501,7 +431,6 @@ class QuickMenuState implements LauncherModal {
       other.advancedOpen == advancedOpen &&
       other.expandedGraphics == expandedGraphics &&
       other.graphicsExpertsOpen == graphicsExpertsOpen &&
-      other.loaded == loaded &&
       other.tab == tab &&
       other.help == help;
 
@@ -511,7 +440,6 @@ class QuickMenuState implements LauncherModal {
     advancedOpen,
     expandedGraphics,
     graphicsExpertsOpen,
-    loaded,
     tab,
     help,
   );

@@ -1,6 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/providers/audio_route_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
@@ -15,6 +21,35 @@ final quickMenuStateProvider = modalSliceProvider<QuickMenuState>();
 final quickMenuProvider = Provider<QuickItem?>(
   (ref) => ref.watch(quickMenuStateProvider)?.selected,
 );
+
+/// What the machine can do now: the one place gathering it, for the panel and
+/// for the keys.
+final quickMachineProvider = Provider.autoDispose(
+  (ref) => QuickMachine(
+    settings: ref.watch(quickSettingsProvider),
+    perf: ref.watch(perfMenuProvider),
+    radios: ref.watch(connectivityProvider),
+    sensors: ref.watch(padSensorsProvider),
+    audioRoutes: ref.watch(audioRoutesProvider),
+    epp: ref.watch(eppStateProvider),
+    controllerProfileSupported: ref
+        .watch(controllerProfilePortProvider)
+        .isSupported,
+  ),
+);
+
+/// Whether the values have been read once: before that, nothing is declared
+/// unavailable.
+final quickValuesReadProvider = NotifierProvider<QuickValuesRead, bool>(
+  QuickValuesRead.new,
+);
+
+class QuickValuesRead extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void markRead() => state = true;
+}
 
 final quickSettingsProvider =
     NotifierProvider<QuickSettingsNotifier, QuickSettings>(

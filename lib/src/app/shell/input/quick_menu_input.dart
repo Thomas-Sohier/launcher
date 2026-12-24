@@ -27,7 +27,6 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_value
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -49,7 +48,6 @@ class QuickMenuInput extends ShellInput {
   }
 
   QuickMenuState? _last;
-  var _loaded = false;
   Duration? _airplaneArmedAt;
   static const _airplaneConfirmWindow = Duration(seconds: 4);
 
@@ -103,14 +101,12 @@ class QuickMenuInput extends ShellInput {
             advancedOpen: complete,
             expandedGraphics: _last?.expandedGraphics ?? QuickSubMenu.mako,
             graphicsExpertsOpen: complete,
-            loaded: _loaded,
           )
         : QuickMenuState(
             selected: _last?.selected ?? QuickRow.brightness,
             advancedOpen: _last?.advancedOpen ?? complete,
             expandedGraphics: _last?.expandedGraphics ?? QuickSubMenu.mako,
             graphicsExpertsOpen: _last?.graphicsExpertsOpen ?? complete,
-            loaded: _loaded,
           );
     final game = !retained && ctrl != null && ctrl.hasActive
         ? ctrl.snapshot
@@ -132,10 +128,10 @@ class QuickMenuInput extends ShellInput {
           .read(perfMenuProvider.notifier)
           .load(appId: game?.applicationId, appTitle: game?.title),
     ]);
-    _loaded = true;
+    ref.read(quickValuesReadProvider.notifier).markRead();
     final current = ref.read(modalProvider);
     if (current is! QuickMenuState) return;
-    var next = current.copyWith(loaded: true);
+    var next = current;
     final lines = _lines(next);
     if (!lines.any((line) => line.contains(next.selected))) {
       final profile = target ? _firstProfileRow(lines) : null;
@@ -163,16 +159,8 @@ class QuickMenuInput extends ShellInput {
       );
     }
     return quickLines(
-      ref.read(quickSettingsProvider),
-      ref.read(perfMenuProvider),
-      ref.read(connectivityProvider),
-      sensors: ref.read(padSensorsProvider),
-      audioRoutes: ref.read(audioRoutesProvider),
-      epp: ref.read(eppStateProvider),
+      ref.read(quickMachineProvider),
       pins: ref.read(quickPinsProvider),
-      controllerProfileSupported: ref
-          .read(controllerProfilePortProvider)
-          .isSupported,
       advancedOpen: menu.advancedOpen,
     );
   }
@@ -440,18 +428,7 @@ class QuickMenuInput extends ShellInput {
       case final QuickRow own:
         row = own;
     }
-    if (!quickRowEnabled(
-      row,
-      ref.read(quickSettingsProvider),
-      ref.read(perfMenuProvider),
-      radios: ref.read(connectivityProvider),
-      sensors: ref.read(padSensorsProvider),
-      audioRoutes: ref.read(audioRoutesProvider),
-      epp: ref.read(eppStateProvider),
-      controllerProfileSupported: ref
-          .read(controllerProfilePortProvider)
-          .isSupported,
-    )) {
+    if (!ref.read(quickMachineProvider).enabled(row)) {
       sfx(SoundEffect.boundary);
       return;
     }

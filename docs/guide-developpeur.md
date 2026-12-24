@@ -218,7 +218,7 @@ Les providers sont **écrits à la main** : pas de génération de code.
 
 ### Ajouter une ligne au menu rapide
 
-`QuickRow` et `rowAvailable` (`models/quick_menu_state.dart`), sa valeur
+`QuickRow` et `QuickMachine.available` (`models/quick_menu_state.dart`), sa valeur
 affichée (`quick_values.dart`), puis l'écriture dans `QuickMenuInput._adjust`.
 Le profil manette s'écrit par `ControllerProfileEditor`
 (`features/controllers/application/`), qui enregistre puis applique ; le

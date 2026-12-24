@@ -9,8 +9,6 @@ import 'package:switch_launcher/src/features/quick_menu/application/connectivity
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/linux_connectivity.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -296,14 +294,7 @@ void main() {
     });
 
     test('with no radio the rows are greyed out and skipped', () {
-      expect(
-        rowEnabled(
-          QuickRow.wifi,
-          QuickSettings.unavailable,
-          const PerfMenuState(),
-        ),
-        isFalse,
-      );
+      expect(const QuickMachine().enabled(QuickRow.wifi), isFalse);
     });
   });
 }

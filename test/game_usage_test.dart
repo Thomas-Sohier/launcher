@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
@@ -270,6 +271,7 @@ void main() {
       );
       expect(port.reads, 0);
 
+      c.read(quickValuesReadProvider.notifier).markRead();
       c.read(modalProvider.notifier).show(const QuickMenuState());
       await tester.pumpAndSettle();
       expect(find.textContaining('Memory 2.0 GB'), findsOneWidget);

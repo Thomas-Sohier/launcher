@@ -472,7 +472,12 @@ void main() {
     const radios = ConnectivityStatus(wifi: true);
     const settings = QuickSettings(volume: .4, profiles: ['balanced']);
     const perf = PerfMenuState(overlayAvailable: true);
-    final lines = quickLines(settings, perf, radios, advancedOpen: true);
+    const machine = QuickMachine(
+      settings: settings,
+      perf: perf,
+      radios: radios,
+    );
+    final lines = quickLines(machine, advancedOpen: true);
     expect(lines, [
       [QuickRow.volume],
       [QuickRow.wifi, QuickRow.airplane],
@@ -482,29 +487,19 @@ void main() {
     // Present, but unreadable for now.
     for (final row in [QuickRow.performance, QuickRow.overlay]) {
       expect(rowBlockedReason(row, settings, perf), isNotNull);
-      expect(rowEnabled(row, settings, perf, radios), isFalse);
+      expect(machine.enabled(row), isFalse);
     }
-    expect(
-      quickLines(
-        QuickSettings.unavailable,
-        PerfMenuState.unavailable,
-        ConnectivityStatus.unavailable,
-        advancedOpen: false,
-      ),
-      isEmpty,
-    );
+    expect(quickLines(const QuickMachine(), advancedOpen: false), isEmpty);
   });
 
   test('sharpness only exists with FSR or NIS', () {
     for (final filter in ScalingFilter.values) {
       expect(
-        rowAvailable(
-          QuickRow.sharpness,
-          QuickSettings.unavailable,
-          PerfMenuState(
+        QuickMachine(
+          perf: PerfMenuState(
             display: DisplayPerfState(scalingFilter: filter, sharpness: 3),
           ),
-        ),
+        ).available(QuickRow.sharpness),
         filter == ScalingFilter.fsr || filter == ScalingFilter.nis,
       );
     }
@@ -1055,9 +1050,7 @@ void main() {
       gpuClock: GpuClockRange(min: 800, max: 2700, current: 1500, manual: true),
     );
     final linesSimple = quickLines(
-      customSettings,
-      PerfMenuState.unavailable,
-      ConnectivityStatus.unavailable,
+      const QuickMachine(settings: customSettings),
       advancedOpen: false,
     );
     expect(linesSimple, [
@@ -1068,9 +1061,7 @@ void main() {
 
     final balancedSettings = customSettings.copyWith(profile: 'balanced');
     final linesBalanced = quickLines(
-      balancedSettings,
-      PerfMenuState.unavailable,
-      ConnectivityStatus.unavailable,
+      QuickMachine(settings: balancedSettings),
       advancedOpen: false,
     );
     expect(linesBalanced, [

@@ -13,7 +13,6 @@ import 'package:switch_launcher/src/features/battery/presentation/system_status_
 import 'package:switch_launcher/src/features/help/help_bubble.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
-import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
@@ -24,10 +23,7 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_row.d
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_tiles.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_usage.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
-import 'package:switch_launcher/src/providers/audio_route_providers.dart';
-import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
-import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -42,19 +38,12 @@ final _structureProvider = Provider.autoDispose((ref) {
     if (!missing.containsKey('mako')) QuickSubMenu.mako,
     if (!missing.containsKey('optiscaler')) QuickSubMenu.optiscaler,
   };
-  final perf = ref.watch(perfMenuProvider);
-  final settings = ref.watch(quickSettingsProvider);
+  final machine = ref.watch(quickMachineProvider);
+  final perf = machine.perf;
+  final settings = machine.settings;
   final lines = quickLines(
-    settings,
-    perf,
-    ref.watch(connectivityProvider),
-    sensors: ref.watch(padSensorsProvider),
-    audioRoutes: ref.watch(audioRoutesProvider),
-    epp: ref.watch(eppStateProvider),
+    machine,
     pins: ref.watch(quickPinsProvider),
-    controllerProfileSupported: ref
-        .watch(controllerProfilePortProvider)
-        .isSupported,
     advancedOpen: advancedOpen,
   );
   final ecoActive = ref.watch(
@@ -85,7 +74,6 @@ class QuickMenu extends ConsumerWidget {
                 advancedOpen: m.advancedOpen,
                 expandedGraphics: m.expandedGraphics,
                 graphicsExpertsOpen: m.graphicsExpertsOpen,
-                loaded: m.loaded,
                 tab: m.tab,
                 // Advanced settings take the room of the upper block, which
                 // folds to one line until the selection comes back to it.
@@ -111,6 +99,7 @@ class QuickMenu extends ConsumerWidget {
       _structureProvider,
     );
     ref.watch(connectivityFollowerProvider);
+    final valuesRead = ref.watch(quickValuesReadProvider);
     // Only its appearing: each reading rebuilds its own line.
     final usage = ref.watch(gameUsageProvider.select((u) => u != null));
     // Advanced settings and new lines move the rows: reveal the selection.
@@ -221,7 +210,7 @@ class QuickMenu extends ConsumerWidget {
                         children: [for (final l in top) line(l)],
                       ),
               ),
-              if (profile.isNotEmpty || menu.loaded) ...[
+              if (profile.isNotEmpty || valuesRead) ...[
                 if (!folded && top.isNotEmpty)
                   SizedBox(height: modal.quickGroupGap),
                 const Rule(),
