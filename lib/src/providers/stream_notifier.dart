@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/providers/ui_visibility_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// A [Notifier] whose state follows a port's stream: [initial] until the first
 /// event. The subscription ends with the provider.
@@ -27,7 +28,8 @@ abstract class StreamFollowingNotifier<T> extends Notifier<T> {
       } else {
         subscription ??= open().listen(
           (next) => state = next,
-          onError: (Object _) {},
+          onError: (Object e) =>
+              Log.app.warning('$runtimeType: reading failed', e),
         );
       }
     }

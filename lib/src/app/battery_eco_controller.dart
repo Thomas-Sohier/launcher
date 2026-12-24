@@ -14,6 +14,7 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// Hysteresis added above `eco.thresholdPercent` before deactivating eco
@@ -43,10 +44,14 @@ class BatteryEcoNotifier extends Notifier<BatteryEcoState> {
 
     applier.onEcoManualOverride = onOverride;
 
-    final sub = ref.read(batteryPortProvider).watch().listen((status) {
-      _lastStatus = status;
-      if (ref.mounted) _evaluate();
-    }, onError: (Object _) {});
+    final sub = ref.read(batteryPortProvider).watch().listen(
+      (status) {
+        _lastStatus = status;
+        if (ref.mounted) _evaluate();
+      },
+      onError: (Object e) =>
+          Log.battery.warning('eco: battery not followed', e),
+    );
 
     ref.listen(settingsProvider.select((s) => s.eco), (_, _) => _evaluate());
 

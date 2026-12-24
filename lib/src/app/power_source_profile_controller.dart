@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/battery/models/power_source_profile
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 final powerSourceProfileStateProvider =
     NotifierProvider<PowerSourceProfileNotifier, PowerSourceProfileState>(
@@ -37,10 +38,14 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
 
     applier.onPowerSourceManualOverride = onOverride;
 
-    final sub = ref.read(batteryPortProvider).watch().listen((status) {
-      _lastStatus = status;
-      if (ref.mounted) _evaluate();
-    }, onError: (Object _) {});
+    final sub = ref.read(batteryPortProvider).watch().listen(
+      (status) {
+        _lastStatus = status;
+        if (ref.mounted) _evaluate();
+      },
+      onError: (Object e) =>
+          Log.battery.warning('power source: battery not followed', e),
+    );
 
     ref.listen(
       settingsProvider.select((s) => s.powerProfile),

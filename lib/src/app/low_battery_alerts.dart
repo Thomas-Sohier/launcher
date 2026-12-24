@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/ui_visibility_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 export 'package:switch_launcher/src/app/in_game_notice.dart'
@@ -46,7 +47,7 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
       percent: status.percent,
       critical: critical,
     );
-  }, onError: (Object _) {});
+  }, onError: (Object e) => Log.battery.warning('battery not followed', e));
 
   StreamSubscription<List<ControllerBattery>>? controllers;
   void followControllers({required bool hidden}) {
@@ -54,26 +55,30 @@ final lowBatteryAlertsProvider = Provider<void>((ref) {
     controllers = ref
         .read(controllerBatteryPortProvider)
         .watch(periodic: !hidden)
-        .listen((batteries) {
-          final warningPercent = ref
-              .read(settingsProvider)
-              .energy
-              .lowControllerBatteryWarningPercent;
-          for (final battery in tracker.controllers(
-            batteries,
-            warningPercent: warningPercent,
-          )) {
-            alert(
-              ref
-                  .read(stringsProvider)
-                  .lowControllerBattery(battery.name, battery.percent),
-              percent: battery.percent ?? 0,
-              critical:
-                  battery.percent != null &&
-                  battery.percent! <= criticalBatteryPercent,
-            );
-          }
-        }, onError: (Object _) {});
+        .listen(
+          (batteries) {
+            final warningPercent = ref
+                .read(settingsProvider)
+                .energy
+                .lowControllerBatteryWarningPercent;
+            for (final battery in tracker.controllers(
+              batteries,
+              warningPercent: warningPercent,
+            )) {
+              alert(
+                ref
+                    .read(stringsProvider)
+                    .lowControllerBattery(battery.name, battery.percent),
+                percent: battery.percent ?? 0,
+                critical:
+                    battery.percent != null &&
+                    battery.percent! <= criticalBatteryPercent,
+              );
+            }
+          },
+          onError: (Object e) =>
+              Log.battery.warning('controller batteries not followed', e),
+        );
   }
 
   ref.listen(
