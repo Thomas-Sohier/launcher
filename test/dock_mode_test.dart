@@ -382,7 +382,8 @@ void main() {
       await _settle();
 
       expect(container.read(dockSyncProvider), isA<Undocked>());
-      expect(screen.internalCalls, isEmpty);
+      expect(screen.internalCalls, [true]);
+      screen.internalCalls.clear();
 
       display.emit(connected: true);
       await _settle();
@@ -417,7 +418,8 @@ void main() {
       await _settle();
 
       expect(container.read(dockSyncProvider), const Undocked());
-      expect(screen.internalCalls, isEmpty);
+      // Only the write of every screen made at creation.
+      expect(screen.internalCalls, [true]);
       expect(audio.setDefaultCalls, isEmpty);
     });
 
@@ -428,6 +430,8 @@ void main() {
       final sub = container.listen(dockSyncProvider, (_, __) {});
       addTearDown(sub.close);
       await _settle();
+
+      screen.internalCalls.clear();
 
       display.emit(connected: true);
       await _settle();
@@ -454,6 +458,9 @@ void main() {
       addTearDown(container.dispose);
       container.listen(dockSyncProvider, (_, __) {});
       await _settle();
+      // The write of every screen made at creation.
+      expect(screen.internalCalls, [true]);
+      screen.internalCalls.clear();
       return container;
     }
 

@@ -43,6 +43,9 @@ class _Rig {
       monotonic: () => async.elapsed,
       timer: Timer.new,
     )..setDelay(_delay);
+    // Past the write of every screen made at creation.
+    async.flushMicrotasks();
+    screen.calls.clear();
   }
 
   final FakeAsync async;
@@ -79,6 +82,25 @@ void _run(void Function(_Rig rig) body) =>
     fakeAsync((async) => body(_Rig(async)));
 
 void main() {
+  // A killed launcher leaves whatever it had switched off.
+  test('a new arbiter switches on every screen', () {
+    fakeAsync((async) {
+      final screen = FakeScreenPower();
+      ScreenArbiter(screen);
+      async.flushMicrotasks();
+      expect(screen.calls, [_internalOn, _externalOn]);
+    });
+  });
+
+  test('docked from the start, only the external screen is lit', () {
+    fakeAsync((async) {
+      final screen = FakeScreenPower();
+      unawaited(ScreenArbiter(screen).setInternalCut(cut: true));
+      async.flushMicrotasks();
+      expect(screen.calls, [_internalOff, _externalOn]);
+    });
+  });
+
   test('docked, blanking and waking leave the internal screen off', () {
     _run((rig) {
       rig.dock(docked: true);

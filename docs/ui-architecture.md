@@ -723,7 +723,9 @@ gamescope dédiée (`isDedicatedGamescopeSession`, choix dans
 La veille et le Smart Dock n'éteignent rien eux-mêmes : `ScreenArbiter` garde
 leurs deux causes (veille : tous les écrans ; dock : la dalle interne), en tire
 ce qui doit être allumé et l'écrit, écritures sérialisées. Ancré, un réveil
-laisse la dalle éteinte ; un rallumage en échec est retenté.
+laisse la dalle éteinte ; un rallumage en échec est retenté. Il écrit tous les
+écrans dès sa création : un lancement précédent tué (`SIGKILL`, plantage) peut
+en avoir laissé un éteint.
 `ScreenBlanker` tient le délai avec une seule minuterie, réarmée depuis la
 dernière activité ; la luminosité passe par `QuickSettingsPort`
 (`readBrightness` / `setBrightness`), sans être écrasée si elle a changé entre

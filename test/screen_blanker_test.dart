@@ -30,6 +30,9 @@ class _Rig {
         return Timer(wait, tick);
       },
     )..setDelay(_delay);
+    // Past the write of every screen made at creation.
+    async.flushMicrotasks();
+    screen.calls.clear();
   }
 
   final FakeAsync async;

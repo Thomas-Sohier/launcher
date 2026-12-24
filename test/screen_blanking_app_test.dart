@@ -116,8 +116,10 @@ void main() {
         port.setOn(ScreenPanel.internal, on: true),
         throwsA(isA<ScreenPowerException>()),
       );
-      calls.clear();
       final screens = ScreenArbiter(port);
+      // Past the write of every screen made at creation.
+      await pumpEventQueue();
+      calls.clear();
       expect(await screens.setBlanked(blanked: true), isFalse);
       expect(calls, hasLength(2));
     });
@@ -181,6 +183,9 @@ void main() {
         );
         // Listened as the app does: Riverpod pauses an unwatched provider.
         container.listen(screenBlankerProvider, (_, __) {});
+        // Past the write of every screen made at creation.
+        async.flushMicrotasks();
+        screen.calls.clear();
         async.elapse(_delay + const Duration(seconds: 1));
         expect(screen.switches, blanks ? [false] : isEmpty);
         container.dispose();
@@ -272,6 +277,9 @@ void main() {
     testWidgets('the tap waking an off screen reaches nothing', (tester) async {
       final screen = FakeScreenPower();
       final b = blanker(tester, screen);
+      // Past the write of every screen made at creation.
+      await tester.pump();
+      screen.calls.clear();
       var taps = 0;
       await tester.pumpWidget(
         Directionality(
@@ -304,6 +312,9 @@ void main() {
     ) async {
       final screen = FakeScreenPower();
       final b = blanker(tester, screen);
+      // Past the write of every screen made at creation.
+      await tester.pump();
+      screen.calls.clear();
       final navigated = <NavKey>[];
       await tester.pumpWidget(
         Directionality(

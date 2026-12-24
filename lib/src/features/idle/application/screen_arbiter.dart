@@ -10,11 +10,16 @@ import 'dart:async';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
-/// What the last write left a screen in; unknown once a write failed.
+/// What the last write left a screen in; unknown before the first one and once
+/// a write failed.
 enum _Panel { on, off, unknown }
 
 class ScreenArbiter {
-  ScreenArbiter(this._port);
+  /// Writes at once: an earlier run killed before closing may have left a
+  /// screen off.
+  ScreenArbiter(this._port) {
+    unawaited(_apply());
+  }
 
   final ScreenPowerPort _port;
 
@@ -23,7 +28,7 @@ class ScreenArbiter {
   bool _internalCut = false;
 
   final Map<ScreenPanel, _Panel> _panels = {
-    for (final panel in ScreenPanel.values) panel: _Panel.on,
+    for (final panel in ScreenPanel.values) panel: _Panel.unknown,
   };
 
   /// A switch-on failed and [retry] has not tried again since.

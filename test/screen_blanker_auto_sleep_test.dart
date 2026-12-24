@@ -43,6 +43,9 @@ void main() {
       );
       blanker.setDelay(const Duration(minutes: 2));
       blanker.setSleepDelay(const Duration(minutes: 15));
+      // Past the write of every screen made at creation.
+      async.flushMicrotasks();
+      screen.calls.clear();
 
       async.elapse(const Duration(minutes: 2));
       expect(screen.calls, [false]);
@@ -77,6 +80,9 @@ void main() {
       );
       blanker.setDelay(const Duration(minutes: 2));
       blanker.setSleepDelay(const Duration(minutes: 15));
+      // Past the write of every screen made at creation.
+      async.flushMicrotasks();
+      screen.calls.clear();
 
       async.elapse(const Duration(minutes: 20));
       expect(screen.calls, [false]);
@@ -102,6 +108,9 @@ void main() {
       );
       blanker.setDelay(const Duration(minutes: 2));
       blanker.setSleepDelay(const Duration(minutes: 15));
+      // Past the write of every screen made at creation.
+      async.flushMicrotasks();
+      screen.calls.clear();
 
       async.elapse(const Duration(minutes: 10));
       expect(screen.calls, [false]);
