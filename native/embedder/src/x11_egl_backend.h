@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -68,9 +68,6 @@ class X11EglBackend final : public SurfaceBackend {
   void setStopHandler(StopHandler handler) override {
     stop_handler_ = std::move(handler);
   }
-
-  // Exposed for E2.2 input routing if needed.
-  _XDisplay* xDisplay() const noexcept { return display_; }
 
  private:
   struct MonitorRect {

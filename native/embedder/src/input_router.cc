@@ -3,9 +3,6 @@
 #include <algorithm>
 
 namespace switch_launcher::embedder {
-namespace {
-
-}  // namespace
 
 NormalizedPointerEvent InputRouter::touchEvent(const TouchState& touch,
                                                PointerPhase phase,

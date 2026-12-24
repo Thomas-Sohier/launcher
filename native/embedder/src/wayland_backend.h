@@ -85,10 +85,6 @@ class WaylandBackend final : public SurfaceBackend,
     stop_handler_ = std::move(handler);
   }
 
-  bool hasXdgShell() const noexcept { return xdg_wm_base_ != nullptr; }
-  bool hasLayerShell() const noexcept { return layer_shell_ != nullptr; }
-  wl_display* display() const noexcept { return display_; }
-
  private:
   struct BufferResize {
     int width = 0;

@@ -11,8 +11,7 @@ struct KeyMapping {
   uint64_t logical_key = 0;
 };
 
-// Linux evdev keycodes (from <linux/input-event-codes.h>), written as plain
-// constants so input_router.cc stays portable and self-contained.
+// Linux evdev keycodes, as in <linux/input-event-codes.h>.
 namespace evdev {
 constexpr uint32_t kEsc = 1;
 constexpr uint32_t k1 = 2;

@@ -269,9 +269,10 @@ bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
   swa.colormap = colormap;
   swa.border_pixel = 0;
   swa.background_pixel = 0;
-  swa.event_mask = StructureNotifyMask | ExposureMask | KeyPressMask |
-                   KeyReleaseMask | FocusChangeMask | ButtonPressMask | ButtonReleaseMask |
-                   PointerMotionMask | EnterWindowMask | LeaveWindowMask;
+  swa.event_mask = StructureNotifyMask | ExposureMask | FocusChangeMask |
+                   KeyPressMask | KeyReleaseMask | ButtonPressMask |
+                   ButtonReleaseMask | PointerMotionMask | EnterWindowMask |
+                   LeaveWindowMask;
 
   const unsigned long mask =
       CWColormap | CWBorderPixel | CWBackPixel | CWEventMask;
