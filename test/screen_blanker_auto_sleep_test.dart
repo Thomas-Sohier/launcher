@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_arbiter.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 
@@ -16,10 +17,10 @@ class _FakeScreenPower implements ScreenPowerPort {
   Stream<void> get onResume => _resume.stream;
 
   @override
-  Future<void> setOn({required bool on}) async => calls.add(on);
-
-  @override
-  Future<void> setInternalOn(bool on) async => calls.add(on);
+  Future<void> setOn(ScreenPanel panel, {required bool on}) async {
+    // The external screen follows idle blanking alone.
+    if (panel == ScreenPanel.external) calls.add(on);
+  }
 
   @override
   Future<void> dispose() => _resume.close();
@@ -32,7 +33,7 @@ void main() {
       const onBattery = true;
       final screen = _FakeScreenPower();
       final blanker = ScreenBlanker(
-        screen: screen,
+        screens: ScreenArbiter(screen),
         readBrightness: () async => 0.8,
         writeBrightness: (_) async {},
         onSleep: () async => sleepCalls++,
@@ -66,7 +67,7 @@ void main() {
       var sleepCalls = 0;
       final screen = _FakeScreenPower();
       final blanker = ScreenBlanker(
-        screen: screen,
+        screens: ScreenArbiter(screen),
         readBrightness: () async => 0.8,
         writeBrightness: (_) async {},
         onSleep: () async => sleepCalls++,
@@ -91,7 +92,7 @@ void main() {
       var sleepCalls = 0;
       final screen = _FakeScreenPower();
       final blanker = ScreenBlanker(
-        screen: screen,
+        screens: ScreenArbiter(screen),
         readBrightness: () async => 0.8,
         writeBrightness: (_) async {},
         onSleep: () async => sleepCalls++,

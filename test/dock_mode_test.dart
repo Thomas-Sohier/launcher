@@ -39,10 +39,8 @@ class _FakeScreenPower implements ScreenPowerPort {
   Stream<void> get onResume => const Stream.empty();
 
   @override
-  Future<void> setOn({required bool on}) async {}
-
-  @override
-  Future<void> setInternalOn(bool on) async {
+  Future<void> setOn(ScreenPanel panel, {required bool on}) async {
+    if (panel != ScreenPanel.internal) return;
     internalCalls.add(on);
     if (!on) await holdOff?.future;
     if (on && failRestore) {
@@ -259,7 +257,7 @@ void main() {
     });
   });
 
-  group('LinuxScreenPower.setInternalOn', () {
+  group('LinuxScreenPower internal screen', () {
     test('runs gamescopectl drm_sleep_internal_screen with 1 and 0', () async {
       final commands = <List<String>>[];
       final power = LinuxScreenPower(
@@ -271,8 +269,8 @@ void main() {
       );
       addTearDown(power.dispose);
 
-      await power.setInternalOn(false);
-      await power.setInternalOn(true);
+      await power.setOn(ScreenPanel.internal, on: false);
+      await power.setOn(ScreenPanel.internal, on: true);
 
       expect(commands, [
         ['gamescopectl', 'drm_sleep_internal_screen', '1'],
@@ -288,7 +286,7 @@ void main() {
       addTearDown(power.dispose);
 
       expect(
-        () => power.setInternalOn(false),
+        () => power.setOn(ScreenPanel.internal, on: false),
         throwsA(
           isA<ScreenPowerException>().having(
             (e) => e.message,

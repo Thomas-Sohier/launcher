@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_arbiter.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 
 import 'support/screen_fakes.dart';
@@ -14,8 +15,9 @@ const _sec = Duration(seconds: 1);
 class _Rig {
   _Rig(this.async, {bool supported = true})
     : screen = FakeScreenPower(supported: supported) {
+    screens = ScreenArbiter(screen);
     blanker = ScreenBlanker(
-      screen: screen,
+      screens: screens,
       readBrightness: () async => brightness,
       writeBrightness: (value) async {
         if (writeFails) throw StateError('no logind');
@@ -32,6 +34,7 @@ class _Rig {
 
   final FakeAsync async;
   final FakeScreenPower screen;
+  late final ScreenArbiter screens;
   late final ScreenBlanker blanker;
   double? brightness = 0.8;
   bool writeFails = false;
@@ -234,6 +237,8 @@ void main() {
         expect(rig.brightness, 0.8);
         expect(rig.switches.where((on) => !on).length, idle == _delay ? 1 : 0);
         expect(rig.switches.lastOrNull, idle == _delay ? true : null);
+        unawaited(rig.screens.close());
+        rig.async.flushMicrotasks();
         expect(rig.screen.disposed, isTrue);
         rig.blanker.activity();
         expect(rig.async.pendingTimers, isEmpty);

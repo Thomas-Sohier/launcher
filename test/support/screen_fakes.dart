@@ -11,7 +11,16 @@ class FakeScreenPower implements ScreenPowerPort {
   bool disposed = false;
 
   /// Every [setOn] asked, failed ones included.
-  final switches = <bool>[];
+  final calls = <(ScreenPanel, bool)>[];
+
+  /// What the external screen was asked: it follows idle blanking alone.
+  List<bool> get switches => [
+    for (final (panel, on) in calls)
+      if (panel == ScreenPanel.external) on,
+  ];
+
+  /// Holds the next switches back until completed.
+  Completer<void>? hold;
   final _resumed = StreamController<void>.broadcast(sync: true);
 
   void resume() => _resumed.add(null);
@@ -23,15 +32,13 @@ class FakeScreenPower implements ScreenPowerPort {
   Stream<void> get onResume => _resumed.stream;
 
   @override
-  Future<void> setOn({required bool on}) async {
-    switches.add(on);
+  Future<void> setOn(ScreenPanel panel, {required bool on}) async {
+    calls.add((panel, on));
+    await hold?.future;
     if (on ? failOn : failOff) {
       throw const ScreenPowerException('gamescopectl failed');
     }
   }
-
-  @override
-  Future<void> setInternalOn(bool on) => setOn(on: on);
 
   @override
   Future<void> dispose() async => disposed = true;

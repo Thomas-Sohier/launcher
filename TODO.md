@@ -88,6 +88,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   puis se rallume et la sortie audio suit, sans avertissement
   `LinuxExternalDisplay: no change events` dans `launcher.log`. Vérifier aussi
   en activant l'option avec l'écran déjà branché.
+- [ ] **Veille et Smart dock ensemble** : sur la Legion Go, écran externe branché,
+  laisser l'écran s'éteindre puis le réveiller, et refaire après une mise en
+  veille de la machine : la dalle interne reste éteinte. Puis, toujours ancré,
+  `kill` le launcher : la dalle interne se rallume.
 - [ ] **InputPlumber après une isolation échouée** : sur la Legion Go, après une
   ouverture du menu Guide qui expire, vérifier que le mode revient à `pass` et
   que le jeu retrouve la manette.

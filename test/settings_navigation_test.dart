@@ -958,10 +958,7 @@ class _FakeScreenPower implements ScreenPowerPort {
   Stream<void> get onResume => const Stream.empty();
 
   @override
-  Future<void> setOn({required bool on}) async {}
-
-  @override
-  Future<void> setInternalOn(bool on) async {}
+  Future<void> setOn(ScreenPanel panel, {required bool on}) async {}
 
   @override
   Future<void> dispose() async {}

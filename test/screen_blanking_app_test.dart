@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/app/input/wake_shield.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/idle/application/linux_screen_power.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_arbiter.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/power/application/power_port.dart';
@@ -93,8 +94,11 @@ void main() {
     test('switches both screens with a fixed argv', () async {
       final resume = _Resume();
       final port = LinuxScreenPower(runner: run, resume: resume);
-      await port.setOn(on: false);
-      await port.setOn(on: true);
+      for (final on in [false, true]) {
+        for (final panel in ScreenPanel.values) {
+          await port.setOn(panel, on: on);
+        }
+      }
       expect(calls, [
         ['gamescopectl', 'drm_sleep_internal_screen', '1'],
         ['gamescopectl', 'drm_sleep_external_screen', '1'],
@@ -109,9 +113,12 @@ void main() {
       code = 1;
       final port = LinuxScreenPower(runner: run, resume: _Resume());
       await expectLater(
-        port.setOn(on: true),
+        port.setOn(ScreenPanel.internal, on: true),
         throwsA(isA<ScreenPowerException>()),
       );
+      calls.clear();
+      final screens = ScreenArbiter(port);
+      expect(await screens.setBlanked(blanked: true), isFalse);
       expect(calls, hasLength(2));
     });
   });
@@ -249,7 +256,7 @@ void main() {
     ScreenBlanker blanker(WidgetTester tester, FakeScreenPower screen) {
       var now = Duration.zero;
       final b = ScreenBlanker(
-        screen: screen,
+        screens: ScreenArbiter(screen),
         readBrightness: () async => null,
         writeBrightness: (_) async {},
         monotonic: () => now,

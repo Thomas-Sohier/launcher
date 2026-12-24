@@ -12,6 +12,14 @@ class ScreenPowerException implements Exception {
   String toString() => message;
 }
 
+enum ScreenPanel {
+  /// The built-in panel.
+  internal,
+
+  /// A plugged-in display.
+  external,
+}
+
 abstract interface class ScreenPowerPort {
   /// False where the host blanks its own screens (or nothing can).
   bool get isSupported;
@@ -20,12 +28,7 @@ abstract interface class ScreenPowerPort {
   Stream<void> get onResume;
 
   /// Throws [ScreenPowerException].
-  Future<void> setOn({required bool on});
-
-  /// Switches only the built-in internal screen off or on.
-  /// Throws [ScreenPowerException].
-  // ignore: avoid_positional_boolean_parameters
-  Future<void> setInternalOn(bool on);
+  Future<void> setOn(ScreenPanel panel, {required bool on});
 
   Future<void> dispose();
 }
@@ -40,11 +43,7 @@ class UnsupportedScreenPower implements ScreenPowerPort {
   Stream<void> get onResume => const Stream.empty();
 
   @override
-  Future<void> setOn({required bool on}) async =>
-      throw const ScreenPowerException('Screen power is not available');
-
-  @override
-  Future<void> setInternalOn(bool on) async =>
+  Future<void> setOn(ScreenPanel panel, {required bool on}) async =>
       throw const ScreenPowerException('Screen power is not available');
 
   @override

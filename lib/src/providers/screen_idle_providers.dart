@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/idle/application/linux_screen_idle.dart';
 import 'package:switch_launcher/src/features/idle/application/linux_screen_power.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_arbiter.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
@@ -44,10 +45,17 @@ ScreenPowerPort platformScreenPower() {
 /// Default factory, swapped by `test/flutter_test_config.dart`.
 ScreenPowerPort Function() createScreenPowerPort = platformScreenPower;
 
-/// Disposed by [screenBlankerProvider], which restores the screen first.
+/// Disposed by [screenArbiterProvider], which switches the screens on first.
 final screenPowerPortProvider = Provider<ScreenPowerPort>(
   (_) => createScreenPowerPort(),
 );
+
+/// What idle blanking and Smart Dock go through to switch screens.
+final screenArbiterProvider = Provider<ScreenArbiter>((ref) {
+  final arbiter = ScreenArbiter(ref.watch(screenPowerPortProvider));
+  ref.onDispose(arbiter.close);
+  return arbiter;
+});
 
 /// Monotonic clock of the blanking delay; null: the process stopwatch.
 final idleClockProvider = Provider<Duration Function()?>((_) => null);
@@ -64,10 +72,10 @@ bool _atHome(LifecycleSnapshot? snapshot) => switch (snapshot) {
 
 final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
   final quick = ref.watch(quickSettingsPortProvider);
-  final screen = ref.watch(screenPowerPortProvider);
+  final screens = ref.watch(screenArbiterProvider);
   final power = ref.watch(powerPortProvider);
   final blanker = ScreenBlanker(
-    screen: screen,
+    screens: screens,
     readBrightness: quick.readBrightness,
     writeBrightness: quick.setBrightness,
     onSleep: () => power.execute(PowerAction.sleep),
@@ -76,7 +84,7 @@ final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
   );
   ref.onDispose(blanker.dispose);
   // Elsewhere the blanker stays inert: nothing to follow.
-  if (!screen.isSupported) return blanker;
+  if (!screens.isSupported) return blanker;
   ref.listen(
     lifecycleSnapshotProvider.select((s) => _atHome(s.value)),
     (_, atHome) => blanker.setAtHome(atHome: atHome),

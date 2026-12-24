@@ -26,15 +26,9 @@ class LinuxScreenPower implements ScreenPowerPort {
   final ResumeSource _resume;
 
   /// Fixed argv; `1` puts the screen to sleep.
-  static List<List<String>> argv({required bool on}) => [
-    for (final screen in const ['internal', 'external'])
-      ['gamescopectl', 'drm_sleep_${screen}_screen', if (on) '0' else '1'],
-  ];
-
-  /// Fixed argv for toggling only the internal screen.
-  static List<String> internalArgv({required bool on}) => [
+  static List<String> argv(ScreenPanel panel, {required bool on}) => [
     'gamescopectl',
-    'drm_sleep_internal_screen',
+    'drm_sleep_${panel.name}_screen',
     if (on) '0' else '1',
   ];
 
@@ -44,25 +38,10 @@ class LinuxScreenPower implements ScreenPowerPort {
   @override
   Stream<void> get onResume => _resume.resumed;
 
-  /// Both screens are asked even when the first one fails: switching on must
-  /// not leave the other one dark.
   @override
-  Future<void> setOn({required bool on}) async {
-    CommandException? failure;
-    for (final command in argv(on: on)) {
-      try {
-        await _run.checked(command);
-      } on CommandException catch (e) {
-        failure ??= e;
-      }
-    }
-    if (failure != null) throw ScreenPowerException(failure.message);
-  }
-
-  @override
-  Future<void> setInternalOn(bool on) async {
+  Future<void> setOn(ScreenPanel panel, {required bool on}) async {
     try {
-      await _run.checked(internalArgv(on: on));
+      await _run.checked(argv(panel, on: on));
     } on CommandException catch (e) {
       throw ScreenPowerException(e.message);
     }

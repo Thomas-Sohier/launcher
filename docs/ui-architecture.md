@@ -720,13 +720,18 @@ de règle, le compositeur garde la main.
 retour de veille par le signal logind `PrepareForSleep`) l'éteint en session
 gamescope dédiée (`isDedicatedGamescopeSession`, choix dans
 `providers/screen_idle_providers.dart`, repli `UnsupportedScreenPower`).
+La veille et le Smart Dock n'éteignent rien eux-mêmes : `ScreenArbiter` garde
+leurs deux causes (veille : tous les écrans ; dock : la dalle interne), en tire
+ce qui doit être allumé et l'écrit, écritures sérialisées. Ancré, un réveil
+laisse la dalle éteinte ; un rallumage en échec est retenté.
 `ScreenBlanker` tient le délai avec une seule minuterie, réarmée depuis la
 dernière activité ; la luminosité passe par `QuickSettingsPort`
 (`readBrightness` / `setBrightness`), sans être écrasée si elle a changé entre
 temps, et le menu rapide attend `restoring` avant de la lire. L'appui qui
 réveille est avalé à trois entrées : `ShellController._onNav` / Guide (manette),
 `NavigationInputRegion.intercept` (clavier) et `WakeShield` (tactile, souris).
-`SIGTERM` rallume l'écran avant le reste (`termination_providers.dart`).
+`SIGTERM` rallume les écrans, ceux du dock compris, avant le reste
+(`releaseScreens`, `termination_providers.dart`).
 
 **Menu rapide — consommation du jeu.** `UsagePort`
 (`lifecycle/ports/usage_port.dart`) rend un relevé cumulé (`ProcessUsage` :

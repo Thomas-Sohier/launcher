@@ -8,7 +8,7 @@
 import 'dart:async';
 
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_arbiter.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 typedef BlankerTimer = Timer Function(Duration, void Function());
@@ -38,21 +38,21 @@ final class _Off extends _Stage {
 
 class ScreenBlanker {
   ScreenBlanker({
-    required ScreenPowerPort screen,
+    required ScreenArbiter screens,
     required Future<double?> Function() readBrightness,
     required Future<void> Function(double) writeBrightness,
     Future<void> Function()? onSleep,
     bool Function()? isOnBattery,
     Duration Function()? monotonic,
     BlankerTimer? timer,
-  }) : _screen = screen,
+  }) : _screens = screens,
        _read = readBrightness,
        _write = writeBrightness,
        _onSleep = onSleep,
        _isOnBattery = isOnBattery,
        _now = monotonic ?? _stopwatch,
        _timerFactory = timer ?? Timer.new {
-    _resumeSub = _screen.onResume.listen(
+    _resumeSub = _screens.onResume.listen(
       (_) => _onResume(),
       onError: (Object e) => Log.app.warning('screen: resume not watched', e),
     );
@@ -74,7 +74,7 @@ class ScreenBlanker {
   static final Stopwatch _clock = Stopwatch()..start();
   static Duration _stopwatch() => _clock.elapsed;
 
-  final ScreenPowerPort _screen;
+  final ScreenArbiter _screens;
   final Future<double?> Function() _read;
   final Future<void> Function(double) _write;
   final Future<void> Function()? _onSleep;
@@ -98,11 +98,6 @@ class ScreenBlanker {
   /// Keys whose press woke the screen: their release is swallowed too.
   final Set<Object> _swallowed = {};
 
-  /// A switch-on failed: the next activity tries again. Not part of the
-  /// stage: the screen may stay dark while the deadline runs again.
-  bool _stuckOff = false;
-
-  Future<void> _screenQueue = Future.value();
   Future<void> _lightQueue = Future.value();
 
   /// The brightness to give back: the player's and the one dimming applied.
@@ -113,7 +108,7 @@ class ScreenBlanker {
   Future<void>? _disposal;
 
   bool get _enabled =>
-      _disposal == null && _screen.isSupported && _delay != null && _atHome;
+      _disposal == null && _screens.isSupported && _delay != null && _atHome;
 
   /// Pending restoration of the brightness, to await before reading or
   /// writing it; null when none is running.
@@ -162,7 +157,7 @@ class ScreenBlanker {
       _arm();
       return;
     }
-    if (_stuckOff) _switch(on: true);
+    _screens.retry();
     // No timer after a failed switch-off: one try per idle period.
     if (_timer == null) _arm();
   }
@@ -219,7 +214,7 @@ class ScreenBlanker {
       case _Dimmed() when _now() >= _deadline:
         _stage = _Off(since: _now());
         Log.app.info('screen: off (idle)');
-        _switch(on: false);
+        unawaited(_blank());
       case _Awake() || _Dimmed():
         break;
       case _Off(:final since, :final sleepAsked):
@@ -256,7 +251,7 @@ class ScreenBlanker {
         _stage = const _Awake();
         _wokeAt = _now();
         Log.app.info('screen: on');
-        _switch(on: true);
+        unawaited(_screens.setBlanked(blanked: false));
     }
     _restore();
   }
@@ -266,43 +261,19 @@ class ScreenBlanker {
     if (_stage is _Off) _resumedAt = _now();
     _last = _now();
     _stage = const _Awake();
-    _switch(on: true);
+    unawaited(_screens.resume());
     _restore();
     _arm();
   }
 
-  /// Switches are serialised: a quick off then on must end on.
-  void _switch({required bool on}) {
-    if (on) _stuckOff = false;
-    _screenQueue = _screenQueue.then((_) async {
-      // Woken before the command ran.
-      if (!on && _stage is! _Off) return;
-      try {
-        await _screen.setOn(on: on);
-      } on Object catch (e) {
-        Log.app.warning('screen: switch ${on ? 'on' : 'off'} failed', e);
-        if (on) {
-          _stuckOff = true;
-        } else {
-          await _abandon();
-        }
-      }
-    });
-  }
-
-  /// A failed switch-off may have darkened one screen: everything back, and
-  /// no new attempt before the next activity.
-  Future<void> _abandon() async {
-    try {
-      await _screen.setOn(on: true);
-    } on Object catch (e) {
-      Log.app.warning('screen: switch on failed', e);
-      _stuckOff = true;
-    }
-    if (_stage is! _Off) return;
+  /// A failed switch-off may have darkened a screen: everything back, and no
+  /// new attempt before the next activity.
+  Future<void> _blank() async {
+    if (await _screens.setBlanked(blanked: true) || _stage is! _Off) return;
     _stage = const _Awake();
     _timer?.cancel();
     _timer = null;
+    unawaited(_screens.setBlanked(blanked: false));
     _restore();
   }
 
@@ -348,19 +319,16 @@ class ScreenBlanker {
     );
   }
 
-  /// Leaves the screen on and the brightness restored. Idempotent.
+  /// Ends blanking and restores the brightness. Idempotent.
   Future<void> dispose() => _disposal ??= _dispose();
 
   Future<void> _dispose() async {
     _timer?.cancel();
     _timer = null;
-    final dark = _stage is _Off || _stuckOff;
     _stage = const _Awake();
-    if (dark) _switch(on: true);
     _restore();
     // Not awaited: the port's dispose closes the source anyway.
     unawaited(_resumeSub?.cancel());
-    await Future.wait([_screenQueue, _lightQueue]);
-    await _screen.dispose();
+    await Future.wait([_screens.setBlanked(blanked: false), _lightQueue]);
   }
 }

@@ -6,6 +6,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_arbiter.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
@@ -30,7 +31,7 @@ class _FakeConfig extends ConfigNotifier {
 class _Blanker extends ScreenBlanker {
   _Blanker()
     : super(
-        screen: const UnsupportedScreenPower(),
+        screens: ScreenArbiter(const UnsupportedScreenPower()),
         readBrightness: () async => null,
         writeBrightness: (_) async {},
       );
