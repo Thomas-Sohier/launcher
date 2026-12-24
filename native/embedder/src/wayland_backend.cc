@@ -2,14 +2,13 @@
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
-#include <poll.h>
 #include <wayland-client.h>
 #include <wayland-egl.h>
 
 #include <algorithm>
-#include <cerrno>
 #include <cstring>
 #include <iostream>
+#include <vector>
 
 #include "xdg-shell-client-protocol.h"
 // wlr-layer-shell-unstable-v1 uses `namespace` as a C parameter name.
@@ -126,22 +125,16 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
   // Mandatory initial empty commit (no buffer attached) before configure.
   wl_surface_commit(surface->surface);
 
-  {
-    const std::lock_guard<std::mutex> lock(views_.mutex);
-    views_.views.emplace(
-        id, Views::View{
-                .state = {.mode = role == SurfaceRole::kMain
-                                      ? SurfaceMode::kInteractive
-                                      : SurfaceMode::kHidden,
-                          .size = size},
-                .surface = std::move(surface),
-            });
-  }
-
-  if (!waitForConfigure(id, 150)) {
-    std::cerr << "[embedder] wayland view " << id
-              << " not yet configured after initial commit\n";
-  }
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  views_.views.emplace(
+      id, Views::View{
+              .state = {.mode = role == SurfaceRole::kMain
+                                    ? SurfaceMode::kInteractive
+                                    : SurfaceMode::kHidden,
+                        .size = size},
+              .surface = std::move(surface),
+          });
+  wl_display_flush(display_);
   return true;
 }
 
@@ -265,40 +258,36 @@ bool WaylandBackend::presentFrame(ViewId id,
 }
 
 void WaylandBackend::setVisible(ViewId id, SurfaceMode mode) {
-  {
-    const std::lock_guard<std::mutex> lock(views_.mutex);
-    Views::View* view = views_.find(id);
-    if (view == nullptr) {
-      return;
-    }
-    ViewState& state = view->state;
-    Surface& surface = *view->surface;
-    if (state.handshake == Handshake::kClosed) {
-      state.mode = mode;
-      return;
-    }
-    if (mode == SurfaceMode::kHidden && !state.isVisible()) {
-      return;
-    }
-    if (surface.layer_surface != nullptr) {
-      applyLayerInteractivity(surface, mode);
-    }
-    applyInputRegion(surface, mode != SurfaceMode::kInteractive);
-    if (mode == SurfaceMode::kHidden) {
-      if (state.hide()) {
-        unmap(surface);
-      } else {
-        wl_surface_commit(surface.surface);
-      }
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  Views::View* view = views_.find(id);
+  if (view == nullptr) {
+    return;
+  }
+  ViewState& state = view->state;
+  Surface& surface = *view->surface;
+  if (state.handshake == Handshake::kClosed) {
+    state.mode = mode;
+    return;
+  }
+  if (mode == SurfaceMode::kHidden && !state.isVisible()) {
+    return;
+  }
+  if (surface.layer_surface != nullptr) {
+    applyLayerInteractivity(surface, mode);
+  }
+  applyInputRegion(surface, mode != SurfaceMode::kInteractive);
+  if (mode == SurfaceMode::kHidden) {
+    if (state.hide()) {
+      unmap(surface);
     } else {
-      state.mode = mode;
       wl_surface_commit(surface.surface);
     }
-    wl_display_flush(display_);
+  } else {
+    // After an unmap, this commit is what asks for the next configure.
+    state.mode = mode;
+    wl_surface_commit(surface.surface);
   }
-  if (mode != SurfaceMode::kHidden) {
-    waitForConfigure(id, 150);
-  }
+  wl_display_flush(display_);
 }
 
 std::vector<int> WaylandBackend::pollFds() const {
@@ -312,26 +301,31 @@ std::vector<int> WaylandBackend::pollFds() const {
   return {fd};
 }
 
-void WaylandBackend::dispatchEvents() {
-  if (display_ == nullptr) {
+// Mesa reads the same connection from the raster thread, and may queue our
+// events while the loop sleeps on the fd. Announcing the read before the wait
+// makes it wait for ours, so that nothing stays queued unseen.
+void WaylandBackend::prepareEvents() {
+  if (display_ == nullptr || reading_) {
     return;
   }
-
   while (wl_display_prepare_read(display_) != 0) {
     wl_display_dispatch_pending(display_);
   }
   wl_display_flush(display_);
+  reading_ = true;
+}
 
-  struct pollfd pfd = {};
-  pfd.fd = wl_display_get_fd(display_);
-  pfd.events = POLLIN;
-  const int rc = ::poll(&pfd, 1, 0);
-  if (rc > 0 && (pfd.revents & POLLIN) != 0) {
+void WaylandBackend::dispatchEvents(bool readable) {
+  if (!reading_) {
+    return;
+  }
+  reading_ = false;
+  if (readable) {
     wl_display_read_events(display_);
-    wl_display_dispatch_pending(display_);
   } else {
     wl_display_cancel_read(display_);
   }
+  wl_display_dispatch_pending(display_);
 }
 
 void* WaylandBackend::resolveGlProc(const char* name) const {
@@ -370,46 +364,17 @@ void WaylandBackend::unmap(Surface& surface) {
   wl_callback_add_listener(surface.unmap_sync, &kSyncListener, &surface);
 }
 
-bool WaylandBackend::waitForConfigure(ViewId id, int timeout_ms) {
-  const auto configured = [this, id] {
-    const auto state = views_.state(id);
-    return !state || !state->awaitsConfigure();
-  };
-  if (configured()) {
-    return true;
-  }
-  if (wl_display_roundtrip(display_) < 0) {
+bool WaylandBackend::resizeView(Views::View& view, SurfaceSize size) {
+  if (!view.state.resize(size)) {
     return false;
   }
-  const int fd = wl_display_get_fd(display_);
-  if (fd < 0) {
-    return configured();
-  }
-  int remaining_ms = timeout_ms;
-  constexpr int kStepMs = 5;
-  while (!configured() && remaining_ms > 0) {
-    while (wl_display_prepare_read(display_) != 0) {
-      wl_display_dispatch_pending(display_);
-    }
-    wl_display_flush(display_);
-    struct pollfd pfd = {};
-    pfd.fd = fd;
-    pfd.events = POLLIN;
-    const int rc = ::poll(&pfd, 1, std::min(kStepMs, remaining_ms));
-    if (rc > 0 && (pfd.revents & POLLIN) != 0) {
-      wl_display_read_events(display_);
-      wl_display_dispatch_pending(display_);
-    } else {
-      wl_display_cancel_read(display_);
-    }
-    remaining_ms -= kStepMs;
-  }
-  return configured();
+  requestResize(view);
+  return true;
 }
 
-void WaylandBackend::resizeView(Views::View& view, SurfaceSize size) {
-  if (view.state.resize(size)) {
-    requestResize(view);
+void WaylandBackend::notifyViewChanged(ViewId id) {
+  if (view_changed_) {
+    view_changed_(id);
   }
 }
 
@@ -561,11 +526,23 @@ void WaylandBackend::onXdgSurfaceConfigure(void* data,
                                            xdg_surface* xdg,
                                            uint32_t serial) {
   auto* surface = static_cast<Surface*>(data);
-  Views& views = surface->owner->views_;
-  const std::lock_guard<std::mutex> lock(views.mutex);
-  Views::View* view = views.find(surface->id);
-  if (view == nullptr || view->state.configure()) {
+  WaylandBackend* self = surface->owner;
+  bool became_ready = false;
+  {
+    const std::lock_guard<std::mutex> lock(self->views_.mutex);
+    Views::View* view = self->views_.find(surface->id);
+    if (view == nullptr) {
+      return;
+    }
+    const bool awaited = view->state.awaitsConfigure();
+    if (!view->state.configure()) {
+      return;
+    }
     xdg_surface_ack_configure(xdg, serial);
+    became_ready = awaited;
+  }
+  if (became_ready) {
+    self->notifyViewChanged(surface->id);
   }
 }
 
@@ -579,11 +556,18 @@ void WaylandBackend::onXdgToplevelConfigure(void* data,
   // Only the size: xdg_surface.configure, which follows, is the handshake.
   auto* surface = static_cast<Surface*>(data);
   WaylandBackend* self = surface->owner;
-  const std::lock_guard<std::mutex> lock(self->views_.mutex);
-  if (Views::View* view = self->views_.find(surface->id)) {
-    self->resizeView(*view, {.width = width,
-                             .height = height,
-                             .pixel_ratio = view->state.size.pixel_ratio});
+  bool resized = false;
+  {
+    const std::lock_guard<std::mutex> lock(self->views_.mutex);
+    if (Views::View* view = self->views_.find(surface->id)) {
+      resized = self->resizeView(
+          *view, {.width = width,
+                  .height = height,
+                  .pixel_ratio = view->state.size.pixel_ratio});
+    }
+  }
+  if (resized) {
+    self->notifyViewChanged(surface->id);
   }
 }
 
@@ -604,25 +588,41 @@ void WaylandBackend::onLayerSurfaceConfigure(void* data,
                                              uint32_t height) {
   auto* surface = static_cast<Surface*>(data);
   WaylandBackend* self = surface->owner;
-  const std::lock_guard<std::mutex> lock(self->views_.mutex);
-  Views::View* view = self->views_.find(surface->id);
-  if (view == nullptr || !view->state.configure()) {
-    return;
+  bool changed = false;
+  {
+    const std::lock_guard<std::mutex> lock(self->views_.mutex);
+    Views::View* view = self->views_.find(surface->id);
+    if (view == nullptr) {
+      return;
+    }
+    const bool awaited = view->state.awaitsConfigure();
+    if (!view->state.configure()) {
+      return;
+    }
+    zwlr_layer_surface_v1_ack_configure(layer, serial);
+    const bool resized = self->resizeView(
+        *view, {.width = static_cast<int>(width),
+                .height = static_cast<int>(height),
+                .pixel_ratio = view->state.size.pixel_ratio});
+    changed = awaited || resized;
   }
-  zwlr_layer_surface_v1_ack_configure(layer, serial);
-  self->resizeView(*view, {.width = static_cast<int>(width),
-                           .height = static_cast<int>(height),
-                           .pixel_ratio = view->state.size.pixel_ratio});
+  if (changed) {
+    self->notifyViewChanged(surface->id);
+  }
 }
 
+// The surface is gone for good, typically with its output: forget the view, the
+// next createView() makes another one.
 void WaylandBackend::onLayerSurfaceClosed(void* data,
                                           zwlr_layer_surface_v1* layer) {
   (void)layer;
   auto* surface = static_cast<Surface*>(data);
-  Views& views = surface->owner->views_;
-  const std::lock_guard<std::mutex> lock(views.mutex);
-  if (Views::View* view = views.find(surface->id)) {
-    view->state.close();
+  WaylandBackend* self = surface->owner;
+  const ViewId id = surface->id;
+  const std::lock_guard<std::mutex> lock(self->views_.mutex);
+  if (Views::View* view = self->views_.find(id)) {
+    self->destroyView(*view->surface);
+    self->views_.views.erase(id);  // Frees `surface`.
   }
 }
 
@@ -646,11 +646,19 @@ void WaylandBackend::onOutputScale(void* data,
   (void)output;
   auto* self = static_cast<WaylandBackend*>(data);
   self->output_scale_ = std::max(1, factor);
-  const std::lock_guard<std::mutex> lock(self->views_.mutex);
-  for (auto& [id, view] : self->views_.views) {
-    SurfaceSize size = view.state.size;
-    size.pixel_ratio = static_cast<double>(self->output_scale_);
-    self->resizeView(view, size);
+  std::vector<ViewId> resized;
+  {
+    const std::lock_guard<std::mutex> lock(self->views_.mutex);
+    for (auto& [id, view] : self->views_.views) {
+      SurfaceSize size = view.state.size;
+      size.pixel_ratio = static_cast<double>(self->output_scale_);
+      if (self->resizeView(view, size)) {
+        resized.push_back(id);
+      }
+    }
+  }
+  for (const ViewId id : resized) {
+    self->notifyViewChanged(id);
   }
 }
 

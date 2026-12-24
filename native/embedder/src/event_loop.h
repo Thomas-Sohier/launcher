@@ -38,6 +38,14 @@ class EventLoop {
   // Returns false if the loop is invalid, fd < 0, or fd is already registered.
   bool addFd(int fd, uint32_t events, FdCallback callback);
 
+  // Registers a readable `fd` whose library queues events on its own
+  // (libwayland, Xlib). Around every wait, `prepare` runs before and
+  // `dispatch` first thing after, readable or not, so that the two always pair.
+  // Neither may add or remove sources.
+  bool addSource(int fd,
+                 TaskCallback prepare,
+                 std::function<void(bool readable)> dispatch);
+
   // Unregisters `fd` from epoll. Returns false if `fd` was not registered.
   bool removeFd(int fd);
 
@@ -71,6 +79,11 @@ class EventLoop {
     }
   };
 
+  struct Source {
+    TaskCallback prepare;
+    std::function<void(bool readable)> dispatch;
+  };
+
   void wakeup() noexcept;
   void drainEventFd() noexcept;
   void drainTimerFd() noexcept;
@@ -85,6 +98,7 @@ class EventLoop {
   std::atomic<bool> stop_requested_{false};
 
   std::unordered_map<int, FdCallback> fd_callbacks_;
+  std::unordered_map<int, Source> sources_;
 
   std::mutex tasks_mutex_;
   std::priority_queue<ScheduledTask,

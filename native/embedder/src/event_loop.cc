@@ -108,6 +108,19 @@ bool EventLoop::addFd(int fd, uint32_t events, FdCallback callback) {
   return true;
 }
 
+bool EventLoop::addSource(int fd,
+                          TaskCallback prepare,
+                          std::function<void(bool readable)> dispatch) {
+  if (!prepare || !dispatch) {
+    return false;
+  }
+  if (!addFd(fd, EPOLLIN, [](int, uint32_t) {})) {
+    return false;
+  }
+  sources_.emplace(fd, Source{std::move(prepare), std::move(dispatch)});
+  return true;
+}
+
 bool EventLoop::removeFd(int fd) {
   if (!isValid() || fd < 0) {
     return false;
@@ -122,6 +135,7 @@ bool EventLoop::removeFd(int fd) {
 
   ::epoll_ctl(epoll_fd_, EPOLL_CTL_DEL, fd, nullptr);
   fd_callbacks_.erase(it);
+  sources_.erase(fd);
   return true;
 }
 
@@ -164,14 +178,28 @@ int EventLoop::runOnce(int timeout_ms) {
     return -1;
   }
 
+  for (auto& [fd, source] : sources_) {
+    source.prepare();
+  }
+
   epoll_event events[kMaxEpollEvents];
   int count = 0;
   do {
     count = ::epoll_wait(epoll_fd_, events, kMaxEpollEvents, timeout_ms);
   } while (count < 0 && errno == EINTR && !stop_requested_.load(std::memory_order_acquire));
+  const int wait_error = count < 0 ? errno : 0;
+
+  // Sources first: until then other threads cannot read their connection.
+  for (auto& [fd, source] : sources_) {
+    bool readable = false;
+    for (int i = 0; i < count; ++i) {
+      readable = readable || events[i].data.fd == fd;
+    }
+    source.dispatch(readable);
+  }
 
   if (count < 0) {
-    if (errno == EINTR) {
+    if (wait_error == EINTR) {
       return 0;
     }
     return -1;
@@ -194,6 +222,11 @@ int EventLoop::runOnce(int timeout_ms) {
     if (fd == timer_fd_) {
       drainTimerFd();
       should_drain_tasks = true;
+      continue;
+    }
+
+    if (sources_.contains(fd)) {
+      ++dispatched;
       continue;
     }
 

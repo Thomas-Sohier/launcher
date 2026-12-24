@@ -48,13 +48,13 @@ class X11EglBackend final : public SurfaceBackend {
   bool presentFrame(ViewId id, const std::function<void()>& draw) override;
 
   std::vector<int> pollFds() const override;
-  void dispatchEvents() override;
+  void dispatchEvents(bool readable) override;
   void* resolveGlProc(const char* name) const override;
   void setPointerEventHandler(PointerEventHandler handler) override {
     pointer_handler_ = std::move(handler);
   }
-  void setResizeHandler(ResizeHandler handler) override {
-    resize_handler_ = std::move(handler);
+  void setViewChangedHandler(ViewChangedHandler handler) override {
+    view_changed_ = std::move(handler);
   }
 
   // Exposed for E2.2 input routing if needed.
@@ -93,7 +93,7 @@ class X11EglBackend final : public SurfaceBackend {
   X11EglBackendOptions options_;
   InputRouter input_router_;
   PointerEventHandler pointer_handler_;
-  ResizeHandler resize_handler_;
+  ViewChangedHandler view_changed_;
 
   _XDisplay* display_ = nullptr;
   int screen_ = 0;

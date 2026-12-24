@@ -12,7 +12,9 @@ struct NormalizedPointerEvent;
 using PointerEventHandler =
     std::function<void(const std::vector<NormalizedPointerEvent>&)>;
 
-using ResizeHandler = std::function<void(ViewId, SurfaceSize)>;
+// A view got a new size, or may now be presented: it needs its metrics sent
+// and a frame.
+using ViewChangedHandler = std::function<void(ViewId)>;
 
 // Abstract EGL surface backend consumed by EngineHost. Unless noted, methods
 // belong to the platform thread.
@@ -37,10 +39,12 @@ class SurfaceBackend {
   virtual bool presentFrame(ViewId id, const std::function<void()>& draw) = 0;
 
   virtual std::vector<int> pollFds() const = 0;
-  virtual void dispatchEvents() = 0;
+  // Around each wait of the event loop on pollFds(): see EventLoop::addSource.
+  virtual void prepareEvents() {}
+  virtual void dispatchEvents(bool readable) = 0;
   virtual void* resolveGlProc(const char* name) const = 0;
   virtual void setPointerEventHandler(PointerEventHandler /*handler*/) {}
-  virtual void setResizeHandler(ResizeHandler /*handler*/) {}
+  virtual void setViewChangedHandler(ViewChangedHandler /*handler*/) {}
 };
 
 }  // namespace switch_launcher::embedder

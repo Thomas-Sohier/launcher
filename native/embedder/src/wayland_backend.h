@@ -58,8 +58,12 @@ class WaylandBackend final : public SurfaceBackend {
   bool presentFrame(ViewId id, const std::function<void()>& draw) override;
 
   std::vector<int> pollFds() const override;
-  void dispatchEvents() override;
+  void prepareEvents() override;
+  void dispatchEvents(bool readable) override;
   void* resolveGlProc(const char* name) const override;
+  void setViewChangedHandler(ViewChangedHandler handler) override {
+    view_changed_ = std::move(handler);
+  }
 
   bool hasXdgShell() const noexcept { return xdg_wm_base_ != nullptr; }
   bool hasLayerShell() const noexcept { return layer_shell_ != nullptr; }
@@ -98,9 +102,9 @@ class WaylandBackend final : public SurfaceBackend {
   void shutdown();
   void applyLayerInteractivity(Surface& surface, SurfaceMode mode);
   void applyInputRegion(Surface& surface, bool empty);
-  bool waitForConfigure(ViewId id, int timeout_ms);
+  void notifyViewChanged(ViewId id);
   // The three below expect the lock of views_ to be held.
-  void resizeView(Views::View& view, SurfaceSize size);
+  bool resizeView(Views::View& view, SurfaceSize size);  // true if it changed
   void requestResize(Views::View& view);
   void unmap(Surface& surface);
 
@@ -161,6 +165,10 @@ class WaylandBackend final : public SurfaceBackend {
   xdg_wm_base* xdg_wm_base_ = nullptr;
   zwlr_layer_shell_v1* layer_shell_ = nullptr;
   int output_scale_ = 1;
+
+  ViewChangedHandler view_changed_;
+  // Between prepareEvents() and dispatchEvents().
+  bool reading_ = false;
 
   // Null until initialize() succeeds.
   std::unique_ptr<EglSession> egl_;

@@ -389,17 +389,15 @@ void X11EglBackend::fitViewToMonitor(ViewId id) {
 }
 
 void X11EglBackend::resizeView(ViewId id, SurfaceSize size) {
-  SurfaceSize applied;
   {
     const std::lock_guard<std::mutex> lock(views_.mutex);
     Views::View* view = views_.find(id);
     if (view == nullptr || !view->state.resize(size)) {
       return;
     }
-    applied = view->state.size;
   }
-  if (resize_handler_) {
-    resize_handler_(id, applied);
+  if (view_changed_) {
+    view_changed_(id);
   }
 }
 
@@ -498,8 +496,8 @@ std::vector<int> X11EglBackend::pollFds() const {
   return {fd};
 }
 
-void X11EglBackend::dispatchEvents() {
-  if (display_ == nullptr) {
+void X11EglBackend::dispatchEvents(bool readable) {
+  if (!readable || display_ == nullptr) {
     return;
   }
 

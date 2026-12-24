@@ -160,8 +160,10 @@ même canal `switch_launcher/guide_window`, zéro `glReadPixels` :
   (ne pas répartir les vues entre X11 et Wayland : avec deux `EGLDisplay`
   distincts, l'overlay reste transparent faute de partage des FBO).
 - **Sous Sway / Wayland (`--backend wayland`)** : `WaylandBackend` (`xdg_toplevel`
-  + `zwlr_layer_shell_v1` avec attente du `configure` / `ack_configure` après
-  création et après unmap avant tout `eglSwapBuffers`).
+  + `zwlr_layer_shell_v1`). Rien n'est présenté avant le `configure` / `ack_configure`
+  qui suit la création ou un démontage, et rien ne l'attend : à son arrivée, les
+  métriques partent et une image est demandée. Une surface fermée par le
+  compositeur (`closed`) est recréée à l'ouverture suivante du menu.
 
 Validé sur Legion Go le 23/12/2026 en release (2560×1600 @ 144 Hz : accueil à
 **`raster p95 1,8 ms`**, `build p95 0,5–0,8 ms`, menus Guide et rapide en

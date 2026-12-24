@@ -101,6 +101,8 @@ class EngineHost {
     bool guide_view_added = false;
   };
 
+  // Sends the view its metrics and, if it is visible, asks for a frame.
+  void refreshView(ViewId view_id);
   void registerBackendFds();
   void unregisterBackendFds();
 

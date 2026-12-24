@@ -1,7 +1,5 @@
 #include "engine_host.h"
 
-#include <sys/epoll.h>
-
 #include <iostream>
 #include <optional>
 #include <type_traits>
@@ -484,8 +482,7 @@ bool EngineHost::start(const EngineHostConfig& config) {
       [this](const std::vector<NormalizedPointerEvent>& events) {
         sendPointerEvents(events);
       });
-  backend_.setResizeHandler(
-      [this](ViewId id, SurfaceSize) { sendWindowMetrics(id); });
+  backend_.setViewChangedHandler([this](ViewId id) { refreshView(id); });
   return true;
 }
 
@@ -575,7 +572,7 @@ void EngineHost::setGuideVisible(SurfaceMode mode) {
 
   backend_.setVisible(kGuideViewId, mode);
   if (mode != SurfaceMode::kHidden) {
-    sendWindowMetrics(kGuideViewId);
+    refreshView(kGuideViewId);
   } else if (view->isVisible()) {
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
     if (running_->engine != nullptr) {
@@ -591,8 +588,10 @@ bool EngineHost::sendWindowMetrics(ViewId view_id) {
   if (!running_) {
     return false;
   }
+  // Before its configure a view only has a made-up size: the backend reports
+  // the real one.
   const auto view = backend_.view(view_id);
-  if (!view || !view->size.isValid()) {
+  if (!view || view->awaitsConfigure() || !view->size.isValid()) {
     return false;
   }
 
@@ -695,11 +694,24 @@ bool EngineHost::presentViewIfVisible(ViewId view_id) {
   return backend_.presentFrame(view_id, {});
 }
 
+void EngineHost::refreshView(ViewId view_id) {
+  if (!sendWindowMetrics(view_id) || !isViewVisible(view_id)) {
+    return;
+  }
+#if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
+  if (running_->engine != nullptr) {
+    // The engine takes a skipped frame as shown: without this, a still view
+    // would stay empty.
+    FlutterEngineScheduleFrame(asEngine(running_->engine));
+  }
+#endif
+}
+
 void EngineHost::registerBackendFds() {
   for (int fd : backend_.pollFds()) {
-    if (event_loop_.addFd(fd, EPOLLIN, [this](int, uint32_t) {
-          backend_.dispatchEvents();
-        })) {
+    if (event_loop_.addSource(
+            fd, [this] { backend_.prepareEvents(); },
+            [this](bool readable) { backend_.dispatchEvents(readable); })) {
       registered_fds_.push_back(fd);
     }
   }

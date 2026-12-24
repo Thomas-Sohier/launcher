@@ -149,6 +149,46 @@ void testAddRemovePipeFd() {
   ::close(fds[1]);
 }
 
+void testSourcePreparesAndDispatchesAroundEveryWait() {
+  EventLoop loop;
+  int fds[2] = {-1, -1};
+  CHECK(::pipe(fds) == 0);
+
+  std::vector<std::string> calls;
+  CHECK(loop.addSource(
+      fds[0], [&] { calls.push_back("prepare"); },
+      [&](bool readable) {
+        calls.push_back(readable ? "read" : "cancel");
+        char buf[16];
+        if (readable) {
+          CHECK(::read(fds[0], buf, sizeof(buf)) > 0);
+        }
+      }));
+
+  // Nothing to read: what was prepared is still cancelled.
+  CHECK(loop.runOnce(10) == 0);
+  CHECK(calls == (std::vector<std::string>{"prepare", "cancel"}));
+
+  // Woken by something else, the source goes first.
+  calls.clear();
+  loop.postTask(0, [&] { calls.push_back("task"); });
+  loop.runOnce(200);
+  CHECK(calls == (std::vector<std::string>{"prepare", "cancel", "task"}));
+
+  calls.clear();
+  CHECK(::write(fds[1], "x", 1) == 1);
+  CHECK(loop.runOnce(200) == 1);
+  CHECK(calls == (std::vector<std::string>{"prepare", "read"}));
+
+  calls.clear();
+  CHECK(loop.removeFd(fds[0]));
+  loop.runOnce(10);
+  CHECK(calls.empty());
+
+  ::close(fds[0]);
+  ::close(fds[1]);
+}
+
 void testStopFromAnotherThread() {
   EventLoop loop;
   CHECK(loop.isValid());
@@ -211,7 +251,7 @@ class MockBackend final : public SurfaceBackend {
   }
 
   std::vector<int> pollFds() const override { return {}; }
-  void dispatchEvents() override {}
+  void dispatchEvents(bool) override {}
   void* resolveGlProc(const char*) const override { return nullptr; }
 };
 
@@ -257,6 +297,18 @@ void testEngineHostStubVisibilityGating() {
   CHECK(host.presentViewIfVisible(kGuideViewId));
   CHECK(backend.present_count_guide == 1);
 
+  // A surface the compositor closed is gone; showing the Guide again makes a
+  // new one.
+  {
+    const std::lock_guard<std::mutex> lock(backend.views.mutex);
+    backend.views.views.erase(kGuideViewId);
+  }
+  CHECK(host.hasGuideView());
+  host.setGuideVisible(SurfaceMode::kHidden);
+  CHECK(!backend.view(kGuideViewId));
+  host.setGuideVisible(SurfaceMode::kInteractive);
+  CHECK(host.isViewVisible(kGuideViewId));
+
   host.shutdown();
   CHECK(!host.isRunning());
 }
@@ -269,6 +321,7 @@ int main() {
   testCrossThreadWakeup();
   testOrderedDelayedTasks();
   testAddRemovePipeFd();
+  testSourcePreparesAndDispatchesAroundEveryWait();
   testStopFromAnotherThread();
 #if HAVE_FLUTTER_ENGINE
   testEngineHostWithoutProjectFails();
