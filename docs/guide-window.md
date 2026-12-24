@@ -119,15 +119,17 @@ gamescope (`GAMESCOPE_WAYLAND_DISPLAY`), où la texture est partagée sans copie
   dans la fenêtre principale. `AppInstance.inFront` dit lequel des deux est
   devant.
 
-`tool/overlay_bench/run.sh` compare les deux chemins dans un Sway sans écran
-(construction : en-tête du script).
+`tool/overlay_bench/run.sh` mesure la fenêtre Guide de l'embedder natif
+(ci-dessous) dans un Sway sans écran, backend `wayland` ou `x11`
+(`--backend`) ; construction : en-tête du script. Il ne mesure plus le runner
+GTK.
 
 Vaut pour les deux chemins : Flutter n'envoie aucune image d'une vue vide, et la
 fenêtre garderait celle du menu, revue un instant à l'ouverture suivante.
 `SurfaceTrace` y dessine toujours un pixel invisible ; le banc le vérifie.
 
 Mesure du 22/12/2026 sur le serveur de build, 2560x1600, Sway sans écran, menu
-animé, sans jeu (`tool/overlay_bench/run.sh`) :
+animé, sans jeu (version GTK du banc) :
 
 | Chemin | Images/s | Raster médian | p95 |
 |---|---|---|---|
