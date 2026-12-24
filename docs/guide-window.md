@@ -130,7 +130,9 @@ Les images suivent la fréquence réelle de l'écran (mode `wl_output`, ou mode
 XRandR actif ; 60 Hz si elle est inconnue). `FramePacer` répond au
 `vsync_callback` du moteur : sur Wayland au retour de `wl_surface_frame`, et
 par une minuterie quand aucune surface affichée ne doit rappeler (X11,
-gamescope, vue cachée ou recouverte). Aucun échange n'attend l'écran
+gamescope, vue cachée ou recouverte). Sous Wayland, la fréquence et l'échelle
+sont celles de l'écran de la vue principale, le dernier où elle est entrée ; le
+Guide s'y ouvre et prend la même échelle. Aucun échange n'attend l'écran
 (`eglSwapInterval(0)`) et rien ne se réveille au repos.
 
 `tool/overlay_bench/run.sh` mesure la fenêtre Guide dans un Sway sans écran,

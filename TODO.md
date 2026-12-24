@@ -110,6 +110,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   place du Guide suivent l'écran de l'accueil (vérifié dans un Sway sans écran).
   La fenêtre du Guide reste ensuite sur l'écran où elle a été créée, tant qu'il
   est branché. À vérifier avec un vrai écran externe.
+- [ ] **Menus en jeu sous gamescope, à regarder** : rien ne doit rester d'un
+  menu fermé puis rouvert, ni d'un avis disparu (`SurfaceTrace` est retiré,
+  vérifié seulement dans un Sway sans écran) ; un avis en jeu ne doit pas
+  intercepter le toucher (en X11, sa fenêtre garde sa région d'entrée).
 - [ ] **Entrées de l'embedder** : tactile de la Legion Go (XInput2 sous
   gamescope, `wl_touch` sous Sway : jamais reçu de vrai appui), souris, clavier
   AZERTY dans les champs de texte, clavier branché et retiré en marche, et

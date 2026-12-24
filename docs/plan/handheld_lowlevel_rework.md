@@ -130,7 +130,7 @@ native/
     - Clavier Wayland (`wl_keyboard` + `xkbcommon`) et X11 (`KeyPress`/`KeyRelease`) → `FlutterEngineSendKeyEvent` (sans `view_id` : l'API clavier n'en a pas) puis `flutter/keyevent`.
     - Tactile (`wl_touch`) et pointeur (`wl_pointer` / X11 `ButtonPress`/`MotionNotify`) → `FlutterEngineSendPointerEvent` (avec `view_id`).
     - Note : la manette continue de passer par `InputPlumber` / `evdev` côté Dart (en Phase 1).
-  - Côté Dart : possibilité de désactiver `SurfaceTrace` quand le runner annonce qu'il n'en a pas besoin (ou le garder no-op si l'embedder unmappe proprement).
+  - Côté Dart : `SurfaceTrace` est retiré depuis la suppression du runner GTK : l'embedder efface lui-même une vue vide.
 - **Critères d'acceptation** :
   - Tests unitaires C++ du codec `StandardMethodCodec` (round-trip sur les 4 méthodes + enveloppes d'erreur).
   - L'application Flutter complète démarre dans `switch_launcher_embedder` sous Sway headless : navigation clavier, ouverture/fermeture Guide, toucher fonctionnels.
