@@ -84,8 +84,10 @@ Future<String> _play(String part, Directory directory, File widgets) async {
     'LANG': 'C.UTF-8',
     'HOME': home,
     'XDG_RUNTIME_DIR': runtime.path,
-    // No session bus: nothing here reaches the desktop in use.
+    // No bus: nothing here reaches the desktop in use, and the Bluetooth
+    // devices around do not change the figures.
     'DBUS_SESSION_BUS_ADDRESS': 'unix:path=${runtime.path}/none',
+    'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=${runtime.path}/none',
   };
   Future<Process> start(
     String command,

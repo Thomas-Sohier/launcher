@@ -382,9 +382,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## Architecture
 
-- [ ] **Banc de reconstructions, bus système** : le banc coupe le bus de session
-  mais pas le bus D-Bus système. La page *Manettes* y lit le Bluetooth réel de
-  la machine, et ses chiffres varient d'un passage à l'autre.
+- [ ] **Page *Manettes*, recherche Bluetooth** : chaque annonce d'un appareil
+  (sans doute son signal, à confirmer) reconstruit toute la page : 737 rebuilds
+  en 6 s avec une douzaine d'appareils autour. Reconstruire les seules cartes
+  changées.
 - [ ] **Redémarrage à chaud sur l'embedder** : avec `flutter attach`, **R** ne
   rend pas la main avec l'application entière (probablement des isolates bloqués
   dans `poll`). Le rechargement à chaud (**r**) marche.
