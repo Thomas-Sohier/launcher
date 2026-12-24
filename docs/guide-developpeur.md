@@ -23,6 +23,22 @@ Pour *voir* l'interface sans machine cible, regarder les images de
 `test/goldens/`. Elles sont produites par `test/screenshot_test.dart` avec les
 vrais widgets.
 
+### Rechargement à chaud avec l'embedder natif
+
+Depuis une session Wayland ou X11 (de préférence un Sway à part) :
+
+```bash
+dart run tool/build_embedder.dart --mode=debug
+build/embedder/debug/bundle/switch_launcher_embedder
+# la sortie donne : The Dart VM service is listening on http://127.0.0.1:PORT/JETON=/
+flutter attach -d linux --debug-url=<cette adresse>   # dans un autre terminal
+```
+
+**r** recharge le code Dart modifié. Ajouter `-t <fichier>` à `flutter attach`
+si le bundle a été construit avec `--target`. Le redémarrage à chaud (**R**) ne
+rend pas la main avec l'application entière : relancer l'embedder. Une
+modification de `native/embedder` ou des assets demande un nouveau build.
+
 Par où entrer dans le code, dans cet ordre :
 
 1. `lib/main.dart` : ce qui est monté, et quand ;
