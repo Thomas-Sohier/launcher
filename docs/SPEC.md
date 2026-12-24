@@ -492,14 +492,14 @@ coupée alors que le firmware l'applique.
 
 ## 9. Intégration systemd / boot
 
-- Autologin sur tty1 (getty) → lancement de **Sway** en **session utilisateur `kiosk`** → la config Sway `exec` le launcher comme client principal (cf. Annexe A).
+- Autologin sur tty1 (getty) → lancement de **Sway** en **session utilisateur `kiosk`** → la config Sway transmet l’environnement de la session au gestionnaire systemd utilisateur puis démarre `switch-launcher.service`, seul lanceur du launcher (cf. Annexe A).
 - Gestion de siège via **logind** (fournie par la session getty) ; **seatd** en fallback.
 - Le kiosk coexiste avec les services système du home server sans les toucher (session user isolée).
 - **Management à distance en SSH** : `swaymsg reload` (recharge la config), `swaymsg exit` (relance la session via re-login getty) — en ciblant le `SWAYSOCK` du user kiosk (cf. Annexe A).
 - Config Sway kiosk : pas de barre, pas de raccourcis parasites, focus launcher au démarrage, veille écran gérée avec inhibition pendant les applis (cf. Annexe A).
 
 ### Décisions v1
-- **Superviseur systemd/user obligatoire pour le launcher** : redémarrage automatique en cas de crash et récupération d’une application éventuellement pausée.
+- **Superviseur systemd/user obligatoire pour le launcher** : redémarrage automatique en cas de crash et récupération d’une application éventuellement pausée. L’unité n’est pas activée (`systemctl enable`) : seule la config Sway la démarre, et elle l’arrête à la fin de Sway.
 - Un crash ou une fermeture naturelle d’une application ne redémarre pas le launcher : le cycle de vie de l’application revient au launcher.
 - **greetd n’est pas retenu en V1**. L’autologin getty actuel reste le mécanisme de session ; greetd pourra être évalué ultérieurement si le besoin apparaît.
 
@@ -711,7 +711,18 @@ for_window [class="RetroArch"]  inhibit_idle fullscreen
 # Il peut aussi forcer `swaymsg "output * dpms on"` sur activité manette.
 
 # --- Démarrage du launcher ---
-exec /opt/launcher/launcher
+# Seul le service systemd lance le launcher. Une seule commande : l'environnement
+# de la session est transmis avant le démarrage (ni ";" ni ",", que Sway
+# découperait). `swaymsg reload` ne la rejoue pas.
+exec systemctl --user unset-environment DISPLAY && \
+    systemctl --user import-environment \
+        WAYLAND_DISPLAY SWAYSOCK I3SOCK DISPLAY XDG_CURRENT_DESKTOP \
+        XDG_SESSION_ID XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_SEAT XDG_VTNR \
+        PATH XDG_DATA_DIRS LANG LANGUAGE XCURSOR_SIZE XCURSOR_THEME && \
+    systemctl --user restart switch-launcher.service
+# Arrêt avec Sway, avant que systemd ne réessaie sur un écran disparu.
+exec (swaymsg -t subscribe '["shutdown"]' || true) && \
+    systemctl --user stop switch-launcher.service
 
 # --- Raccourcis maintenance (minimal — le reste en SSH) ---
 set $mod Mod4
@@ -735,11 +746,13 @@ ExecStart=-/sbin/agetty --autologin kiosk --noclear %I $TERM
 
 ```
 if [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_VTNR" = "1" ]; then
-    exec dbus-run-session sway
+    exec sway
 fi
 ```
 
-`dbus-run-session` fournit le bus de session nécessaire au launcher (D-Bus) et aux applis lancées.
+Le bus de session est celui du gestionnaire utilisateur (paquet `dbus-user-session`), que le service du launcher et ses applis utilisent. Pas de `dbus-run-session` : Sway aurait un bus privé, différent de celui du launcher.
+
+Le launcher ne reçoit de la session que les variables importées par la config Sway (A.1). Une autre variable destinée au launcher ou aux jeux se pose dans `~/.config/environment.d/*.conf`.
 
 ### A.3 — Permissions & siège
 

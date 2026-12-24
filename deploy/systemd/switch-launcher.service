@@ -1,22 +1,18 @@
 # switch_launcher — systemd --user supervisor (§9, §6.13)
 #
 # Install to: ~/.config/systemd/user/switch-launcher.service (user `kiosk`)
-# Enable:     systemctl --user enable switch-launcher.service
+#
+# The only thing that starts the launcher. Not to be enabled: the Sway config
+# (deploy/sway/config) gives the user manager the session environment, then
+# (re)starts this unit, and stops it when Sway ends.
 #
 # The service restarts the launcher on crash. Crash recovery of a *paused*
 # application is handled inside the launcher at startup (AppController
 # .recoverOrphans), which SIGCONTs any group left frozen by a previous run so
 # an app never stays blocked (§6.13).
-#
-# NOTE: with the Annexe A.1 setup, Sway's `exec` starts the launcher directly.
-# Use EITHER Sway `exec` OR this service as the primary launch path, not both.
-# This unit is the recommended primary path; remove the `exec` line from the
-# Sway config if you enable it.
 
 [Unit]
 Description=Switch Launcher (Flutter kiosk shell)
-After=graphical-session.target
-PartOf=graphical-session.target
 # Only meaningful inside the Wayland/Sway session.
 ConditionEnvironment=WAYLAND_DISPLAY
 
@@ -33,6 +29,3 @@ SuccessExitStatus=0
 # 9 s by the launcher itself; do not hold the session for systemd's 90 s if it
 # hangs.
 TimeoutStopSec=15
-
-[Install]
-WantedBy=graphical-session.target

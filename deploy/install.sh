@@ -94,8 +94,15 @@ install_user() {
     "$home/.config/systemd/user/switch-launcher.service"
   install -Dm644 "$REPO_DIR/config/config.example.toml" \
     "$home/.config/switch-launcher/config.toml"
+  # Earlier versions had the service enabled: that link would still start it,
+  # outside the Sway config.
+  local link="$home/.config/systemd/user/graphical-session.target.wants/switch-launcher.service"
+  if [ -L "$link" ]; then
+    log "Removing the obsolete activation link $link"
+    rm "$link"
+  fi
   log "Append deploy/getty/bash_profile.snippet to $home/.bash_profile if needed."
-  log "Then (as $KIOSK_USER): systemctl --user enable switch-launcher.service"
+  log "The Sway config starts the service: nothing to enable. Restart the machine to apply."
 }
 
 # Bazzite (Legion Go): the launcher becomes the game mode session client. Run as

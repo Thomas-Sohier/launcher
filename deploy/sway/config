@@ -44,8 +44,22 @@ exec swayidle -w \
 for_window [class="RetroArch"]  inhibit_idle fullscreen
 
 # --- Launcher startup ---
-# Native embedder, installed by `deploy/install.sh binary`.
-exec /opt/switch_launcher/switch_launcher_embedder --backend wayland
+# The systemd user service is the only thing that starts the launcher (it
+# restarts it after a crash). The user manager does not see Sway's environment,
+# which the launcher and its games need: hand it over first. One `exec` chained
+# with `&&` keeps that order; no `;` nor `,`, which Sway would split on. `exec`
+# is not re-run by `swaymsg reload`. DISPLAY is dropped first so that the one
+# of a previous session cannot survive `xwayland disable`. `restart` also
+# replaces a launcher left over from a previous session.
+exec systemctl --user unset-environment DISPLAY && \
+    systemctl --user import-environment \
+        WAYLAND_DISPLAY SWAYSOCK I3SOCK DISPLAY XDG_CURRENT_DESKTOP \
+        XDG_SESSION_ID XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_SEAT XDG_VTNR \
+        PATH XDG_DATA_DIRS LANG LANGUAGE XCURSOR_SIZE XCURSOR_THEME && \
+    systemctl --user restart switch-launcher.service
+# Stop it when Sway exits or dies, before systemd retries with a dead display.
+exec (swaymsg -t subscribe '["shutdown"]' || true) && \
+    systemctl --user stop switch-launcher.service
 
 # --- Maintenance shortcuts (minimal — rest over SSH) ---
 set $mod Mod4

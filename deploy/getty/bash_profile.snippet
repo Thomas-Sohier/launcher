@@ -1,7 +1,7 @@
 # Append to ~/.bash_profile of user `kiosk` (Annexe A.2)
-# Starts Sway only on tty1; dbus-run-session provides the session bus the
-# launcher needs.
+# Starts Sway only on tty1. No dbus-run-session: the launcher runs as a systemd
+# user service, on the user bus (package dbus-user-session), and Sway must share it.
 
 if [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_VTNR" = "1" ]; then
-    exec dbus-run-session sway
+    exec sway
 fi
