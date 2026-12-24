@@ -92,6 +92,16 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   laisser l'écran s'éteindre puis le réveiller, et refaire après une mise en
   veille de la machine : la dalle interne reste éteinte. Puis, toujours ancré,
   `kill` le launcher : la dalle interne se rallume.
+- [ ] **Arrêt de session avec l'embedder** : les versions installées avant le
+  24/12/2026 (20 h 30) ignoraient `SIGTERM` et ne rendaient ni la manette ni les
+  écrans. Après mise à jour, quitter la session vers le bureau, puis vérifier
+  `termination: SIGTERM` et `termination: exit` dans `launcher.log`, et que la
+  manette répond hors du launcher.
+- [ ] **Embedder sous gamescope après sa refonte** : accueil, menu Guide et menu
+  rapide par-dessus un jeu, ouvertures et fermetures rapprochées. Le chemin X11
+  utilise maintenant `XInitThreads` et présente ses images hors verrou.
+- [ ] **Embedder sous Wayland** : fermeture d'une surface *layer-shell* par le
+  compositeur et retrait d'un écran, jamais provoqués avec un vrai compositeur.
 - [ ] **InputPlumber après une isolation échouée** : sur la Legion Go, après une
   ouverture du menu Guide qui expire, vérifier que le mode revient à `pass` et
   que le jeu retrouve la manette.
