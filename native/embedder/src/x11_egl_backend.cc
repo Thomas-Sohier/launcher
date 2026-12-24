@@ -1,5 +1,6 @@
 #include "x11_egl_backend.h"
 
+#include "event_loop.h"
 #include "frame_pacer.h"
 
 #include <EGL/egl.h>
@@ -514,6 +515,12 @@ void X11EglBackend::setVisible(ViewId id, SurfaceMode mode) {
     }
     if (was_visible) {
       XUnmapWindow(display_, win);
+      // No gesture outlives its window. The handler takes no lock of ours.
+      const auto events = input_router_.cancelView(
+          id, static_cast<int64_t>(EventLoop::monotonicNowNs() / 1000));
+      if (!events.empty() && pointer_handler_) {
+        pointer_handler_(events);
+      }
     }
     XFlush(display_);
     return;
