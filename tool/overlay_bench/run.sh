@@ -48,6 +48,7 @@ sway=$!
 for _ in $(seq 40); do [ -s "$run/display" ] && break; sleep .2; done
 [ -s "$run/display" ] || { cat "$run/sway.log"; exit 1; }
 socket=$(cd "$run" && ls -d wayland-? | head -1)
+ipc=$(ls "$run"/sway-ipc.* | head -1)
 
 if [ "$backend" = x11 ]; then
   server="DISPLAY=$(cat "$run/display")"
@@ -77,6 +78,12 @@ sample_rss() {
 }
 until grep -q 'BENCH empty' "$run/app.log" || ! kill -0 "$bench" 2>/dev/null
 do sample_rss; sleep .1; done
+# Sway does not run for_window again for an X11 window mapped anew: the Guide
+# would be tiled under the main one, and the picture would not show it.
+if [ "$backend" = x11 ]; then
+  "${clean[@]}" SWAYSOCK="$ipc" swaymsg \
+    '[class="fl_launcher" tiling] floating enable, move position 0 0' > /dev/null
+fi
 sleep .5
 sample_rss
 # At full size: scaling down would blend the edges into colours of their own.
