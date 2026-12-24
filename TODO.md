@@ -393,10 +393,9 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## Architecture
 
-- [ ] **Page *Manettes*, recherche Bluetooth** : chaque annonce d'un appareil
-  (sans doute son signal, à confirmer) reconstruit toute la page : 737 rebuilds
-  en 6 s avec une douzaine d'appareils autour. Reconstruire les seules cartes
-  changées.
+- [ ] **Page *Manettes*, rebuilds** : un vrai changement Bluetooth (connexion,
+  batterie, nom, nouvel appareil) reconstruit encore toute la page. Les annonces
+  de signal, elles, ne publient plus rien. À reprendre seulement si c'est gênant.
 - [ ] **Redémarrage à chaud sur l'embedder** : avec `flutter attach`, **R** ne
   rend pas la main avec l'application entière (probablement des isolates bloqués
   dans `poll`). Le rechargement à chaud (**r**) marche.
