@@ -601,6 +601,7 @@ un backend attend un événement du noyau, il ne vérifie pas à intervalle fixe
 | Fenêtres X11 (gamescope) | connexion X lisible | — |
 | Fin d'un jeu Steam, d'enfants orphelins | `pidfd` (`ProcessPort.exited`) | 250 ms |
 | Réseau, batteries des manettes | netlink | 5 s, 15 s |
+| Écran externe (*Smart dock mode*) | uevent `drm`, option activée seulement | 15 s |
 | Wi-Fi, Bluetooth, mode avion | uevent `rfkill`, menu ouvert seulement | 3 s |
 | Batterie de la machine | signal D-Bus UPower | — |
 | Retour de la manette (InputPlumber) | signaux D-Bus `PropertiesChanged`, `NameOwnerChanged`, `InterfacesAdded` / `InterfacesRemoved` | réessais bornés après un signal |

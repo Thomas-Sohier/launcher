@@ -83,6 +83,11 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **Smart dock par événements du noyau (`drm`)** : sur la Legion Go, option
+  activée, brancher puis débrancher un écran externe : l'écran interne s'éteint
+  puis se rallume et la sortie audio suit, sans avertissement
+  `LinuxExternalDisplay: no change events` dans `launcher.log`. Vérifier aussi
+  en activant l'option avec l'écran déjà branché.
 - [ ] **InputPlumber après une isolation échouée** : sur la Legion Go, après une
   ouverture du menu Guide qui expire, vérifier que le mode revient à `pass` et
   que le jeu retrouve la manette.

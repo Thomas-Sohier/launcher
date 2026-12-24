@@ -105,7 +105,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createDesktopModePort = () => const UnsupportedDesktopMode();
   // ...nor drives joystick ring LEDs.
   createLedPort = () => const UnsupportedLed();
-  // ...nor polls DRM connectors for external displays.
+  // ...nor watches DRM connectors for external displays.
   createExternalDisplayPort = () => const UnsupportedExternalDisplay();
   // ...nor adjusts controller rumble intensity.
   createRumblePort = () => const UnsupportedRumble();

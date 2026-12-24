@@ -1,39 +1,36 @@
 // Linux DRM sysfs implementation of [ExternalDisplayPort].
 //
-// Polls `/sys/class/drm` (or an injected directory in tests) for `card*-*`
+// Reads `/sys/class/drm` (or an injected directory in tests) for `card*-*`
 // connectors excluding `eDP-*` (internal panel) and `Writeback-*` (virtual),
-// and checks whether their `status` file trims to `connected`.
+// and checks whether their `status` file trims to `connected`. The kernel's
+// `drm` uevents, sent on each hotplug, trigger a new reading; without them a
+// slow poll takes over.
 
-import 'dart:async';
 import 'dart:io';
 
+import 'package:launcher_linux_ffi/netlink.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/dock/application/external_display_port.dart';
+import 'package:switch_launcher/src/shared/async/state_watch.dart';
+
+/// Polling when uevents are unavailable: a screen plugged in shows within it.
+const externalDisplayFallbackPollInterval = Duration(seconds: 15);
 
 class LinuxExternalDisplay implements ExternalDisplayPort {
+  /// [drmPath] replaces `/sys/class/drm` and [changes] the kernel
+  /// notifications.
   LinuxExternalDisplay({
     String drmPath = '/sys/class/drm',
-    Duration pollInterval = const Duration(seconds: 3),
+    Stream<void> Function()? changes,
   }) : _drmPath = drmPath,
-       _pollInterval = pollInterval {
-    _controller = StreamController<bool>.broadcast(
-      onListen: _startPolling,
-      onCancel: _stopPolling,
-    );
-  }
+       _changes = changes ?? (() => KernelEvents.deviceChanges('drm'));
 
   static final RegExp _connectorPattern = RegExp(r'^card[^-]+-(.+)$');
 
   final String _drmPath;
-  final Duration _pollInterval;
+  final Stream<void> Function() _changes;
 
-  late final StreamController<bool> _controller;
-  Timer? _timer;
-  bool? _lastConnected;
-  bool _disposed = false;
-  bool _polling = false;
-
-  @override
+  /// One reading. Never throws.
   Future<bool> isExternalConnected() async {
     final dir = Directory(_drmPath);
     final List<FileSystemEntity> entries;
@@ -63,39 +60,11 @@ class LinuxExternalDisplay implements ExternalDisplayPort {
   }
 
   @override
-  Stream<bool> watchExternalConnected() => _controller.stream;
-
-  void _startPolling() {
-    if (_disposed || _timer != null) return;
-    unawaited(_poll());
-    _timer = Timer.periodic(_pollInterval, (_) => unawaited(_poll()));
-  }
-
-  void _stopPolling() {
-    _timer?.cancel();
-    _timer = null;
-  }
-
-  Future<void> _poll() async {
-    if (_disposed || _polling) return;
-    _polling = true;
-    try {
-      final connected = await isExternalConnected();
-      if (_disposed || _controller.isClosed) return;
-      if (_lastConnected != connected) {
-        _lastConnected = connected;
-        _controller.add(connected);
-      }
-    } finally {
-      _polling = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    if (_disposed) return;
-    _disposed = true;
-    _stopPolling();
-    unawaited(_controller.close());
-  }
+  Stream<bool> watchExternalConnected() => watchState(
+    read: isExternalConnected,
+    changes: _changes(),
+    pollEvery: (_) => null,
+    fallback: externalDisplayFallbackPollInterval,
+    name: 'LinuxExternalDisplay',
+  );
 }

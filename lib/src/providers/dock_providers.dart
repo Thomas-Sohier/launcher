@@ -26,21 +26,17 @@ ExternalDisplayPort platformExternalDisplay() {
 ExternalDisplayPort Function() createExternalDisplayPort =
     platformExternalDisplay;
 
-final externalDisplayPortProvider = Provider<ExternalDisplayPort>((ref) {
-  final port = createExternalDisplayPort();
-  ref.onDispose(port.dispose);
-  return port;
-});
+final externalDisplayPortProvider = Provider<ExternalDisplayPort>(
+  (_) => createExternalDisplayPort(),
+);
 
+/// Whether an external display is plugged in. Nothing is followed while Smart
+/// dock is off: it reports none.
 final externalDisplayConnectedProvider = StreamProvider<bool>((ref) {
-  final port = ref.watch(externalDisplayPortProvider);
-  return _watchExternalConnected(port);
+  final enabled = ref.watch(settingsProvider.select((s) => s.energy.smartDock));
+  if (!enabled) return Stream.value(false);
+  return ref.watch(externalDisplayPortProvider).watchExternalConnected();
 });
-
-Stream<bool> _watchExternalConnected(ExternalDisplayPort port) async* {
-  yield await port.isExternalConnected();
-  yield* port.watchExternalConnected();
-}
 
 @immutable
 sealed class DockState {

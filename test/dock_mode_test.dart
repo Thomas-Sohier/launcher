@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
@@ -87,24 +89,49 @@ class _FakeAudioRoutePort implements AudioRoutePort {
 
 class _FakeExternalDisplay implements ExternalDisplayPort {
   bool connected = false;
-  final StreamController<bool> controller = StreamController<bool>.broadcast();
-  bool disposed = false;
+  final _changes = StreamController<bool>.broadcast();
+
+  /// Streams being listened to.
+  int watchers = 0;
 
   void emit({required bool connected}) {
     this.connected = connected;
-    controller.add(connected);
+    _changes.add(connected);
   }
 
   @override
-  Future<bool> isExternalConnected() async => connected;
+  Stream<bool> watchExternalConnected() {
+    late final StreamController<bool> watch;
+    StreamSubscription<bool>? changes;
+    watch = StreamController<bool>(
+      onListen: () {
+        watchers++;
+        watch.add(connected);
+        changes = _changes.stream.listen(watch.add);
+      },
+      onCancel: () {
+        watchers--;
+        unawaited(watch.close());
+        return changes?.cancel();
+      },
+    );
+    return watch.stream;
+  }
+}
+
+/// The Linux backend with its sysfs reading replaced: real files do not
+/// complete under virtual time.
+class _ProbedDisplay extends LinuxExternalDisplay {
+  _ProbedDisplay(StreamController<void> changes)
+    : super(changes: () => changes.stream);
+
+  bool connected = false;
+  int reads = 0;
 
   @override
-  Stream<bool> watchExternalConnected() => controller.stream;
-
-  @override
-  void dispose() {
-    disposed = true;
-    unawaited(controller.close());
+  Future<bool> isExternalConnected() async {
+    reads++;
+    return connected;
   }
 }
 
@@ -114,8 +141,14 @@ final _smartDockEnabledProvider =
     );
 
 class _SmartDockEnabledNotifier extends Notifier<bool> {
+  _SmartDockEnabledNotifier({this.initial = true});
+
+  final bool initial;
+
   @override
-  bool build() => true;
+  bool build() => initial;
+
+  void enable() => state = true;
 
   void disable() => state = false;
 }
@@ -147,11 +180,7 @@ void main() {
       await writeConnector('card1-Writeback-1', 'connected');
       await writeConnector('card1-HDMI-A-1', 'disconnected');
 
-      final display = LinuxExternalDisplay(
-        drmPath: tempDir.path,
-        pollInterval: const Duration(milliseconds: 20),
-      );
-      addTearDown(display.dispose);
+      final display = LinuxExternalDisplay(drmPath: tempDir.path);
 
       expect(await display.isExternalConnected(), isFalse);
 
@@ -166,30 +195,67 @@ void main() {
       final display = LinuxExternalDisplay(
         drmPath: p.join(tempDir.path, 'missing'),
       );
-      addTearDown(display.dispose);
 
       expect(await display.isExternalConnected(), isFalse);
     });
 
-    test('watchExternalConnected emits distinct changes', () async {
-      await writeConnector('card1-HDMI-A-1', 'disconnected');
+    test('reads once, then only on a kernel event, distinct values', () {
+      fakeAsync((async) {
+        final changes = StreamController<void>();
+        final display = _ProbedDisplay(changes);
+        final events = <bool>[];
+        final sub = display.watchExternalConnected().listen(events.add);
 
-      final display = LinuxExternalDisplay(
-        drmPath: tempDir.path,
-        pollInterval: const Duration(milliseconds: 25),
-      );
-      addTearDown(display.dispose);
+        async.elapse(const Duration(hours: 1));
+        expect(display.reads, 1);
+        expect(events, [false]);
 
-      final events = <bool>[];
-      final sub = display.watchExternalConnected().listen(events.add);
-      addTearDown(sub.cancel);
+        display.connected = true;
+        changes.add(null);
+        async.elapse(const Duration(seconds: 1));
+        changes.add(null);
+        async.elapse(const Duration(seconds: 1));
+        expect(display.reads, 3);
+        expect(events, [false, true]);
 
-      await Future<void>.delayed(const Duration(milliseconds: 40));
-      expect(events, [false]);
+        unawaited(sub.cancel());
+        unawaited(changes.close());
+        async.flushMicrotasks();
+        expect(changes.hasListener, isFalse);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
 
-      await writeConnector('card1-HDMI-A-1', 'connected');
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(events, [false, true]);
+    test('without kernel events, polls slowly and says so', () {
+      final records = <LogRecord>[];
+      final logs = Logger.root.onRecord.listen(records.add);
+      addTearDown(logs.cancel);
+
+      fakeAsync((async) {
+        final changes = StreamController<void>();
+        final display = _ProbedDisplay(changes);
+        final events = <bool>[];
+        final sub = display.watchExternalConnected().listen(events.add);
+        changes.addError(UnsupportedError('no netlink'));
+        async.flushMicrotasks();
+        expect(
+          records.map((r) => r.message),
+          contains(contains('polling every 15 s')),
+        );
+
+        display.connected = true;
+        async.elapse(
+          externalDisplayFallbackPollInterval - const Duration(seconds: 1),
+        );
+        expect(events, [false]);
+        async.elapse(const Duration(seconds: 1));
+        expect(events, [false, true]);
+
+        unawaited(sub.cancel());
+        unawaited(changes.close());
+        async.flushMicrotasks();
+        expect(async.pendingTimers, isEmpty);
+      });
     });
   });
 
@@ -295,11 +361,13 @@ void main() {
           screenPowerPortProvider.overrideWithValue(screen),
           audioRoutePortProvider.overrideWithValue(audio),
           externalDisplayPortProvider.overrideWithValue(display),
+          _smartDockEnabledProvider.overrideWith(
+            () => _SmartDockEnabledNotifier(initial: smartDockEnabled),
+          ),
           settingsProvider.overrideWith(
             (ref) => Settings(
               energy: EnergySettings(
-                smartDock:
-                    smartDockEnabled && ref.watch(_smartDockEnabledProvider),
+                smartDock: ref.watch(_smartDockEnabledProvider),
               ),
             ),
           ),
@@ -445,6 +513,27 @@ void main() {
       container.dispose();
       await _settle();
       expect(screen.internalCalls, [false, true, true]);
+    });
+
+    test('follows nothing while off, reads at once when enabled', () async {
+      final container = makeContainer(smartDockEnabled: false);
+      addTearDown(container.dispose);
+      display.connected = true;
+      container.listen(dockSyncProvider, (_, __) {});
+      await _settle();
+      expect(display.watchers, 0);
+
+      container.read(_smartDockEnabledProvider.notifier).enable();
+      await _settle();
+      await _settle();
+      expect(display.watchers, 1);
+      expect(container.read(dockSyncProvider), isA<Docked>());
+
+      container.read(_smartDockEnabledProvider.notifier).disable();
+      await _settle();
+      await _settle();
+      expect(display.watchers, 0);
+      expect(container.read(dockSyncProvider), const Undocked());
     });
   });
 }
