@@ -133,11 +133,7 @@ mixin CoveredMainView on WidgetsBinding {
 final mainViewCoveredProvider = Provider<bool>(
   (ref) =>
       ref.watch(applicationInFrontProvider) &&
-      ref.watch(
-        launcherViewsProvider.select(
-          (views) => views.guideViewId != null && views.guideVisible,
-        ),
-      ),
+      ref.watch(launcherViewsProvider.select((view) => view.onScreen)),
 );
 
 /// Read once at startup; lives as long as the application.
@@ -150,9 +146,7 @@ final coveredMainViewProvider = Provider<void>((ref) {
     fireImmediately: true,
   );
   ref.listen(
-    launcherViewsProvider.select(
-      (views) => (views.guideViewId, views.guideVisible),
-    ),
+    launcherViewsProvider.select((view) => (view.viewId, view.onScreen)),
     (_, next) => binding.setGuideView(viewId: next.$1, visible: next.$2),
     fireImmediately: true,
   );

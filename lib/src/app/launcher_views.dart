@@ -36,7 +36,7 @@ class LauncherViewsRoot extends ConsumerWidget {
     if (mainView == null) return child;
 
     final guideViewId = ref.watch(
-      launcherViewsProvider.select((v) => v.guideViewId),
+      launcherViewsProvider.select((v) => v.viewId),
     );
     final guideView = _viewById(guideViewId);
     final main = View(view: mainView, child: child);

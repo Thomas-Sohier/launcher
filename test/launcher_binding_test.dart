@@ -44,9 +44,9 @@ class _CountingView extends TestFlutterView {
 
 class _Views extends LauncherViewsNotifier {
   @override
-  LauncherViewsState build() => const LauncherViewsState();
+  GuideViewStatus build() => const GuideViewAbsent();
 
-  void set(LauncherViewsState next) => state = next;
+  void set(GuideViewStatus next) => state = next;
 }
 
 void main() {
@@ -190,7 +190,7 @@ void main() {
     expect(binding.guideViewVisible, isFalse);
     container.read(onScreen.notifier).toggle();
     expect(covered(), isFalse, reason: 'no window of its own');
-    views.set(const LauncherViewsState(guideViewId: 42, guideVisible: true));
+    views.set(const GuideViewMenu(42, aboveApplicationsOnly: false));
     expect(covered(), isTrue);
     expect(binding.guideViewId, 42);
     expect(binding.guideViewVisible, isTrue);
@@ -199,7 +199,7 @@ void main() {
     expect(covered(), isFalse);
     container.read(onScreen.notifier).toggle();
     expect(covered(), isTrue);
-    views.set(const LauncherViewsState(guideViewId: 42));
+    views.set(const GuideViewHidden(42, aboveApplicationsOnly: false));
     expect(covered(), isFalse);
     expect(binding.guideViewId, 42);
     expect(binding.guideViewVisible, isFalse);

@@ -53,7 +53,7 @@ class HomeContainer extends ConsumerWidget {
     // The native Guide window renders its own modals: mounting them here too
     // would animate a hidden duplicate.
     final nativeGuideVisible = ref.watch(
-      launcherViewsProvider.select((views) => views.nativeGuideVisible),
+      launcherViewsProvider.select((view) => view is GuideViewMenu),
     );
     return LauncherRouteScaffold(
       body: Stack(

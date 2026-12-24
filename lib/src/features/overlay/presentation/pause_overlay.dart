@@ -21,7 +21,7 @@ class PauseOverlay extends ConsumerWidget {
       overlayProvider.select((choice) => choice != null),
     );
     final nativeWindowVisible = ref.watch(
-      launcherViewsProvider.select((views) => views.nativeGuideVisible),
+      launcherViewsProvider.select((view) => view is GuideViewMenu),
     );
     // The native window covers the screen: nothing to fade here.
     if (nativeWindowVisible) return const SizedBox.shrink();

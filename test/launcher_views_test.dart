@@ -13,6 +13,8 @@ class _FakeGuideWindow implements GuideWindowPlatform {
   int showCalls = 0;
   int hideCalls = 0;
   Object? createError;
+  Object? showError;
+  Object? hideError;
 
   @override
   Future<int> create() async {
@@ -29,7 +31,12 @@ class _FakeGuideWindow implements GuideWindowPlatform {
   Future<bool> aboveApplicationsOnly() async => aboveOnly;
 
   @override
-  Future<void> show() async => showCalls++;
+  Future<void> show() async {
+    showCalls++;
+    if (showError case final error?) {
+      Error.throwWithStackTrace(error, StackTrace.current);
+    }
+  }
 
   int noticeCalls = 0;
 
@@ -37,7 +44,12 @@ class _FakeGuideWindow implements GuideWindowPlatform {
   Future<void> showNotice() async => noticeCalls++;
 
   @override
-  Future<void> hide() async => hideCalls++;
+  Future<void> hide() async {
+    hideCalls++;
+    if (hideError case final error?) {
+      Error.throwWithStackTrace(error, StackTrace.current);
+    }
+  }
 }
 
 class _Controller extends Fake implements AppController {
@@ -71,8 +83,8 @@ void main() {
       expect(platform.createCalls, 1);
       expect(platform.showCalls, 2);
       expect(platform.hideCalls, 1);
-      expect(container.read(launcherViewsProvider).guideViewId, 42);
-      expect(container.read(launcherViewsProvider).nativeGuideVisible, isTrue);
+      expect(container.read(launcherViewsProvider).viewId, 42);
+      expect(container.read(launcherViewsProvider), isA<GuideViewMenu>());
     },
   );
 
@@ -89,12 +101,47 @@ void main() {
       await container.read(launcherViewsProvider.notifier).showGuide();
 
       final state = container.read(launcherViewsProvider);
-      expect(state.guideViewId, isNull);
-      expect(state.nativeGuideVisible, isFalse);
-      expect(state.error, isA<UnsupportedError>());
+      expect(state, isA<GuideViewAbsent>());
+      expect((state as GuideViewAbsent).failure, isA<UnsupportedError>());
       expect(platform.showCalls, 0);
     },
   );
+
+  test('a failed show leaves the menu to the main view', () async {
+    final platform = _FakeGuideWindow()..showError = StateError('show');
+    final container = ProviderContainer(
+      overrides: [guideWindowPlatformProvider.overrideWithValue(platform)],
+    );
+    addTearDown(container.dispose);
+    final views = container.read(launcherViewsProvider.notifier);
+
+    await views.show();
+    expect(views.visible, isFalse);
+
+    // The view is kept for the next attempt.
+    platform.showError = null;
+    await views.show();
+    expect(views.visible, isTrue);
+    expect(platform.createCalls, 1);
+  });
+
+  test('a failed hide never claims the window is hidden', () async {
+    final platform = _FakeGuideWindow();
+    final container = ProviderContainer(
+      overrides: [guideWindowPlatformProvider.overrideWithValue(platform)],
+    );
+    addTearDown(container.dispose);
+    final views = container.read(launcherViewsProvider.notifier);
+    await views.show();
+
+    platform.hideError = StateError('hide');
+    await views.hide();
+    expect(views.visible, isTrue);
+
+    platform.hideError = null;
+    await views.hide();
+    expect(views.visible, isFalse);
+  });
 
   test('a notice is hidden again, unless a menu took the window', () async {
     final platform = _FakeGuideWindow();
@@ -105,7 +152,7 @@ void main() {
     final views = container.read(launcherViewsProvider.notifier);
 
     await views.showNotice();
-    expect(container.read(launcherViewsProvider).nativeGuideVisible, isFalse);
+    expect(container.read(launcherViewsProvider), isNot(isA<GuideViewMenu>()));
     await views.hideNotice();
     expect(platform.hideCalls, 1);
 
@@ -118,7 +165,7 @@ void main() {
     expect(platform.noticeCalls, 2);
     expect(platform.showCalls, 1);
     expect(platform.hideCalls, 1);
-    expect(container.read(launcherViewsProvider).nativeGuideVisible, isTrue);
+    expect(container.read(launcherViewsProvider), isA<GuideViewMenu>());
   });
 
   test(
@@ -167,8 +214,7 @@ void main() {
       );
       addTearDown(container.dispose);
       final views = container.read(launcherViewsProvider.notifier);
-      bool visible() =>
-          container.read(launcherViewsProvider).nativeGuideVisible;
+      bool visible() => container.read(launcherViewsProvider) is GuideViewMenu;
 
       expect(await views.drawsAboveApplication(), isTrue);
       // Guide menu opened from the home: the launcher has the screen.
@@ -189,42 +235,23 @@ void main() {
   );
 
   test('view states are equal by value', () {
-    const state = LauncherViewsState(guideViewId: 1, guideVisible: true);
-    final same = const LauncherViewsState().copyWith(
-      guideViewId: 1,
-      guideVisible: true,
-    );
+    const state = GuideViewMenu(1, aboveApplicationsOnly: false);
+    final same = GuideViewMenu(state.viewId, aboveApplicationsOnly: false);
     expect(same, state);
     expect(same.hashCode, state.hashCode);
-    for (final other in [
-      state.copyWith(guideViewId: 2),
-      state.copyWith(guideVisible: false),
-      state.copyWith(notice: true),
-      state.copyWith(error: 'failed'),
+    for (final other in <GuideViewStatus>[
+      const GuideViewMenu(2, aboveApplicationsOnly: false),
+      const GuideViewMenu(1, aboveApplicationsOnly: true),
+      const GuideViewHidden(1, aboveApplicationsOnly: false),
+      const GuideViewNotice(1, aboveApplicationsOnly: false),
+      const GuideViewAbsent(),
     ]) {
       expect(other, isNot(state));
     }
-  });
-
-  test('view state preserves invariants and explicit error clearing', () {
-    const absent = LauncherViewsState();
-    expect(absent.status, isA<GuideViewAbsent>());
-    expect(absent.copyWith(guideVisible: true), absent);
-
-    const notice = LauncherViewsState(
-      guideViewId: 7,
-      guideVisible: true,
-      notice: true,
+    expect(
+      const GuideViewAbsent(failure: 'failed'),
+      isNot(const GuideViewAbsent()),
     );
-    expect(notice.status, isA<GuideViewNotice>());
-    final hidden = notice.copyWith(guideVisible: false);
-    expect(hidden.status, isA<GuideViewHidden>());
-    expect(hidden.notice, isFalse);
-
-    final withError = hidden.copyWith(error: 'boom');
-    expect(withError.copyWith(guideVisible: true).error, 'boom');
-    expect(withError.copyWith(clearError: true).error, isNull);
-    expect(withError.copyWith(guideVisible: true).status, isA<GuideViewMenu>());
   });
 
   test('serial queue continues after an unexpected error', () async {
@@ -255,8 +282,7 @@ void main() {
 
     expect(platform.createCalls, 1);
     expect(platform.showCalls, 1);
-    expect(container.read(launcherViewsProvider).nativeGuideVisible, isTrue);
-    expect(container.read(launcherViewsProvider).error, isNull);
+    expect(container.read(launcherViewsProvider), isA<GuideViewMenu>());
   });
 
   testWidgets(

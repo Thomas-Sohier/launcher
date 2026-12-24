@@ -288,7 +288,7 @@ void main() {
       await tester.pump(_duration);
       await tester.pump();
       expect(window.calls, ['create', 'notice', 'show']);
-      expect(container.read(launcherViewsProvider).nativeGuideVisible, isTrue);
+      expect(container.read(launcherViewsProvider), isA<GuideViewMenu>());
       await drain(tester);
     });
 
