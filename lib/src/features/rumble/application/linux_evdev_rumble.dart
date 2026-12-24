@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/domain/rumble_intensity.dart';
 import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 

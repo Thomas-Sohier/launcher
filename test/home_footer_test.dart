@@ -30,7 +30,11 @@ void main() {
       ProviderScope(
         overrides: [
           settingsProvider.overrideWithValue(
-            Settings(showClock: false, language: 'fr', uiScale: uiScale),
+            Settings(
+              statusBar: const StatusBarSettings(showClock: false),
+              language: 'fr',
+              uiScale: uiScale,
+            ),
           ),
           sectionsProvider.overrideWithValue(sections),
           assetsRootProvider.overrideWithValue('/unused'),
@@ -91,7 +95,11 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           settingsProvider.overrideWithValue(
-            const Settings(showClock: false, language: 'fr', uiScale: 1.5),
+            const Settings(
+              statusBar: StatusBarSettings(showClock: false),
+              language: 'fr',
+              uiScale: 1.5,
+            ),
           ),
           sectionsProvider.overrideWithValue(const [
             MenuSection(

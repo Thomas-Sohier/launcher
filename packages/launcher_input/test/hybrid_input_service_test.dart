@@ -133,7 +133,7 @@ void main() {
       hybrid.onKey.listen(keys.add),
       hybrid.onDevices.listen(devicesList.add),
       hybrid.onGuide.listen(guideEvents.add),
-      hybrid.onError.listen(errors.add),
+      hybrid.onError.listen((e) => errors.add(e.message)),
     ];
 
     await hybrid.start([Binding.defaultGuide]);
@@ -192,7 +192,7 @@ void main() {
     final secondary = _TrackingInput();
     final hybrid = HybridInputService(primary: primary, secondary: secondary);
     final errors = <String>[];
-    final sub = hybrid.onError.listen(errors.add);
+    final sub = hybrid.onError.listen((e) => errors.add(e.message));
 
     await hybrid.start([]);
 
@@ -244,7 +244,7 @@ void main() {
     final secondary = _TrackingInput()..startError = Exception('no evdev');
     final hybrid = HybridInputService(primary: primary, secondary: secondary);
     final errors = <String>[];
-    final sub = hybrid.onError.listen(errors.add);
+    final sub = hybrid.onError.listen((e) => errors.add(e.message));
 
     await hybrid.start([]);
     await Future<void>.delayed(Duration.zero);

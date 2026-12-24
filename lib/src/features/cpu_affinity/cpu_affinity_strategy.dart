@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Strategy that applies a CPU affinity restriction to an [ApplicationLaunchSpec].

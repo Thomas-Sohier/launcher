@@ -70,26 +70,16 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   List<MenuEntry> get _applications =>
       ref.read(configProvider).value?.allEntries ?? const [];
 
+  /// Read afresh on every use: the ports are asked again, and a listener
+  /// below may run before the provider has seen the change.
+  MachineCapabilities get _capabilities =>
+      ref.refresh(machineCapabilitiesProvider);
+
   List<int> _visibleCategoryIndexes() {
-    final screenBlanking = ref.read(screenPowerPortProvider).isSupported;
-    final chargeLimit = ref.read(chargeLimitProvider).isSupported;
-    final hasBattery = ref.read(batteryStatusProvider) != null;
-    final canLearnGuide = ref.read(inputServiceProvider).canLearn;
-    final ledControl = ref.read(ledPortProvider).isSupported;
-    final rumbleControl = ref.read(rumblePortProvider).isAvailable();
-    final missing = ref.read(missingEnhancementsProvider);
+    final capabilities = _capabilities;
     return [
       for (var i = 0; i < kSettingsSchema.length; i++)
-        if (kSettingsSchema[i].isShown(
-          screenBlanking: screenBlanking,
-          chargeLimit: chargeLimit,
-          hasBattery: hasBattery,
-          canLearnGuide: canLearnGuide,
-          ledControl: ledControl,
-          rumbleControl: rumbleControl,
-          missing: missing,
-        ))
-          i,
+        if (kSettingsSchema[i].isShown(capabilities)) i,
     ];
   }
 
@@ -106,25 +96,13 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       ? List.generate(_applications.length + 1, (i) => i)
       : category.selectableRowIndexesFor(
           ref.read(settingsProvider),
-          screenBlanking: ref.read(screenPowerPortProvider).isSupported,
-          chargeLimit: ref.read(chargeLimitProvider).isSupported,
-          hasBattery: ref.read(batteryStatusProvider) != null,
-          canLearnGuide: ref.read(inputServiceProvider).canLearn,
-          ledControl: ref.read(ledPortProvider).isSupported,
-          rumbleControl: ref.read(rumblePortProvider).isAvailable(),
-          missing: ref.read(missingEnhancementsProvider),
+          _capabilities,
         );
 
   /// Rows of a declarative sub-menu [parent] that can take the focus.
   List<int> _subMenuRowsOf(RowDef parent) => parent.selectableSubRowIndexesFor(
     ref.read(settingsProvider),
-    screenBlanking: ref.read(screenPowerPortProvider).isSupported,
-    chargeLimit: ref.read(chargeLimitProvider).isSupported,
-    hasBattery: ref.read(batteryStatusProvider) != null,
-    canLearnGuide: ref.read(inputServiceProvider).canLearn,
-    ledControl: ref.read(ledPortProvider).isSupported,
-    rumbleControl: ref.read(rumblePortProvider).isAvailable(),
-    missing: ref.read(missingEnhancementsProvider),
+    _capabilities,
   );
 
   /// Rows the cursor walks in what the content pane shows.
@@ -136,7 +114,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       null => const [],
     },
     GameFoldersSubPage() => List.generate(
-      ref.read(settingsProvider).gameFolders.length + 1,
+      ref.read(settingsProvider).sources.gameFolders.length + 1,
       (i) => i,
     ),
     GameConfigSubPage() => const [],
@@ -358,7 +336,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
           onContent: true,
         );
       case GameFoldersSubPage():
-        final count = config.settings.gameFolders.length;
+        final count = config.settings.sources.gameFolders.length;
         if (state.rowIndex > count) state = state.copyWith(rowIndex: count);
       case GameConfigSubPage():
         break;
@@ -433,6 +411,23 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       state = state.copyWith(learning: learning);
 }
 
+/// Ce que la machine sait faire : décide des lignes présentes.
+final machineCapabilitiesProvider = Provider.autoDispose<MachineCapabilities>((
+  ref,
+) {
+  // Une manette branchée peut apporter ses moteurs et ses LED : on redemande.
+  ref.watch(gamepadCountProvider);
+  return MachineCapabilities(
+    screenBlanking: ref.watch(screenPowerPortProvider).isSupported,
+    chargeLimit: ref.watch(chargeLimitProvider.select((c) => c.isSupported)),
+    hasBattery: ref.watch(batteryStatusProvider.select((b) => b != null)),
+    canLearnGuide: ref.watch(inputServiceProvider).canLearn,
+    ledControl: ref.watch(ledPortProvider).isSupported,
+    rumbleControl: ref.watch(rumblePortProvider).isAvailable(),
+    missingEnhancements: ref.watch(missingEnhancementsProvider),
+  );
+});
+
 /// Valeurs dynamiques pour l'écran de réglages.
 /// Filtré par .select() : ignore les modifications des autres réglages.
 /// autoDispose : ne garde pas le flux réseau ouvert hors des Paramètres.
@@ -482,12 +477,7 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     // Loading and failure both leave the machine's rows empty, never wrong.
     system: system.value ?? const SystemInfo(),
     address: address,
-    screenBlanking: ref.watch(screenPowerPortProvider).isSupported,
+    capabilities: ref.watch(machineCapabilitiesProvider),
     chargeLimit: ref.watch(chargeLimitProvider),
-    hasBattery: ref.watch(batteryStatusProvider.select((b) => b != null)),
-    canLearnGuide: ref.watch(inputServiceProvider).canLearn,
-    ledControl: ref.watch(ledPortProvider).isSupported,
-    rumbleControl: ref.watch(rumblePortProvider).isAvailable(),
-    missingEnhancements: ref.watch(missingEnhancementsProvider),
   );
 });

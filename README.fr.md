@@ -156,9 +156,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   **Wi-Fi**, **Bluetooth** et **Avion** (**A** bascule ; activer le mode avion
   demande un second appui sur **A** dans les 4 s pour éviter de couper le
   Bluetooth par erreur ; avion = toutes les radios coupées), des interrupteurs
-  compacts pour les options Oui/Non, puis **Pavé tactile** et **Gyroscope**
-  (avec InputPlumber seulement ; choix mémorisé et remis après une veille ou un
-  redémarrage). Sur *Graphismes*, une micro-barre « Pipeline » résume la
+  compacts pour les options Oui/Non et, sous *Avancé*, **Pavé tactile** et
+  **Gyroscope** (avec InputPlumber seulement ; choix mémorisé et remis après une
+  veille ou un redémarrage). Sur *Graphismes*, une micro-barre « Pipeline » résume la
   chaîne active (`OptiScaler → MAKO`) et chaque moteur détecté (**MAKO** et
   **OptiScaler**) s'ouvre en dépliant exclusif pleine hauteur avec sous-titre
   de rôle et pastille d'état (ouvrir l'un replie l'autre en 1 ligne résumée),
@@ -166,8 +166,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   ratio de rendu, netteté RCAS, gén. d'images, mise à l'échelle sortie, CAS,
   biais mipmap, menu OptiScaler et *Afficher les FPS* (les changements
   d'`OptiScaler.ini` s'appliquent au prochain lancement, avec mise à jour par
-  section préservant commentaires et clés tierces). Une bascule
-  **Simple / Complet** dans les *Paramètres* (`quick_menu_complete`) affiche
+  section préservant commentaires et clés tierces). La bascule
+  *Menu rapide complet* de *Paramètres › Apparence* (`quick_menu_complete`) affiche
   soit l'essentiel, soit tous les réglages avancés/experts du menu rapide et de
   la configuration des jeux.
 - **Configuration des jeux (4 catégories)** : vue à deux colonnes
@@ -616,6 +616,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Symptôme | Quoi vérifier |
 |---|---|
 | Manette perdue après un redémarrage d'InputPlumber | Le launcher la reprend seul en quelques secondes ; sinon relancer la session (`steamosctl switch-to-game-mode`) |
+| « Périphériques d’entrée illisibles » au démarrage (sans InputPlumber) | L’utilisateur n’est pas dans le groupe `input` : `sudo usermod -aG input <utilisateur>`, puis se reconnecter. Avec InputPlumber, les nœuds refusés sont ceux qu’il masque : pas de message |
 | Bouton Guide non détecté | Permissions `/dev/input/event*` (groupe `input` ou règle udev) et binding appris dans *Paramètres › Manettes* |
 | L'écran ne s'éteint pas au repos (session de jeu) | La ligne *Extinction de l'écran* n'apparaît qu'avec `XDG_CURRENT_DESKTOP=gamescope` dans l'environnement du launcher ; sinon, `launcher.log` (`screen:`) et `gamescopectl drm_sleep_internal_screen 1` / `0` à la main |
 | La ligne *Limite de charge* est absente ou refuse de changer | `upower -d` doit indiquer `charge-threshold-supported: yes` ; l'état en cours est entre crochets dans `/sys/class/power_supply/BAT*/charge_types` (`Long_Life` = limitée). Sinon, `launcher.log` (`charge limit`) |
@@ -647,6 +648,13 @@ dart run tool/rebuild_bench/run.dart            # widgets reconstruits par actio
 dart run tool/play_sounds.dart                  # écouter les sons synthétisés (--wav <dossier>)
 ```
 
+Un hook pre-push peut lancer `tool/check.dart` avant chaque push et refuser le
+push s'il échoue. Il s'active au choix, dans chaque clone :
+
+```bash
+git config core.hooksPath tool/hooks            # git push --no-verify passe outre une fois
+```
+
 > ⚠️ **Windows** : ne jamais activer de vrais sockets `AF_UNIX` dans les tests
 > (bug noyau `afunix.sys` sur Windows 11 24H2). Les garde-fous de
 > `test/support/no_unix_sockets.dart` et `tool/check.dart` le vérifient.
@@ -667,10 +675,8 @@ dart run tool/play_sounds.dart                  # écouter les sons synthétisé
 | [`docs/legion_go_tests.md`](docs/legion_go_tests.md) | Essais réels à dérouler sur la Legion Go (cases à cocher, relevés de watts et de mémoire) |
 | [`docs/linux-runner-patch.md`](docs/linux-runner-patch.md) | Patch GTK `app_id = fl_launcher` |
 | [`docs/audit-performance.md`](docs/audit-performance.md) | Notes d'audit performance |
-| [`docs/CONTROLLERS_MANAGEMENT_PLAN.md`](docs/CONTROLLERS_MANAGEMENT_PLAN.md) | Plan de gestion des manettes |
-| [`docs/plan/legion_go.md`](docs/plan/legion_go.md) | Notes de planification Legion Go |
-| [`TODO.md`](TODO.md) · [`TODO_QOL.md`](TODO_QOL.md) · [`BUGS.md`](BUGS.md) | Suivi produit, améliorations et bugs connus |
-| [`TODO_ARCH.md`](TODO_ARCH.md) · `docs/arch/` | Backlog d'architecture détaillé (`01` à `09`) |
+| [`TODO.md`](TODO.md) · [`BUGS.md`](BUGS.md) | Suivi produit (ce qui reste à faire) et bugs connus |
+| [`docs/archive/`](docs/archive/README.md) | Plans et chantiers terminés, plus tenus à jour |
 
 ---
 

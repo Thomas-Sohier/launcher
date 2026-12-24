@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
@@ -377,11 +378,11 @@ void main() {
     await h.press([NavKey.right, NavKey.a]);
     expect(h.keyboard!.request.initialText, 'Kiosk');
     await h.press([NavKey.b]);
-    expect(h.container.read(settingsProvider).userName, 'Kiosk');
+    expect(h.container.read(settingsProvider).user.name, 'Kiosk');
 
     await h.press([NavKey.a]);
     await h.type('Zoé');
-    await h.until(() => h.container.read(settingsProvider).userName == 'Zoé');
+    await h.until(() => h.container.read(settingsProvider).user.name == 'Zoé');
   });
 
   test('touch: a row is selected then opened, a choice answered', () async {

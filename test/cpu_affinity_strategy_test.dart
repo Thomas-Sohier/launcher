@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/cpu_affinity/cpu_affinity_strategy.dart';
 
 void main() {

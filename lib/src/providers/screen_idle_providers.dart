@@ -80,10 +80,16 @@ final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
     (_, atHome) => blanker.setAtHome(atHome: atHome),
     fireImmediately: true,
   );
-  ref.listen(settingsProvider.select((s) => s.screenOffMinutes), (_, minutes) {
+  ref.listen(settingsProvider.select((s) => s.energy.screenOffMinutes), (
+    _,
+    minutes,
+  ) {
     blanker.setDelay(minutes == 0 ? null : Duration(minutes: minutes));
   }, fireImmediately: true);
-  ref.listen(settingsProvider.select((s) => s.autoSleepMinutes), (_, minutes) {
+  ref.listen(settingsProvider.select((s) => s.energy.autoSleepMinutes), (
+    _,
+    minutes,
+  ) {
     blanker.setSleepDelay(minutes == 0 ? null : Duration(minutes: minutes));
   }, fireImmediately: true);
   return blanker;

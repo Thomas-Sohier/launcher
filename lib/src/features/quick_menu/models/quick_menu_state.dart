@@ -101,8 +101,6 @@ enum QuickRow implements QuickItem {
   fpsLimit,
   scalingFilter,
   overlay,
-  mako,
-  optiscaler,
   advanced,
   tdp,
   gpuClock,
@@ -146,32 +144,20 @@ class QuickSegment {
   int get hashCode => profile.hashCode;
 }
 
-/// Dedicated enhancement sub-menus opened from the quick menu.
+/// Graphics engines of the Graphics tab, one accordion each.
 enum QuickSubMenu {
-  mako('MAKO', QuickRow.mako),
-  optiscaler('OptiScaler', QuickRow.optiscaler);
+  mako('MAKO'),
+  optiscaler('OptiScaler');
 
-  const QuickSubMenu(this.title, this.row);
+  const QuickSubMenu(this.title);
 
   final String title;
-  final QuickRow row;
 
   Enhancement get enhancement => switch (this) {
     QuickSubMenu.mako => mako_mod.mako,
     QuickSubMenu.optiscaler => opti_mod.optiscaler,
   };
 }
-
-/// Option lines shown inside a dedicated [QuickSubMenu] (excluding global-only
-/// policy switches such as Steam or Flatpak).
-List<List<QuickItem>> quickSubMenuLines(
-  QuickSubMenu subMenu, {
-  bool includeAdvanced = true,
-}) => [
-  for (final option in subMenu.enhancement.options)
-    if (!option.globalOnly && (includeAdvanced || !option.advanced))
-      [QuickPin(option)],
-];
 
 /// Whether [row] belongs in the collapsible expert section for the current
 /// [QuickSettings]. TDP is promoted directly under Performance while the
@@ -191,7 +177,6 @@ bool rowAvailable(
   PadSensors sensors = PadSensors.unavailable,
   List<AudioRoute> audioRoutes = const [],
   EppState epp = EppState.unavailable,
-  Set<QuickSubMenu> subMenus = const {},
 ]) => switch (row) {
   QuickRow.brightness => s.brightness != null,
   QuickRow.volume => s.volume != null,
@@ -205,12 +190,10 @@ bool rowAvailable(
   QuickRow.fpsLimit => p.display.fpsLimit != null,
   QuickRow.scalingFilter => p.display.scalingFilter != null,
   QuickRow.overlay => p.overlayAvailable,
-  QuickRow.mako => subMenus.contains(QuickSubMenu.mako),
-  QuickRow.optiscaler => subMenus.contains(QuickSubMenu.optiscaler),
   QuickRow.advanced => QuickRow.values.any(
     (r) =>
         isQuickRowInAdvanced(r, s) &&
-        rowAvailable(r, s, p, radios, sensors, audioRoutes, epp, subMenus),
+        rowAvailable(r, s, p, radios, sensors, audioRoutes, epp),
   ),
   // Outside the custom profile, adjusting it switches to that profile first.
   QuickRow.tdp => s.tdp != null || s.profiles.contains(customProfile),
@@ -261,7 +244,6 @@ bool quickRowAvailable(
   PadSensors sensors = PadSensors.unavailable,
   List<AudioRoute> audioRoutes = const [],
   EppState epp = EppState.unavailable,
-  Set<QuickSubMenu> subMenus = const {},
   bool controllerProfileSupported = false,
 }) => switch (row) {
   QuickRow.gyroMode => controllerProfileSupported,
@@ -276,11 +258,10 @@ bool quickRowAvailable(
           sensors: sensors,
           audioRoutes: audioRoutes,
           epp: epp,
-          subMenus: subMenus,
           controllerProfileSupported: controllerProfileSupported,
         ),
   ),
-  _ => rowAvailable(row, s, p, radios, sensors, audioRoutes, epp, subMenus),
+  _ => rowAvailable(row, s, p, radios, sensors, audioRoutes, epp),
 };
 
 /// Same as [rowEnabled], with optional named [controllerProfileSupported].
@@ -365,7 +346,6 @@ List<List<QuickItem>> quickLines(
   List<AudioRoute> audioRoutes = const [],
   EppState epp = EppState.unavailable,
   List<QuickPin> pins = const [],
-  Set<QuickSubMenu> subMenus = const {},
   bool controllerProfileSupported = false,
   required bool advancedOpen,
 }) {
@@ -379,7 +359,6 @@ List<List<QuickItem>> quickLines(
         sensors: sensors,
         audioRoutes: audioRoutes,
         epp: epp,
-        subMenus: subMenus,
         controllerProfileSupported: controllerProfileSupported,
       );
   final tdpDirect =
@@ -445,7 +424,6 @@ class QuickMenuState implements LauncherModal {
     this.graphicsExpertsOpen = false,
     this.loaded = true,
     this.tab = QuickMenuTab.controls,
-    this.subMenu,
     this.help,
   });
 
@@ -464,10 +442,6 @@ class QuickMenuState implements LauncherModal {
   /// Active tab: controls (sliders/profile), graphics, or live performance.
   final QuickMenuTab tab;
 
-  /// Active enhancement sub-menu (MAKO or OptiScaler), or null for the root
-  /// quick menu view.
-  final QuickSubMenu? subMenu;
-
   /// Optional help bubble shown over the quick menu for the focused row.
   final HelpBubbleState? help;
 
@@ -479,8 +453,6 @@ class QuickMenuState implements LauncherModal {
     bool? graphicsExpertsOpen,
     bool? loaded,
     QuickMenuTab? tab,
-    QuickSubMenu? subMenu,
-    bool clearSubMenu = false,
     HelpBubbleState? help,
     bool clearHelp = false,
   }) => QuickMenuState(
@@ -492,7 +464,6 @@ class QuickMenuState implements LauncherModal {
     graphicsExpertsOpen: graphicsExpertsOpen ?? this.graphicsExpertsOpen,
     loaded: loaded ?? this.loaded,
     tab: tab ?? this.tab,
-    subMenu: clearSubMenu ? null : (subMenu ?? this.subMenu),
     help: clearHelp ? null : (help ?? this.help),
   );
 
@@ -532,7 +503,6 @@ class QuickMenuState implements LauncherModal {
       other.graphicsExpertsOpen == graphicsExpertsOpen &&
       other.loaded == loaded &&
       other.tab == tab &&
-      other.subMenu == subMenu &&
       other.help == help;
 
   @override
@@ -543,7 +513,6 @@ class QuickMenuState implements LauncherModal {
     graphicsExpertsOpen,
     loaded,
     tab,
-    subMenu,
     help,
   );
 }

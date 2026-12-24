@@ -1,7 +1,7 @@
 // State of the "switch game" list of the Guide menu.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 @immutable

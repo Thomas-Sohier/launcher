@@ -16,14 +16,14 @@ class StatusBarPrefs {
   });
 
   factory StatusBarPrefs.fromSettings(Settings s) => StatusBarPrefs(
-    userName: s.userName,
-    avatar: s.avatar,
-    showClock: s.showClock,
-    clockFormat: s.clockFormat,
-    showDate: s.showDate,
-    showNetwork: s.showNetwork,
-    showBattery: s.showBattery,
-    showControllerBattery: s.showControllerBattery,
+    userName: s.user.name,
+    avatar: s.user.avatar,
+    showClock: s.statusBar.showClock,
+    clockFormat: s.statusBar.clockFormat,
+    showDate: s.statusBar.showDate,
+    showNetwork: s.statusBar.showNetwork,
+    showBattery: s.statusBar.showBattery,
+    showControllerBattery: s.statusBar.showControllerBattery,
   );
 
   final String userName;

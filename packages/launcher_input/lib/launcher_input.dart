@@ -5,6 +5,7 @@ export 'src/device_input_event.dart';
 export 'src/gamepad_code.dart';
 export 'src/hybrid_input_service.dart';
 export 'src/input_device_info.dart';
+export 'src/input_error.dart';
 export 'src/input_event.dart';
 export 'src/input_isolation.dart';
 export 'src/input_service.dart';

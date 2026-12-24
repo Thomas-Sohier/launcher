@@ -144,9 +144,9 @@ their respective publishers; no game is provided with this project.</sub>
   1-line **Wi-Fi**, **Bluetooth** and **Airplane**
   pills (**A** toggles; enabling Airplane mode asks for a second **A** within
   4 s to avoid cutting Bluetooth by mistake; airplane = all radios off),
-  inline toggle switches for on/off options, and **Touchpad** / **Gyroscope**
-  pills (only with InputPlumber; the choice is remembered and restored after
-  sleep or a restart). On *Graphics*, an active pipeline micro-bar summarises
+  inline toggle switches for on/off options and, under *Advanced*,
+  **Touchpad** / **Gyroscope** pills (only with InputPlumber; the choice is
+  remembered and restored after sleep or a restart). On *Graphics*, an active pipeline micro-bar summarises
   the image chain (`OptiScaler → MAKO`) and each detected engine (**MAKO** and
   **OptiScaler**) opens as an exclusive full-height accordion with its role
   subtitle and status badge (opening one collapses the other to a 1-line
@@ -154,8 +154,8 @@ their respective publishers; no game is provided with this project.</sub>
   — including upscaler, render ratio, RCAS sharpness, frame generation, output
   scaling, CAS, mipmap bias, overlay toggle and *Show FPS* (`OptiScaler.ini`
   changes apply on the next game start, with section-aware updates that
-  preserve comments and unmanaged keys). A **Simple / Complete** toggle in
-  *System Settings* (`quick_menu_complete`) shows either essentials only or
+  preserve comments and unmanaged keys). The *Complete quick menu* toggle in *System Settings › Appearance*
+  (`quick_menu_complete`) shows either essentials only or
   every advanced/expert setting across the quick menu and game configuration.
 - **Game configuration (4 categories)**: a two-column view (*Performance*,
   *Display & Graphics*, *Controller & Gyro* when supported, and *Summary* in
@@ -587,6 +587,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Symptom | What to check |
 |---|---|
 | Controller lost after an InputPlumber restart | The launcher picks it up again by itself within a few seconds; otherwise restart the session (`steamosctl switch-to-game-mode`) |
+| "Input devices cannot be read" at startup (without InputPlumber) | Your user is not in the `input` group: `sudo usermod -aG input <user>`, then log in again. With InputPlumber, the refused nodes are the ones it hides: no message |
 | Guide button not detected | Permissions on `/dev/input/event*` (`input` group or udev rule) and the binding learned in *Settings › Controllers* |
 | The screen does not turn off when idle (game session) | The *Screen off* row only appears with `XDG_CURRENT_DESKTOP=gamescope` in the launcher's environment; otherwise, check `launcher.log` (`screen:`) and run `gamescopectl drm_sleep_internal_screen 1` / `0` by hand |
 | The *Charge limit* row is missing or refuses to change | `upower -d` must show `charge-threshold-supported: yes`; the current state is in brackets in `/sys/class/power_supply/BAT*/charge_types` (`Long_Life` = limited). Otherwise, check `launcher.log` (`charge limit`) |
@@ -618,6 +619,13 @@ dart run tool/rebuild_bench/run.dart            # widgets rebuilt per action (he
 dart run tool/play_sounds.dart                  # listen to the synthesized sounds (--wav <folder>)
 ```
 
+A pre-push hook can run `tool/check.dart` before each push and refuse the push
+when it fails. It is opt-in, per clone:
+
+```bash
+git config core.hooksPath tool/hooks            # git push --no-verify skips it once
+```
+
 > ⚠️ **Windows**: never enable real `AF_UNIX` sockets in the tests (`afunix.sys`
 > kernel bug on Windows 11 24H2). The safeguards in
 > `test/support/no_unix_sockets.dart` and `tool/check.dart` check this.
@@ -640,10 +648,8 @@ These documents are in French.
 | [`docs/legion_go_tests.md`](docs/legion_go_tests.md) | Real-device tests to run on the Legion Go (checkboxes, power and memory readings) |
 | [`docs/linux-runner-patch.md`](docs/linux-runner-patch.md) | GTK patch `app_id = fl_launcher` |
 | [`docs/audit-performance.md`](docs/audit-performance.md) | Performance audit notes |
-| [`docs/CONTROLLERS_MANAGEMENT_PLAN.md`](docs/CONTROLLERS_MANAGEMENT_PLAN.md) | Controller management plan |
-| [`docs/plan/legion_go.md`](docs/plan/legion_go.md) | Legion Go planning notes |
-| [`TODO.md`](TODO.md) · [`TODO_QOL.md`](TODO_QOL.md) · [`BUGS.md`](BUGS.md) | Product tracking, improvements and known bugs |
-| [`TODO_ARCH.md`](TODO_ARCH.md) · `docs/arch/` | Detailed architecture backlog (`01` to `09`) |
+| [`TODO.md`](TODO.md) · [`BUGS.md`](BUGS.md) | Product tracking (what remains to do) and known bugs |
+| [`docs/archive/`](docs/archive/README.md) | Finished plans and backlogs, no longer maintained |
 
 ---
 

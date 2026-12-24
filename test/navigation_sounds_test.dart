@@ -84,7 +84,9 @@ void main() {
 
   test('sound preferences follow the settings', () async {
     final (container, sounds) = await setUpShell(
-      settings: const Settings(soundEffects: false, soundVolume: .25),
+      settings: const Settings(
+        sound: SoundSettings(effects: false, volume: .25),
+      ),
     );
     container.read(shellControllerProvider.notifier);
     expect(sounds.enabled, isFalse);

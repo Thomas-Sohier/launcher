@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 
 /// The menu, or null while it is closed.
 final quickMenuStateProvider = modalSliceProvider<QuickMenuState>();
@@ -202,7 +203,7 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
         case QuickRow.gyroMode:
           // Gyro fallback mode belongs to ControllerProfilesNotifier.
           return;
-        case QuickRow.mako || QuickRow.optiscaler || QuickRow.advanced:
+        case QuickRow.advanced:
           return;
         case QuickRow.overlay ||
             QuickRow.fpsLimit ||

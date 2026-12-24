@@ -4,7 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';

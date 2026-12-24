@@ -2,8 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -55,7 +54,6 @@ class GameConfigNavState {
     this.categoryIndex = 0,
     this.rowIndex = 0,
     this.onContent = false,
-    this.returnToSettings = false,
   });
 
   final GameConfigMode mode;
@@ -66,23 +64,16 @@ class GameConfigNavState {
   /// when focus is on the left category sidebar.
   final bool onContent;
 
-  /// True when opened from System Settings (B returns to Settings); false when
-  /// opened from a game tile's Options menu (B returns to Home with the game
-  /// tile focused).
-  final bool returnToSettings;
-
   GameConfigNavState copyWith({
     GameConfigMode? mode,
     int? categoryIndex,
     int? rowIndex,
     bool? onContent,
-    bool? returnToSettings,
   }) => GameConfigNavState(
     mode: mode ?? this.mode,
     categoryIndex: categoryIndex ?? this.categoryIndex,
     rowIndex: rowIndex ?? this.rowIndex,
     onContent: onContent ?? this.onContent,
-    returnToSettings: returnToSettings ?? this.returnToSettings,
   );
 
   @override
@@ -91,12 +82,10 @@ class GameConfigNavState {
       other.mode == mode &&
       other.categoryIndex == categoryIndex &&
       other.rowIndex == rowIndex &&
-      other.onContent == onContent &&
-      other.returnToSettings == returnToSettings;
+      other.onContent == onContent;
 
   @override
-  int get hashCode =>
-      Object.hash(mode, categoryIndex, rowIndex, onContent, returnToSettings);
+  int get hashCode => Object.hash(mode, categoryIndex, rowIndex, onContent);
 }
 
 final gameConfigNavProvider =
@@ -138,11 +127,7 @@ final gameConfigCategoryItemsProvider = Provider<List<GameConfigItem>>((ref) {
   );
   final game = mode.game;
   final effectiveGyro = ref.watch(
-    controllerProfilesProvider.select(
-      (p) => game == null
-          ? (p.global.gyro ?? GyroConfig.off)
-          : (p.forApp(game.id).gyro ?? p.global.gyro ?? GyroConfig.off),
-    ),
+    controllerProfilesProvider.select((p) => p.gyroFor(game?.id)),
   );
   return buildGameConfigCategoryItems(
     category,
@@ -168,11 +153,7 @@ final gameConfigItemsProvider = Provider<List<GameConfigItem>>((ref) {
   );
   final game = mode.game;
   final effectiveGyro = ref.watch(
-    controllerProfilesProvider.select(
-      (p) => game == null
-          ? (p.global.gyro ?? GyroConfig.off)
-          : (p.forApp(game.id).gyro ?? p.global.gyro ?? GyroConfig.off),
-    ),
+    controllerProfilesProvider.select((p) => p.gyroFor(game?.id)),
   );
   return buildGameConfigItems(
     includeResetAll: !mode.isGlobal,
@@ -243,11 +224,7 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
     );
     final game = mode.game;
     final effectiveGyro = ref.read(
-      controllerProfilesProvider.select(
-        (p) => game == null
-            ? (p.global.gyro ?? GyroConfig.off)
-            : (p.forApp(game.id).gyro ?? p.global.gyro ?? GyroConfig.off),
-      ),
+      controllerProfilesProvider.select((p) => p.gyroFor(game?.id)),
     );
     return buildGameConfigCategoryItems(
       category,
@@ -266,8 +243,8 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
     return _itemsFor(state.mode, categories[catIndex]);
   }
 
-  void openGlobal({bool returnToSettings = true}) {
-    state = GameConfigNavState(returnToSettings: returnToSettings);
+  void openGlobal() {
+    state = const GameConfigNavState();
   }
 
   void openForGame(CatalogApplication game) {

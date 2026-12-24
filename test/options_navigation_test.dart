@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -135,7 +137,7 @@ void main() {
     await pumpEventQueue();
 
     expect(recorder.saved, hasLength(1));
-    expect(recorder.saved.single.settings.hiddenEntryIds, {'local:one'});
+    expect(recorder.saved.single.settings.home.hiddenEntryIds, {'local:one'});
     expect(container.read(optionsMenuProvider), isNull);
     // The catalogue recomputes without the removed tile.
     final ids = [

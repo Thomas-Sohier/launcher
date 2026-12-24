@@ -1,13 +1,12 @@
 // Layer 4 — LifecycleControllerPort: public contract of the lifecycle
 // controller consumed by the shell, UI, and providers.
 //
-// Decouples the presentation layer from the concrete execution backend:
-// [AppController] runs in-process (tests, desktop, fallback), while a future
-// daemon client (D1.2+) can implement the same contract over IPC.
+// Decouples the presentation layer from [AppController], so that tests can
+// replace it.
 
 import 'dart:async';
 
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_error.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_events.dart';

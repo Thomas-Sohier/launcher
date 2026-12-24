@@ -70,13 +70,21 @@ class _FakeDisplay implements DisplayPerfPort {
   int? refreshRate;
   int? fpsLimit = 0;
   final List<int> screenRates = const [60, 120, 144];
+  int? sharpness;
+
+  /// When set, `read` waits for it.
+  Completer<void>? gate;
 
   @override
-  Future<DisplayPerfState> read() async => DisplayPerfState(
-    refreshRate: refreshRate,
-    fpsLimit: fpsLimit,
-    screenRates: screenRates,
-  );
+  Future<DisplayPerfState> read() async {
+    await gate?.future;
+    return DisplayPerfState(
+      refreshRate: refreshRate,
+      fpsLimit: fpsLimit,
+      sharpness: sharpness,
+      screenRates: screenRates,
+    );
+  }
 
   @override
   Future<int?> readActiveRate() async => refreshRate;
@@ -98,7 +106,11 @@ class _FakeDisplay implements DisplayPerfPort {
   @override
   Future<void> setScalingMode(ScalingMode m) async {}
   @override
-  Future<void> setSharpness(int l) async {}
+  Future<void> setSharpness(int l) async {
+    sharpness = l;
+    log.add('sharp:$l');
+  }
+
   @override
   Future<void> setAllowTearing({required bool allow}) async {}
   @override
@@ -255,7 +267,7 @@ void main() {
 
   group('PowerSourceProfileNotifier', () {
     (ProviderContainer, _Battery, _RecordingApplier) setUpController({
-      Settings settings = const Settings(acBatteryProfileEnabled: true),
+      Settings settings = const Settings(),
     }) {
       final battery = _Battery();
       final applier = _RecordingApplier();
@@ -346,7 +358,9 @@ void main() {
 
     test('does nothing when disabled and clears when disabled later', () {
       final (container, battery, applier) = setUpController(
-        settings: const Settings(acBatteryProfileEnabled: false),
+        settings: const Settings(
+          powerProfile: PowerProfileSettings(enabled: false),
+        ),
       );
       battery.events.add(_ac());
       expect(
@@ -356,8 +370,7 @@ void main() {
       expect(applier.calls, isEmpty);
 
       container.read(_settingsState.notifier).state = const Settings(
-        acBatteryProfileEnabled: true,
-        acTdpWatts: 28,
+        powerProfile: PowerProfileSettings(acTdpWatts: 28),
       );
       expect(
         container.read(powerSourceProfileStateProvider),
@@ -370,7 +383,7 @@ void main() {
       expect(applier.calls, ['apply:28:144']);
 
       container.read(_settingsState.notifier).state = const Settings(
-        acBatteryProfileEnabled: false,
+        powerProfile: PowerProfileSettings(enabled: false),
       );
       expect(
         container.read(powerSourceProfileStateProvider),
@@ -507,9 +520,10 @@ void main() {
         expect(quick.tdpWatts, 10);
         expect(display.refreshRate, 60);
 
-        // Clearing Eco restores pre-eco values.
+        // Clearing Eco lands on the power-source target current by then.
         await applier.clearEcoCap();
-        expect(quick.tdpWatts, 15);
+        expect(quick.tdpWatts, 25);
+        expect(display.refreshRate, 144);
       },
     );
 
@@ -597,6 +611,88 @@ void main() {
         // 5. Exiting the game restores global EPP ('balance_performance').
         await applier.restore();
         expect(epp.current, 'balance_performance');
+      },
+    );
+  });
+
+  group('PerfProfileApplier transient layers', () {
+    late List<String> log;
+    late _FakeDisplay display;
+    late _FakeQuick quick;
+    late PerfProfileApplier applier;
+
+    setUp(() {
+      log = [];
+      display = _FakeDisplay(log, refreshRate: 144);
+      quick = _FakeQuick(log, profile: customProfile, tdpWatts: 25);
+      applier = PerfProfileApplier(
+        profiles: () async => PerfProfiles.empty,
+        display: display,
+        quick: quick,
+        overlay: const UnsupportedPerfOverlay(),
+        delay: (_) async {},
+      );
+    });
+
+    test('Eco reaches a running game that had nothing to apply', () async {
+      await applier.apply('g');
+      await applier.applyEcoCap(tdpWatts: 8, fpsLimit: 40);
+
+      expect(applier.isEcoCapActive, isTrue);
+      expect(quick.tdpWatts, 8);
+      expect(display.fpsLimit, 40);
+      expect(display.refreshRate, 60);
+
+      await applier.restore();
+      expect(quick.tdpWatts, 25);
+      expect(display.fpsLimit, 0);
+      expect(display.refreshRate, 144);
+    });
+
+    test('clearing Eco lands on the current power-source target', () async {
+      await applier.applyPowerSourceProfile(tdpWatts: 12, refreshRate: 60);
+      await applier.apply('g');
+      await applier.applyEcoCap(tdpWatts: 8, fpsLimit: 40);
+      await applier.applyPowerSourceProfile(tdpWatts: 28, refreshRate: 144);
+      expect(quick.tdpWatts, 8);
+      expect(display.refreshRate, 60);
+
+      await applier.clearEcoCap();
+      expect(quick.tdpWatts, 28);
+      expect(display.refreshRate, 144);
+      expect(display.fpsLimit, 0);
+    });
+
+    test('a manual change made during a pending job is not lost', () async {
+      display.sharpness = 5;
+      await applier.begin('g');
+      final gate = display.gate = Completer<void>();
+      final eco = applier.applyEcoCap(tdpWatts: 8, fpsLimit: 40);
+      await pumpEventQueue();
+      await display.setSharpness(15);
+      applier.markTouched(PerfField.sharpness);
+      gate.complete();
+      await eco;
+
+      await applier.restore();
+      expect(display.sharpness, 5);
+    });
+
+    test(
+      'a cancelled Eco cap is not undone by a later source change',
+      () async {
+        await applier.apply('g');
+        await applier.applyPowerSourceProfile(tdpWatts: 12, refreshRate: 60);
+        await applier.applyEcoCap(tdpWatts: 8, fpsLimit: 40);
+        applier.markTouched(PerfField.fpsLimit);
+        log.clear();
+
+        await applier.applyPowerSourceProfile(tdpWatts: 28, refreshRate: 144);
+        expect(log, ['hz:144', 'tdp:28']);
+        expect(display.fpsLimit, 40);
+
+        await applier.restore();
+        expect(display.fpsLimit, 0);
       },
     );
   });

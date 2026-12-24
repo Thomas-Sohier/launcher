@@ -1,0 +1,167 @@
+// Couches transitoires au-dessus du profil d'un jeu (AC/batterie, mode éco,
+// économie d'énergie d'accueil), sans effet de bord : ce qu'elles veulent à
+// partir de ce qu'il y a dessous. Priorité : état d'avant < profil enregistré <
+// AC/batterie < plafond. Un réglage fait à la main annule la couche.
+
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
+
+typedef PowerTarget = ({int tdpWatts, int refreshRate});
+
+/// Un plafond : il ne fait qu'abaisser.
+@immutable
+sealed class PerfCap {
+  const PerfCap({
+    required this.tdpWatts,
+    required this.fpsLimit,
+    required this.refreshRate,
+  });
+
+  final int tdpWatts;
+  final int fpsLimit;
+  final int refreshRate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PerfCap &&
+      other.runtimeType == runtimeType &&
+      other.tdpWatts == tdpWatts &&
+      other.fpsLimit == fpsLimit &&
+      other.refreshRate == refreshRate;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, tdpWatts, fpsLimit, refreshRate);
+}
+
+/// Accueil : la limite d'images ne suit que la baisse de fréquence (sous
+/// gamescope, la dalle ne descend pas sans elle).
+final class HomeCap extends PerfCap {
+  const HomeCap({
+    required super.tdpWatts,
+    required super.fpsLimit,
+    required super.refreshRate,
+  });
+}
+
+/// Mode éco sur batterie faible : abaisse aussi la préférence d'énergie CPU.
+final class EcoCap extends PerfCap {
+  const EcoCap({
+    required super.tdpWatts,
+    required super.fpsLimit,
+    required super.refreshRate,
+  });
+}
+
+/// Champs qu'une couche gère : y toucher à la main l'annule.
+const powerSourceFields = {
+  PerfField.tdpWatts,
+  PerfField.performanceProfile,
+  PerfField.fpsLimit,
+  PerfField.refreshRate,
+};
+const ecoCapFields = {...powerSourceFields, PerfField.epp};
+
+/// Ce qu'il y a sous les couches, et ce que la machine sait faire.
+@immutable
+class LayerInput {
+  const LayerInput({
+    this.fpsLimit,
+    this.refreshRate,
+    this.activeRate,
+    this.screenRates = const [],
+    this.performanceProfile,
+    this.tdpWatts,
+    this.epp,
+    this.eppOptions = const [],
+  });
+
+  final int? fpsLimit;
+  final int? refreshRate;
+
+  /// Fréquence réelle, utile quand [refreshRate] est dynamique (0) ou inconnue.
+  final int? activeRate;
+  final List<int> screenRates;
+  final String? performanceProfile;
+  final int? tdpWatts;
+  final String? epp;
+  final List<String> eppOptions;
+}
+
+/// TDP voulu. [onlyLower] : la valeur dessous est inconnue (profil autre que
+/// `custom`), ne rien faire si la machine est déjà plus économe.
+typedef TdpGoal = ({int watts, bool onlyLower});
+
+/// Un champ nul : les couches n'en disent rien, la valeur dessous vaut.
+typedef LayerPlan = ({
+  int? refreshRate,
+  int? fpsLimit,
+  String? epp,
+  TdpGoal? tdp,
+});
+
+LayerPlan planLayers(
+  LayerInput under, {
+  PowerTarget? powerSource,
+  PerfCap? cap,
+}) {
+  var rate = under.refreshRate;
+  if (powerSource != null &&
+      rate != null &&
+      (under.screenRates.isEmpty ||
+          under.screenRates.contains(powerSource.refreshRate))) {
+    rate = powerSource.refreshRate;
+  }
+  final capsRate = cap != null && _isAbove(rate, under, cap.refreshRate);
+  if (capsRate) rate = cap.refreshRate;
+
+  var fps = under.fpsLimit;
+  final capsFps = switch (cap) {
+    HomeCap() => capsRate,
+    EcoCap() => true,
+    null => false,
+  };
+  // 0 = pas de limite.
+  if (capsFps && fps != null && (fps == 0 || fps > cap!.fpsLimit)) {
+    fps = cap!.fpsLimit;
+  }
+
+  final epp =
+      cap is EcoCap && under.epp != null && under.eppOptions.contains('power')
+      ? 'power'
+      : null;
+
+  return (
+    refreshRate: rate == under.refreshRate ? null : rate,
+    fpsLimit: fps == under.fpsLimit ? null : fps,
+    epp: epp == under.epp ? null : epp,
+    tdp: _tdpGoal(under, powerSource, cap),
+  );
+}
+
+bool _isAbove(int? rate, LayerInput under, int max) {
+  if (under.screenRates.isEmpty) return rate != null && rate > max;
+  if (!under.screenRates.contains(max)) return false;
+  if (rate != null && rate > 0) return rate > max;
+  final active = under.activeRate;
+  return active == null || active > max;
+}
+
+TdpGoal? _tdpGoal(LayerInput under, PowerTarget? powerSource, PerfCap? cap) {
+  if (powerSource != null) {
+    final watts = powerSource.tdpWatts;
+    return (
+      watts: cap == null ? watts : min(watts, cap.tdpWatts),
+      onlyLower: false,
+    );
+  }
+  if (cap == null) return null;
+  final beneath = under.performanceProfile == customProfile
+      ? under.tdpWatts
+      : null;
+  return beneath == null
+      ? (watts: cap.tdpWatts, onlyLower: true)
+      : (watts: min(beneath, cap.tdpWatts), onlyLower: false);
+}

@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/shared/widgets/freeze_when_hidden.dart';
+import 'package:switch_launcher/src/shared/widgets/freeze_scope.dart';
 
 String formatClock(DateTime n, ClockFormat format) {
   final mm = n.minute.toString().padLeft(2, '0');
@@ -17,7 +17,7 @@ String formatClock(DateTime n, ClockFormat format) {
 
 /// Rebuilds [builder] at each new minute, on the minute. Only this widget
 /// rebuilds; its single-shot timer only exists while it is mounted and
-/// not frozen ([FreezeWhenHidden]). Back from it, the time is right at once.
+/// not frozen ([FreezeScope]). Back from it, the time is right at once.
 class MinuteTicker extends StatefulWidget {
   const MinuteTicker({super.key, required this.now, required this.builder});
 
@@ -37,7 +37,7 @@ class _MinuteTickerState extends State<MinuteTicker> {
     super.didChangeDependencies();
     _timer?.cancel();
     _time = widget.now();
-    if (!FreezeWhenHidden.frozen(context)) _scheduleNextMinute();
+    if (!FreezeScope.of(context)) _scheduleNextMinute();
   }
 
   void _scheduleNextMinute() {

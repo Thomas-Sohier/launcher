@@ -136,7 +136,7 @@ class _SettingsContentHost extends ConsumerWidget {
               ),
               GameFoldersSubPage() => GameFoldersList(
                 fixedNav: fixed,
-                folders: settings.gameFolders,
+                folders: settings.sources.gameFolders,
               ),
               GameConfigSubPage() => GameConfigPage(
                 embedded: true,
@@ -180,9 +180,10 @@ class _SettingsHintHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final subPage =
-        preview?.nav.subPage ??
-        ref.watch(settingsNavProvider.select((n) => n.subPage));
+    // A preview has no ProviderScope, and most often no sub-page either.
+    final subPage = preview != null
+        ? preview!.nav.subPage
+        : ref.watch(settingsNavProvider.select((n) => n.subPage));
     if (subPage is GameConfigSubPage) return const SizedBox.shrink();
     return _SettingsHintBar(
       hints: switch (preview) {
@@ -275,15 +276,7 @@ class _SettingsSidebarState extends ConsumerState<_SettingsSidebar> {
     String? lastZone;
     for (var i = 0; i < kSettingsSchema.length; i++) {
       final category = kSettingsSchema[i];
-      if (!category.isShown(
-        screenBlanking: structure.screenBlanking,
-        chargeLimit: structure.chargeLimit,
-        hasBattery: structure.hasBattery,
-        canLearnGuide: structure.canLearnGuide,
-        ledControl: structure.ledControl,
-        rumbleControl: structure.rumbleControl,
-        missing: structure.missingEnhancements,
-      )) {
+      if (!category.isShown(structure.capabilities)) {
         continue;
       }
       if (category.zone != lastZone) {
@@ -429,14 +422,8 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final selectable = selectableRowIndexesIn(
       _rows,
       widget.settings,
+      widget.structure.capabilities,
       browsable: _browsable,
-      screenBlanking: widget.structure.screenBlanking,
-      chargeLimit: widget.structure.chargeLimit,
-      hasBattery: widget.structure.hasBattery,
-      canLearnGuide: widget.structure.canLearnGuide,
-      ledControl: widget.structure.ledControl,
-      rumbleControl: widget.structure.rumbleControl,
-      missing: widget.structure.missingEnhancements,
     );
     // Without animation: opened there, not scrolled there.
     final motion = animate
@@ -488,14 +475,8 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     final selectable = selectableRowIndexesIn(
       rows,
       widget.settings,
+      widget.structure.capabilities,
       browsable: _browsable,
-      screenBlanking: widget.structure.screenBlanking,
-      chargeLimit: widget.structure.chargeLimit,
-      hasBattery: widget.structure.hasBattery,
-      canLearnGuide: widget.structure.canLearnGuide,
-      ledControl: widget.structure.ledControl,
-      rumbleControl: widget.structure.rumbleControl,
-      missing: widget.structure.missingEnhancements,
     );
     if (_rowKeys.length != rows.length) {
       _rowKeys = List.generate(rows.length, (_) => GlobalKey());
@@ -522,13 +503,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
               if (isRowVisibleInList(
                 rows,
                 rowIndex,
-                screenBlanking: widget.structure.screenBlanking,
-                chargeLimit: widget.structure.chargeLimit,
-                hasBattery: widget.structure.hasBattery,
-                canLearnGuide: widget.structure.canLearnGuide,
-                ledControl: widget.structure.ledControl,
-                rumbleControl: widget.structure.rumbleControl,
-                missing: widget.structure.missingEnhancements,
+                widget.structure.capabilities,
               ))
                 KeyedSubtree(
                   key: _rowKeys[rowIndex],
@@ -587,24 +562,14 @@ class _SettingRowHost extends ConsumerWidget {
           );
     RowDef? next;
     for (var i = rowIndex + 1; i < rows.length; i++) {
-      if (isRowVisibleInList(
-        rows,
-        i,
-        screenBlanking: structure.screenBlanking,
-        chargeLimit: structure.chargeLimit,
-        hasBattery: structure.hasBattery,
-        canLearnGuide: structure.canLearnGuide,
-        ledControl: structure.ledControl,
-        rumbleControl: structure.rumbleControl,
-        missing: structure.missingEnhancements,
-      )) {
+      if (isRowVisibleInList(rows, i, structure.capabilities)) {
         next = rows[i];
         break;
       }
     }
     (String, bool?) read(SettingsView view) => (
       def.value?.call(view, settings, strings) ?? '',
-      def.toggle?.call(view, settings),
+      def.switchState(view, settings),
     );
     // The System information rows report the display the kiosk runs on: only
     // the screen knows its size.

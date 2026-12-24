@@ -3,8 +3,9 @@
 
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
-import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_editor.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
@@ -184,30 +185,18 @@ class GameConfigInput extends ShellInput {
     final gameId = nav.mode.game?.id;
     final effective = _effectiveProfile(profiles, gameId);
     final controllerProfiles = ref.read(controllerProfilesProvider);
-    final effectiveGyro = gameId == null
-        ? (controllerProfiles.global.gyro ?? GyroConfig.off)
-        : (controllerProfiles.forApp(gameId).gyro ??
-              controllerProfiles.global.gyro ??
-              GyroConfig.off);
+    final own = controllerProfiles.of(gameId);
+    final effectiveGyro = controllerProfiles.gyroFor(gameId);
     final current = switch (item) {
       GameConfigPerfItem(:final field) => effective.valueOf(field),
       GameConfigEnhancementItem(:final option) =>
         effective.enhancements[option.key] ?? option.initial,
-      GameConfigControllerTargetItem() =>
-        gameId == null
-            ? controllerProfiles.global.targetGamepad
-            : controllerProfiles.forApp(gameId).targetGamepad,
-      GameConfigGyroModeItem() =>
-        gameId == null
-            ? controllerProfiles.global.gyro?.mode
-            : controllerProfiles.forApp(gameId).gyro?.mode,
+      GameConfigControllerTargetItem() => own.targetGamepad,
+      GameConfigGyroModeItem() => own.gyro?.mode,
       GameConfigGyroActivationItem() => effectiveGyro.activation,
       GameConfigGyroSensitivityItem() => effectiveGyro.sensitivityPercent,
       GameConfigGyroInvertYItem() => effectiveGyro.invertY,
-      GameConfigPaddleItem(:final paddle) =>
-        gameId == null
-            ? controllerProfiles.global.paddleMappings[paddle]
-            : controllerProfiles.forApp(gameId).paddleMappings[paddle],
+      GameConfigPaddleItem(:final paddle) => own.paddleMappings[paddle],
       _ => null,
     };
     var idx = choices.indexOf(current);
@@ -225,14 +214,7 @@ class GameConfigInput extends ShellInput {
       case GameConfigEnhancementItem(:final option):
         run(_saveEnhancement(gameId, option, nextValue as String));
       case GameConfigControllerTargetItem():
-        final repo = ref.read(controllerProfilesProvider.notifier);
-        final target = nextValue as GamepadTarget?;
-        run(
-          (gameId == null
-                  ? repo.setGlobalTarget(target)
-                  : repo.setAppTarget(gameId, target))
-              .then((_) => _applyControllerLive(gameId)),
-        );
+        run(_controller.setTarget(gameId, nextValue as GamepadTarget?));
       case GameConfigGyroModeItem():
         final nextMode = nextValue as GyroMode?;
         final nextConfig = nextMode == null
@@ -249,14 +231,7 @@ class GameConfigInput extends ShellInput {
         final nextInvert = nextValue as bool;
         _saveGyro(gameId, effectiveGyro.copyWith(invertY: nextInvert));
       case GameConfigPaddleItem(:final paddle):
-        final repo = ref.read(controllerProfilesProvider.notifier);
-        final mapped = nextValue as String?;
-        run(
-          (gameId == null
-                  ? repo.setGlobalPaddle(paddle, mapped)
-                  : repo.setAppPaddle(gameId, paddle, mapped))
-              .then((_) => _applyControllerLive(gameId)),
-        );
+        run(_controller.setPaddle(gameId, paddle, nextValue as String?));
       case GameConfigEnhancementStatusItem() || GameConfigResetAllItem():
         break;
     }
@@ -307,17 +282,9 @@ class GameConfigInput extends ShellInput {
         sfx(SoundEffect.select);
         run(_saveField(gameId, field, next));
       case GameConfigGyroInvertYItem():
-        final controllerProfiles = ref.read(controllerProfilesProvider);
-        final effectiveGyro = gameId == null
-            ? (controllerProfiles.global.gyro ?? GyroConfig.off)
-            : (controllerProfiles.forApp(gameId).gyro ??
-                  controllerProfiles.global.gyro ??
-                  GyroConfig.off);
+        final gyro = ref.read(controllerProfilesProvider).gyroFor(gameId);
         sfx(SoundEffect.select);
-        _saveGyro(
-          gameId,
-          effectiveGyro.copyWith(invertY: !effectiveGyro.invertY),
-        );
+        _saveGyro(gameId, gyro.copyWith(invertY: !gyro.invertY));
       case GameConfigPerfItem() ||
           GameConfigEnhancementItem() ||
           GameConfigControllerTargetItem() ||
@@ -362,12 +329,7 @@ class GameConfigInput extends ShellInput {
         say('Reset to global default');
       case GameConfigControllerTargetItem():
         sfx(SoundEffect.select);
-        run(
-          ref
-              .read(controllerProfilesProvider.notifier)
-              .setAppTarget(gameId, null)
-              .then((_) => _applyControllerLive(gameId)),
-        );
+        run(_controller.setTarget(gameId, null));
         say('Reset to global default');
       case GameConfigGyroModeItem() ||
           GameConfigGyroActivationItem() ||
@@ -378,12 +340,7 @@ class GameConfigInput extends ShellInput {
         say('Reset to global default');
       case GameConfigPaddleItem(:final paddle):
         sfx(SoundEffect.select);
-        run(
-          ref
-              .read(controllerProfilesProvider.notifier)
-              .setAppPaddle(gameId, paddle, null)
-              .then((_) => _applyControllerLive(gameId)),
-        );
+        run(_controller.setPaddle(gameId, paddle, null));
         say('Reset to global default');
       case GameConfigEnhancementStatusItem() || GameConfigResetAllItem():
         break;
@@ -400,31 +357,18 @@ class GameConfigInput extends ShellInput {
       repo.resetApp(gameId).then((_) async {
         await controllerRepo.resetApp(gameId);
         await _applyLive(gameId);
-        await _applyControllerLive(gameId);
+        await _controller.apply(gameId);
         await _refreshEnhancements();
       }),
     );
     say('Overrides reset to global defaults');
   }
 
-  void _saveGyro(String? gameId, GyroConfig? config) {
-    final repo = ref.read(controllerProfilesProvider.notifier);
-    run(
-      (gameId == null
-              ? repo.setGlobalGyro(config)
-              : repo.setAppGyro(gameId, config))
-          .then((_) => _applyControllerLive(gameId)),
-    );
-  }
+  ControllerProfileEditor get _controller =>
+      ref.read(controllerProfileEditorProvider);
 
-  Future<void> _applyControllerLive(String? gameId) async {
-    final applier = ref.read(controllerProfileApplierProvider);
-    if (gameId != null && applier.activeAppId == gameId) {
-      await applier.apply(gameId);
-    } else if (applier.activeAppId == null) {
-      await applier.restoreHome();
-    }
-  }
+  void _saveGyro(String? gameId, GyroConfig? config) =>
+      run(_controller.setGyro(gameId, config));
 
   void _showHelp(GameConfigItem? item) {
     if (item == null) {

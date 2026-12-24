@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_input_linux/src/device_error.dart';
 import 'package:launcher_input_linux/src/input_discovery.dart';
 import 'package:launcher_input_linux/src/input_hotplug.dart';
 import 'package:launcher_input_linux/src/stick_axis_decoder.dart';
@@ -158,8 +159,7 @@ class _InputLoop {
             ..clear()
             ..addAll(decoded.expand((b) => b.codes));
         } catch (e) {
-          _out.send(
-              {'tag': InputMsg.error, 'message': 'setBindings error: $e'});
+          _sendError(InputBackendError('setBindings error: $e'));
         }
       case InputCmd.learn:
         _learner = BindingLearner();
@@ -179,6 +179,9 @@ class _InputLoop {
         _running = false;
     }
   }
+
+  void _sendError(InputError error) =>
+      _out.send({'tag': InputMsg.error, 'error': error});
 
   void _sendIsolationStatus(String? message, [int? requestId]) {
     _out.send({
@@ -481,11 +484,9 @@ class _InputLoop {
           );
         }
       } catch (e) {
-        final message = 'Cannot read input device $path: $e';
-        unavailable[path] = message;
-        if (!_unavailablePaths.contains(path)) {
-          _out.send({'tag': InputMsg.error, 'message': message});
-        }
+        final error = deviceError(path, e);
+        unavailable[path] = error.message;
+        if (!_unavailablePaths.contains(path)) _sendError(error);
       }
     }
 
@@ -493,7 +494,7 @@ class _InputLoop {
     _unavailablePaths = unavailable.keys.toSet();
     _discoveryError = discoveryError;
     if (discoveryError != null && newDiscoveryError) {
-      _out.send({'tag': InputMsg.error, 'message': discoveryError});
+      _sendError(InputBackendError(discoveryError));
     }
 
     if (_isolationState == InputIsolationState.acquired) {

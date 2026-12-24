@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
@@ -168,17 +168,22 @@ void main() {
 
     test('the profile picture round-trips through the configuration', () {
       for (final avatar in [null, '#E6553F', 'photos/me.png']) {
-        final settings = Settings(avatar: avatar);
-        expect(Settings.fromMap(settings.toMap()).avatar, avatar);
+        final settings = Settings(user: UserSettings(avatar: avatar));
+        expect(Settings.fromMap(settings.toMap()).user.avatar, avatar);
       }
       expect(const Settings().toMap().containsKey('avatar'), isFalse);
-      expect(const Settings().copyWith(avatar: '#E6553F').avatar, '#E6553F');
       expect(
-        const Settings(avatar: '#E6553F').copyWith(clearAvatar: true).avatar,
+        const UserSettings().copyWith(avatar: '#E6553F').avatar,
+        '#E6553F',
+      );
+      expect(
+        const UserSettings(
+          avatar: '#E6553F',
+        ).copyWith(clearAvatar: true).avatar,
         isNull,
       );
       // An empty string in the file means "automatic", not an empty path.
-      expect(Settings.fromMap(const {'avatar': '  '}).avatar, isNull);
+      expect(Settings.fromMap(const {'avatar': '  '}).user.avatar, isNull);
     });
   });
 
@@ -298,11 +303,11 @@ void main() {
       await container
           .read(settingsActionsProvider)
           .setAvatarPicture('/home/kiosk/Photos/me.png');
-      await _saved(() => container.read(settingsProvider).avatar != null);
+      await _saved(() => container.read(settingsProvider).user.avatar != null);
       final settings = container.read(settingsProvider);
-      expect(settings.avatar, '/home/kiosk/Photos/me.png');
+      expect(settings.user.avatar, '/home/kiosk/Photos/me.png');
       expect(
-        parseProfileAvatar(settings.avatar),
+        parseProfileAvatar(settings.user.avatar),
         const ImageAvatar('/home/kiosk/Photos/me.png'),
       );
     });
@@ -314,9 +319,9 @@ void main() {
         (r) => r.label == 'Picture',
       );
       await actions.saveEdit(row, 1);
-      await _saved(() => container.read(settingsProvider).avatar != null);
+      await _saved(() => container.read(settingsProvider).user.avatar != null);
       expect(
-        parseProfileAvatar(container.read(settingsProvider).avatar),
+        parseProfileAvatar(container.read(settingsProvider).user.avatar),
         ColourAvatar(profileAvatarPresets.first.color),
       );
 
@@ -324,7 +329,7 @@ void main() {
       await actions.saveEdit(row, 0);
       await pumpEventQueue();
       final settings = container.read(settingsProvider);
-      expect(settings.avatar, isNull);
+      expect(settings.user.avatar, isNull);
       expect(settings.toMap().containsKey('avatar'), isFalse);
     });
   });

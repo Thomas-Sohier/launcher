@@ -3,6 +3,7 @@
 
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/settings/models/arguments_text.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';

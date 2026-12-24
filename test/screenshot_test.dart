@@ -13,8 +13,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/app/launcher_scope_host.dart';
+import 'package:switch_launcher/src/app/level_osd_layer.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
+import 'package:switch_launcher/src/app/toast_layer.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
@@ -26,8 +31,8 @@ import 'package:switch_launcher/src/features/catalog/application/catalog_organiz
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
@@ -92,6 +97,7 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/system_monitor_providers.dart';
@@ -99,9 +105,7 @@ import 'package:switch_launcher/src/shared/assets/asset_path.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
-import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
-import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
@@ -147,7 +151,10 @@ MenuEntry _entry(_App a) => MenuEntry(
 LauncherConfig _sampleConfig() {
   // Keep captures deterministic: the live clock belongs to the target UI, not
   // to visual regression fixtures.
-  const settings = Settings(userName: 'Thomas', showClock: false);
+  const settings = Settings(
+    user: UserSettings(name: 'Thomas'),
+    statusBar: StatusBarSettings(showClock: false),
+  );
   return LauncherConfig(
     settings: settings,
     sections: [
@@ -418,11 +425,11 @@ void main() {
         if (file.existsSync()) {
           final metrics = ResponsiveMetrics.of(
             Size(w, h),
-            overscanFraction: config.settings.overscanSafeAreaFraction,
-            tileAspectRatio: config.settings.tileAspectRatio,
-            cornerRadiusFraction: config.settings.cornerRadiusFraction,
+            overscanFraction: config.settings.home.overscanSafeAreaFraction,
+            tileAspectRatio: config.settings.home.tileAspectRatio,
+            cornerRadiusFraction: config.settings.home.cornerRadiusFraction,
             uiScale: config.settings.uiScale,
-            gridColumns: config.settings.gridColumns,
+            gridColumns: config.settings.home.gridColumns,
           );
           // Both the row and the open-folder grid decode at their own width:
           // warm each cache entry, or the golden catches a half-loaded tile.
@@ -544,11 +551,11 @@ void main() {
     ],
   );
 
-  /// A row cut at [Settings.defaultHomeRowLimit] ends on the "All software" tile, drawn with
+  /// A row cut at [HomeSettings.defaultRowLimit] ends on the "All software" tile, drawn with
   /// its own glyph rather than a preview of the artworks already on screen.
   Widget homeAllSoftware({bool opened = false}) {
     final apps = [
-      for (var i = 0; i < Settings.defaultHomeRowLimit + 2; i++)
+      for (var i = 0; i < HomeSettings.defaultRowLimit + 2; i++)
         CatalogApplicationAdapter(
           namespace: 'local',
           sourceId: '$i',
@@ -573,12 +580,12 @@ void main() {
         sections: [
           CatalogNodeSection(
             name: 'Apps',
-            entries: withAllSoftware(apps, all, Settings.defaultHomeRowLimit),
+            entries: withAllSoftware(apps, all, HomeSettings.defaultRowLimit),
           ),
         ],
         folderPath: [if (opened) all.id],
         libraryFilter: opened ? LibraryFilter.steam : LibraryFilter.all,
-        tileIndex: opened ? 0 : Settings.defaultHomeRowLimit,
+        tileIndex: opened ? 0 : HomeSettings.defaultRowLimit,
         tilesPerRow: ResponsiveMetrics.of(const Size(1920, 1080)).gridColumns,
       ),
       assetsRoot: '/nonexistent',
@@ -586,7 +593,9 @@ void main() {
   }
 
   Widget foldersHome({required bool opened}) => _homePreview(
-    settings: config.settings.copyWith(folderSources: const {'local'}),
+    settings: config.settings.copyWith(
+      home: config.settings.home.copyWith(folderSources: const {'local'}),
+    ),
     theme: theme,
     focus: folderFocus(opened: opened),
     assetsRoot: '/nonexistent',
@@ -611,7 +620,9 @@ void main() {
     final pinned = config.sections.first.entries.take(2).toList();
     return _homePreview(
       settings: config.settings.copyWith(
-        favoriteEntries: [for (final entry in pinned) entry.id],
+        home: config.settings.home.copyWith(
+          favoriteEntries: [for (final entry in pinned) entry.id],
+        ),
       ),
       theme: theme,
       focus: FocusState(
@@ -724,8 +735,10 @@ void main() {
   /// date before the clock, and a wired link.
   Widget homeStatusBar() => _homePreview(
     settings: config.settings.copyWith(
-      showClock: true,
-      showDate: true,
+      statusBar: config.settings.statusBar.copyWith(
+        showClock: true,
+        showDate: true,
+      ),
       language: 'fr',
     ),
     theme: theme,
@@ -885,15 +898,18 @@ void main() {
             address: address,
             screenSize: screenSize,
             applications: applications,
-            screenBlanking: screenBlanking,
+            capabilities: MachineCapabilities(
+              screenBlanking: screenBlanking,
+              chargeLimit: chargeLimit.isSupported,
+              hasBattery: hasBattery,
+              ledControl: ledControl,
+              rumbleControl: rumbleControl,
+              missingEnhancements: missingEnhancements,
+            ),
             chargeLimit: chargeLimit,
-            hasBattery: hasBattery,
-            ledControl: ledControl,
-            rumbleControl: rumbleControl,
-            missingEnhancements: missingEnhancements,
           ),
           settings: config.settings.copyWith(
-            gameFolders: gameFolders,
+            sources: config.settings.sources.copyWith(gameFolders: gameFolders),
             uiScale: uiScale,
             enhancements: enhancements,
           ),
@@ -1678,7 +1694,9 @@ void main() {
         2560,
         1600,
         _homePreview(
-          settings: config.settings.copyWith(showClock: true),
+          settings: config.settings.copyWith(
+            statusBar: config.settings.statusBar.copyWith(showClock: true),
+          ),
           theme: theme,
           focus: FocusState(sections: config.sections, tileIndex: 1),
           assetsRoot: '/nonexistent',
@@ -1787,7 +1805,10 @@ void main() {
       1280,
       720,
       _homePreview(
-        settings: config.settings.copyWith(uiScale: 1.5, showDate: true),
+        settings: config.settings.copyWith(
+          uiScale: 1.5,
+          statusBar: config.settings.statusBar.copyWith(showDate: true),
+        ),
         theme: theme,
         focus: FocusState(sections: config.sections, tileIndex: 1),
         assetsRoot: '/nonexistent',

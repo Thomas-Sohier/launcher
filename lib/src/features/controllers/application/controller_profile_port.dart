@@ -1,13 +1,5 @@
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
-
-/// Virtual gamepad target exposed by the input backend (e.g. InputPlumber).
-enum GamepadTarget {
-  /// Standard Xbox 360 virtual controller (broadest compatibility).
-  xb360,
-
-  /// DualSense virtual controller (exposes gyro and touchpad where supported).
-  ds5,
-}
 
 /// Optional platform capability for switching the virtual gamepad target,
 /// remapping hardware back paddles (`LeftPaddle1/2`, `RightPaddle1/2/3`), and

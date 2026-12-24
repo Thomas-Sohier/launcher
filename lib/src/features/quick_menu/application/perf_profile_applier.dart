@@ -1,69 +1,39 @@
-// Applique le profil effectif d'un jeu via les ports (affichage, réglages
-// rapides, overlay) et restaure le global au retour à l'accueil. Au mieux :
-// un réglage refusé n'empêche pas les autres et ne bloque jamais le cycle de
-// vie ; les échecs sont rendus à l'appelant.
+// Applique le profil effectif d'un jeu et les couches transitoires
+// (`perf_layers.dart`), puis restaure le global au retour à l'accueil. Au
+// mieux : un réglage refusé n'empêche pas les autres et ne bloque jamais le
+// cycle de vie ; les échecs sont rendus à l'appelant. Les profils enregistrés
+// ne sont jamais modifiés.
 
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_layers.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_writer.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
-sealed class _ApplierMode {
-  const _ApplierMode();
+sealed class _Context {
+  const _Context();
 }
 
-final class _Idle extends _ApplierMode {
-  const _Idle();
+/// Rien à rétablir.
+final class _Neutral extends _Context {
+  const _Neutral();
 }
 
-final class _HomePowerSave extends _ApplierMode {
-  const _HomePowerSave({
-    required this.baseline,
-    required this.touched,
-    this.manualOverride = false,
-  });
-
-  final GamePerfProfile baseline;
-  final Set<PerfField> touched;
-  final bool manualOverride;
+final class _Home extends _Context {
+  const _Home();
 }
 
-typedef _EcoCap = ({int tdpWatts, int fpsLimit, int refreshRate});
-typedef _PowerSourceTarget = ({int tdpWatts, int refreshRate});
-
-typedef _TdpCapResult = ({
-  Set<PerfField> fields,
-  String? previousProfile,
-  int? previousTdp,
-});
-
-final class _GameActive extends _ApplierMode {
-  const _GameActive({
-    required this.appId,
-    required this.baseline,
-    required this.touched,
-    this.powerSourceBaseline,
-    this.powerSourceTouched = const {},
-    this.powerSourceApplied = false,
-    this.ecoBaseline,
-    this.ecoTouched = const {},
-    this.ecoApplied = false,
-    this.preEcoEpp,
-  });
+final class _Game extends _Context {
+  const _Game(this.appId);
 
   final String appId;
-  final GamePerfProfile? baseline;
-  final Set<PerfField> touched;
-  final GamePerfProfile? powerSourceBaseline;
-  final Set<PerfField> powerSourceTouched;
-  final bool powerSourceApplied;
-  final GamePerfProfile? ecoBaseline;
-  final Set<PerfField> ecoTouched;
-  final bool ecoApplied;
-  final String? preEcoEpp;
 }
+
+/// Un champ tenu par une couche : la valeur à remettre et celle écrite.
+typedef _Held = ({Object? under, Object written});
 
 class PerfProfileApplier {
   PerfProfileApplier({
@@ -81,17 +51,11 @@ class PerfProfileApplier {
   /// Transient TDP ceiling (W) while on Home (clamped to hardware range).
   static const homeIdleTdpWatts = 8;
 
-  static const _powerSourceOverrideFields = {
-    PerfField.tdpWatts,
-    PerfField.performanceProfile,
-    PerfField.fpsLimit,
-    PerfField.refreshRate,
-  };
-
-  static const _ecoOverrideFields = {
-    ..._powerSourceOverrideFields,
-    PerfField.epp,
-  };
+  static const _homeCap = HomeCap(
+    tdpWatts: homeIdleTdpWatts,
+    fpsLimit: homeMaxRefreshRate,
+    refreshRate: homeMaxRefreshRate,
+  );
 
   final Future<PerfProfiles> Function() profiles;
   final DisplayPerfPort display;
@@ -99,6 +63,14 @@ class PerfProfileApplier {
   final PerfOverlayPort overlay;
   final EppPort? epp;
   final Delay delay;
+
+  late final _writer = PerfWriter(
+    display: display,
+    quick: quick,
+    overlay: overlay,
+    epp: epp,
+    delay: delay,
+  );
 
   /// Invoked when the user manually touches a capped field while eco cap is
   /// active.
@@ -108,30 +80,39 @@ class PerfProfileApplier {
   /// AC/Battery power-source profile is active.
   void Function()? onPowerSourceManualOverride;
 
-  _ApplierMode _mode = const _Idle();
-  _EcoCap? _ecoCap;
-  _PowerSourceTarget? _powerSourceTarget;
+  _Context _context = const _Neutral();
 
-  /// Identifiant du jeu dont le profil est en place, nul sinon.
-  String? get appliedId => switch (_mode) {
-    _GameActive(:final appId) => appId,
-    _Idle() || _HomePowerSave() => null,
+  /// L'état d'avant, lu en quittant [_Neutral].
+  GamePerfProfile _baseline = GamePerfProfile.empty;
+  PowerTarget? _powerSource;
+  EcoCap? _eco;
+
+  /// Champs écrits ou touchés à la main, à rétablir en revenant au neutre.
+  final _dirty = <PerfField>{};
+  final _held = <PerfField, _Held>{};
+  bool _homeOverridden = false;
+
+  /// Avance quand une couche est annulée à la main : un passage en cours
+  /// s'arrête d'écrire.
+  int _cancellations = 0;
+
+  /// Identifiant du jeu en cours dont l'état sera rétabli, nul sinon.
+  String? get appliedId => switch (_context) {
+    _Game(:final appId) => appId,
+    _Neutral() || _Home() => null,
   };
 
   /// True while transient Home power-save is active.
-  bool get isHomePowerSave => _mode is _HomePowerSave;
+  bool get isHomePowerSave => _context is _Home;
 
   /// True while an automatic Battery Eco cap is registered.
-  bool get isEcoCapActive => _ecoCap != null;
+  bool get isEcoCapActive => _eco != null;
 
   /// True while an automatic AC/Battery power-source profile is registered.
-  bool get isPowerSourceProfileActive => _powerSourceTarget != null;
+  bool get isPowerSourceProfileActive => _powerSource != null;
 
   /// True if the user manually tweaked a perf setting during this Home visit.
-  bool get isHomeOverridden => switch (_mode) {
-    _HomePowerSave(:final manualOverride) => manualOverride,
-    _Idle() || _GameActive() => false,
-  };
+  bool get isHomeOverridden => _homeOverridden;
 
   Future<Object?> _tail = Future.value();
 
@@ -142,12 +123,12 @@ class PerfProfileApplier {
     return run;
   }
 
-  /// Applique le profil effectif de [appId] ; sans effet si déjà en place.
-  /// Renvoie les réglages en échec.
+  /// Applique le profil effectif de [appId] puis les couches enregistrées ;
+  /// sans effet si le jeu est déjà en place. Renvoie les réglages en échec.
   Future<List<PerfField>> apply(String appId) => _serial(() => _apply(appId));
 
   /// Remet le global (ou l'état initial pour les champs qu'il ne fixe pas).
-  Future<List<PerfField>> restore() => _serial(_restore);
+  Future<List<PerfField>> restore() => _serial(_release);
 
   /// Applies the saved global profile on startup (CPU boost, SMT, CPU cores,
   /// EPP, GPU clock, scaling/overlay…) so kernel-reset settings survive reboot.
@@ -166,21 +147,15 @@ class PerfProfileApplier {
   Future<List<PerfField>> enterHome() => _serial(_enterHome);
 
   /// Le menu rapide va modifier des réglages pendant [appId] : retient l'état
-  /// d'avant pour que la fermeture du jeu le rétablisse. Sans effet si le
-  /// profil du jeu est déjà en place.
+  /// d'avant pour que la fermeture du jeu le rétablisse. Sans effet si un jeu
+  /// est déjà suivi.
   Future<void> begin(String appId) => _serial(() async {
-    if (_mode is _HomePowerSave) await _restore();
-    if (_mode is! _GameActive) {
-      _mode = _GameActive(
-        appId: appId,
-        baseline: await _readBaseline(),
-        touched: const {},
-      );
-      Log.perf.info(
-        'quick menu opened over "$appId": baseline kept for restore',
-      );
-    }
-    return const <PerfField>[];
+    if (_context is _Game) return const [];
+    await _release();
+    _context = _Game(appId);
+    _baseline = await _writer.readBaseline();
+    Log.perf.info('quick menu opened over "$appId": baseline kept for restore');
+    return const [];
   });
 
   /// Applies a non-destructive transient eco cap on top of the active game
@@ -193,17 +168,30 @@ class PerfProfileApplier {
     required int tdpWatts,
     required int fpsLimit,
     int refreshRate = 60,
-  }) => _serial(
-    () => _applyEcoCap((
+  }) => _serial(() async {
+    final cap = EcoCap(
       tdpWatts: tdpWatts,
       fpsLimit: fpsLimit,
       refreshRate: refreshRate,
-    )),
-  );
+    );
+    if (cap == _eco) return const [];
+    final replaced = _eco != null;
+    _eco = cap;
+    if (_context is! _Game) return const [];
+    return [
+      // Un plafond qui change repart de ce qu'il y avait dessous.
+      if (replaced) ...await _reconcile(powerSource: _powerSource),
+      if (_eco == cap) ...await _reconcileGame(),
+    ];
+  });
 
-  /// Removes the transient eco cap and restores the pre-eco baseline for any
-  /// fields that eco cap lowered while a game is active.
-  Future<List<PerfField>> clearEcoCap() => _serial(_clearEcoCap);
+  /// Removes the transient eco cap; fields it lowered go back to what the
+  /// layers below want now.
+  Future<List<PerfField>> clearEcoCap() => _serial(() async {
+    if (_eco == null) return const [];
+    _eco = null;
+    return _context is _Game ? _reconcileGame() : const [];
+  });
 
   /// Applies a non-destructive transient AC/Battery profile on top of the
   /// active game profile (below Eco Max and manual override in priority).
@@ -211,986 +199,277 @@ class PerfProfileApplier {
   Future<List<PerfField>> applyPowerSourceProfile({
     required int tdpWatts,
     required int refreshRate,
-  }) => _serial(
-    () =>
-        _applyPowerSourceTarget((tdpWatts: tdpWatts, refreshRate: refreshRate)),
-  );
+  }) => _serial(() async {
+    final target = (tdpWatts: tdpWatts, refreshRate: refreshRate);
+    if (target == _powerSource) return const [];
+    _powerSource = target;
+    return _context is _Game ? _reconcileGame() : const [];
+  });
 
-  /// Removes the transient AC/Battery profile and restores the pre-profile
-  /// baseline when a game is active and Eco Max is not overriding it.
-  Future<List<PerfField>> clearPowerSourceProfile() =>
-      _serial(_clearPowerSourceProfile);
+  /// Removes the transient AC/Battery profile and restores what was below it
+  /// when a game is active.
+  Future<List<PerfField>> clearPowerSourceProfile() => _serial(() async {
+    if (_powerSource == null) return const [];
+    _powerSource = null;
+    return _context is _Game ? _reconcileGame() : const [];
+  });
 
   /// Un réglage de [field] vient d'être écrit à la main : en jeu il sera
   /// rétabli à la fermeture ; sur l'accueil il empêche l'économie d'énergie de
-  /// reprendre la main sur ce réglage pendant cette visite.
+  /// reprendre la main sur ce réglage pendant cette visite. La couche
+  /// automatique qui gère ce champ est annulée.
   void markTouched(PerfField field) {
-    switch (_mode) {
-      case _GameActive():
-        final active = _mode as _GameActive;
-        final overrideEco =
-            _ecoCap != null && _ecoOverrideFields.contains(field);
-        final overridePowerSource =
-            _powerSourceTarget != null &&
-            _powerSourceOverrideFields.contains(field);
-        if (overrideEco) {
-          _ecoCap = null;
-          Log.perf.info('battery eco: manual override on ${field.name}');
+    var dropped = {field};
+    var overridesEco = false;
+    switch (_context) {
+      case _Neutral():
+        return;
+      case _Home():
+        if (field == PerfField.performanceProfile) {
+          dropped = {field, PerfField.tdpWatts};
         }
-        if (overridePowerSource) {
-          _powerSourceTarget = null;
-          Log.perf.info(
-            'power source profile: manual override on ${field.name}',
-          );
-        }
-        _mode = _GameActive(
-          appId: active.appId,
-          baseline: active.baseline,
-          touched: {...active.touched, field},
-          powerSourceBaseline: overridePowerSource
-              ? null
-              : active.powerSourceBaseline,
-          powerSourceTouched: overridePowerSource
-              ? const {}
-              : active.powerSourceTouched,
-          powerSourceApplied: !overridePowerSource && active.powerSourceApplied,
-          ecoBaseline: overrideEco ? null : active.ecoBaseline,
-          ecoTouched: overrideEco ? const {} : active.ecoTouched,
-          ecoApplied: !overrideEco && active.ecoApplied,
-          preEcoEpp: overrideEco ? null : active.preEcoEpp,
-        );
-        if (overrideEco) onEcoManualOverride?.call();
-        if (overridePowerSource) onPowerSourceManualOverride?.call();
-      case _HomePowerSave(:final baseline, :final touched):
-        final overridePowerSource =
-            _powerSourceTarget != null &&
-            _powerSourceOverrideFields.contains(field);
-        if (overridePowerSource) {
-          _powerSourceTarget = null;
-          Log.perf.info(
-            'power source profile: manual override on ${field.name}',
-          );
-        }
-        final dropped = field == PerfField.performanceProfile
-            ? const {PerfField.performanceProfile, PerfField.tdpWatts}
-            : {field};
-        _mode = _HomePowerSave(
-          baseline: baseline,
-          touched: touched.difference(dropped),
-          manualOverride: true,
-        );
+        _dirty.removeAll(dropped);
+        _homeOverridden = true;
         Log.perf.info('home power-save: manual override on ${field.name}');
-        if (overridePowerSource) onPowerSourceManualOverride?.call();
-      case _Idle():
-        break;
+      case _Game():
+        if (field == PerfField.performanceProfile ||
+            field == PerfField.tdpWatts) {
+          dropped = {PerfField.performanceProfile, PerfField.tdpWatts};
+        }
+        _dirty.add(field);
+        overridesEco = _eco != null && ecoCapFields.contains(field);
+    }
+    _held.removeWhere((f, _) => dropped.contains(f));
+    final overridesPowerSource =
+        _powerSource != null && powerSourceFields.contains(field);
+    if (!overridesEco && !overridesPowerSource) return;
+
+    _cancellations++;
+    if (overridesEco) _eco = null;
+    if (overridesPowerSource) _powerSource = null;
+    // Le reste de la couche annulée garde sa valeur jusqu'à la fermeture.
+    _held.removeWhere(
+      (f, _) => _powerSource == null || !powerSourceFields.contains(f),
+    );
+    if (overridesEco) {
+      Log.perf.info('battery eco: manual override on ${field.name}');
+      onEcoManualOverride?.call();
+    }
+    if (overridesPowerSource) {
+      Log.perf.info('power source profile: manual override on ${field.name}');
+      onPowerSourceManualOverride?.call();
     }
   }
 
   Future<List<PerfField>> _apply(String appId) async {
     if (appliedId == appId) return const [];
-    final all = await profiles();
+    final saved = (await profiles()).effectiveFor(appId);
     // Un autre jeu ou l'économie d'énergie d'accueil en place : repartir
     // d'abord du global / de l'état d'avant.
-    if (_mode is! _Idle) await _restore();
-    final effective = all.effectiveFor(appId);
-    final cap = _ecoCap;
-    final powerSource = _powerSourceTarget;
-    if (effective.isEmpty && cap == null && powerSource == null) {
-      Log.perf.fine('no perf profile for "$appId"');
-      return const [];
+    await _release();
+    _context = _Game(appId);
+    _baseline = await _writer.readBaseline();
+    Log.perf.info(
+      'applying profile for "$appId": '
+      '${saved.fields.map((f) => f.name).join(', ')}',
+    );
+    _dirty.addAll(saved.fields);
+    return [
+      ...await _writer.write(saved, saved.fields),
+      ...await _reconcileGame(),
+    ];
+  }
+
+  Future<List<PerfField>> _reconcileGame() =>
+      _reconcile(powerSource: _powerSource, cap: _eco);
+
+  /// Amène la machine à ce que les couches données veulent, en n'écrivant que
+  /// ce qui diffère ; un champ qu'elles ne réclament plus retrouve sa valeur
+  /// d'avant.
+  Future<List<PerfField>> _reconcile({
+    PowerTarget? powerSource,
+    PerfCap? cap,
+  }) async {
+    if (powerSource == null && cap == null && _held.isEmpty) return const [];
+    final cancellations = _cancellations;
+    bool cancelled() => cancellations != _cancellations;
+
+    final d = await _writer.readDisplay();
+    final q = await _writer.readQuick();
+    final needsEpp = cap is EcoCap || _held.containsKey(PerfField.epp);
+    final currentEpp = needsEpp ? await _writer.readEpp() : null;
+    T? under<T>(PerfField f, T? current) =>
+        _held.containsKey(f) ? _held[f]!.under as T? : current;
+    final rate = under(PerfField.refreshRate, d.refreshRate);
+    final input = LayerInput(
+      refreshRate: rate,
+      fpsLimit: under(PerfField.fpsLimit, d.fpsLimit),
+      screenRates: d.screenRates,
+      // Une fréquence déjà abaissée par nous ne renseigne plus sur la dalle.
+      activeRate:
+          cap != null &&
+              (rate == null || rate <= 0) &&
+              d.screenRates.isNotEmpty &&
+              !_held.containsKey(PerfField.refreshRate)
+          ? await _writer.readActiveRate()
+          : null,
+      performanceProfile: under(PerfField.performanceProfile, q.profile),
+      tdpWatts: under(PerfField.tdpWatts, q.tdp?.current),
+      epp: under(PerfField.epp, currentEpp),
+      eppOptions: needsEpp ? await _writer.readEppOptions() : const [],
+    );
+    if (cancelled()) return const [];
+    final plan = planLayers(input, powerSource: powerSource, cap: cap);
+    final wanted = <PerfField, Object?>{
+      PerfField.refreshRate: plan.refreshRate,
+      PerfField.fpsLimit: plan.fpsLimit,
+      PerfField.epp: plan.epp,
+    };
+
+    final released = {
+      for (final f in _held.keys)
+        if (switch (f) {
+          PerfField.tdpWatts ||
+          PerfField.performanceProfile => plan.tdp == null,
+          _ => wanted[f] == null,
+        })
+          f,
+    };
+    var beneath = GamePerfProfile.empty;
+    for (final f in released) {
+      beneath = beneath.withField(f, _held.remove(f)!.under);
     }
-    final failed = <PerfField>[];
-    if (!effective.isEmpty) {
-      Log.perf.info(
-        'applying profile for "$appId": ${effective.fields.map((f) => f.name).join(', ')}',
+    final failed = await _writer.write(beneath, released);
+
+    Future<void> lower(PerfField f, Object? current) async {
+      final value = wanted[f];
+      final held = _held[f];
+      if (value == null || cancelled()) return;
+      if (value == (held == null ? current : held.written)) return;
+      final errors = await _writer.write(
+        GamePerfProfile.empty.withField(f, value),
+        {f},
       );
-      final touched = effective.fields;
-      _mode = _GameActive(
-        appId: appId,
-        baseline: await _readBaseline(),
-        touched: touched,
-      );
-      failed.addAll(await _write(effective, touched));
-    } else {
-      _mode = _GameActive(
-        appId: appId,
-        baseline: await _readBaseline(),
-        touched: const {},
-      );
+      if (errors.isNotEmpty) {
+        failed.addAll(errors);
+        return;
+      }
+      _dirty.add(f);
+      _held[f] = (under: held == null ? current : held.under, written: value);
     }
-    if (cap != null) {
-      failed.addAll(await _applyEcoCapToActive(cap));
-    } else if (powerSource != null) {
-      failed.addAll(await _applyPowerSourceToActive(powerSource));
+
+    await lower(PerfField.refreshRate, d.refreshRate);
+    await lower(PerfField.fpsLimit, d.fpsLimit);
+    final goal = plan.tdp;
+    if (goal != null && !cancelled()) {
+      final change = await _writer.applyTdp(q, goal, failed);
+      if (change != null) {
+        void hold(PerfField f, Object? previous, Object written) {
+          final before = _held[f]?.under ?? previous;
+          if (before == null) return;
+          _dirty.add(f);
+          _held[f] = (under: before, written: written);
+        }
+
+        hold(
+          PerfField.performanceProfile,
+          change.previousProfile,
+          customProfile,
+        );
+        hold(PerfField.tdpWatts, change.previousTdp, change.watts);
+      }
     }
+    await lower(PerfField.epp, currentEpp);
+    // Le plafond CPU est un bonus : son échec ne concerne pas le joueur.
+    if (cap != null) failed.remove(PerfField.epp);
     return failed;
   }
 
-  Future<List<PerfField>> _applyPowerSourceTarget(
-    _PowerSourceTarget target,
-  ) async {
-    if (_powerSourceTarget == target &&
-        _mode is _GameActive &&
-        (_mode as _GameActive).powerSourceApplied) {
-      return const [];
-    }
-    _powerSourceTarget = target;
-    if (_mode is! _GameActive) return const [];
-    // Eco Max has higher priority than AC/Battery profile.
-    if (_ecoCap != null) return const [];
-    return _applyPowerSourceToActive(target);
-  }
-
-  Future<List<PerfField>> _applyPowerSourceToActive(
-    _PowerSourceTarget target,
-  ) async {
-    final active = _mode as _GameActive;
-    if (active.powerSourceBaseline != null &&
-        active.powerSourceTouched.isNotEmpty) {
-      await _write(active.powerSourceBaseline!, active.powerSourceTouched);
-    }
-    _mode = _GameActive(
-      appId: active.appId,
-      baseline: active.baseline,
-      touched: active.touched,
-      ecoBaseline: active.ecoBaseline,
-      ecoTouched: active.ecoTouched,
-      ecoApplied: active.ecoApplied,
-      preEcoEpp: active.preEcoEpp,
+  /// Revient au neutre : chaque champ écrit reprend le global, sinon l'état
+  /// d'avant.
+  Future<List<PerfField>> _release() async {
+    final from = _context;
+    if (from is _Neutral) return const [];
+    final fields = {..._dirty};
+    _context = const _Neutral();
+    _dirty.clear();
+    _held.clear();
+    _homeOverridden = false;
+    if (fields.isEmpty) return const [];
+    Log.perf.info(
+      'restoring global profile '
+      '(touched: ${fields.map((f) => f.name).join(', ')})',
     );
-
-    DisplayPerfState d = DisplayPerfState.unavailable;
-    QuickSettings q = QuickSettings.unavailable;
-    try {
-      d = await display.read();
-    } on Object catch (e) {
-      Log.perf.warning('power source profile: display unreadable', e);
-    }
-    try {
-      q = await quick.read();
-    } on Object catch (e) {
-      Log.perf.warning('power source profile: quick settings unreadable', e);
-    }
-
-    final psTouched = <PerfField>{};
-    final failed = <PerfField>[];
-    int? preRefreshRate;
-    String? preProfile;
-    int? preTdp;
-
-    // 1. Set target refresh rate when supported and different from current.
-    final rateSupported =
-        d.screenRates.isEmpty || d.screenRates.contains(target.refreshRate);
-    if (rateSupported &&
-        d.refreshRate != null &&
-        d.refreshRate != target.refreshRate) {
-      try {
-        await display.setRefreshRate(target.refreshRate);
-        preRefreshRate = d.refreshRate;
-        psTouched.add(PerfField.refreshRate);
-        Log.perf.info(
-          'power source profile: set refreshRate = ${target.refreshRate}',
+    var target = (await profiles()).activeGlobal.over(_baseline);
+    // Under gamescope 3.17, writing 0 to GAMESCOPE_DYNAMIC_REFRESH does not
+    // always raise the panel back from 60 Hz to 144 Hz. Explicitly push the
+    // highest supported refresh rate when targeting unlimited or > 60 FPS with
+    // a dynamic/unset baseline.
+    final fps = target.fpsLimit;
+    if (from is _Home &&
+        fields.contains(PerfField.refreshRate) &&
+        (target.refreshRate ?? 0) == 0 &&
+        (fps == null || fps == 0 || fps > homeMaxRefreshRate)) {
+      final rates = (await _writer.readDisplay()).screenRates;
+      if (rates.isNotEmpty) {
+        target = target.withField(
+          PerfField.refreshRate,
+          rates.reduce((a, b) => a > b ? a : b),
         );
-      } on Object catch (e) {
-        Log.perf.warning(
-          'power source profile: set refreshRate = ${target.refreshRate} failed',
-          e,
-        );
-        failed.add(PerfField.refreshRate);
       }
     }
+    return _writer.write(target, fields);
+  }
 
-    // 2. Set target TDP (clamped to hardware range).
-    final tdp = await _applyTdpTarget(
-      q,
-      target.tdpWatts,
-      failed,
-      tag: 'power source profile',
-    );
-    if (tdp.fields.isNotEmpty) {
-      preProfile = tdp.previousProfile;
-      preTdp = tdp.previousTdp;
-      psTouched.addAll(tdp.fields);
-    }
-
-    final prePs = psTouched.isEmpty
-        ? null
-        : GamePerfProfile(
-            refreshRate: preRefreshRate,
-            performanceProfile: preProfile,
-            tdpWatts: preTdp,
-          );
-    _mode = _GameActive(
-      appId: active.appId,
-      baseline: active.baseline,
-      touched: {...active.touched, ...psTouched},
-      powerSourceBaseline: prePs,
-      powerSourceTouched: psTouched,
-      powerSourceApplied: true,
-      ecoBaseline: active.ecoBaseline,
-      ecoTouched: active.ecoTouched,
-      ecoApplied: active.ecoApplied,
-      preEcoEpp: active.preEcoEpp,
-    );
+  Future<List<PerfField>> _enterHome() async {
+    if (_context is _Home) return const [];
+    await _release();
+    _baseline = await _writer.readBaseline();
+    final failed = await _reconcile(cap: _homeCap);
+    // Rien d'abaissé : on réessaiera au prochain retour.
+    if (_dirty.isNotEmpty) _context = const _Home();
     return failed;
-  }
-
-  Future<List<PerfField>> _clearPowerSourceProfile() async {
-    _powerSourceTarget = null;
-    switch (_mode) {
-      case _GameActive(
-        :final appId,
-        :final baseline,
-        :final touched,
-        :final powerSourceBaseline,
-        :final powerSourceTouched,
-        :final ecoBaseline,
-        :final ecoTouched,
-        :final ecoApplied,
-        :final preEcoEpp,
-      ):
-        _mode = _GameActive(
-          appId: appId,
-          baseline: baseline,
-          touched: touched,
-          ecoBaseline: ecoBaseline,
-          ecoTouched: ecoTouched,
-          ecoApplied: ecoApplied,
-          preEcoEpp: preEcoEpp,
-        );
-        if (_ecoCap != null) return const [];
-        if (powerSourceBaseline == null || powerSourceTouched.isEmpty) {
-          return const [];
-        }
-        Log.perf.info(
-          'power source profile: restoring fields '
-          '(${powerSourceTouched.map((f) => f.name).join(', ')})',
-        );
-        return _write(powerSourceBaseline, powerSourceTouched);
-      case _Idle() || _HomePowerSave():
-        return const [];
-    }
-  }
-
-  Future<List<PerfField>> _applyEcoCap(_EcoCap cap) async {
-    if (_ecoCap == cap &&
-        _mode is _GameActive &&
-        (_mode as _GameActive).ecoApplied) {
-      return const [];
-    }
-    _ecoCap = cap;
-    if (_mode is! _GameActive) return const [];
-    return _applyEcoCapToActive(cap);
-  }
-
-  Future<List<PerfField>> _applyEcoCapToActive(_EcoCap cap) async {
-    final active = _mode as _GameActive;
-    if (active.ecoBaseline != null && active.ecoTouched.isNotEmpty) {
-      await _write(active.ecoBaseline!, active.ecoTouched);
-    }
-    if (active.preEcoEpp != null) {
-      await _restoreEpp(active.preEcoEpp!);
-    }
-    _mode = _GameActive(
-      appId: active.appId,
-      baseline: active.baseline,
-      touched: active.touched,
-      powerSourceBaseline: active.powerSourceBaseline,
-      powerSourceTouched: active.powerSourceTouched,
-      powerSourceApplied: active.powerSourceApplied,
-    );
-
-    DisplayPerfState d = DisplayPerfState.unavailable;
-    QuickSettings q = QuickSettings.unavailable;
-    try {
-      d = await display.read();
-    } on Object catch (e) {
-      Log.perf.warning('battery eco: display unreadable', e);
-    }
-    try {
-      q = await quick.read();
-    } on Object catch (e) {
-      Log.perf.warning('battery eco: quick settings unreadable', e);
-    }
-
-    final ecoTouched = <PerfField>{};
-    final failed = <PerfField>[];
-    int? preEcoRefreshRate;
-    int? preEcoFpsLimit;
-    String? preEcoProfile;
-    int? preEcoTdp;
-    String? preEcoEpp;
-
-    // 1. Cap refresh rate when supported and currently higher.
-    if (await _shouldCapRefreshRate(d, cap.refreshRate)) {
-      try {
-        await display.setRefreshRate(cap.refreshRate);
-        preEcoRefreshRate = d.refreshRate;
-        ecoTouched.add(PerfField.refreshRate);
-        Log.perf.info('battery eco: set refreshRate = ${cap.refreshRate}');
-      } on Object catch (e) {
-        Log.perf.warning(
-          'battery eco: set refreshRate = ${cap.refreshRate} failed',
-          e,
-        );
-        failed.add(PerfField.refreshRate);
-      }
-    }
-
-    // 2. Cap FPS limit (0 means unlimited, so lower it to cap.fpsLimit).
-    if (d.fpsLimit == 0 || (d.fpsLimit != null && d.fpsLimit! > cap.fpsLimit)) {
-      try {
-        await display.setFpsLimit(cap.fpsLimit);
-        preEcoFpsLimit = d.fpsLimit;
-        ecoTouched.add(PerfField.fpsLimit);
-        Log.perf.info('battery eco: set fpsLimit = ${cap.fpsLimit}');
-      } on Object catch (e) {
-        Log.perf.warning(
-          'battery eco: set fpsLimit = ${cap.fpsLimit} failed',
-          e,
-        );
-        failed.add(PerfField.fpsLimit);
-      }
-    }
-
-    // 3. Cap TDP without raising an already more economical value.
-    final tdp = await _applyTdpCap(q, cap.tdpWatts, failed, tag: 'battery eco');
-    if (tdp.fields.isNotEmpty) {
-      preEcoProfile = tdp.previousProfile;
-      preEcoTdp = tdp.previousTdp;
-      ecoTouched.addAll(tdp.fields);
-    }
-
-    // 4. Couple CPU EPP to 'power' when supported and available.
-    final eppPort = epp;
-    if (eppPort != null && eppPort.isAvailable()) {
-      try {
-        final available = await eppPort.availablePreferences();
-        final current = await eppPort.read();
-        if (available.contains('power') &&
-            current != null &&
-            current != 'power') {
-          await eppPort.setPreference('power');
-          preEcoEpp = current;
-          Log.perf.info('battery eco: set epp = power (was $current)');
-        }
-      } on EppException catch (e) {
-        Log.perf.warning('battery eco: epp update failed', e);
-      } on Object catch (e) {
-        Log.perf.warning('battery eco: epp update failed', e);
-      }
-    }
-
-    final preEco = ecoTouched.isEmpty
-        ? null
-        : GamePerfProfile(
-            refreshRate: preEcoRefreshRate,
-            fpsLimit: preEcoFpsLimit,
-            performanceProfile: preEcoProfile,
-            tdpWatts: preEcoTdp,
-          );
-    _mode = _GameActive(
-      appId: active.appId,
-      baseline: active.baseline,
-      touched: {...active.touched, ...ecoTouched},
-      powerSourceBaseline: active.powerSourceBaseline,
-      powerSourceTouched: active.powerSourceTouched,
-      powerSourceApplied: active.powerSourceApplied,
-      ecoBaseline: preEco,
-      ecoTouched: ecoTouched,
-      ecoApplied: true,
-      preEcoEpp: preEcoEpp,
-    );
-    return failed;
-  }
-
-  Future<void> _restoreEpp(String pref) async {
-    final eppPort = epp;
-    if (eppPort == null || !eppPort.isAvailable()) return;
-    try {
-      await eppPort.setPreference(pref);
-      Log.perf.info('battery eco: restored epp = $pref');
-    } on EppException catch (e) {
-      Log.perf.warning('battery eco: restore epp = $pref failed', e);
-    } on Object catch (e) {
-      Log.perf.warning('battery eco: restore epp = $pref failed', e);
-    }
-  }
-
-  Future<List<PerfField>> _clearEcoCap() async {
-    _ecoCap = null;
-    switch (_mode) {
-      case _GameActive(
-        :final appId,
-        :final baseline,
-        :final touched,
-        :final powerSourceBaseline,
-        :final powerSourceTouched,
-        :final powerSourceApplied,
-        :final ecoBaseline,
-        :final ecoTouched,
-        :final preEcoEpp,
-      ):
-        _mode = _GameActive(
-          appId: appId,
-          baseline: baseline,
-          touched: touched,
-          powerSourceBaseline: powerSourceBaseline,
-          powerSourceTouched: powerSourceTouched,
-          powerSourceApplied: powerSourceApplied,
-        );
-        if (preEcoEpp != null) {
-          await _restoreEpp(preEcoEpp);
-        }
-        final failed = <PerfField>[];
-        if (ecoBaseline != null && ecoTouched.isNotEmpty) {
-          Log.perf.info(
-            'battery eco: restoring pre-eco fields '
-            '(${ecoTouched.map((f) => f.name).join(', ')})',
-          );
-          failed.addAll(await _write(ecoBaseline, ecoTouched));
-        }
-        final powerSource = _powerSourceTarget;
-        if (powerSource != null && !powerSourceApplied) {
-          failed.addAll(await _applyPowerSourceToActive(powerSource));
-        }
-        return failed;
-      case _Idle() || _HomePowerSave():
-        return const [];
-    }
-  }
-
-  Future<List<PerfField>> _restore() async {
-    switch (_mode) {
-      case _Idle():
-        return const [];
-      case _GameActive(
-        :final appId,
-        :final baseline,
-        :final touched,
-        :final preEcoEpp,
-      ):
-        Log.perf.info(
-          'restoring global profile after "$appId" '
-          '(touched: ${touched.map((f) => f.name).join(', ')})',
-        );
-        _mode = const _Idle();
-        if (baseline == null) {
-          if (preEcoEpp != null) await _restoreEpp(preEcoEpp);
-          return const [];
-        }
-        final target = (await profiles()).activeGlobal.over(baseline);
-        if (preEcoEpp != null &&
-            (!touched.contains(PerfField.epp) || target.epp == null)) {
-          await _restoreEpp(preEcoEpp);
-        }
-        return _write(target, touched);
-      case _HomePowerSave(:final baseline, :final touched):
-        Log.perf.info(
-          'restoring profile after home power-save '
-          '(touched: ${touched.map((f) => f.name).join(', ')})',
-        );
-        _mode = const _Idle();
-        if (touched.isEmpty) return const [];
-        var target = (await profiles()).activeGlobal.over(baseline);
-        // Under gamescope 3.17, writing 0 to GAMESCOPE_DYNAMIC_REFRESH does
-        // not always raise the panel back from 60 Hz to 144 Hz. Explicitly
-        // push the highest supported refresh rate when targeting unlimited or
-        // > 60 FPS with a dynamic/unset baseline.
-        if (touched.contains(PerfField.refreshRate) &&
-            (target.refreshRate == null || target.refreshRate == 0)) {
-          final fps = target.fpsLimit;
-          if (fps == null || fps == 0 || fps > homeMaxRefreshRate) {
-            try {
-              final d = await display.read();
-              if (d.screenRates.isNotEmpty) {
-                final maxHz = d.screenRates.reduce((a, b) => a > b ? a : b);
-                target = target.withField(PerfField.refreshRate, maxHz);
-              }
-            } on Object catch (e) {
-              Log.perf.warning(
-                'home power-save: display unreadable on restore',
-                e,
-              );
-            }
-          }
-        }
-        return _write(target, touched);
-    }
   }
 
   Future<List<PerfField>> _applyGlobalOnStartup(
     List<Duration> retryDelays,
   ) async {
-    if (_mode is _GameActive) return const [];
+    if (_context is _Game) return const [];
     final global = (await profiles()).activeGlobal;
     if (global.isEmpty) return const [];
     // Skip fields that transient home power-save is about to cap immediately
     // after, unless the global profile is already more economical than the
     // home idle cap.
-    final fields = global.fields.where((f) {
+    final fps = global.fpsLimit;
+    final rate = global.refreshRate;
+    final tdp = global.tdpWatts;
+    final economicalTdp = tdp != null && tdp <= homeIdleTdpWatts;
+    var remaining = global.fields.where((f) {
       return switch (f) {
         PerfField.fpsLimit =>
-          global.fpsLimit != null &&
-              global.fpsLimit! > 0 &&
-              global.fpsLimit! <= homeMaxRefreshRate,
+          fps != null && fps > 0 && fps <= homeMaxRefreshRate,
         PerfField.refreshRate =>
-          global.refreshRate != null &&
-              global.refreshRate! > 0 &&
-              global.refreshRate! <= homeMaxRefreshRate,
-        PerfField.tdpWatts =>
-          global.tdpWatts != null && global.tdpWatts! <= homeIdleTdpWatts,
+          rate != null && rate > 0 && rate <= homeMaxRefreshRate,
+        PerfField.tdpWatts => economicalTdp,
         PerfField.performanceProfile =>
           global.performanceProfile == 'low-power' ||
-              (global.performanceProfile == customProfile &&
-                  global.tdpWatts != null &&
-                  global.tdpWatts! <= homeIdleTdpWatts),
+              (global.performanceProfile == customProfile && economicalTdp),
         _ => true,
       };
     }).toSet();
-    if (fields.isEmpty) return const [];
+    if (remaining.isEmpty) return const [];
     Log.perf.info(
       'restoring global profile on startup: '
-      '${fields.map((f) => f.name).join(', ')}',
+      '${remaining.map((f) => f.name).join(', ')}',
     );
-    var remaining = fields;
-    var failed = await _write(global, remaining);
+    var failed = await _writer.write(global, remaining);
     for (final wait in retryDelays) {
-      if (failed.isEmpty || _mode is _GameActive) break;
+      if (failed.isEmpty || _context is _Game) break;
       remaining = failed.toSet();
       await delay(wait);
-      if (_mode is _GameActive) break;
-      failed = await _write(global, remaining);
+      if (_context is _Game) break;
+      failed = await _writer.write(global, remaining);
     }
-    return failed;
-  }
-
-  Future<List<PerfField>> _enterHome() async {
-    if (_mode is _HomePowerSave) return const [];
-    if (_mode is _GameActive) await _restore();
-
-    DisplayPerfState d = DisplayPerfState.unavailable;
-    QuickSettings q = QuickSettings.unavailable;
-    try {
-      d = await display.read();
-    } on Object catch (e) {
-      Log.perf.warning('home power-save: display unreadable', e);
-    }
-    try {
-      q = await quick.read();
-    } on Object catch (e) {
-      Log.perf.warning('home power-save: quick settings unreadable', e);
-    }
-
-    final baseline = GamePerfProfile(
-      fpsLimit: d.fpsLimit,
-      refreshRate: d.refreshRate,
-      scalingMode: d.scalingMode,
-      scalingFilter: d.scalingFilter,
-      sharpness: d.sharpness,
-      allowTearing: d.allowTearing,
-      vrs: d.vrs,
-      performanceProfile: q.profile,
-      tdpWatts: q.tdp?.current,
-    );
-
-    final touched = <PerfField>{};
-    final failed = <PerfField>[];
-
-    // 1. Cap refresh rate to 60 Hz when supported and currently above 60 Hz.
-    // Under Gamescope (--custom-refresh-rates 60,144), GAMESCOPE_DYNAMIC_REFRESH
-    // alone does not lower the panel from 144 Hz while GAMESCOPE_FPS_LIMIT is
-    // unlimited (0), so we also cap fpsLimit to 60 and restore both on game start.
-    if (await _shouldCapRefreshRate(d, homeMaxRefreshRate)) {
-      try {
-        await display.setRefreshRate(homeMaxRefreshRate);
-        touched.add(PerfField.refreshRate);
-        Log.perf.info('home power-save: set refreshRate = $homeMaxRefreshRate');
-      } on Object catch (e) {
-        Log.perf.warning(
-          'home power-save: set refreshRate = $homeMaxRefreshRate failed',
-          e,
-        );
-        failed.add(PerfField.refreshRate);
-      }
-      if (d.fpsLimit == 0 ||
-          (d.fpsLimit != null && d.fpsLimit! > homeMaxRefreshRate)) {
-        try {
-          await display.setFpsLimit(homeMaxRefreshRate);
-          touched.add(PerfField.fpsLimit);
-          Log.perf.info('home power-save: set fpsLimit = $homeMaxRefreshRate');
-        } on Object catch (e) {
-          Log.perf.warning(
-            'home power-save: set fpsLimit = $homeMaxRefreshRate failed',
-            e,
-          );
-          failed.add(PerfField.fpsLimit);
-        }
-      }
-    }
-
-    // 2. Cap TDP to low idle ceiling when TDP control is supported.
-    final tdpApplied = await _applyTdpCap(
-      q,
-      homeIdleTdpWatts,
-      failed,
-      tag: 'home power-save',
-    );
-    touched.addAll(tdpApplied.fields);
-
-    if (touched.isNotEmpty) {
-      _mode = _HomePowerSave(baseline: baseline, touched: touched);
-    }
-    return failed;
-  }
-
-  Future<bool> _shouldCapRefreshRate(DisplayPerfState d, int maxRate) async {
-    if (d.screenRates.isNotEmpty) {
-      if (!d.screenRates.contains(maxRate)) return false;
-      final current = d.refreshRate;
-      if (current != null && current > 0) {
-        return current > maxRate;
-      }
-      int? active;
-      try {
-        active = await display.readActiveRate();
-      } on Object catch (e) {
-        Log.perf.warning('active refresh rate unreadable', e);
-      }
-      return active == null || active > maxRate;
-    }
-    return d.refreshRate != null && d.refreshRate! > maxRate;
-  }
-
-  Future<_TdpCapResult> _applyTdpTarget(
-    QuickSettings q,
-    int watts,
-    List<PerfField> failed, {
-    required String tag,
-  }) async {
-    const empty = (
-      fields: <PerfField>{},
-      previousProfile: null,
-      previousTdp: null,
-    );
-    final currentProfile = q.profile;
-    if (currentProfile == null || q.profiles.isEmpty) return empty;
-
-    if (currentProfile == customProfile) {
-      final range = q.tdp;
-      if (range == null) return empty;
-      final target = range.withCurrent(watts).current;
-      if (range.current == target) return empty;
-      try {
-        await quick.setTdp(target);
-        Log.perf.info('$tag: set tdpWatts = $target');
-        return (
-          fields: const {PerfField.tdpWatts},
-          previousProfile: null,
-          previousTdp: range.current,
-        );
-      } on Object catch (e) {
-        Log.perf.warning('$tag: set tdpWatts = $target failed', e);
-        failed.add(PerfField.tdpWatts);
-        return empty;
-      }
-    }
-
-    if (!q.profiles.contains(customProfile)) return empty;
-
-    try {
-      await quick.setPerformanceProfile(customProfile);
-    } on Object catch (e) {
-      Log.perf.warning('$tag: switch to $customProfile failed', e);
-      failed.add(PerfField.performanceProfile);
-      return empty;
-    }
-
-    final range = await waitForTdp(quick, delay);
-    if (range == null) {
-      Log.perf.warning(
-        '$tag: TDP range unavailable, restoring $currentProfile',
-      );
-      await _rollbackProfile(currentProfile);
-      failed.add(PerfField.tdpWatts);
-      return empty;
-    }
-
-    final target = range.withCurrent(watts).current;
-    if (range.current == target) {
-      return (
-        fields: const {PerfField.performanceProfile},
-        previousProfile: currentProfile,
-        previousTdp: range.current,
-      );
-    }
-
-    try {
-      await quick.setTdp(target);
-      Log.perf.info(
-        '$tag: set performanceProfile = $customProfile, tdpWatts = $target',
-      );
-      return (
-        fields: const {PerfField.performanceProfile, PerfField.tdpWatts},
-        previousProfile: currentProfile,
-        previousTdp: range.current,
-      );
-    } on Object catch (e) {
-      Log.perf.warning('$tag: set tdpWatts = $target failed', e);
-      await _rollbackProfile(currentProfile);
-      failed.add(PerfField.tdpWatts);
-      return empty;
-    }
-  }
-
-  Future<_TdpCapResult> _applyTdpCap(
-    QuickSettings q,
-    int maxWatts,
-    List<PerfField> failed, {
-    required String tag,
-  }) async {
-    const empty = (
-      fields: <PerfField>{},
-      previousProfile: null,
-      previousTdp: null,
-    );
-    final currentProfile = q.profile;
-    if (currentProfile == null || q.profiles.isEmpty) return empty;
-
-    // Already in custom profile with exposed TDP range.
-    if (currentProfile == customProfile) {
-      final range = q.tdp;
-      if (range == null) return empty;
-      final target = range.withCurrent(maxWatts).current;
-      if (range.current <= target) return empty;
-      try {
-        await quick.setTdp(target);
-        Log.perf.info('$tag: set tdpWatts = $target');
-        return (
-          fields: const {PerfField.tdpWatts},
-          previousProfile: null,
-          previousTdp: range.current,
-        );
-      } on Object catch (e) {
-        Log.perf.warning('$tag: set tdpWatts = $target failed', e);
-        failed.add(PerfField.tdpWatts);
-        return empty;
-      }
-    }
-
-    // Respect an already low-power profile.
-    if (currentProfile == 'low-power' || !q.profiles.contains(customProfile)) {
-      return empty;
-    }
-
-    // Switch transiently to custom to apply the TDP ceiling.
-    try {
-      await quick.setPerformanceProfile(customProfile);
-    } on Object catch (e) {
-      Log.perf.warning('$tag: switch to $customProfile failed', e);
-      failed.add(PerfField.performanceProfile);
-      return empty;
-    }
-
-    final range = await waitForTdp(quick, delay);
-    if (range == null) {
-      Log.perf.warning(
-        '$tag: TDP range unavailable, restoring $currentProfile',
-      );
-      await _rollbackProfile(currentProfile);
-      failed.add(PerfField.tdpWatts);
-      return empty;
-    }
-
-    final target = range.withCurrent(maxWatts).current;
-    if (range.current <= target) {
-      await _rollbackProfile(currentProfile);
-      return empty;
-    }
-
-    try {
-      await quick.setTdp(target);
-      Log.perf.info(
-        '$tag: set performanceProfile = $customProfile, tdpWatts = $target',
-      );
-      return (
-        fields: const {PerfField.performanceProfile, PerfField.tdpWatts},
-        previousProfile: currentProfile,
-        previousTdp: range.current,
-      );
-    } on Object catch (e) {
-      Log.perf.warning('$tag: set tdpWatts = $target failed', e);
-      await _rollbackProfile(currentProfile);
-      failed.add(PerfField.tdpWatts);
-      return empty;
-    }
-  }
-
-  Future<void> _rollbackProfile(String previous) async {
-    try {
-      await quick.setPerformanceProfile(previous);
-    } on Object catch (e) {
-      Log.perf.warning('home power-save: rollback to $previous failed', e);
-    }
-  }
-
-  Future<GamePerfProfile> _readBaseline() async {
-    DisplayPerfState d = DisplayPerfState.unavailable;
-    QuickSettings q = QuickSettings.unavailable;
-    PerfOverlayLevel? o;
-    try {
-      d = await display.read();
-    } on Object catch (e) {
-      // Illisible : ces champs ne seront pas restaurés.
-      Log.perf.warning('baseline: display unreadable', e);
-    }
-    try {
-      q = await quick.read();
-    } on Object catch (e) {
-      Log.perf.warning('baseline: quick settings unreadable', e);
-    }
-    try {
-      o = overlay.isAvailable ? await overlay.read() : null;
-    } on Object catch (e) {
-      Log.perf.warning('baseline: perf overlay unreadable', e);
-    }
-    String? eppPref;
-    final eppPort = epp;
-    if (eppPort != null && eppPort.isAvailable()) {
-      try {
-        eppPref = await eppPort.read();
-      } on EppException catch (e) {
-        Log.perf.warning('baseline: epp unreadable', e);
-      } on Object catch (e) {
-        Log.perf.warning('baseline: epp unreadable', e);
-      }
-    }
-    return GamePerfProfile(
-      fpsLimit: d.fpsLimit,
-      refreshRate: d.refreshRate,
-      scalingMode: d.scalingMode,
-      scalingFilter: d.scalingFilter,
-      sharpness: d.sharpness,
-      allowTearing: d.allowTearing,
-      vrs: d.vrs,
-      performanceProfile: q.profile,
-      tdpWatts: q.tdp?.current,
-      cpuBoost: q.cpuBoost,
-      smtEnabled: q.smtEnabled,
-      cpuCores: q.cpuCores?.current,
-      epp: eppPref,
-      perfOverlayLevel: o,
-    );
-  }
-
-  Future<String?> _currentProfile() async {
-    try {
-      return (await quick.read()).profile;
-    } on Object catch (e) {
-      Log.perf.warning('performance profile unreadable', e);
-      return null;
-    }
-  }
-
-  /// Écrit les champs de [fields] présents dans [profile], le profil de
-  /// puissance avant le TDP (qui n'existe qu'en `custom`). Le TDP et la
-  /// fréquence GPU viennent d'un fichier : ils sont ramenés dans la plage de la
-  /// machine, et ne sont pas écrits quand elle est inconnue.
-  Future<List<PerfField>> _write(
-    GamePerfProfile profile,
-    Set<PerfField> fields,
-  ) async {
-    final failed = <PerfField>[];
-    Future<void> set(PerfField f, Future<void> Function(Object v) w) async {
-      final v = profile.valueOf(f);
-      if (v == null || !fields.contains(f)) return;
-      try {
-        await w(v);
-        Log.perf.info('set ${f.name} = $v');
-      } on Object catch (e) {
-        Log.perf.warning('set ${f.name} = $v failed', e);
-        failed.add(f);
-      }
-    }
-
-    await set(
-      PerfField.performanceProfile,
-      (v) => quick.setPerformanceProfile(v as String),
-    );
-    // Le TDP ne s'écrit que dans le profil `custom`, où son interface peut
-    // arriver un peu en retard.
-    if (fields.contains(PerfField.tdpWatts) && profile.tdpWatts != null) {
-      final wanted =
-          fields.contains(PerfField.performanceProfile) &&
-              !failed.contains(PerfField.performanceProfile)
-          ? profile.performanceProfile
-          : null;
-      if ((wanted ?? await _currentProfile()) == customProfile) {
-        await set(PerfField.tdpWatts, (v) async {
-          final range = await waitForTdp(quick, delay);
-          if (range == null) throw StateError('no TDP range');
-          await quick.setTdp(range.withCurrent(v as int).current);
-        });
-      }
-    }
-    if (fields.contains(PerfField.gpuClockMhz) && profile.gpuClockMhz == null) {
-      // Restauration : le global ne fixe rien, le pilote reprend la main.
-      try {
-        await quick.setGpuClock(null);
-        Log.perf.info('set gpuClockMhz = auto');
-      } on Object catch (e) {
-        Log.perf.warning('set gpuClockMhz = auto failed', e);
-        failed.add(PerfField.gpuClockMhz);
-      }
-    }
-    await set(PerfField.gpuClockMhz, (v) async {
-      final range = (await quick.read()).gpuClock;
-      if (range == null) throw StateError('no GPU clock range');
-      await quick.setGpuClock((v as int).clamp(range.min, range.effectiveMax));
-    });
-    await set(PerfField.cpuBoost, (v) => quick.setCpuBoost(enabled: v as bool));
-    await set(PerfField.smtEnabled, (v) => quick.setSmt(enabled: v as bool));
-    await set(PerfField.cpuCores, (v) async {
-      final range = (await quick.read()).cpuCores;
-      if (range == null) throw StateError('no CPU cores range');
-      await quick.setCpuCores(range.withCurrent(v as int).current);
-    });
-    final eppPort = epp;
-    if (eppPort != null &&
-        eppPort.isAvailable() &&
-        fields.contains(PerfField.epp) &&
-        profile.epp != null) {
-      try {
-        await eppPort.setPreference(profile.epp!);
-        Log.perf.info('set epp = ${profile.epp}');
-      } on EppException catch (e) {
-        Log.perf.warning('set epp = ${profile.epp} failed', e);
-        failed.add(PerfField.epp);
-      } on Object catch (e) {
-        Log.perf.warning('set epp = ${profile.epp} failed', e);
-        failed.add(PerfField.epp);
-      }
-    }
-    await set(PerfField.fpsLimit, (v) => display.setFpsLimit(v as int));
-    await set(PerfField.refreshRate, (v) => display.setRefreshRate(v as int));
-    await set(
-      PerfField.scalingMode,
-      (v) => display.setScalingMode(v as ScalingMode),
-    );
-    await set(
-      PerfField.scalingFilter,
-      (v) => display.setScalingFilter(v as ScalingFilter),
-    );
-    await set(PerfField.sharpness, (v) => display.setSharpness(v as int));
-    await set(
-      PerfField.allowTearing,
-      (v) => display.setAllowTearing(allow: v as bool),
-    );
-    await set(PerfField.vrs, (v) => display.setVrs(v as VrsMode));
-    await set(
-      PerfField.perfOverlayLevel,
-      (v) => overlay.set(v as PerfOverlayLevel),
-    );
     return failed;
   }
 }

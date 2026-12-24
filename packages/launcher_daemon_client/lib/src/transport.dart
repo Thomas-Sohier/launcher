@@ -19,5 +19,5 @@ abstract interface class DaemonTransport {
   Future<void> get done;
 }
 
-/// Factory invoked by [DaemonClient] on initial connect and reconnect attempts.
+/// Factory invoked by [DaemonClient] to connect.
 typedef DaemonTransportConnector = Future<DaemonTransport> Function();

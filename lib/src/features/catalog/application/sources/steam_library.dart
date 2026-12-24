@@ -12,12 +12,13 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
-import 'package:switch_launcher/src/features/catalog/application/sources/vdf.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/games/application/file_system_game_library.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
+import 'package:switch_launcher/src/shared/vdf/vdf.dart';
 
 class SteamLibrary implements AppSourcePort {
   SteamLibrary(this.environment);

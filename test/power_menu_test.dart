@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/power/application/linux_power.dart';
 import 'package:switch_launcher/src/features/power/application/macos_power.dart';
@@ -15,7 +16,6 @@ import 'package:switch_launcher/src/features/power/models/power_menu_state.dart'
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 void main() {
   group('PowerMenuState', () {
@@ -150,7 +150,9 @@ Widget _menu({PowerAction? selected = PowerAction.sleep}) => MaterialApp(
   theme: LauncherTheme(accent: Colors.cyan).material,
   home: ProviderScope(
     overrides: [
-      settingsProvider.overrideWithValue(const Settings(showClock: false)),
+      settingsProvider.overrideWithValue(
+        const Settings(statusBar: StatusBarSettings(showClock: false)),
+      ),
       powerMenuProvider.overrideWithValue(selected),
     ],
     child: const LauncherScopeHost(child: PowerMenu()),

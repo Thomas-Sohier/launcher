@@ -20,47 +20,101 @@ abstract interface class UPowerSource {
   Future<void> close();
 }
 
+/// One upstream shared by every [watch]: one read per change, the last value
+/// replayed to a new listener, closed when nobody listens.
 class LinuxBattery implements BatteryPort {
   LinuxBattery({UPowerSource? source}) : _source = source ?? DBusUPowerSource();
 
   final UPowerSource _source;
+  final _listeners = <MultiStreamController<BatteryStatus?>>{};
+  StreamSubscription<void>? _changes;
+  StreamSubscription<BatteryStatus?>? _readings;
+
+  /// Null until the first read of the current upstream.
+  ({BatteryStatus? status})? _last;
+  bool _disposed = false;
 
   @override
-  Future<void> dispose() async {
+  Stream<BatteryStatus?> watch() => Stream.multi((listener) {
+    if (_disposed) {
+      unawaited(listener.close());
+      return;
+    }
+    _listeners.add(listener);
+    listener.onCancel = () {
+      _listeners.remove(listener);
+      if (_listeners.isEmpty) _stop();
+    };
+    if (_last case final last?) listener.add(last.status);
+    if (_readings == null) _start();
+  });
+
+  void _start() {
+    final triggers = StreamController<void>()..add(null);
+    // Subscribed before the first read, so no change is missed.
+    _changes = _source.changes.listen(
+      triggers.add,
+      onError: (Object e) {
+        // Bus gone: keep the last value.
+        Log.battery.warning('UPower change stream ended', e);
+        unawaited(triggers.close());
+      },
+      onDone: triggers.close,
+      cancelOnError: true,
+    );
+    _readings = triggers.stream
+        .asyncMap((_) => _load())
+        .listen(_emit, onDone: _finish);
+  }
+
+  Future<BatteryStatus?> _load() async {
     try {
-      await _source.close();
+      return translateUPower(await _source.read());
     } on Object catch (e) {
-      Log.battery.warning('UPower close failed', e);
+      Log.battery.warning('UPower read failed', e);
+      return null;
+    }
+  }
+
+  void _emit(BatteryStatus? status) {
+    final last = _last;
+    if (last != null && last.status == status) return;
+    if (last == null) {
+      Log.battery.info('battery: $status');
+    } else {
+      Log.battery.fine('battery: $status');
+    }
+    _last = (status: status);
+    for (final listener in _listeners.toList()) {
+      listener.add(status);
+    }
+  }
+
+  void _stop() {
+    unawaited(_changes?.cancel());
+    unawaited(_readings?.cancel());
+    _changes = null;
+    _readings = null;
+    _last = null;
+  }
+
+  void _finish() {
+    final listeners = _listeners.toList();
+    _listeners.clear();
+    _stop();
+    for (final listener in listeners) {
+      unawaited(listener.close());
     }
   }
 
   @override
-  Stream<BatteryStatus?> watch() async* {
-    BatteryStatus? last;
-    Future<BatteryStatus?> load() async {
-      try {
-        return translateUPower(await _source.read());
-      } on Object catch (e) {
-        Log.battery.warning('UPower read failed', e);
-        return null;
-      }
-    }
-
-    final initial = await load();
-    last = initial;
-    Log.battery.info('battery: $initial');
-    yield initial;
+  Future<void> dispose() async {
+    _disposed = true;
+    _finish();
     try {
-      await for (final _ in _source.changes) {
-        final next = await load();
-        if (next == last) continue;
-        last = next;
-        Log.battery.fine('battery: $next');
-        yield next;
-      }
+      await _source.close();
     } on Object catch (e) {
-      // Bus gone: keep the last value.
-      Log.battery.warning('UPower change stream ended', e);
+      Log.battery.warning('UPower close failed', e);
     }
   }
 }

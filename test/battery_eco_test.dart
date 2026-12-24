@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/app/battery_eco_controller.dart';
+import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
@@ -19,7 +21,7 @@ import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/osd_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
-import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 import 'package:switch_launcher/src/shared/notifications/native_osd_port.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
@@ -69,6 +71,28 @@ class _Osd implements NativeOsdPort {
   }
 }
 
+class _Window implements GuideWindowPlatform {
+  final calls = <String>[];
+
+  @override
+  Future<int> create() async {
+    calls.add('create');
+    return 1;
+  }
+
+  @override
+  Future<bool> aboveApplicationsOnly() async => false;
+
+  @override
+  Future<void> show() async => calls.add('show');
+
+  @override
+  Future<void> showNotice() async => calls.add('notice');
+
+  @override
+  Future<void> hide() async => calls.add('hide');
+}
+
 class _RecordingApplier extends PerfProfileApplier {
   _RecordingApplier()
     : super(
@@ -104,9 +128,10 @@ BatteryStatus _at(
 
 void main() {
   (ProviderContainer, _Battery, _RecordingApplier, _Osd) setUpEco({
-    Settings settings = const Settings(batteryEcoEnabled: true),
+    Settings settings = const Settings(eco: BatteryEcoSettings(enabled: true)),
     bool inGame = true,
     String language = 'en',
+    _Window? window,
   }) {
     final battery = _Battery();
     final applier = _RecordingApplier();
@@ -116,6 +141,7 @@ void main() {
         batteryPortProvider.overrideWithValue(battery),
         perfProfileApplierProvider.overrideWithValue(applier),
         nativeOsdPortProvider.overrideWithValue(osd),
+        guideWindowPlatformProvider.overrideWithValue(window ?? _Window()),
         settingsProvider.overrideWith((ref) => ref.watch(_settingsState)),
         applicationOnScreenProvider.overrideWith(
           (ref) => ref.watch(_inGameState),
@@ -240,15 +266,38 @@ void main() {
     expect(applier.calls, ['apply:10:30:60']);
 
     container.read(_settingsState.notifier).state = const Settings(
-      batteryEcoEnabled: true,
-      batteryEcoTdpWatts: 8,
-      batteryEcoFpsLimit: 40,
+      eco: BatteryEcoSettings(enabled: true, tdpWatts: 8, fpsLimit: 40),
     );
     expect(
       container.read(batteryEcoStateProvider),
       const BatteryEcoActive(tdpWatts: 8, fpsLimit: 40, refreshRate: 60),
     );
     expect(applier.calls, ['apply:10:30:60', 'apply:8:40:60']);
+  });
+
+  test('in game without OSD, the notice comes up over the game', () {
+    fakeAsync((async) {
+      final window = _Window();
+      final (container, battery, _, osd) = setUpEco(window: window);
+
+      battery.events.add(_at(12));
+      async.elapse(const Duration(milliseconds: 1));
+      expect(osd.messages, isEmpty);
+      expect(
+        container.read(toastProvider)?.message,
+        'Eco mode on · 10 W · 30 FPS',
+      );
+      expect(window.calls, ['create', 'notice']);
+
+      // Newer news of the same subject replaces the notice at once.
+      battery.events.add(_at(12, BatteryCharge.charging));
+      expect(container.read(toastProvider)?.message, 'Eco mode off');
+
+      async.elapse(const Duration(seconds: 5));
+      expect(window.calls.last, 'hide');
+      expect(window.calls.where((c) => c == 'hide'), hasLength(1));
+      container.dispose();
+    });
   });
 
   test('uses native OSD in game when available and French messages', () async {

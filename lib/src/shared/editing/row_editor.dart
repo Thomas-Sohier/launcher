@@ -1,5 +1,5 @@
-// The one way to edit a multi-value setting: A holds the focus on the row,
-// ←/→ walk the values, A saves, B cancels.
+// The two ways to edit a setting from its row. Multi-value: A holds the focus
+// on the row, ←/→ walk the values, A saves, B cancels. On/off: A flips it.
 
 import 'dart:math' as math;
 
@@ -37,6 +37,14 @@ abstract class RowEditor<S> {
     final by = large ? largeStep : step;
     return (position + direction * by).clamp(min(source), max(source));
   }
+}
+
+/// An on/off value of [S], saved as soon as it is flipped.
+class RowToggle<S> {
+  const RowToggle({required this.read, required this.apply});
+
+  final bool Function(S source) read;
+  final S Function(S source, {required bool on}) apply;
 }
 
 /// A whole number between [minimum] and [maximum]. A stored value outside the

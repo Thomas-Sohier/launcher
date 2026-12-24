@@ -1,7 +1,7 @@
 # Runbook — build, déploiement et tests sur la Legion Go
 
 Toutes les commandes ci-dessous ont été exécutées et validées le 21/12/2026.
-Plan fonctionnel : `docs/plan/legion_go.md`. À tenir à jour à chaque nouvelle
+Plan fonctionnel : `docs/archive/plan/legion_go.md`. À tenir à jour à chaque nouvelle
 découverte (règle de doc d'`AGENTS.md`).
 
 ## Machines
@@ -184,9 +184,11 @@ ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam
     et la libération sécurisée des FBO dans `destroyBackingStore`).
   - `FocusFrame` ne relance plus sa pulsation après repos lors d'une mise à jour
     d'ancêtre (0 FPS au repos).
-  - Le daemon C++20 `switch-launcherd` (486 Ko, `GLIBC_2.34`) s'installe en
-    opt-in via `./deploy/install.sh bazzite-daemon` (`~/.local/bin/switch-launcherd`
-    + `~/.config/systemd/user/switch-launcherd.service`).
+  - `switch-launcherd` (C++20, mini-OSD seul, `docs/daemon-ipc.md`) s'installe via
+    `./deploy/install.sh bazzite-daemon` (`~/.local/bin/switch-launcherd`). La
+    cible désactive et supprime l'ancienne unité
+    `~/.config/systemd/user/switch-launcherd.service` si elle est encore là ;
+    `bazzite-remove` retire aussi le binaire.
   - **Mini-OSD SHM natif via `start-embedder.sh`** : quand `~/.local/bin/switch-launcherd`
     est présent, `deploy/bazzite/start-embedder.sh` (lancé par `ogui-steam-embedder`)
     démarre automatiquement `switch-launcherd --compositor none --socket $XDG_RUNTIME_DIR/switch-launcher/osd.sock`
@@ -195,6 +197,8 @@ ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam
     (`lowBatteryAlertsProvider`) passent alors par `NativeOsdPort` → `switch-launcherd`
     sans réveiller Flutter, avec repli automatique sur l'OSD Flutter si le daemon
     est absent.
+  - Garder `--compositor none` dans le script : un binaire resté à l'ancienne
+    version prendrait sinon la main sur le compositeur et la manette.
 
 ### Lire les logs du launcher
 

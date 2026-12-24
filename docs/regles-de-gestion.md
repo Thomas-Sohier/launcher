@@ -175,7 +175,7 @@ Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
 
 Code : `features/quick_menu/`, `lifecycle/overlay_coordinator.dart` (ouverture et
 fermeture). Tests : `quick_menu_test.dart`,
-`perf_profile_test.dart`, `quick_settings_test.dart`, `pad_sensors_test.dart`,
+`perf_profile_test.dart`, `perf_layers_test.dart`, `power_source_profile_test.dart`, `quick_settings_test.dart`, `pad_sensors_test.dart`,
 `game_usage_test.dart`.
 
 | N° | Règle |
@@ -198,10 +198,13 @@ fermeture). Tests : `quick_menu_test.dart`,
 | RG-PERF-16 | Une option qui ne change pas en jeu, ou dont le système n'a pas été chargé au démarrage du jeu, dit qu'elle s'appliquera au prochain démarrage. |
 | RG-PERF-17 | Un système graphique qui échoue affiche un message ; le jeu démarre sans lui. |
 | RG-PERF-18 | Les options de lancement d'un jeu Steam ne sont modifiées que Steam fermé, après une copie, et seulement par l'ajout ou le retrait de notre commande. Une ligne ambiguë n'est pas touchée. Un échec est dit, et le jeu démarre quand même. |
+| RG-PERF-19 | Trois couches automatiques passent au-dessus du profil, sans jamais le modifier : *Profil secteur / batterie* (fixe TDP et fréquence), puis le *mode éco* (plafond : il ne fait qu'abaisser) ; sur l'accueil, un plafond 60 Hz / 8 W. Une couche retirée rend la main à ce qu'il y a dessous, avec sa valeur **du moment**. Elles valent aussi pour un jeu sans aucun réglage. |
+| RG-PERF-20 | Un réglage fait à la main sur un champ d'une couche l'annule : la valeur choisie reste, le reste de la couche garde la sienne jusqu'à la fermeture du jeu. Le mode éco se réarme après une charge, le profil secteur / batterie au prochain branchement ou débranchement. |
+| RG-PERF-21 | Un plafond ne quitte pas le mode `low-power` (sauf si le profil secteur / batterie l'a déjà fait). |
 
 ## 6. Batteries et notifications — `RG-NOT`
 
-Code : `app/low_battery_alerts.dart`,
+Code : `app/low_battery_alerts.dart`, `app/in_game_notice.dart`,
 `features/battery/application/low_battery_tracker.dart`,
 `shared/notifications/`. Tests : `low_battery_test.dart`, `toast_test.dart`.
 
@@ -210,7 +213,7 @@ Code : `app/low_battery_alerts.dart`,
 | RG-NOT-01 | Machine : une alerte **sous 15 %**, une autre à **5 %**, une seule fois chacune par décharge. Brancher réarme les deux. |
 | RG-NOT-02 | Manette : une alerte à 25 % ou moins (ou au niveau « faible » du pilote). Elle se réarme quand la manette est vue en charge ou rechargée, pas quand elle se déconnecte. |
 | RG-NOT-03 | Au-dessus d'un jeu, l'alerte s'affiche sans le mettre en pause ni lui prendre la manette. |
-| RG-NOT-04 | Un message à la fois, 4 s. Plusieurs alertes de batterie passent l'une après l'autre. |
+| RG-NOT-04 | Un message à la fois, 4 s. Les alertes de batterie et les avis du mode éco passent l'un après l'autre ; une nouvelle du mode éco remplace la précédente. |
 | RG-NOT-05 | Toute action refusée ou ratée donne un message d'erreur **traduit**. Rien n'échoue en silence. |
 
 ## 7. Configuration et paramètres — `RG-CFG`

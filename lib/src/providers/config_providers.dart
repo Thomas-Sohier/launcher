@@ -255,7 +255,7 @@ final inputBindingsProvider = Provider<ValueList<String>>((ref) {
 /// Sources grouped into folders on the home screen (`folder_sources`).
 final folderSourcesProvider = Provider<ValueSet<String>>((ref) {
   return ValueSet(
-    ref.watch(settingsProvider.select((s) => ValueList(s.folderSources))),
+    ref.watch(settingsProvider.select((s) => ValueList(s.home.folderSources))),
   );
 });
 
@@ -263,7 +263,7 @@ final folderSourcesProvider = Provider<ValueSet<String>>((ref) {
 /// hidden set actually changes.
 final hiddenEntryIdsProvider = Provider<ValueSet<String>>((ref) {
   return ValueSet(
-    ref.watch(settingsProvider.select((s) => ValueList(s.hiddenEntryIds))),
+    ref.watch(settingsProvider.select((s) => ValueList(s.home.hiddenEntryIds))),
   );
 });
 
@@ -271,7 +271,9 @@ final hiddenEntryIdsProvider = Provider<ValueSet<String>>((ref) {
 /// catalogue rebuilds only when the pinned list — or its order — changes.
 final favoriteEntriesProvider = Provider<ValueList<String>>((ref) {
   return ValueList(
-    ref.watch(settingsProvider.select((s) => ValueList(s.favoriteEntries))),
+    ref.watch(
+      settingsProvider.select((s) => ValueList(s.home.favoriteEntries)),
+    ),
   );
 });
 
@@ -279,7 +281,7 @@ final favoriteEntriesProvider = Provider<ValueList<String>>((ref) {
 /// of folders actually changes.
 final gameFoldersProvider = Provider<ValueList<String>>((ref) {
   return ValueList(
-    ref.watch(settingsProvider.select((s) => ValueList(s.gameFolders))),
+    ref.watch(settingsProvider.select((s) => ValueList(s.sources.gameFolders))),
   );
 });
 

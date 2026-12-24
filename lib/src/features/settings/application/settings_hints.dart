@@ -48,7 +48,8 @@ ValueList<SettingsHint> settingsHints(
   final clear = _clearLabel(nav, structure);
   final rowOption = nav.onContent ? nav.row?.option : null;
   // Its A already opens the help.
-  final option = rowOption?.isMissing(structure.missingEnhancements) ?? false
+  final option =
+      rowOption?.isMissing(structure.capabilities.missingEnhancements) ?? false
       ? null
       : rowOption;
   return ValueList([
@@ -79,16 +80,7 @@ String? _actionLabel(
   if (!nav.onContent) {
     return category.listsApplications ||
             category
-                .selectableRowIndexesFor(
-                  settings,
-                  screenBlanking: structure.screenBlanking,
-                  chargeLimit: structure.chargeLimit,
-                  hasBattery: structure.hasBattery,
-                  canLearnGuide: structure.canLearnGuide,
-                  ledControl: structure.ledControl,
-                  rumbleControl: structure.rumbleControl,
-                  missing: structure.missingEnhancements,
-                )
+                .selectableRowIndexesFor(settings, structure.capabilities)
                 .isNotEmpty
         ? 'Select'
         : null;

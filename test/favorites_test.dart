@@ -8,7 +8,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/tile_row.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
@@ -83,13 +83,16 @@ void main() {
 favorite_entries = ["local:two", "other:host:3"]
 ''').toMap(),
       );
-      expect(config.settings.favoriteEntries, ['local:two', 'other:host:3']);
-      expect(const Settings().favoriteEntries, isEmpty);
+      expect(config.settings.home.favoriteEntries, [
+        'local:two',
+        'other:host:3',
+      ]);
+      expect(const Settings().home.favoriteEntries, isEmpty);
     });
 
     test('favourites survive a TOML round-trip, order included', () {
-      final settings = const Settings().copyWith(
-        favoriteEntries: ['local:three', 'local:one'],
+      const settings = Settings(
+        home: HomeSettings(favoriteEntries: ['local:three', 'local:one']),
       );
       final reloaded = LauncherConfig.fromMap(
         TomlDocument.parse(
@@ -98,7 +101,10 @@ favorite_entries = ["local:two", "other:host:3"]
           ).toString(),
         ).toMap(),
       );
-      expect(reloaded.settings.favoriteEntries, ['local:three', 'local:one']);
+      expect(reloaded.settings.home.favoriteEntries, [
+        'local:three',
+        'local:one',
+      ]);
     });
   });
 
@@ -120,7 +126,11 @@ favorite_entries = ["local:two", "other:host:3"]
       'default homeFilters=false still shows favorites row when pinned',
       () async {
         final container = _container(
-          _Config(settings: const Settings(favoriteEntries: ['local:three'])),
+          _Config(
+            settings: const Settings(
+              home: HomeSettings(favoriteEntries: ['local:three']),
+            ),
+          ),
         );
         await container.read(configProvider.future);
 
@@ -139,8 +149,10 @@ favorite_entries = ["local:two", "other:host:3"]
       final container = _container(
         _Config(
           settings: const Settings(
-            homeFilters: true,
-            favoriteEntries: ['local:three', 'local:one'],
+            home: HomeSettings(
+              filters: true,
+              favoriteEntries: ['local:three', 'local:one'],
+            ),
           ),
         ),
       );
@@ -159,8 +171,7 @@ favorite_entries = ["local:two", "other:host:3"]
       final container = _container(
         _Config(
           settings: const Settings(
-            homeFilters: true,
-            favoriteEntries: ['local:three'],
+            home: HomeSettings(filters: true, favoriteEntries: ['local:three']),
           ),
         ),
       );
@@ -182,7 +193,7 @@ favorite_entries = ["local:two", "other:host:3"]
 
     test('nothing pinned, nothing added', () async {
       final container = _container(
-        _Config(settings: const Settings(homeFilters: true)),
+        _Config(settings: const Settings(home: HomeSettings(filters: true))),
       );
       await container.read(configProvider.future);
 
@@ -196,9 +207,11 @@ favorite_entries = ["local:two", "other:host:3"]
       final container = _container(
         _Config(
           settings: const Settings(
-            homeFilters: true,
-            favoriteEntries: ['local:gone', 'local:two', 'local:one'],
-            hiddenEntryIds: {'local:two'},
+            home: HomeSettings(
+              filters: true,
+              favoriteEntries: ['local:gone', 'local:two', 'local:one'],
+              hiddenEntryIds: {'local:two'},
+            ),
           ),
         ),
       );
@@ -211,8 +224,10 @@ favorite_entries = ["local:two", "other:host:3"]
       final container = _container(
         _Config(
           settings: const Settings(
-            folderSources: {'local'},
-            favoriteEntries: ['local:two'],
+            home: HomeSettings(
+              folderSources: {'local'},
+              favoriteEntries: ['local:two'],
+            ),
           ),
         ),
       );
@@ -230,8 +245,7 @@ favorite_entries = ["local:two", "other:host:3"]
       final container = _container(
         _Config(
           settings: const Settings(
-            homeFilters: true,
-            favoriteEntries: ['local:two'],
+            home: HomeSettings(filters: true, favoriteEntries: ['local:two']),
           ),
         ),
       );
@@ -240,8 +254,8 @@ favorite_entries = ["local:two", "other:host:3"]
       await container.read(settingsActionsProvider).removeFromList('local:two');
 
       final persisted = container.read(configProvider).value!.settings;
-      expect(persisted.hiddenEntryIds, {'local:two'});
-      expect(persisted.favoriteEntries, isEmpty);
+      expect(persisted.home.hiddenEntryIds, {'local:two'});
+      expect(persisted.home.favoriteEntries, isEmpty);
       expect(_sectionIds(container), [
         ['local:one'],
         ['local:three'],
@@ -274,7 +288,7 @@ favorite_entries = ["local:two", "other:host:3"]
 
     test('Y pins the selected tile and persists it', () async {
       final (container, config, _) = await setUpShell(
-        const Settings(homeFilters: true),
+        const Settings(home: HomeSettings(filters: true)),
       );
       final shell = container.read(shellControllerProvider.notifier);
 
@@ -282,13 +296,13 @@ favorite_entries = ["local:two", "other:host:3"]
       await pumpEventQueue();
 
       expect(config.saved, hasLength(1));
-      expect(config.saved.single.settings.favoriteEntries, ['local:one']);
+      expect(config.saved.single.settings.home.favoriteEntries, ['local:one']);
       expect(_sectionIds(container).first, ['local:one']);
     });
 
     test('the cursor stays in its section when the row appears', () async {
       final (container, _, _) = await setUpShell(
-        const Settings(homeFilters: true),
+        const Settings(home: HomeSettings(filters: true)),
       );
       final shell = container.read(shellControllerProvider.notifier);
 
@@ -309,7 +323,7 @@ favorite_entries = ["local:two", "other:host:3"]
 
     test('Y twice unpins the tile', () async {
       final (container, config, _) = await setUpShell(
-        const Settings(homeFilters: true),
+        const Settings(home: HomeSettings(filters: true)),
       );
       final shell = container.read(shellControllerProvider.notifier);
 
@@ -320,13 +334,13 @@ favorite_entries = ["local:two", "other:host:3"]
       shell.navigate(NavKey.y);
       await pumpEventQueue();
 
-      expect(config.saved.last.settings.favoriteEntries, isEmpty);
+      expect(config.saved.last.settings.home.favoriteEntries, isEmpty);
       expect(_sectionIds(container).first, ['local:one', 'local:two']);
     });
 
     test('Y on the dock and on a folder pins nothing', () async {
       final (container, config, _) = await setUpShell(
-        const Settings(folderSources: {'local'}),
+        const Settings(home: HomeSettings(folderSources: {'local'})),
       );
       final shell = container.read(shellControllerProvider.notifier);
 

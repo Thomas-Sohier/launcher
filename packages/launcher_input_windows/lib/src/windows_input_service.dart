@@ -99,7 +99,7 @@ class WindowsInputService implements InputService {
   final _inputEvents = StreamController<DeviceInputEvent>.broadcast();
   final _keyEvents = StreamController<NavEvent>.broadcast();
   final _activityEvents = StreamController<void>.broadcast();
-  final _errorEvents = StreamController<String>.broadcast();
+  final _errorEvents = InputErrorChannel();
   final _isolationEvents = StreamController<InputIsolationStatus>.broadcast();
 
   final List<_XInputState?> _states = List<_XInputState?>.filled(4, null);
@@ -142,7 +142,7 @@ class WindowsInputService implements InputService {
   Stream<void> get onActivity => _activityEvents.stream;
 
   @override
-  Stream<String> get onError => _errorEvents.stream;
+  Stream<InputError> get onError => _errorEvents.stream;
 
   @override
   InputIsolationCapabilities get isolationCapabilities =>
@@ -429,7 +429,7 @@ class WindowsInputService implements InputService {
     if (_lastError == message) return;
     _lastError = message;
     _log.warning(message, null, stackTrace);
-    if (!_errorEvents.isClosed) _errorEvents.add(message);
+    _errorEvents.report(message);
   }
 
   Future<void> _dispose() async {

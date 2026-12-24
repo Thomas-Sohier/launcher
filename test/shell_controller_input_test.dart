@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 class _FakeConfig extends ConfigNotifier {
   @override
@@ -78,22 +79,90 @@ void main() {
     );
   });
 
-  test('shouldToastInputError ignores transient evdev errors only', () {
-    expect(
-      shouldToastInputError(
-        'Cannot read input device /dev/input/event21: '
-        'FileSystemException: Cannot open evdev node '
-        '(Permission denied (EACCES). Is user in the "input" group?)',
-      ),
-      isFalse,
-    );
-    expect(
-      shouldToastInputError(
-        'Cannot read input device /dev/input/event24: '
-        'FileSystemException: Cannot open evdev node (POSIX errno: 6)',
-      ),
-      isFalse,
-    );
-    expect(shouldToastInputError('InputPlumber: connection lost'), isTrue);
+  group('input errors', () {
+    Future<(ProviderContainer, ManualInputService)> shellWith({
+      required bool inputPlumber,
+      List<InputError> beforeShell = const [],
+    }) async {
+      final input = ManualInputService();
+      await input.start([]);
+      final container = ProviderContainer(
+        overrides: [
+          inputServiceProvider.overrideWithValue(input),
+          inputPlumberPresentProvider.overrideWithValue(inputPlumber),
+          appControllerProvider.overrideWithValue(null),
+          lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
+          compositorWarningProvider.overrideWithValue(null),
+          configProvider.overrideWith(_FakeConfig.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      addTearDown(input.dispose);
+      await container.read(configProvider.future);
+      beforeShell.forEach(input.sendError);
+      container.read(shellControllerProvider);
+      await pumpEventQueue();
+      return (container, input);
+    }
+
+    Future<List<String>> toasts(
+      List<InputError> errors, {
+      bool inputPlumber = false,
+    }) async {
+      final (container, input) = await shellWith(inputPlumber: inputPlumber);
+      final shown = <String>[];
+      container.listen(toastProvider, (_, toast) {
+        if (toast != null) shown.add(toast.message);
+      });
+      errors.forEach(input.sendError);
+      await pumpEventQueue();
+      return shown;
+    }
+
+    InputDeviceUnavailable node(int number, InputDeviceFailure reason) =>
+        InputDeviceUnavailable('/dev/input/event$number', reason);
+
+    test('a vanished device stays silent', () async {
+      expect(await toasts([node(1, InputDeviceFailure.vanished)]), isEmpty);
+    });
+
+    test('refused nodes show one toast naming the input group', () async {
+      final shown = await toasts([
+        for (var i = 0; i < 10; i++)
+          node(i, InputDeviceFailure.permissionDenied),
+      ]);
+      expect(shown, hasLength(1));
+      expect(shown.single, contains('« input »'));
+    });
+
+    test('refused nodes are expected under InputPlumber', () async {
+      final shown = await toasts([
+        node(1, InputDeviceFailure.permissionDenied),
+      ], inputPlumber: true);
+      expect(shown, isEmpty);
+    });
+
+    test('other failures are shown, with or without InputPlumber', () async {
+      for (final inputPlumber in [false, true]) {
+        final shown = await toasts([
+          node(21, InputDeviceFailure.other),
+        ], inputPlumber: inputPlumber);
+        expect(shown.single, contains('/dev/input/event21'));
+        expect(
+          await toasts([
+            const InputBackendError('InputPlumber: connection lost'),
+          ], inputPlumber: inputPlumber),
+          ['InputPlumber: connection lost'],
+        );
+      }
+    });
+
+    test('an error reported before the shell listens is not lost', () async {
+      final (container, _) = await shellWith(
+        inputPlumber: false,
+        beforeShell: [node(1, InputDeviceFailure.permissionDenied)],
+      );
+      expect(container.read(toastProvider)?.message, contains('« input »'));
+    });
   });
 }

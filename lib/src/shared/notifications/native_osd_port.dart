@@ -9,7 +9,7 @@ import 'dart:async';
 
 import 'package:launcher_daemon_client/launcher_daemon_client.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 
 /// Factory creating a [DaemonClient] bound to [socketPath] (overridable in
 /// tests to avoid real Unix sockets).

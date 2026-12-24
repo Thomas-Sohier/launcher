@@ -1,0 +1,19 @@
+#!/bin/sh
+# Refuse un push si `dart run tool/check.dart` échoue.
+# Activation, au choix de chacun :  git config core.hooksPath tool/hooks
+# Passer outre une fois :           git push --no-verify
+#
+# La vérification porte sur la copie de travail, pas sur les commits envoyés.
+
+# git exporte GIT_DIR et consorts aux hooks ; flutter lance son propre git, qui
+# les suivrait à la place du dépôt du SDK.
+unset $(git rev-parse --local-env-vars)
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if ! command -v flutter >/dev/null 2>&1; then
+  PATH="$HOME/flutter/bin:$PATH"
+  export PATH
+fi
+
+exec dart run tool/check.dart </dev/null

@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// Run from the workspace root: dart run tool/check.dart [--goldens].
 /// Requires flutter and dart on PATH on both Windows and Linux.
 /// Checks formatting (read-only), analysis, every package's Dart tests and the
-/// application's Flutter tests.
+/// application's Flutter tests. Independent steps run in parallel.
 Future<void> main(List<String> arguments) async {
   if (arguments.any((argument) => argument != '--goldens')) {
     stderr.writeln('Usage: dart run tool/check.dart [--goldens]');
@@ -14,47 +16,21 @@ Future<void> main(List<String> arguments) async {
     exitCode = 1;
     return;
   }
-  var failed = false;
-  Future<void> run(
-    String executable,
-    List<String> args, {
-    String? directory,
-  }) async {
-    stdout.writeln('\n${directory ?? '.'}: $executable ${args.join(' ')}');
-    final process = await Process.start(
-      executable,
-      args,
-      workingDirectory: directory,
-      runInShell: Platform.isWindows,
-      mode: ProcessStartMode.inheritStdio,
-    );
-    if (await process.exitCode != 0) failed = true;
-  }
-
-  // Read-only: --set-exit-if-changed alone would rewrite the files.
-  await run('dart', [
-    'format',
-    '--output=none',
-    '--set-exit-if-changed',
-    'lib',
-    'test',
-    'tool',
-    'packages',
-  ]);
-  await run('flutter', ['analyze', '--no-pub']);
-  for (final package in [
-    'launcher_input',
-    'launcher_linux_ffi',
-    'launcher_input_linux',
-    'launcher_input_windows',
-    'launcher_gamescope',
-    'launcher_input_inputplumber',
-    'launcher_daemon_client',
-  ]) {
-    await run('dart', ['test'], directory: 'packages/$package');
-  }
-  // A Flutter package: its tests need the Flutter engine.
-  await run('flutter', ['test', '--no-pub'], directory: 'packages/launcher_ui');
+  final dart = <_Step>[
+    for (final package in [
+      'launcher_input',
+      'launcher_linux_ffi',
+      'launcher_input_linux',
+      'launcher_input_windows',
+      'launcher_gamescope',
+      'launcher_input_inputplumber',
+      'launcher_daemon_client',
+    ])
+      _Step('dart', [
+        'test',
+        '--reporter=failures-only',
+      ], directory: 'packages/$package'),
+  ];
   final tests =
       Directory('test')
           .listSync()
@@ -68,13 +44,106 @@ Future<void> main(List<String> arguments) async {
           .map((file) => file.path)
           .toList()
         ..sort();
-  await run('flutter', ['test', '--no-pub', ...tests]);
+  // Started in this order: the longest first, so it does not end up alone.
+  final steps = [
+    _Step('flutter', [
+      'test',
+      '--no-pub',
+      '--reporter=failures-only',
+      ...tests,
+    ], label: 'flutter test (${tests.length} application test files)'),
+    _Step('flutter', ['analyze', '--no-pub']),
+    // A Flutter package: its tests need the Flutter engine.
+    _Step('flutter', [
+      'test',
+      '--no-pub',
+      '--reporter=failures-only',
+    ], directory: 'packages/launcher_ui'),
+    // Read-only: --set-exit-if-changed alone would rewrite the files.
+    _Step('dart', [
+      'format',
+      '--output=none',
+      '--set-exit-if-changed',
+      'lib',
+      'test',
+      'tool',
+      'packages',
+    ]),
+    ...dart,
+  ];
+  final failures = await _runAll(steps);
   if (!arguments.contains('--goldens')) {
     stdout.writeln(
-      'Golden comparisons excluded; use --goldens to include the existing visual references.',
+      '\nGolden comparisons excluded; use --goldens to include the existing visual references.',
     );
   }
-  exitCode = failed ? 1 : 0;
+  if (failures.isEmpty) {
+    stdout.writeln('\nAll ${steps.length} steps passed.');
+  } else {
+    stdout.writeln('\n=== ${failures.length} step(s) FAILED ===');
+    failures.forEach(stdout.write);
+  }
+  exitCode = failures.isEmpty ? 0 : 1;
+}
+
+/// One command of the check.
+class _Step {
+  _Step(this.executable, this.arguments, {this.directory, String? label})
+    : name =
+          '${directory ?? '.'}: '
+          '${label ?? '$executable ${arguments.join(' ')}'}';
+
+  final String executable;
+  final List<String> arguments;
+  final String? directory;
+  final String name;
+}
+
+/// Runs the steps a few at a time (each one starts its own Dart VMs, and the
+/// machine has to stay usable). The output of a step is printed in one block
+/// when it ends. Returns the blocks of the failed steps.
+Future<List<String>> _runAll(List<_Step> steps) async {
+  final jobs = (Platform.numberOfProcessors ~/ 3).clamp(1, 4);
+  stdout.writeln('Running ${steps.length} steps, $jobs at a time.');
+  final failures = <String>[];
+  var next = 0;
+  Future<void> worker() async {
+    while (next < steps.length) {
+      final step = steps[next++];
+      final watch = Stopwatch()..start();
+      final output = BytesBuilder(copy: false);
+      var code = 1;
+      try {
+        final process = await Process.start(
+          step.executable,
+          step.arguments,
+          workingDirectory: step.directory,
+          runInShell: Platform.isWindows,
+        );
+        await process.stdin.close();
+        final drained = Future.wait([
+          process.stdout.forEach(output.add),
+          process.stderr.forEach(output.add),
+        ]);
+        code = await process.exitCode;
+        await drained;
+      } on ProcessException catch (e) {
+        output.add(utf8.encode('$e\n'));
+      }
+      final text = const Utf8Decoder(
+        allowMalformed: true,
+      ).convert(output.takeBytes()).trimRight();
+      final seconds = (watch.elapsedMilliseconds / 1000).toStringAsFixed(1);
+      final block =
+          '\n--- ${code == 0 ? 'ok' : 'FAILED ($code)'} in $seconds s: '
+          '${step.name}\n${text.isEmpty ? '' : '$text\n'}';
+      stdout.write(block);
+      if (code != 0) failures.add(block);
+    }
+  }
+
+  await Future.wait([for (var i = 0; i < jobs; i++) worker()]);
+  return failures;
 }
 
 /// Real AF_UNIX sockets (Sway IPC, D-Bus) crash Windows 11 24H2 in afunix.sys

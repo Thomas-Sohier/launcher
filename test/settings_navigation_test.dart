@@ -4,11 +4,11 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/page_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
@@ -71,8 +71,7 @@ void main() {
     expect(
       controllers.selectableRowIndexesFor(
         const Settings(),
-        rumbleControl: true,
-        ledControl: true,
+        const MachineCapabilities(rumbleControl: true, ledControl: true),
       ),
       [1, 2, 3, 5, 6],
     );
@@ -89,7 +88,7 @@ void main() {
       isRowVisibleInList(
         controllers.rows,
         feedbackHeading,
-        screenBlanking: false,
+        const MachineCapabilities(),
       ),
       isFalse,
     );
@@ -97,8 +96,7 @@ void main() {
       isRowVisibleInList(
         controllers.rows,
         feedbackHeading,
-        screenBlanking: false,
-        rumbleControl: true,
+        const MachineCapabilities(rumbleControl: true),
       ),
       isTrue,
     );
@@ -106,8 +104,7 @@ void main() {
       isRowVisibleInList(
         controllers.rows,
         feedbackHeading,
-        screenBlanking: false,
-        ledControl: true,
+        const MachineCapabilities(ledControl: true),
       ),
       isTrue,
     );
@@ -118,27 +115,38 @@ void main() {
     final sleepHeading = power.rows.indexWhere((r) => r.label == 'Sleep');
     final batteryHeading = power.rows.indexWhere((r) => r.label == 'Battery');
     expect(
-      isRowVisibleInList(power.rows, sleepHeading, screenBlanking: false),
-      isFalse,
-    );
-    expect(
-      isRowVisibleInList(power.rows, batteryHeading, screenBlanking: false),
-      isFalse,
-    );
-    expect(
-      isRowVisibleInList(power.rows, sleepHeading, screenBlanking: true),
-      isTrue,
-    );
-    expect(
-      isRowVisibleInList(power.rows, batteryHeading, screenBlanking: true),
+      isRowVisibleInList(power.rows, sleepHeading, const MachineCapabilities()),
       isFalse,
     );
     expect(
       isRowVisibleInList(
         power.rows,
         batteryHeading,
-        screenBlanking: false,
-        hasBattery: true,
+        const MachineCapabilities(),
+      ),
+      isFalse,
+    );
+    expect(
+      isRowVisibleInList(
+        power.rows,
+        sleepHeading,
+        const MachineCapabilities(screenBlanking: true),
+      ),
+      isTrue,
+    );
+    expect(
+      isRowVisibleInList(
+        power.rows,
+        batteryHeading,
+        const MachineCapabilities(screenBlanking: true),
+      ),
+      isFalse,
+    );
+    expect(
+      isRowVisibleInList(
+        power.rows,
+        batteryHeading,
+        const MachineCapabilities(hasBattery: true),
       ),
       isTrue,
     );
@@ -146,8 +154,7 @@ void main() {
       isRowVisibleInList(
         power.rows,
         sleepHeading,
-        screenBlanking: false,
-        hasBattery: true,
+        const MachineCapabilities(hasBattery: true),
       ),
       isFalse,
     );
@@ -165,9 +172,24 @@ void main() {
     );
 
     expect(kSettingsSchema[powerIndex].isShown(), isFalse);
-    expect(kSettingsSchema[powerIndex].isShown(screenBlanking: true), isTrue);
-    expect(kSettingsSchema[powerIndex].isShown(chargeLimit: true), isTrue);
-    expect(kSettingsSchema[powerIndex].isShown(hasBattery: true), isTrue);
+    expect(
+      kSettingsSchema[powerIndex].isShown(
+        const MachineCapabilities(screenBlanking: true),
+      ),
+      isTrue,
+    );
+    expect(
+      kSettingsSchema[powerIndex].isShown(
+        const MachineCapabilities(chargeLimit: true),
+      ),
+      isTrue,
+    );
+    expect(
+      kSettingsSchema[powerIndex].isShown(
+        const MachineCapabilities(hasBattery: true),
+      ),
+      isTrue,
+    );
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -222,15 +244,14 @@ void main() {
     );
     expect(
       controllers.rows[guideIndex].isShown(
-        screenBlanking: false,
-        canLearnGuide: false,
+        const MachineCapabilities(canLearnGuide: false),
       ),
       isFalse,
     );
     expect(
       controllers.selectableRowIndexesFor(
         const Settings(),
-        canLearnGuide: false,
+        const MachineCapabilities(canLearnGuide: false),
       ),
       [1, 3],
     );
@@ -364,7 +385,9 @@ void main() {
     expect(
       statusBarSummary(
         view,
-        const Settings(showClock: false, showDate: true),
+        const Settings(
+          statusBar: StatusBarSettings(showClock: false, showDate: true),
+        ),
         en,
       ),
       'Hidden · 4 items',
@@ -372,7 +395,9 @@ void main() {
     expect(
       statusBarSummary(
         view,
-        const Settings(showClock: false, showDate: true),
+        const Settings(
+          statusBar: StatusBarSettings(showClock: false, showDate: true),
+        ),
         fr,
       ),
       'Masquée · 4 éléments',
@@ -381,11 +406,13 @@ void main() {
       statusBarSummary(
         view,
         const Settings(
-          showClock: false,
-          showDate: true,
-          showNetwork: false,
-          showBattery: false,
-          showControllerBattery: false,
+          statusBar: StatusBarSettings(
+            showClock: false,
+            showDate: true,
+            showNetwork: false,
+            showBattery: false,
+            showControllerBattery: false,
+          ),
         ),
         fr,
       ),
@@ -395,20 +422,30 @@ void main() {
     expect(automaticSourcesSummary(view, const Settings(), en), '3 active');
     expect(automaticSourcesSummary(view, const Settings(), fr), '3 actives');
     expect(
-      automaticSourcesSummary(view, const Settings(desktopSource: true), en),
+      automaticSourcesSummary(
+        view,
+        const Settings(sources: SourcesSettings(desktop: true)),
+        en,
+      ),
       '4 active',
     );
     expect(
-      automaticSourcesSummary(view, const Settings(desktopSource: true), fr),
+      automaticSourcesSummary(
+        view,
+        const Settings(sources: SourcesSettings(desktop: true)),
+        fr,
+      ),
       '4 actives',
     );
     expect(
       automaticSourcesSummary(
         view,
         const Settings(
-          steamSource: false,
-          flatpakSource: false,
-          emulationSource: false,
+          sources: SourcesSettings(
+            steam: false,
+            flatpak: false,
+            emulation: false,
+          ),
         ),
         en,
       ),
@@ -417,7 +454,9 @@ void main() {
     expect(
       automaticSourcesSummary(
         view,
-        const Settings(flatpakSource: false, emulationSource: false),
+        const Settings(
+          sources: SourcesSettings(flatpak: false, emulation: false),
+        ),
         fr,
       ),
       '1 active',
@@ -425,17 +464,23 @@ void main() {
 
     expect(autoEcoSummary(view, const Settings(), en), 'Off');
     expect(
-      autoEcoSummary(view, const Settings(batteryEcoEnabled: true), en),
+      autoEcoSummary(
+        view,
+        const Settings(eco: BatteryEcoSettings(enabled: true)),
+        en,
+      ),
       '≤ 15 % · 10 W · 30 FPS',
     );
     expect(
       autoEcoSummary(
         view,
         const Settings(
-          batteryEcoEnabled: true,
-          batteryEcoThresholdPercent: 20,
-          batteryEcoTdpWatts: 12,
-          batteryEcoFpsLimit: 40,
+          eco: BatteryEcoSettings(
+            enabled: true,
+            thresholdPercent: 20,
+            tdpWatts: 12,
+            fpsLimit: 40,
+          ),
         ),
         en,
       ),
@@ -443,7 +488,7 @@ void main() {
     );
   });
 
-  test('appearance holds accent colour, interface size and animations', () {
+  test('appearance holds accent, size, animations and quick menu', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
@@ -454,13 +499,19 @@ void main() {
     final rows = container.read(settingsNavProvider).category.rows;
     expect(
       [for (final row in rows) row.label],
-      ['Theme & readability', 'Accent colour', 'Interface size', 'Animations'],
+      [
+        'Theme & readability',
+        'Accent colour',
+        'Interface size',
+        'Animations',
+        'Complete quick menu',
+      ],
     );
     final shown = container
         .read(settingsNavProvider)
         .category
         .selectableRowIndexesFor(const Settings());
-    expect(shown, [1, 2, 3]);
+    expect(shown, [1, 2, 3, 4]);
     for (var row = 1; row < shown.length; row++) {
       expect(navigation.down(), isTrue);
       expect(container.read(settingsNavProvider).rowIndex, shown[row]);
@@ -491,29 +542,33 @@ void main() {
     expect(
       power.selectableRowIndexesFor(
         const Settings(),
-        screenBlanking: true,
-        chargeLimit: true,
+        const MachineCapabilities(screenBlanking: true, chargeLimit: true),
       ),
       [1, 3, 5],
     );
     expect(
       power.selectableRowIndexesFor(
         const Settings(),
-        screenBlanking: true,
-        chargeLimit: true,
-        hasBattery: true,
+        const MachineCapabilities(
+          screenBlanking: true,
+          chargeLimit: true,
+          hasBattery: true,
+        ),
       ),
       [1, 2, 3, 5, 6, 7, 8, 9],
     );
     final ecoRow = power.rows.firstWhere((r) => r.label == 'Auto eco mode');
     expect(
-      ecoRow.selectableSubRowIndexesFor(const Settings(), hasBattery: true),
+      ecoRow.selectableSubRowIndexesFor(
+        const Settings(),
+        const MachineCapabilities(hasBattery: true),
+      ),
       [0],
     );
     expect(
       ecoRow.selectableSubRowIndexesFor(
-        const Settings(batteryEcoEnabled: true),
-        hasBattery: true,
+        const Settings(eco: BatteryEcoSettings(enabled: true)),
+        const MachineCapabilities(hasBattery: true),
       ),
       [0, 1, 2, 3],
     );
@@ -550,7 +605,10 @@ void main() {
     final audio = kSettingsSchema.firstWhere((cat) => cat.title == 'Audio');
     final volume = audio.rows.firstWhere((r) => r.label == 'Effect volume');
     expect(volume.isEnabled(const Settings()), isTrue);
-    expect(volume.isEnabled(const Settings(soundEffects: false)), isFalse);
+    expect(
+      volume.isEnabled(const Settings(sound: SoundSettings(effects: false))),
+      isFalse,
+    );
   });
 
   test('library sources, local folders and launch config skip headings', () {
@@ -605,7 +663,7 @@ void main() {
       ]) {
         expect(row(label).navigates, isTrue, reason: label);
       }
-      const steamOff = Settings(steamSource: false);
+      const steamOff = Settings(sources: SourcesSettings(steam: false));
       expect(row('Close Steam after the game').isEnabled(steamOff), isFalse);
       expect(row('Tile order').description, isNotNull);
     },
@@ -632,7 +690,9 @@ void main() {
   test('controller focus skips a row that enabledWhen turns off', () {
     final container = ProviderContainer(
       overrides: [
-        settingsProvider.overrideWithValue(const Settings(soundEffects: false)),
+        settingsProvider.overrideWithValue(
+          const Settings(sound: SoundSettings(effects: false)),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -644,7 +704,7 @@ void main() {
 
     expect(
       kSettingsSchema[audio].selectableRowIndexesFor(
-        const Settings(soundEffects: false),
+        const Settings(sound: SoundSettings(effects: false)),
       ),
       isNot(contains(volume)),
     );
@@ -764,10 +824,7 @@ class _NoopRoutes implements ShellRoutes {
   void leaveControllers() {}
 
   @override
-  void openGameConfig({
-    CatalogApplication? game,
-    bool returnToSettings = false,
-  }) {}
+  void openGameConfig({required CatalogApplication game}) {}
 
   @override
   void leaveGameConfig() {}

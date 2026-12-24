@@ -14,12 +14,8 @@ const optiscalerUpscaler = EnhancementOption(
     ('FSR 3.1 runs natively in DX11 and is the best default on AMD handhelds. '
         'FSR 3.1 (DX12) bridges through DX11on12 to allow FSR 4 on supported '
         'GPUs.'),
-    ('Set your TARGET resolution in the game settings (for example 1920×1200 '
-        'or 2560×1600): OptiScaler renders lower internally and upscales while '
-        'keeping the HUD sharp.'),
-    ('Unlike Gamescope’s FSR filter (which expects a low in-game resolution), '
-        'leave Gamescope’s scaling filter on Smooth (Linear) so you do not '
-        'stack two upscalers.'),
+    ('Set the target resolution in the game and keep Gamescope’s scaling '
+        'filter on Smooth (Linear), so two upscalers do not stack.'),
   ],
   icon: Icons.high_quality_rounded,
   choices: [

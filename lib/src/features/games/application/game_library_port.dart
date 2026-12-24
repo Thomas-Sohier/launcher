@@ -7,7 +7,7 @@
 // selected in `providers/game_library_providers.dart`; see AGENTS.md
 // §Portabilité.
 
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 
 /// A folder that could not be read, or a library this platform lacks.

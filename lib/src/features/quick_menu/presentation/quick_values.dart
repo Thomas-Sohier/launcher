@@ -85,11 +85,7 @@ final quickRowViewProvider = Provider.autoDispose
       final perf = ref.watch(perfMenuProvider);
       final appId = perf.appId;
       final effectiveGyro = ref.watch(
-        controllerProfilesProvider.select(
-          (p) => appId == null
-              ? (p.global.gyro ?? GyroConfig.off)
-              : (p.forApp(appId).gyro ?? p.global.gyro ?? GyroConfig.off),
-        ),
+        controllerProfilesProvider.select((p) => p.gyroFor(appId)),
       );
       final values = _Values(
         strings,
@@ -203,8 +199,6 @@ class _Values {
       QuickRow.touchpad ||
       QuickRow.gyroscope ||
       QuickRow.performance ||
-      QuickRow.mako ||
-      QuickRow.optiscaler => '',
       QuickRow.advanced => '',
     };
   }

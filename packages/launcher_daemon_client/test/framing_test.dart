@@ -26,7 +26,7 @@ void main() {
 
     test('handles byte-by-byte fragmentation across header and payload', () {
       final message = <String, Object?>{
-        'event': DaemonEvents.snapshot,
+        'event': 'snapshot',
         'data': <String, Object?>{'title': 'Prey — 2017'},
       };
       final frame = encoder.encodeJson(message);
@@ -48,7 +48,7 @@ void main() {
         'result': <String, Object?>{},
       };
       final msg2 = <String, Object?>{
-        'event': DaemonEvents.guidePressed,
+        'event': 'guidePressed',
         'data': <String, Object?>{},
       };
       final msg3 = <String, Object?>{
@@ -70,7 +70,7 @@ void main() {
 
     test('handles split UTF-8 multi-byte characters cleanly', () {
       final message = <String, Object?>{
-        'event': DaemonEvents.activity,
+        'event': 'activity',
         'data': <String, Object?>{'kind': 'éèàç🎮'},
       };
       final frame = encoder.encodeJson(message);
@@ -151,63 +151,33 @@ void main() {
     });
   });
 
-  group('Protocol DTO value equality and JSON', () {
-    test('DaemonCommand deep equality and immutability', () {
-      final a = DaemonCommand(
-        DaemonCommands.launch,
-        params: const <String, Object?>{
-          'id': 'game:1',
-          'args': <Object?>['-f', '--fullscreen'],
-        },
-      );
-      final b = DaemonCommand(
-        DaemonCommands.launch,
-        params: const <String, Object?>{
-          'id': 'game:1',
-          'args': <Object?>['-f', '--fullscreen'],
-        },
-      );
-      expect(a, equals(b));
-      expect(a.hashCode, equals(b.hashCode));
-      expect(() => a.params['extra'] = true, throwsUnsupportedError);
+  group('Protocol DTOs', () {
+    test('DaemonCommand params are immutable', () {
+      final command = DaemonCommand.hello();
+      expect(() => command.params['extra'] = true, throwsUnsupportedError);
     });
 
-    test('DaemonResponse round-trips ok and error envelopes', () {
-      final ok = DaemonResponse.ok(
-        id: 7,
-        result: const <String, Object?>{'accepted': true},
-      );
-      expect(DaemonResponse.fromJson(ok.toJson()), equals(ok));
+    test('DaemonResponse parses ok and error envelopes', () {
+      final ok = DaemonResponse.fromJson(const <String, Object?>{
+        'id': 7,
+        'ok': true,
+        'result': <String, Object?>{'shown': true},
+      });
+      expect(ok.ok, isTrue);
+      expect(ok.result, <String, Object?>{'shown': true});
 
-      const err = DaemonResponse.error(
-        id: 8,
-        error: DaemonErrorDto(
-          code: DaemonErrorCodes.invalidState,
-          message: 'cannot close',
-        ),
-      );
-      expect(DaemonResponse.fromJson(err.toJson()), equals(err));
-      expect(err.ok, isFalse);
+      final error = DaemonResponse.fromJson(const <String, Object?>{
+        'id': 8,
+        'ok': false,
+        'error': <String, Object?>{'code': 'invalid_request', 'message': 'no'},
+      });
+      expect(error.ok, isFalse);
+      expect(error.error!.code, 'invalid_request');
     });
 
-    test('DaemonSnapshotDto and DaemonOsdRequest round-trip cleanly', () {
-      const snapshot = DaemonSnapshotDto(
-        state: 'paused',
-        applicationId: 'steam:480430',
-        title: 'Prey',
-        guideState: 'open',
-        inputIsolationState: 'acquired',
-        inputIsolationGeneration: 4,
-        applicationInFront: true,
-      );
-      expect(DaemonSnapshotDto.fromJson(snapshot.toJson()), equals(snapshot));
-
-      const osd = DaemonOsdRequest(
-        kind: DaemonOsdKind.volume,
-        level: 45,
-        durationMs: 1500,
-      );
-      expect(DaemonOsdRequest.fromJson(osd.toJson()), equals(osd));
+    test('DaemonOsdRequest omits absent fields', () {
+      const osd = DaemonOsdRequest(kind: DaemonOsdKind.volume, level: 45);
+      expect(osd.toJson(), <String, Object?>{'kind': 'volume', 'level': 45});
     });
   });
 }

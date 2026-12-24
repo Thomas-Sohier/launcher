@@ -87,8 +87,6 @@ const quickIcons = <QuickRow, IconData>{
   QuickRow.fpsLimit: Icons.timer_rounded,
   QuickRow.scalingFilter: Icons.aspect_ratio_rounded,
   QuickRow.overlay: Icons.monitor_heart_rounded,
-  QuickRow.mako: Icons.animation_rounded,
-  QuickRow.optiscaler: Icons.high_quality_rounded,
   QuickRow.advanced: Icons.tune_rounded,
   QuickRow.tdp: Icons.bolt_rounded,
   QuickRow.gpuClock: Icons.developer_board_rounded,
@@ -113,8 +111,6 @@ const quickRowLabels = <QuickRow, String>{
   QuickRow.fpsLimit: 'FPS limit',
   QuickRow.scalingFilter: 'Image',
   QuickRow.overlay: 'Stats',
-  QuickRow.mako: 'MAKO',
-  QuickRow.optiscaler: 'OptiScaler',
   QuickRow.advanced: 'Advanced',
   QuickRow.tdp: 'Power (TDP)',
   QuickRow.gpuClock: 'GPU clock',
@@ -259,9 +255,8 @@ HelpBubbleState? quickRowHelp(
   QuickRow.tdp => perfFieldHelp(PerfField.tdpWatts),
   QuickRow.gpuClock => perfFieldHelp(PerfField.gpuClockMhz),
   QuickRow.fpsLimit => perfFieldHelp(PerfField.fpsLimit),
-  QuickRow.mako ||
   QuickSectionToggle.mako => enhancementSystemHelp(mako_mod.mako, missing),
-  QuickRow.optiscaler || QuickSectionToggle.optiscaler => enhancementSystemHelp(
+  QuickSectionToggle.optiscaler => enhancementSystemHelp(
     opti_mod.optiscaler,
     missing,
   ),

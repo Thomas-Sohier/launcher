@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
@@ -16,7 +18,7 @@ import 'package:switch_launcher/src/features/catalog/application/sources/emulate
 import 'package:switch_launcher/src/features/catalog/application/sources/emulator_library.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/flatpak_apps.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -149,7 +151,9 @@ void main() {
 
     /// Ids of the whole catalogue, emulated games aside.
     Future<Set<String>> others([
-      Settings settings = const Settings(desktopSource: true),
+      Settings settings = const Settings(
+        sources: SourcesSettings(desktop: true),
+      ),
     ]) async {
       final env = SourceEnvironment(
         home: home,
@@ -202,7 +206,9 @@ void main() {
       roms();
       expect(
         await others(
-          const Settings(desktopSource: true, emulationSource: false),
+          const Settings(
+            sources: SourcesSettings(desktop: true, emulation: false),
+          ),
         ),
         listed,
       );
@@ -216,10 +222,12 @@ void main() {
       expect(
         await others(
           Settings(
-            desktopSource: true,
-            hiddenEntryIds: {
-              for (final game in games) 'emulation:${game.sourceId}',
-            },
+            sources: const SourcesSettings(desktop: true),
+            home: HomeSettings(
+              hiddenEntryIds: {
+                for (final game in games) 'emulation:${game.sourceId}',
+              },
+            ),
           ),
         ),
         {'desktop:path.desktop'},
@@ -239,9 +247,9 @@ void main() {
   });
 
   test('source_emulation defaults on and round-trips', () {
-    expect(const Settings().emulationSource, isTrue);
-    final off = const Settings().copyWith(emulationSource: false);
-    expect(Settings.fromMap(off.toMap()).emulationSource, isFalse);
+    expect(const Settings().sources.emulation, isTrue);
+    const off = Settings(sources: SourcesSettings(emulation: false));
+    expect(Settings.fromMap(off.toMap()).sources.emulation, isFalse);
   });
 
   test('Switch cover: title id of the base game, tinfoil.media', () {

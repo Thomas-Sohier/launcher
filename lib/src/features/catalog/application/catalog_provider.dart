@@ -1,13 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/home_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/emulated_system.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -114,7 +116,7 @@ final allSoftwareProvider = Provider<AllSoftwareFolder>((ref) {
 /// so a launch does not recompute the sections in configuration order.
 final _rowRecentProvider = Provider<List<String>>((ref) {
   final homeOrder = ref.watch(
-    settingsProvider.select((settings) => settings.homeOrder),
+    settingsProvider.select((settings) => settings.home.order),
   );
   return homeOrder == HomeOrder.recent
       ? ref.watch(launchOrderProvider)
@@ -158,10 +160,10 @@ final _baseSectionsProvider =
       // filtered there with L/R, which keeps following the history.
       final rowRecent = ref.watch(_rowRecentProvider);
       final limit = ref.watch(
-        settingsProvider.select((settings) => settings.homeRowLimit),
+        settingsProvider.select((settings) => settings.home.rowLimit),
       );
       final homeFilters = ref.watch(
-        settingsProvider.select((settings) => settings.homeFilters),
+        settingsProvider.select((settings) => settings.home.filters),
       );
       final strings = ref.watch(stringsProvider);
       // The "All software" grid follows the history: only a cut row needs it, so

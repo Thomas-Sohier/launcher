@@ -78,22 +78,22 @@ void main() {
       TomlDocument.parse('[settings]\nhome_row_limit = $value').toMap(),
     ).settings;
 
-    expect(const Settings().homeRowLimit, 12);
-    expect(parse('30').homeRowLimit, 30);
-    expect(parse('3').homeRowLimit, Settings.minHomeRowLimit);
-    expect(parse('500').homeRowLimit, Settings.maxHomeRowLimit);
-    expect(parse('"twenty"').homeRowLimit, Settings.defaultHomeRowLimit);
+    expect(const Settings().home.rowLimit, 12);
+    expect(parse('30').home.rowLimit, 30);
+    expect(parse('3').home.rowLimit, HomeSettings.minRowLimit);
+    expect(parse('500').home.rowLimit, HomeSettings.maxRowLimit);
+    expect(parse('"twenty"').home.rowLimit, HomeSettings.defaultRowLimit);
     final reloaded = LauncherConfig.fromMap(
       TomlDocument.parse(
         TomlDocument.fromMap(
           LauncherConfig(
-            settings: const Settings(homeRowLimit: 42),
+            settings: const Settings(home: HomeSettings(rowLimit: 42)),
             sections: const [],
           ).toMap(),
         ).toString(),
       ).toMap(),
     );
-    expect(reloaded.settings.homeRowLimit, 42);
+    expect(reloaded.settings.home.rowLimit, 42);
   });
 
   test('grid_columns parses within 3..10, else 5, and round-trips', () {
@@ -101,33 +101,37 @@ void main() {
       TomlDocument.parse('[settings]\ngrid_columns = $value').toMap(),
     ).settings;
 
-    expect(const Settings().gridColumns, 5);
-    expect(parse('7').gridColumns, 7);
-    expect(parse('1').gridColumns, Settings.minGridColumns);
-    expect(parse('40').gridColumns, Settings.maxGridColumns);
-    expect(parse('"five"').gridColumns, Settings.defaultGridColumns);
+    expect(const Settings().home.gridColumns, 5);
+    expect(parse('7').home.gridColumns, 7);
+    expect(parse('1').home.gridColumns, HomeSettings.minGridColumns);
+    expect(parse('40').home.gridColumns, HomeSettings.maxGridColumns);
+    expect(parse('"five"').home.gridColumns, HomeSettings.defaultGridColumns);
     final reloaded = LauncherConfig.fromMap(
       TomlDocument.parse(
         TomlDocument.fromMap(
           LauncherConfig(
-            settings: const Settings(gridColumns: 8),
+            settings: const Settings(home: HomeSettings(gridColumns: 8)),
             sections: const [],
           ).toMap(),
         ).toString(),
       ).toMap(),
     );
-    expect(reloaded.settings.gridColumns, 8);
+    expect(reloaded.settings.home.gridColumns, 8);
   });
 
   test('a row is cut at the limit, plus the All software tile', () async {
-    final (short, _) = await _setUp(const Settings(homeRowLimit: 6));
+    final (short, _) = await _setUp(
+      const Settings(home: HomeSettings(rowLimit: 6)),
+    );
     expect(_rowLength(short), 7);
     expect(
       short.read(sectionsProvider).single.entries.last,
       isA<AllSoftwareFolder>(),
     );
 
-    final (long, _) = await _setUp(const Settings(homeRowLimit: 30));
+    final (long, _) = await _setUp(
+      const Settings(home: HomeSettings(rowLimit: 30)),
+    );
     expect(_rowLength(long), 30);
   });
 
@@ -172,7 +176,7 @@ void main() {
       press(NavKey.a);
       await pumpEventQueue();
       expect(editValue(container), isNull);
-      expect(config.saved.single.homeRowLimit, 24);
+      expect(config.saved.single.home.rowLimit, 24);
       expect(_rowLength(container), 25);
     });
 
@@ -181,18 +185,18 @@ void main() {
 
       press(NavKey.a);
       press(NavKey.l);
-      expect(editValue(container), Settings.minHomeRowLimit);
+      expect(editValue(container), HomeSettings.minRowLimit);
       press(NavKey.left);
-      expect(editValue(container), Settings.minHomeRowLimit);
+      expect(editValue(container), HomeSettings.minRowLimit);
       for (var i = 0; i < 12; i++) {
         press(NavKey.r);
       }
       press(NavKey.right);
-      expect(editValue(container), Settings.maxHomeRowLimit);
+      expect(editValue(container), HomeSettings.maxRowLimit);
 
       press(NavKey.a);
       await pumpEventQueue();
-      expect(config.saved.single.homeRowLimit, Settings.maxHomeRowLimit);
+      expect(config.saved.single.home.rowLimit, HomeSettings.maxRowLimit);
     });
 
     test(
@@ -206,7 +210,7 @@ void main() {
         await pumpEventQueue();
         expect(editValue(container), isNull);
         expect(container.read(settingsNavProvider).onContent, isTrue);
-        expect(container.read(settingsProvider).homeRowLimit, 12);
+        expect(container.read(settingsProvider).home.rowLimit, 12);
 
         press(NavKey.a);
         press(NavKey.a);

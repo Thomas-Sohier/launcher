@@ -53,13 +53,13 @@ class ControllersErrorNotifier extends Notifier<ControllersError?> {
   }
 
   void report(Object error) {
-    final detail = '$error';
-    final lower = detail.toLowerCase();
-    final kind = lower.contains('permission') || lower.contains('eacces')
-        ? ControllersErrorKind.accessDenied
-        : lower.contains('not found') || lower.contains('enoent')
-        ? ControllersErrorKind.deviceGone
-        : ControllersErrorKind.device;
-    state = ControllersError(kind, detail);
+    final kind = switch (error) {
+      InputDeviceUnavailable(reason: InputDeviceFailure.permissionDenied) =>
+        ControllersErrorKind.accessDenied,
+      InputDeviceUnavailable(reason: InputDeviceFailure.vanished) =>
+        ControllersErrorKind.deviceGone,
+      _ => ControllersErrorKind.device,
+    };
+    state = ControllersError(kind, '$error');
   }
 }

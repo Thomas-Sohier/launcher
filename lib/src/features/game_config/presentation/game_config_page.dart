@@ -4,7 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
@@ -829,7 +829,7 @@ class _GameConfigRow extends StatelessWidget {
   }
 
   GyroConfig get _effectiveGyro =>
-      controllerProfile.gyro ?? globalControllerProfile.gyro ?? GyroConfig.off;
+      controllerProfile.gyroOver(globalControllerProfile);
 
   (IconData?, bool, String, bool, bool, double?, String?)
   _gyroActivationRowData(AppStrings strings) {

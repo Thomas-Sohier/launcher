@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
@@ -35,7 +35,10 @@ void main() {
       ProviderScope(
         overrides: [
           settingsProvider.overrideWithValue(
-            const Settings(showClock: false, language: 'fr'),
+            const Settings(
+              statusBar: StatusBarSettings(showClock: false),
+              language: 'fr',
+            ),
           ),
           sectionsProvider.overrideWithValue([
             const MenuSection(name: 'Apps', entries: [one, two, three]),

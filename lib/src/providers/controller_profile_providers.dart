@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
@@ -207,7 +208,7 @@ class ControllerProfileApplier {
     final fallback = _defaultTarget();
     final effective = profiles.effectiveFor(appId, defaultTarget: fallback);
     final target = effective.targetGamepad ?? fallback;
-    final gyro = effective.gyro ?? GyroConfig.off;
+    final gyro = profiles.gyroFor(appId);
     await _pushIfChanged(port, target, effective.paddleMappings, gyro);
   }
 
@@ -222,7 +223,7 @@ class ControllerProfileApplier {
     if (_activeAppId != null) return;
     final fallback = _defaultTarget();
     final target = profiles.global.targetGamepad ?? fallback;
-    final gyro = profiles.global.gyro ?? GyroConfig.off;
+    final gyro = profiles.gyroFor(null);
     await _pushIfChanged(port, target, profiles.global.paddleMappings, gyro);
   }
 

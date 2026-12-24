@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/dock_action.dart';
@@ -34,12 +36,12 @@ CatalogApplication _app(String id, CatalogSourceKind kind, {String? group}) =>
 class _Config extends ConfigNotifier {
   @override
   Future<LauncherConfig> build() async => LauncherConfig(
-    settings: const Settings(homeFilters: true),
+    settings: const Settings(home: HomeSettings(filters: true)),
     sections: [
       MenuSection(
         name: 'Apps',
         entries: [
-          for (var i = 0; i <= Settings.defaultHomeRowLimit; i++)
+          for (var i = 0; i <= HomeSettings.defaultRowLimit; i++)
             MenuEntry(id: 'e$i', title: 'E$i', exec: 'e$i'),
         ],
       ),
@@ -163,7 +165,7 @@ void main() {
     /// Opens the "All software" tile, last of the first row.
     void openAllSoftware(ProviderContainer container) {
       final shell = container.read(shellControllerProvider.notifier);
-      for (var i = 0; i < Settings.defaultHomeRowLimit; i++) {
+      for (var i = 0; i < HomeSettings.defaultRowLimit; i++) {
         shell.navigate(NavKey.right);
       }
       shell.navigate(NavKey.a);

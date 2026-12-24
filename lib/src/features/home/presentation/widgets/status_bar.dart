@@ -8,6 +8,7 @@
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/home/models/status_bar_prefs.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
@@ -15,7 +16,6 @@ import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart'
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
-import 'package:switch_launcher/src/shared/widgets/battery_indicators.dart';
 import 'package:switch_launcher/src/shared/widgets/minute_ticker.dart';
 
 export 'package:switch_launcher/src/shared/widgets/minute_ticker.dart'

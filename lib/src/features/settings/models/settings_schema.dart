@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
+import 'package:switch_launcher/src/domain/home_order.dart';
+import 'package:switch_launcher/src/domain/led_mode.dart';
+import 'package:switch_launcher/src/domain/rumble_intensity.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
+import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_view.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -30,12 +35,7 @@ class RowDef {
     this.opensKeyboard = false,
     this.description,
     this.enabledWhen,
-    this.needsScreenBlanking = false,
-    this.needsChargeLimit = false,
-    this.needsBattery = false,
-    this.needsGuideLearning = false,
-    this.needsLedControl = false,
-    this.needsRumbleControl = false,
+    this.needs,
     this.system,
     this.option,
     this.subRows = const [],
@@ -66,23 +66,8 @@ class RowDef {
   /// effects); null means always.
   final bool Function(Settings settings)? enabledWhen;
 
-  /// Shown only where the launcher blanks the screen itself.
-  final bool needsScreenBlanking;
-
-  /// Shown only where the battery's charge can be limited.
-  final bool needsChargeLimit;
-
-  /// Shown only on machines with a battery.
-  final bool needsBattery;
-
-  /// Shown only where the input backend can learn a Guide button binding.
-  final bool needsGuideLearning;
-
-  /// Shown only where joystick ring LEDs are supported.
-  final bool needsLedControl;
-
-  /// Shown only where controller rumble intensity is supported.
-  final bool needsRumbleControl;
+  /// The row exists only on machines that pass this; null means all.
+  final bool Function(MachineCapabilities machine)? needs;
 
   /// The graphics enhancement the row is about. Alone, the row explains it.
   final Enhancement? system;
@@ -105,23 +90,9 @@ class RowDef {
   bool opensHelp(EnhancementGaps missing) =>
       system != null && (option?.isMissing(missing) ?? true);
 
-  /// [missing]: the enhancements this machine lacks.
-  bool isShown({
-    required bool screenBlanking,
-    bool chargeLimit = false,
-    bool hasBattery = false,
-    bool canLearnGuide = true,
-    bool ledControl = false,
-    bool rumbleControl = false,
-    EnhancementGaps missing = const {},
-  }) =>
-      (screenBlanking || !needsScreenBlanking) &&
-      (chargeLimit || !needsChargeLimit) &&
-      (hasBattery || !needsBattery) &&
-      (canLearnGuide || !needsGuideLearning) &&
-      (ledControl || !needsLedControl) &&
-      (rumbleControl || !needsRumbleControl) &&
-      (option == null || !missing.containsKey(system!.id));
+  bool isShown([MachineCapabilities machine = const MachineCapabilities()]) =>
+      (needs?.call(machine) ?? true) &&
+      (option == null || !machine.missingEnhancements.containsKey(system!.id));
 
   /// Whether the row is active under [settings].
   bool isEnabled(Settings settings) => enabledWhen?.call(settings) ?? true;
@@ -129,8 +100,15 @@ class RowDef {
   /// Colour shown before the value (accent row).
   final Color Function(Settings settings)? swatch;
 
-  /// On/off setting drawn as a switch instead of the value text.
-  final bool Function(SettingsView view, Settings settings)? toggle;
+  /// An on/off setting, drawn as a switch: A flips it and saves at once.
+  final RowToggle<Settings>? toggle;
+
+  /// State of the row's switch; null shows its value instead.
+  bool? switchState(SettingsView view, Settings settings) => switch (action) {
+    // The machine keeps this one, not the configuration.
+    SettingsRowAction.toggleChargeLimit => view.chargeLimit == ChargeLimit.on,
+    _ => toggle?.read(settings),
+  };
 
   /// 0..1 drawn as a level bar before the value (volume).
   final double Function(Settings settings)? level;
@@ -140,102 +118,56 @@ class RowDef {
 
   /// Informational rows and section headings are skipped by controller focus.
   bool get isSelectable =>
-      (action != null || editor != null || system != null || isSubMenu) &&
+      (action != null ||
+          editor != null ||
+          toggle != null ||
+          system != null ||
+          isSubMenu) &&
       !isSectionHeading;
 
   /// Indexes of [subRows] that can take controller focus under [settings].
   List<int> selectableSubRowIndexesFor(
-    Settings settings, {
-    bool screenBlanking = false,
-    bool chargeLimit = false,
-    bool hasBattery = false,
-    bool canLearnGuide = true,
-    bool ledControl = false,
-    bool rumbleControl = false,
-    EnhancementGaps missing = const {},
-  }) => selectableRowIndexesIn(
+    Settings settings, [
+    MachineCapabilities machine = const MachineCapabilities(),
+  ]) => selectableRowIndexesIn(
     subRows,
     settings,
+    machine,
     browsable: browsableSubPage,
-    screenBlanking: screenBlanking,
-    chargeLimit: chargeLimit,
-    hasBattery: hasBattery,
-    canLearnGuide: canLearnGuide,
-    ledControl: ledControl,
-    rumbleControl: rumbleControl,
-    missing: missing,
   );
 }
 
-/// Whether row [index] in [rows] should be rendered under these capabilities.
-/// A section heading is shown only when at least one non-heading row before
-/// the next heading is shown.
+/// Whether row [index] in [rows] should be rendered on [machine]. A section
+/// heading is shown only when at least one non-heading row before the next
+/// heading is shown.
 bool isRowVisibleInList(
   List<RowDef> rows,
-  int index, {
-  required bool screenBlanking,
-  bool chargeLimit = false,
-  bool hasBattery = false,
-  bool canLearnGuide = true,
-  bool ledControl = false,
-  bool rumbleControl = false,
-  EnhancementGaps missing = const {},
-}) {
+  int index,
+  MachineCapabilities machine,
+) {
   final row = rows[index];
   if (row.isSectionHeading) {
     for (var i = index + 1; i < rows.length; i++) {
       if (rows[i].isSectionHeading) break;
-      if (rows[i].isShown(
-        screenBlanking: screenBlanking,
-        chargeLimit: chargeLimit,
-        hasBattery: hasBattery,
-        canLearnGuide: canLearnGuide,
-        ledControl: ledControl,
-        rumbleControl: rumbleControl,
-        missing: missing,
-      )) {
-        return true;
-      }
+      if (rows[i].isShown(machine)) return true;
     }
     return false;
   }
-  return row.isShown(
-    screenBlanking: screenBlanking,
-    chargeLimit: chargeLimit,
-    hasBattery: hasBattery,
-    canLearnGuide: canLearnGuide,
-    ledControl: ledControl,
-    rumbleControl: rumbleControl,
-    missing: missing,
-  );
+  return row.isShown(machine);
 }
 
-/// Indexes of [rows] that can take controller focus under [settings] and the
-/// machine capabilities.
+/// Indexes of [rows] that can take controller focus under [settings] on
+/// [machine].
 List<int> selectableRowIndexesIn(
   List<RowDef> rows,
-  Settings settings, {
+  Settings settings,
+  MachineCapabilities machine, {
   bool browsable = false,
-  bool screenBlanking = false,
-  bool chargeLimit = false,
-  bool hasBattery = false,
-  bool canLearnGuide = true,
-  bool ledControl = false,
-  bool rumbleControl = false,
-  EnhancementGaps missing = const {},
 }) => [
   for (var i = 0; i < rows.length; i++)
     if ((rows[i].isSelectable || (browsable && !rows[i].isSectionHeading)) &&
         rows[i].isEnabled(settings) &&
-        rows[i].isShown(
-          screenBlanking: screenBlanking,
-          chargeLimit: chargeLimit,
-          hasBattery: hasBattery,
-          canLearnGuide: canLearnGuide,
-          ledControl: ledControl,
-          rumbleControl: rumbleControl,
-          missing: missing,
-        ))
+        rows[i].isShown(machine))
       i,
 ];
 
@@ -263,30 +195,10 @@ class CatDef {
   /// screen. A on such a row only plays the boundary sound.
   final bool browsable;
 
-  /// Whether at least one row of this category is shown on this machine.
-  bool isShown({
-    bool screenBlanking = false,
-    bool chargeLimit = false,
-    bool hasBattery = false,
-    bool canLearnGuide = true,
-    bool ledControl = false,
-    bool rumbleControl = false,
-    EnhancementGaps missing = const {},
-  }) =>
+  /// Whether at least one row of this category is shown on [machine].
+  bool isShown([MachineCapabilities machine = const MachineCapabilities()]) =>
       listsApplications ||
-      rows.any(
-        (row) =>
-            !row.isSectionHeading &&
-            row.isShown(
-              screenBlanking: screenBlanking,
-              chargeLimit: chargeLimit,
-              hasBattery: hasBattery,
-              canLearnGuide: canLearnGuide,
-              ledControl: ledControl,
-              rumbleControl: rumbleControl,
-              missing: missing,
-            ),
-      );
+      rows.any((row) => !row.isSectionHeading && row.isShown(machine));
 
   List<int> get selectableRowIndexes => [
     for (var i = 0; i < rows.length; i++)
@@ -296,26 +208,9 @@ class CatDef {
   /// [selectableRowIndexes] without the rows that are inactive under
   /// [settings] (`enabledWhen`) or hidden on this machine: the focus skips them.
   List<int> selectableRowIndexesFor(
-    Settings settings, {
-    bool screenBlanking = false,
-    bool chargeLimit = false,
-    bool hasBattery = false,
-    bool canLearnGuide = true,
-    bool ledControl = false,
-    bool rumbleControl = false,
-    EnhancementGaps missing = const {},
-  }) => selectableRowIndexesIn(
-    rows,
-    settings,
-    browsable: browsable,
-    screenBlanking: screenBlanking,
-    chargeLimit: chargeLimit,
-    hasBattery: hasBattery,
-    canLearnGuide: canLearnGuide,
-    ledControl: ledControl,
-    rumbleControl: rumbleControl,
-    missing: missing,
-  );
+    Settings settings, [
+    MachineCapabilities machine = const MachineCapabilities(),
+  ]) => selectableRowIndexesIn(rows, settings, machine, browsable: browsable);
 }
 
 const settingsAccentChoices = <({String label, Color color})>[
@@ -382,14 +277,16 @@ final _avatarChoices = <ProfileAvatar>[
 
 final _avatarEditor = ChoiceEditor<Settings, ProfileAvatar>(
   options: _avatarChoices,
-  isCurrent: (s, avatar) => parseProfileAvatar(s.avatar) == avatar,
+  isCurrent: (s, avatar) => parseProfileAvatar(s.user.avatar) == avatar,
   apply: (s, avatar) => s.copyWith(
-    avatar: encodeProfileAvatar(avatar),
-    clearAvatar: avatar is AutomaticAvatar,
+    user: s.user.copyWith(
+      avatar: encodeProfileAvatar(avatar),
+      clearAvatar: avatar is AutomaticAvatar,
+    ),
   ),
   optionLabel: profileAvatarLabel,
   customLabel: (s, strings) =>
-      profileAvatarLabel(parseProfileAvatar(s.avatar), strings),
+      profileAvatarLabel(parseProfileAvatar(s.user.avatar), strings),
 );
 
 final _languageEditor = ChoiceEditor<Settings, String>(
@@ -408,25 +305,30 @@ final _accentEditor = ChoiceEditor<Settings, ({String label, Color color})>(
 
 final _tileRatioEditor = ChoiceEditor<Settings, ({String label, double ratio})>(
   options: settingsTileRatioChoices,
-  isCurrent: (s, choice) => (choice.ratio - s.tileAspectRatio).abs() < .01,
-  apply: (s, choice) => s.copyWith(tileAspectRatio: choice.ratio),
+  isCurrent: (s, choice) => (choice.ratio - s.home.tileAspectRatio).abs() < .01,
+  apply: (s, choice) =>
+      s.copyWith(home: s.home.copyWith(tileAspectRatio: choice.ratio)),
   optionLabel: (choice, strings) => strings.text(choice.label),
 );
 
 final _screenOffEditor = ChoiceEditor<Settings, int>(
-  options: Settings.screenOffChoices,
-  isCurrent: (s, minutes) => s.screenOffMinutes == minutes,
-  apply: (s, minutes) => s.copyWith(screenOffMinutes: minutes),
+  options: EnergySettings.screenOffChoices,
+  isCurrent: (s, minutes) => s.energy.screenOffMinutes == minutes,
+  apply: (s, minutes) =>
+      s.copyWith(energy: s.energy.copyWith(screenOffMinutes: minutes)),
   optionLabel: screenOffLabel,
-  customLabel: (s, strings) => screenOffLabel(s.screenOffMinutes, strings),
+  customLabel: (s, strings) =>
+      screenOffLabel(s.energy.screenOffMinutes, strings),
 );
 
 final _autoSleepEditor = ChoiceEditor<Settings, int>(
-  options: Settings.autoSleepChoices,
-  isCurrent: (s, minutes) => s.autoSleepMinutes == minutes,
-  apply: (s, minutes) => s.copyWith(autoSleepMinutes: minutes),
+  options: EnergySettings.autoSleepChoices,
+  isCurrent: (s, minutes) => s.energy.autoSleepMinutes == minutes,
+  apply: (s, minutes) =>
+      s.copyWith(energy: s.energy.copyWith(autoSleepMinutes: minutes)),
   optionLabel: screenOffLabel,
-  customLabel: (s, strings) => screenOffLabel(s.autoSleepMinutes, strings),
+  customLabel: (s, strings) =>
+      screenOffLabel(s.energy.autoSleepMinutes, strings),
 );
 
 final _ledModeEditor = ChoiceEditor<Settings, LedMode>(
@@ -453,48 +355,57 @@ final _rumbleIntensityEditor = ChoiceEditor<Settings, RumbleIntensity>(
 );
 
 final _lowBatteryWarningEditor = ChoiceEditor<Settings, int>(
-  options: Settings.lowBatteryWarningChoices,
-  isCurrent: (s, percent) => s.lowBatteryWarningPercent == percent,
-  apply: (s, percent) => s.copyWith(lowBatteryWarningPercent: percent),
+  options: EnergySettings.lowBatteryWarningChoices,
+  isCurrent: (s, percent) => s.energy.lowBatteryWarningPercent == percent,
+  apply: (s, percent) =>
+      s.copyWith(energy: s.energy.copyWith(lowBatteryWarningPercent: percent)),
   optionLabel: lowBatteryWarningLabel,
   customLabel: (s, strings) =>
-      lowBatteryWarningLabel(s.lowBatteryWarningPercent, strings),
+      lowBatteryWarningLabel(s.energy.lowBatteryWarningPercent, strings),
 );
 
 final _lowControllerBatteryWarningEditor = ChoiceEditor<Settings, int>(
-  options: Settings.lowBatteryWarningChoices,
-  isCurrent: (s, percent) => s.lowControllerBatteryWarningPercent == percent,
-  apply: (s, percent) =>
-      s.copyWith(lowControllerBatteryWarningPercent: percent),
+  options: EnergySettings.lowBatteryWarningChoices,
+  isCurrent: (s, percent) =>
+      s.energy.lowControllerBatteryWarningPercent == percent,
+  apply: (s, percent) => s.copyWith(
+    energy: s.energy.copyWith(lowControllerBatteryWarningPercent: percent),
+  ),
   optionLabel: lowBatteryWarningLabel,
-  customLabel: (s, strings) =>
-      lowBatteryWarningLabel(s.lowControllerBatteryWarningPercent, strings),
+  customLabel: (s, strings) => lowBatteryWarningLabel(
+    s.energy.lowControllerBatteryWarningPercent,
+    strings,
+  ),
 );
 
 final _ecoFpsEditor = ChoiceEditor<Settings, int>(
-  options: Settings.batteryEcoFpsChoices,
-  isCurrent: (s, fps) => s.batteryEcoFpsLimit == fps,
-  apply: (s, fps) => s.copyWith(batteryEcoFpsLimit: fps),
+  options: BatteryEcoSettings.fpsChoices,
+  isCurrent: (s, fps) => s.eco.fpsLimit == fps,
+  apply: (s, fps) => s.copyWith(eco: s.eco.copyWith(fpsLimit: fps)),
   optionLabel: ecoFpsLabel,
-  customLabel: (s, strings) => ecoFpsLabel(s.batteryEcoFpsLimit, strings),
+  customLabel: (s, strings) => ecoFpsLabel(s.eco.fpsLimit, strings),
 );
 
 String _refreshLabel(int hz, AppStrings strings) => '$hz Hz';
 
 final _acRefreshEditor = ChoiceEditor<Settings, int>(
-  options: Settings.powerSourceRefreshChoices,
-  isCurrent: (s, hz) => s.acRefreshRate == hz,
-  apply: (s, hz) => s.copyWith(acRefreshRate: hz),
+  options: PowerProfileSettings.refreshChoices,
+  isCurrent: (s, hz) => s.powerProfile.acRefreshRate == hz,
+  apply: (s, hz) =>
+      s.copyWith(powerProfile: s.powerProfile.copyWith(acRefreshRate: hz)),
   optionLabel: _refreshLabel,
-  customLabel: (s, strings) => _refreshLabel(s.acRefreshRate, strings),
+  customLabel: (s, strings) =>
+      _refreshLabel(s.powerProfile.acRefreshRate, strings),
 );
 
 final _batteryRefreshEditor = ChoiceEditor<Settings, int>(
-  options: Settings.powerSourceRefreshChoices,
-  isCurrent: (s, hz) => s.batteryRefreshRate == hz,
-  apply: (s, hz) => s.copyWith(batteryRefreshRate: hz),
+  options: PowerProfileSettings.refreshChoices,
+  isCurrent: (s, hz) => s.powerProfile.batteryRefreshRate == hz,
+  apply: (s, hz) =>
+      s.copyWith(powerProfile: s.powerProfile.copyWith(batteryRefreshRate: hz)),
   optionLabel: _refreshLabel,
-  customLabel: (s, strings) => _refreshLabel(s.batteryRefreshRate, strings),
+  customLabel: (s, strings) =>
+      _refreshLabel(s.powerProfile.batteryRefreshRate, strings),
 );
 
 final _targetGamepadEditor = ChoiceEditor<Settings, GamepadTarget>(
@@ -512,67 +423,75 @@ final _targetGamepadEditor = ChoiceEditor<Settings, GamepadTarget>(
 final _folderSourcesEditor = ChoiceEditor<Settings, bool>(
   options: const [false, true],
   isCurrent: (s, all) =>
-      CatalogOrganizer.grouped(s.folderSources).length ==
+      CatalogOrganizer.grouped(s.home.folderSources).length ==
       (all ? LibraryFilter.folders.length : 0),
   apply: (s, all) => s.copyWith(
-    folderSources: {
-      ...s.folderSources.where((name) => !CatalogOrganizer.isKnown(name)),
-      if (all) ...LibraryFilter.folders.map((category) => category.name),
-    },
+    home: s.home.copyWith(
+      folderSources: {
+        ...s.home.folderSources.where(
+          (name) => !CatalogOrganizer.isKnown(name),
+        ),
+        if (all) ...LibraryFilter.folders.map((category) => category.name),
+      },
+    ),
   ),
   optionLabel: (all, strings) => strings.text(all ? 'All sources' : 'None'),
-  customLabel: (s, strings) => folderSourcesLabel(s.folderSources, strings),
+  customLabel: (s, strings) =>
+      folderSourcesLabel(s.home.folderSources, strings),
 );
 
 final _homeOrderEditor = ChoiceEditor<Settings, HomeOrder>(
   options: HomeOrder.values,
-  isCurrent: (s, order) => s.homeOrder == order,
-  apply: (s, order) => s.copyWith(homeOrder: order),
+  isCurrent: (s, order) => s.home.order == order,
+  apply: (s, order) => s.copyWith(home: s.home.copyWith(order: order)),
   optionLabel: homeOrderLabel,
 );
 
 final _clockEditor = ChoiceEditor<Settings, ClockFormat?>(
   options: _clockChoices,
-  isCurrent: (s, format) =>
-      format == null ? !s.showClock : s.showClock && s.clockFormat == format,
+  isCurrent: (s, format) => format == null
+      ? !s.statusBar.showClock
+      : s.statusBar.showClock && s.statusBar.clockFormat == format,
   apply: (s, format) => format == null
-      ? s.copyWith(showClock: false)
-      : s.copyWith(showClock: true, clockFormat: format),
+      ? s.copyWith(statusBar: s.statusBar.copyWith(showClock: false))
+      : s.copyWith(
+          statusBar: s.statusBar.copyWith(showClock: true, clockFormat: format),
+        ),
   optionLabel: _clockChoiceLabel,
 );
 
 String statusBarSummary(SettingsView v, Settings s, AppStrings strings) {
   final count = [
-    s.showDate,
-    s.showNetwork,
-    s.showBattery,
-    s.showControllerBattery,
+    s.statusBar.showDate,
+    s.statusBar.showNetwork,
+    s.statusBar.showBattery,
+    s.statusBar.showControllerBattery,
   ].where((shown) => shown).length;
   return strings.statusBarSummary(
-    showClock: s.showClock,
-    h24: s.clockFormat == ClockFormat.h24,
+    showClock: s.statusBar.showClock,
+    h24: s.statusBar.clockFormat == ClockFormat.h24,
     itemCount: count,
   );
 }
 
 String automaticSourcesSummary(SettingsView v, Settings s, AppStrings strings) {
   final count = [
-    s.steamSource,
-    s.flatpakSource,
-    s.desktopSource,
-    s.emulationSource,
+    s.sources.steam,
+    s.sources.flatpak,
+    s.sources.desktop,
+    s.sources.emulation,
   ].where((enabled) => enabled).length;
   return strings.activeSourceCount(count);
 }
 
 String autoEcoSummary(SettingsView v, Settings s, AppStrings strings) =>
-    s.batteryEcoEnabled
-    ? '≤ ${s.batteryEcoThresholdPercent} % · ${s.batteryEcoTdpWatts} W · ${s.batteryEcoFpsLimit} FPS'
+    s.eco.enabled
+    ? '≤ ${s.eco.thresholdPercent} % · ${s.eco.tdpWatts} W · ${s.eco.fpsLimit} FPS'
     : strings.text('Off');
 
 String acBatterySummary(SettingsView v, Settings s, AppStrings strings) =>
-    s.acBatteryProfileEnabled
-    ? '${s.acTdpWatts} W/${s.acRefreshRate} Hz · ${s.batteryTdpWatts} W/${s.batteryRefreshRate} Hz'
+    s.powerProfile.enabled
+    ? '${s.powerProfile.acTdpWatts} W/${s.powerProfile.acRefreshRate} Hz · ${s.powerProfile.batteryTdpWatts} W/${s.powerProfile.batteryRefreshRate} Hz'
     : strings.text('Off');
 
 String systemInfoSummary(SettingsView v, Settings s, AppStrings strings) {
@@ -586,6 +505,15 @@ String systemInfoSummary(SettingsView v, Settings s, AppStrings strings) {
   return parts.isEmpty ? strings.text('Unknown') : parts.join(' · ');
 }
 
+bool _blanking(MachineCapabilities m) => m.screenBlanking;
+bool _blankingOnBattery(MachineCapabilities m) =>
+    m.screenBlanking && m.hasBattery;
+bool _chargeLimit(MachineCapabilities m) => m.chargeLimit;
+bool _battery(MachineCapabilities m) => m.hasBattery;
+bool _guideLearning(MachineCapabilities m) => m.canLearnGuide;
+bool _rumble(MachineCapabilities m) => m.rumbleControl;
+bool _leds(MachineCapabilities m) => m.ledControl;
+
 final List<CatDef> kSettingsSchema = [
   // --- Zone: Interface -------------------------------------------------------
   CatDef('Profile', Icons.account_circle_outlined, zone: 'Interface', [
@@ -593,7 +521,7 @@ final List<CatDef> kSettingsSchema = [
     RowDef(
       'Name',
       value: (v, s, strings) =>
-          s.userName.trim().isEmpty ? strings.text('Not set') : s.userName,
+          s.user.name.trim().isEmpty ? strings.text('Not set') : s.user.name,
       action: SettingsRowAction.editUserName,
       opensKeyboard: true,
     ),
@@ -622,13 +550,17 @@ final List<CatDef> kSettingsSchema = [
     ),
     RowDef(
       'Animations',
-      action: SettingsRowAction.toggleAnimations,
-      toggle: (v, s) => s.animations,
+      toggle: RowToggle(
+        read: (s) => s.animations,
+        apply: (s, {required on}) => s.copyWith(animations: on),
+      ),
     ),
     RowDef(
       'Complete quick menu',
-      action: SettingsRowAction.toggleQuickMenuComplete,
-      toggle: (v, s) => s.quickMenuComplete,
+      toggle: RowToggle(
+        read: (s) => s.quickMenuComplete,
+        apply: (s, {required on}) => s.copyWith(quickMenuComplete: on),
+      ),
       description: 'Show all expert controls by default in the quick menu',
     ),
   ]),
@@ -647,32 +579,36 @@ final List<CatDef> kSettingsSchema = [
     RowDef(
       'Tile shape',
       editor: _tileRatioEditor,
-      preview: (s) => s.tileAspectRatio,
+      preview: (s) => s.home.tileAspectRatio,
     ),
     RowDef(
       'Home filters',
-      action: SettingsRowAction.toggleHomeFilters,
-      toggle: (v, s) => s.homeFilters,
+      toggle: RowToggle(
+        read: (s) => s.home.filters,
+        apply: (s, {required on}) =>
+            s.copyWith(home: s.home.copyWith(filters: on)),
+      ),
       description: 'Switch between source rows on the home screen with L and R',
     ),
     const RowDef('Grid density', isSectionHeading: true),
     RowDef(
       'Tiles per row',
       editor: NumberEditor<Settings>(
-        minimum: Settings.minHomeRowLimit,
-        maximum: Settings.maxHomeRowLimit,
-        read: (s) => s.homeRowLimit,
-        apply: (s, limit) => s.copyWith(homeRowLimit: limit),
+        minimum: HomeSettings.minRowLimit,
+        maximum: HomeSettings.maxRowLimit,
+        read: (s) => s.home.rowLimit,
+        apply: (s, limit) => s.copyWith(home: s.home.copyWith(rowLimit: limit)),
       ),
     ),
     RowDef(
       'Grid columns',
       description: 'Tiles per row in a folder and in All software',
       editor: NumberEditor<Settings>(
-        minimum: Settings.minGridColumns,
-        maximum: Settings.maxGridColumns,
-        read: (s) => s.gridColumns,
-        apply: (s, columns) => s.copyWith(gridColumns: columns),
+        minimum: HomeSettings.minGridColumns,
+        maximum: HomeSettings.maxGridColumns,
+        read: (s) => s.home.gridColumns,
+        apply: (s, columns) =>
+            s.copyWith(home: s.home.copyWith(gridColumns: columns)),
       ),
     ),
     const RowDef('Screen elements', isSectionHeading: true),
@@ -684,38 +620,57 @@ final List<CatDef> kSettingsSchema = [
         RowDef('Clock', editor: _clockEditor),
         RowDef(
           'Date',
-          action: SettingsRowAction.toggleDate,
-          toggle: (v, s) => s.showDate,
+          toggle: RowToggle(
+            read: (s) => s.statusBar.showDate,
+            apply: (s, {required on}) =>
+                s.copyWith(statusBar: s.statusBar.copyWith(showDate: on)),
+          ),
         ),
         RowDef(
           'Network',
-          action: SettingsRowAction.toggleNetwork,
-          toggle: (v, s) => s.showNetwork,
+          toggle: RowToggle(
+            read: (s) => s.statusBar.showNetwork,
+            apply: (s, {required on}) =>
+                s.copyWith(statusBar: s.statusBar.copyWith(showNetwork: on)),
+          ),
         ),
         RowDef(
           'Battery',
-          action: SettingsRowAction.toggleBattery,
-          toggle: (v, s) => s.showBattery,
+          toggle: RowToggle(
+            read: (s) => s.statusBar.showBattery,
+            apply: (s, {required on}) =>
+                s.copyWith(statusBar: s.statusBar.copyWith(showBattery: on)),
+          ),
         ),
         RowDef(
           'Controller battery',
-          action: SettingsRowAction.toggleControllerBattery,
-          toggle: (v, s) => s.showControllerBattery,
+          toggle: RowToggle(
+            read: (s) => s.statusBar.showControllerBattery,
+            apply: (s, {required on}) => s.copyWith(
+              statusBar: s.statusBar.copyWith(showControllerBattery: on),
+            ),
+          ),
         ),
       ],
     ),
     RowDef(
       'Desktop button',
-      action: SettingsRowAction.toggleDesktopButton,
-      toggle: (v, s) => s.showDesktopButton,
+      toggle: RowToggle(
+        read: (s) => s.home.showDesktopButton,
+        apply: (s, {required on}) =>
+            s.copyWith(home: s.home.copyWith(showDesktopButton: on)),
+      ),
     ),
   ]),
   CatDef('Audio', Icons.volume_up_outlined, zone: 'Interface', [
     const RowDef('Interface', isSectionHeading: true),
     RowDef(
       'Sound effects',
-      action: SettingsRowAction.toggleSoundEffects,
-      toggle: (v, s) => s.soundEffects,
+      toggle: RowToggle(
+        read: (s) => s.sound.effects,
+        apply: (s, {required on}) =>
+            s.copyWith(sound: s.sound.copyWith(effects: on)),
+      ),
     ),
     RowDef(
       'Effect volume',
@@ -725,11 +680,12 @@ final List<CatDef> kSettingsSchema = [
         step: 5,
         largeStep: 20,
         format: percentLabel,
-        read: (s) => (s.soundVolume * 100).round(),
-        apply: (s, percent) => s.copyWith(soundVolume: percent / 100),
+        read: (s) => (s.sound.volume * 100).round(),
+        apply: (s, percent) =>
+            s.copyWith(sound: s.sound.copyWith(volume: percent / 100)),
       ),
-      level: (s) => s.soundVolume,
-      enabledWhen: (s) => s.soundEffects,
+      level: (s) => s.sound.volume,
+      enabledWhen: (s) => s.sound.effects,
     ),
   ]),
 
@@ -743,29 +699,45 @@ final List<CatDef> kSettingsSchema = [
       subRows: [
         RowDef(
           'Steam games',
-          action: SettingsRowAction.toggleSteamSource,
-          toggle: (v, s) => s.steamSource,
+          toggle: RowToggle(
+            read: (s) => s.sources.steam,
+            apply: (s, {required on}) =>
+                s.copyWith(sources: s.sources.copyWith(steam: on)),
+          ),
         ),
         RowDef(
           'Close Steam after the game',
-          action: SettingsRowAction.toggleCloseSteam,
-          toggle: (v, s) => s.closeSteamAfterGame,
-          enabledWhen: (s) => s.steamSource,
+          toggle: RowToggle(
+            read: (s) => s.sources.closeSteamAfterGame,
+            apply: (s, {required on}) => s.copyWith(
+              sources: s.sources.copyWith(closeSteamAfterGame: on),
+            ),
+          ),
+          enabledWhen: (s) => s.sources.steam,
         ),
         RowDef(
           'Flatpak applications',
-          action: SettingsRowAction.toggleFlatpakSource,
-          toggle: (v, s) => s.flatpakSource,
+          toggle: RowToggle(
+            read: (s) => s.sources.flatpak,
+            apply: (s, {required on}) =>
+                s.copyWith(sources: s.sources.copyWith(flatpak: on)),
+          ),
         ),
         RowDef(
           'Desktop entries',
-          action: SettingsRowAction.toggleDesktopSource,
-          toggle: (v, s) => s.desktopSource,
+          toggle: RowToggle(
+            read: (s) => s.sources.desktop,
+            apply: (s, {required on}) =>
+                s.copyWith(sources: s.sources.copyWith(desktop: on)),
+          ),
         ),
         RowDef(
           'Emulation',
-          action: SettingsRowAction.toggleEmulationSource,
-          toggle: (v, s) => s.emulationSource,
+          toggle: RowToggle(
+            read: (s) => s.sources.emulation,
+            apply: (s, {required on}) =>
+                s.copyWith(sources: s.sources.copyWith(emulation: on)),
+          ),
         ),
       ],
     ),
@@ -778,7 +750,8 @@ final List<CatDef> kSettingsSchema = [
     const RowDef('Local folders', isSectionHeading: true),
     RowDef(
       'Game folders',
-      value: (v, s, strings) => strings.folderCount(s.gameFolders.length),
+      value: (v, s, strings) =>
+          strings.folderCount(s.sources.gameFolders.length),
       action: SettingsRowAction.manageGameFolders,
       navigates: true,
     ),
@@ -823,7 +796,7 @@ final List<CatDef> kSettingsSchema = [
       'Guide button',
       value: (v, s, strings) => v.guideBinding.describe(),
       action: SettingsRowAction.reassignGuide,
-      needsGuideLearning: true,
+      needs: _guideLearning,
     ),
     RowDef(
       'Virtual controller',
@@ -831,98 +804,99 @@ final List<CatDef> kSettingsSchema = [
       description: 'DualSense enables native gyro and touchpad where supported',
     ),
     const RowDef('Feedback & lighting', isSectionHeading: true),
-    RowDef(
-      'Vibration',
-      editor: _rumbleIntensityEditor,
-      needsRumbleControl: true,
-    ),
-    RowDef('Joystick LEDs', editor: _ledModeEditor, needsLedControl: true),
+    RowDef('Vibration', editor: _rumbleIntensityEditor, needs: _rumble),
+    RowDef('Joystick LEDs', editor: _ledModeEditor, needs: _leds),
   ]),
   CatDef('Power & display', Icons.bolt_outlined, zone: 'Hardware & power', [
     const RowDef('Sleep', isSectionHeading: true),
     RowDef(
       'Screen off',
       editor: _screenOffEditor,
-      needsScreenBlanking: true,
+      needs: _blanking,
       description: 'Idle time on the home screen; the machine stays awake',
     ),
     RowDef(
       'Auto sleep',
       editor: _autoSleepEditor,
-      needsScreenBlanking: true,
-      needsBattery: true,
+      needs: _blankingOnBattery,
       description: 'After screen off on battery',
     ),
     RowDef(
       'Smart dock mode',
-      action: SettingsRowAction.toggleSmartDock,
-      toggle: (v, s) => s.smartDockEnabled,
-      needsScreenBlanking: true,
+      toggle: RowToggle(
+        read: (s) => s.energy.smartDock,
+        apply: (s, {required on}) =>
+            s.copyWith(energy: s.energy.copyWith(smartDock: on)),
+      ),
+      needs: _blanking,
       description:
           'Blanks internal screen and routes audio to HDMI on external display',
     ),
     const RowDef('Battery', isSectionHeading: true),
-    RowDef(
+    const RowDef(
       'Charge limit',
       action: SettingsRowAction.toggleChargeLimit,
-      toggle: (v, s) => v.chargeLimit == ChargeLimit.on,
-      needsChargeLimit: true,
+      needs: _chargeLimit,
       description: 'Stops before 100 % to spare the battery',
     ),
     RowDef(
       'Low battery warning',
       editor: _lowBatteryWarningEditor,
-      needsBattery: true,
+      needs: _battery,
     ),
     RowDef(
       'Controller low battery warning',
       editor: _lowControllerBatteryWarningEditor,
-      needsBattery: true,
+      needs: _battery,
     ),
     RowDef(
       'Auto eco mode',
       value: autoEcoSummary,
       navigates: true,
-      needsBattery: true,
+      needs: _battery,
       description: 'Caps power and frame rate when battery gets low',
       subRows: [
         RowDef(
           'Auto eco mode',
-          action: SettingsRowAction.toggleBatteryEco,
-          toggle: (v, s) => s.batteryEcoEnabled,
-          needsBattery: true,
+          toggle: RowToggle(
+            read: (s) => s.eco.enabled,
+            apply: (s, {required on}) =>
+                s.copyWith(eco: s.eco.copyWith(enabled: on)),
+          ),
+          needs: _battery,
           description: 'Caps power and frame rate when battery gets low',
         ),
         RowDef(
           'Eco threshold',
-          needsBattery: true,
-          enabledWhen: (s) => s.batteryEcoEnabled,
+          needs: _battery,
+          enabledWhen: (s) => s.eco.enabled,
           editor: NumberEditor<Settings>(
-            minimum: Settings.minBatteryEcoThresholdPercent,
-            maximum: Settings.maxBatteryEcoThresholdPercent,
+            minimum: BatteryEcoSettings.minThresholdPercent,
+            maximum: BatteryEcoSettings.maxThresholdPercent,
             step: 5,
             format: percentLabel,
-            read: (s) => s.batteryEcoThresholdPercent,
+            read: (s) => s.eco.thresholdPercent,
             apply: (s, percent) =>
-                s.copyWith(batteryEcoThresholdPercent: percent),
+                s.copyWith(eco: s.eco.copyWith(thresholdPercent: percent)),
           ),
         ),
         RowDef(
           'Eco TDP',
-          needsBattery: true,
-          enabledWhen: (s) => s.batteryEcoEnabled,
+          needs: _battery,
+          enabledWhen: (s) => s.eco.enabled,
           editor: NumberEditor<Settings>(
-            minimum: Settings.minBatteryEcoTdpWatts,
-            maximum: Settings.maxBatteryEcoTdpWatts,
+            minimum: BatteryEcoSettings.minTdpWatts,
+            maximum: BatteryEcoSettings.maxTdpWatts,
             format: ecoTdpLabel,
-            read: (s) => s.batteryEcoTdpWatts,
-            apply: (s, watts) => s.copyWith(batteryEcoTdpWatts: watts),
+            read: (s) => s.eco.tdpWatts,
+            apply: (s, watts) =>
+                s.copyWith(eco: s.eco.copyWith(tdpWatts: watts)),
           ),
         ),
         RowDef(
           'Eco FPS limit',
-          needsBattery: true,
-          enabledWhen: (s) => s.batteryEcoEnabled,
+          needs: _battery,
+          enabledWhen: (s) => s.eco.enabled,
           editor: _ecoFpsEditor,
         ),
       ],
@@ -931,51 +905,58 @@ final List<CatDef> kSettingsSchema = [
       'AC / Battery profile',
       value: acBatterySummary,
       navigates: true,
-      needsBattery: true,
+      needs: _battery,
       description: 'Switches TDP and refresh rate when plugged or unplugged',
       subRows: [
         RowDef(
           'AC / Battery profile',
-          action: SettingsRowAction.toggleAcBatteryProfile,
-          toggle: (v, s) => s.acBatteryProfileEnabled,
-          needsBattery: true,
+          toggle: RowToggle(
+            read: (s) => s.powerProfile.enabled,
+            apply: (s, {required on}) =>
+                s.copyWith(powerProfile: s.powerProfile.copyWith(enabled: on)),
+          ),
+          needs: _battery,
           description:
               'Switches TDP and refresh rate when plugged or unplugged',
         ),
         RowDef(
           'AC TDP',
-          needsBattery: true,
-          enabledWhen: (s) => s.acBatteryProfileEnabled,
+          needs: _battery,
+          enabledWhen: (s) => s.powerProfile.enabled,
           editor: NumberEditor<Settings>(
-            minimum: Settings.minPowerSourceTdpWatts,
-            maximum: Settings.maxPowerSourceTdpWatts,
+            minimum: PowerProfileSettings.minTdpWatts,
+            maximum: PowerProfileSettings.maxTdpWatts,
             format: ecoTdpLabel,
-            read: (s) => s.acTdpWatts,
-            apply: (s, watts) => s.copyWith(acTdpWatts: watts),
+            read: (s) => s.powerProfile.acTdpWatts,
+            apply: (s, watts) => s.copyWith(
+              powerProfile: s.powerProfile.copyWith(acTdpWatts: watts),
+            ),
           ),
         ),
         RowDef(
           'AC refresh rate',
-          needsBattery: true,
-          enabledWhen: (s) => s.acBatteryProfileEnabled,
+          needs: _battery,
+          enabledWhen: (s) => s.powerProfile.enabled,
           editor: _acRefreshEditor,
         ),
         RowDef(
           'Battery TDP',
-          needsBattery: true,
-          enabledWhen: (s) => s.acBatteryProfileEnabled,
+          needs: _battery,
+          enabledWhen: (s) => s.powerProfile.enabled,
           editor: NumberEditor<Settings>(
-            minimum: Settings.minPowerSourceTdpWatts,
-            maximum: Settings.maxPowerSourceTdpWatts,
+            minimum: PowerProfileSettings.minTdpWatts,
+            maximum: PowerProfileSettings.maxTdpWatts,
             format: ecoTdpLabel,
-            read: (s) => s.batteryTdpWatts,
-            apply: (s, watts) => s.copyWith(batteryTdpWatts: watts),
+            read: (s) => s.powerProfile.batteryTdpWatts,
+            apply: (s, watts) => s.copyWith(
+              powerProfile: s.powerProfile.copyWith(batteryTdpWatts: watts),
+            ),
           ),
         ),
         RowDef(
           'Battery refresh rate',
-          needsBattery: true,
-          enabledWhen: (s) => s.acBatteryProfileEnabled,
+          needs: _battery,
+          enabledWhen: (s) => s.powerProfile.enabled,
           editor: _batteryRefreshEditor,
         ),
       ],

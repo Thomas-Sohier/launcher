@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
+import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
-import 'package:switch_launcher/src/shared/widgets/battery_indicators.dart';
 
 class _FixedBatteries implements ControllerBatteryPort {
   const _FixedBatteries(this.values);

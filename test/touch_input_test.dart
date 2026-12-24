@@ -16,6 +16,8 @@ import 'package:switch_launcher/src/features/power/models/power_confirm_state.da
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
@@ -67,7 +69,16 @@ class _FakeConnectivity implements ConnectivityPort {
   }
 }
 
+/// A machine with one advanced setting, so the quick menu draws *Advanced*.
+class _AdvancedSettings extends QuickSettingsNotifier {
+  @override
+  QuickSettings build() => const QuickSettings(
+    gpuClock: GpuClockRange(min: 800, max: 2700, current: 800, manual: false),
+  );
+}
+
 Future<ProviderContainer> _shell({
+  bool advancedSettings = false,
   _FakeConnectivity? connectivity,
   List<MenuSection> sections = const [],
 }) async {
@@ -75,11 +86,15 @@ Future<ProviderContainer> _shell({
   await input.start([]);
   final container = ProviderContainer(
     overrides: [
+      if (advancedSettings)
+        quickSettingsProvider.overrideWith(_AdvancedSettings.new),
       inputServiceProvider.overrideWithValue(input),
       appControllerProvider.overrideWithValue(null),
       lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
       compositorWarningProvider.overrideWithValue(null),
-      settingsProvider.overrideWithValue(const Settings(showClock: false)),
+      settingsProvider.overrideWithValue(
+        const Settings(statusBar: StatusBarSettings(showClock: false)),
+      ),
       assetsRootProvider.overrideWithValue('/unused'),
       sectionsProvider.overrideWithValue(sections),
       powerPortProvider.overrideWithValue(_RecordingPower()),
@@ -155,7 +170,7 @@ void main() {
     });
 
     test('quick menu advanced row opens and closes in a single tap', () async {
-      final container = await _shell();
+      final container = await _shell(advancedSettings: true);
       final shell = container.read(shellControllerProvider.notifier);
       container.read(modalProvider.notifier).show(const QuickMenuState());
 

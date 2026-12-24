@@ -1,5 +1,5 @@
 name: launcher_daemon_client
-description: Pure Dart IPC protocol, framing, and reconnecting client for switch-launcherd.
+description: Pure Dart IPC protocol, framing, and client for switch-launcherd.
 version: 0.1.0
 publish_to: none
 resolution: workspace
@@ -8,6 +8,5 @@ environment:
 dependencies:
   logging: ^1.3.0
   meta: ^1.15.0
-  path: ^1.9.0
 dev_dependencies:
   test: ^1.25.0

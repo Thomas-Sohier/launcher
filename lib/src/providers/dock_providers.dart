@@ -100,7 +100,7 @@ class DockSyncNotifier extends Notifier<DockState> {
       fireImmediately: true,
     );
     ref.listen<bool>(
-      settingsProvider.select((s) => s.smartDockEnabled),
+      settingsProvider.select((s) => s.energy.smartDock),
       (_, __) => _scheduleSync(),
     );
 
@@ -113,7 +113,7 @@ class DockSyncNotifier extends Notifier<DockState> {
 
   Future<void> _sync() async {
     if (!ref.mounted) return;
-    final enabled = ref.read(settingsProvider).smartDockEnabled;
+    final enabled = ref.read(settingsProvider).energy.smartDock;
     final connected = ref.read(externalDisplayConnectedProvider).value ?? false;
     final shouldDock = enabled && connected;
 

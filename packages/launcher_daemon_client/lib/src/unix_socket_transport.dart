@@ -2,27 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:launcher_daemon_client/src/protocol.dart';
 import 'package:launcher_daemon_client/src/transport.dart';
-import 'package:path/path.dart' as p;
-
-/// Resolves the `switch-launcherd` Unix socket path from [environment].
-///
-/// Honors `SWITCH_LAUNCHER_DAEMON_SOCK` first, then falls back to
-/// `$XDG_RUNTIME_DIR/switch-launcher/daemon.sock`. Returns `null` if neither
-/// variable is set.
-String? resolveDaemonSocketPath({Map<String, String>? environment}) {
-  final env = environment ?? Platform.environment;
-  final override = env[kDaemonSocketEnvVar];
-  if (override != null && override.isNotEmpty) {
-    return override;
-  }
-  final runtimeDir = env['XDG_RUNTIME_DIR'];
-  if (runtimeDir == null || runtimeDir.isEmpty) {
-    return null;
-  }
-  return p.join(runtimeDir, kDefaultDaemonSocketDir, kDefaultDaemonSocketName);
-}
 
 /// `AF_UNIX` stream socket implementation of [DaemonTransport].
 ///

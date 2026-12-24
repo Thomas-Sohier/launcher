@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 

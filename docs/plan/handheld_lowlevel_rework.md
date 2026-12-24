@@ -1,4 +1,4 @@
-# Plan — Rework bas niveau pour handheld (Embedder natif + Daemon système)
+# Plan — Rework bas niveau pour handheld (Embedder natif + mini-OSD)
 
 > **Cible** : Legion Go (Bazzite / Gamescope 3.17, 2560×1600, 10–15 W) et Sway kiosk (Debian 12).
 > **Principe** : garder **Flutter + Riverpod 3** comme front de présentation unique, tout en sortant de GTK3 (`flutter_linux`) et du process monolithique pour la plomberie bas niveau.
@@ -15,14 +15,13 @@ Mesures actuelles sur Legion Go (voir `BUGS.md` et `docs/guide-window.md`) :
 
 ### Objectifs cibles
 
-| Métrique | Aujourd'hui | Cible après Phase 1 | Cible après Phase 2 |
-|---|---|---|---|
-| Raster p95 Accueil (2560×1600, Gamescope) | 25–40 ms | **< 4 ms** (zéro `glReadPixels`) | < 4 ms |
-| Raster p95 Overlay en jeu (10 W) | 2,8 ms (hack GLX/EGL) | **< 3 ms** (EGL pur, sans hack) | < 3 ms |
-| Frames soumises sur vue cachée | 0 (filtré Dart) + `SurfaceTrace` | **0 natif** (surface unmapped, sans `SurfaceTrace`) | 0 natif |
-| Réveils Flutter pour OSD volume/lum/batterie en jeu | Oui (`FlView` + Dart) | Oui | **0** (OSD SHM natif dans le daemon) |
-| Survie d'un jeu pausé si l'UI Flutter plante | Récupération au reboot (`FilePausedSessionStore`) | Idem | **Continuité totale** (daemon indépendant) |
-| Empreinte RAM du contrôleur en jeu | ~200 Mo (monolithe) | ~120 Mo (sans GTK + cache purgé) | **< 6 Mo** (daemon seul) + front déchargeable |
+| Métrique | Aujourd'hui | Cible après Phase 1 |
+|---|---|---|
+| Raster p95 Accueil (2560×1600, Gamescope) | 25–40 ms | **< 4 ms** (zéro `glReadPixels`) |
+| Raster p95 Overlay en jeu (10 W) | 2,8 ms (hack GLX/EGL) | **< 3 ms** (EGL pur, sans hack) |
+| Frames soumises sur vue cachée | 0 (filtré Dart) + `SurfaceTrace` | **0 natif** (surface unmapped, sans `SurfaceTrace`) |
+| Réveils Flutter pour OSD volume/lum/batterie en jeu | Oui (`FlView` + Dart) | **0** avec le mini-OSD natif (§ 5) |
+| Empreinte RAM en jeu | ~200 Mo (monolithe) | ~120 Mo (sans GTK + cache purgé) |
 
 ---
 
@@ -55,19 +54,15 @@ native/
     protocols/                  # XML wlr-layer-shell-unstable-v1, xdg-shell (générés via wayland-scanner)
     tests/                      # tests unitaires C++ (codec, state machine surfaces, mock EGL)
 
-  daemon/                       # Phase 2 : binaire switch-launcherd (< 6 Mo RSS, 0 GPU)
+  daemon/                       # mini-OSD (switch-launcherd) + helper batterie Legion Go
     CMakeLists.txt
     src/
-      main.cc                   # boucle epoll unique (signaux, socket IPC, pidfd, D-Bus, X11/Sway)
-      ipc_server.cc/.h          # Unix socket $XDG_RUNTIME_DIR/switch-launcher/daemon.sock
-      protocol.cc/.h            # framing u32 + JSON/CBOR (commandes & snapshots diffés)
-      lifecycle_fsm.cc/.h       # FSM AppController portée en C++ (launch, pause, resume, close)
-      process_cgroup.cc/.h      # fork/setsid, systemd scope D-Bus, cgroup.freeze/kill, pidfd
-      compositor_gamescope.cc   # X11 BASELAYER_APPID, STEAM_GAME, événements X11
-      compositor_sway.cc        # IPC Sway natif
-      input_global.cc/.h        # InputPlumber D-Bus + evdev fallback (EVIOCGRAB)
-      osd_wayland.cc/.h         # Mini-OSD SHM + Cairo sur zwlr-layer-shell-v1 (volume/lum/batterie)
-    tests/                      # tests unitaires C++ (FSM, framing IPC, mock compositor/process)
+      main.cc                   # boucle epoll (signaux, socket IPC, Wayland, timer OSD)
+      ipc_server.cc/.h          # serveur du socket Unix (--socket)
+      protocol.cc/.h            # framing u32 + JSON (hello, showOsd)
+      osd_wayland.cc/.h         # Mini-OSD SHM + Cairo sur zwlr-layer-shell-v1
+      legion_go_battery*.cc/.h  # binaire switch-launcher-legion-battery
+    tests/                      # protocole/IPC, OSD, batterie
 ```
 
 ---
@@ -161,94 +156,20 @@ native/
 
 ---
 
-## 5. Phase 2 — Daemon système (`native/daemon/`) + Mini-OSD natif
+## 5. Phase 2 — Daemon système : **abandonnée sauf mini-OSD**
 
-> **Avancement** : Vagues **D1–D3 prêtes côté code/tests** (spécification IPC v1 + `launcher_daemon_client`, `LifecycleControllerPort`, `DaemonLifecycleController` et sélection opt-in via `SWITCH_LAUNCHER_DAEMON_SOCK`, serveur C++20 `native/daemon/`, unité systemd `deploy/systemd/switch-launcherd.service` et mini-OSD SHM). **Reste à faire** : validation matérielle sur la Legion Go avant activation par défaut.
+Le daemon devait reprendre le cycle de vie, les cgroups, le compositeur et
+l'input global. Il a été écrit, jamais validé sur la console, puis retiré : c'était
+une copie C++ du code Dart à maintenir en double, qui contournait
+`EnhancedProcess` (ni MAKO, ni affinité CPU, ni échelle par jeu) et perdait la
+tuile « En pause » (`active == null`). `AppController` est la seule
+implémentation du cycle de vie.
 
-**But** : sortir le cycle de vie, les cgroups, l'input global et les OSD du process Flutter pour atteindre **< 6 Mo RSS en jeu**, **0 réveil Flutter sur OSD**, et **zéro jeu gelé orphelin**.
-
-> **Important** : la Phase 2 est **indépendante** de la Phase 1 (elle fonctionne aussi bien avec le runner GTK qu'avec l'embedder EGL), mais il est recommandé de l'exécuter après E3 pour profiter d'un socle C++20/CMake déjà rodé.
-
-### Vague D1 — Protocole IPC & Contrats Dart (parallélisable)
-
-#### Tâche D1.1 — Spécification & codec IPC (`docs/daemon-ipc.md` + `packages/launcher_daemon_client/`)
-- **Périmètre** :
-  - Définir un protocole simple et versionné sur socket Unix (`$XDG_RUNTIME_DIR/switch-launcher/daemon.sock`) :
-    - Framing : `uint32_t` big-endian (longueur) + payload JSON UTF-8 (facile à déboguer, < 10 µs pour des messages < 2 Ko ; zéro dépendance externe).
-    - **Requêtes Front → Daemon** (`id`, `cmd`, `params`) :
-      - `hello` (version protocole) → renvoie l'état complet courant (`LifecycleSnapshot`, `activeApp`, `osd`, `inputState`, `capabilities`).
-      - `launch` (`ApplicationLaunchSpec`, `id`, `title`), `cancelPendingLaunch`
-      - `guide`, `openGuideMenu`, `retainAtLauncher`, `returnToSession`, `closeActive`
-      - `openQuickMenu`, `closeQuickMenu`
-      - `setVolume`, `setBrightness`, `showOsd` (`kind`, `level` / `text`, `severity`)
-      - `updateOptions` (`launchTimeoutMs`, `closeTimeoutMs`, `closeSteamAfterGame`)
-    - **Événements Daemon → Front** (`event`, `data`) :
-      - `snapshot` (`LifecycleSnapshot` complet — émis uniquement sur changement réel)
-      - `signal` (`ControllerSignal` : `launching`, `guideMenu`, `pausedOverlay`, `home`, `error`)
-      - `error` (`LifecycleErrorKind`, `title`, `detail`)
-      - `nav` (`NavEvent` : touches manette filtrées pour le front uniquement quand le front a la main)
-      - `guidePressed` / `quickMenuPressed` / `activity`
-  - Créer le package Dart pur `packages/launcher_daemon_client/` (déclaré dans le `workspace:` racine) qui implémente le client socket asynchrone + reconnexion automatique (attention `AGENTS.md` : **aucun vrai socket Unix dans un test** — injecter le transport `Stream<Uint8List>` / `StreamSink<List<int>>` dans les tests !).
-- **Critères d'acceptation** :
-  - `docs/daemon-ipc.md` écrit.
-  - Tests unitaires Dart du framing, requêtes/réponses, reconnexion et désérialisation dans `packages/launcher_daemon_client/`.
-
-#### Tâche D1.2 — Abstraction `LifecycleControllerPort` côté app Flutter
-- **Périmètre** :
-  - Extraire une interface `LifecycleControllerPort` de la surface publique utilisée par `ShellController`, `SessionFollower`, `HomeContainer`, `compositor_providers.dart` (actuellement typée directement sur `AppController`).
-  - `AppController` existant implémente `LifecycleControllerPort` (mode intégré / tests / Windows).
-  - `DaemonLifecycleController` implémente `LifecycleControllerPort` via `launcher_daemon_client`.
-  - Sélection unique dans `lib/src/providers/compositor_providers.dart` : si `SWITCH_LAUNCHER_DAEMON_SOCK` (ou le socket par défaut) répond au démarrage → mode daemon ; sinon repli transparent sur `AppController` intégré.
-- **Critères d'acceptation** :
-  - `dart run tool/check.dart` 100 % vert.
-  - Un test widget avec faux `DaemonLifecycleController` valide le flux complet `launch → guide → retain → resume → close`.
-
----
-
-### Vague D2 — Cœur du Daemon C++20 (`native/daemon/`) (dépend de D1.1)
-
-#### Tâche D2.1 — `ProcessCgroup` + `LifecycleFsm` en C++20
-- **Périmètre** :
-  - Porter la logique de `lib/src/lifecycle/` dans `native/daemon/src/` :
-    - `process_cgroup.cc` : `fork`/`setsid`/`execve` (sans shell), création scope systemd via D-Bus (`org.freedesktop.systemd1.Manager.StartTransientUnit`, `BindsTo=switch-launcherd.service`), gel/dégel via `/sys/fs/cgroup/.../cgroup.freeze` (repli `kill(-pgid, SIGSTOP/SIGCONT)`), arrêt `SIGTERM` → `SIGKILL` + `cgroup.kill`, surveillance de fin via `pidfd_open` intégré à `epoll` (0 polling), lecture CPU/mémoire cgroup.
-    - `lifecycle_fsm.cc` : même machine à états exacte que `docs/SPEC.md` § 6.2 (`stopped → starting → running → pausing → paused → resuming → running`, `stopping`, `failed`), gestion `GuideInputCoordinator` (single-flight + génération) et `OverlayCoordinator`.
-  - Plus besoin de `FilePausedSessionStore` pour les crashs UI : si le client Flutter se déconnecte du socket, le daemon maintient la session intacte ; si le jeu était pausé et que le front ne revient pas sous N secondes (configurable, ex. 10 s), le daemon peut reprendre le jeu proprement.
-- **Critères d'acceptation** :
-  - Suite de tests C++ (`ctest`) couvrant toutes les transitions de la matrice `SPEC.md` § 6.12 bis avec mocks de process et compositeur.
-
-#### Tâche D2.2 — Compositeurs (Gamescope X11 / Sway IPC) & Input global dans le daemon
-- **Périmètre** :
-  - `compositor_gamescope.cc` : portage direct de `GamescopeCompositor` + `X11SessionGroup` (multi-XWayland `STEAM_MULTIPLE_XWAYLANDS=1`, `GAMESCOPECTRL_BASELAYER_APPID`, `STEAM_GAME`, `_NET_WM_PID`, `GAMESCOPE_FOCUSED_WINDOW`), intégré à l'`epoll` du daemon.
-  - `compositor_sway.cc` : client IPC Sway (`magic "i3-ipc"`, `SUBSCRIBE ["window"]`, `GET_TREE`, `RUN_COMMAND`), intégré à l'`epoll`.
-  - `input_global.cc` :
-    - Mode InputPlumber (D-Bus) : `InterceptMode`, `SetTargetDevices`, `SetInterceptActivation`, écoute `InputEvent`, reconnexion sur `NameOwnerChanged`/`InterfacesAdded`.
-    - Mode evdev Linux (`poll` dans `epoll` + `inotify` sur `/dev/input` + `EVIOCGRAB` sur isolation).
-    - Routage : ne relaie `NavEvent` sur le socket IPC que lorsqu'une surface du front est active (accueil, paramètres, Guide, menu rapide). En jeu, **0 octet envoyé sur le socket**, Flutter ne se réveille jamais !
-- **Critères d'acceptation** :
-  - Test d'intégration sur Sway headless : lancement d'une fausse appli, association fenêtre, `SIGSTOP`/`SIGCONT`, déconnexion/reconnexion du client IPC sans perdre la session.
-
----
-
-### Vague D3 — Mini-OSD natif & Mise en veille du front (dépend de D2)
-
-#### Tâche D3.1 — Mini-OSD Wayland SHM (`native/daemon/src/osd_wayland.cc`)
-- **Périmètre** :
-  - Surface `zwlr_layer_shell_v1` dédiée (`layer = OVERLAY`, ancrée haut-gauche pour volume/luminosité ou bas-centre pour alerte batterie, `keyboard_interactivity = NONE`, `wl_region` d'entrée **vide** pour laisser passer tous les clics/touches au jeu).
-  - Rendu CPU léger via `wl_shm` + **Cairo** (déjà installé : `cairo 1.16.0`) :
-    - Barre de volume / luminosité (identique visuellement à `LevelOsdLayer`, coin haut-gauche, auto-hide 1,5 s via `timerfd`).
-    - Toast d'alerte batterie faible (bas-centre, auto-hide 4 s).
-  - Surface créée à la demande et unmappée (`wl_surface_attach(null)`) dès expiration du timer → **0 GPU, 0 réveil Flutter, < 1 ms CPU par cran de volume**.
-  - Côté Dart : en mode daemon, `lowBatteryAlertsProvider` et `LevelOsdLayer` (quand `applicationOnScreenProvider == true`) délèguent au daemon (`showOsd`) au lieu d'ouvrir la `FlView` Guide en mode `notice`.
-- **Critères d'acceptation** :
-  - Test sur Sway headless : affichage volume 45 %, luminosité, alerte batterie, disparition automatique après 1,5 s sans réveiller Flutter.
-
-#### Tâche D3.2 — Unité systemd `switch-launcherd` & Mode veille profonde du front
-- **Périmètre** :
-  - Unité user systemd `deploy/systemd/switch-launcherd.service` + intégration dans `deploy/bazzite/` et `deploy/install.sh`.
-  - Stratégie mémoire en jeu (deux paliers configurables) :
-    1. **Palier 1 (défaut)** : front Flutter reste résident mais **0 frame**, surfaces unmappées, `imageCache` purgé, aucun flux IPC reçu pendant le jeu → 0 % CPU/GPU, retour instantané (< 16 ms) à l'appui Guide.
-    2. **Palier 2 (optionnel `hibernate_ui_in_game = true`)** : après 60 s en jeu sans ouverture de menu, le daemon peut suspendre ou fermer le front et le relancer sur appui Guide (à activer uniquement si le cold-start de l'embedder EGL est mesuré < 300 ms sur la Legion Go).
-  - Mesure finale sur Legion Go (RAM, CPU, FPS en jeu, latence ouverture Guide/Quick Menu, latence OSD volume).
+Il reste le **mini-OSD** (`switch-launcherd`, `docs/daemon-ipc.md`) : surface
+layer-shell SHM + Cairo, sans région d'entrée, démappée à l'expiration, lancée
+par `start-embedder.sh`. Volume, luminosité et alerte batterie s'affichent en
+jeu sans réveiller Flutter (`NativeOsdPort`). **Reste à faire** : validation sur
+la Legion Go.
 
 ---
 
@@ -265,23 +186,13 @@ flowchart LR
     E22 --> E31[E3.1 Bench]
     E22 --> E32[E3.2 Deploy & Legion Go]
   end
-
-  subgraph Phase2["Phase 2 — Daemon + Mini-OSD"]
-    D11[D1.1 Spec + Client IPC] --> D12[D1.2 LifecycleControllerPort]
-    D11 --> D21[D2.1 Process + FSM C++]
-    D11 --> D22[D2.2 Compositor + Input C++]
-    D21 --> D31[D3.1 Mini-OSD SHM]
-    D22 --> D31
-    D12 --> D32[D3.2 Systemd + Veille UI]
-    D31 --> D32
-  end
 ```
 
 ### Checklist de prompt pour chaque agent Helium
-Pour lancer un agent sur une tâche (ex. `E1.1`, `E1.2`, `D1.1`...) :
-1. **Un worktree/branche dédié** par tâche dans une même vague (`E1.1` // `E1.2`, `D2.1` // `D2.2`), fusion dans `main` entre deux vagues.
+Pour lancer un agent sur une tâche (ex. `E1.1`, `E1.2`...) :
+1. **Un worktree/branche dédié** par tâche dans une même vague (`E1.1` // `E1.2`), fusion dans `main` entre deux vagues.
 2. Lui fournir :
    - Le lien vers ce plan (`docs/plan/handheld_lowlevel_rework.md`) + la section exacte de sa tâche.
    - Rappel des règles `AGENTS.md` (notamment `export PATH="$HOME/flutter/bin:$PATH"`, zéro vrai socket Unix dans un test Dart, mise à jour de la doc dans le même commit).
    - Les commandes de validation exactes (`dart run tool/check.dart` et/ou `cmake --build` + `ctest`).
-3. **Validation humaine / console** obligatoire aux jalons **E3.2** (embedder sur Legion Go) et **D3.2** (daemon + mini-OSD sur Legion Go) via `docs/legion_go_runbook.md` avant de passer en défaut.
+3. **Validation humaine / console** obligatoire au jalon **E3.2** (embedder sur Legion Go) et pour le mini-OSD via `docs/legion_go_runbook.md` avant de passer en défaut.

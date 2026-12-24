@@ -81,7 +81,7 @@ const _exceptions = <({String file, String reason})>[
         'de profil, pas un style de widget',
   ),
   (
-    file: 'lib/src/config/config_model.dart',
+    file: 'lib/src/config/settings.dart',
     reason:
         "accent par défaut de la configuration : une valeur de réglage, lue "
         'par LauncherTheme(accent:), pas un style de widget',

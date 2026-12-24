@@ -58,111 +58,8 @@ class SettingsActions {
         if (!_input.canLearn) return _fail(_strings.cannotLearnGuide);
         _input.learnNext();
         ref.read(settingsNavProvider.notifier).setLearning(learning: true);
-      case SettingsRowAction.toggleSoundEffects:
-        final settings = ref.read(settingsProvider);
-        final enabled = !settings.soundEffects;
-        await _save(
-          settings.copyWith(soundEffects: enabled),
-          _strings.labelled(
-            'Sound effects',
-            _strings.text(enabled ? 'On' : 'Off'),
-          ),
-        );
-      case SettingsRowAction.toggleAnimations:
-        final settings = ref.read(settingsProvider);
-        final enabled = !settings.animations;
-        await _save(
-          settings.copyWith(animations: enabled),
-          _strings.labelled(
-            'Animations',
-            _strings.text(enabled ? 'On' : 'Off'),
-          ),
-        );
-      case SettingsRowAction.toggleQuickMenuComplete:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Complete quick menu',
-          settings.quickMenuComplete,
-          settings.copyWith(quickMenuComplete: !settings.quickMenuComplete),
-        );
       case SettingsRowAction.toggleChargeLimit:
         await _toggleChargeLimit();
-      case SettingsRowAction.toggleHomeFilters:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Home filters',
-          settings.homeFilters,
-          settings.copyWith(homeFilters: !settings.homeFilters),
-        );
-      case SettingsRowAction.toggleBatteryEco:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Auto eco mode',
-          settings.batteryEcoEnabled,
-          settings.copyWith(batteryEcoEnabled: !settings.batteryEcoEnabled),
-        );
-      case SettingsRowAction.toggleAcBatteryProfile:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'AC / Battery profile',
-          settings.acBatteryProfileEnabled,
-          settings.copyWith(
-            acBatteryProfileEnabled: !settings.acBatteryProfileEnabled,
-          ),
-        );
-      case SettingsRowAction.toggleSmartDock:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Smart dock mode',
-          settings.smartDockEnabled,
-          settings.copyWith(smartDockEnabled: !settings.smartDockEnabled),
-        );
-      case SettingsRowAction.toggleDate:
-        final settings = ref.read(settingsProvider);
-        await _save(
-          settings.copyWith(showDate: !settings.showDate),
-          _strings.labelled(
-            'Date',
-            _strings.text(settings.showDate ? 'Off' : 'On'),
-          ),
-        );
-      case SettingsRowAction.toggleNetwork:
-        final settings = ref.read(settingsProvider);
-        await _save(
-          settings.copyWith(showNetwork: !settings.showNetwork),
-          _strings.labelled(
-            'Network',
-            _strings.text(settings.showNetwork ? 'Off' : 'On'),
-          ),
-        );
-      case SettingsRowAction.toggleBattery:
-        final settings = ref.read(settingsProvider);
-        await _save(
-          settings.copyWith(showBattery: !settings.showBattery),
-          _strings.labelled(
-            'Battery',
-            _strings.text(settings.showBattery ? 'Off' : 'On'),
-          ),
-        );
-      case SettingsRowAction.toggleDesktopButton:
-        final settings = ref.read(settingsProvider);
-        await _save(
-          settings.copyWith(showDesktopButton: !settings.showDesktopButton),
-          _strings.labelled(
-            'Desktop button',
-            _strings.text(settings.showDesktopButton ? 'Off' : 'On'),
-          ),
-        );
-      case SettingsRowAction.toggleControllerBattery:
-        final settings = ref.read(settingsProvider);
-        final shown = !settings.showControllerBattery;
-        await _save(
-          settings.copyWith(showControllerBattery: shown),
-          _strings.labelled(
-            'Controller battery',
-            _strings.text(shown ? 'On' : 'Off'),
-          ),
-        );
       case SettingsRowAction.openControllers:
       case SettingsRowAction.openGameConfig:
         // Leaving Settings is the shell's business: `SettingsInput` routes this
@@ -176,44 +73,21 @@ class SettingsActions {
         ref.read(settingsNavProvider.notifier).openGameFolders();
       case SettingsRowAction.rescanGameFolders:
         await _rescanGameFolders();
-      case SettingsRowAction.toggleSteamSource:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Steam games',
-          settings.steamSource,
-          settings.copyWith(steamSource: !settings.steamSource),
-        );
-      case SettingsRowAction.toggleFlatpakSource:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Flatpak applications',
-          settings.flatpakSource,
-          settings.copyWith(flatpakSource: !settings.flatpakSource),
-        );
-      case SettingsRowAction.toggleDesktopSource:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Desktop entries',
-          settings.desktopSource,
-          settings.copyWith(desktopSource: !settings.desktopSource),
-        );
-      case SettingsRowAction.toggleEmulationSource:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Emulation',
-          settings.emulationSource,
-          settings.copyWith(emulationSource: !settings.emulationSource),
-        );
-      case SettingsRowAction.toggleCloseSteam:
-        final settings = ref.read(settingsProvider);
-        await _toggled(
-          'Close Steam after the game',
-          settings.closeSteamAfterGame,
-          settings.copyWith(closeSteamAfterGame: !settings.closeSteamAfterGame),
-        );
       case SettingsRowAction.refreshAppSources:
         _refreshAppSources();
     }
+  }
+
+  /// Flips the on/off setting of [row] and saves it.
+  Future<void> toggle(RowDef row) async {
+    final toggle = row.toggle;
+    if (toggle == null) return;
+    final settings = ref.read(settingsProvider);
+    final on = !toggle.read(settings);
+    await _save(
+      toggle.apply(settings, on: on),
+      _strings.labelled(row.label, _strings.text(on ? 'On' : 'Off')),
+    );
   }
 
   /// The machine keeps this one, not the configuration.
@@ -281,15 +155,18 @@ class SettingsActions {
   /// deleting its id from `hidden_entries` restores the tile.
   Future<void> removeFromList(String nodeId) async {
     final settings = ref.read(settingsProvider);
-    if (settings.hiddenEntryIds.contains(nodeId)) return;
+    if (settings.home.hiddenEntryIds.contains(nodeId)) return;
     await _save(
       settings.copyWith(
-        hiddenEntryIds: {...settings.hiddenEntryIds, nodeId},
-        // A tile that leaves the list cannot stay pinned in the favourites row.
-        favoriteEntries: [
-          for (final id in settings.favoriteEntries)
-            if (id != nodeId) id,
-        ],
+        home: settings.home.copyWith(
+          hiddenEntryIds: {...settings.home.hiddenEntryIds, nodeId},
+          // A tile that leaves the list cannot stay pinned in the favourites
+          // row.
+          favoriteEntries: [
+            for (final id in settings.home.favoriteEntries)
+              if (id != nodeId) id,
+          ],
+        ),
       ),
       _strings.text('Removed from the list'),
     );
@@ -300,11 +177,13 @@ class SettingsActions {
   /// leaves its own section.
   Future<void> toggleFavorite(String nodeId) async {
     final settings = ref.read(settingsProvider);
-    final favorites = [...settings.favoriteEntries];
+    final favorites = [...settings.home.favoriteEntries];
     final added = !favorites.remove(nodeId);
     if (added) favorites.add(nodeId);
     await _save(
-      settings.copyWith(favoriteEntries: favorites),
+      settings.copyWith(
+        home: settings.home.copyWith(favoriteEntries: favorites),
+      ),
       _strings.text(added ? 'Added to favourites' : 'Removed from favourites'),
     );
   }
@@ -329,12 +208,16 @@ class SettingsActions {
   /// Adds a folder picked in the browser; its games appear once it is scanned.
   Future<void> addGameFolder(String folder) async {
     final settings = ref.read(settingsProvider);
-    if (settings.gameFolders.contains(folder)) {
+    if (settings.sources.gameFolders.contains(folder)) {
       _fail(_strings.labelled('Folder already added', folder));
       return;
     }
     await _save(
-      settings.copyWith(gameFolders: [...settings.gameFolders, folder]),
+      settings.copyWith(
+        sources: settings.sources.copyWith(
+          gameFolders: [...settings.sources.gameFolders, folder],
+        ),
+      ),
       _strings.labelled('Folder added', folder),
     );
   }
@@ -344,10 +227,12 @@ class SettingsActions {
     final settings = ref.read(settingsProvider);
     await _save(
       settings.copyWith(
-        gameFolders: [
-          for (final kept in settings.gameFolders)
-            if (kept != folder) kept,
-        ],
+        sources: settings.sources.copyWith(
+          gameFolders: [
+            for (final kept in settings.sources.gameFolders)
+              if (kept != folder) kept,
+          ],
+        ),
       ),
       _strings.labelled('Folder removed', folder),
     );
@@ -501,7 +386,7 @@ class SettingsActions {
   }
 
   Future<void> _editUserName() async {
-    final name = ref.read(settingsProvider).userName;
+    final name = ref.read(settingsProvider).user.name;
     final answer = await ref
         .read(textEntryProvider.notifier)
         .open(
@@ -513,8 +398,9 @@ class SettingsActions {
         );
     final next = answer?.trim();
     if (next == null || next == name) return;
+    final settings = ref.read(settingsProvider);
     await _save(
-      ref.read(settingsProvider).copyWith(userName: next),
+      settings.copyWith(user: settings.user.copyWith(name: next)),
       _strings.labelled('Name', next),
     );
   }
@@ -594,11 +480,15 @@ class SettingsActions {
                 ),
             ],
             changeSettings: (settings) => settings.copyWith(
-              favoriteEntries: [
-                for (final favorite in settings.favoriteEntries)
-                  if (!listIds.contains(favorite)) favorite,
-              ],
-              hiddenEntryIds: settings.hiddenEntryIds.difference(listIds),
+              home: settings.home.copyWith(
+                favoriteEntries: [
+                  for (final favorite in settings.home.favoriteEntries)
+                    if (!listIds.contains(favorite)) favorite,
+                ],
+                hiddenEntryIds: settings.home.hiddenEntryIds.difference(
+                  listIds,
+                ),
+              ),
             ),
           );
       _toast(_strings.labelled('Application removed', title));
@@ -613,15 +503,10 @@ class SettingsActions {
   Future<void> setAvatarPicture(String picture) async {
     final settings = ref.read(settingsProvider);
     await _save(
-      settings.copyWith(avatar: picture),
+      settings.copyWith(user: settings.user.copyWith(avatar: picture)),
       _strings.labelled('Picture', p.basename(picture)),
     );
   }
-
-  Future<void> _toggled(String label, bool wasOn, Settings next) => _save(
-    next,
-    _strings.labelled(label, _strings.text(wasOn ? 'Off' : 'On')),
-  );
 
   void _refreshAppSources() {
     for (final kind in installedSourceKinds) {
@@ -631,7 +516,7 @@ class SettingsActions {
   }
 
   Future<void> _rescanGameFolders() async {
-    if (ref.read(settingsProvider).gameFolders.isEmpty) {
+    if (ref.read(settingsProvider).sources.gameFolders.isEmpty) {
       _say('Add a game folder first');
       return;
     }

@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
@@ -23,7 +26,6 @@ import 'package:switch_launcher/src/features/session_switch/models/switch_game_s
 import 'package:switch_launcher/src/features/session_switch/presentation/session_switch_dialog.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 void main() {
@@ -34,7 +36,9 @@ void main() {
     addTearDown(tester.view.reset);
     final container = ProviderContainer(
       overrides: [
-        settingsProvider.overrideWithValue(const Settings(showClock: false)),
+        settingsProvider.overrideWithValue(
+          const Settings(statusBar: StatusBarSettings(showClock: false)),
+        ),
         assetsRootProvider.overrideWithValue('/unused'),
         themeProvider.overrideWithValue(LauncherTheme(accent: Colors.cyan)),
         guideApplicationIdProvider.overrideWithValue('local:a'),

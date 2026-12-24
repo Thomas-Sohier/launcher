@@ -280,8 +280,10 @@ void main() {
           externalDisplayPortProvider.overrideWithValue(display),
           settingsProvider.overrideWith(
             (ref) => Settings(
-              smartDockEnabled:
-                  smartDockEnabled && ref.watch(_smartDockEnabledProvider),
+              energy: EnergySettings(
+                smartDock:
+                    smartDockEnabled && ref.watch(_smartDockEnabledProvider),
+              ),
             ),
           ),
         ],

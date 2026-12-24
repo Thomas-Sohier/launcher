@@ -56,7 +56,7 @@ class LinuxInputService implements InputService {
   );
   final _nav = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
-  final _errors = StreamController<String>.broadcast();
+  final _errors = InputErrorChannel();
   final _isolation = StreamController<InputIsolationStatus>.broadcast();
   InputIsolationState _isolationState = InputIsolationState.released;
   int _isolationGeneration = 0;
@@ -96,7 +96,7 @@ class LinuxInputService implements InputService {
 
   /// Erreurs non-bloquantes (nœud evdev inaccessible, permissions).
   @override
-  Stream<String> get onError => _errors.stream;
+  Stream<InputError> get onError => _errors.stream;
 
   @override
   InputIsolationCapabilities get isolationCapabilities {
@@ -430,7 +430,7 @@ class LinuxInputService implements InputService {
         _activity.add(null);
 
       case InputMsg.error:
-        _dispatchError(raw['message'] as String);
+        _dispatch(raw['error'] as InputError);
 
       case InputMsg.isolationStatus:
         final statusRequest = raw['request'] as int?;
@@ -512,30 +512,13 @@ class LinuxInputService implements InputService {
     ));
   }
 
-  void _dispatchError(String msg) {
-    if (_isTransientEvdevError(msg)) {
-      _log.fine(msg);
-    } else {
-      _log.warning(msg);
-    }
-    if (!_errors.isClosed) _errors.add(msg);
+  /// Severity and wording are the application's call.
+  void _dispatch(InputError error) {
+    _log.fine(error.message);
+    _errors.add(error);
   }
 
-  static bool _isTransientEvdevError(String message) {
-    if (!message.startsWith('Cannot read input device /dev/input/event')) {
-      return false;
-    }
-    const transientMarkers = [
-      'EACCES',
-      'Permission denied',
-      'POSIX errno: 6', // ENXIO: vanished mid-scan
-      'POSIX errno: 19', // ENODEV: unplugged mid-scan
-      'POSIX errno: 2', // ENOENT: gone before open
-      'No such device',
-      'No such file',
-    ];
-    return transientMarkers.any(message.contains);
-  }
+  void _dispatchError(String message) => _dispatch(InputBackendError(message));
 
   @override
   void setBindings(List<Binding> bindings) {

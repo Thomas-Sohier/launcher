@@ -102,8 +102,8 @@ void main() {
 
   test('a custom value is shown, kept, and only replaced on purpose', () async {
     const custom = Settings(
-      folderSources: {'steam', 'from-a-newer-version'},
-      avatar: 'photos/me.png',
+      home: HomeSettings(folderSources: {'steam', 'from-a-newer-version'}),
+      user: UserSettings(avatar: 'photos/me.png'),
     );
     const strings = AppStrings('en');
     final picture = row('Picture').editor!;
@@ -135,13 +135,13 @@ void main() {
     press(NavKey.a);
     await pumpEventQueue();
     // "None" keeps the names this version does not know.
-    expect(config.saved.single.folderSources, {'from-a-newer-version'});
+    expect(config.saved.single.home.folderSources, {'from-a-newer-version'});
   });
 
   test('the effect volume is a number, 5 to 100 %, by 5 or 20', () async {
     final (container, config, press) = await open(
       'Effect volume',
-      const Settings(soundVolume: .73),
+      const Settings(sound: SoundSettings(volume: .73)),
     );
     press(NavKey.a);
     expect(edited(container), 73);
@@ -156,7 +156,7 @@ void main() {
     expect(edited(container), 5);
     press(NavKey.a);
     await pumpEventQueue();
-    expect(config.saved.single.soundVolume, .05);
+    expect(config.saved.single.sound.volume, .05);
   });
 
   test('no multi-value row changes on a single A', () async {
@@ -167,10 +167,8 @@ void main() {
       ]) {
         if (def.editor != null) {
           expect(def.action, isNull, reason: def.label);
-          if (def.needsScreenBlanking) continue;
-          if (def.needsBattery) continue;
-          if (def.needsLedControl) continue;
-          if (def.needsRumbleControl) continue;
+          expect(def.toggle, isNull, reason: def.label);
+          if (def.needs != null) continue;
           // Not on every machine: test/enhancements_menu_test.dart.
           if (def.option != null) continue;
           final (container, config, press) = await open(def.label);

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/domain/rumble_intensity.dart';
 import 'package:switch_launcher/src/features/rumble/application/linux_evdev_rumble.dart';
 import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 

@@ -286,7 +286,7 @@ void main() {
     final src = FakeSource()..failLoadProfile = true;
     final svc = InputPlumberInputService(source: src);
     final errors = <String>[];
-    svc.onError.listen(errors.add);
+    svc.onError.listen((e) => errors.add(e.message));
     await svc.start([Binding.defaultGuide]);
     await pump();
     expect(errors, contains('InputPlumber: profile refused'));
@@ -369,7 +369,7 @@ void main() {
     final src = FakeSource();
     final svc = InputPlumberInputService(source: src);
     final errors = <String>[];
-    svc.onError.listen(errors.add);
+    svc.onError.listen((e) => errors.add(e.message));
     src.failSet = true;
     await svc.start([]);
     await Future<void>.delayed(Duration.zero);
@@ -481,7 +481,7 @@ void main() {
       svc = InputPlumberInputService(source: src, delayed: clock.call);
       errors = [];
       keys = [];
-      svc.onError.listen(errors.add);
+      svc.onError.listen((e) => errors.add(e.message));
       svc.onKey.listen(keys.add);
       await svc.start([]);
     });

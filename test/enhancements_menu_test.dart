@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/fsr4.dart';
@@ -17,6 +19,10 @@ import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_pr
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
@@ -117,6 +123,18 @@ void main() {
   void Function(NavKey) keys(ProviderContainer c) =>
       c.read(shellControllerProvider.notifier).navigate;
 
+  /// Settings › Library › Game configuration, then A.
+  void openFromSettings(ProviderContainer c) {
+    c.read(shellControllerProvider.notifier).openSettings();
+    bool opensIt(RowDef row) => row.action == SettingsRowAction.openGameConfig;
+    final category = kSettingsSchema.indexWhere((d) => d.rows.any(opensIt));
+    c.read(settingsNavProvider.notifier)
+      ..selectCategory(category)
+      ..selectRow(kSettingsSchema[category].rows.indexWhere(opensIt));
+    keys(c)(NavKey.a);
+    expect(c.read(settingsNavProvider).subPage, isA<GameConfigSubPage>());
+  }
+
   int selectItem(
     ProviderContainer c,
     bool Function(GameConfigItem item) predicate, {
@@ -124,7 +142,7 @@ void main() {
   }) {
     final shell = c.read(shellControllerProvider.notifier);
     if (game == null) {
-      shell.openGameConfig(returnToSettings: true);
+      openFromSettings(c);
     } else {
       shell.openGameConfig(game: game);
     }

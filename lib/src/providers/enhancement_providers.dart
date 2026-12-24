@@ -43,7 +43,9 @@ List<EnhancementPort> Function(String Function() windowsRunner)
 createEnhancementPorts = platformEnhancements;
 
 final enhancementPortsProvider = Provider<List<EnhancementPort>>(
-  (ref) => createEnhancementPorts(() => ref.read(settingsProvider).exeRunner),
+  (ref) => createEnhancementPorts(
+    () => ref.read(settingsProvider).sources.exeRunner,
+  ),
 );
 
 /// What this machine lacks, as last read; nothing is said to be missing before
@@ -63,7 +65,7 @@ class MissingEnhancementsNotifier
 
   @override
   ValueMap<String, EnhancementStatus> build() {
-    ref.watch(settingsProvider.select((s) => s.exeRunner));
+    ref.watch(settingsProvider.select((s) => s.sources.exeRunner));
     unawaited(_read(ref.watch(enhancementPortsProvider)));
     return _last;
   }

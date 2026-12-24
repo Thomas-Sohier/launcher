@@ -106,14 +106,18 @@ void main() {
       touched();
     }
     settled();
-    expect(container.read(configProvider).value?.settings.userName, 'Thomas');
+    expect(container.read(configProvider).value?.settings.user.name, 'Thomas');
   });
 
   reloadTest('the launcher\'s own save is not taken for an outside edit', () {
     final notifier = container.read(configProvider.notifier);
     final current = container.read(configProvider).value!;
     unawaited(
-      notifier.saveSettings(current.settings.copyWith(userName: 'Saved')),
+      notifier.saveSettings(
+        current.settings.copyWith(
+          user: current.settings.user.copyWith(name: 'Saved'),
+        ),
+      ),
     );
     time.flushMicrotasks();
     expect(loader.text, contains('Saved'));
@@ -121,14 +125,14 @@ void main() {
     settled();
 
     expect(container.read(toastProvider), isNull);
-    expect(container.read(configProvider).value?.settings.userName, 'Saved');
+    expect(container.read(configProvider).value?.settings.user.name, 'Saved');
   });
 
   reloadTest('an unrelated file in the folder is ignored', () {
     loader.text = _config.replaceFirst('Kiosk', 'Other');
     events.add(FileSystemModifyEvent('/kiosk/moonlight.toml', false, true));
     settled();
-    expect(container.read(configProvider).value?.settings.userName, 'Kiosk');
+    expect(container.read(configProvider).value?.settings.user.name, 'Kiosk');
   });
 
   reloadTest('a broken file keeps the running config and says so once', () {
@@ -136,7 +140,7 @@ void main() {
     touched();
     settled();
 
-    expect(container.read(configProvider).value?.settings.userName, 'Kiosk');
+    expect(container.read(configProvider).value?.settings.user.name, 'Kiosk');
     final toast = container.read(toastProvider);
     expect(toast?.isError, isTrue);
     expect(toast?.message, startsWith('Configuration not reloaded:'));
@@ -151,6 +155,6 @@ void main() {
     loader.text = _config.replaceFirst('Kiosk', 'Fixed');
     touched();
     settled();
-    expect(container.read(configProvider).value?.settings.userName, 'Fixed');
+    expect(container.read(configProvider).value?.settings.user.name, 'Fixed');
   });
 }

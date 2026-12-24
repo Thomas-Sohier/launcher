@@ -14,7 +14,8 @@
 // implementation.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 
 /// An installed application as a source publishes it, before it becomes a

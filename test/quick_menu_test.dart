@@ -5,8 +5,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
+import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart'
     as opti_mod;
+import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
+import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
+import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -21,13 +34,18 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/connectivity_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -119,6 +137,58 @@ class _Port implements QuickSettingsPort {
   @override
   Future<void> dispose() async {}
 }
+
+class _Pad implements ControllerProfilePort {
+  final gyros = <GyroConfig>[];
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> setTargetGamepad(GamepadTarget target) async {}
+
+  @override
+  Future<void> setPaddleMappings(Map<String, String> mappings) async {}
+
+  @override
+  Future<void> setGyroConfig(GyroConfig config) async => gyros.add(config);
+}
+
+class _Sounds extends SoundEffects {
+  final played = <SoundEffect>[];
+
+  @override
+  void play(SoundEffect effect) => played.add(effect);
+}
+
+class _NothingMissing extends MissingEnhancementsNotifier {
+  @override
+  ValueMap<String, EnhancementStatus> build() => ValueMap(const {});
+
+  @override
+  Future<void> refresh() async {}
+}
+
+String _itemName(QuickItem item) => switch (item) {
+  QuickRow() => item.name,
+  QuickSectionToggle(:final id) => 'section:$id',
+  QuickPin(:final option) => 'pin:${option.key}',
+};
+
+/// What a key changed: the menu, then the sounds, then the port calls.
+String _outcome(QuickMenuState before, Object? after, List<Object> effects) => [
+  if (after is! QuickMenuState)
+    'closed'
+  else ...[
+    if (after.selected != before.selected) _itemName(after.selected),
+    if (after.tab != before.tab) 'tab:${after.tab.name}',
+    if (after.help != before.help) '${after.help == null ? '-' : '+'}help',
+    if (after.advancedOpen != before.advancedOpen) 'advanced',
+    if (after.expandedGraphics != before.expandedGraphics) 'engine',
+    if (after.graphicsExpertsOpen != before.graphicsExpertsOpen) 'experts',
+  ],
+  ...effects,
+].map((e) => e is SoundEffect ? '!${e.name}' : '$e').join(' ');
 
 class _Display implements DisplayPerfPort {
   @override
@@ -284,6 +354,9 @@ void main() {
     _Display? display,
     _Overlay? overlay,
     _Radios? radios,
+    SoundEffects? sounds,
+    bool allEngines = false,
+    ControllerProfilePort? pad,
     bool autoHomePowerSave = true,
     Duration Function()? clock,
   }) async {
@@ -299,6 +372,10 @@ void main() {
         displayPerfPortProvider.overrideWithValue(display ?? _Display()),
         perfOverlayPortProvider.overrideWithValue(overlay ?? _Overlay()),
         quickDelayProvider.overrideWithValue((_) async {}),
+        if (pad != null) controllerProfilePortProvider.overrideWithValue(pad),
+        if (sounds != null) soundEffectsProvider.overrideWithValue(sounds),
+        if (allEngines)
+          missingEnhancementsProvider.overrideWith(_NothingMissing.new),
         if (clock != null) monotonicClockProvider.overrideWithValue(clock),
         if (radios != null) connectivityPortProvider.overrideWithValue(radios),
         if (!autoHomePowerSave)
@@ -997,6 +1074,247 @@ void main() {
       [QuickRow.performance],
       [QuickRow.advanced],
     ]);
+  });
+
+  test('the gyro mode wraps around, saved and applied at once', () async {
+    final pad = _Pad();
+    final (c, _, shell) = await setUp(pad: pad);
+    shell.navigate(NavKey.quickMenu);
+    await pumpEventQueue();
+    c
+        .read(modalProvider.notifier)
+        .show(
+          const QuickMenuState(selected: QuickRow.gyroMode, advancedOpen: true),
+        );
+    for (final (key, mode) in [
+      (NavKey.left, GyroMode.asRightStick),
+      (NavKey.right, GyroMode.off),
+      (NavKey.right, GyroMode.native),
+    ]) {
+      shell.navigate(key);
+      await pumpEventQueue();
+      expect(c.read(controllerProfilesProvider).global.gyro?.mode, mode);
+      expect(pad.gyros.last.mode, mode);
+    }
+  });
+
+  test('a game inherits the global gyro until it changes it', () async {
+    const global = GyroConfig(
+      mode: GyroMode.asMouse,
+      activation: GyroActivation.holdL1,
+      sensitivityPercent: 150,
+    );
+    const game = CatalogApplicationAdapter(
+      namespace: 'local',
+      sourceId: 'prey',
+      title: 'Prey',
+      source: CatalogSource(kind: CatalogSourceKind.local),
+      launchSpec: ApplicationLaunchSpec(executable: 'prey'),
+    );
+    final (c, _, shell) = await setUp(pad: _Pad());
+    final profiles = c.read(controllerProfilesProvider.notifier);
+    await profiles.loaded();
+    await profiles.setGlobalGyro(global);
+    shell.openGameConfig(game: game);
+    final nav = c.read(gameConfigNavProvider.notifier);
+    GyroConfig? own() =>
+        c.read(controllerProfilesProvider).forApp(game.id).gyro;
+
+    nav.focusItem((i) => i is GameConfigGyroSensitivityItem);
+    shell.navigate(NavKey.right);
+    await pumpEventQueue();
+    expect(own(), global.copyWith(sensitivityPercent: 175));
+
+    nav.focusItem((i) => i is GameConfigGyroInvertYItem);
+    shell.navigate(NavKey.a);
+    await pumpEventQueue();
+    expect(own(), global.copyWith(sensitivityPercent: 175, invertY: true));
+
+    shell.navigate(NavKey.y);
+    await pumpEventQueue();
+    expect(own(), isNull);
+  });
+
+  test('a graphics tab without rows acts on nothing', () async {
+    final sounds = _Sounds();
+    final (c, port, shell) = await setUp(sounds: sounds);
+    shell.navigate(NavKey.quickMenu);
+    await pumpEventQueue();
+    // A row of the controls tab that has a help bubble.
+    const start = QuickMenuState(selected: QuickRow.tdp, advancedOpen: true);
+    c.read(modalProvider.notifier).show(start);
+    shell.navigate(NavKey.r);
+    final empty = c.read(modalProvider);
+    port.calls.clear();
+
+    for (final key in [
+      NavKey.up,
+      NavKey.down,
+      NavKey.left,
+      NavKey.right,
+      NavKey.a,
+      NavKey.plus,
+      NavKey.minus,
+    ]) {
+      sounds.played.clear();
+      shell.navigate(key);
+      await pumpEventQueue();
+      expect(sounds.played, [SoundEffect.boundary], reason: key.name);
+      expect(c.read(modalProvider), empty, reason: key.name);
+    }
+    expect(port.calls, isEmpty);
+
+    shell.navigate(NavKey.l);
+    expect(c.read(modalProvider), start);
+  });
+
+  group('what each key does', () {
+    // Keys absent from a column do nothing, not even a sound.
+    const close = 'closed !menuClose';
+    const closeHelp = '-help !menuClose';
+    const boundary = '!boundary';
+    const help = QuickMenuState(help: HelpBubbleState('t', []));
+    const controls = QuickMenuState();
+    const graphics = QuickMenuState(
+      tab: QuickMenuTab.graphics,
+      selected: QuickSectionToggle.mako,
+    );
+    const performance = QuickMenuState(tab: QuickMenuTab.performance);
+    final contexts = <String, (QuickMenuState, Map<NavKey, String>)>{
+      'help bubble': (
+        help,
+        {
+          NavKey.a: closeHelp,
+          NavKey.b: closeHelp,
+          NavKey.plus: closeHelp,
+          NavKey.minus: closeHelp,
+          NavKey.quickMenu: close,
+        },
+      ),
+      'controls': (
+        controls,
+        {
+          NavKey.up: 'advanced !move',
+          NavKey.down: 'volume !move',
+          NavKey.left: '!move b:0.45',
+          NavKey.right: '!move b:0.55',
+          NavKey.x: boundary,
+          NavKey.y: 'performance !move',
+          NavKey.l: 'tab:performance !section',
+          NavKey.r: 'section:mako tab:graphics !section',
+          NavKey.plus: boundary,
+          NavKey.minus: boundary,
+          NavKey.b: close,
+          NavKey.quickMenu: close,
+        },
+      ),
+      'graphics': (
+        graphics,
+        {
+          NavKey.up: 'section:optiscaler !move',
+          NavKey.down: 'pin:mako !move',
+          NavKey.left: 'engine !section',
+          NavKey.right: boundary,
+          NavKey.a: 'engine !section',
+          NavKey.x: boundary,
+          NavKey.l: 'brightness tab:controls !section',
+          NavKey.r: 'brightness tab:performance !section',
+          NavKey.plus: '+help !menuOpen',
+          NavKey.minus: '+help !menuOpen',
+          NavKey.b: close,
+          NavKey.quickMenu: close,
+        },
+      ),
+      'graphics option': (
+        graphics.at(const QuickPin(makoLoad)),
+        {
+          NavKey.up: 'section:mako !move',
+          NavKey.down: 'pin:mako_output !move',
+          NavKey.left: '!move',
+          NavKey.right: '!move',
+          NavKey.a: '!move',
+          NavKey.x: boundary,
+          NavKey.l: 'brightness tab:controls !section',
+          NavKey.r: 'brightness tab:performance !section',
+          NavKey.plus: '+help !menuOpen',
+          NavKey.minus: '+help !menuOpen',
+          NavKey.b: close,
+          NavKey.quickMenu: close,
+        },
+      ),
+      'graphics expert section': (
+        graphics
+            .at(QuickSectionToggle.graphicsExperts)
+            .copyWith(expandedGraphics: QuickSubMenu.optiscaler),
+        {
+          NavKey.up: 'pin:optiscaler_show_fps !move',
+          NavKey.down: 'section:mako !move',
+          NavKey.left: boundary,
+          NavKey.right: 'experts !section',
+          NavKey.a: 'experts !section',
+          NavKey.x: boundary,
+          NavKey.l: 'brightness tab:controls !section',
+          NavKey.r: 'brightness tab:performance !section',
+          NavKey.plus: boundary,
+          NavKey.minus: boundary,
+          NavKey.b: close,
+          NavKey.quickMenu: close,
+        },
+      ),
+      'performance': (
+        performance,
+        {
+          NavKey.l: 'section:mako tab:graphics !section',
+          NavKey.r: 'tab:controls !section',
+          NavKey.b: close,
+          NavKey.quickMenu: close,
+        },
+      ),
+    };
+
+    for (final MapEntry(key: name, value: (start, expected))
+        in contexts.entries) {
+      test(name, () async {
+        const keys = [
+          NavKey.up,
+          NavKey.down,
+          NavKey.left,
+          NavKey.right,
+          NavKey.a,
+          NavKey.b,
+          NavKey.x,
+          NavKey.y,
+          NavKey.l,
+          NavKey.r,
+          NavKey.l2,
+          NavKey.r2,
+          NavKey.plus,
+          NavKey.minus,
+          NavKey.quickMenu,
+        ];
+        final actual = <NavKey, String>{};
+        for (final key in keys) {
+          final sounds = _Sounds();
+          final (c, port, shell) = await setUp(
+            sounds: sounds,
+            allEngines: true,
+          );
+          shell.navigate(NavKey.quickMenu);
+          await pumpEventQueue();
+          c.read(modalProvider.notifier).show(start);
+          sounds.played.clear();
+          port.calls.clear();
+          shell.navigate(key);
+          await pumpEventQueue();
+          final outcome = _outcome(start, c.read(modalProvider), [
+            ...sounds.played,
+            ...port.calls,
+          ]);
+          if (outcome.isNotEmpty) actual[key] = outcome;
+        }
+        expect(actual, expected);
+      });
+    }
   });
 
   test('Graphics tab groups MAKO and OptiScaler in exclusive accordions', () {

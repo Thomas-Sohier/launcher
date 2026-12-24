@@ -1,8 +1,9 @@
-// Fine-grained recomputation of `sectionsProvider` (docs/arch/08, R3).
+// Fine-grained recomputation of `sectionsProvider` (docs/archive/arch/08, R3).
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/home_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
@@ -52,7 +53,9 @@ Future<ProviderContainer> _setUp(Settings settings) async {
 
 void main() {
   test('a new history does not recompute sections in config order', () async {
-    final container = await _setUp(const Settings(homeOrder: HomeOrder.config));
+    final container = await _setUp(
+      const Settings(home: HomeSettings(order: HomeOrder.config)),
+    );
     var computed = 0;
     container.listen(sectionsProvider, (_, _) => computed++);
     final before = container.read(sectionsProvider);
@@ -92,17 +95,20 @@ void main() {
   });
 
   test('pinning a favourite keeps the other rows as they were', () async {
-    final container = await _setUp(const Settings(homeFilters: true));
+    final container = await _setUp(
+      const Settings(home: HomeSettings(filters: true)),
+    );
     final before = container.read(sectionsProvider);
     // "All", then the two configured rows.
     expect(before, hasLength(3));
 
+    final settings = container.read(settingsProvider);
     await container
         .read(configProvider.notifier)
         .saveSettings(
-          container
-              .read(settingsProvider)
-              .copyWith(favoriteEntries: ['local:one']),
+          settings.copyWith(
+            home: settings.home.copyWith(favoriteEntries: ['local:one']),
+          ),
         );
     final after = container.read(sectionsProvider);
 

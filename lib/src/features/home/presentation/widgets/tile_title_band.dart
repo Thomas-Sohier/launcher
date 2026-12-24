@@ -9,7 +9,8 @@ import 'dart:math' as math;
 
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class TileTitleBand extends StatelessWidget {

@@ -2,7 +2,7 @@
 // ou binaire ici : l'implémentation Linux est dans `lifecycle/linux/`.
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 
 /// The set of processes that make up one application: what pausing, resuming
 /// and closing act on.

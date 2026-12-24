@@ -265,6 +265,11 @@ void main() {
       final shell = container.read(shellControllerProvider.notifier)
         ..navigate(NavKey.quickMenu);
       await pumpEventQueue();
+      // The sensor tiles sit under Advanced, the first row on offer here.
+      expect(container.read(quickMenuProvider), QuickRow.advanced);
+      shell
+        ..navigate(NavKey.a)
+        ..navigate(NavKey.down);
       return (container, shell, store);
     }
 

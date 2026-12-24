@@ -1,6 +1,7 @@
 import 'package:launcher_input/src/binding.dart';
 import 'package:launcher_input/src/device_input_event.dart';
 import 'package:launcher_input/src/input_device_info.dart';
+import 'package:launcher_input/src/input_error.dart';
 import 'package:launcher_input/src/input_isolation.dart';
 import 'package:launcher_input/src/navigation.dart';
 
@@ -14,7 +15,9 @@ abstract interface class InputService extends InputIsolationService {
   Stream<DeviceInputEvent> get onInput;
   Stream<NavEvent> get onKey;
   Stream<void> get onActivity;
-  Stream<String> get onError;
+
+  /// Errors reported before the first listener are delivered to it.
+  Stream<InputError> get onError;
 
   Future<void> start(List<Binding> bindings);
   void setBindings(List<Binding> bindings);

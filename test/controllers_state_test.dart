@@ -21,9 +21,13 @@ void main() {
     final subscription = container.listen(controllersErrorProvider, (_, _) {});
     ControllersError? error() => subscription.read();
     final notifier = container.read(controllersErrorProvider.notifier);
+    const denied = InputDeviceUnavailable(
+      '/dev/input/event0',
+      InputDeviceFailure.permissionDenied,
+    );
     const pad = InputDeviceInfo(eventPath: 'a', name: 'Pad', isGamepad: true);
 
-    notifier.report('EACCES');
+    notifier.report(denied);
     expect(error()?.kind, ControllersErrorKind.accessDenied);
 
     // A pad still in error keeps the banner.
@@ -35,8 +39,8 @@ void main() {
     await pumpEventQueue();
     expect(error(), isNull);
 
-    notifier.report('EACCES');
-    expect(error()?.detail, 'EACCES');
+    notifier.report(denied);
+    expect(error()?.detail, denied.message);
   });
 
   test('navigation state compares by value', () {

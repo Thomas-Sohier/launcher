@@ -96,7 +96,10 @@ Future<_App> _app(WidgetTester tester) async {
       appControllerProvider.overrideWithValue(null),
       compositorWarningProvider.overrideWithValue(null),
       settingsProvider.overrideWithValue(
-        const Settings(showClock: false, language: 'fr'),
+        const Settings(
+          statusBar: StatusBarSettings(showClock: false),
+          language: 'fr',
+        ),
       ),
       assetsRootProvider.overrideWithValue('/unused'),
       sectionsProvider.overrideWithValue(const []),
@@ -263,7 +266,9 @@ void main() {
         appControllerProvider.overrideWithValue(lifecycle),
         lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
         compositorWarningProvider.overrideWithValue(null),
-        settingsProvider.overrideWithValue(const Settings(showClock: false)),
+        settingsProvider.overrideWithValue(
+          const Settings(statusBar: StatusBarSettings(showClock: false)),
+        ),
         sectionsProvider.overrideWithValue(const []),
       ],
     );
@@ -290,7 +295,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         inputServiceProvider.overrideWithValue(input),
-        settingsProvider.overrideWithValue(const Settings(showClock: false)),
+        settingsProvider.overrideWithValue(
+          const Settings(statusBar: StatusBarSettings(showClock: false)),
+        ),
       ],
     );
     addTearDown(container.dispose);

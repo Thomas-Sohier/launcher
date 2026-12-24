@@ -2,14 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 CatalogApplicationAdapter _app({String id = 'one', String title = 'One'}) =>
     CatalogApplicationAdapter(
@@ -108,7 +110,9 @@ Widget _menu({
   theme: LauncherTheme(accent: Colors.cyan).material,
   home: ProviderScope(
     overrides: [
-      settingsProvider.overrideWithValue(const Settings(showClock: false)),
+      settingsProvider.overrideWithValue(
+        const Settings(statusBar: StatusBarSettings(showClock: false)),
+      ),
       optionsMenuProvider.overrideWithValue(
         closed
             ? null

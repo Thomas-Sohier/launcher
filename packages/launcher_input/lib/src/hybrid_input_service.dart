@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:launcher_input/src/binding.dart';
 import 'package:launcher_input/src/device_input_event.dart';
 import 'package:launcher_input/src/input_device_info.dart';
+import 'package:launcher_input/src/input_error.dart';
 import 'package:launcher_input/src/input_isolation.dart';
 import 'package:launcher_input/src/input_service.dart';
 import 'package:launcher_input/src/navigation.dart';
@@ -44,7 +45,7 @@ class HybridInputService implements InputService, InputForegroundAware {
   final _inputs = StreamController<DeviceInputEvent>.broadcast();
   final _nav = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
-  final _errors = StreamController<String>.broadcast();
+  final _errors = InputErrorChannel();
 
   bool _secondaryStarted = false;
   bool _disposed = false;
@@ -76,7 +77,7 @@ class HybridInputService implements InputService, InputForegroundAware {
   Stream<void> get onActivity => _activity.stream;
 
   @override
-  Stream<String> get onError => _errors.stream;
+  Stream<InputError> get onError => _errors.stream;
 
   @override
   InputIsolationCapabilities get isolationCapabilities =>
@@ -103,9 +104,7 @@ class HybridInputService implements InputService, InputForegroundAware {
       await secondary.start(bindings);
       _secondaryStarted = true;
     } on Object catch (error) {
-      if (!_errors.isClosed) {
-        _errors.add('Secondary input backend failed to start: $error');
-      }
+      _errors.report('Secondary input backend failed to start: $error');
     }
     _emitDevices();
   }
@@ -162,9 +161,7 @@ class HybridInputService implements InputService, InputForegroundAware {
         .then<InputIsolationResult?>(
       (result) => result,
       onError: (Object error) {
-        if (!_errors.isClosed) {
-          _errors.add('Secondary input isolation failed: $error');
-        }
+        _errors.report('Secondary input isolation failed: $error');
         return null;
       },
     );
@@ -186,9 +183,8 @@ class HybridInputService implements InputService, InputForegroundAware {
     }
     if (secondaryResult != null &&
         !secondaryResult.acquired &&
-        secondaryResult.code != InputIsolationResultCode.unsupported &&
-        !_errors.isClosed) {
-      _errors.add(
+        secondaryResult.code != InputIsolationResultCode.unsupported) {
+      _errors.report(
         'Secondary input isolation skipped: ${secondaryResult.message ?? secondaryResult.code.name}',
       );
     }
@@ -205,15 +201,13 @@ class HybridInputService implements InputService, InputForegroundAware {
       try {
         final secondaryResult =
             await secondary.releaseIsolation(timeout: timeout);
-        if (!secondaryResult.released && !_errors.isClosed) {
-          _errors.add(
+        if (!secondaryResult.released) {
+          _errors.report(
             'Secondary input release failed: ${secondaryResult.message ?? secondaryResult.code.name}',
           );
         }
       } on Object catch (error) {
-        if (!_errors.isClosed) {
-          _errors.add('Secondary input release failed: $error');
-        }
+        _errors.report('Secondary input release failed: $error');
       }
     }
     return primary.releaseIsolation(timeout: timeout, generation: generation);

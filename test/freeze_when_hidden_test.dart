@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/main.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -54,7 +54,7 @@ void main() {
         lifecycleSnapshotProvider.overrideWith((ref) => lifecycle.stream),
         compositorWarningProvider.overrideWithValue(null),
         settingsProvider.overrideWithValue(
-          const Settings(avatar: '/unused/me.gif'),
+          const Settings(user: UserSettings(avatar: '/unused/me.gif')),
         ),
         assetsRootProvider.overrideWithValue('/unused'),
         clockProvider.overrideWithValue(() => now),

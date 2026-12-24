@@ -10,9 +10,12 @@ class _Source implements UPowerSource {
   _Source(this.props);
   Map<String, Object?>? props;
   bool fails = false;
-  final _c = StreamController<void>();
+  final _c = StreamController<void>.broadcast();
+  int reads = 0;
+  bool get watched => _c.hasListener;
   @override
   Future<Map<String, Object?>?> read() async {
+    reads++;
     if (fails) throw StateError('no bus');
     return props;
   }
@@ -91,15 +94,58 @@ void main() {
       await LinuxBattery(source: src).dispose();
       expect(src.closed, isTrue);
     });
+    test('listeners share one upstream and one read per change', () async {
+      final src = _Source(_p(2, 80));
+      final battery = LinuxBattery(source: src);
+      final first = <int?>[];
+      final second = <int?>[];
+      final a = battery.watch().listen((s) => first.add(s?.percent));
+      final b = battery.watch().listen((s) => second.add(s?.percent));
+      await pumpEventQueue();
+      expect(src.reads, 1);
+
+      src.props = _p(2, 79);
+      src.poke();
+      await pumpEventQueue();
+      expect(src.reads, 2);
+      expect(first, [80, 79]);
+      expect(second, [80, 79]);
+
+      // A late listener gets the last value without a read.
+      expect((await battery.watch().first)?.percent, 79);
+      expect(src.reads, 2);
+
+      await a.cancel();
+      expect(src.watched, isTrue);
+      await b.cancel();
+      expect(src.watched, isFalse);
+
+      // Listening again reads again: nothing stale is replayed.
+      src.props = _p(2, 50);
+      expect((await battery.watch().first)?.percent, 50);
+      expect(src.reads, 3);
+    });
+    test('dispose ends the listeners and the upstream', () async {
+      final src = _Source(_p(2, 80));
+      final battery = LinuxBattery(source: src);
+      var done = false;
+      battery.watch().listen((_) {}, onDone: () => done = true);
+      await pumpEventQueue();
+      await battery.dispose();
+      await pumpEventQueue();
+      expect(done, isTrue);
+      expect(src.watched, isFalse);
+      expect(src.closed, isTrue);
+    });
     test('UnsupportedBattery hides the indicator', () async {
       expect(await const UnsupportedBattery().watch().first, isNull);
     });
   });
 
   test('show_battery round-trips, default true', () {
-    expect(const Settings().showBattery, isTrue);
-    final off = const Settings().copyWith(showBattery: false);
-    expect(off.showBattery, isFalse);
+    expect(const Settings().statusBar.showBattery, isTrue);
+    const off = Settings(statusBar: StatusBarSettings(showBattery: false));
+    expect(off.statusBar.showBattery, isFalse);
     expect(off == const Settings(), isFalse);
   });
 }

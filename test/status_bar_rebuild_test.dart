@@ -1,4 +1,4 @@
-// Isolated status bar items (docs/arch/08, R2): a battery or network change
+// Isolated status bar items (docs/archive/arch/08, R2): a battery or network change
 // rebuilds only its own slot, never the clock, the avatar or the others.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

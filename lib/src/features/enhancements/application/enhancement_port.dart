@@ -2,7 +2,7 @@
 // about to start and of the player's choices; environment variables, wrappers
 // and configuration files stay in the implementation.
 
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 
 /// A choice could not be handed to the system. [message] is an AppStrings key.

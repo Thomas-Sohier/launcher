@@ -6,8 +6,10 @@
 // active application at a time" (§6.10).
 
 import 'dart:async';
+
 import 'package:launcher_input/launcher_input.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/display_waker.dart';
 import 'package:switch_launcher/src/lifecycle/guide_input_coordinator.dart';

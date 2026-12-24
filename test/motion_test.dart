@@ -99,7 +99,10 @@ Future<ProviderContainer> _app(
 }) async {
   _screen(tester);
   final container = await _container(
-    Settings(showClock: false, animations: animations),
+    Settings(
+      statusBar: const StatusBarSettings(showClock: false),
+      animations: animations,
+    ),
     lifecycle: lifecycle,
   );
   await tester.pumpWidget(

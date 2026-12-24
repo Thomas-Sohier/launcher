@@ -13,7 +13,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 import 'package:switch_launcher/src/lifecycle/linux/steam_launch_options.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';

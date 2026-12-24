@@ -27,3 +27,7 @@ test/failures/
 
 # Local headless Sway test configuration
 deploy/sway/headless.conf
+
+# Python bytecode (deploy/bazzite) and local Claude Code data
+__pycache__/
+.claude/

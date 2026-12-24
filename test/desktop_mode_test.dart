@@ -48,7 +48,9 @@ Future<List<DockAction>> _dock({
   final container = ProviderContainer(
     overrides: [
       desktopModePortProvider.overrideWithValue(_Desktop(available: available)),
-      settingsProvider.overrideWithValue(Settings(showDesktopButton: shown)),
+      settingsProvider.overrideWithValue(
+        Settings(home: HomeSettings(showDesktopButton: shown)),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -98,9 +100,9 @@ void main() {
   });
 
   test('show_desktop_button round-trips, default true', () {
-    expect(const Settings().showDesktopButton, isTrue);
-    final off = const Settings().copyWith(showDesktopButton: false);
-    expect(off.showDesktopButton, isFalse);
+    expect(const Settings().home.showDesktopButton, isTrue);
+    const off = Settings(home: HomeSettings(showDesktopButton: false));
+    expect(off.home.showDesktopButton, isFalse);
     expect(off == const Settings(), isFalse);
   });
 }

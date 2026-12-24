@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 
 /// Config that already carries the removal, as `Options › Remove from the list`
@@ -42,7 +43,9 @@ List<String> _ids(List<CatalogSection> sections) => [
 
 void main() {
   test('hidden entries keep their flat order minus the removed tile', () async {
-    final container = _container(const Settings(hiddenEntryIds: {'local:two'}));
+    final container = _container(
+      const Settings(home: HomeSettings(hiddenEntryIds: {'local:two'})),
+    );
     await container.read(configProvider.future);
 
     expect(_ids(container.read(sectionsProvider)), [
@@ -54,8 +57,10 @@ void main() {
   test('a folder is rebuilt without the hidden child', () async {
     final container = _container(
       const Settings(
-        folderSources: {'local'},
-        hiddenEntryIds: {'local:one', 'local:two'},
+        home: HomeSettings(
+          folderSources: {'local'},
+          hiddenEntryIds: {'local:one', 'local:two'},
+        ),
       ),
     );
     await container.read(configProvider.future);
@@ -72,8 +77,10 @@ void main() {
   test('hiding every child removes the folder itself', () async {
     final container = _container(
       const Settings(
-        folderSources: {'local'},
-        hiddenEntryIds: {'local:one', 'local:two', 'local:three'},
+        home: HomeSettings(
+          folderSources: {'local'},
+          hiddenEntryIds: {'local:one', 'local:two', 'local:three'},
+        ),
       ),
     );
     await container.read(configProvider.future);

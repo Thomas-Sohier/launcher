@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
@@ -240,24 +241,27 @@ void main() {
       final id = manualEntryId('/apps/start.sh');
       final nodeId = 'local:$id';
       await actions.addApplication('/apps/start.sh');
+      final before = container.read(configProvider).value!.settings;
       await container
           .read(configProvider.notifier)
           .saveSettings(
-            container
-                .read(configProvider)
-                .value!
-                .settings
-                .copyWith(favoriteEntries: [nodeId], hiddenEntryIds: {nodeId}),
+            before.copyWith(
+              home: before.home.copyWith(
+                favoriteEntries: [nodeId],
+                hiddenEntryIds: {nodeId},
+              ),
+            ),
           );
-      expect(container.read(configProvider).value!.settings.favoriteEntries, [
-        nodeId,
-      ]);
+      expect(
+        container.read(configProvider).value!.settings.home.favoriteEntries,
+        [nodeId],
+      );
 
       await actions.removeApplication(id);
 
       final settings = (await loader.load()).settings;
-      expect(settings.favoriteEntries, isEmpty);
-      expect(settings.hiddenEntryIds, isEmpty);
+      expect(settings.home.favoriteEntries, isEmpty);
+      expect(settings.home.hiddenEntryIds, isEmpty);
     },
   );
 

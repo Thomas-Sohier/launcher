@@ -37,6 +37,16 @@ dart run tool/rebuild_bench/run.dart  # rebuilds par action (Sway sans écran, f
 flutter build linux --release
 ```
 
+`tool/check.dart` lance ses étapes en parallèle (au plus 4 à la fois) et
+affiche la sortie de chacune d'un bloc.
+
+Hook pre-push, à activer soi-même dans son clone (il lance `tool/check.dart` et
+refuse le push en cas d'échec) :
+
+```bash
+git config core.hooksPath tool/hooks   # git push --no-verify passe outre une fois
+```
+
 ## Tester visuellement (sans machine cible)
 
 Le projet n'a **pas besoin de Sway ni de manette** pour prévisualiser l'UI. Le
@@ -98,7 +108,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_application_page*.png` | Paramètres › Applications › une application : haut, « Bouton Guide » en cours de réglage, bas, et 150 % en 1280x720 |
 | `settings_remove_confirm_1920x1080.png` | confirmation « Retirer » une application |
 | `settings_appearance_1920x1080.png` | Paramètres › Accueil, ligne « Ordre des tuiles » sélectionnée |
-| `settings_appearance_accent_1920x1080.png` | Paramètres › Apparence, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›`, interrupteur « Animations » en bas de catégorie |
+| `settings_appearance_accent_1920x1080.png` | Paramètres › Apparence, « Couleur d'accentuation » sélectionnée : pastille + chevrons `‹ Cyan ›`, interrupteurs « Animations » et « Menu rapide complet » en bas de catégorie |
 | `settings_accent_editing_1920x1080.png` | Paramètres › Apparence, « Couleur d'accentuation » en cours de réglage : pastille violette et `‹ Purple ›` sur le cyan enregistré, rappels ←/→, A, B sans L/R |
 | `settings_appearance_volume_1920x1080.png` | Paramètres › Audio, « Volume des effets » sélectionné : barre de niveau, pourcentage, chevrons |
 | `settings_screen_off_1920x1080.png` | Paramètres › Énergie & écran, « Extinction de l'écran » sélectionnée (session gamescope dédiée seulement) |
@@ -148,7 +158,7 @@ Pas de « je documenterai après » : une doc périmée est un bug.
   relevés en passant (incohérences, dette, à-valider-sur-la-cible) au lieu de
   les laisser uniquement dans la conversation.
 - **Autres docs** : `docs/SPEC.md` (spécification), `docs/ui-architecture.md`,
-  `docs/monorepo.md`, `docs/*_PLAN.md` quand le périmètre concerné bouge.
+  `docs/monorepo.md`, `docs/plan/*.md` quand le périmètre concerné bouge.
 - **Aucun style à la main dans un widget** : texte, couleur, décoration, rayon,
   ombre et espacement viennent de `context.style`
   (`packages/launcher_ui/lib/src/theme/`, détail dans `docs/ui-architecture.md` § Thème). Un besoin non couvert = un
@@ -280,6 +290,7 @@ Complète § Portabilité (contrats `*Port`, sélection dans `providers/`).
 - **Compatibilité multi-plateforme** : ne pas casser le build Windows (`launcher_input_windows`) avec des imports Linux/FFI hors des packages dédiés.
 - **Sway / Gamescope / Desktop dev** : ne jamais supposer X11 ni la présence permanente de Gamescope, InputPlumber ou d'un matériel Legion Go.
 - Utiliser `package:path` pour tous les chemins (jamais de concaténation `'$a/$b'`).
+- **Sens des dépendances** : `config/`, `domain/`, `shared/`, `lifecycle/`, `i18n/`, `gamescope/` et `sway/` n'importent jamais `features/`, `app/` ni `providers/` ; un type partagé va dans `lib/src/domain/` (`test/layer_deps_test.dart`).
 
 ### Riverpod 3, DI, immutabilité & états propres
 

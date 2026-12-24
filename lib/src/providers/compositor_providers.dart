@@ -11,17 +11,16 @@ import 'dart:io' as io;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:launcher_daemon_client/launcher_daemon_client.dart';
 import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/cpu_affinity/cpu_affinity_strategy.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_connector.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
-import 'package:switch_launcher/src/lifecycle/daemon_lifecycle_controller.dart';
 import 'package:switch_launcher/src/lifecycle/file_paused_session_store.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -70,28 +69,6 @@ final compositorEnvironmentProvider = Provider<Map<String, String>>(
   (_) => io.Platform.environment,
 );
 
-/// Fabrique de client IPC vers `switch-launcherd` (surchargeable en test pour
-/// éviter tout vrai socket Unix).
-typedef DaemonClientFactory = Future<DaemonClient> Function(String socketPath);
-
-/// Chemin explicite du socket `switch-launcherd` (`SWITCH_LAUNCHER_DAEMON_SOCK`).
-/// Retourne `null` si absent : le comportement par défaut reste sur
-/// [AppController] intégré.
-final daemonSocketPathProvider = Provider<String?>((ref) {
-  final environment = ref.watch(compositorEnvironmentProvider);
-  final path = environment[kDaemonSocketEnvVar];
-  if (path == null || path.isEmpty) return null;
-  return path;
-});
-
-/// Client IPC par défaut adossé au socket Unix `AF_UNIX`.
-final daemonClientFactoryProvider = Provider<DaemonClientFactory>(
-  (_) =>
-      (socketPath) async => DaemonClient(
-        connector: () => UnixSocketDaemonTransport.connect(socketPath),
-      ),
-);
-
 /// Ouverture d'une session X11 (faux injectable en test).
 final x11SessionOpenerProvider = Provider<X11SessionOpener>(
   (_) => LinuxX11Session.open,
@@ -123,7 +100,8 @@ final processPortProvider = Provider<ProcessPort>((ref) {
     steamOptions: SteamLaunchOptions.forEnvironment(
       ref.watch(compositorEnvironmentProvider),
     ),
-    closeSteamAfterGame: () => ref.read(settingsProvider).closeSteamAfterGame,
+    closeSteamAfterGame: () =>
+        ref.read(settingsProvider).sources.closeSteamAfterGame,
   );
   ref.onDispose(port.dispose);
   // Read at each launch: resolve the game's unified config once, apply
@@ -168,7 +146,7 @@ final processPortProvider = Provider<ProcessPort>((ref) {
     if (cpuIds.isEmpty) return prepared;
     final strategy = selectCpuAffinityStrategy(
       prepared.launchSpec,
-      exeRunner: ref.read(settingsProvider).exeRunner,
+      exeRunner: ref.read(settingsProvider).sources.exeRunner,
     );
     final nextSpec = strategy.apply(prepared.launchSpec, cpuIds);
     if (nextSpec == prepared.launchSpec) return prepared;
@@ -206,55 +184,6 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
 
   ref.onDispose(() => unawaited(close()));
   ref.read(bootstrapCancellationProvider).register(close);
-
-  final daemonSocketPath = ref.read(daemonSocketPathProvider);
-  if (daemonSocketPath != null && !io.Platform.isWindows) {
-    DaemonClient? pendingClient;
-    DaemonLifecycleController? daemonController;
-    try {
-      pendingClient = await ref.read(daemonClientFactoryProvider)(
-        daemonSocketPath,
-      );
-      if (closing != null) {
-        await pendingClient.dispose();
-        pendingClient = null;
-        throw const CompositorException('connection cancelled');
-      }
-      daemonController = DaemonLifecycleController(client: pendingClient);
-      pendingClient = null;
-      controller = daemonController;
-      await daemonController.connect();
-      if (closing != null) {
-        throw const CompositorException('connection cancelled');
-      }
-      daemonController.updateOptions(
-        _lifecycleOptions(ref.read(settingsProvider)),
-      );
-      ref.listen(
-        settingsProvider,
-        (_, next) => daemonController!.updateOptions(_lifecycleOptions(next)),
-      );
-      unawaited(daemonController.presentLauncher());
-      Log.app.info('daemon boot done ($daemonSocketPath)');
-      return CompositorBootSuccess(daemonController);
-    } catch (e) {
-      if (closing != null) {
-        await (daemonController?.dispose() ?? pendingClient?.dispose());
-        controller = null;
-        return const CompositorBootFailure(
-          'Compositor unavailable: connection cancelled\n'
-          'Launching apps is disabled; the menu is still navigable.',
-        );
-      }
-      Log.app.warning(
-        'daemon unavailable at $daemonSocketPath, falling back to local '
-        'compositor',
-        e,
-      );
-      await (daemonController?.dispose() ?? pendingClient?.dispose());
-      controller = null;
-    }
-  }
 
   try {
     final connected = await ref.read(compositorConnectorProvider).connect();
@@ -294,14 +223,14 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
 });
 
 SwayLayout _swayLayout(Settings settings) => SwayLayout(
-  launcherWorkspace: settings.launcherWorkspace,
-  appWorkspace: settings.appWorkspace,
-  launcherAppId: settings.launcherAppId,
+  launcherWorkspace: settings.session.launcherWorkspace,
+  appWorkspace: settings.session.appWorkspace,
+  launcherAppId: settings.session.launcherAppId,
 );
 
 LifecycleOptions _lifecycleOptions(Settings settings) => LifecycleOptions(
-  launchTimeout: settings.launchTimeout,
-  closeTimeout: settings.closeTimeout,
+  launchTimeout: settings.session.launchTimeout,
+  closeTimeout: settings.session.closeTimeout,
 );
 
 /// Fournit le contrôleur actif (ou null sans compositeur).

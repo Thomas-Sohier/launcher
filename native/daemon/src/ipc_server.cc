@@ -46,10 +46,6 @@ bool ensureParentDir(const std::string& path, std::string& error) {
 }  // namespace
 
 std::string defaultDaemonSocketPath() {
-  if (const char* override_path = std::getenv(kDaemonSocketEnvVar);
-      override_path != nullptr && override_path[0] != '\0') {
-    return std::string(override_path);
-  }
   const char* runtime_dir = std::getenv("XDG_RUNTIME_DIR");
   if (runtime_dir != nullptr && runtime_dir[0] != '\0') {
     std::string base(runtime_dir);
@@ -229,24 +225,6 @@ bool IpcServer::sendResponse(int fd, const DaemonResponse& response) {
   const auto frame = encodeFrame(payload);
   if (frame.empty()) return false;
   return enqueueFrame(fd, frame);
-}
-
-bool IpcServer::sendEvent(int fd, const DaemonEvent& event) {
-  const std::string payload = serializeJson(event.toJson());
-  const auto frame = encodeFrame(payload);
-  if (frame.empty()) return false;
-  return enqueueFrame(fd, frame);
-}
-
-void IpcServer::broadcast(const DaemonEvent& event) {
-  const std::string payload = serializeJson(event.toJson());
-  const auto frame = encodeFrame(payload);
-  if (frame.empty()) return;
-
-  const auto fds = clientFds();
-  for (int fd : fds) {
-    enqueueFrame(fd, frame);
-  }
 }
 
 void IpcServer::disconnectClient(int fd) {

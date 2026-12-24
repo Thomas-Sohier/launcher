@@ -142,4 +142,43 @@ void main() {
     expect(barRect.top - scrollRect.top, greaterThanOrEqualTo(16 * unit));
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a graphics tab without rows hints at no action on a row', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1920, 1080);
+    addTearDown(tester.view.reset);
+    const strings = AppStrings('en');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          // TDP, a row of the controls tab with a help bubble.
+          quickMenuStateProvider.overrideWithValue(
+            const QuickMenuState(
+              tab: QuickMenuTab.graphics,
+              selected: QuickRow.tdp,
+            ),
+          ),
+          quickSettingsProvider.overrideWith(_Settings.new),
+          perfMenuProvider.overrideWith(_Perf.new),
+        ],
+        child: MaterialApp(
+          home: LauncherScope(
+            theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
+            strings: strings,
+            assetsRoot: '',
+            child: const Scaffold(body: QuickMenu()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No graphics enhancements detected'), findsOneWidget);
+    expect(find.text(strings.text('Adjust')), findsNothing);
+    expect(find.text(strings.text('Help')), findsNothing);
+    expect(find.text(strings.text('Reset')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

@@ -458,7 +458,11 @@ void main() {
       await goneDuring(
         c,
         () => Future.wait([
-          notifier.saveSettings(config.settings.copyWith(userName: 'Saved')),
+          notifier.saveSettings(
+            config.settings.copyWith(
+              user: config.settings.user.copyWith(name: 'Saved'),
+            ),
+          ),
           notifier.saveSettings(config.settings.copyWith(language: 'fr')),
           notifier.saveSections(
             (_) => const [MenuSection(name: 'Added', entries: [])],

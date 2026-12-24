@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
@@ -172,9 +173,11 @@ void main() {
         ),
       );
       expect(source.loadedYamls.last, contains('Gyro Fallback (Mouse)'));
-      expect(source.loadedYamls.last, contains('activation: LeftBumper'));
       expect(source.loadedYamls.last, contains('speed_pps: 1000'));
-      expect(source.loadedYamls.last, contains('invert_y: true'));
+      // InputPlumber's DeviceProfile v1 schema has no such keys and rejects
+      // unknown ones (BUGS.md).
+      expect(source.loadedYamls.last, isNot(contains('activation:')));
+      expect(source.loadedYamls.last, isNot(contains('invert_y:')));
 
       await port.setGyroConfig(const GyroConfig(mode: GyroMode.native));
       expect(source.loadedYamls.last, isNot(contains('Gyro Fallback')));

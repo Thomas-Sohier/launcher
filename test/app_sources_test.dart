@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
@@ -13,10 +15,10 @@ import 'package:switch_launcher/src/features/catalog/application/sources/desktop
 import 'package:switch_launcher/src/features/catalog/application/sources/flatpak_apps.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/steam_library.dart';
-import 'package:switch_launcher/src/features/catalog/application/sources/vdf.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/vdf/vdf.dart';
 
 final _jpeg = Uint8List.fromList([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7]);
 final _png = Uint8List.fromList([
@@ -364,14 +366,14 @@ void main() {
         'close_steam_after_game': false,
         'folder_sources': ['local', 'steam'],
       });
-      expect(settings.steamSource, isFalse);
-      expect(settings.desktopSource, isTrue);
-      expect(settings.closeSteamAfterGame, isFalse);
+      expect(settings.sources.steam, isFalse);
+      expect(settings.sources.desktop, isTrue);
+      expect(settings.sources.closeSteamAfterGame, isFalse);
       expect(Settings.fromMap(settings.toMap()), settings);
       final defaults = Settings.fromMap(const {});
-      expect(defaults.steamSource && defaults.flatpakSource, isTrue);
-      expect(defaults.desktopSource, isFalse);
-      expect(defaults.closeSteamAfterGame, isTrue);
+      expect(defaults.sources.steam && defaults.sources.flatpak, isTrue);
+      expect(defaults.sources.desktop, isFalse);
+      expect(defaults.sources.closeSteamAfterGame, isTrue);
     });
 
     test('tiles get namespaced ids, kinds and cached covers', () async {
@@ -401,7 +403,7 @@ void main() {
           ]),
           appSourceCacheRootProvider.overrideWithValue(tree.path('cache')),
           settingsProvider.overrideWith(
-            (ref) => const Settings(desktopSource: true),
+            (ref) => const Settings(sources: SourcesSettings(desktop: true)),
           ),
         ],
       );
@@ -439,7 +441,7 @@ void main() {
             UnsupportedAppSource(CatalogSourceKind.steam),
           ]),
           settingsProvider.overrideWith(
-            (ref) => const Settings(steamSource: false),
+            (ref) => const Settings(sources: SourcesSettings(steam: false)),
           ),
         ],
       );

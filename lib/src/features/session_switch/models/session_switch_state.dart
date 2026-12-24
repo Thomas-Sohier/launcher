@@ -7,8 +7,7 @@
 // lifecycle owns closing and launching.
 
 import 'package:flutter/foundation.dart';
-
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// Rows of the prompt, in display order. Cancel comes first and is the

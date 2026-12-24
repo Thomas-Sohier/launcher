@@ -64,6 +64,18 @@ Constatés le 21/12/2026, lancement décrit dans `docs/legion_go_runbook.md` §4
   au lieu de 13 à 14 %. La copie est à refaire si Bazzite met à jour le fichier
   d'origine. Le défaut est dans InputPlumber, pas encore signalé.
 
+### Réglages du gyroscope sans effet
+
+- **Symptôme** : *Activation gyroscope* et *Inverser axe Y* ne changent rien, ni
+  *Sensibilité gyroscope* avec le mode *Stick droit*. Le gyroscope est actif en
+  permanence.
+- **Cause** : le schéma `DeviceProfile` v1 d'InputPlumber 0.86.1 n'a ni
+  condition d'activation, ni inversion, ni vitesse de stick, et refuse les clés
+  inconnues ; `inputplumber_profile.dart` ne les écrit donc pas, alors que les
+  trois réglages restent proposés.
+- **À décider** : retirer ces lignes de l'interface, ou obtenir l'effet
+  autrement.
+
 ### Couper le pavé tactile par `FilteredEvents` : noms à corriger
 
 La propriété `FilteredEvents` de `CompositeDevice0` s'écrit sans `sudo`, mais
@@ -143,11 +155,14 @@ Points traités (à déployer / valider sur la cible) :
    `deploy/bazzite/start-embedder.sh` dans le bundle généré (exécutable), pour
    qu'un `mv` du dossier `~/.local/lib/switch-launcher-embedder` ne le supprime
    plus et ne fasse pas basculer SDDM vers KDE.
-4. **Fait — bruit des warnings evdev réduit** : les erreurs transitoires
-   `Cannot read input device /dev/input/event…` (`EACCES`, `ENXIO`, `ENODEV`,
-   `ENOENT`) sont désormais journalisées en `fine` au lieu de `warning` dans
-   `LinuxInputService._dispatchError` et `ShellController` (seules les vraies
-   erreurs restent en `warning` et en toast).
+4. **Fait — erreurs d'entrée typées** : `InputService.onError` porte un
+   `InputError` ; l'errno est traduit une seule fois, à la couche evdev. Un
+   périphérique disparu (`ENOENT`, `ENXIO`, `ENODEV`) est journalisé en `fine`.
+   Un accès refusé l'est aussi quand InputPlumber est présent (il masque les
+   nœuds qu'il gère) ; sinon il est en `warning`, avec un seul message par
+   session qui cite le groupe `input`. Le reste est en `warning` et affiché.
+   À valider sur la cible : ce message sur une session Sway hors du groupe
+   `input`.
 
 Reste à surveiller sur la cible :
 

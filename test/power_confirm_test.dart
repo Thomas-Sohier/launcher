@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
@@ -15,7 +16,6 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// Records what reached the system instead of the real port.
 class _RecordingPower implements PowerPort {
@@ -55,7 +55,9 @@ void main() {
           appControllerProvider.overrideWithValue(null),
           lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
           compositorWarningProvider.overrideWithValue(null),
-          settingsProvider.overrideWithValue(const Settings(showClock: false)),
+          settingsProvider.overrideWithValue(
+            const Settings(statusBar: StatusBarSettings(showClock: false)),
+          ),
           assetsRootProvider.overrideWithValue('/unused'),
           sectionsProvider.overrideWithValue(const []),
           powerPortProvider.overrideWithValue(power),
@@ -138,7 +140,9 @@ void main() {
             home: ProviderScope(
               overrides: [
                 settingsProvider.overrideWithValue(
-                  const Settings(showClock: false),
+                  const Settings(
+                    statusBar: StatusBarSettings(showClock: false),
+                  ),
                 ),
                 powerConfirmProvider.overrideWithValue(state),
               ],

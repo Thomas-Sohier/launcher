@@ -11,8 +11,8 @@
 
 namespace switch_launcher::daemon {
 
-/// Resolves the default daemon Unix socket path from
-/// SWITCH_LAUNCHER_DAEMON_SOCK or $XDG_RUNTIME_DIR/switch-launcher/daemon.sock.
+/// Socket used without `--socket`:
+/// $XDG_RUNTIME_DIR/switch-launcher/daemon.sock.
 std::string defaultDaemonSocketPath();
 
 /// Multi-client non-blocking AF_UNIX stream socket server designed to plug
@@ -71,12 +71,6 @@ class IpcServer {
 
   /// Enqueues a response frame to a single client and attempts immediate flush.
   bool sendResponse(int fd, const DaemonResponse& response);
-
-  /// Enqueues an event frame to a single client and attempts immediate flush.
-  bool sendEvent(int fd, const DaemonEvent& event);
-
-  /// Broadcasts an event frame to all currently connected clients.
-  void broadcast(const DaemonEvent& event);
 
   /// Closes and removes a client without affecting any active session or other
   /// connected clients.

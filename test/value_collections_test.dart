@@ -56,9 +56,11 @@ void main() {
         configProvider.overrideWith(
           () => config = _Config(
             const Settings(
-              hiddenEntryIds: {'local:a'},
-              favoriteEntries: ['local:b', 'local:c'],
-              folderSources: {'local'},
+              home: HomeSettings(
+                hiddenEntryIds: {'local:a'},
+                favoriteEntries: ['local:b', 'local:c'],
+                folderSources: {'local'},
+              ),
             ),
           ),
         ),
@@ -77,10 +79,12 @@ void main() {
     // An unrelated setting: fresh Set/List instances, same content.
     config.replace(
       const Settings(
-        hiddenEntryIds: {'local:a'},
-        favoriteEntries: ['local:b', 'local:c'],
-        folderSources: {'local'},
-        userName: 'Autre',
+        home: HomeSettings(
+          hiddenEntryIds: {'local:a'},
+          favoriteEntries: ['local:b', 'local:c'],
+          folderSources: {'local'},
+        ),
+        user: UserSettings(name: 'Autre'),
       ),
     );
     container.read(settingsProvider);
@@ -89,10 +93,12 @@ void main() {
     // Favourites reordered: the row order changed, the list must notify.
     config.replace(
       const Settings(
-        hiddenEntryIds: {'local:a'},
-        favoriteEntries: ['local:c', 'local:b'],
-        folderSources: {'local'},
-        userName: 'Autre',
+        home: HomeSettings(
+          hiddenEntryIds: {'local:a'},
+          favoriteEntries: ['local:c', 'local:b'],
+          folderSources: {'local'},
+        ),
+        user: UserSettings(name: 'Autre'),
       ),
     );
     container.read(favoriteEntriesProvider);

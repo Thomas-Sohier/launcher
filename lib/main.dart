@@ -18,16 +18,19 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/battery_eco_controller.dart';
 import 'package:switch_launcher/src/app/frame_monitor.dart';
+import 'package:switch_launcher/src/app/freeze_when_hidden.dart';
 import 'package:switch_launcher/src/app/image_cache_trimmer.dart';
 import 'package:switch_launcher/src/app/input/navigation_input_region.dart';
 import 'package:switch_launcher/src/app/input/wake_shield.dart';
 import 'package:switch_launcher/src/app/launcher_binding.dart';
 import 'package:switch_launcher/src/app/launcher_views.dart';
+import 'package:switch_launcher/src/app/level_osd_layer.dart';
 import 'package:switch_launcher/src/app/low_battery_alerts.dart';
 import 'package:switch_launcher/src/app/motion_gate.dart';
 import 'package:switch_launcher/src/app/power_source_profile_controller.dart';
 import 'package:switch_launcher/src/app/router.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/app/toast_layer.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
@@ -42,9 +45,6 @@ import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
-import 'package:switch_launcher/src/shared/notifications/level_osd_layer.dart';
-import 'package:switch_launcher/src/shared/notifications/toast_layer.dart';
-import 'package:switch_launcher/src/shared/widgets/freeze_when_hidden.dart';
 
 Future<void> main() async {
   LauncherBinding.ensureInitialized();
@@ -98,9 +98,9 @@ void _installLogging() {
 /// Opens the sound output named by `sound_device`; a missing or invalid config
 /// falls back to `default` and is reported by the bootstrap instead.
 Future<void> _startSounds(SoundEffects sounds) async {
-  var device = const Settings().soundDevice;
+  var device = const Settings().sound.device;
   try {
-    device = (await ConfigLoader().load()).settings.soundDevice;
+    device = (await ConfigLoader().load()).settings.sound.device;
   } catch (error) {
     Log.audio.fine('sound device not read, using the default', error);
   }

@@ -86,11 +86,6 @@ class QuickRowItem extends ConsumerWidget {
       } else {
         trailing = switch (row) {
           QuickRow.performance => const SizedBox.shrink(),
-          QuickRow.mako || QuickRow.optiscaler => Icon(
-            Icons.chevron_right_rounded,
-            color: highlighted ? style.colors.accent : style.colors.muted,
-            size: modal.quickRowIconSize,
-          ),
           QuickRow.advanced || QuickSectionToggle() => Icon(
             open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
             color: highlighted ? style.colors.accent : style.colors.muted,

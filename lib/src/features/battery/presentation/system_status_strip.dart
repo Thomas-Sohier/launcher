@@ -8,12 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
+import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
-import 'package:switch_launcher/src/shared/widgets/battery_indicators.dart';
 import 'package:switch_launcher/src/shared/widgets/minute_ticker.dart';
 
 class SystemStatusStrip extends ConsumerWidget {
@@ -21,7 +21,9 @@ class SystemStatusStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final format = ref.watch(settingsProvider.select((s) => s.clockFormat));
+    final format = ref.watch(
+      settingsProvider.select((s) => s.statusBar.clockFormat),
+    );
     final battery = ref.watch(batteryStatusProvider);
     final controllers = ref.watch(visibleControllerBatteriesProvider);
     final style = context.style;

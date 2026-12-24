@@ -382,15 +382,15 @@ void main() {
 
   group('Settings', () {
     test('status bar keys round-trip and default sensibly', () {
-      expect(const Settings().clockFormat, ClockFormat.h24);
-      expect(const Settings().showDate, isFalse);
-      expect(const Settings().showControllerBattery, isTrue);
+      expect(const Settings().statusBar.clockFormat, ClockFormat.h24);
+      expect(const Settings().statusBar.showDate, isFalse);
+      expect(const Settings().statusBar.showControllerBattery, isTrue);
       final settings = Settings.fromMap(const {
         'clock_format': '12h',
         'show_date': true,
         'show_controller_battery': false,
       });
-      expect(settings.clockFormat, ClockFormat.h12);
+      expect(settings.statusBar.clockFormat, ClockFormat.h12);
       expect(Settings.fromMap(settings.toMap()), settings);
       expect(settings.toMap()['clock_format'], '12h');
     });
@@ -418,7 +418,7 @@ void main() {
         '12-hour',
         'Hidden',
       ]);
-      expect(editor.write(settings, 2).showClock, isFalse);
+      expect(editor.write(settings, 2).statusBar.showClock, isFalse);
       expect(editor.position(editor.write(settings, 1)), 1);
     });
   });
@@ -474,7 +474,9 @@ void main() {
 
       await pump(
         tester,
-        settings: const Settings(showBattery: false),
+        settings: const Settings(
+          statusBar: StatusBarSettings(showBattery: false),
+        ),
         battery: const BatteryStatus(percent: 50),
       );
       expect(find.text('50%'), findsNothing);
@@ -513,7 +515,12 @@ void main() {
 
       await pump(
         tester,
-        settings: const Settings(clockFormat: ClockFormat.h12, showDate: true),
+        settings: const Settings(
+          statusBar: StatusBarSettings(
+            clockFormat: ClockFormat.h12,
+            showDate: true,
+          ),
+        ),
         language: 'fr',
       );
       expect(find.text('3:07 PM'), findsOneWidget);
@@ -527,7 +534,9 @@ void main() {
       // It does not depend on the clock.
       await pump(
         tester,
-        settings: const Settings(showClock: false, showDate: true),
+        settings: const Settings(
+          statusBar: StatusBarSettings(showClock: false, showDate: true),
+        ),
         language: 'fr',
       );
       expect(find.text('jeu. 22 oct.'), findsOneWidget);
@@ -541,7 +550,9 @@ void main() {
 
       await pump(
         tester,
-        settings: const Settings(showControllerBattery: false),
+        settings: const Settings(
+          statusBar: StatusBarSettings(showControllerBattery: false),
+        ),
         batteries: const [battery],
       );
       expect(find.byIcon(Icons.sports_esports_rounded), findsNothing);

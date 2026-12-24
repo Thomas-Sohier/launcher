@@ -24,7 +24,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final container = ProviderContainer(
       overrides: [
-        settingsProvider.overrideWithValue(const Settings(showClock: false)),
+        settingsProvider.overrideWithValue(
+          const Settings(statusBar: StatusBarSettings(showClock: false)),
+        ),
         sectionsProvider.overrideWithValue([
           const MenuSection(
             name: 'Apps',

@@ -113,8 +113,19 @@ install_bazzite_embedder() {
   log "Revert to default GTK runner: $0 bazzite"
 }
 
+# Mini-OSD binary, started by start-embedder.sh.
 BAZZITE_DAEMON_BIN="$HOME/.local/bin/switch-launcherd"
-BAZZITE_DAEMON_UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/switch-launcherd.service"
+# Unit of the removed full daemon mode, which earlier versions installed.
+BAZZITE_STALE_UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/switch-launcherd.service"
+
+remove_stale_daemon_unit() {
+  [ -e "$BAZZITE_STALE_UNIT" ] || return 0
+  log "Disabling and removing the obsolete unit $BAZZITE_STALE_UNIT…"
+  systemctl --user disable --now switch-launcherd.service ||
+    log "Could not disable it (no user bus?); removing the file anyway."
+  rm -f "$BAZZITE_STALE_UNIT"
+  systemctl --user daemon-reload || true
+}
 
 install_bazzite_daemon() {
   local src="$REPO_DIR/build/daemon/release/switch-launcherd"
@@ -128,10 +139,8 @@ install_bazzite_daemon() {
     echo "Build it first: cmake -S native/daemon -B build/daemon/release -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/daemon/release" >&2
     exit 1
   fi
-  install -Dm644 "$REPO_DIR/deploy/systemd/switch-launcherd.service" "$BAZZITE_DAEMON_UNIT"
-  log "Installed opt-in daemon unit at $BAZZITE_DAEMON_UNIT."
-  log "Enable with: systemctl --user daemon-reload && systemctl --user enable --now switch-launcherd.service"
-  log "Default GTK (bazzite) and embedder (bazzite-embedder) sessions are unchanged."
+  remove_stale_daemon_unit
+  log "The embedder session (bazzite-embedder) starts it for the native OSD."
 }
 
 install_bazzite_battery() {
@@ -151,7 +160,8 @@ install_bazzite_battery() {
 }
 
 remove_bazzite() {
-  rm -f "$BAZZITE_SESSION" "$BAZZITE_ENTRY" "$BAZZITE_ICON"
+  rm -f "$BAZZITE_SESSION" "$BAZZITE_ENTRY" "$BAZZITE_ICON" "$BAZZITE_DAEMON_BIN"
+  remove_stale_daemon_unit
   log "Stock game mode restored (next session)."
 }
 

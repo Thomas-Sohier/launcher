@@ -9,9 +9,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -392,7 +393,7 @@ final selectedTileIndexProvider = Provider<int>((ref) {
 /// and `show_desktop_button` keeps it.
 final dockProvider = Provider<List<DockAction>>((ref) {
   final shown = ref.watch(
-    settingsProvider.select((settings) => settings.showDesktopButton),
+    settingsProvider.select((settings) => settings.home.showDesktopButton),
   );
   final available = ref.watch(desktopModeAvailableProvider).value ?? false;
   if (!shown || !available) return kDefaultDock;

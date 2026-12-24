@@ -12,7 +12,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:launcher_linux_ffi/posix_signals.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/lifecycle/linux/app_cgroups.dart';
 import 'package:switch_launcher/src/lifecycle/linux/exit_watcher.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';

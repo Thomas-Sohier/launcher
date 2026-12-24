@@ -5,8 +5,8 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
 /// A way to start an emulator, tried in order until one is installed.
 abstract class EmulatorCandidate {

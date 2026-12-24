@@ -5,9 +5,6 @@
 
 import 'package:flutter/foundation.dart';
 
-/// User-facing LED ring mode persisted in `config.toml` (`led_mode`).
-enum LedMode { off, accent, white }
-
 /// Device-independent RGB colour (0..255 per channel).
 @immutable
 class LedColor {

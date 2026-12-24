@@ -1,4 +1,5 @@
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 
 /// Filter of the "All software" grid (the library), cycled there with L/R.
 /// The only place that says which application belongs to which filter.

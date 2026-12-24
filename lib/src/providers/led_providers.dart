@@ -8,6 +8,7 @@ import 'dart:ui' show Color;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/battery_eco_controller.dart';
+import 'package:switch_launcher/src/domain/led_mode.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/led/application/led_port.dart';
@@ -16,7 +17,7 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
-/// Warning red used while discharging at or below `lowBatteryWarningPercent`.
+/// Warning red used while discharging at or below `energy.lowBatteryWarningPercent`.
 const _ledLowBatteryColor = LedColor(red: 255, green: 32, blue: 32);
 
 /// Eco green used while Battery Eco Max mode is actively capping performance.
@@ -80,7 +81,7 @@ final ledSyncProvider = Provider<void>((ref) {
       accent: s.accent,
       battery: ref.read(batteryStatusProvider),
       ecoState: ref.read(batteryEcoStateProvider),
-      lowBatteryWarningPercent: s.lowBatteryWarningPercent,
+      lowBatteryWarningPercent: s.energy.lowBatteryWarningPercent,
     );
     unawaited(_applyLed(port, color));
   }
@@ -90,7 +91,7 @@ final ledSyncProvider = Provider<void>((ref) {
       (s) => (
         mode: s.ledMode,
         accent: s.accent,
-        lowBatteryWarningPercent: s.lowBatteryWarningPercent,
+        lowBatteryWarningPercent: s.energy.lowBatteryWarningPercent,
       ),
     ),
     (_, _) => sync(),

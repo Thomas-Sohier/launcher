@@ -11,19 +11,22 @@ import 'package:switch_launcher/src/shared/notifications/native_osd_port.dart';
 /// Environment variable pointing to the opt-in `switch-launcherd` OSD socket.
 const String kOsdSocketEnvVar = 'SWITCH_LAUNCHER_OSD_SOCK';
 
-/// Resolves the socket path used by the native Mini-OSD:
-/// `SWITCH_LAUNCHER_OSD_SOCK`, falling back to `SWITCH_LAUNCHER_DAEMON_SOCK`.
+/// Socket of the native Mini-OSD (`SWITCH_LAUNCHER_OSD_SOCK`), or null.
 final osdSocketPathProvider = Provider<String?>((ref) {
-  final environment = ref.watch(compositorEnvironmentProvider);
-  final osdPath = environment[kOsdSocketEnvVar];
-  if (osdPath != null && osdPath.isNotEmpty) return osdPath;
-  final daemonPath = environment[kDaemonSocketEnvVar];
-  if (daemonPath != null && daemonPath.isNotEmpty) return daemonPath;
-  return null;
+  final path = ref.watch(compositorEnvironmentProvider)[kOsdSocketEnvVar];
+  return path == null || path.isEmpty ? null : path;
 });
 
+/// IPC client over the Unix socket (overridable in tests to avoid real ones).
+final daemonClientFactoryProvider = Provider<NativeOsdClientFactory>(
+  (_) =>
+      (socketPath) async => DaemonClient(
+        connector: () => UnixSocketDaemonTransport.connect(socketPath),
+      ),
+);
+
 /// Selects the native OSD implementation; falls back to [UnsupportedNativeOsd]
-/// off Linux or when no OSD/daemon socket is configured.
+/// off Linux or when no OSD socket is configured.
 final nativeOsdPortProvider = Provider<NativeOsdPort>((ref) {
   final socketPath = ref.watch(osdSocketPathProvider);
   if (!io.Platform.isLinux || socketPath == null || socketPath.isEmpty) {

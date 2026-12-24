@@ -25,10 +25,11 @@ import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/input/text_entry_input.dart';
 import 'package:switch_launcher/src/app/shell/input/touch_router.dart';
+import 'package:switch_launcher/src/app/shell/input_error_reporter.dart';
 import 'package:switch_launcher/src/app/shell/session_follower.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
@@ -263,14 +264,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         _blanker.activity();
       }),
       input.onLearned.listen(_onLearned),
-      input.onError.listen((message) {
-        if (shouldToastInputError(message)) {
-          Log.input.warning('input error: $message');
-          _feedback.toast(_feedback.strings.text(message));
-        } else {
-          Log.input.fine('input error (transient): $message');
-        }
-      }),
+      input.onError.listen(ref.read(inputErrorReporterProvider).report),
     ];
 
     // Puts the player's touchpad, gyroscope, brightness and volume choices back
@@ -309,7 +303,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
     // Sound preferences are pushed live; the worker keeps running.
     ref.listen(
-      settingsProvider.select((s) => (s.soundEffects, s.soundVolume)),
+      settingsProvider.select((s) => (s.sound.effects, s.sound.volume)),
       (_, next) {
         ref.read(soundEffectsProvider)
           ..enabled = next.$1
@@ -635,21 +629,12 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   }
 
   @override
-  void openGameConfig({
-    CatalogApplication? game,
-    bool returnToSettings = false,
-  }) {
+  void openGameConfig({required CatalogApplication game}) {
     _closeTextEntry();
     _home.resetConfirm();
     ref.read(overlayProvider.notifier).hide();
-    final nav = ref.read(gameConfigNavProvider.notifier);
-    if (game != null) {
-      nav.openForGame(game);
-      Log.app.info('route: game-config (${game.id})');
-    } else {
-      nav.openGlobal(returnToSettings: returnToSettings);
-      Log.app.info('route: game-config (global)');
-    }
+    ref.read(gameConfigNavProvider.notifier).openForGame(game);
+    Log.app.info('route: game-config (${game.id})');
     state = ShellMode.gameConfig;
     _router.go('/game-config');
   }
@@ -657,14 +642,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   @override
   void leaveGameConfig() {
     _closeTextEntry();
-    final nav = ref.read(gameConfigNavProvider);
-    if (nav.returnToSettings) {
-      state = ShellMode.settings;
-      _router.go('/settings');
-    } else {
-      state = ShellMode.home;
-      _router.go('/');
-    }
+    state = ShellMode.home;
+    _router.go('/');
   }
 
   void _onControllerSignal(ControllerSignal s) {
@@ -721,26 +700,4 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     }
     return ref.read(settingsActionsProvider).learned(learned);
   }
-}
-
-/// Whether an `InputService.onError` message should be shown as a toast.
-///
-/// Transient per-device evdev failures (InputPlumber hiding raw source nodes
-/// with mode `000` -> `EACCES`, or nodes vanishing mid-scan -> `ENXIO`/`ENODEV`/
-/// `ENOENT`) are always logged, but never toasted since they do not affect
-/// gameplay or navigation.
-bool shouldToastInputError(String message) {
-  if (!message.startsWith('Cannot read input device /dev/input/event')) {
-    return true;
-  }
-  const transientMarkers = [
-    'EACCES',
-    'Permission denied',
-    'POSIX errno: 6', // ENXIO: vanished mid-scan
-    'POSIX errno: 19', // ENODEV: unplugged mid-scan
-    'POSIX errno: 2', // ENOENT: gone before open
-    'No such device',
-    'No such file',
-  ];
-  return !transientMarkers.any(message.contains);
 }

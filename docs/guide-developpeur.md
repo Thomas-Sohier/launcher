@@ -181,19 +181,30 @@ Les providers sont **écrits à la main** : pas de génération de code.
 
 ### Ajouter un réglage
 
-1. `Settings` (`config/config_model.dart`) : constructeur, champ, `fromMap`
-   (avec sa valeur par défaut et ses bornes), `copyWith`, `merge`, `toMap`,
-   `==` et `hashCode`. **Un oubli dans `merge` ou `==` ne provoque aucune erreur
-   de compilation** : le réglage est juste perdu ou sans effet immédiat ;
+1. Choisir sa classe dans `lib/src/config/` : un groupe de `Settings` (`user`,
+   `home`, `statusBar`, `sources`, `sound`, `energy`, `eco`, `powerProfile`,
+   `session`, un fichier chacun), ou `Settings` lui-même (`settings.dart`) s'il
+   n'entre dans aucun. Dans cette classe : constructeur, champ, `fromMap` (avec
+   sa valeur par défaut et ses bornes), `copyWith` et la liste `values`, dont
+   découlent `==` et `hashCode`.
+2. Sa clé dans `Settings.toMap` (`settings.dart`), à sa place dans l'ordre du
+   fichier. `Settings.merge` s'appuie sur `toMap` : rien à y ajouter, mais
+   `fromMap` doit rendre telle quelle toute valeur que l'interface peut écrire.
+   **Un oubli dans `values` ou `toMap` ne provoque aucune erreur de
+   compilation** : le réglage est juste sans effet immédiat ou perdu ;
    `test/settings_merge_test.dart` échoue tant que le champ n'a pas sa ligne
    dans `_fields` et sa place à chacun de ces endroits.
-2. La ligne dans `features/settings/models/settings_schema.dart`.
-3. Pour un interrupteur ou une commande : l'action dans `SettingsRowAction` et
-   `SettingsActions.execute`. Pour une valeur à plusieurs choix : un
-   `NumberEditor` ou un `ChoiceEditor` dans la ligne du schéma.
-4. S'il concerne l'accueil : `HomeLayout` ou `StatusBarPrefs`.
-5. La traduction dans `i18n/strings.dart` (la clé est le texte anglais).
-6. `config/config.example.toml`, le tableau de `README.md` et de `README.fr.md`,
+   `test/settings_toml_characterization_test.dart` fige la table `[settings]`
+   écrite : y ajouter la nouvelle clé.
+3. La ligne dans `features/settings/models/settings_schema.dart`.
+4. Pour un interrupteur : un `RowToggle` dans la ligne du schéma. Pour une
+   valeur à plusieurs choix : un `NumberEditor` ou un `ChoiceEditor` au même
+   endroit. Pour une commande : l'action dans `SettingsRowAction` et
+   `SettingsActions.execute`. Une ligne propre à certaines machines porte un
+   prédicat `needs` sur `MachineCapabilities`.
+5. S'il concerne l'accueil : `HomeLayout` ou `StatusBarPrefs`.
+6. La traduction dans `i18n/strings.dart` (la clé est le texte anglais).
+7. `config/config.example.toml`, le tableau de `README.md` et de `README.fr.md`,
    et un test.
 
 ### Ajouter une modale
@@ -209,8 +220,11 @@ Les providers sont **écrits à la main** : pas de génération de code.
 
 `QuickRow` et `rowAvailable` (`models/quick_menu_state.dart`), sa valeur
 affichée (`quick_values.dart`), puis l'écriture dans `QuickMenuInput._adjust`.
+Le profil manette s'écrit par `ControllerProfileEditor`
+(`features/controllers/application/`), qui enregistre puis applique ; le
+gyroscope en vigueur se lit avec `ControllerProfiles.gyroFor`.
 Un réglage propre au jeu demande aussi un champ dans `GamePerfProfile` et son
-application dans `PerfProfileApplier._write`.
+application dans `PerfWriter.write`.
 
 Une option de *Paramètres › Graphismes* n'a rien à écrire ici : le joueur
 l'ajoute avec **X** (`QuickPin`).
@@ -257,9 +271,9 @@ Suivre la checklist d'[AGENTS.md](../AGENTS.md) § Portabilité.
 | Entrée d'un contenu qui en remplace un autre | `ContentSwitcher` |
 | Sortie en fondu d'une modale | `ModalPresence` |
 | Pression et butée sur l'élément visé | `FocusFeedback` (voir `docs/ui-architecture.md` § Thème) |
-| Batteries | `battery_indicators.dart`, `controller_battery_glyph.dart` (application, `shared/widgets/`) |
+| Batteries | `battery_indicators.dart` (`features/battery/presentation/`), `controller_battery_glyph.dart` (`features/controllers/presentation/`) |
 | Heure ou durée qui avance | `MinuteTicker` (application, `shared/widgets/`) |
-| Autre chose qui bouge sans fin | Le couper quand `FreezeWhenHidden.frozen(context)` est vrai (un jeu cache le launcher) |
+| Autre chose qui bouge sans fin | Le couper quand `FreezeScope.of(context)` est vrai (un jeu cache le launcher) |
 | Image d'application avec repli | `AppArtwork` (application, `shared/widgets/`) |
 | Élément touchable | `Touchable` |
 

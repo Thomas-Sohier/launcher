@@ -8,7 +8,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
-import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_editor.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
@@ -155,7 +155,6 @@ class QuickMenuInput extends ShellInput {
   }
 
   List<List<QuickItem>> _lines(QuickMenuState menu) {
-    if (menu.subMenu case final sub?) return quickSubMenuLines(sub);
     if (menu.tab == QuickMenuTab.graphics) {
       return quickGraphicsLines(
         _subMenus(),
@@ -191,7 +190,7 @@ class QuickMenuInput extends ShellInput {
   }
 
   void _switchTab(QuickMenuState menu, QuickMenuTab nextTab) {
-    final nextMenu = menu.copyWith(tab: nextTab, clearSubMenu: true);
+    final nextMenu = menu.copyWith(tab: nextTab);
     final nextLines = _lines(nextMenu);
     final target = nextLines.any((l) => l.contains(nextMenu.selected))
         ? nextMenu.selected
@@ -224,191 +223,107 @@ class QuickMenuInput extends ShellInput {
       }
       return;
     }
-    if (menu.tab == QuickMenuTab.performance) {
-      switch (key) {
-        case NavKey.l:
-          _switchTab(menu, _stepTab(menu.tab, -1));
-        case NavKey.r:
-          _switchTab(menu, _stepTab(menu.tab, 1));
-        case NavKey.b:
-        case NavKey.quickMenu:
-          run(close());
-        default:
-          break;
-      }
-      return;
-    }
-    if (menu.tab == QuickMenuTab.graphics) {
-      final lines = _lines(menu);
-      switch (key) {
-        case NavKey.up:
-          _move(menu, menu.moved(-1, lines));
-        case NavKey.down:
-          _move(menu, menu.moved(1, lines));
-        case NavKey.plus || NavKey.minus:
-          final help = quickRowHelp(
-            menu.selected,
-            ref.read(missingEnhancementsProvider),
-          );
-          if (help == null) {
-            sfx(SoundEffect.boundary);
-          } else {
-            sfx(SoundEffect.menuOpen);
-            modal.show(menu.copyWith(help: help));
-          }
-        case NavKey.left || NavKey.right:
-          if (menu.selected case final QuickSectionToggle toggle) {
-            if (toggle.subMenu case final sub?) {
-              _graphicsEngine(menu, sub, open: key == NavKey.right);
-            } else {
-              _graphicsExperts(menu, key == NavKey.right);
-            }
-          } else {
-            run(_adjust(menu, key == NavKey.right ? 1 : -1));
-          }
-        case NavKey.a:
-          if (menu.selected case final QuickSectionToggle toggle) {
-            if (toggle.subMenu case final sub?) {
-              final current = resolveExpandedGraphics(
-                _subMenus(),
-                menu.expandedGraphics,
-              );
-              _graphicsEngine(menu, sub, open: current != sub);
-            } else {
-              _graphicsExperts(menu, !menu.graphicsExpertsOpen);
-            }
-          } else {
-            run(_adjust(menu, 1));
-          }
-        case NavKey.x:
-          run(_reset());
-        case NavKey.l:
-          _switchTab(menu, _stepTab(menu.tab, -1));
-        case NavKey.r:
-          _switchTab(menu, _stepTab(menu.tab, 1));
-        case NavKey.b:
-        case NavKey.quickMenu:
-          run(close());
-        default:
-          break;
-      }
-      return;
-    }
-    final lines = _lines(menu);
-    if (menu.subMenu case final sub?) {
-      switch (key) {
-        case NavKey.up:
-          _move(menu, menu.moved(-1, lines));
-        case NavKey.down:
-          _move(menu, menu.moved(1, lines));
-        case NavKey.plus || NavKey.minus:
-          final help = quickRowHelp(
-            menu.selected,
-            ref.read(missingEnhancementsProvider),
-          );
-          if (help == null) {
-            sfx(SoundEffect.boundary);
-          } else {
-            sfx(SoundEffect.menuOpen);
-            modal.show(menu.copyWith(help: help));
-          }
-        case NavKey.left || NavKey.right:
-          if (menu.selected is QuickSectionToggle) {
-            _graphicsExperts(menu, key == NavKey.right);
-          } else {
-            run(_adjust(menu, key == NavKey.right ? 1 : -1));
-          }
-        case NavKey.a:
-          if (menu.selected is QuickSectionToggle) {
-            _graphicsExperts(menu, !menu.graphicsExpertsOpen);
-          } else {
-            run(_adjust(menu, 1));
-          }
-        case NavKey.b:
-          sfx(SoundEffect.back);
-          modal.show(menu.copyWith(clearSubMenu: true, selected: sub.row));
-        case NavKey.quickMenu:
-          run(close());
-        default:
-          break;
-      }
-      return;
-    }
     switch (key) {
-      case NavKey.up:
-        _move(menu, menu.moved(-1, lines));
-      case NavKey.down:
-        _move(menu, menu.moved(1, lines));
-      case NavKey.plus || NavKey.minus:
-        final help = quickRowHelp(
-          menu.selected,
-          ref.read(missingEnhancementsProvider),
-        );
-        if (help == null) {
-          sfx(SoundEffect.boundary);
-        } else {
-          sfx(SoundEffect.menuOpen);
-          modal.show(menu.copyWith(help: help));
-        }
-      case NavKey.y:
-        _move(menu, menu.at(_firstProfileRow(lines) ?? menu.selected));
+      case NavKey.b || NavKey.quickMenu:
+        run(close());
       case NavKey.l:
         _switchTab(menu, _stepTab(menu.tab, -1));
       case NavKey.r:
         _switchTab(menu, _stepTab(menu.tab, 1));
-      case NavKey.a:
-        if (menu.selected case final QuickRow row when row.isTile) {
-          run(_toggle(row));
-        } else if (isQuickToggleItem(menu.selected)) {
-          run(_adjust(menu, 1));
-        } else if (menu.selected == QuickRow.mako ||
-            menu.selected == QuickRow.optiscaler) {
-          _openSubMenu(
-            menu,
-            menu.selected == QuickRow.mako
-                ? QuickSubMenu.mako
-                : QuickSubMenu.optiscaler,
-          );
-        } else if (menu.selected == QuickRow.advanced) {
-          _advanced(menu, !menu.advancedOpen);
-        }
+      default:
+        // The performance tab is only read.
+        if (menu.tab != QuickMenuTab.performance) _handleRows(key, menu);
+    }
+  }
+
+  /// Keys of the tabs made of rows: controls and graphics.
+  void _handleRows(NavKey key, QuickMenuState menu) {
+    final graphics = menu.tab == QuickMenuTab.graphics;
+    switch (key) {
+      case NavKey.up || NavKey.down:
+        final delta = key == NavKey.up ? -1 : 1;
+        _move(menu, menu.moved(delta, _lines(menu)));
+      // A tab can have no row: the selection is then still the previous tab's.
+      case NavKey.plus ||
+              NavKey.minus ||
+              NavKey.a ||
+              NavKey.left ||
+              NavKey.right
+          when !_lines(menu).any((line) => line.contains(menu.selected)):
+        sfx(SoundEffect.boundary);
+      case NavKey.plus || NavKey.minus:
+        _showHelp(menu);
       case NavKey.x:
         run(_reset());
+      case NavKey.y when !graphics:
+        final profile = _firstProfileRow(_lines(menu));
+        _move(menu, menu.at(profile ?? menu.selected));
+      case NavKey.a:
+        graphics ? _actOnGraphics(menu) : _press(menu);
       case NavKey.left || NavKey.right:
         final direction = key == NavKey.right ? 1 : -1;
-        if (menu.selected.isTile) {
-          _move(menu, menu.sideways(direction, lines));
-        } else if (menu.selected == QuickRow.mako ||
-            menu.selected == QuickRow.optiscaler) {
-          if (direction > 0) {
-            _openSubMenu(
-              menu,
-              menu.selected == QuickRow.mako
-                  ? QuickSubMenu.mako
-                  : QuickSubMenu.optiscaler,
-            );
-          }
-        } else if (menu.selected == QuickRow.advanced) {
-          _advanced(menu, direction > 0);
-        } else {
-          run(_adjust(menu, direction));
-        }
-      case NavKey.b:
-      case NavKey.quickMenu:
-        run(close());
+        graphics ? _actOnGraphics(menu, direction) : _slide(menu, direction);
       default:
         break;
     }
   }
 
-  void _openSubMenu(QuickMenuState menu, QuickSubMenu subMenu) {
-    final subLines = quickSubMenuLines(subMenu);
-    if (subLines.isEmpty) {
+  void _showHelp(QuickMenuState menu) {
+    final help = quickRowHelp(
+      menu.selected,
+      ref.read(missingEnhancementsProvider),
+    );
+    if (help == null) {
       sfx(SoundEffect.boundary);
+    } else {
+      sfx(SoundEffect.menuOpen);
+      modal.show(menu.copyWith(help: help));
+    }
+  }
+
+  /// A in the controls tab.
+  void _press(QuickMenuState menu) {
+    switch (menu.selected) {
+      case final QuickRow row when row.isTile:
+        run(_toggle(row));
+      case final item when isQuickToggleItem(item):
+        run(_adjust(menu, 1));
+      case QuickRow.advanced:
+        _advanced(menu, !menu.advancedOpen);
+      default:
+        break;
+    }
+  }
+
+  /// Left / right in the controls tab.
+  void _slide(QuickMenuState menu, int direction) {
+    if (menu.selected.isTile) {
+      _move(menu, menu.sideways(direction, _lines(menu)));
+    } else if (menu.selected == QuickRow.advanced) {
+      _advanced(menu, direction > 0);
+    } else {
+      run(_adjust(menu, direction));
+    }
+  }
+
+  /// Graphics tab: a section header opens or closes (A flips it), any other
+  /// row is adjusted. [direction] is null for A.
+  void _actOnGraphics(QuickMenuState menu, [int? direction]) {
+    final selected = menu.selected;
+    if (selected is! QuickSectionToggle) {
+      run(_adjust(menu, direction ?? 1));
       return;
     }
-    sfx(SoundEffect.section);
-    modal.show(menu.copyWith(subMenu: subMenu, selected: subLines.first.first));
+    final sub = selected.subMenu;
+    final isOpen = sub == null
+        ? menu.graphicsExpertsOpen
+        : resolveExpandedGraphics(_subMenus(), menu.expandedGraphics) == sub;
+    final open = direction == null ? !isOpen : direction > 0;
+    if (sub == null) {
+      _graphicsExperts(menu, open);
+    } else {
+      _graphicsEngine(menu, sub, open: open);
+    }
   }
 
   void _move(QuickMenuState from, QuickMenuState to) {
@@ -561,7 +476,9 @@ class QuickMenuInput extends ShellInput {
             QuickRow.sharpness:
           await perf.adjust(row, direction);
         case QuickRow.gyroMode:
-          await _adjustGyroMode(direction);
+          await ref
+              .read(controllerProfileEditorProvider)
+              .cycleGyroMode(ref.read(perfMenuProvider).appId, direction);
         case QuickRow.performance ||
             QuickRow.tdp ||
             QuickRow.gpuClock ||
@@ -574,8 +491,6 @@ class QuickMenuInput extends ShellInput {
             QuickRow.airplane ||
             QuickRow.touchpad ||
             QuickRow.gyroscope ||
-            QuickRow.mako ||
-            QuickRow.optiscaler ||
             QuickRow.advanced:
           break; // never adjusted
         case QuickRow.brightness || QuickRow.volume:
@@ -600,32 +515,6 @@ class QuickMenuInput extends ShellInput {
       _failed(error.message);
     } on EppException catch (error) {
       _failed(error.message);
-    }
-  }
-
-  Future<void> _adjustGyroMode(int direction) async {
-    final appId = ref.read(perfMenuProvider).appId;
-    final profiles = ref.read(controllerProfilesProvider);
-    final current = appId == null
-        ? (profiles.global.gyro ?? GyroConfig.off)
-        : (profiles.forApp(appId).gyro ??
-              profiles.global.gyro ??
-              GyroConfig.off);
-    const modes = GyroMode.values;
-    final nextMode =
-        modes[(current.mode.index + direction + modes.length) % modes.length];
-    final nextConfig = current.copyWith(mode: nextMode);
-    final notifier = ref.read(controllerProfilesProvider.notifier);
-    if (appId == null) {
-      await notifier.setGlobalGyro(nextConfig);
-    } else {
-      await notifier.setAppGyro(appId, nextConfig);
-    }
-    final applier = ref.read(controllerProfileApplierProvider);
-    if (appId != null && applier.activeAppId == appId) {
-      await applier.apply(appId);
-    } else if (applier.activeAppId == null) {
-      await applier.restoreHome();
     }
   }
 

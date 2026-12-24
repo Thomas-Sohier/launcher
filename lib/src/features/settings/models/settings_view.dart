@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
-import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 
 /// What the Settings page is laid out from: which rows and applications exist.
@@ -12,57 +12,20 @@ import 'package:switch_launcher/src/features/system/models/system_info.dart';
 class SettingsStructure {
   const SettingsStructure({
     this.applications = const [],
-    this.screenBlanking = false,
-    this.chargeLimit = false,
-    this.hasBattery = false,
-    this.canLearnGuide = true,
-    this.ledControl = false,
-    this.rumbleControl = false,
-    this.missingEnhancements = const {},
+    this.capabilities = const MachineCapabilities(),
   });
 
   final List<MenuEntry> applications;
-  final bool screenBlanking;
-
-  /// The battery's charge can be limited here.
-  final bool chargeLimit;
-
-  /// The machine reports a battery.
-  final bool hasBattery;
-
-  /// The input backend supports learning a Guide button binding.
-  final bool canLearnGuide;
-
-  /// Joystick ring LEDs can be controlled on this machine.
-  final bool ledControl;
-
-  /// Controller rumble intensity can be controlled on this machine.
-  final bool rumbleControl;
-  final EnhancementGaps missingEnhancements;
+  final MachineCapabilities capabilities;
 
   @override
   bool operator ==(Object other) =>
       other is SettingsStructure &&
       listEquals(applications, other.applications) &&
-      screenBlanking == other.screenBlanking &&
-      chargeLimit == other.chargeLimit &&
-      hasBattery == other.hasBattery &&
-      canLearnGuide == other.canLearnGuide &&
-      ledControl == other.ledControl &&
-      rumbleControl == other.rumbleControl &&
-      mapEquals(missingEnhancements, other.missingEnhancements);
+      capabilities == other.capabilities;
 
   @override
-  int get hashCode => Object.hash(
-    Object.hashAll(applications),
-    screenBlanking,
-    chargeLimit,
-    hasBattery,
-    canLearnGuide,
-    ledControl,
-    rumbleControl,
-    Object.hashAllUnordered(missingEnhancements.keys),
-  );
+  int get hashCode => Object.hash(Object.hashAll(applications), capabilities);
 }
 
 @immutable
@@ -76,13 +39,8 @@ class SettingsView {
     this.system = const SystemInfo(),
     this.address,
     this.screenSize,
-    this.screenBlanking = false,
+    this.capabilities = const MachineCapabilities(),
     this.chargeLimit = ChargeLimit.unsupported,
-    this.hasBattery = false,
-    this.canLearnGuide = true,
-    this.ledControl = false,
-    this.rumbleControl = false,
-    this.missingEnhancements = const {},
   });
 
   final Binding guideBinding;
@@ -108,36 +66,13 @@ class SettingsView {
   /// hands it in ([withScreenSize]) instead of the port guessing.
   final Size? screenSize;
 
-  /// The launcher switches the idle screen off itself here.
-  final bool screenBlanking;
+  final MachineCapabilities capabilities;
 
+  /// Where the charge stops; `capabilities` only says whether it can.
   final ChargeLimit chargeLimit;
 
-  /// The machine reports a battery.
-  final bool hasBattery;
-
-  /// The input backend supports learning a Guide button binding.
-  final bool canLearnGuide;
-
-  /// Joystick ring LEDs can be controlled on this machine.
-  final bool ledControl;
-
-  /// Controller rumble intensity can be controlled on this machine.
-  final bool rumbleControl;
-
-  /// What this machine lacks of the graphics enhancements.
-  final EnhancementGaps missingEnhancements;
-
-  SettingsStructure get structure => SettingsStructure(
-    applications: applications,
-    screenBlanking: screenBlanking,
-    chargeLimit: chargeLimit.isSupported,
-    hasBattery: hasBattery,
-    canLearnGuide: canLearnGuide,
-    ledControl: ledControl,
-    rumbleControl: rumbleControl,
-    missingEnhancements: missingEnhancements,
-  );
+  SettingsStructure get structure =>
+      SettingsStructure(applications: applications, capabilities: capabilities);
 
   @override
   bool operator ==(Object other) =>
@@ -150,13 +85,8 @@ class SettingsView {
       system == other.system &&
       address == other.address &&
       screenSize == other.screenSize &&
-      screenBlanking == other.screenBlanking &&
-      chargeLimit == other.chargeLimit &&
-      hasBattery == other.hasBattery &&
-      canLearnGuide == other.canLearnGuide &&
-      ledControl == other.ledControl &&
-      rumbleControl == other.rumbleControl &&
-      mapEquals(missingEnhancements, other.missingEnhancements);
+      capabilities == other.capabilities &&
+      chargeLimit == other.chargeLimit;
 
   @override
   int get hashCode => Object.hash(
@@ -168,13 +98,8 @@ class SettingsView {
     system,
     address,
     screenSize,
-    screenBlanking,
+    capabilities,
     chargeLimit,
-    hasBattery,
-    canLearnGuide,
-    ledControl,
-    rumbleControl,
-    Object.hashAllUnordered(missingEnhancements.keys),
   );
 
   /// Same view, told the screen it is drawn on.
@@ -187,12 +112,7 @@ class SettingsView {
     system: system,
     address: address,
     screenSize: size,
-    screenBlanking: screenBlanking,
+    capabilities: capabilities,
     chargeLimit: chargeLimit,
-    hasBattery: hasBattery,
-    canLearnGuide: canLearnGuide,
-    ledControl: ledControl,
-    rumbleControl: rumbleControl,
-    missingEnhancements: missingEnhancements,
   );
 }

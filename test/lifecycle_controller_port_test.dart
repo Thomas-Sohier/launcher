@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
@@ -21,8 +21,8 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'support/lifecycle_fakes.dart';
 
 /// Pure fake implementation of [LifecycleControllerPort] with no dependency on
-/// `AppController`, proving that providers and [ShellController] can run on a
-/// replacement backend (e.g. `DaemonLifecycleController`).
+/// `AppController`, proving that providers and [ShellController] only need the
+/// contract.
 class FakeLifecycleController implements LifecycleControllerPort {
   final _states = StreamController<LifecycleState>.broadcast(sync: true);
   final _signals = StreamController<ControllerSignal>.broadcast(sync: true);

@@ -12,6 +12,10 @@ lib/src/
     routes/route_containers.dart   exports des conteneurs utilisés par le routeur
     input/                         NavigationInputRegion (clavier Flutter → NavKey,
                                    ou texte saisi quand le clavier virtuel est ouvert)
+    launcher_scope_host.dart       LauncherScopeHost, LauncherRouteScaffold
+    freeze_when_hidden.dart        FreezeWhenHidden
+    toast_layer.dart               message éphémère
+    level_osd_layer.dart           indicateur de volume / luminosité
     shell/
       shell_controller.dart        abonnements, choix de la surface, routes
       session_follower.dart        historique et profil de performance suivis sur le cycle de vie
@@ -58,23 +62,27 @@ lib/src/
       application/                synthèse, mixeur, SoundEffects (worker isolate),
                                   sound_output_port.dart, linux_sound_output.dart
     catalog/
-      models/                     contrats CatalogNode/Application/Folder/Section
+      models/                     dossiers et sections (catalog_nodes.dart), filtre de la bibliothèque
       application/                organisation en dossiers, agrégation sectionsProvider
+  domain/                         modèles communs à la configuration, au cycle de vie et
+                                  aux fonctionnalités : contrat CatalogApplication,
+                                  ApplicationLaunchSpec, HomeOrder, choix matériels
   shared/
     assets/                       résolution des chemins d'images
     system/                       CommandRunner, dossier d'état
                                   (state_root.dart), StoreException
     layout/                       ResponsiveMetrics
     modal/                        modalProvider : l'emplacement unique des modales
+    vdf/                          format KeyValues de Steam (lecture, édition)
     scope/                        LauncherScope : thème, traductions, dossier d'assets, taille de l'interface
-    notifications/                toast_provider.dart (Toast + sévérité), toast_layer.dart,
-                                  level_osd_provider.dart / level_osd_layer.dart (OSD volume / luminosité)
-    widgets/                      widgets liés à un modèle : AppArtwork (résout le chemin),
-                                  indicateurs de batterie, MinuteTicker,
-                                  FreezeWhenHidden (arrêt derrière un jeu)
+    notifications/                toast_provider.dart (Toast + sévérité),
+                                  level_osd.dart, native_osd_port.dart
+    widgets/                      AppArtwork (résout le chemin), MinuteTicker,
+                                  FreezeScope (arrêt derrière un jeu)
   providers/                      injection : services et sélection des backends
                                   (input, power, audio, game library,
-                                  network, controller battery)
+                                  network, controller battery),
+                                  level_osd_provider.dart (OSD volume / luminosité)
 
 packages/launcher_ui/lib/src/     présentation, sans Riverpod ni import de l'application
   theme/                          LauncherTheme, LauncherStyle et ses rôles, LauncherMotion,
@@ -185,14 +193,14 @@ liste par un filet : posés dessous, ils croisaient les pastilles du dock dans
 la composition de repli.
 
 Le toast est le seul état global d'affichage qui survit à un changement de
-page : `ToastLayer` (`shared/notifications/toast_layer.dart`) est monté dans la
+page : `ToastLayer` (`app/toast_layer.dart`) est monté dans la
 pile de `_ShellHost` (`main.dart`), pas dans une route, et regarde
 `toastProvider` (`Toast` = message + `ToastSeverity`). Un message en remplace un
 autre (un seul à la fois) et se retire tout seul ; la sévérité ne change que la
 couleur du liseré et le glyphe, jamais le texte.
 
 L'indicateur de volume / luminosité suit le même modèle : `LevelOsdLayer`
-(`shared/notifications/level_osd_layer.dart`), monté en haut à gauche de la
+(`app/level_osd_layer.dart`), monté en haut à gauche de la
 même pile, regarde `levelOsdProvider` (`LevelOsd` = `LevelKind` + niveau). Le
 notifier est alimenté par `QuickSettingsNotifier.adjust` (touches de volume,
 lignes du menu rapide) et se vide 1,5 s après le dernier changement ; rien
@@ -209,7 +217,7 @@ large qu'elle (2 lignes au plus, puis « … »), ancré `ResponsiveMetrics.titl
 au-dessus de la tuile et borné à la zone sûre) : `tile_row.dart` pour la rangée console (les tuiles et leurs cadres sont mis en cache par `tile_cache.dart` : un déplacement du curseur ne reconstruit que le cadre quitté et le cadre atteint), et
 `tile_grid.dart` pour un dossier ouvert — une grille sans dock (`HomeScreen`
 le retire, `FocusNotifier.down` s'arrête à la dernière rangée) de
-`Settings.gridColumns` colonnes (`grid_columns`, 5 par défaut) qui remplissent
+`Settings.home.gridColumns` colonnes (`grid_columns`, 5 par défaut) qui remplissent
 la largeur entre les marges (`gridTileWidth`) ; la hauteur suit
 (`gridTileHeight`), donc les tuiles gardent le format d'image réglé. Si une
 tuile serait plus haute que la zone, elle rétrécit et la grille se centre
@@ -231,9 +239,9 @@ applications, vue par défaut puisque `sectionIndex` part de 0), puis les
 favoris, puis les autres rangées ; *Tout* n'existe qu'avec au moins deux
 rangées et jamais en mode dossiers (`folder_sources`). L'ordre des tuiles est
 décidé en amont, dans `sectionsProvider` : tri par
-dernier lancement (sauf `Settings.homeOrder == HomeOrder.config`, où les
+dernier lancement (sauf `Settings.home.order == HomeOrder.config`, où les
 rangées, dossiers et favoris reçoivent un historique vide) et coupure à
-`Settings.homeRowLimit` avec la tuile *Tous les logiciels*
+`Settings.home.rowLimit` avec la tuile *Tous les logiciels*
 (`catalog/application/catalog_order.dart`). Cette tuile est un dossier comme
 les autres (`AllSoftwareFolder`, `catalog/models/catalog_folder_node.dart`) : ouverture, grille, retour et fil d'Ariane
 n'ont rien de particulier ; seul `CatalogTile` la dessine avec un glyphe au
@@ -363,10 +371,12 @@ est du style (polices, pastilles, disque du dock) est dans `HomeStyle`.
 - **Une touche sur une surface** : la classe de cette surface dans `app/shell/input/` (`HomeInput`, `OverlayInput`, `PowerMenuInput`…), qui traduit la touche en intentions et joue le son. `ShellController.navigate` ne fait que choisir la surface — modale de l'emplacement, puis Guide, puis route courante — et une nouvelle modale ajoute une classe et un `case` dans ce `switch`.
 - **Un style (texte, couleur, décoration, espacement)** : le thème, pas le widget — voir « Thème ».
 - **Un écran ou un composant** : `presentation/`. Les composants de l'accueil sont dans `widgets/` ; un petit helper privé utilisé par un seul composant peut rester dans le même fichier pour éviter une dispersion inutile.
-- **Une adaptation Riverpod de route** : le fichier `*_container.dart`. Les abonnements fréquents restent proches des zones qui changent, pour préserver les optimisations de rebuild. Le container monte aussi `LauncherScopeHost` : sous lui, thème, traductions, dossier d'assets et taille de l'interface (`uiScale`) se lisent par `context.launcher` (`shared/scope/launcher_scope.dart`) au lieu de descendre de constructeur en constructeur. Chaque écran monte un `LauncherStyleScope` qui calcule son unité d'après la hauteur disponible, multipliée par `uiScale` (voir « Thème ») : aucune taille en pixels fixes, la police vient de `LauncherTheme.fontFamily` (Nunito embarquée). La vue Guide (`GuideWindowContent`) monte le même hôte. Les tests d'un widget isolé l'entourent d'un `LauncherScope` et, si le widget lit `context.style`, d'un `LauncherStyleScope`.
+- **Une adaptation Riverpod de route** : le fichier `*_container.dart`. Les abonnements fréquents restent proches des zones qui changent, pour préserver les optimisations de rebuild. Le container monte aussi `LauncherScopeHost` (`app/launcher_scope_host.dart`) : sous lui, thème, traductions, dossier d'assets et taille de l'interface (`uiScale`) se lisent par `context.launcher` (`shared/scope/launcher_scope.dart`) au lieu de descendre de constructeur en constructeur. Chaque écran monte un `LauncherStyleScope` qui calcule son unité d'après la hauteur disponible, multipliée par `uiScale` (voir « Thème ») : aucune taille en pixels fixes, la police vient de `LauncherTheme.fontFamily` (Nunito embarquée). La vue Guide (`GuideWindowContent`) monte le même hôte. Les tests d'un widget isolé l'entourent d'un `LauncherScope` et, si le widget lit `context.style`, d'un `LauncherStyleScope`.
 - **Une ressource réellement partagée** : `shared/`, avec un dossier nommé d'après sa responsabilité. Ne pas y déplacer un composant utilisé par un seul écran.
 
 Le fichier `settings_model.dart` est un point d'entrée des modèles des réglages : il exporte `settings_nav_state.dart`, `settings_view.dart`, `settings_row_action.dart` et `settings_schema.dart`. Les définitions sont dans ces fichiers dédiés. `focus_state.dart` exporte les deux enums nécessaires à ses consommateurs. Les exports sont réservés aux APIs de modèles et au point d'entrée du routeur, pas aux vues.
+
+**Sens des dépendances.** `config/`, `domain/`, `shared/`, `lifecycle/`, `i18n/`, `gamescope/` et `sway/` sont les couches basses : elles n'importent ni `features/`, ni `app/`, ni `providers/`. Un type qu'elles partagent avec une fonctionnalité va dans `domain/` (un fichier par sujet, Dart sans widget, Riverpod ni `dart:io`) ; les ports restent dans leur fonctionnalité. `test/layer_deps_test.dart` le vérifie.
 
 Les services Linux et les packages d'entrée conservent leur structure décrite dans [monorepo.md](monorepo.md). Cette réorganisation n'ajoute pas de dépendance des packages vers l'UI. L'agrégation `sectionsProvider` appartient à `features/catalog/` ; `config/` ne fournit que la configuration locale.
 
@@ -448,10 +458,20 @@ Tout élément sélectionnable porte `FocusFrame` (`launcher_ui`, `focus_frame.d
 
 Les sons sont déclenchés par les classes de surface (`app/shell/input/`) selon le résultat de l'intention : les méthodes de navigation renvoient `true` si le curseur a bougé (tic) et `false` en butée. `soundEffectsProvider` fournit par défaut une instance jamais démarrée, donc muette ; seul `main()` démarre le worker et surcharge le provider. Les tests restent ainsi silencieux sans configuration. Le worker écrit dans un `SoundOutputPort` (ALSA sur Linux via `LinuxSoundOutput`, repli muet ailleurs), choisi par `platformSoundOutput()` dans `providers/audio_providers.dart`.
 
+## Lignes présentes selon la machine
+
+`MachineCapabilities` (batterie, limite de charge, extinction d'écran,
+apprentissage du Guide, LED, vibration, systèmes graphiques manquants) vient de
+`machineCapabilitiesProvider`. Une ligne du schéma qui en dépend porte un
+prédicat `needs`. `SettingsNavNotifier` recalcule le provider à chaque usage
+(`ref.refresh`) ; la page le reçoit par `SettingsStructure`.
+
 ## Réglages à plusieurs valeurs
 
-Une ligne de Paramètres porte soit une action (`SettingsRowAction`, exécutée
-par **A** : interrupteurs, commandes, sous-écrans, bouton Guide), soit un
+Une ligne de Paramètres porte une action (`SettingsRowAction`, exécutée par
+**A** : commandes, sous-écrans, bouton Guide, limite de charge), un
+`RowToggle<Settings>` (interrupteur : lecture et écriture de la valeur, **A**
+appelle `SettingsActions.toggle`, le libellé de la ligne fait le toast) ou un
 `RowEditor<Settings>` (`lib/src/shared/editing/row_editor.dart`). L'éditeur
 voit la valeur comme une position entière entre `min` et `max` :
 
@@ -469,6 +489,20 @@ pas changé ; un changement de langue confirme dans la nouvelle langue), **B**
 abandonne le brouillon. La ligne affiche le brouillon entre deux chevrons,
 éteints aux bornes (`ValueStepper`) ; pastille, forme et niveau suivent la
 valeur en cours, et la place du libellé le plus large est réservée.
+
+## Modèle de configuration
+
+`lib/src/config/config_model.dart` est l'unique import du modèle (des `export`).
+La table `[settings]`, à plat dans le fichier, est lue en un `Settings` fait de
+groupes immuables, un fichier chacun : `user`, `home`, `statusBar`, `sources`,
+`sound`, `energy`, `eco` (éco batterie), `powerProfile` (profil secteur /
+batterie) et `session` (délais et compositeur) ; le reste est directement dans
+`Settings`. Chaque classe (`ConfigValue`) compare les champs de sa liste
+`values`. `Settings.toMap` écrit toutes les clés dans l'ordre du fichier, et
+`Settings.merge` fusionne clé par clé sur cette table : deux modifications
+simultanées de deux réglages d'un même groupe sont conservées. Un provider
+s'abonne au réglage (`select((s) => s.statusBar.showClock)`), à un groupe
+seulement s'il en lit tous les champs.
 
 ## Systèmes graphiques
 
@@ -493,22 +527,18 @@ l'option (`ProcessLaunch.storeIssue`). Recette : `guide-developpeur.md` § 6.
 
 L'UI ne connaît ni Sway ni le backend de cycle de vie concret : elle lit
 `appControllerProvider` (typé `LifecycleControllerPort`) et
-`compositorWarningProvider` (`providers/compositor_providers.dart`). En mode
-intégré (par défaut), `compositorConnectorProvider` choisit le
-`CompositorConnector` (gamescope si `GAMESCOPE_WAYLAND_DISPLAY` est défini,
-sinon Sway) et démarre `AppController`. Si `SWITCH_LAUNCHER_DAEMON_SOCK` est
-défini (mode daemon optionnel, hors Windows), `compositorBootProvider` connecte
-`DaemonLifecycleController` via `launcher_daemon_client` (`docs/daemon-ipc.md`)
-et bascule en repli propre sur le boot compositeur local en cas d'échec de
-connexion. Son `connect()` rend un `CompositorPort` prêt, ou lève
+`compositorWarningProvider` (`providers/compositor_providers.dart`).
+`compositorConnectorProvider` choisit le `CompositorConnector` (gamescope si
+`GAMESCOPE_WAYLAND_DISPLAY` est défini, sinon Sway) et
+`compositorBootProvider` démarre `AppController`. Le `connect()` du connecteur rend un
+`CompositorPort` prêt, ou lève
 `CompositorException` après avoir refermé ce qu'il avait ouvert : le contrôleur
 reste alors null, l'accueil navigable et le lancement désactivé
 (`CompositorBootFailure`). Sous gamescope, `GamescopeCompositor` ne parle qu'au contrat `X11Session` (package `launcher_gamescope`).
 
 ```text
 lifecycle/
-  lifecycle_controller_port.dart contrat LifecycleControllerPort (AppController / DaemonLifecycleController)
-  daemon_lifecycle_controller.dart adaptateur IPC vers switch-launcherd (launcher_daemon_client)
+  lifecycle_controller_port.dart contrat LifecycleControllerPort (AppController ; faux dans les tests)
   app_controller.dart           machine à états d'une application, sans rien de Linux
   lifecycle_events.dart         flux sortants : états, signaux, erreurs
   overlay_coordinator.dart      menu Guide, menu rapide et retour au jeu
@@ -581,7 +611,7 @@ la fenêtre d'une application et le reaper de Steam pendant un lancement.
 `StreamFollowingNotifier` coupe les flux de la barre d'état tant que rien du
 launcher n'est visible (`launcherUiHiddenProvider` : une application occupe
 l'écran et aucun menu rapide n'est ouvert) et relit l'état au retour. Au même
-moment, `FreezeWhenHidden` (`shared/widgets/`, posé une fois dans `main.dart`)
+moment, `FreezeWhenHidden` (`app/`, posé une fois dans `main.dart`)
 arrête ce qui bouge tout seul dans les pages, sans les démonter : `MinuteTicker`
 perd sa minuterie et se remet à l'heure au retour, `AppArtwork` ne décode plus
 les images animées. Pas de `TickerMode` autour des pages : Riverpod y met ses
@@ -603,7 +633,7 @@ se vide après masquage). Pas quand le launcher est devant :
 l'accueil se voit alors derrière le voile. `test/launcher_binding_test.dart` compte
 les images envoyées. La fenêtre Guide native est pilotée depuis une source
 unique (`OverlayCoordinator` / `AppController` / `SessionCleanup`, et
-`lowBatteryAlertsProvider` pour les avis) ; `LauncherViewsRoot` se contente de
+`inGameNoticeProvider` pour les avis) ; `LauncherViewsRoot` se contente de
 monter la `ViewCollection`.
 
 **Cache d'images en jeu.** `imageCacheTrimmerProvider`
@@ -616,9 +646,20 @@ d'origine au retour à l'accueil ou à la fermeture (`test/image_cache_trimmer_t
 **Alertes de batterie.** `lowBatteryAlertsProvider` (`app/low_battery_alerts.dart`)
 suit UPower et, en jeu, les seuls uevents du noyau pour les manettes
 (`watch(periodic: false)`, aucun minuteur ; ~0,3 Mo pour l'isolate endormi,
-mesuré sur PC). Au-dessus d'un jeu, la fenêtre Guide s'affiche en mode avis
-(`showNotice` : ni clavier, ni pointeur, ni tactile), et n'est créée qu'à ce
-moment. Un menu ouvert entre-temps garde la fenêtre.
+mesuré sur PC). `LinuxBattery` partage un seul abonnement UPower entre tous ses
+auditeurs (une lecture par changement, dernière valeur rejouée).
+
+**Avis au joueur.** `inGameNoticeProvider` (`app/in_game_notice.dart`), commun
+aux alertes et au mode éco : en jeu l'OSD natif, sinon un toast et la fenêtre
+Guide en mode avis (`showNotice` : ni clavier, ni pointeur, ni tactile), créée à
+ce moment. Un avis à la fois ; un menu ouvert entre-temps garde la fenêtre.
+
+**Profils de performance.** `PerfProfileApplier`
+(`features/quick_menu/application/`) garde séparés le contexte (rien, accueil,
+jeu), l'état d'avant, le profil secteur / batterie et le plafond éco ;
+`planLayers` (`perf_layers.dart`, sans effet de bord) calcule ce que les couches
+veulent et `PerfWriter` (`perf_writer.dart`) écrit par les ports, seulement ce
+qui diffère. Les passages sont sérialisés.
 
 **Panneaux latéraux.** `ModalPanel` prend un `ModalPlacement` (`center`,
 `left` pour le Guide, `right` pour le menu rapide) et un `statusStrip`

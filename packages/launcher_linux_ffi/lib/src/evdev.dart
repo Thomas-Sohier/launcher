@@ -89,6 +89,13 @@ final class _NativeInputMask extends ffi.Struct {
   external int codes;
 }
 
+/// What a refused `open` of an event node means, from its errno.
+InputDeviceFailure evdevFailureOf(int? errno) => switch (errno) {
+      1 || 13 => InputDeviceFailure.permissionDenied, // EPERM, EACCES
+      2 || 6 || 19 => InputDeviceFailure.vanished, // ENOENT, ENXIO, ENODEV
+      _ => InputDeviceFailure.other,
+    };
+
 class EvdevDeviceState {
   const EvdevDeviceState({
     required this.pressedKeys,
@@ -284,12 +291,11 @@ class EvdevDevice {
       final fd = lib.open(cPath, _oRdonly | _oNonblock);
       if (fd < 0) {
         final err = lib.errno;
-        final reason = switch (err) {
-          13 => 'Permission denied (EACCES). Is user in the "input" group?',
-          2 => 'Device node not found (ENOENT).',
-          _ => 'POSIX errno: $err',
-        };
-        throw FileSystemException('Cannot open evdev node ($reason)', path);
+        throw FileSystemException(
+          'Cannot open evdev node',
+          path,
+          OSError('', err),
+        );
       }
       return EvdevDevice._(lib, path, fd);
     } finally {

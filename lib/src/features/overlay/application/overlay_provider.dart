@@ -6,10 +6,9 @@
 // watch the derived providers. No I/O, no Sway, no FFI here.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 

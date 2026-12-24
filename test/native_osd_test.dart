@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' as io;
 import 'dart:typed_data';
 
@@ -18,9 +19,10 @@ import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/osd_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
-import 'package:switch_launcher/src/shared/notifications/level_osd_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 import 'package:switch_launcher/src/shared/notifications/native_osd_port.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
@@ -200,10 +202,7 @@ void main() {
           socketPath: '/nonexistent/test-osd.sock',
           clientFactory: (_) async {
             connections++;
-            return DaemonClient(
-              connector: () async => transport,
-              autoReconnect: false,
-            );
+            return DaemonClient(connector: () async => transport);
           },
         );
         addTearDown(osd.dispose);
@@ -253,6 +252,49 @@ void main() {
       },
     );
 
+    // Front and binary are deployed separately: these bytes must not drift. The
+    // binary's side is pinned by native/daemon/tests/protocol_test.cc.
+    test('writes the exact hello and showOsd JSON', () async {
+      final transport = _MemoryDaemonTransport();
+      transport.onRequest = (message) =>
+          transport.receiveJson(<String, Object?>{
+            'id': message['id'],
+            'ok': true,
+            'result': const <String, Object?>{'shown': true},
+          });
+      final osd = DaemonNativeOsd(
+        socketPath: '/nonexistent/test-osd.sock',
+        clientFactory: (_) async =>
+            DaemonClient(connector: () async => transport),
+      );
+      addTearDown(osd.dispose);
+
+      await osd.showLevel(
+        LevelKind.volume,
+        0.45,
+        duration: const Duration(milliseconds: 1200),
+      );
+      await osd.showBatteryAlert('Low', percent: 5, critical: true);
+
+      final sent = transport.sentMessages.map(jsonEncode).toList();
+      expect(sent, hasLength(3));
+      expect(
+        sent[0],
+        '{"id":1,"cmd":"hello","params":{"protocolVersion":1,'
+        '"clientName":"switch_launcher_osd"}}',
+      );
+      expect(
+        sent[1],
+        '{"id":2,"cmd":"showOsd","params":{"kind":"volume","level":45,'
+        '"durationMs":1200}}',
+      );
+      expect(
+        sent[2],
+        '{"id":3,"cmd":"showOsd","params":{"kind":"battery","level":5,'
+        '"text":"Low","severity":"critical","durationMs":4000}}',
+      );
+    });
+
     test('returns false when daemon replies with shown: false', () async {
       final transport = _MemoryDaemonTransport();
       transport.onRequest = (message) {
@@ -271,10 +313,8 @@ void main() {
 
       final osd = DaemonNativeOsd(
         socketPath: '/nonexistent/test-osd.sock',
-        clientFactory: (_) async => DaemonClient(
-          connector: () async => transport,
-          autoReconnect: false,
-        ),
+        clientFactory: (_) async =>
+            DaemonClient(connector: () async => transport),
       );
       addTearDown(osd.dispose);
 
@@ -308,7 +348,7 @@ void main() {
                     'id': id,
                     'ok': false,
                     'error': const <String, Object?>{
-                      'code': DaemonErrorCodes.internalError,
+                      'code': 'internal_error',
                       'message': 'boom',
                     },
                   });
@@ -321,10 +361,7 @@ void main() {
                 }
               }
             };
-            return DaemonClient(
-              connector: () async => transport,
-              autoReconnect: false,
-            );
+            return DaemonClient(connector: () async => transport);
           },
         );
         addTearDown(osd.dispose);
@@ -366,10 +403,8 @@ void main() {
 
       final disconnectingOsd = DaemonNativeOsd(
         socketPath: '/nonexistent/test-osd.sock',
-        clientFactory: (_) async => DaemonClient(
-          connector: () async => transport,
-          autoReconnect: false,
-        ),
+        clientFactory: (_) async =>
+            DaemonClient(connector: () async => transport),
       );
       addTearDown(disconnectingOsd.dispose);
 
@@ -392,10 +427,8 @@ void main() {
 
       final osd = DaemonNativeOsd(
         socketPath: '/nonexistent/test-osd.sock',
-        clientFactory: (_) async => DaemonClient(
-          connector: () async => transport,
-          autoReconnect: false,
-        ),
+        clientFactory: (_) async =>
+            DaemonClient(connector: () async => transport),
       );
 
       expect(await osd.showLevel(LevelKind.volume, 0.6), isTrue);
@@ -420,12 +453,11 @@ void main() {
   });
 
   group('osd providers', () {
-    test('osdSocketPathProvider prefers OSD env var over daemon env var', () {
+    test('osdSocketPathProvider reads only the OSD env var', () {
       final c1 = ProviderContainer(
         overrides: [
           compositorEnvironmentProvider.overrideWithValue(const {
             kOsdSocketEnvVar: '/tmp/osd.sock',
-            kDaemonSocketEnvVar: '/tmp/daemon.sock',
           }),
         ],
       );
@@ -433,20 +465,10 @@ void main() {
       expect(c1.read(osdSocketPathProvider), '/tmp/osd.sock');
 
       final c2 = ProviderContainer(
-        overrides: [
-          compositorEnvironmentProvider.overrideWithValue(const {
-            kDaemonSocketEnvVar: '/tmp/daemon.sock',
-          }),
-        ],
-      );
-      addTearDown(c2.dispose);
-      expect(c2.read(osdSocketPathProvider), '/tmp/daemon.sock');
-
-      final c3 = ProviderContainer(
         overrides: [compositorEnvironmentProvider.overrideWithValue(const {})],
       );
-      addTearDown(c3.dispose);
-      expect(c3.read(osdSocketPathProvider), isNull);
+      addTearDown(c2.dispose);
+      expect(c2.read(osdSocketPathProvider), isNull);
     });
 
     test(

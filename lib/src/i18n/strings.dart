@@ -946,6 +946,9 @@ const _fr = <String, String>{
   'Cursor left': 'Curseur à gauche',
   'Cursor right': 'Curseur à droite',
   // Toasts.
+  'Cannot read input device': 'Périphérique d’entrée illisible',
+  'Input devices cannot be read: add your user to the “input” group, then log in again.':
+      'Périphériques d’entrée illisibles : ajoutez votre utilisateur au groupe « input », puis reconnectez-vous.',
   'Input error': 'Erreur d’entrée',
   'Controller access denied. Add your user to the "input" group, then log in again.':
       'Accès à la manette refusé. Ajoutez votre utilisateur au groupe « input », puis reconnectez-vous.',
@@ -1090,8 +1093,8 @@ const _fr = <String, String>{
       'Choisit l’upscaler exécuté par OptiScaler quand un jeu expose DLSS, FSR ou XeSS (ou via Luma sur d’anciens jeux comme Prey).',
   'FSR 3.1 runs natively in DX11 and is the best default on AMD handhelds. FSR 3.1 (DX12) bridges through DX11on12 to allow FSR 4 on supported GPUs.':
       'FSR 3.1 tourne nativement en DX11 (meilleur choix par défaut sur console AMD). FSR 3.1 (DX12) passe par DX11on12 pour permettre FSR 4 sur les GPU compatibles.',
-  'Set your TARGET resolution in the game settings (for example 1920×1200 or 2560×1600): OptiScaler renders lower internally and upscales while keeping the HUD sharp.':
-      'Réglez votre résolution CIBLE dans les paramètres du jeu (ex. 1920×1200 ou 2560×1600) : OptiScaler rend en interne plus bas puis upscale tout en gardant le HUD net.',
+  'Set the target resolution in the game and keep Gamescope’s scaling filter on Smooth (Linear), so two upscalers do not stack.':
+      'Réglez la résolution cible dans le jeu et laissez le filtre gamescope sur Lisse (Linéaire), pour ne pas cumuler deux upscalers.',
   'Unlike Gamescope’s FSR filter (which expects a low in-game resolution), leave Gamescope’s scaling filter on Smooth (Linear) so you do not stack two upscalers.':
       'Contrairement au filtre FSR de gamescope (qui demande une résolution basse dans le jeu), laissez le filtre gamescope sur Lisse (Linéaire) pour ne pas cumuler deux upscalers.',
   'FSR 3.1': 'FSR 3.1',

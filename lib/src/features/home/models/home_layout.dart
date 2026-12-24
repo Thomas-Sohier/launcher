@@ -10,16 +10,16 @@ class HomeLayout {
     this.overscanSafeAreaFraction = 0.05,
     this.tileAspectRatio = 1.0,
     this.uiScale = 1.0,
-    this.gridColumns = Settings.defaultGridColumns,
+    this.gridColumns = HomeSettings.defaultGridColumns,
   });
 
   factory HomeLayout.fromSettings(Settings s) => HomeLayout(
-    background: s.background,
-    cornerRadiusFraction: s.cornerRadiusFraction,
-    overscanSafeAreaFraction: s.overscanSafeAreaFraction,
-    tileAspectRatio: s.tileAspectRatio,
+    background: s.home.background,
+    cornerRadiusFraction: s.home.cornerRadiusFraction,
+    overscanSafeAreaFraction: s.home.overscanSafeAreaFraction,
+    tileAspectRatio: s.home.tileAspectRatio,
     uiScale: s.uiScale,
-    gridColumns: s.gridColumns,
+    gridColumns: s.home.gridColumns,
   );
 
   final String? background;

@@ -64,7 +64,7 @@ Composants :
    - Écoute `/dev/input/event*` indépendamment du focus.
    - Détecte le binding « guide » configuré → déclenche la séquence pause/menu.
    - **MVP** : intégré dans le launcher via FFI Dart (isolate dédié).
-   - **Évolution possible** : daemon séparé (C/Rust) communiquant avec le launcher via socket, si besoin de robustesse/séparation.
+   - Un daemon séparé reprenant le cycle de vie et l'input a été essayé puis abandonné (`docs/plan/handheld_lowlevel_rework.md` § 5) : seul le mini-OSD natif reste hors du launcher (`docs/daemon-ipc.md`).
 3. **Gestionnaire de cycle de vie des applis lancées**
    - Suit les PID / groupes de process des applis lancées.
    - Applique SIGSTOP/SIGCONT, pilote Sway via IPC pour le switch de workspace.

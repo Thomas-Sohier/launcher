@@ -7,8 +7,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/assets/artwork_cache.dart';
@@ -30,10 +31,10 @@ const installedSourceKinds = [
 /// Whether Settings turns [kind] on.
 bool appSourceEnabled(Settings settings, CatalogSourceKind kind) =>
     switch (kind) {
-      CatalogSourceKind.steam => settings.steamSource,
-      CatalogSourceKind.flatpak => settings.flatpakSource,
-      CatalogSourceKind.desktop => settings.desktopSource,
-      CatalogSourceKind.emulation => settings.emulationSource,
+      CatalogSourceKind.steam => settings.sources.steam,
+      CatalogSourceKind.flatpak => settings.sources.flatpak,
+      CatalogSourceKind.desktop => settings.sources.desktop,
+      CatalogSourceKind.emulation => settings.sources.emulation,
       CatalogSourceKind.local || CatalogSourceKind.other => false,
     };
 

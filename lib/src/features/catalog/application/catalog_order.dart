@@ -2,8 +2,9 @@
 // first, and a long row cut short by an "All software" tile that opens the
 // whole catalogue as a grid, last launched first, filtered there (LibraryFilter).
 
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 
 /// Orders [nodes] by [recent] (catalogue ids, most recent first). A folder
 /// ranks as its most recently launched child; nodes never launched follow,

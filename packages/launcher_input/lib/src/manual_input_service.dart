@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:launcher_input/src/binding.dart';
 import 'package:launcher_input/src/device_input_event.dart';
 import 'package:launcher_input/src/input_device_info.dart';
+import 'package:launcher_input/src/input_error.dart';
 import 'package:launcher_input/src/input_isolation.dart';
 import 'package:launcher_input/src/input_service.dart';
 import 'package:launcher_input/src/navigation.dart';
@@ -16,7 +17,7 @@ class ManualInputService implements InputService {
   final _inputs = StreamController<DeviceInputEvent>.broadcast();
   final _keys = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
-  final _errors = StreamController<String>.broadcast();
+  final _errors = InputErrorChannel();
   final _isolation = StreamController<InputIsolationStatus>.broadcast();
   bool _started = false;
   bool _disposed = false;
@@ -50,7 +51,7 @@ class ManualInputService implements InputService {
   @override
   Stream<void> get onActivity => _activity.stream;
   @override
-  Stream<String> get onError => _errors.stream;
+  Stream<InputError> get onError => _errors.stream;
   @override
   Stream<InputIsolationStatus> get onIsolation => _isolation.stream;
 
@@ -142,9 +143,9 @@ class ManualInputService implements InputService {
     _activity.add(null);
   }
 
-  void sendError(String message) {
+  void sendError(InputError error) {
     _checkActive();
-    _errors.add(message);
+    _errors.add(error);
   }
 
   /// Supply a captured gesture; learning consumes it instead of opening Guide.

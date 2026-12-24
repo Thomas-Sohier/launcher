@@ -8,6 +8,7 @@ import 'package:switch_launcher/src/features/battery/application/linux_charge_li
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
@@ -191,7 +192,10 @@ void main() {
       const settings = Settings();
       expect(power.selectableRowIndexesFor(settings), isNot(contains(row)));
       expect(
-        power.selectableRowIndexesFor(settings, chargeLimit: true),
+        power.selectableRowIndexesFor(
+          settings,
+          const MachineCapabilities(chargeLimit: true),
+        ),
         contains(row),
       );
     });

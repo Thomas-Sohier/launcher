@@ -3,9 +3,10 @@
 // and `~/.local/share/flatpak/exports/share/applications`. Started with
 // `flatpak run <appid>`; the appid is the exported file's name.
 
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entries.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
 class FlatpakApps extends DesktopFileSource {
   FlatpakApps(super.environment);

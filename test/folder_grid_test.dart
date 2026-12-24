@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_container.dart';
@@ -278,7 +280,9 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
-          settingsProvider.overrideWithValue(const Settings(showClock: false)),
+          settingsProvider.overrideWithValue(
+            const Settings(statusBar: StatusBarSettings(showClock: false)),
+          ),
           sectionsProvider.overrideWithValue([
             CatalogNodeSection(name: 'Accueil', entries: [_folder(tiles)]),
           ]),

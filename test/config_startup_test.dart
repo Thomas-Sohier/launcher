@@ -111,12 +111,16 @@ void main() {
     await c.read(configProvider.future);
     final notifier = c.read(configProvider.notifier);
 
-    await notifier.saveSettings(const Settings(userName: 'New'));
+    await notifier.saveSettings(
+      const Settings(user: UserSettings(name: 'New')),
+    );
     expect(await kept.readAsString(), broken);
     expect(await file.readAsString(), contains('New'));
 
     await kept.delete();
-    await notifier.saveSettings(const Settings(userName: 'Newer'));
+    await notifier.saveSettings(
+      const Settings(user: UserSettings(name: 'Newer')),
+    );
     expect(await kept.exists(), isFalse);
   });
 
@@ -126,7 +130,7 @@ void main() {
     await c.read(configProvider.future);
     await file.writeAsString('[settings]\nuser_name = "Fixed"\n');
     await c.read(configProvider.notifier).reloadIfChanged();
-    expect(c.read(configProvider).requireValue.settings.userName, 'Fixed');
+    expect(c.read(configProvider).requireValue.settings.user.name, 'Fixed');
   });
 
   test('a disk that refuses surfaces as a StoreException', () async {
@@ -159,7 +163,9 @@ void main() {
     await c.read(configProvider.future);
     final notifier = c.read(configProvider.notifier);
     expect(notifier.startupError, isNull);
-    await notifier.saveSettings(const Settings(userName: 'New'));
+    await notifier.saveSettings(
+      const Settings(user: UserSettings(name: 'New')),
+    );
     expect(await kept.exists(), isFalse);
   });
 }

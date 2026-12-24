@@ -3,9 +3,7 @@
 // Nothing above this layer knows about sysfs paths or hardware drivers.
 // Platform selection happens once in `providers/rumble_providers.dart`.
 
-/// User-facing rumble intensity persisted in `config.toml`
-/// (`rumble_intensity`).
-enum RumbleIntensity { off, low, medium, high }
+import 'package:switch_launcher/src/domain/rumble_intensity.dart';
 
 /// Failure when reading or writing the rumble intensity hardware state.
 class RumbleException implements Exception {

@@ -1,38 +1,18 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:launcher_daemon_client/src/framing.dart';
 import 'package:launcher_daemon_client/src/protocol.dart';
 import 'package:launcher_daemon_client/src/transport.dart';
 import 'package:logging/logging.dart';
 
-/// Connection lifecycle state exposed by [DaemonClient].
-enum DaemonConnectionState { disconnected, connecting, connected, disposed }
-
-/// Multiplexing, auto-reconnecting IPC client for `switch-launcherd`.
+/// Multiplexing IPC client for `switch-launcherd`. A lost connection is not
+/// retried: the owner replaces the client.
 class DaemonClient {
   DaemonClient({
     required DaemonTransportConnector connector,
     this.requestTimeout = const Duration(seconds: 5),
-    this.initialReconnectDelay = const Duration(milliseconds: 200),
-    this.maxReconnectDelay = const Duration(seconds: 5),
-    this.reconnectBackoffFactor = 2.0,
     int maxPayloadBytes = kDaemonMaxPayloadBytes,
-    this.autoReconnect = true,
-    this.onConnected,
   }) : assert(requestTimeout > Duration.zero, 'requestTimeout must be > 0'),
-       assert(
-         initialReconnectDelay >= Duration.zero,
-         'initialReconnectDelay must be >= 0',
-       ),
-       assert(
-         maxReconnectDelay >= initialReconnectDelay,
-         'maxReconnectDelay must be >= initialReconnectDelay',
-       ),
-       assert(
-         reconnectBackoffFactor >= 1.0,
-         'reconnectBackoffFactor must be >= 1.0',
-       ),
        _connector = connector,
        _encoder = FrameEncoder(maxPayloadBytes: maxPayloadBytes),
        _decoder = FrameDecoder(maxPayloadBytes: maxPayloadBytes);
@@ -41,83 +21,40 @@ class DaemonClient {
 
   final DaemonTransportConnector _connector;
   final Duration requestTimeout;
-  final Duration initialReconnectDelay;
-  final Duration maxReconnectDelay;
-  final double reconnectBackoffFactor;
-  final bool autoReconnect;
-
-  /// Optional callback invoked after every successful connection or reconnect
-  /// (for example, to send `hello` and synchronize the snapshot).
-  final Future<void> Function(DaemonClient client)? onConnected;
 
   final FrameEncoder _encoder;
   final FrameDecoder _decoder;
-
-  final StreamController<DaemonEvent> _eventsController =
-      StreamController<DaemonEvent>.broadcast();
-  final StreamController<DaemonConnectionState> _stateController =
-      StreamController<DaemonConnectionState>.broadcast();
 
   final Map<int, _PendingRequest> _pending = <int, _PendingRequest>{};
 
   DaemonTransport? _transport;
   // ignore: cancel_subscriptions, cancelled in dispose() and _handleDisconnect().
   StreamSubscription<List<int>>? _incomingSub;
-  Timer? _reconnectTimer;
-  Future<void>? _connectInFlight;
+  Future<void>? _connecting;
 
-  DaemonConnectionState _state = DaemonConnectionState.disconnected;
+  bool _disposed = false;
   int _nextId = 1;
-  int _reconnectAttempt = 0;
-
-  /// Current connection state.
-  DaemonConnectionState get connectionState => _state;
 
   /// Whether a live transport is currently attached.
-  bool get isConnected => _state == DaemonConnectionState.connected;
+  bool get isConnected => _transport != null;
 
-  /// Broadcast stream of connection state transitions.
-  Stream<DaemonConnectionState> get connectionStates => _stateController.stream;
-
-  /// Broadcast stream of unsolicited daemon events.
-  Stream<DaemonEvent> get events => _eventsController.stream;
-
-  /// Establishes a connection to the daemon.
-  ///
-  /// Safe to call concurrently: simultaneous callers share the same in-flight
-  /// attempt. On failure, schedules a retry with bounded exponential backoff if
-  /// [autoReconnect] is enabled, then rethrows the connection error.
+  /// Establishes a connection to the daemon. Concurrent callers share the same
+  /// attempt.
   Future<void> connect() {
-    if (_state == DaemonConnectionState.disposed) {
-      throw const DaemonException(
-        DaemonErrorDto(
-          code: DaemonErrorCodes.disposed,
-          message: 'DaemonClient has been disposed',
+    if (_disposed) {
+      return Future<void>.error(
+        const DaemonException(
+          DaemonErrorDto(
+            code: DaemonErrorCodes.disposed,
+            message: 'DaemonClient has been disposed',
+          ),
         ),
       );
     }
-    if (_state == DaemonConnectionState.connected) {
-      return Future<void>.value();
-    }
-    final existing = _connectInFlight;
-    if (existing != null) {
-      return existing;
-    }
-    final future = _performConnect();
-    _connectInFlight = future;
-    void clearInFlight() {
-      if (identical(_connectInFlight, future)) {
-        _connectInFlight = null;
-      }
-    }
-
-    unawaited(
-      future.then<void>(
-        (_) => clearInFlight(),
-        onError: (Object _) => clearInFlight(),
-      ),
+    if (isConnected) return Future<void>.value();
+    return _connecting ??= _performConnect().whenComplete(
+      () => _connecting = null,
     );
-    return future;
   }
 
   /// Sends [command] and awaits its correlated response payload.
@@ -129,7 +66,7 @@ class DaemonClient {
     Duration? timeout,
   }) {
     final transport = _transport;
-    if (_state == DaemonConnectionState.disposed) {
+    if (_disposed) {
       return Future<Map<String, Object?>>.error(
         DaemonException(
           const DaemonErrorDto(
@@ -140,7 +77,7 @@ class DaemonClient {
         ),
       );
     }
-    if (transport == null || _state != DaemonConnectionState.connected) {
+    if (transport == null) {
       return Future<Map<String, Object?>>.error(
         DaemonException(
           const DaemonErrorDto(
@@ -215,12 +152,10 @@ class DaemonClient {
     timeout: timeout,
   );
 
-  /// Releases all resources, cancels timers/subscriptions, and closes streams.
+  /// Releases the transport and fails every pending request.
   Future<void> dispose() async {
-    if (_state == DaemonConnectionState.disposed) return;
-    _setState(DaemonConnectionState.disposed);
-    _reconnectTimer?.cancel();
-    _reconnectTimer = null;
+    if (_disposed) return;
+    _disposed = true;
 
     _failAllPending(
       code: DaemonErrorCodes.disposed,
@@ -235,29 +170,11 @@ class DaemonClient {
     _transport = null;
     _decoder.reset();
     await transport?.close();
-
-    await _eventsController.close();
-    await _stateController.close();
   }
 
   Future<void> _performConnect() async {
-    _reconnectTimer?.cancel();
-    _reconnectTimer = null;
-    _setState(DaemonConnectionState.connecting);
-
-    final DaemonTransport transport;
-    try {
-      transport = await _connector();
-    } on Object catch (error) {
-      _log.fine('Daemon connection attempt failed: $error');
-      if (_state != DaemonConnectionState.disposed) {
-        _setState(DaemonConnectionState.disconnected);
-        _scheduleReconnect();
-      }
-      rethrow;
-    }
-
-    if (_state == DaemonConnectionState.disposed) {
+    final transport = await _connector();
+    if (_disposed) {
       await transport.close();
       throw const DaemonException(
         DaemonErrorDto(
@@ -269,32 +186,16 @@ class DaemonClient {
 
     _decoder.reset();
     _transport = transport;
-    _reconnectAttempt = 0;
-
     _incomingSub = transport.incoming.listen(
       (chunk) => _handleChunk(transport, chunk),
       onError: (Object error) =>
           _handleDisconnect(transport, reason: 'Transport error: $error'),
       onDone: () => _handleDisconnect(transport, reason: 'Transport closed'),
     );
-
-    _setState(DaemonConnectionState.connected);
-
-    final hook = onConnected;
-    if (hook != null) {
-      try {
-        await hook(this);
-      } on Object catch (error) {
-        _log.warning('onConnected callback failed: $error');
-      }
-    }
   }
 
   void _handleChunk(DaemonTransport source, List<int> chunk) {
-    if (!identical(_transport, source) ||
-        _state == DaemonConnectionState.disposed) {
-      return;
-    }
+    if (!identical(_transport, source)) return;
 
     final List<Map<String, Object?>> messages;
     try {
@@ -310,26 +211,13 @@ class DaemonClient {
     }
 
     for (final message in messages) {
-      if (message.containsKey('event')) {
-        _handleEvent(message);
-      } else if (message.containsKey('id')) {
+      // Binaries older than the OSD-only daemon also push events.
+      if (message.containsKey('event')) continue;
+      if (message.containsKey('id')) {
         _handleResponse(message);
       } else {
         _log.warning('Ignoring unrecognized daemon message: $message');
       }
-    }
-  }
-
-  void _handleEvent(Map<String, Object?> message) {
-    final DaemonEvent event;
-    try {
-      event = DaemonEvent.fromJson(message);
-    } on FormatException catch (error) {
-      _log.warning('Ignoring malformed daemon event: ${error.message}');
-      return;
-    }
-    if (!_eventsController.isClosed) {
-      _eventsController.add(event);
     }
   }
 
@@ -380,46 +268,6 @@ class DaemonClient {
     unawaited(source.close());
 
     _failAllPending(code: code, message: reason);
-
-    if (_state != DaemonConnectionState.disposed) {
-      _setState(DaemonConnectionState.disconnected);
-      _scheduleReconnect();
-    }
-  }
-
-  void _scheduleReconnect() {
-    if (!autoReconnect || _state == DaemonConnectionState.disposed) return;
-    if (_reconnectTimer != null) return;
-
-    final delay = _nextReconnectDelay();
-    _reconnectAttempt++;
-    _log.fine(
-      'Scheduling daemon reconnect attempt $_reconnectAttempt in '
-      '${delay.inMilliseconds} ms',
-    );
-    _reconnectTimer = Timer(delay, () {
-      _reconnectTimer = null;
-      if (_state == DaemonConnectionState.disposed ||
-          _state == DaemonConnectionState.connected ||
-          _connectInFlight != null) {
-        return;
-      }
-      unawaited(
-        connect().catchError((Object error) {
-          _log.fine('Reconnect attempt failed: $error');
-        }),
-      );
-    });
-  }
-
-  Duration _nextReconnectDelay() {
-    final baseMicros = initialReconnectDelay.inMicroseconds;
-    final maxMicros = maxReconnectDelay.inMicroseconds;
-    if (baseMicros <= 0) return Duration.zero;
-    final scaled =
-        baseMicros * math.pow(reconnectBackoffFactor, _reconnectAttempt);
-    final clamped = math.min(maxMicros.toDouble(), scaled).round();
-    return Duration(microseconds: clamped);
   }
 
   void _failAllPending({required String code, required String message}) {
@@ -438,14 +286,6 @@ class DaemonClient {
           ),
         );
       }
-    }
-  }
-
-  void _setState(DaemonConnectionState next) {
-    if (_state == next) return;
-    _state = next;
-    if (!_stateController.isClosed) {
-      _stateController.add(next);
     }
   }
 }

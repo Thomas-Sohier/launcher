@@ -2,7 +2,7 @@
 // remappings).
 
 import 'package:flutter/foundation.dart';
-import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
+import 'package:switch_launcher/src/domain/gamepad_target.dart';
 
 /// How the controller's gyroscope should be handled.
 enum GyroMode {
@@ -181,6 +181,11 @@ class ControllerProfile {
   bool get isEmpty =>
       targetGamepad == null && paddleMappings.isEmpty && gyro == null;
 
+  /// The gyro in force with this profile over [base]; off when neither sets
+  /// one.
+  GyroConfig gyroOver(ControllerProfile base) =>
+      gyro ?? base.gyro ?? GyroConfig.off;
+
   /// Merges this profile over [base]: explicit fields here win, others inherit.
   ControllerProfile over(ControllerProfile base) => ControllerProfile(
     targetGamepad: targetGamepad ?? base.targetGamepad,
@@ -301,6 +306,11 @@ class ControllerProfiles {
 
   ControllerProfile forApp(String appId) =>
       apps[appId] ?? ControllerProfile.empty;
+
+  /// What [appId] sets itself; the default profile when null.
+  ControllerProfile of(String? appId) => appId == null ? global : forApp(appId);
+
+  GyroConfig gyroFor(String? appId) => of(appId).gyroOver(global);
 
   /// Resolves the effective profile for [appId]: game over global, falling back
   /// to [defaultTarget] when neither specifies a virtual gamepad target.

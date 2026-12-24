@@ -7,18 +7,16 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/app/in_game_notice.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/osd_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
-import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
-/// Hysteresis added above `batteryEcoThresholdPercent` before deactivating eco
+/// Hysteresis added above `eco.thresholdPercent` before deactivating eco
 /// mode while still discharging.
 const batteryEcoHysteresisPercent = 3;
 
@@ -50,17 +48,7 @@ class BatteryEcoNotifier extends Notifier<BatteryEcoState> {
       if (ref.mounted) _evaluate();
     }, onError: (Object _) {});
 
-    ref.listen(
-      settingsProvider.select(
-        (s) => (
-          s.batteryEcoEnabled,
-          s.batteryEcoThresholdPercent,
-          s.batteryEcoTdpWatts,
-          s.batteryEcoFpsLimit,
-        ),
-      ),
-      (_, _) => _evaluate(),
-    );
+    ref.listen(settingsProvider.select((s) => s.eco), (_, _) => _evaluate());
 
     ref.onDispose(() {
       sub.cancel();
@@ -77,7 +65,7 @@ class BatteryEcoNotifier extends Notifier<BatteryEcoState> {
     final applier = ref.read(perfProfileApplierProvider);
     final status = _lastStatus;
 
-    if (!settings.batteryEcoEnabled) {
+    if (!settings.eco.enabled) {
       final wasActive = state is BatteryEcoActive;
       state = const BatteryEcoInactive();
       if (wasActive) {
@@ -90,7 +78,7 @@ class BatteryEcoNotifier extends Notifier<BatteryEcoState> {
     if (status == null) return;
 
     final deactivateAt =
-        settings.batteryEcoThresholdPercent + batteryEcoHysteresisPercent;
+        settings.eco.thresholdPercent + batteryEcoHysteresisPercent;
     if (status.pluggedIn || status.percent >= deactivateAt) {
       final wasActive = state is BatteryEcoActive;
       state = const BatteryEcoInactive();
@@ -102,13 +90,12 @@ class BatteryEcoNotifier extends Notifier<BatteryEcoState> {
     }
 
     final target = BatteryEcoActive(
-      tdpWatts: settings.batteryEcoTdpWatts,
-      fpsLimit: settings.batteryEcoFpsLimit,
+      tdpWatts: settings.eco.tdpWatts,
+      fpsLimit: settings.eco.fpsLimit,
       refreshRate: batteryEcoRefreshRate,
     );
 
-    if (!status.pluggedIn &&
-        status.percent <= settings.batteryEcoThresholdPercent) {
+    if (!status.pluggedIn && status.percent <= settings.eco.thresholdPercent) {
       if (state is BatteryEcoOverriddenUntilCharge) return;
       if (state == target) return;
       final wasActive = state is BatteryEcoActive;
@@ -152,29 +139,12 @@ class BatteryEcoNotifier extends Notifier<BatteryEcoState> {
   }
 
   void _notify(String message, {required int percent}) {
-    final inGame =
-        ref.read(applicationOnScreenProvider) &&
-        ref.read(modalProvider) is! QuickMenuState;
-    if (inGame) {
-      final osd = ref.read(nativeOsdPortProvider);
-      if (osd.isAvailable) {
-        unawaited(
-          osd
-              .showBatteryAlert(message, percent: percent, critical: false)
-              .then((shown) {
-                if (!shown && ref.mounted) {
-                  ref.read(toastProvider.notifier).show(message);
-                }
-              })
-              .catchError((Object _) {
-                if (ref.mounted) {
-                  ref.read(toastProvider.notifier).show(message);
-                }
-              }),
-        );
-        return;
-      }
-    }
-    ref.read(toastProvider.notifier).show(message);
+    ref.read(inGameNoticeProvider).show((
+      message: message,
+      percent: percent,
+      critical: false,
+      severity: ToastSeverity.info,
+      topic: 'eco',
+    ));
   }
 }

@@ -10,10 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/home_order.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -129,7 +132,7 @@ void main() {
 
       expect(withAllSoftware(apps.take(12).toList(), all, 12), hasLength(12));
       final row = withAllSoftware(apps, all, 12);
-      expect(row, hasLength(Settings.defaultHomeRowLimit + 1));
+      expect(row, hasLength(HomeSettings.defaultRowLimit + 1));
       expect(row.last, same(all));
       expect(all.id, 'folder:all');
       expect(all.badge, '14');
@@ -278,13 +281,13 @@ void main() {
       );
 
       final row = container.read(sectionsProvider).single.entries;
-      expect(row, hasLength(Settings.defaultHomeRowLimit + 1));
+      expect(row, hasLength(HomeSettings.defaultRowLimit + 1));
       expect(row.first.id, 'local:app13');
       expect(row.last, isA<AllSoftwareFolder>());
       expect(row.last.title, 'All software');
 
       final focus = container.read(focusProvider.notifier);
-      for (var i = 0; i < Settings.defaultHomeRowLimit; i++) {
+      for (var i = 0; i < HomeSettings.defaultRowLimit; i++) {
         focus.right();
       }
       expect(focus.openSelectedFolder(), isTrue);
@@ -302,7 +305,9 @@ void main() {
           const ['a', 'b', 'c'],
           recent: const ['local:c'],
           settings: const Settings(
-            favoriteEntries: ['local:b', 'local:a', 'local:c'],
+            home: HomeSettings(
+              favoriteEntries: ['local:b', 'local:a', 'local:c'],
+            ),
           ),
         );
 
@@ -322,16 +327,18 @@ void main() {
           ids,
           recent: const ['local:app12', 'local:app3'],
           settings: const Settings(
-            homeOrder: HomeOrder.config,
-            favoriteEntries: ['local:app1', 'local:app3'],
+            home: HomeSettings(
+              order: HomeOrder.config,
+              favoriteEntries: ['local:app1', 'local:app3'],
+            ),
           ),
         );
 
         final sections = container.read(sectionsProvider);
         expect(_ids(sections.first.entries), ['local:app1', 'local:app3']);
         final row = sections.last.entries;
-        expect(_ids(row.take(Settings.defaultHomeRowLimit)), [
-          for (var i = 0; i < Settings.defaultHomeRowLimit; i++) 'local:app$i',
+        expect(_ids(row.take(HomeSettings.defaultRowLimit)), [
+          for (var i = 0; i < HomeSettings.defaultRowLimit; i++) 'local:app$i',
         ]);
         // The grid keeps its own order, which still follows the history.
         expect(_ids((row.last as CatalogFolder).children.take(2)), [
@@ -345,7 +352,7 @@ void main() {
       final (:container, store: _) = await _setUp(
         const ['a', 'b', 'c'],
         recent: const ['local:c'],
-        settings: const Settings(folderSources: {'local'}),
+        settings: const Settings(home: HomeSettings(folderSources: {'local'})),
       );
       List<String> folder() => _ids(
         (container.read(sectionsProvider).single.entries.single
@@ -359,11 +366,11 @@ void main() {
         for (final category in kSettingsSchema) ...category.rows,
       ].firstWhere((r) => r.label == 'Tile order');
       await actions.saveEdit(row, HomeOrder.config.index);
-      expect(container.read(settingsProvider).homeOrder, HomeOrder.config);
+      expect(container.read(settingsProvider).home.order, HomeOrder.config);
       expect(folder(), ['local:a', 'local:b', 'local:c']);
 
       await actions.saveEdit(row, HomeOrder.recent.index);
-      expect(container.read(settingsProvider).homeOrder, HomeOrder.recent);
+      expect(container.read(settingsProvider).home.order, HomeOrder.recent);
       expect(folder(), ['local:c', 'local:a', 'local:b']);
     });
 
@@ -371,26 +378,26 @@ void main() {
       Settings parse(String toml) =>
           LauncherConfig.fromMap(TomlDocument.parse(toml).toMap()).settings;
 
-      expect(const Settings().homeOrder, HomeOrder.recent);
+      expect(const Settings().home.order, HomeOrder.recent);
       expect(
-        parse('[settings]\nhome_order = "config"').homeOrder,
+        parse('[settings]\nhome_order = "config"').home.order,
         HomeOrder.config,
       );
-      expect(parse('[settings]\nhome_order = 3').homeOrder, HomeOrder.recent);
-      const settings = Settings(homeOrder: HomeOrder.config);
+      expect(parse('[settings]\nhome_order = 3').home.order, HomeOrder.recent);
+      const settings = Settings(home: HomeSettings(order: HomeOrder.config));
       final reloaded = parse(
         TomlDocument.fromMap(
           LauncherConfig(settings: settings, sections: const []).toMap(),
         ).toString(),
       );
-      expect(reloaded.homeOrder, HomeOrder.config);
+      expect(reloaded.home.order, HomeOrder.config);
     });
 
     test('folders take the place of their last launched child', () async {
       final (:container, store: _) = await _setUp(
         const ['a', 'b'],
         recent: const ['local:b'],
-        settings: const Settings(folderSources: {'local'}),
+        settings: const Settings(home: HomeSettings(folderSources: {'local'})),
       );
 
       final folder =

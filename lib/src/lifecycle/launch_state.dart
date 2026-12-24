@@ -1,7 +1,7 @@
 // Le lancement en cours : réservation, attente du processus, annulation et
 // voile. [AppController] décide quand appeler chaque transition.
 
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 
 /// Explicit phase of a launch so impossible flag combinations cannot exist.
 sealed class LaunchPhase {

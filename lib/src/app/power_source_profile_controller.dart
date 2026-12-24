@@ -43,15 +43,7 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
     }, onError: (Object _) {});
 
     ref.listen(
-      settingsProvider.select(
-        (s) => (
-          s.acBatteryProfileEnabled,
-          s.acTdpWatts,
-          s.acRefreshRate,
-          s.batteryTdpWatts,
-          s.batteryRefreshRate,
-        ),
-      ),
+      settingsProvider.select((s) => s.powerProfile),
       (_, _) => _evaluate(),
     );
 
@@ -70,7 +62,7 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
     final applier = ref.read(perfProfileApplierProvider);
     final status = _lastStatus;
 
-    if (!settings.acBatteryProfileEnabled) {
+    if (!settings.powerProfile.enabled) {
       _lastPluggedIn = status?.pluggedIn;
       final wasActive = state is PowerSourceProfileActive;
       state = const PowerSourceProfileInactive();
@@ -92,10 +84,12 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
 
     final target = PowerSourceProfileActive(
       pluggedIn: pluggedIn,
-      tdpWatts: pluggedIn ? settings.acTdpWatts : settings.batteryTdpWatts,
+      tdpWatts: pluggedIn
+          ? settings.powerProfile.acTdpWatts
+          : settings.powerProfile.batteryTdpWatts,
       refreshRate: pluggedIn
-          ? settings.acRefreshRate
-          : settings.batteryRefreshRate,
+          ? settings.powerProfile.acRefreshRate
+          : settings.powerProfile.batteryRefreshRate,
     );
 
     if (state == target) return;

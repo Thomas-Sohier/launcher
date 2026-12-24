@@ -6,6 +6,7 @@
 
 import 'dart:io';
 
+import 'package:switch_launcher/src/domain/rumble_intensity.dart';
 import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 
 typedef RumbleReadFile = Future<String> Function(String path);

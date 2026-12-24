@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/features/idle/application/screen_blanker.dar
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/power/application/power_port.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -115,16 +116,16 @@ void main() {
 
   group('setting', () {
     int read(Object? value) =>
-        Settings.fromMap({'screen_off_minutes': value}).screenOffMinutes;
+        Settings.fromMap({'screen_off_minutes': value}).energy.screenOffMinutes;
 
     test('defaults to 5, keeps the offered values, snaps the others', () {
-      expect(const Settings().screenOffMinutes, 5);
-      for (final minutes in Settings.screenOffChoices) {
+      expect(const Settings().energy.screenOffMinutes, 5);
+      for (final minutes in EnergySettings.screenOffChoices) {
         expect(read(minutes), minutes);
         expect(
           Settings.fromMap(
-            Settings(screenOffMinutes: minutes).toMap(),
-          ).screenOffMinutes,
+            Settings(energy: EnergySettings(screenOffMinutes: minutes)).toMap(),
+          ).energy.screenOffMinutes,
           minutes,
         );
       }
@@ -143,7 +144,10 @@ void main() {
       const settings = Settings();
       expect(power.selectableRowIndexesFor(settings), isNot(contains(row)));
       expect(
-        power.selectableRowIndexesFor(settings, screenBlanking: true),
+        power.selectableRowIndexesFor(
+          settings,
+          const MachineCapabilities(screenBlanking: true),
+        ),
         contains(row),
       );
     });

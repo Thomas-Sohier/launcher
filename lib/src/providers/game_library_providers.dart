@@ -22,7 +22,9 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 final gameLibraryPortProvider = Provider<GameLibraryPort>((ref) {
   if (Platform.isLinux) {
     return LinuxGameLibrary(
-      windowsRunner: ref.watch(settingsProvider.select((s) => s.exeRunner)),
+      windowsRunner: ref.watch(
+        settingsProvider.select((s) => s.sources.exeRunner),
+      ),
       environment: Platform.environment,
     );
   }

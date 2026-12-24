@@ -48,7 +48,9 @@ void main() {
         inputServiceProvider.overrideWithValue(input),
         appControllerProvider.overrideWithValue(null),
         compositorWarningProvider.overrideWithValue(null),
-        settingsProvider.overrideWithValue(const Settings(showClock: false)),
+        settingsProvider.overrideWithValue(
+          const Settings(statusBar: StatusBarSettings(showClock: false)),
+        ),
         assetsRootProvider.overrideWithValue('/unused'),
         sectionsProvider.overrideWithValue(const [
           MenuSection(

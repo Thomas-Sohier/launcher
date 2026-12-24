@@ -87,7 +87,6 @@ class QuickMenu extends ConsumerWidget {
                 graphicsExpertsOpen: m.graphicsExpertsOpen,
                 loaded: m.loaded,
                 tab: m.tab,
-                subMenu: m.subMenu,
                 // Advanced settings take the room of the upper block, which
                 // folds to one line until the selection comes back to it.
                 folded: m.advancedOpen && m.selected.inProfile,
@@ -163,11 +162,6 @@ class QuickMenu extends ConsumerWidget {
             if (inAdvanced(l.first)) l,
         ];
         final folded = menu.folded && top.isNotEmpty;
-        final subMenu = menu.subMenu;
-        final subLines = subMenu == null
-            ? const <List<QuickItem>>[]
-            : quickSubMenuLines(subMenu);
-
         final profileStrip = Padding(
           padding: modal.quickProfilePadding,
           child: Column(
@@ -179,7 +173,7 @@ class QuickMenu extends ConsumerWidget {
                 hasOverride: hasOverride,
                 ecoActive: ecoActive,
               ),
-              if (!isGraphicsTab && subMenu == null) const QuickGameUsage(),
+              if (!isGraphicsTab) const QuickGameUsage(),
             ],
           ),
         );
@@ -193,9 +187,7 @@ class QuickMenu extends ConsumerWidget {
           header: ModalHeader(
             padding: modal.quickHeaderPadding,
             leading: Icon(
-              subMenu != null
-                  ? Icons.chevron_left_rounded
-                  : isGraphicsTab
+              isGraphicsTab
                   ? Icons.auto_awesome_rounded
                   : isPerfTab
                   ? Icons.monitor_heart_rounded
@@ -203,17 +195,11 @@ class QuickMenu extends ConsumerWidget {
               color: style.colors.accent,
               size: modal.quickHeaderIconSize,
             ),
-            title: subMenu != null
-                ? subMenu.title
-                : strings.text('Quick settings'),
+            title: strings.text('Quick settings'),
           ),
-          subHeader: subMenu != null ? null : _QuickTabBar(tab: menu.tab),
+          subHeader: _QuickTabBar(tab: menu.tab),
           body: [
-            if (subMenu != null) ...[
-              profileStrip,
-              for (final l in subLines) line(l),
-              SizedBox(height: modal.itemInset),
-            ] else if (isGraphicsTab)
+            if (isGraphicsTab)
               ...buildGraphicsTabBody(
                 context: context,
                 ref: ref,
@@ -280,7 +266,6 @@ class QuickMenu extends ConsumerWidget {
           ],
           footer: _HintFooter(
             tab: menu.tab,
-            subMenu: subMenu,
             subMenus: subMenuSet,
             hasProfile: profile.isNotEmpty,
             hasGame: hasGame,
@@ -330,7 +315,6 @@ class _QuickTabBar extends StatelessWidget {
 class _HintFooter extends ConsumerWidget {
   const _HintFooter({
     required this.tab,
-    required this.subMenu,
     required this.subMenus,
     required this.hasProfile,
     required this.hasGame,
@@ -338,7 +322,6 @@ class _HintFooter extends ConsumerWidget {
   });
 
   final QuickMenuTab tab;
-  final QuickSubMenu? subMenu;
   final Set<QuickSubMenu> subMenus;
   final bool hasProfile;
   final bool hasGame;
@@ -347,30 +330,14 @@ class _HintFooter extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = context.launcher.strings;
-    if (subMenu != null) {
-      final (:isToggle, :hasHelp) = ref.watch(
-        quickMenuStateProvider.select(
-          (m) => (
-            isToggle: m != null && isQuickToggleItem(m.selected),
-            hasHelp: m != null && quickRowHelp(m.selected) != null,
-          ),
-        ),
-      );
-      return ModalHintFooter(
-        hints: [
-          if (hasHelp) ControllerHint(button: '+', label: strings.text('Help')),
-          ControllerHint(
-            button: isToggle ? 'A' : ControllerButtonGlyph.leftRight,
-            label: strings.text(isToggle ? 'Toggle' : 'Adjust'),
-          ),
-          ControllerHint(button: 'B', label: strings.text('Back')),
-        ],
-      );
-    }
-    if (tab == QuickMenuTab.performance) {
+    final performance = tab == QuickMenuTab.performance;
+    // No row to act on: the performance tab, or graphics with no engine.
+    if (performance || tab == QuickMenuTab.graphics && subMenus.isEmpty) {
       return ModalHintFooter(
         hints: [
           ControllerHint(button: 'L/R', label: strings.text('Tab')),
+          if (!performance && hasOverride)
+            ControllerHint(button: 'X', label: strings.text('Reset')),
           ControllerHint(button: 'B', label: strings.text('Close')),
         ],
       );
@@ -384,7 +351,6 @@ class _HintFooter extends ConsumerWidget {
             button: 'A',
             label: 'Toggle',
           ),
-          QuickRow.mako || QuickRow.optiscaler => (button: 'A', label: 'Open'),
           QuickRow.advanced => (
             button: 'A',
             label: m!.advancedOpen ? 'Collapse' : 'Open',

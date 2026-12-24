@@ -6,13 +6,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_linux_ffi/posix_signals.dart';
-import 'package:switch_launcher/src/features/catalog/application/sources/vdf.dart';
-import 'package:switch_launcher/src/features/catalog/application/sources/vdf_edit.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
 import 'package:switch_launcher/src/lifecycle/linux/steam_launch_options.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
+import 'package:switch_launcher/src/shared/vdf/vdf.dart';
+import 'package:switch_launcher/src/shared/vdf/vdf_edit.dart';
 
 const _path = ['UserLocalConfigStore', 'Software', 'Valve', 'Steam', 'apps'];
 

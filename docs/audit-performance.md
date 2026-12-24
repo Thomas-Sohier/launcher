@@ -18,13 +18,27 @@ Les tests unitaires existants ont été remis en cohérence avec les constructeu
 
 Les tests de captures utilisent maintenant les providers injectés, chargent une police depuis le SDK actif sous Windows et préchargent la même variante redimensionnée que les tuiles. Les images de référence et les jaquettes suivies par Git sont conservées. Les comparaisons pixel à pixel restent en échec : les anciennes références ne correspondent pas exactement au rendu actuel. L'horloge réelle et les polices dépendantes de l'environnement empêchent aussi une comparaison reproductible. La capture 1080p finale a été inspectée visuellement, mais cela ne remplace pas une suite golden verte.
 
-## Éléments restant à valider
+## Éléments restant à valider (relus le 24 décembre 2026)
 
-1. **Backend de développement Windows.** Introduire des contrats d'entrée et de gestion d'applications avec implémentations Linux et simulées, sélectionnées par injection Riverpod. Aujourd'hui, les services concrets utilisent evdev, Sway, les signaux POSIX et `/proc`. Pouvoir naviguer dans un test Flutter ne valide pas ces services sous Windows.
-2. **Travail bloquant côté Linux.** `AppController` parcourt `/proc` et lit les fichiers `stat` de façon synchrone sur l'isolate principal. Mesurer le coût avec beaucoup de processus, puis déplacer ce travail vers un service asynchrone ou un isolate. Les scans evdev dans l'isolate d'entrée ne sont pas le même problème.
-3. **Performance sur cible.** Le carrousel limite les tuiles montées, mais les temps build/raster, allocations et mémoire des images doivent encore être profilés sur une build Linux réelle.
-4. **Captures reproductibles.** Injecter une horloge fixe et fournir les mêmes polices dans les tests Linux et Windows avant de renouveler les références golden. Les cas 720p / 4K, liste vide, titre long et branchement de manette restent à compléter.
-5. **Validation matérielle et intégration.** Tester Sway, evdev, groupes de processus, RetroArch sur la cible kiosk ; ces vérifications ne sont pas remplaçables par les tests headless.
+La liste du 13 septembre était dépassée. Voici l'état vérifié dans le code.
+
+1. **Backend de développement Windows : fait en partie.** Les contrats d'entrée
+   et de compositeur existent, avec leurs replis. Les tests tournent sur des
+   faux. Le cycle de vie des applications n'a toujours pas de backend Windows
+   (`TODO.md`, *Jeux sous Windows*).
+2. **Travail bloquant côté Linux : fait.** Le parcours de `/proc` est plus
+   rapide et l'attente d'un jeu Steam tourne dans un isolate (voir *Parcours de
+   `/proc`* plus bas). Les lectures synchrones restantes sont des exceptions
+   écrites dans `AGENTS.md`.
+3. **Performance sur cible : en partie.** La Legion Go a donné des temps de
+   raster et de build (`docs/plan/handheld_lowlevel_rework.md` § 4, `BUGS.md`).
+   Les allocations et la mémoire des images ne sont pas profilées.
+4. **Captures reproductibles : fait en grande partie.** Horloge fixe, polices
+   chargées par le test, cas 720p, titre long et liste de manettes vide. Il
+   manque un cas 4K, un accueil vide et un branchement de manette.
+5. **Validation matérielle : en cours.** Une partie est faite sur la Legion Go
+   (`TODO.md`, § *À valider sur la cible*). Sway sur Debian 12, l'évdev et
+   RetroArch restent à essayer sur la cible kiosk.
 
 ## Mesure sur la cible
 
@@ -36,14 +50,14 @@ Audit des abonnements et de l'état, mesuré en comptant les widgets reconstruit
 dans un test (pas de mesure sur la console). Avant correction : 92 widgets pour
 un cran de volume dans le menu rapide, 47 pour un déplacement dans la
 confirmation d'alimentation ; l'accueil était déjà fin (26 par déplacement,
-aucune tuile). Le détail des changements est dans `TODO.md` § Architecture, les
-règles à suivre dans [guide-developpeur.md](guide-developpeur.md) § 4 et 5, et
+aucune tuile). Le détail des changements est dans
+l'historique git, les règles à suivre dans [guide-developpeur.md](guide-developpeur.md) § 4 et 5, et
 les tests `modal_rebuild_test.dart`, `quick_menu_rebuild_test.dart` et
 `provider_disposal_test.dart` empêchent un retour en arrière.
 
 ## Parcours de `/proc` — 22 décembre 2026
 
-Répond au point 2 ci-dessus. Mesuré en Dart compilé sur le poste de
+Répond au point 2 de la liste ci-dessus. Mesuré en Dart compilé sur le poste de
 développement (435 processus), pas sur la console : trouver les processus d'une
 application passe de 15 ms, presque une image à 60 Hz, à 4,6 ms. `ProcFs` lit
 par `readSmallFile` (`launcher_linux_ffi`) et analyse `stat` sans chaîne. Le

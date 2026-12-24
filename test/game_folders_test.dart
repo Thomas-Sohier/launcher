@@ -8,7 +8,9 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
@@ -174,16 +176,16 @@ void main() {
         'exe_runner': 'umu-run',
       });
 
-      expect(settings.gameFolders, ['/games', '/mnt/usb']);
-      expect(settings.exeRunner, 'umu-run');
+      expect(settings.sources.gameFolders, ['/games', '/mnt/usb']);
+      expect(settings.sources.exeRunner, 'umu-run');
       expect(Settings.fromMap(settings.toMap()), settings);
     });
 
     test('defaults to no folder and no Windows runner', () {
       final settings = Settings.fromMap(const {});
 
-      expect(settings.gameFolders, isEmpty);
-      expect(settings.exeRunner, isEmpty);
+      expect(settings.sources.gameFolders, isEmpty);
+      expect(settings.sources.exeRunner, isEmpty);
     });
   });
 
@@ -192,7 +194,10 @@ void main() {
       'found games get their own row after the configured sections',
       () async {
         final container = await _container(
-          const Settings(homeFilters: true, gameFolders: ['/home/kiosk/Games']),
+          const Settings(
+            home: HomeSettings(filters: true),
+            sources: SourcesSettings(gameFolders: ['/home/kiosk/Games']),
+          ),
           library: _FakeLibrary(games: [_celeste]),
         );
         await container.read(gameExecutablesProvider.future);
@@ -216,8 +221,8 @@ void main() {
       () async {
         final container = await _container(
           const Settings(
-            gameFolders: ['/home/kiosk/Games'],
-            folderSources: {'local'},
+            sources: SourcesSettings(gameFolders: ['/home/kiosk/Games']),
+            home: HomeSettings(folderSources: {'local'}),
           ),
           library: _FakeLibrary(games: [_celeste]),
         );
@@ -243,9 +248,11 @@ void main() {
     test('a hidden game stays out of the home list', () async {
       final container = await _container(
         Settings(
-          homeFilters: true,
-          gameFolders: const ['/home/kiosk/Games'],
-          hiddenEntryIds: {'games:${_celeste.path}'},
+          home: HomeSettings(
+            filters: true,
+            hiddenEntryIds: {'games:${_celeste.path}'},
+          ),
+          sources: const SourcesSettings(gameFolders: ['/home/kiosk/Games']),
         ),
         library: _FakeLibrary(games: [_celeste]),
       );
@@ -271,7 +278,9 @@ void main() {
         artwork: {_celeste.path: _image(1)},
       );
       final container = await _container(
-        const Settings(gameFolders: ['/home/kiosk/Games']),
+        const Settings(
+          sources: SourcesSettings(gameFolders: ['/home/kiosk/Games']),
+        ),
         library: library,
         artworkCache: cache.path,
       );
@@ -300,7 +309,9 @@ void main() {
 
     test('unreadable or invalid artwork leaves the placeholder', () async {
       final container = await _container(
-        const Settings(gameFolders: ['/home/kiosk/Games']),
+        const Settings(
+          sources: SourcesSettings(gameFolders: ['/home/kiosk/Games']),
+        ),
         library: _FakeLibrary(
           games: [_celeste, _hades],
           artwork: {_celeste.path: const [], _hades.path: 'GIF89a'.codeUnits},
@@ -313,7 +324,9 @@ void main() {
 
     test('Settings reports the number of games found', () async {
       final container = await _container(
-        const Settings(gameFolders: ['/home/kiosk/Games']),
+        const Settings(
+          sources: SourcesSettings(gameFolders: ['/home/kiosk/Games']),
+        ),
         library: _FakeLibrary(games: [_celeste]),
       );
       await container.read(gameExecutablesProvider.future);
@@ -389,15 +402,15 @@ void main() {
       await actions.addGameFolder('/home/kiosk/Games');
       await actions.addGameFolder('/home/kiosk/Games');
       await actions.addGameFolder('/media/kiosk/USB');
-      expect(container.read(settingsProvider).gameFolders, [
+      expect(container.read(settingsProvider).sources.gameFolders, [
         '/home/kiosk/Games',
         '/media/kiosk/USB',
       ]);
       final saved = await container.read(configLoaderProvider).load();
-      expect(saved.settings.gameFolders, hasLength(2));
+      expect(saved.settings.sources.gameFolders, hasLength(2));
 
       await actions.removeGameFolder('/home/kiosk/Games');
-      expect(container.read(settingsProvider).gameFolders, [
+      expect(container.read(settingsProvider).sources.gameFolders, [
         '/media/kiosk/USB',
       ]);
     });
@@ -443,8 +456,12 @@ void main() {
 
     // Add a folder… → /home/kiosk → Games → Use this folder.
     await press([NavKey.a, NavKey.a, NavKey.down, NavKey.a, NavKey.a]);
-    await saved(() => container.read(settingsProvider).gameFolders.isNotEmpty);
-    expect(container.read(settingsProvider).gameFolders, ['/home/kiosk/Games']);
+    await saved(
+      () => container.read(settingsProvider).sources.gameFolders.isNotEmpty,
+    );
+    expect(container.read(settingsProvider).sources.gameFolders, [
+      '/home/kiosk/Games',
+    ]);
     expect(container.read(filePanelProvider), isNull);
     expect(nav.read().rowIndex, 1);
 
@@ -453,11 +470,13 @@ void main() {
     expect(container.read(modalProvider), isA<RemoveConfirmState>());
     await press([NavKey.a]);
     expect(container.read(modalProvider), isNull);
-    expect(container.read(settingsProvider).gameFolders, hasLength(1));
+    expect(container.read(settingsProvider).sources.gameFolders, hasLength(1));
 
     await press([NavKey.a, NavKey.down, NavKey.a]);
-    await saved(() => container.read(settingsProvider).gameFolders.isEmpty);
-    expect(container.read(settingsProvider).gameFolders, isEmpty);
+    await saved(
+      () => container.read(settingsProvider).sources.gameFolders.isEmpty,
+    );
+    expect(container.read(settingsProvider).sources.gameFolders, isEmpty);
     expect(nav.read().rowIndex, 0);
 
     // B goes back to the row the sub-page was opened from.

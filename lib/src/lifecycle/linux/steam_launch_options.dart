@@ -13,11 +13,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:switch_launcher/src/features/catalog/application/sources/vdf.dart';
-import 'package:switch_launcher/src/features/catalog/application/sources/vdf_edit.dart';
 import 'package:switch_launcher/src/lifecycle/ports/process_port.dart';
 import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/vdf/vdf.dart';
+import 'package:switch_launcher/src/shared/vdf/vdf_edit.dart';
 
 class SteamLaunchOptions {
   SteamLaunchOptions({

@@ -2,7 +2,7 @@
 // ([OverlayMode]); the session, its state transitions and its end stay with
 // [AppController], reached through [OverlayHost].
 
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/guide_input_coordinator.dart';
 import 'package:switch_launcher/src/lifecycle/launch_state.dart';

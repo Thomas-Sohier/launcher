@@ -21,9 +21,9 @@ void main() {
     final service = ManualInputService();
     final errors = service.onError.toList();
     await service.start([]);
-    service.sendError('Permission denied on /dev/input/event0');
+    service.sendError(const InputBackendError('driver refused'));
     await service.dispose();
-    expect(await errors, ['Permission denied on /dev/input/event0']);
+    expect(await errors, [const InputBackendError('driver refused')]);
   });
 
   test('raw input events are exposed for diagnostics', () async {

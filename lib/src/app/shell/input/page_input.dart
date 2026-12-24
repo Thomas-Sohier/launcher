@@ -131,6 +131,11 @@ class SettingsInput extends ShellInput {
           .startEditing(editor.position(ref.read(settingsProvider)));
       return;
     }
+    if (row != null && row.toggle != null) {
+      sfx(SoundEffect.select);
+      run(ref.read(settingsActionsProvider).toggle(row));
+      return;
+    }
     switch (row?.action) {
       // "Connected controllers" leads to the Controllers page: the row's
       // action is a route change, so the shell owns it.
@@ -176,6 +181,7 @@ class SettingsInput extends ShellInput {
     }
     final folder = ref
         .read(settingsProvider)
+        .sources
         .gameFolders
         .elementAtOrNull(index - 1);
     if (folder != null) {
@@ -315,7 +321,7 @@ class FileBrowserInput extends ShellInput {
     switch (panel.picker) {
       case FolderPicker.gameFolder:
         await actions.addGameFolder(path);
-        final at = ref.read(settingsProvider).gameFolders.indexOf(path);
+        final at = ref.read(settingsProvider).sources.gameFolders.indexOf(path);
         if (ref.read(settingsNavProvider).subPage is GameFoldersSubPage) {
           nav.moveTo(at + 1);
         }

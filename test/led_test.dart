@@ -1,6 +1,7 @@
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/domain/led_mode.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_eco_state.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/led/application/led_port.dart';

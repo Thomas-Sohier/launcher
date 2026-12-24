@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:toml/toml.dart';
 
 const _toml = '''
@@ -37,28 +38,36 @@ void main() {
     );
 
     test('settings parse with overrides and defaults', () {
-      expect(cfg.settings.userName, 'Thomas');
+      expect(cfg.settings.user.name, 'Thomas');
       expect(cfg.settings.accent.toARGB32(), 0xFFFF8800);
-      expect(cfg.settings.appWorkspace, 3);
-      expect(cfg.settings.launchTimeout, const Duration(milliseconds: 12000));
-      expect(cfg.settings.language, 'fr');
-      expect(cfg.settings.closeTimeout, const Duration(seconds: 5)); // default
-      expect(cfg.settings.soundDevice, 'hdmi:CARD=PCH,DEV=0');
+      expect(cfg.settings.session.appWorkspace, 3);
       expect(
-        Settings.fromMap(const {'sound_device': ' '}).soundDevice,
+        cfg.settings.session.launchTimeout,
+        const Duration(milliseconds: 12000),
+      );
+      expect(cfg.settings.language, 'fr');
+      expect(
+        cfg.settings.session.closeTimeout,
+        const Duration(seconds: 5),
+      ); // default
+      expect(cfg.settings.sound.device, 'hdmi:CARD=PCH,DEV=0');
+      expect(
+        Settings.fromMap(const {'sound_device': ' '}).sound.device,
         'default',
       );
-      expect(cfg.settings.hiddenEntryIds, isEmpty);
+      expect(cfg.settings.home.hiddenEntryIds, isEmpty);
       expect(
         Settings.fromMap(const {
           'hidden_entries': ['local:retroarch', 'other:host:3'],
-        }).hiddenEntryIds,
+        }).home.hiddenEntryIds,
         {'local:retroarch', 'other:host:3'},
       );
     });
 
     test('removed tiles survive a TOML round-trip', () {
-      final hidden = cfg.settings.copyWith(hiddenEntryIds: {'local:retroarch'});
+      final hidden = cfg.settings.copyWith(
+        home: cfg.settings.home.copyWith(hiddenEntryIds: {'local:retroarch'}),
+      );
       final reloaded = LauncherConfig.fromMap(
         TomlDocument.parse(
           TomlDocument.fromMap(
@@ -66,7 +75,7 @@ void main() {
           ).toString(),
         ).toMap(),
       );
-      expect(reloaded.settings.hiddenEntryIds, {'local:retroarch'});
+      expect(reloaded.settings.home.hiddenEntryIds, {'local:retroarch'});
       expect(reloaded.allEntries.length, 2);
     });
 

@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entries.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
@@ -15,7 +16,6 @@ import 'package:switch_launcher/src/features/catalog/application/sources/emulato
 import 'package:switch_launcher/src/features/catalog/application/sources/flatpak_apps.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/steam_library.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_application.dart';
 
 /// Real sources of this platform. Replaced in tests by
 /// `test/flutter_test_config.dart`, so no test reads the developer's `$HOME`.

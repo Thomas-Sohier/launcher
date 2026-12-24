@@ -5,8 +5,8 @@ import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.d
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/controllers/presentation/controller_battery_glyph.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/widgets/controller_battery_glyph.dart';
 
 /// Hub view for connected controllers and Bluetooth discovery/pairing.
 /// Pure presentation: data and callbacks are provided by [ControllersContainer].

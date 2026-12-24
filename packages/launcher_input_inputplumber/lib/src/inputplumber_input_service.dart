@@ -77,7 +77,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   final _inputs = StreamController<DeviceInputEvent>.broadcast();
   final _nav = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
-  final _errors = StreamController<String>.broadcast();
+  final _errors = InputErrorChannel();
   final _isolation = StreamController<InputIsolationStatus>.broadcast();
 
   StreamSubscription<InputPlumberEvent>? _sub;
@@ -130,7 +130,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   @override
   Stream<void> get onActivity => _activity.stream;
   @override
-  Stream<String> get onError => _errors.stream;
+  Stream<InputError> get onError => _errors.stream;
   @override
   Stream<InputIsolationStatus> get onIsolation => _isolation.stream;
   @override
@@ -160,7 +160,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       _log.info('InputPlumber started, initial intercept mode $_initialMode');
     } on Object catch (e) {
       _log.warning('InputPlumber: cannot read intercept mode', e);
-      _errors.add('InputPlumber: $e');
+      _errors.report('InputPlumber: $e');
     }
     final name = await _safeName();
     if (name != null) {
@@ -179,14 +179,14 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     try {
       await _source.setTargetDevices(_targetDevices);
     } on Object catch (e) {
-      _errors.add('InputPlumber: $e');
+      _errors.report('InputPlumber: $e');
     }
     _sub = _source.events.listen(_onEvent, onError: _onSourceError);
     _passiveSub = _passive?.events.listen(_onPassive, onError: _onSourceError);
     try {
       await _applyMode();
     } on Object catch (e) {
-      _errors.add('InputPlumber: $e');
+      _errors.report('InputPlumber: $e');
     }
   }
 
@@ -207,7 +207,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     } on Object catch (e) {
       _profileApplied = false;
       _log.warning('InputPlumber: cannot apply launcher profile', e);
-      _errors.add('InputPlumber: $e');
+      _errors.report('InputPlumber: $e');
     }
   }
 
@@ -231,7 +231,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       await _source.setTargetDevices(_targetDevices);
       _updateVirtualTargetInfo();
     } on Object catch (e) {
-      _errors.add('InputPlumber: $e');
+      _errors.report('InputPlumber: $e');
       if (!_restoring) rethrow;
     }
   }
@@ -279,7 +279,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       _activationApplied = false;
     } on Object catch (e) {
       _profileApplied = false;
-      _errors.add('InputPlumber: $e');
+      _errors.report('InputPlumber: $e');
       if (!_restoring) rethrow;
     }
   }
@@ -316,7 +316,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       _activationApplied = false;
     } on Object catch (e) {
       _profileApplied = false;
-      _errors.add('InputPlumber: $e');
+      _errors.report('InputPlumber: $e');
       if (!_restoring) rethrow;
     }
   }
@@ -331,7 +331,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   void _onSourceError(Object error) {
     _log.warning('InputPlumber source error', error);
-    _errors.add('InputPlumber: $error');
+    _errors.report('InputPlumber: $error');
   }
 
   void _onEvent(InputPlumberEvent event) {
@@ -463,7 +463,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       // Reste perdu : le prochain signal relance les essais.
       _restoring = false;
       _log.warning('InputPlumber controller not restored, giving up');
-      _errors.add('InputPlumber: the controller could not be restored');
+      _errors.report('InputPlumber: the controller could not be restored');
     }
   }
 
@@ -531,7 +531,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       await _applyMode();
     } on Object catch (e) {
       // Pendant une coupure, le retour repose cet état.
-      if (!_restoring) _errors.add('InputPlumber: $e');
+      if (!_restoring) _errors.report('InputPlumber: $e');
     }
   }
 
@@ -645,7 +645,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   bool get canLearn => false;
 
   @override
-  void learnNext() => _errors.add(
+  void learnNext() => _errors.report(
         'Button learning is not available with InputPlumber.',
       );
 
