@@ -37,6 +37,13 @@ class _MemoryDaemonTransport implements DaemonTransport {
   void Function(Map<String, Object?> message)? onRequest;
   bool closed = false;
 
+  /// Accepts every request.
+  void answerAll() => onRequest = (message) => receiveJson(<String, Object?>{
+    'id': message['id'],
+    'ok': true,
+    'result': const <String, Object?>{'shown': true},
+  });
+
   @override
   Stream<Uint8List> get incoming => _incoming.stream;
 
@@ -193,7 +200,7 @@ void main() {
 
         final osd = DaemonNativeOsd(
           socketPath: '/nonexistent/test-osd.sock',
-          clientFactory: (_) async {
+          clientFactory: (_) {
             connections++;
             return DaemonClient(connector: () async => transport);
           },
@@ -257,8 +264,7 @@ void main() {
           });
       final osd = DaemonNativeOsd(
         socketPath: '/nonexistent/test-osd.sock',
-        clientFactory: (_) async =>
-            DaemonClient(connector: () async => transport),
+        clientFactory: (_) => DaemonClient(connector: () async => transport),
       );
       addTearDown(osd.dispose);
 
@@ -306,8 +312,7 @@ void main() {
 
       final osd = DaemonNativeOsd(
         socketPath: '/nonexistent/test-osd.sock',
-        clientFactory: (_) async =>
-            DaemonClient(connector: () async => transport),
+        clientFactory: (_) => DaemonClient(connector: () async => transport),
       );
       addTearDown(osd.dispose);
 
@@ -320,7 +325,7 @@ void main() {
         var attempt = 0;
         final osd = DaemonNativeOsd(
           socketPath: '/nonexistent/test-osd.sock',
-          clientFactory: (_) async {
+          clientFactory: (_) {
             attempt++;
             final currentAttempt = attempt;
             final transport = _MemoryDaemonTransport();
@@ -368,7 +373,9 @@ void main() {
     test('returns false on disconnect and connect failure', () async {
       final osd = DaemonNativeOsd(
         socketPath: '/nonexistent/test-osd.sock',
-        clientFactory: (_) async => throw StateError('connection refused'),
+        clientFactory: (_) => DaemonClient(
+          connector: () async => throw StateError('connection refused'),
+        ),
       );
       addTearDown(osd.dispose);
 
@@ -396,8 +403,7 @@ void main() {
 
       final disconnectingOsd = DaemonNativeOsd(
         socketPath: '/nonexistent/test-osd.sock',
-        clientFactory: (_) async =>
-            DaemonClient(connector: () async => transport),
+        clientFactory: (_) => DaemonClient(connector: () async => transport),
       );
       addTearDown(disconnectingOsd.dispose);
 
@@ -405,6 +411,80 @@ void main() {
         await disconnectingOsd.showLevel(LevelKind.brightness, 0.2),
         isFalse,
       );
+    });
+
+    test('simultaneous requests share one connection and one hello', () {
+      fakeAsync((async) {
+        var connections = 0;
+        final transport = _MemoryDaemonTransport()..answerAll();
+        final connector = Completer<DaemonTransport>();
+        final osd = DaemonNativeOsd(
+          socketPath: '/nonexistent/test-osd.sock',
+          clientFactory: (_) {
+            connections++;
+            return DaemonClient(connector: () => connector.future);
+          },
+        );
+        final shown = <bool>[];
+        unawaited(osd.showLevel(LevelKind.volume, 0.1).then(shown.add));
+        unawaited(osd.showLevel(LevelKind.volume, 0.2).then(shown.add));
+        connector.complete(transport);
+        async.flushMicrotasks();
+
+        expect(shown, [true, true]);
+        expect(connections, 1);
+        expect(transport.sentMessages.map((m) => m['cmd']), [
+          DaemonCommands.hello,
+          DaemonCommands.showOsd,
+          DaemonCommands.showOsd,
+        ]);
+        unawaited(osd.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a request after a lost connection opens a new one', () {
+      fakeAsync((async) {
+        final transports = <_MemoryDaemonTransport>[];
+        final osd = DaemonNativeOsd(
+          socketPath: '/nonexistent/test-osd.sock',
+          clientFactory: (_) => DaemonClient(
+            connector: () async {
+              transports.add(_MemoryDaemonTransport()..answerAll());
+              return transports.last;
+            },
+          ),
+        );
+        final shown = <bool>[];
+        unawaited(osd.showLevel(LevelKind.volume, 0.1).then(shown.add));
+        async.flushMicrotasks();
+        unawaited(transports.single.close());
+        async.flushMicrotasks();
+        unawaited(osd.showLevel(LevelKind.volume, 0.2).then(shown.add));
+        async.flushMicrotasks();
+
+        expect(shown, [true, true]);
+        expect(transports, hasLength(2));
+        unawaited(osd.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('dispose abandons a hello left unanswered', () async {
+      final transport = _MemoryDaemonTransport();
+      final osd = DaemonNativeOsd(
+        socketPath: '/nonexistent/test-osd.sock',
+        clientFactory: (_) => DaemonClient(connector: () async => transport),
+      );
+      final shown = osd.showLevel(LevelKind.volume, 0.5);
+      await pumpEventQueue();
+      expect(transport.sentMessages, hasLength(1));
+
+      await osd.dispose();
+
+      expect(await shown, isFalse);
+      expect(transport.closed, isTrue);
+      expect(transport.sentMessages, hasLength(1));
     });
 
     test('dispose closes cached client and marks unavailable', () async {
@@ -420,8 +500,7 @@ void main() {
 
       final osd = DaemonNativeOsd(
         socketPath: '/nonexistent/test-osd.sock',
-        clientFactory: (_) async =>
-            DaemonClient(connector: () async => transport),
+        clientFactory: (_) => DaemonClient(connector: () async => transport),
       );
 
       expect(await osd.showLevel(LevelKind.volume, 0.6), isTrue);

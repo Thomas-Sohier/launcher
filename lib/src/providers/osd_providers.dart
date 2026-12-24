@@ -20,7 +20,7 @@ final osdSocketPathProvider = Provider<String?>((ref) {
 /// IPC client over the Unix socket (overridable in tests to avoid real ones).
 final daemonClientFactoryProvider = Provider<NativeOsdClientFactory>(
   (_) =>
-      (socketPath) async => DaemonClient(
+      (socketPath) => DaemonClient(
         connector: () => UnixSocketDaemonTransport.connect(socketPath),
       ),
 );

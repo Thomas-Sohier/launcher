@@ -13,8 +13,7 @@ import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 
 /// Factory creating a [DaemonClient] bound to [socketPath] (overridable in
 /// tests to avoid real Unix sockets).
-typedef NativeOsdClientFactory =
-    Future<DaemonClient> Function(String socketPath);
+typedef NativeOsdClientFactory = DaemonClient Function(String socketPath);
 
 /// Default display durations matching the Flutter OSD and toast layers.
 const Duration kDefaultLevelOsdDuration = Duration(milliseconds: 1500);
@@ -86,12 +85,10 @@ class DaemonNativeOsd implements NativeOsdPort {
   final NativeOsdClientFactory _clientFactory;
   final String clientName;
 
-  DaemonClient? _client;
-  Future<DaemonClient?>? _connectInFlight;
-  bool _disposed = false;
+  _Link _link = const _Idle();
 
   @override
-  bool get isAvailable => !_disposed && socketPath.isNotEmpty;
+  bool get isAvailable => _link is! _Released && socketPath.isNotEmpty;
 
   @override
   Future<bool> showLevel(
@@ -131,8 +128,8 @@ class DaemonNativeOsd implements NativeOsdPort {
 
   Future<bool> _sendOsd(DaemonOsdRequest request) async {
     if (!isAvailable) return false;
-    final client = await _ensureConnected();
-    if (client == null || _disposed) return false;
+    final client = await _connect();
+    if (client == null || _link is _Released) return false;
 
     try {
       final result = await client.send(DaemonCommand.showOsd(request));
@@ -145,73 +142,67 @@ class DaemonNativeOsd implements NativeOsdPort {
         'falling back to Flutter OSD',
         error,
       );
-      await _resetClient(client);
+      // A newer connection may already have taken its place.
+      if (_link case _Open(client: final open) when identical(open, client)) {
+        _link = const _Idle();
+      }
+      await _disposeQuietly(client);
       return false;
     }
   }
 
-  Future<DaemonClient?> _ensureConnected() async {
-    if (_disposed) return null;
-    final existing = _client;
-    if (existing != null) {
-      if (existing.isConnected) return existing;
-      await _resetClient(existing);
+  /// The client that has said hello, or `null` when the daemon does not answer.
+  /// Opens a connection when there is none left.
+  Future<DaemonClient?> _connect() {
+    switch (_link) {
+      case _Released():
+        return Future<DaemonClient?>.value();
+      case _Opening(:final ready):
+        return ready;
+      case _Open(:final client) when client.isConnected:
+        return Future<DaemonClient?>.value(client);
+      case _Open(:final client):
+        unawaited(_disposeQuietly(client));
+      case _Idle():
+        break;
     }
 
-    final inFlight = _connectInFlight;
-    if (inFlight != null) return inFlight;
-
-    final future = _connectAndHello();
-    _connectInFlight = future;
+    final DaemonClient client;
     try {
-      return await future;
-    } finally {
-      if (identical(_connectInFlight, future)) {
-        _connectInFlight = null;
-      }
+      client = _clientFactory(socketPath);
+    } on Object catch (error) {
+      _link = const _Idle();
+      _logUnavailable(error);
+      return Future<DaemonClient?>.value();
     }
+    final ready = _sayHello(client);
+    _link = _Opening(client, ready);
+    return ready;
   }
 
-  Future<DaemonClient?> _connectAndHello() async {
-    DaemonClient? client;
+  /// [dispose] disposes [client] meanwhile, which fails whichever step is
+  /// pending.
+  Future<DaemonClient?> _sayHello(DaemonClient client) async {
     try {
-      client = await _clientFactory(socketPath);
-      if (_disposed) {
-        await client.dispose();
-        return null;
-      }
       await client.connect();
-      if (_disposed) {
-        await client.dispose();
-        return null;
-      }
       await client.sendHello(clientName: clientName);
-      if (_disposed) {
-        await client.dispose();
-        return null;
-      }
-      _client = client;
-      Log.app.fine('native OSD: connected to switch-launcherd ($socketPath)');
-      return client;
     } on Object catch (error) {
-      Log.app.fine(
-        'native OSD: daemon unavailable at $socketPath; '
-        'falling back to Flutter OSD',
-        error,
-      );
-      if (client != null) {
-        await _disposeQuietly(client);
-      }
+      _logUnavailable(error);
+      await _disposeQuietly(client);
+      if (_link is! _Released) _link = const _Idle();
       return null;
     }
+    if (_link is _Released) return null;
+    _link = _Open(client);
+    Log.app.fine('native OSD: connected to switch-launcherd ($socketPath)');
+    return client;
   }
 
-  Future<void> _resetClient(DaemonClient client) async {
-    if (identical(_client, client)) {
-      _client = null;
-    }
-    await _disposeQuietly(client);
-  }
+  void _logUnavailable(Object error) => Log.app.fine(
+    'native OSD: daemon unavailable at $socketPath; '
+    'falling back to Flutter OSD',
+    error,
+  );
 
   Future<void> _disposeQuietly(DaemonClient client) async {
     try {
@@ -221,14 +212,42 @@ class DaemonNativeOsd implements NativeOsdPort {
     }
   }
 
-  /// Releases the cached IPC client, if any.
+  /// Releases the IPC client, if any, whether or not it is still connecting.
   Future<void> dispose() async {
-    if (_disposed) return;
-    _disposed = true;
-    final client = _client;
-    _client = null;
-    if (client != null) {
-      await _disposeQuietly(client);
+    final link = _link;
+    _link = const _Released();
+    switch (link) {
+      case _Opening(:final client) || _Open(:final client):
+        await _disposeQuietly(client);
+      case _Idle() || _Released():
+        break;
     }
   }
+}
+
+/// The IPC connection of a [DaemonNativeOsd].
+sealed class _Link {
+  const _Link();
+}
+
+class _Idle extends _Link {
+  const _Idle();
+}
+
+/// Connecting and saying hello; concurrent requests wait on [ready].
+class _Opening extends _Link {
+  const _Opening(this.client, this.ready);
+
+  final DaemonClient client;
+  final Future<DaemonClient?> ready;
+}
+
+class _Open extends _Link {
+  const _Open(this.client);
+
+  final DaemonClient client;
+}
+
+class _Released extends _Link {
+  const _Released();
 }
