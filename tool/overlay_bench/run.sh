@@ -3,18 +3,25 @@
 # in a private headless Sway, and prints the cost of a frame and the memory
 # used (docs/guide-window.md). About half a minute.
 #   dart run tool/build_embedder.dart --mode=release --target=tool/overlay_bench/app.dart
-#   tool/overlay_bench/run.sh [--backend wayland|x11] [bundle/switch_launcher_embedder]
+#   tool/overlay_bench/run.sh [--backend wayland|x11] [--hz 144] [bundle/switch_launcher_embedder]
 cd "$(dirname "$0")/../.." || exit 1
 
-backend=wayland
-if [ "${1:-}" = "--backend" ]; then
-  backend="${2:-}"
-  shift 2
-fi
-if [ "$backend" != wayland ] && [ "$backend" != x11 ]; then
-  echo "Usage: tool/overlay_bench/run.sh [--backend wayland|x11] [bundle]" >&2
+usage() {
+  echo "Usage: tool/overlay_bench/run.sh [--backend wayland|x11] [--hz N] [bundle]" >&2
   exit 64
-fi
+}
+backend=wayland
+hz=60
+while [[ "${1:-}" == --* ]]; do
+  [ $# -ge 2 ] || usage
+  case "$1" in
+    --backend) backend="$2" ;;
+    --hz) hz="$2" ;;
+    *) usage ;;
+  esac
+  shift 2
+done
+[[ "$backend" =~ ^(wayland|x11)$ && "$hz" =~ ^[1-9][0-9]*$ ]] || usage
 
 app="${1:-build/embedder/release/bundle/switch_launcher_embedder}"
 if [ ! -x "$app" ]; then
@@ -27,7 +34,7 @@ app=$(realpath "$app") || exit 1
 
 run=$(mktemp -d) && mkdir "$run/home" || exit 1
 trap 'kill "$sway" 2>/dev/null; wait "$sway" 2>/dev/null; rm -rf "$run"' EXIT
-sed 's/1920x1080/2560x1600/' tool/headless_sway.conf > "$run/conf"
+sed "s/1920x1080/2560x1600@${hz}Hz/" tool/headless_sway.conf > "$run/conf"
 echo "exec sh -c 'echo \$DISPLAY > $run/display'" >> "$run/conf"
 # The X11 windows ask for the size of the screen: floating, the Guide lies on
 # the main one instead of being tiled beside it.
@@ -48,7 +55,7 @@ else
   server="WAYLAND_DISPLAY=$socket"
 fi
 
-echo "Native embedder, $backend backend: $app"
+echo "Native embedder, $backend backend, $hz Hz: $app"
 : > "$run/app.log"
 "${clean[@]}" "$server" timeout 40 "$app" --backend "$backend" \
   > "$run/app.log" 2>&1 &

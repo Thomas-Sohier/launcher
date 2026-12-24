@@ -1,5 +1,6 @@
 // Draws a moving menu in the main window and in the Guide window, shows and
-// hides the latter, then covers the former for a few seconds and prints what each frame cost. Started by hand: docs/guide-window.md.
+// hides the latter, then covers the former for a few seconds and prints what
+// each frame cost. Started by hand: docs/guide-window.md.
 
 import 'dart:io';
 import 'dart:ui';
@@ -40,27 +41,32 @@ Future<void> main() async {
   (WidgetsBinding.instance as CoveredMainView).mainViewCovered = true;
   await Future<void>.delayed(const Duration(seconds: 2));
 
-  final rasters = <int>[];
-  final clock = Stopwatch()..start();
-  void record(List<FrameTiming> timings) =>
-      rasters.addAll(timings.map((t) => t.rasterDuration.inMicroseconds));
-  SchedulerBinding.instance.addTimingsCallback(record);
+  final frames = <FrameTiming>[];
+  SchedulerBinding.instance.addTimingsCallback(frames.addAll);
   await Future<void>.delayed(const Duration(seconds: 6));
-  final seconds = clock.elapsedMilliseconds / 1000;
-  rasters.sort();
+  final rasters = [for (final f in frames) f.rasterDuration.inMicroseconds]
+    ..sort();
   String ms(double at) =>
       (rasters[(rasters.length * at).floor()] / 1000).toStringAsFixed(1);
   stdout.writeln(
-    rasters.isEmpty
+    frames.length < 2
         ? 'BENCH no frame'
         : 'BENCH ${guide.physicalSize.width.round()}x'
               '${guide.physicalSize.height.round()} '
               'aboveApplicationsOnly=${await window.aboveApplicationsOnly()}: '
-              '${(rasters.length / seconds).toStringAsFixed(1)} frames/s, '
+              '${_rate(frames).toStringAsFixed(1)} frames/s, '
               'raster median ${ms(.5)} ms, p95 ${ms(.95)} ms',
   );
   await stdout.flush();
   exit(0);
+}
+
+/// Frames per second between the first and the last one. The engine reports them
+/// in batches: counting over the time waited would miss the last batch.
+double _rate(List<FrameTiming> frames) {
+  int start(FrameTiming frame) =>
+      frame.timestampInMicroseconds(FramePhase.vsyncStart);
+  return (frames.length - 1) * 1e6 / (start(frames.last) - start(frames.first));
 }
 
 /// Closes the menu, empties the window, then shows it again: nothing of the

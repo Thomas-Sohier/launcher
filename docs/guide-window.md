@@ -121,7 +121,9 @@ gamescope (`GAMESCOPE_WAYLAND_DISPLAY`), où la texture est partagée sans copie
 
 `tool/overlay_bench/run.sh` mesure la fenêtre Guide de l'embedder natif
 (ci-dessous) dans un Sway sans écran, backend `wayland` ou `x11`
-(`--backend`) ; construction : en-tête du script. Il ne mesure plus le runner
+(`--backend`), à la fréquence voulue (`--hz`, 60 par défaut) ; construction :
+en-tête du script. Sway sans écran arrondit sa période à la milliseconde : sous
+Wayland, 144 Hz donnent près de 160 images/s. Il ne mesure plus le runner
 GTK.
 
 Vaut pour les deux chemins : Flutter n'envoie aucune image d'une vue vide, et la
