@@ -180,19 +180,6 @@ target_devices:
   });
 
   group('paddleMappings', () {
-    test('exports supported Legion Go paddle buttons', () {
-      expect(
-        supportedPaddleButtons,
-        const {
-          'LeftPaddle1',
-          'LeftPaddle2',
-          'RightPaddle1',
-          'RightPaddle2',
-          'RightPaddle3',
-        },
-      );
-    });
-
     test('remaps specified paddles while preserving unmapped base entries', () {
       const base = '''
 version: 1

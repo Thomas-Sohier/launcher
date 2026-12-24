@@ -2,16 +2,6 @@
 // that the Legion Go Guide and QuickAccess buttons route exclusively to D-Bus
 // (`ui_guide` / `ui_quick`) instead of leaking to the virtual Xbox 360 pad.
 
-/// Back-paddle buttons supported for runtime remapping on handhelds such as
-/// the Lenovo Legion Go.
-const Set<String> supportedPaddleButtons = {
-  'LeftPaddle1',
-  'LeftPaddle2',
-  'RightPaddle1',
-  'RightPaddle2',
-  'RightPaddle3',
-};
-
 /// Name prefix used for managed gyroscope fallback entries so they can be
 /// cleanly replaced or removed on re-patch.
 const String gyroFallbackEntryPrefix = 'Gyro Fallback';
@@ -71,15 +61,6 @@ final _buttonValuePattern = RegExp(
 );
 
 /// Minimal valid `DeviceProfile` v1 YAML used when no base profile is readable.
-String minimalInputPlumberProfile({
-  Map<String, String> paddleMappings = const {},
-  InputPlumberGyroFallback? gyroFallback,
-}) =>
-    _buildMinimalProfile(
-      paddleMappings: _validatedPaddleEntries(paddleMappings),
-      gyroFallback: _validateGyroFallback(gyroFallback),
-    );
-
 String _buildMinimalProfile({
   List<MapEntry<String, String>> paddleMappings = const [],
   InputPlumberGyroFallback? gyroFallback,

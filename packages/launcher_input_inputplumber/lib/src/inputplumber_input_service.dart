@@ -131,9 +131,6 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   @override
   InputIsolationState get isolationState => _isolation.published;
 
-  /// Mode actuellement posé (pour les tests et le diagnostic).
-  int? get appliedMode => _settings.mode;
-
   @override
   InputIsolationCapabilities get isolationCapabilities =>
       const InputIsolationCapabilities(
@@ -247,48 +244,36 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     _devices.add(_currentDevices);
   }
 
-  /// Re-patche le profil à partir du YAML de base mis en cache avec
-  /// [mappings] (palettes arrière -> boutons) puis recharge le profil.
-  Future<void> setPaddleMappings(Map<String, String> mappings) async {
-    final previous = _patchedOrNull();
+  /// Remplace les palettes arrière (palette -> bouton) et recharge le profil.
+  Future<void> setPaddleMappings(Map<String, String> mappings) =>
+      _updateProfile(Map.unmodifiable(mappings), _gyroFallback);
+
+  /// Remplace le gyro fallback (vers la souris ou le stick droit, `null` pour
+  /// le retirer) et recharge le profil.
+  Future<void> setGyroFallback(InputPlumberGyroFallback? fallback) =>
+      _updateProfile(_paddleMappings, fallback);
+
+  /// Re-patche le profil d'origine et le recharge, sauf si le service l'a
+  /// déjà tel quel.
+  Future<void> _updateProfile(
+    Map<String, String> paddleMappings,
+    InputPlumberGyroFallback? gyroFallback,
+  ) async {
+    final previous = switch (_baseProfile) {
+      final BaseProfileRead base => _patched(base),
+      BaseProfileUnread() => null,
+    };
     // Valide tout de suite les entrées (lève ArgumentError si invalide).
     patchInputPlumberProfile(
-      _baseYamlOrNull,
-      paddleMappings: mappings,
-      gyroFallback: _gyroFallback,
-    );
-    _paddleMappings = Map<String, String>.unmodifiable(mappings);
-    await _reloadProfile(previous);
-  }
-
-  /// Re-patche le profil à partir du YAML de base mis en cache avec
-  /// [fallback] (gyro fallback vers souris ou stick droit, ou `null` pour
-  /// le retirer) puis recharge le profil.
-  Future<void> setGyroFallback(InputPlumberGyroFallback? fallback) async {
-    final previous = _patchedOrNull();
-    // Valide tout de suite les entrées (lève ArgumentError si invalide).
-    patchInputPlumberProfile(
-      _baseYamlOrNull,
-      paddleMappings: _paddleMappings,
-      gyroFallback: fallback,
-    );
-    _gyroFallback = fallback;
-    await _reloadProfile(previous);
-  }
-
-  String? get _baseYamlOrNull => switch (_baseProfile) {
+      switch (_baseProfile) {
         BaseProfileRead(:final yaml) => yaml,
         BaseProfileUnread() => null,
-      };
-
-  String? _patchedOrNull() => switch (_baseProfile) {
-        final BaseProfileRead base => _patched(base),
-        BaseProfileUnread() => null,
-      };
-
-  /// Recharge le profil, sauf si le service a déjà [previous] et qu'il ne
-  /// change pas.
-  Future<void> _reloadProfile(String? previous) async {
+      },
+      paddleMappings: paddleMappings,
+      gyroFallback: gyroFallback,
+    );
+    _paddleMappings = paddleMappings;
+    _gyroFallback = gyroFallback;
     if (_life is! ServiceRunning) return;
     try {
       final base = switch (_baseProfile) {

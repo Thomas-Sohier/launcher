@@ -910,7 +910,8 @@ void main() {
         await fgFuture;
         final res = await acqFuture;
         expect(res.acquired, isTrue);
-        expect(slowSvc.appliedMode, InterceptMode.always);
+        // La bascule en `pass`, dépassée, n'est jamais écrite.
+        expect(slowSource.modes, isEmpty);
         await slowSvc.dispose();
       },
     );
