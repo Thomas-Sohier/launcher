@@ -102,6 +102,12 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   utilise maintenant `XInitThreads` et présente ses images hors verrou.
 - [ ] **Embedder sous Wayland** : fermeture d'une surface *layer-shell* par le
   compositeur et retrait d'un écran, jamais provoqués avec un vrai compositeur.
+- [ ] **Cadence de l'embedder** : sur la console, environ 144 images/s à 144 Hz
+  sous gamescope, sans déchirement (`eglSwapInterval(0)`) ni saccade, et suivi
+  d'un passage 60 / 90 / 144 Hz sans relancer. Même essai en branchant un écran
+  externe.
+- [ ] **Embedder sous Wayland avec deux écrans** : la fréquence suit l'écran de
+  l'accueil, mais l'échelle et la place du Guide viennent toujours du premier.
 - [ ] **InputPlumber après une isolation échouée** : sur la Legion Go, après une
   ouverture du menu Guide qui expire, vérifier que le mode revient à `pass` et
   que le jeu retrouve la manette.
