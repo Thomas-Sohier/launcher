@@ -60,8 +60,6 @@ class WaylandBackend final : public SurfaceBackend {
   void dispatchEvents() override;
   void* resolveGlProc(const char* name) const override;
 
-  const SurfaceViewTracker& tracker() const noexcept { return tracker_; }
-
   bool hasXdgShell() const noexcept { return xdg_wm_base_ != nullptr; }
   bool hasLayerShell() const noexcept { return layer_shell_ != nullptr; }
   wl_display* display() const noexcept { return display_; }

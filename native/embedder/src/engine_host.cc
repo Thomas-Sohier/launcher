@@ -3,6 +3,7 @@
 #include <sys/epoll.h>
 
 #include <iostream>
+#include <type_traits>
 #include <utility>
 
 #include "event_loop.h"
@@ -62,9 +63,53 @@ struct GlBackingStore {
   int height = 0;
 };
 
-template <typename Fn>
-Fn resolveProc(const SurfaceBackend& backend, const char* name) {
-  return reinterpret_cast<Fn>(backend.resolveGlProc(name));
+// The GL entry points used by the compositor, looked up on first use: they are
+// the same for every context of the process. Any of them may be null.
+struct GlProcs {
+  explicit GlProcs(const SurfaceBackend& backend) {
+    const auto load = [&backend](auto& fn, const char* name) {
+      fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(
+          backend.resolveGlProc(name));
+    };
+    load(gen_framebuffers, "glGenFramebuffers");
+    load(delete_framebuffers, "glDeleteFramebuffers");
+    load(bind_framebuffer, "glBindFramebuffer");
+    load(gen_textures, "glGenTextures");
+    load(delete_textures, "glDeleteTextures");
+    load(bind_texture, "glBindTexture");
+    load(tex_parameteri, "glTexParameteri");
+    load(tex_image_2d, "glTexImage2D");
+    load(framebuffer_texture_2d, "glFramebufferTexture2D");
+    load(check_framebuffer_status, "glCheckFramebufferStatus");
+    load(blit_framebuffer, "glBlitFramebuffer");
+    load(clear_color, "glClearColor");
+    load(clear, "glClear");
+    load(disable, "glDisable");
+    load(enable, "glEnable");
+    load(is_enabled, "glIsEnabled");
+  }
+
+  GlGenFramebuffersFn gen_framebuffers = nullptr;
+  GlDeleteFramebuffersFn delete_framebuffers = nullptr;
+  GlBindFramebufferFn bind_framebuffer = nullptr;
+  GlGenTexturesFn gen_textures = nullptr;
+  GlDeleteTexturesFn delete_textures = nullptr;
+  GlBindTextureFn bind_texture = nullptr;
+  GlTexParameteriFn tex_parameteri = nullptr;
+  GlTexImage2DFn tex_image_2d = nullptr;
+  GlFramebufferTexture2DFn framebuffer_texture_2d = nullptr;
+  GlCheckFramebufferStatusFn check_framebuffer_status = nullptr;
+  GlBlitFramebufferFn blit_framebuffer = nullptr;
+  GlClearColorFn clear_color = nullptr;
+  GlClearFn clear = nullptr;
+  GlDisableFn disable = nullptr;
+  GlEnableFn enable = nullptr;
+  GlIsEnabledFn is_enabled = nullptr;
+};
+
+const GlProcs& glProcs(const SurfaceBackend& backend) {
+  static const GlProcs procs(backend);
+  return procs;
 }
 
 FlutterEngine asEngine(void* p) noexcept {
@@ -111,11 +156,9 @@ void destroyBackingStore(GlBackingStore* store) {
     // FBO) if no context is current on this thread.
     if (store->backend->makeCurrent(store->view_id) ||
         store->backend->makeCurrent(kMainViewId)) {
-      auto delete_fbo =
-          resolveProc<GlDeleteFramebuffersFn>(*store->backend,
-                                              "glDeleteFramebuffers");
-      auto delete_tex =
-          resolveProc<GlDeleteTexturesFn>(*store->backend, "glDeleteTextures");
+      const GlProcs& gl = glProcs(*store->backend);
+      const auto delete_fbo = gl.delete_framebuffers;
+      const auto delete_tex = gl.delete_textures;
       if (store->fbo != 0 && delete_fbo != nullptr) {
         delete_fbo(1, &store->fbo);
         store->fbo = 0;
@@ -140,18 +183,15 @@ bool onCreateBackingStore(const FlutterBackingStoreConfig* config,
     return false;
   }
 
-  auto gen_fbo = resolveProc<GlGenFramebuffersFn>(backend, "glGenFramebuffers");
-  auto bind_fbo =
-      resolveProc<GlBindFramebufferFn>(backend, "glBindFramebuffer");
-  auto gen_tex = resolveProc<GlGenTexturesFn>(backend, "glGenTextures");
-  auto bind_tex = resolveProc<GlBindTextureFn>(backend, "glBindTexture");
-  auto tex_param = resolveProc<GlTexParameteriFn>(backend, "glTexParameteri");
-  auto tex_image = resolveProc<GlTexImage2DFn>(backend, "glTexImage2D");
-  auto fb_tex_2d =
-      resolveProc<GlFramebufferTexture2DFn>(backend, "glFramebufferTexture2D");
-  auto check_status =
-      resolveProc<GlCheckFramebufferStatusFn>(backend,
-                                              "glCheckFramebufferStatus");
+  const GlProcs& gl = glProcs(backend);
+  const auto gen_fbo = gl.gen_framebuffers;
+  const auto bind_fbo = gl.bind_framebuffer;
+  const auto gen_tex = gl.gen_textures;
+  const auto bind_tex = gl.bind_texture;
+  const auto tex_param = gl.tex_parameteri;
+  const auto tex_image = gl.tex_image_2d;
+  const auto fb_tex_2d = gl.framebuffer_texture_2d;
+  const auto check_status = gl.check_framebuffer_status;
 
   if (!gen_fbo || !bind_fbo || !gen_tex || !bind_tex || !tex_param ||
       !tex_image || !fb_tex_2d || !check_status) {
@@ -230,15 +270,14 @@ bool onPresentView(const FlutterPresentViewInfo* info) {
     return false;
   }
 
-  auto bind_fbo =
-      resolveProc<GlBindFramebufferFn>(backend, "glBindFramebuffer");
-  auto blit_fbo =
-      resolveProc<GlBlitFramebufferFn>(backend, "glBlitFramebuffer");
-  auto clear_color = resolveProc<GlClearColorFn>(backend, "glClearColor");
-  auto clear = resolveProc<GlClearFn>(backend, "glClear");
-  auto disable = resolveProc<GlDisableFn>(backend, "glDisable");
-  auto enable = resolveProc<GlEnableFn>(backend, "glEnable");
-  auto is_enabled = resolveProc<GlIsEnabledFn>(backend, "glIsEnabled");
+  const GlProcs& gl = glProcs(backend);
+  const auto bind_fbo = gl.bind_framebuffer;
+  const auto blit_fbo = gl.blit_framebuffer;
+  const auto clear_color = gl.clear_color;
+  const auto clear = gl.clear;
+  const auto disable = gl.disable;
+  const auto enable = gl.enable;
+  const auto is_enabled = gl.is_enabled;
 
   if (bind_fbo != nullptr) {
     const bool scissor_was_enabled =
@@ -297,38 +336,28 @@ void onAddViewResult(const FlutterAddViewResult* result) {
   }
 }
 
-struct TaskRunnerBridge {
-  EventLoop* loop = nullptr;
-  FlutterEngine engine = nullptr;
-};
-
 bool onRunsTaskOnCurrentThread(void* user_data) {
-  auto* bridge = static_cast<TaskRunnerBridge*>(user_data);
-  return bridge->loop->isCurrentThread();
+  auto* host = static_cast<EngineHost*>(user_data);
+  return host->eventLoop().isCurrentThread();
 }
 
 void onPostTask(FlutterTask task, uint64_t target_time_nanos, void* user_data) {
-  auto* bridge = static_cast<TaskRunnerBridge*>(user_data);
+  auto* host = static_cast<EngineHost*>(user_data);
   const uint64_t flutter_now = FlutterEngineGetCurrentTime();
   uint64_t loop_target_ns = 0;
   if (target_time_nanos > flutter_now) {
     loop_target_ns =
         EventLoop::monotonicNowNs() + (target_time_nanos - flutter_now);
   }
-  bridge->loop->postTask(loop_target_ns, [bridge, task]() {
-    if (bridge->engine != nullptr) {
-      FlutterEngineRunTask(bridge->engine, &task);
+  host->eventLoop().postTask(loop_target_ns, [host, task]() {
+    if (host->engine() != nullptr) {
+      FlutterEngineRunTask(asEngine(host->engine()), &task);
     }
   });
 }
 
-// Bridges Flutter platform messages to EngineHost's injectable handler.
-PlatformMessageHandler* g_active_message_handler = nullptr;
-
-void onPlatformMessage(const FlutterPlatformMessage* message,
-                       void* /*user_data*/) {
-  if (message == nullptr || g_active_message_handler == nullptr ||
-      !*g_active_message_handler) {
+void onPlatformMessage(const FlutterPlatformMessage* message, void* user_data) {
+  if (message == nullptr) {
     return;
   }
   PlatformMessage msg;
@@ -336,10 +365,8 @@ void onPlatformMessage(const FlutterPlatformMessage* message,
   msg.data = message->message;
   msg.size = message->message_size;
   msg.response_handle = message->response_handle;
-  (*g_active_message_handler)(msg);
+  static_cast<EngineHost*>(user_data)->handlePlatformMessage(msg);
 }
-
-TaskRunnerBridge g_platform_runner_bridge{};
 
 }  // namespace
 #endif  // HAVE_FLUTTER_ENGINE
@@ -351,11 +378,12 @@ EngineHost::~EngineHost() { shutdown(); }
 
 void EngineHost::setPlatformMessageHandler(PlatformMessageHandler handler) {
   message_handler_ = std::move(handler);
-#if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
-  if (running_) {
-    g_active_message_handler = &message_handler_;
+}
+
+void EngineHost::handlePlatformMessage(const PlatformMessage& message) {
+  if (message_handler_) {
+    message_handler_(message);
   }
-#endif
 }
 
 bool EngineHost::start(const EngineHostConfig& config) {
@@ -394,12 +422,9 @@ bool EngineHost::start(const EngineHostConfig& config) {
   compositor.collect_backing_store_callback = onCollectBackingStore;
   compositor.present_view_callback = onPresentView;
 
-  g_platform_runner_bridge.loop = &event_loop_;
-  g_platform_runner_bridge.engine = nullptr;
-
   FlutterTaskRunnerDescription platform_runner{};
   platform_runner.struct_size = sizeof(FlutterTaskRunnerDescription);
-  platform_runner.user_data = &g_platform_runner_bridge;
+  platform_runner.user_data = this;
   platform_runner.runs_task_on_current_thread_callback =
       onRunsTaskOnCurrentThread;
   platform_runner.post_task_callback = onPostTask;
@@ -418,7 +443,6 @@ bool EngineHost::start(const EngineHostConfig& config) {
     if (aot_result != kSuccess) {
       std::cerr << "[embedder] FlutterEngineCreateAOTData failed (code "
                 << static_cast<int>(aot_result) << ")\n";
-      g_platform_runner_bridge.loop = nullptr;
       unregisterBackendFds();
       return false;
     }
@@ -429,8 +453,6 @@ bool EngineHost::start(const EngineHostConfig& config) {
   for (const auto& arg : config.dart_entrypoint_args) {
     argv.push_back(arg.c_str());
   }
-
-  g_active_message_handler = &message_handler_;
 
   FlutterProjectArgs project_args{};
   project_args.struct_size = sizeof(FlutterProjectArgs);
@@ -449,8 +471,6 @@ bool EngineHost::start(const EngineHostConfig& config) {
   if (result != kSuccess || engine == nullptr) {
     std::cerr << "[embedder] FlutterEngineRun failed (code "
               << static_cast<int>(result) << ")\n";
-    g_active_message_handler = nullptr;
-    g_platform_runner_bridge.loop = nullptr;
     if (aot_data != nullptr) {
       FlutterEngineCollectAOTData(aot_data);
     }
@@ -460,7 +480,6 @@ bool EngineHost::start(const EngineHostConfig& config) {
 
   engine_ = engine;
   aot_data_ = aot_data;
-  g_platform_runner_bridge.engine = engine;
 #else
   (void)config;
 #endif
@@ -490,9 +509,6 @@ void EngineHost::shutdown() {
     FlutterEngineCollectAOTData(asAotData(aot_data_));
     aot_data_ = nullptr;
   }
-  g_platform_runner_bridge.engine = nullptr;
-  g_platform_runner_bridge.loop = nullptr;
-  g_active_message_handler = nullptr;
 #endif
 
   unregisterBackendFds();

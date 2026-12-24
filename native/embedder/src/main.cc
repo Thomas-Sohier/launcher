@@ -270,12 +270,29 @@ bool ParseArgs(int argc, char* argv[], EmbedderConfig* config) {
 }
 
 int RunEmbedder(const EmbedderConfig& config, BackendMode resolved_backend) {
+  EventLoop event_loop;
+  std::unique_ptr<SurfaceBackend> backend = CreateBackend(resolved_backend);
+  EngineHost host(*backend, event_loop);
+  EngineGuideDelegate guide_delegate(host);
+  GuideWindowChannel guide_channel(guide_delegate);
+  host.setPlatformMessageHandler(
+      [&host, &guide_channel](const PlatformMessage& message) {
+        if (message.channel == kGuideWindowChannelName) {
+          const std::span<const uint8_t> payload(message.data, message.size);
+          const auto response = guide_channel.handleMessage(payload);
+          host.sendPlatformMessageResponse(
+              message.response_handle,
+              response.empty() ? nullptr : response.data(), response.size());
+          return;
+        }
+        host.sendPlatformMessageResponse(message.response_handle, nullptr, 0);
+      });
+
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
   std::cerr << "[embedder] backend=" << BackendName(resolved_backend)
             << " assets=" << config.assets_path
             << " icu=" << config.icu_path << '\n';
 
-  EventLoop event_loop;
   if (!event_loop.isValid()) {
     std::cerr << "[embedder] failed to initialize epoll event loop\n";
     return 1;
@@ -295,23 +312,6 @@ int RunEmbedder(const EmbedderConfig& config, BackendMode resolved_backend) {
     event_loop.stop();
   });
 
-  std::unique_ptr<SurfaceBackend> backend = CreateBackend(resolved_backend);
-  EngineHost host(*backend, event_loop);
-  EngineGuideDelegate guide_delegate(host);
-  GuideWindowChannel guide_channel(guide_delegate);
-  host.setPlatformMessageHandler(
-      [&host, &guide_channel](const PlatformMessage& message) {
-        if (message.channel == kGuideWindowChannelName) {
-          const std::span<const uint8_t> payload(message.data, message.size);
-          const auto response = guide_channel.handleMessage(payload);
-          host.sendPlatformMessageResponse(
-              message.response_handle,
-              response.empty() ? nullptr : response.data(), response.size());
-          return;
-        }
-        host.sendPlatformMessageResponse(message.response_handle, nullptr, 0);
-      });
-
   EngineHostConfig host_config{
       .assets_path = config.assets_path,
       .icu_path = config.icu_path,
@@ -329,27 +329,6 @@ int RunEmbedder(const EmbedderConfig& config, BackendMode resolved_backend) {
   event_loop.removeFd(sigfd.fd());
   return 0;
 #else
-  EventLoop event_loop;
-  std::unique_ptr<SurfaceBackend> backend = CreateBackend(resolved_backend);
-  EngineHost host(*backend, event_loop);
-  EngineGuideDelegate guide_delegate(host);
-  GuideWindowChannel guide_channel(guide_delegate);
-  host.setPlatformMessageHandler(
-      [&host, &guide_channel](const PlatformMessage& message) {
-        if (message.channel == kGuideWindowChannelName) {
-          const std::span<const uint8_t> payload(message.data, message.size);
-          const auto response = guide_channel.handleMessage(payload);
-          host.sendPlatformMessageResponse(
-              message.response_handle,
-              response.empty() ? nullptr : response.data(), response.size());
-          return;
-        }
-        host.sendPlatformMessageResponse(message.response_handle, nullptr, 0);
-      });
-  ScopedSignalFd sigfd;
-  (void)host;
-  (void)sigfd;
-
   std::cerr << "[embedder-stub] built without FLUTTER_ENGINE_DIR\n"
             << "[embedder-stub] backend=" << BackendName(resolved_backend)
             << " assets=" << config.assets_path

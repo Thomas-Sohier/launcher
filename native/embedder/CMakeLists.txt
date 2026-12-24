@@ -67,47 +67,35 @@ add_custom_command(
   VERBATIM
 )
 
-set(PROTOCOL_HEADERS "${XDG_SHELL_HEADER}")
-set(PROTOCOL_SOURCES "${XDG_SHELL_SOURCE}")
-set(HAVE_WLR_LAYER_SHELL 0)
-
 set(WLR_LAYER_SHELL_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml")
-if(EXISTS "${WLR_LAYER_SHELL_XML}")
-  set(WLR_LAYER_SHELL_HEADER
-      "${GENERATED_PROTOCOLS_DIR}/wlr-layer-shell-unstable-v1-client-protocol.h")
-  set(WLR_LAYER_SHELL_SOURCE
-      "${GENERATED_PROTOCOLS_DIR}/wlr-layer-shell-unstable-v1-client-protocol.c")
+set(WLR_LAYER_SHELL_HEADER
+    "${GENERATED_PROTOCOLS_DIR}/wlr-layer-shell-unstable-v1-client-protocol.h")
+set(WLR_LAYER_SHELL_SOURCE
+    "${GENERATED_PROTOCOLS_DIR}/wlr-layer-shell-unstable-v1-client-protocol.c")
 
-  add_custom_command(
-    OUTPUT "${WLR_LAYER_SHELL_HEADER}"
-    COMMAND "${WAYLAND_SCANNER}" client-header
-            "${WLR_LAYER_SHELL_XML}" "${WLR_LAYER_SHELL_HEADER}"
-    DEPENDS "${WLR_LAYER_SHELL_XML}"
-    COMMENT "Generating wlr-layer-shell-unstable-v1-client-protocol.h"
-    VERBATIM
-  )
-  add_custom_command(
-    OUTPUT "${WLR_LAYER_SHELL_SOURCE}"
-    COMMAND "${WAYLAND_SCANNER}" private-code
-            "${WLR_LAYER_SHELL_XML}" "${WLR_LAYER_SHELL_SOURCE}"
-    DEPENDS "${WLR_LAYER_SHELL_XML}"
-    COMMENT "Generating wlr-layer-shell-unstable-v1-client-protocol.c"
-    VERBATIM
-  )
+add_custom_command(
+  OUTPUT "${WLR_LAYER_SHELL_HEADER}"
+  COMMAND "${WAYLAND_SCANNER}" client-header
+          "${WLR_LAYER_SHELL_XML}" "${WLR_LAYER_SHELL_HEADER}"
+  DEPENDS "${WLR_LAYER_SHELL_XML}"
+  COMMENT "Generating wlr-layer-shell-unstable-v1-client-protocol.h"
+  VERBATIM
+)
+add_custom_command(
+  OUTPUT "${WLR_LAYER_SHELL_SOURCE}"
+  COMMAND "${WAYLAND_SCANNER}" private-code
+          "${WLR_LAYER_SHELL_XML}" "${WLR_LAYER_SHELL_SOURCE}"
+  DEPENDS "${WLR_LAYER_SHELL_XML}"
+  COMMENT "Generating wlr-layer-shell-unstable-v1-client-protocol.c"
+  VERBATIM
+)
 
-  list(APPEND PROTOCOL_HEADERS "${WLR_LAYER_SHELL_HEADER}")
-  list(APPEND PROTOCOL_SOURCES "${WLR_LAYER_SHELL_SOURCE}")
-  set(HAVE_WLR_LAYER_SHELL 1)
-else()
-  message(WARNING
-    "protocols/wlr-layer-shell-unstable-v1.xml not found yet; "
-    "building without wlr-layer-shell protocol glue.")
-endif()
+set(PROTOCOL_HEADERS "${XDG_SHELL_HEADER}" "${WLR_LAYER_SHELL_HEADER}")
+set(PROTOCOL_SOURCES "${XDG_SHELL_SOURCE}" "${WLR_LAYER_SHELL_SOURCE}")
 
 add_library(switch_launcher_embedder_protocols STATIC ${PROTOCOL_SOURCES} ${PROTOCOL_HEADERS})
 target_include_directories(switch_launcher_embedder_protocols PUBLIC "${GENERATED_PROTOCOLS_DIR}")
 target_link_libraries(switch_launcher_embedder_protocols PUBLIC PkgConfig::WAYLAND_CLIENT)
-target_compile_definitions(switch_launcher_embedder_protocols PUBLIC HAVE_WLR_LAYER_SHELL=${HAVE_WLR_LAYER_SHELL})
 
 # Optional Flutter embedder engine directory containing flutter_embedder.h and
 # libflutter_engine.so (fetched by `dart run tool/fetch_flutter_engine.dart`).
@@ -144,14 +132,10 @@ set(EMBEDDER_CORE_SOURCES
   src/x11_egl_backend.cc
   src/event_loop.cc
   src/engine_host.cc
+  src/channels.cc
+  src/input_router.cc
 )
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/channels.cc")
-  list(APPEND EMBEDDER_CORE_SOURCES src/channels.cc)
-endif()
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/input_router.cc")
-  list(APPEND EMBEDDER_CORE_SOURCES src/input_router.cc)
-  pkg_check_modules(XKBCOMMON IMPORTED_TARGET xkbcommon)
-endif()
+pkg_check_modules(XKBCOMMON IMPORTED_TARGET xkbcommon)
 
 add_library(switch_launcher_embedder_core STATIC ${EMBEDDER_CORE_SOURCES})
 target_compile_options(switch_launcher_embedder_core PRIVATE -Wall -Wextra -Werror)
@@ -200,6 +184,4 @@ install(TARGETS switch_launcher_embedder RUNTIME DESTINATION .)
 
 # C++ unit tests (added by E1.2+).
 enable_testing()
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt")
-  add_subdirectory(tests)
-endif()
+add_subdirectory(tests)

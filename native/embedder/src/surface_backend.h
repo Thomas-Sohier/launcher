@@ -53,8 +53,6 @@ struct SurfaceState {
   bool configured = false;
   bool first_frame_received = false;
   bool mapped = false;
-
-  bool operator==(const SurfaceState&) const = default;
 };
 
 // Pure, platform-independent state machine tracking surface visibility, notice
@@ -83,43 +81,14 @@ class SurfaceViewTracker {
 
   bool removeView(ViewId id) { return states_.erase(id) > 0; }
 
-  bool hasView(ViewId id) const noexcept { return states_.contains(id); }
-
   const SurfaceState* find(ViewId id) const noexcept {
     const auto it = states_.find(id);
     return it == states_.end() ? nullptr : &it->second;
   }
 
-  SurfaceState state(ViewId id) const noexcept {
-    const auto* s = find(id);
-    return s != nullptr ? *s : SurfaceState{.id = id};
-  }
-
   SurfaceMode mode(ViewId id) const noexcept {
     const auto* s = find(id);
     return s != nullptr ? s->mode : SurfaceMode::kHidden;
-  }
-
-  bool isVisible(ViewId id) const noexcept {
-    return mode(id) != SurfaceMode::kHidden;
-  }
-
-  bool isInteractive(ViewId id) const noexcept {
-    return mode(id) == SurfaceMode::kInteractive;
-  }
-
-  bool isNotice(ViewId id) const noexcept {
-    return mode(id) == SurfaceMode::kNotice;
-  }
-
-  bool isConfigured(ViewId id) const noexcept {
-    const auto* s = find(id);
-    return s != nullptr && s->configured;
-  }
-
-  bool isMapped(ViewId id) const noexcept {
-    const auto* s = find(id);
-    return s != nullptr && s->mapped;
   }
 
   bool shouldPresent(ViewId id) const noexcept {
@@ -134,21 +103,6 @@ class SurfaceViewTracker {
   SurfaceSize size(ViewId id) const noexcept {
     const auto* s = find(id);
     return s != nullptr ? s->size : SurfaceSize{};
-  }
-
-  bool setSize(ViewId id, SurfaceSize new_size) {
-    auto it = states_.find(id);
-    if (it == states_.end() || !new_size.isValid()) {
-      return false;
-    }
-    const SurfaceSize normalized =
-        normalizeSize(new_size, it->second.size.pixel_ratio);
-    if (it->second.size == normalized) {
-      return false;
-    }
-    it->second.size = normalized;
-    recomputeMapped(it->second);
-    return true;
   }
 
   bool setPixelRatio(ViewId id, double pixel_ratio) {

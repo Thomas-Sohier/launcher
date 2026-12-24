@@ -159,8 +159,6 @@ void EventLoop::postTask(uint64_t target_time_ns, TaskCallback task) {
   }
 }
 
-void EventLoop::postNow(TaskCallback task) { postTask(0, std::move(task)); }
-
 int EventLoop::runOnce(int timeout_ms) {
   if (!isValid()) {
     return -1;
@@ -320,9 +318,10 @@ int EventLoop::drainAndRunDueTasks() {
     // The timerfd we just read has already fired for armed_deadline_ns_.
     armed_deadline_ns_ = 0;
     while (!tasks_.empty() && tasks_.top().target_time_ns <= now_ns) {
-      ScheduledTask task = const_cast<ScheduledTask&>(tasks_.top());
+      // top() is const; moving the callback leaves the heap order intact.
+      ready.push_back(
+          std::move(const_cast<ScheduledTask&>(tasks_.top()).callback));
       tasks_.pop();
-      ready.push_back(std::move(task.callback));
     }
     rearmTimerLocked(now_ns);
   }

@@ -27,17 +27,17 @@ void testTrackerMainView() {
   // Duplicate ID must be rejected.
   CHECK(!tracker.registerView(kMainViewId, SurfaceRole::kMain));
 
-  CHECK(tracker.hasView(kMainViewId));
-  CHECK(tracker.isVisible(kMainViewId));
-  CHECK(tracker.isInteractive(kMainViewId));
-  CHECK(!tracker.isNotice(kMainViewId));
+  CHECK(tracker.find(kMainViewId) != nullptr);
+  CHECK(tracker.mode(kMainViewId) != SurfaceMode::kHidden);
+  CHECK(tracker.mode(kMainViewId) == SurfaceMode::kInteractive);
+  CHECK(tracker.mode(kMainViewId) != SurfaceMode::kNotice);
   // Not configured yet => not mapped, should not present.
-  CHECK(!tracker.isMapped(kMainViewId));
+  CHECK(!tracker.find(kMainViewId)->mapped);
   CHECK(!tracker.shouldPresent(kMainViewId));
 
   CHECK(tracker.setConfigured(kMainViewId, SurfaceSize{2560, 1600, 2.0}));
-  CHECK(tracker.isConfigured(kMainViewId));
-  CHECK(tracker.isMapped(kMainViewId));
+  CHECK(tracker.find(kMainViewId)->configured);
+  CHECK(tracker.find(kMainViewId)->mapped);
   CHECK(tracker.shouldPresent(kMainViewId));
   CHECK(tracker.size(kMainViewId) == (SurfaceSize{2560, 1600, 2.0}));
   CHECK(tracker.size(kMainViewId).physicalWidth() == 5120);
@@ -45,8 +45,8 @@ void testTrackerMainView() {
 
   // Hiding stops presenting and unmaps immediately.
   CHECK(tracker.setMode(kMainViewId, SurfaceMode::kHidden));
-  CHECK(!tracker.isVisible(kMainViewId));
-  CHECK(!tracker.isMapped(kMainViewId));
+  CHECK(tracker.mode(kMainViewId) == SurfaceMode::kHidden);
+  CHECK(!tracker.find(kMainViewId)->mapped);
   CHECK(!tracker.shouldPresent(kMainViewId));
 
   // Idempotent mode change returns false.
@@ -59,41 +59,41 @@ void testTrackerGuideViewLifecycle() {
                              SurfaceSize{2560, 1600, 1.0}));
   // Guide always starts hidden.
   CHECK(tracker.mode(kGuideViewId) == SurfaceMode::kHidden);
-  CHECK(!tracker.isVisible(kGuideViewId));
+  CHECK(tracker.mode(kGuideViewId) == SurfaceMode::kHidden);
   CHECK(!tracker.shouldPresent(kGuideViewId));
-  CHECK(!tracker.isMapped(kGuideViewId));
+  CHECK(!tracker.find(kGuideViewId)->mapped);
 
   // Configure while hidden: still unmapped and zero frames allowed.
   CHECK(tracker.setConfigured(kGuideViewId, SurfaceSize{2560, 1600, 1.0}));
-  CHECK(tracker.isConfigured(kGuideViewId));
-  CHECK(!tracker.isMapped(kGuideViewId));
+  CHECK(tracker.find(kGuideViewId)->configured);
+  CHECK(!tracker.find(kGuideViewId)->mapped);
   CHECK(!tracker.shouldPresent(kGuideViewId));
 
   // Show interactive before first frame: presenting is allowed so Flutter can
   // draw the first frame, but mapped stays false until markFirstFrame().
   CHECK(tracker.setMode(kGuideViewId, SurfaceMode::kInteractive));
-  CHECK(tracker.isVisible(kGuideViewId));
-  CHECK(tracker.isInteractive(kGuideViewId));
-  CHECK(!tracker.isNotice(kGuideViewId));
+  CHECK(tracker.mode(kGuideViewId) != SurfaceMode::kHidden);
+  CHECK(tracker.mode(kGuideViewId) == SurfaceMode::kInteractive);
+  CHECK(tracker.mode(kGuideViewId) != SurfaceMode::kNotice);
   CHECK(tracker.shouldPresent(kGuideViewId));
-  CHECK(!tracker.isMapped(kGuideViewId));
+  CHECK(!tracker.find(kGuideViewId)->mapped);
 
   // First frame transitions Guide to mapped.
   CHECK(tracker.markFirstFrame(kGuideViewId));
-  CHECK(tracker.isMapped(kGuideViewId));
+  CHECK(tracker.find(kGuideViewId)->mapped);
   CHECK(!tracker.markFirstFrame(kGuideViewId));
 
   // Hide unmaps immediately and stops presenting.
   CHECK(tracker.setMode(kGuideViewId, SurfaceMode::kHidden));
-  CHECK(!tracker.isMapped(kGuideViewId));
+  CHECK(!tracker.find(kGuideViewId)->mapped);
   CHECK(!tracker.shouldPresent(kGuideViewId));
 
   // Subsequent showNotice maps immediately because first frame already arrived.
   CHECK(tracker.setMode(kGuideViewId, SurfaceMode::kNotice));
-  CHECK(tracker.isVisible(kGuideViewId));
-  CHECK(tracker.isNotice(kGuideViewId));
-  CHECK(!tracker.isInteractive(kGuideViewId));
-  CHECK(tracker.isMapped(kGuideViewId));
+  CHECK(tracker.mode(kGuideViewId) != SurfaceMode::kHidden);
+  CHECK(tracker.mode(kGuideViewId) == SurfaceMode::kNotice);
+  CHECK(tracker.mode(kGuideViewId) != SurfaceMode::kInteractive);
+  CHECK(tracker.find(kGuideViewId)->mapped);
   CHECK(tracker.shouldPresent(kGuideViewId));
 }
 
@@ -104,12 +104,12 @@ void testTrackerResizeValidation() {
   CHECK(tracker.setConfigured(kMainViewId));
 
   // Invalid dimensions are ignored.
-  CHECK(!tracker.setSize(kMainViewId, SurfaceSize{0, 720, 1.5}));
-  CHECK(!tracker.setSize(kMainViewId, SurfaceSize{1280, -1, 1.5}));
+  CHECK(!tracker.setConfigured(kMainViewId, SurfaceSize{0, 720, 1.5}));
+  CHECK(!tracker.setConfigured(kMainViewId, SurfaceSize{1280, -1, 1.5}));
   CHECK(tracker.size(kMainViewId) == (SurfaceSize{1280, 720, 1.5}));
 
   // Zero pixel ratio preserves the existing valid ratio.
-  CHECK(tracker.setSize(kMainViewId, SurfaceSize{1920, 1080, 0.0}));
+  CHECK(tracker.setConfigured(kMainViewId, SurfaceSize{1920, 1080, 0.0}));
   CHECK(tracker.size(kMainViewId) == (SurfaceSize{1920, 1080, 1.5}));
 
   // Valid pixel ratio update.

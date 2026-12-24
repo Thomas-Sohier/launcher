@@ -155,6 +155,15 @@ class InputRouter {
     return kTouchDeviceIdBase + touch_id;
   }
 
+  static NormalizedPointerEvent touchEvent(const TouchState& touch,
+                                           PointerPhase phase,
+                                           int64_t timestamp_us,
+                                           int64_t buttons = 0) noexcept;
+  // An event of the mouse where it currently is (mouse_).
+  NormalizedPointerEvent mouseEvent(PointerPhase phase,
+                                    int64_t timestamp_us,
+                                    int64_t buttons = 0) const noexcept;
+
   void ensureMouseAdded(ViewId view_id,
                         double x,
                         double y,

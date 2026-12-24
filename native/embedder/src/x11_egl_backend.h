@@ -57,8 +57,6 @@ class X11EglBackend final : public SurfaceBackend {
     resize_handler_ = std::move(handler);
   }
 
-  const SurfaceViewTracker& tracker() const noexcept { return tracker_; }
-
   // Exposed for E2.2 input routing if needed.
   _XDisplay* xDisplay() const noexcept { return display_; }
 

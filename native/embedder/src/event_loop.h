@@ -46,10 +46,6 @@ class EventLoop {
   // on the next loop iteration.
   void postTask(uint64_t target_time_ns, TaskCallback task);
 
-  // Schedules `task` to run immediately on the next loop iteration.
-  // Safe to call from any thread.
-  void postNow(TaskCallback task);
-
   // Waits up to `timeout_ms` (-1 = infinite) for I/O or tasks and dispatches
   // ready callbacks. Returns the number of dispatched events/tasks, or -1 on
   // fatal epoll error (EINTR returns 0).

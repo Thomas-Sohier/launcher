@@ -47,6 +47,8 @@ class EngineHost {
   EngineHost& operator=(EngineHost&&) = delete;
 
   void setPlatformMessageHandler(PlatformMessageHandler handler);
+  // Entry point of the engine's platform messages.
+  void handlePlatformMessage(const PlatformMessage& message);
 
   bool start(const EngineHostConfig& config);
   void shutdown();
@@ -80,6 +82,10 @@ class EngineHost {
 
   SurfaceBackend& backend() noexcept { return backend_; }
   const SurfaceBackend& backend() const noexcept { return backend_; }
+  // For the engine's platform task runner. The loop must not run again once
+  // this host is destroyed: its pending engine tasks point to it.
+  EventLoop& eventLoop() noexcept { return event_loop_; }
+  void* engine() const noexcept { return engine_; }  // FlutterEngine
 
  private:
   void registerBackendFds();

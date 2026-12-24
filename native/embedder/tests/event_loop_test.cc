@@ -62,7 +62,7 @@ void testCrossThreadWakeup() {
   std::thread worker([&]() {
     CHECK(!loop.isCurrentThread());
     std::this_thread::sleep_for(std::chrono::milliseconds(15));
-    loop.postNow([&]() {
+    loop.postTask(0, [&]() {
       ran.store(true);
       was_current_thread.store(loop.isCurrentThread());
     });
