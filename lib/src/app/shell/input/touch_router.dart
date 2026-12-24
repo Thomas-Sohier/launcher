@@ -23,6 +23,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 class TouchRouter extends ShellInput {
@@ -164,7 +165,7 @@ class TouchRouter extends ShellInput {
             : _TouchAction.ignore;
       case (ShellMode.settings, TouchArea.settingsCategory):
         final nav = ref.read(settingsNavProvider);
-        if (nav.learning || nav.editing) return _TouchAction.ignore;
+        if (nav.activity is! Browsing) return _TouchAction.ignore;
         if (nav.onContent &&
             nav.categoryIndex == value &&
             nav.subPage == null) {
@@ -178,9 +179,7 @@ class TouchRouter extends ShellInput {
             : _TouchAction.ignore;
       case (ShellMode.settings, TouchArea.settingsRow):
         final nav = ref.read(settingsNavProvider);
-        if (nav.onContent && nav.rowIndex == value) {
-          return _TouchAction.activate;
-        }
+        if (nav.rowIndex == value) return _TouchAction.activate;
         return ref.read(settingsNavProvider.notifier).selectRow(value)
             ? _TouchAction.selected
             : _TouchAction.ignore;

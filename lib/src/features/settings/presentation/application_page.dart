@@ -31,7 +31,7 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
     if (widget.fixedNav == null) {
       ref.listenManual(
-        settingsNavProvider.select((n) => (n.onContent, n.rowIndex)),
+        settingsNavProvider.select((n) => n.rowIndex),
         (_, _) =>
             WidgetsBinding.instance.addPostFrameCallback((_) => _follow(true)),
       );
@@ -44,16 +44,17 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
     if (!mounted || !_scroll.hasClients) return;
     final SettingsNavState nav =
         widget.fixedNav ?? ref.read(settingsNavProvider);
-    if (!nav.onContent || nav.subPage == null) return;
+    final row = nav.rowIndex;
+    if (row == null || nav.subPage == null) return;
     // Without animation: opened there, not scrolled there.
     final motion = animate
         ? context.motion
         : const LauncherMotion(enabled: false);
-    if (nav.rowIndex == 0) {
+    if (row == 0) {
       _scroll.scrollTo(0, motion: motion);
       return;
     }
-    final target = _keys.elementAtOrNull(nav.rowIndex)?.currentContext;
+    final target = _keys.elementAtOrNull(row)?.currentContext;
     if (target == null) return;
     Scrollable.ensureVisible(
       target,
@@ -129,10 +130,10 @@ class _ApplicationRowHost extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fixed = fixedNav;
     final (selected, editValue) = fixed != null
-        ? (fixed.onContent && fixed.rowIndex == index, fixed.editValue)
+        ? (fixed.rowIndex == index, fixed.editValue)
         : ref.watch(
             settingsNavProvider.select((n) {
-              final selected = n.onContent && n.rowIndex == index;
+              final selected = n.rowIndex == index;
               return (selected, selected ? n.editValue : null);
             }),
           );

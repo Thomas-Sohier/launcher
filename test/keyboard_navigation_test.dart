@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/providers/bootstrap.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -124,7 +125,7 @@ void main() {
     expect(input.learning, isTrue);
     await press(LogicalKeyboardKey.escape);
     expect(input.learning, isFalse);
-    expect(container.read(settingsNavProvider).learning, isFalse);
+    expect(container.read(settingsNavProvider).activity, const Browsing());
     await press(LogicalKeyboardKey.backspace);
     expect(container.read(settingsNavProvider).onContent, isFalse);
     await press(LogicalKeyboardKey.escape);

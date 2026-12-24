@@ -162,7 +162,7 @@ class _ListPageState extends ConsumerState<_ListPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow(false));
     if (widget.fixedNav == null) {
       ref.listenManual(
-        settingsNavProvider.select((n) => (n.onContent, n.rowIndex)),
+        settingsNavProvider.select((n) => n.rowIndex),
         (_, _) =>
             WidgetsBinding.instance.addPostFrameCallback((_) => _follow(true)),
       );
@@ -174,11 +174,12 @@ class _ListPageState extends ConsumerState<_ListPage> {
     if (!mounted || !_scroll.hasClients) return;
     final SettingsNavState nav =
         widget.fixedNav ?? ref.read(settingsNavProvider);
-    if (!nav.onContent) return;
+    final row = nav.rowIndex;
+    if (row == null) return;
     final metrics = context.style.settings;
     final extent = metrics.libraryRowExtent;
     final position = _scroll.position;
-    final top = metrics.listPadding.top + nav.rowIndex * extent;
+    final top = metrics.listPadding.top + row * extent;
     var offset = position.pixels;
     final lowest = top + extent * 1.5 - position.viewportDimension;
     final highest = top - extent / 2;
@@ -260,12 +261,8 @@ class _RowHost extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fixed = fixedNav;
     final selected = fixed != null
-        ? fixed.onContent && fixed.rowIndex == index
-        : ref.watch(
-            settingsNavProvider.select(
-              (n) => n.onContent && n.rowIndex == index,
-            ),
-          );
+        ? fixed.rowIndex == index
+        : ref.watch(settingsNavProvider.select((n) => n.rowIndex == index));
     return Touchable(
       target: TouchItem(TouchArea.settingsRow, index),
       child: row(index, selected: selected, showRule: showRule),

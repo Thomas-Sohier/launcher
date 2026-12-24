@@ -41,18 +41,23 @@ class SettingsInput extends ShellInput {
       return _gameConfig.handle(key, onBack: notifier.closeSubPage);
     }
 
-    if (nav.editValue case final value?) return _edit(key, nav, value);
-
-    if (nav.learning) {
-      // En apprentissage, l'Isolate capture les touches; B annule
-      if (key == NavKey.b) {
-        sfx(SoundEffect.back);
-        input.cancelLearn();
-        notifier.setLearning(learning: false);
-      }
-      return;
+    switch (nav.activity) {
+      case EditingValue(:final value):
+        _edit(key, nav, value);
+      case LearningButton():
+        // En apprentissage, l'Isolate capture les touches; B annule
+        if (key == NavKey.b) {
+          sfx(SoundEffect.back);
+          input.cancelLearn();
+          notifier.stopLearning();
+        }
+      case Browsing():
+        _browse(key, nav);
     }
+  }
 
+  void _browse(NavKey key, SettingsNavState nav) {
+    final notifier = ref.read(settingsNavProvider.notifier);
     switch (key) {
       case NavKey.up:
         cursor(moved: notifier.up());
@@ -80,29 +85,35 @@ class SettingsInput extends ShellInput {
         sfx(SoundEffect.section);
         notifier.nextCategory();
       case NavKey.a:
-        if (!nav.onContent) {
-          sfx(
-            notifier.intoContent() ? SoundEffect.select : SoundEffect.boundary,
-          );
-          return;
-        }
-        switch (nav.subPage) {
-          case ApplicationSubPage(:final id):
-            _activateApplicationRow(id, kApplicationRows[nav.rowIndex]);
-          case GameFoldersSubPage():
-            _activateFolderRow(nav.rowIndex);
-          case GameConfigSubPage():
-            break;
-          case SubMenuSubPage():
-            _activateRow(nav.row);
-          case null when nav.category.listsApplications:
-            _activateApplicationList(nav.rowIndex);
-          case null:
-            _activateRow(nav.row);
+        switch (nav.cursor) {
+          case SidebarCursor():
+            sfx(
+              notifier.intoContent()
+                  ? SoundEffect.select
+                  : SoundEffect.boundary,
+            );
+          case ContentCursor(:final rowIndex, :final subPage):
+            switch (subPage) {
+              case ApplicationSubPage(:final id):
+                _activateApplicationRow(id, kApplicationRows[rowIndex]);
+              case GameFoldersSubPage():
+                _activateFolderRow(rowIndex);
+              case GameConfigSubPage():
+                break;
+              case SubMenuSubPage():
+                _activateRow(nav.row);
+              case null when nav.category.listsApplications:
+                _activateApplicationList(rowIndex);
+              case null:
+                _activateRow(nav.row);
+            }
         }
       case NavKey.y:
-        if (nav.subPage case ApplicationSubPage(:final id)) {
-          _clear(id, kApplicationRows[nav.rowIndex]);
+        if (nav.cursor case ContentCursor(
+          :final rowIndex,
+          subPage: ApplicationSubPage(:final id),
+        )) {
+          _clear(id, kApplicationRows[rowIndex]);
         }
       case NavKey.b:
         sfx(SoundEffect.back);
@@ -249,13 +260,12 @@ class SettingsInput extends ShellInput {
         sfx(SoundEffect.select);
         notifier.stopEditing();
         final actions = ref.read(settingsActionsProvider);
-        if (nav.subPage case ApplicationSubPage(:final id)) {
+        if (nav.cursor case ContentCursor(
+          :final rowIndex,
+          subPage: ApplicationSubPage(:final id),
+        )) {
           run(
-            actions.saveApplicationEdit(
-              id,
-              kApplicationRows[nav.rowIndex],
-              value,
-            ),
+            actions.saveApplicationEdit(id, kApplicationRows[rowIndex], value),
           );
         } else if (nav.row case final row?) {
           run(actions.saveEdit(row, value));

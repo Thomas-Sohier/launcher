@@ -343,6 +343,26 @@ void main() {
     expect(h.entries.single.id, 'two');
   });
 
+  test('a reload that disables the row being set lets go of it', () async {
+    final h = await _harness();
+    await h.openOne();
+    await h.go(ApplicationField.pause);
+    await h.press([NavKey.a]);
+    expect(h.nav.editValue, isNotNull);
+
+    h.file.writeAsStringSync(
+      _config.replaceFirst(
+        'id = "one"\n',
+        'id = "one"\nguide_action = "close"\n',
+      ),
+    );
+    await h.container.read(configProvider.notifier).reloadIfChanged();
+    await h.until(() => h.one.guideAction == GuideAction.close);
+
+    expect(h.nav.editValue, isNull);
+    expect(h.nav.rowIndex, ApplicationField.guideButton.index);
+  });
+
   for (final (name, field, keys) in [
     ('the keyboard', ApplicationField.name, [NavKey.a]),
     ('the browser', ApplicationField.image, [NavKey.a]),
@@ -365,7 +385,7 @@ void main() {
       await h.until(() => h.entries.length == 1);
 
       expect(h.nav.subPage, isNull);
-      expect(h.nav.editing, isFalse);
+      expect(h.nav.activity, const Browsing());
       expect(h.keyboard, isNull);
       expect(h.browser, isNull);
       expect(h.prompt, isNull);

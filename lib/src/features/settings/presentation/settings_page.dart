@@ -96,10 +96,10 @@ class _SettingsContentHost extends ConsumerWidget {
     final preview = this.preview;
     final fixed = preview?.nav;
     final (category, learning, subPage) = fixed != null
-        ? (fixed.categoryIndex, fixed.learning, fixed.subPage)
+        ? (fixed.categoryIndex, fixed.activity is LearningButton, fixed.subPage)
         : ref.watch(
             settingsNavProvider.select(
-              (n) => (n.categoryIndex, n.learning, n.subPage),
+              (n) => (n.categoryIndex, n.activity is LearningButton, n.subPage),
             ),
           );
     final panel = preview == null
@@ -395,10 +395,10 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     if (widget.preview == null) {
       ref.listenManual(
         settingsNavProvider.select(
-          (n) => (n.onContent, n.rowIndex, n.categoryIndex, n.subPage),
+          (n) => (n.rowIndex, n.categoryIndex, n.subPage),
         ),
         (previous, next) {
-          if (next.$1 && next != previous) _scrollAfterFrame();
+          if (next.$1 != null && next != previous) _scrollAfterFrame();
         },
       );
     }
@@ -419,6 +419,7 @@ class _SettingsContentPaneState extends ConsumerState<_SettingsContentPane> {
     if (!_scrollController.hasClients) return;
     final nav = _nav;
     final rowIndex = nav.rowIndex;
+    if (rowIndex == null) return;
     final selectable = selectableRowIndexesIn(
       _rows,
       widget.settings,
@@ -553,10 +554,10 @@ class _SettingRowHost extends ConsumerWidget {
     }
     final fixed = preview?.nav;
     final (isSelected, editValue) = fixed != null
-        ? (fixed.onContent && fixed.rowIndex == rowIndex, fixed.editValue)
+        ? (fixed.rowIndex == rowIndex, fixed.editValue)
         : ref.watch(
             settingsNavProvider.select((n) {
-              final selected = n.onContent && n.rowIndex == rowIndex;
+              final selected = n.rowIndex == rowIndex;
               return (selected, selected ? n.editValue : null);
             }),
           );

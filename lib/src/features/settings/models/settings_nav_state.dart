@@ -63,84 +63,146 @@ final class GameConfigSubPage extends SettingsSubPage {
   int get hashCode => returnRow;
 }
 
+/// What the selected row is busy with. Anything but [Browsing] holds the
+/// cursor where it is.
+@immutable
+sealed class SettingsActivity {
+  const SettingsActivity();
+}
+
+final class Browsing extends SettingsActivity {
+  const Browsing();
+}
+
+/// Waiting for the gesture that becomes the Guide button.
+final class LearningButton extends SettingsActivity {
+  const LearningButton();
+}
+
+/// Setting a value, not saved yet.
+final class EditingValue extends SettingsActivity {
+  const EditingValue(this.value);
+
+  /// Position in the editor of the row.
+  final int value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EditingValue && value == other.value;
+
+  @override
+  int get hashCode => value;
+}
+
+/// Where the cursor is. Only the content pane has rows, hence sub-pages and
+/// activities.
+@immutable
+sealed class SettingsCursor {
+  const SettingsCursor();
+}
+
+final class SidebarCursor extends SettingsCursor {
+  const SidebarCursor();
+}
+
+final class ContentCursor extends SettingsCursor {
+  const ContentCursor(
+    this.rowIndex, {
+    this.subPage,
+    this.activity = const Browsing(),
+  });
+
+  /// Row in what the content pane shows: the category, or [subPage].
+  final int rowIndex;
+
+  /// Null on the category itself.
+  final SettingsSubPage? subPage;
+  final SettingsActivity activity;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ContentCursor &&
+      rowIndex == other.rowIndex &&
+      subPage == other.subPage &&
+      activity == other.activity;
+
+  @override
+  int get hashCode => Object.hash(rowIndex, subPage, activity);
+}
+
 @immutable
 class SettingsNavState {
   const SettingsNavState({
     this.categoryIndex = 0,
-    this.rowIndex = 0,
-    this.onContent = false,
-    this.learning = false,
-    this.editValue,
-    this.subPage,
+    this.cursor = const SidebarCursor(),
   });
 
   final int categoryIndex;
+  final SettingsCursor cursor;
 
-  /// Row under the cursor in what the content pane shows: the category, or
-  /// [subPage] when one is open.
-  final int rowIndex;
-  final bool onContent;
-  final bool learning;
+  bool get onContent => cursor is ContentCursor;
 
-  /// Editor position of the value being set, not saved yet; null when no row
-  /// holds the focus.
-  final int? editValue;
+  /// Null in the sidebar.
+  int? get rowIndex => switch (cursor) {
+    SidebarCursor() => null,
+    ContentCursor(:final rowIndex) => rowIndex,
+  };
 
-  /// Null on the category itself.
-  final SettingsSubPage? subPage;
+  SettingsSubPage? get subPage => switch (cursor) {
+    SidebarCursor() => null,
+    ContentCursor(:final subPage) => subPage,
+  };
 
-  bool get editing => editValue != null;
+  SettingsActivity get activity => switch (cursor) {
+    SidebarCursor() => const Browsing(),
+    ContentCursor(:final activity) => activity,
+  };
+
+  /// Editor position of the value being set; null when none is.
+  int? get editValue => switch (activity) {
+    EditingValue(:final value) => value,
+    Browsing() || LearningButton() => null,
+  };
 
   CatDef get category => kSettingsSchema[categoryIndex];
 
-  /// The schema row under the cursor; null on a custom sub-page or a list.
-  RowDef? get row => switch (subPage) {
-    null => category.rows.elementAtOrNull(rowIndex),
-    SubMenuSubPage(:final returnRow) =>
-      category.rows
-          .elementAtOrNull(returnRow)
-          ?.subRows
-          .elementAtOrNull(rowIndex),
-    _ => null,
+  /// The schema row under the cursor; null in the sidebar, on a custom
+  /// sub-page or on a list.
+  RowDef? get row => switch (cursor) {
+    SidebarCursor() => null,
+    ContentCursor(:final rowIndex, :final subPage) => switch (subPage) {
+      null => category.rows.elementAtOrNull(rowIndex),
+      SubMenuSubPage(:final returnRow) =>
+        category.rows
+            .elementAtOrNull(returnRow)
+            ?.subRows
+            .elementAtOrNull(rowIndex),
+      _ => null,
+    },
+  };
+
+  /// The cursor on row [index] of the page it is on, or of the category when
+  /// it comes from the sidebar.
+  SettingsNavState onRow(int index) => SettingsNavState(
+    categoryIndex: categoryIndex,
+    cursor: ContentCursor(index, subPage: subPage),
+  );
+
+  /// The row under the cursor takes up [activity]; nothing in the sidebar.
+  SettingsNavState doing(SettingsActivity activity) => switch (cursor) {
+    SidebarCursor() => this,
+    ContentCursor(:final rowIndex, :final subPage) => SettingsNavState(
+      categoryIndex: categoryIndex,
+      cursor: ContentCursor(rowIndex, subPage: subPage, activity: activity),
+    ),
   };
 
   @override
   bool operator ==(Object other) =>
       other is SettingsNavState &&
       categoryIndex == other.categoryIndex &&
-      rowIndex == other.rowIndex &&
-      onContent == other.onContent &&
-      learning == other.learning &&
-      editValue == other.editValue &&
-      subPage == other.subPage;
+      cursor == other.cursor;
 
   @override
-  int get hashCode => Object.hash(
-    categoryIndex,
-    rowIndex,
-    onContent,
-    learning,
-    editValue,
-    subPage,
-  );
-
-  SettingsNavState copyWith({
-    int? categoryIndex,
-    int? rowIndex,
-    bool? onContent,
-    bool? learning,
-    int? editValue,
-    bool clearEditValue = false,
-    SettingsSubPage? subPage,
-    bool clearSubPage = false,
-  }) {
-    return SettingsNavState(
-      categoryIndex: categoryIndex ?? this.categoryIndex,
-      rowIndex: rowIndex ?? this.rowIndex,
-      onContent: onContent ?? this.onContent,
-      learning: learning ?? this.learning,
-      editValue: clearEditValue ? null : editValue ?? this.editValue,
-      subPage: clearSubPage ? null : subPage ?? this.subPage,
-    );
-  }
+  int get hashCode => Object.hash(categoryIndex, cursor);
 }

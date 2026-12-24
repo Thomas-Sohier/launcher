@@ -28,25 +28,44 @@ ValueList<SettingsHint> settingsHints(
   Settings settings,
   AppStrings strings,
 ) {
-  if (nav.editing) {
-    // Only numbers have a large step, and only settings have numbers.
-    final editor = nav.row?.editor;
-    final large = editor == null || editor.largeStep == 0
-        ? null
-        : editor.label(settings, editor.largeStep, strings);
-    return ValueList([
-      (button: ControllerButtonGlyph.leftRight, label: strings.text('Adjust')),
-      if (large != null) ...[
-        (button: 'L', label: '−$large'),
-        (button: 'R', label: '+$large'),
-      ],
-      (button: 'A', label: 'OK'),
-      (button: 'B', label: strings.text('Cancel')),
-    ]);
-  }
+  return switch (nav.activity) {
+    EditingValue() => _editingHints(nav, settings, strings),
+    // The learning card covers the page and words its own hint.
+    Browsing() ||
+    LearningButton() => _browsingHints(nav, structure, settings, strings),
+  };
+}
+
+ValueList<SettingsHint> _editingHints(
+  SettingsNavState nav,
+  Settings settings,
+  AppStrings strings,
+) {
+  // Only numbers have a large step, and only settings have numbers.
+  final editor = nav.row?.editor;
+  final large = editor == null || editor.largeStep == 0
+      ? null
+      : editor.label(settings, editor.largeStep, strings);
+  return ValueList([
+    (button: ControllerButtonGlyph.leftRight, label: strings.text('Adjust')),
+    if (large != null) ...[
+      (button: 'L', label: '−$large'),
+      (button: 'R', label: '+$large'),
+    ],
+    (button: 'A', label: 'OK'),
+    (button: 'B', label: strings.text('Cancel')),
+  ]);
+}
+
+ValueList<SettingsHint> _browsingHints(
+  SettingsNavState nav,
+  SettingsStructure structure,
+  Settings settings,
+  AppStrings strings,
+) {
   final action = _actionLabel(nav, structure, settings);
   final clear = _clearLabel(nav, structure);
-  final rowOption = nav.onContent ? nav.row?.option : null;
+  final rowOption = nav.row?.option;
   // Its A already opens the help.
   final option =
       rowOption?.isMissing(structure.capabilities.missingEnhancements) ?? false
@@ -77,7 +96,8 @@ String? _actionLabel(
   Settings settings,
 ) {
   final category = nav.category;
-  if (!nav.onContent) {
+  final rowIndex = nav.rowIndex;
+  if (rowIndex == null) {
     return category.listsApplications ||
             category
                 .selectableRowIndexesFor(settings, structure.capabilities)
@@ -87,7 +107,7 @@ String? _actionLabel(
   }
   switch (nav.subPage) {
     case ApplicationSubPage():
-      return switch (kApplicationRows[nav.rowIndex].kind) {
+      return switch (kApplicationRows[rowIndex].kind) {
         ApplicationRowKind.text => 'Edit',
         ApplicationRowKind.browse => 'Choose',
         ApplicationRowKind.choice => 'Adjust',
@@ -95,14 +115,14 @@ String? _actionLabel(
         ApplicationRowKind.remove => 'Remove',
       };
     case GameFoldersSubPage():
-      return nav.rowIndex == 0 ? 'Add' : 'Remove';
+      return rowIndex == 0 ? 'Add' : 'Remove';
     case GameConfigSubPage():
       return null;
     case SubMenuSubPage():
       break;
     case null:
       if (category.listsApplications) {
-        return nav.rowIndex == 0 ? 'Add' : 'Open';
+        return rowIndex == 0 ? 'Add' : 'Open';
       }
   }
   final row = nav.row;
@@ -121,8 +141,9 @@ String? _clearLabel(SettingsNavState nav, SettingsStructure structure) {
       structure.applications.where((e) => e.id == id).firstOrNull,
     _ => null,
   };
-  if (entry == null || !nav.onContent) return null;
-  final row = kApplicationRows[nav.rowIndex];
+  final rowIndex = nav.rowIndex;
+  if (entry == null || rowIndex == null) return null;
+  final row = kApplicationRows[rowIndex];
   if (row.canClear?.call(entry) != true) return null;
   return row.field == ApplicationField.image ? 'No image' : 'Clear';
 }

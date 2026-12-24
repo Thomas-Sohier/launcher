@@ -884,11 +884,17 @@ void main() {
         preview: (
           nav: SettingsNavState(
             categoryIndex: categoryIndex,
-            rowIndex: rowIndex,
-            onContent: onContent,
-            learning: learning,
-            editValue: editValue,
-            subPage: subPage,
+            cursor: onContent
+                ? ContentCursor(
+                    rowIndex,
+                    subPage: subPage,
+                    activity: switch (editValue) {
+                      final value? => EditingValue(value),
+                      null when learning => const LearningButton(),
+                      null => const Browsing(),
+                    },
+                  )
+                : const SidebarCursor(),
           ),
           view: SettingsView(
             guideBinding: Binding.guideButton(),

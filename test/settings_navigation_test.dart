@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
+import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -18,6 +19,7 @@ import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 
 void main() {
@@ -232,6 +234,88 @@ void main() {
     expect(container.read(settingsNavProvider).categoryIndex, powerIndex);
     expect(navigation.intoContent(), isTrue);
     expect(container.read(settingsNavProvider).row!.label, 'Screen off');
+  });
+
+  group('a value being set ends with its row', () {
+    int category(String title) =>
+        kSettingsSchema.indexWhere((cat) => cat.title == title);
+
+    /// Battery-powered machine, with or without screen blanking.
+    ProviderContainer machine({bool blanking = false}) {
+      final container = ProviderContainer(
+        overrides: [
+          if (blanking)
+            screenPowerPortProvider.overrideWithValue(_FakeScreenPower()),
+          batteryStatusProvider.overrideWith(
+            () => _FakeBattery(const BatteryStatus(percent: 60)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    /// Sets the low battery warning, then the battery goes away.
+    Future<SettingsNavState> loseBattery(ProviderContainer container) async {
+      final navigation = container.read(settingsNavProvider.notifier);
+      SettingsNavState nav() => container.read(settingsNavProvider);
+      expect(navigation.selectCategory(category('Power & display')), isTrue);
+      expect(navigation.intoContent(), isTrue);
+      while (nav().row!.label != 'Low battery warning') {
+        expect(navigation.down(), isTrue);
+      }
+      expect(navigation.startEditing(0), isTrue);
+
+      (container.read(batteryStatusProvider.notifier) as _FakeBattery).set(
+        null,
+      );
+      await Future<void>.delayed(Duration.zero);
+      return nav();
+    }
+
+    test('the category goes away', () async {
+      final nav = await loseBattery(machine());
+
+      expect(nav.category.title, isNot('Power & display'));
+      expect(nav.onContent, isFalse);
+      expect(nav.editValue, isNull);
+    });
+
+    test('the row goes away, the category stays', () async {
+      final nav = await loseBattery(machine(blanking: true));
+
+      expect(nav.category.title, 'Power & display');
+      expect(nav.editValue, isNull);
+      expect(nav.row!.label, 'Smart dock mode');
+    });
+
+    test('the pad that brought the row is unplugged', () async {
+      final rumble = _FakeRumble();
+      final container = ProviderContainer(
+        overrides: [
+          rumblePortProvider.overrideWithValue(rumble),
+          connectedGamepadsProvider.overrideWith(
+            (ref) => ref.watch(_padsProvider),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final navigation = container.read(settingsNavProvider.notifier);
+      SettingsNavState nav() => container.read(settingsNavProvider);
+      expect(navigation.selectCategory(category('Controllers')), isTrue);
+      expect(navigation.intoContent(), isTrue);
+      while (nav().row!.label != 'Vibration') {
+        expect(navigation.down(), isTrue);
+      }
+      expect(navigation.startEditing(0), isTrue);
+
+      rumble.available = false;
+      container.read(_padsProvider.notifier).unplug();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(nav().editValue, isNull);
+      expect(nav().row!.label, isNot('Vibration'));
+    });
   });
 
   test('Guide button row is hidden when backend cannot learn bindings', () {
@@ -858,6 +942,26 @@ class _FakeBattery extends BatteryStatusNotifier {
 
   @override
   BatteryStatus? build() => status;
+
+  void set(BatteryStatus? next) => state = next;
+}
+
+class _FakeRumble extends UnsupportedRumble {
+  bool available = true;
+
+  @override
+  bool isAvailable() => available;
+}
+
+final _padsProvider = NotifierProvider<_Pads, List<InputDeviceInfo>>(_Pads.new);
+
+class _Pads extends Notifier<List<InputDeviceInfo>> {
+  @override
+  List<InputDeviceInfo> build() => const [
+    InputDeviceInfo(eventPath: 'pad', name: 'Pad', isGamepad: true),
+  ];
+
+  void unplug() => state = const [];
 }
 
 class _FakeChargeLimit extends ChargeLimitNotifier {

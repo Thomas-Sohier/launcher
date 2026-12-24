@@ -48,6 +48,7 @@ import 'package:switch_launcher/src/features/session_switch/models/switch_game_s
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -521,9 +522,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   @override
   void leaveSettings() {
     _closeTextEntry();
-    final nav = ref.read(settingsNavProvider);
-    if (nav.learning) _input.cancelLearn();
-    ref.read(settingsNavProvider.notifier).setLearning(learning: false);
+    if (ref.read(settingsNavProvider).activity is LearningButton) {
+      _input.cancelLearn();
+    }
+    ref.read(settingsNavProvider.notifier).stopLearning();
     ref.read(filePanelProvider.notifier).hide();
     ref.read(settingsNavProvider.notifier)
       ..dismissPrompt()

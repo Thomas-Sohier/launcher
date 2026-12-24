@@ -46,11 +46,13 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     ref.listen(configProvider, (_, next) => _reconcile(next.value));
     // Capabilities can resolve after entering Settings; keep the cursor on a
     // visible category.
-    ref.listen(chargeLimitProvider, (_, _) => _reconcileVisibleCategory());
+    ref.listen(chargeLimitProvider, (_, _) => _reconcileCapabilities());
     ref.listen(
       batteryStatusProvider.select((b) => b != null),
-      (_, _) => _reconcileVisibleCategory(),
+      (_, _) => _reconcileCapabilities(),
     );
+    // A pad brings its motors and LEDs, and takes them away.
+    ref.listen(gamepadCountProvider, (_, _) => _reconcileCapabilities());
     return const SettingsNavState();
   }
 
@@ -83,11 +85,37 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     ];
   }
 
-  void _reconcileVisibleCategory() {
+  void _reconcileCapabilities() {
     final visible = _visibleCategoryIndexes();
-    if (visible.isEmpty || visible.contains(state.categoryIndex)) return;
-    _selectCategory(visible.first);
-    state = state.copyWith(onContent: false);
+    if (visible.isEmpty) return;
+    if (visible.contains(state.categoryIndex)) return _dropOrphanedActivity();
+    _abandonLearning();
+    state = SettingsNavState(categoryIndex: visible.first);
+  }
+
+  /// Learning a button or setting a value only lasts as long as its row: the
+  /// cursor moves to a neighbour when the row goes away.
+  void _dropOrphanedActivity() {
+    final cursor = state.cursor;
+    if (cursor is! ContentCursor || cursor.activity is Browsing) return;
+    final rows = _selectable();
+    if (rows.contains(cursor.rowIndex)) return;
+    _abandonLearning();
+    state = rows.isEmpty
+        ? SettingsNavState(categoryIndex: state.categoryIndex)
+        : state.onRow(
+            rows.lastWhere(
+              (i) => i < cursor.rowIndex,
+              orElse: () => rows.first,
+            ),
+          );
+  }
+
+  /// The input service would otherwise keep capturing for a row that is gone.
+  void _abandonLearning() {
+    if (state.activity is LearningButton) {
+      ref.read(inputServiceProvider).cancelLearn();
+    }
   }
 
   /// Rows of [category] that can take the focus: inactive ones are skipped.
@@ -128,28 +156,31 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   ];
 
   /// Learning and setting a value keep the focus where it is.
-  bool get _busy => state.learning || state.editing;
+  bool get _busy => state.activity is! Browsing;
 
   /// Holds the focus on the selected row, starting from position [value] of
   /// its editor.
   bool startEditing(int value) {
-    final editable = switch (state.subPage) {
+    final cursor = state.cursor;
+    if (_busy || cursor is! ContentCursor) return false;
+    final editable = switch (cursor.subPage) {
       null || SubMenuSubPage() => state.row?.editor != null,
-      ApplicationSubPage() => kApplicationRows[state.rowIndex].editor != null,
+      ApplicationSubPage() => kApplicationRows[cursor.rowIndex].editor != null,
       GameFoldersSubPage() || GameConfigSubPage() => false,
     };
-    if (_busy || !state.onContent || !editable) return false;
-    state = state.copyWith(editValue: value);
+    if (!editable) return false;
+    state = state.doing(EditingValue(value));
     return true;
   }
 
   /// Moves the value being set by [direction] steps, large ones when
   /// [large]; false at the bound.
   bool adjust(int direction, {bool large = false}) {
+    final cursor = state.cursor;
     final value = state.editValue;
-    if (value == null) return false;
+    if (cursor is! ContentCursor || value == null) return false;
     final int? next;
-    switch (state.subPage) {
+    switch (cursor.subPage) {
       case null:
       case SubMenuSubPage():
         next = state.row?.editor?.move(
@@ -162,7 +193,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         final entry = _entry(id);
         next = entry == null
             ? null
-            : kApplicationRows[state.rowIndex].editor?.move(
+            : kApplicationRows[cursor.rowIndex].editor?.move(
                 entry,
                 value,
                 direction,
@@ -173,49 +204,47 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         next = null;
     }
     if (next == null || next == value) return false;
-    state = state.copyWith(editValue: next);
+    state = state.doing(EditingValue(next));
     return true;
   }
 
   /// Lets go of the edited row; the caller saves the value or drops it.
-  void stopEditing() => state = state.copyWith(clearEditValue: true);
-
-  bool up() {
-    if (_busy) return false;
-    if (state.onContent) {
-      final above = _selectable().where((i) => i < state.rowIndex);
-      if (above.isNotEmpty) {
-        state = state.copyWith(rowIndex: above.last);
-        return true;
-      }
-    } else {
-      final visible = _visibleCategoryIndexes();
-      final pos = visible.indexOf(state.categoryIndex);
-      if (pos > 0) {
-        state = state.copyWith(categoryIndex: visible[pos - 1], rowIndex: 0);
-        return true;
-      }
-    }
-    return false;
+  void stopEditing() {
+    if (state.activity is EditingValue) state = state.doing(const Browsing());
   }
 
-  bool down() {
+  /// The selected row waits for the next gesture.
+  void startLearning() {
+    if (!_busy) state = state.doing(const LearningButton());
+  }
+
+  void stopLearning() {
+    if (state.activity is LearningButton) state = state.doing(const Browsing());
+  }
+
+  bool up() => _step(-1);
+
+  bool down() => _step(1);
+
+  /// One row in the content pane, one category in the sidebar.
+  bool _step(int direction) {
     if (_busy) return false;
-    if (state.onContent) {
-      final below = _selectable().where((i) => i > state.rowIndex);
-      if (below.isNotEmpty) {
-        state = state.copyWith(rowIndex: below.first);
-        return true;
-      }
-    } else {
-      final visible = _visibleCategoryIndexes();
-      final pos = visible.indexOf(state.categoryIndex);
-      if (pos >= 0 && pos < visible.length - 1) {
-        state = state.copyWith(categoryIndex: visible[pos + 1], rowIndex: 0);
-        return true;
-      }
+    switch (state.cursor) {
+      case ContentCursor(:final rowIndex):
+        final rows = _selectable();
+        final next = direction < 0
+            ? rows.where((i) => i < rowIndex).lastOrNull
+            : rows.where((i) => i > rowIndex).firstOrNull;
+        if (next == null) return false;
+        state = state.onRow(next);
+      case SidebarCursor():
+        final visible = _visibleCategoryIndexes();
+        final pos = visible.indexOf(state.categoryIndex);
+        final next = pos + direction;
+        if (pos < 0 || next < 0 || next >= visible.length) return false;
+        state = SettingsNavState(categoryIndex: visible[next]);
     }
-    return false;
+    return true;
   }
 
   /// Jumps up by [step] selectable rows in the content pane, clamped to the
@@ -227,21 +256,22 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   bool pageDown([int step = 5]) => _pageBy(step);
 
   bool _pageBy(int delta) {
-    if (_busy || !state.onContent || delta == 0) return false;
+    final rowIndex = state.rowIndex;
+    if (_busy || rowIndex == null || delta == 0) return false;
     final rows = _selectable();
     final int nextRow;
     if (delta < 0) {
-      final above = rows.where((i) => i < state.rowIndex).toList();
+      final above = rows.where((i) => i < rowIndex).toList();
       if (above.isEmpty) return false;
       final offset = above.length + delta;
       nextRow = above[offset < 0 ? 0 : offset];
     } else {
-      final below = rows.where((i) => i > state.rowIndex).toList();
+      final below = rows.where((i) => i > rowIndex).toList();
       if (below.isEmpty) return false;
       final offset = delta - 1;
       nextRow = below[offset >= below.length ? below.length - 1 : offset];
     }
-    state = state.copyWith(rowIndex: nextRow);
+    state = state.onRow(nextRow);
     return true;
   }
 
@@ -249,64 +279,59 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     if (_busy || state.onContent) return false;
     final selectable = _selectable();
     if (selectable.isEmpty) return false;
-    state = state.copyWith(onContent: true, rowIndex: selectable.first);
+    state = state.onRow(selectable.first);
     return true;
   }
 
   bool backToSidebar() {
     if (_busy || !state.onContent || state.subPage != null) return false;
-    state = state.copyWith(onContent: false);
+    state = SettingsNavState(categoryIndex: state.categoryIndex);
     return true;
   }
 
   /// Opens the sub-page of the added application [id], from its row.
   bool openApplication(String id) {
-    if (_busy || state.subPage != null || _entry(id) == null) return false;
-    _open(ApplicationSubPage(id, state.rowIndex));
-    return true;
+    if (_entry(id) == null) return false;
+    return _open((row) => ApplicationSubPage(id, row));
   }
 
   /// Opens the list of game folders, from its row.
-  bool openGameFolders() {
-    if (_busy || state.subPage != null) return false;
-    _open(GameFoldersSubPage(state.rowIndex));
-    return true;
-  }
+  bool openGameFolders() => _open(GameFoldersSubPage.new);
 
   /// Opens the global Game configuration sub-page inside the Settings tree.
-  bool openGameConfig() {
-    if (_busy || state.subPage != null) return false;
-    _open(GameConfigSubPage(state.rowIndex));
-    return true;
-  }
+  bool openGameConfig() => _open(GameConfigSubPage.new);
 
   /// Opens the declarative sub-menu belonging to the focused row.
   bool openSubMenu() {
-    if (_busy || state.subPage != null) return false;
     final parent = state.row;
     if (parent == null || !parent.isSubMenu) return false;
     final subRows = _subMenuRowsOf(parent);
-    state = state.copyWith(
-      subPage: SubMenuSubPage(state.rowIndex),
-      onContent: true,
-      rowIndex: subRows.isEmpty ? 0 : subRows.first,
+    return _open(
+      SubMenuSubPage.new,
+      cursorOn: subRows.isEmpty ? 0 : subRows.first,
+    );
+  }
+
+  /// Opens a sub-page from the focused row of a category, or from its sidebar
+  /// entry.
+  bool _open(SettingsSubPage Function(int returnRow) page, {int cursorOn = 0}) {
+    if (_busy || state.subPage != null) return false;
+    state = SettingsNavState(
+      categoryIndex: state.categoryIndex,
+      cursor: ContentCursor(cursorOn, subPage: page(state.rowIndex ?? 0)),
     );
     return true;
   }
-
-  void _open(SettingsSubPage page) =>
-      state = state.copyWith(subPage: page, onContent: true, rowIndex: 0);
 
   /// Back to the category, cursor on the row the sub-page was opened from.
   bool closeSubPage() {
     final page = state.subPage;
     if (page == null) return false;
     final rows = _rowsOf(state.category);
-    state = SettingsNavState(
-      categoryIndex: state.categoryIndex,
-      rowIndex: rows.isEmpty ? 0 : page.returnRow.clamp(rows.first, rows.last),
-      onContent: rows.isNotEmpty,
-    );
+    final closed = SettingsNavState(categoryIndex: state.categoryIndex);
+    state = rows.isEmpty
+        ? closed
+        : closed.onRow(page.returnRow.clamp(rows.first, rows.last));
     return true;
   }
 
@@ -314,17 +339,14 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   void moveTo(int index) {
     final rows = _selectable();
     if (rows.isEmpty) return;
-    state = state.copyWith(
-      onContent: true,
-      rowIndex: index.clamp(rows.first, rows.last),
-    );
+    state = state.onRow(index.clamp(rows.first, rows.last));
   }
 
   void _reconcile(LauncherConfig? config) {
     if (config == null) return;
     switch (state.subPage) {
-      case ApplicationSubPage(:final id, :final returnRow):
-        if (config.entryById(id) != null) return;
+      case ApplicationSubPage(:final id, :final returnRow)
+          when config.entryById(id) == null:
         // Whatever was asked about it goes with it.
         ref.read(textEntryProvider.notifier).cancel();
         ref.read(filePanelProvider.notifier).hide();
@@ -332,21 +354,26 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         final count = config.allEntries.length;
         state = SettingsNavState(
           categoryIndex: state.categoryIndex,
-          rowIndex: returnRow.clamp(0, count),
-          onContent: true,
+          cursor: ContentCursor(returnRow.clamp(0, count)),
         );
       case GameFoldersSubPage():
-        final count = config.settings.sources.gameFolders.length;
-        if (state.rowIndex > count) state = state.copyWith(rowIndex: count);
+        _clampRow(config.settings.sources.gameFolders.length);
+      case null when state.category.listsApplications:
+        _clampRow(config.allEntries.length);
+      case ApplicationSubPage():
       case GameConfigSubPage():
-        break;
       case SubMenuSubPage():
-        break;
       case null:
-        final count = config.allEntries.length;
-        if (state.category.listsApplications && state.rowIndex > count) {
-          state = state.copyWith(rowIndex: count);
-        }
+        break;
+    }
+    // The reload may have disabled the row being set.
+    _dropOrphanedActivity();
+  }
+
+  /// A list got shorter than where the cursor is.
+  void _clampRow(int last) {
+    if (state.rowIndex case final row? when row > last) {
+      state = state.onRow(last);
     }
   }
 
@@ -378,12 +405,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
 
   void _selectCategory(int categoryIndex) {
     final selectable = _rowsOf(kSettingsSchema[categoryIndex]);
-    state = state.copyWith(
-      categoryIndex: categoryIndex,
-      rowIndex: selectable.isEmpty ? 0 : selectable.first,
-      onContent: state.onContent && selectable.isNotEmpty,
-      clearSubPage: true,
-    );
+    final next = SettingsNavState(categoryIndex: categoryIndex);
+    state = state.onContent && selectable.isNotEmpty
+        ? next.onRow(selectable.first)
+        : next;
   }
 
   /// Touch: the cursor goes to category [index] in the sidebar. False when it
@@ -391,8 +416,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   bool selectCategory(int index) {
     if (_busy || !_visibleCategoryIndexes().contains(index)) return false;
     if (!state.onContent && state.categoryIndex == index) return false;
-    _selectCategory(index);
-    state = state.copyWith(onContent: false);
+    state = SettingsNavState(categoryIndex: index);
     return true;
   }
 
@@ -402,13 +426,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     if (_busy || !_selectable().contains(index)) {
       return false;
     }
-    if (state.onContent && state.rowIndex == index) return false;
-    state = state.copyWith(onContent: true, rowIndex: index);
+    if (state.rowIndex == index) return false;
+    state = state.onRow(index);
     return true;
   }
-
-  void setLearning({required bool learning}) =>
-      state = state.copyWith(learning: learning);
 }
 
 /// Ce que la machine sait faire : décide des lignes présentes.

@@ -57,7 +57,7 @@ class SettingsActions {
       case SettingsRowAction.reassignGuide:
         if (!_input.canLearn) return _fail(_strings.cannotLearnGuide);
         _input.learnNext();
-        ref.read(settingsNavProvider.notifier).setLearning(learning: true);
+        ref.read(settingsNavProvider.notifier).startLearning();
       case SettingsRowAction.toggleChargeLimit:
         await _toggleChargeLimit();
       case SettingsRowAction.openControllers:
@@ -117,7 +117,7 @@ class SettingsActions {
   }
 
   Future<void> learned(Binding learned) async {
-    if (!ref.read(settingsNavProvider).learning) return;
+    if (ref.read(settingsNavProvider).activity is! LearningButton) return;
     await _persistLearned(learned, clearSettingsLearning: true);
   }
 
@@ -146,7 +146,7 @@ class SettingsActions {
       _fail(_strings.labelled('Guide learned but could not be saved', error));
     } finally {
       if (clearSettingsLearning) {
-        ref.read(settingsNavProvider.notifier).setLearning(learning: false);
+        ref.read(settingsNavProvider.notifier).stopLearning();
       }
     }
   }

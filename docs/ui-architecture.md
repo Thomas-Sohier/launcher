@@ -136,8 +136,17 @@ ordinaires du schéma (`settings_schema.dart`), sans vue dédiée.
 
 ### Sous-pages des Paramètres
 
-`SettingsNavState.subPage` (`SettingsSubPage`, scellé) dit quelle page remplace
-la liste de la catégorie dans le panneau de contenu ; la barre latérale reste.
+`SettingsNavState` tient la catégorie ouverte et un curseur scellé
+(`SettingsCursor`) : `SidebarCursor`, ou `ContentCursor` avec sa ligne, sa
+sous-page et son activité. Une sous-page ou une édition sans curseur dans le
+contenu ne s'écrit donc pas. L'activité (`SettingsActivity`) est `Browsing`,
+`LearningButton` ou `EditingValue(position)` ; hors `Browsing`, le curseur est
+bloqué. Si la ligne occupée disparaît ou se désactive (matériel parti,
+configuration relue), le notifier abandonne l'activité et passe à la ligne
+voisine, ou à la barre latérale quand la catégorie entière disparaît.
+
+La sous-page (`SettingsSubPage`, scellé) dit quelle page remplace la liste de la
+catégorie dans le panneau de contenu ; la barre latérale reste.
 
 - `ApplicationSubPage(id)` : la configuration d'une application ajoutée
   (`ApplicationPage`). Ses lignes viennent de `kApplicationRows`
@@ -481,8 +490,8 @@ voit la valeur comme une position entière entre `min` et `max` :
   (libellé *Personnalisé* ou le sien) et l'écrire ne change rien.
 
 `S` est libre (`Settings`, une entrée de menu…). Sur une telle ligne, **A**
-passe `SettingsNavState.editValue` à la position enregistrée : tant qu'elle
-est non nulle, `SettingsInput` route ←/→ et L/R vers
+passe l'activité à `EditingValue` sur la position enregistrée : tant qu'elle
+dure, `SettingsInput` route ←/→ et L/R vers
 `SettingsNavNotifier.adjust`, et les déplacements du notifier sont bloqués.
 **A** appelle `SettingsActions.saveEdit` (rien n'est écrit si la position n'a
 pas changé ; un changement de langue confirme dans la nouvelle langue), **B**
