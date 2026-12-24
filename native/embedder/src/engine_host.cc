@@ -695,6 +695,11 @@ bool EngineHost::sendPointerEvents(
                          ? kFlutterPointerDeviceKindTouch
                          : kFlutterPointerDeviceKindMouse;
     fe.buttons = e.buttons;
+    if (e.scroll_x != 0.0 || e.scroll_y != 0.0) {
+      fe.signal_kind = kFlutterPointerSignalKindScroll;
+      fe.scroll_delta_x = e.scroll_x;
+      fe.scroll_delta_y = e.scroll_y;
+    }
     fe.view_id = static_cast<FlutterViewId>(e.view_id);
     flutter_events.push_back(fe);
   }

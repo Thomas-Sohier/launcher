@@ -27,12 +27,12 @@ NormalizedPointerEvent InputRouter::mouseEvent(PointerPhase phase,
                                                int64_t timestamp_us,
                                                int64_t buttons) const noexcept {
   return NormalizedPointerEvent{
-      .view_id = mouse_.view_id,
+      .view_id = mouse_->view_id,
       .device_id = kMouseDeviceId,
       .phase = phase,
       .kind = PointerDeviceKind::kMouse,
-      .x = mouse_.x,
-      .y = mouse_.y,
+      .x = mouse_->x,
+      .y = mouse_->y,
       .timestamp_us = timestamp_us,
       .buttons = buttons,
   };
@@ -148,13 +148,10 @@ void InputRouter::ensureMouseAdded(ViewId view_id,
                                    double y,
                                    int64_t timestamp_us,
                                    std::vector<NormalizedPointerEvent>& out) {
-  if (mouse_.added) {
+  if (mouse_) {
     return;
   }
-  mouse_.added = true;
-  mouse_.view_id = view_id;
-  mouse_.x = x;
-  mouse_.y = y;
+  mouse_ = MouseState{.view_id = view_id, .x = x, .y = y};
   out.push_back(mouseEvent(PointerPhase::kAdd, timestamp_us));
 }
 
@@ -163,36 +160,20 @@ std::vector<NormalizedPointerEvent> InputRouter::pointerEnter(
     double x,
     double y,
     int64_t timestamp_us) {
-  std::vector<NormalizedPointerEvent> events;
-  if (mouse_.added && mouse_.view_id != view_id && mouse_.buttons == 0) {
-    events.push_back(mouseEvent(PointerPhase::kRemove, timestamp_us));
-    mouse_.added = false;
-  }
-
-  ensureMouseAdded(view_id, x, y, timestamp_us, events);
-  mouse_.x = x;
-  mouse_.y = y;
-  if (mouse_.buttons == 0) {
-    mouse_.view_id = view_id;
-  }
-  events.push_back(mouseEvent(
-      mouse_.buttons == 0 ? PointerPhase::kHover : PointerPhase::kMove,
-      timestamp_us, mouse_.buttons));
-  return events;
+  return pointerMotion(view_id, x, y, timestamp_us);
 }
 
 std::vector<NormalizedPointerEvent> InputRouter::pointerLeave(
     int64_t timestamp_us) {
-  if (!mouse_.added) {
+  if (!mouse_) {
     return {};
   }
   std::vector<NormalizedPointerEvent> events;
-  if (mouse_.buttons != 0) {
+  if (mouse_->buttons != 0) {
     events.push_back(mouseEvent(PointerPhase::kCancel, timestamp_us));
   }
   events.push_back(mouseEvent(PointerPhase::kRemove, timestamp_us));
-  mouse_.added = false;
-  mouse_.buttons = 0;
+  mouse_.reset();
   return events;
 }
 
@@ -202,19 +183,18 @@ std::vector<NormalizedPointerEvent> InputRouter::pointerMotion(
     double y,
     int64_t timestamp_us) {
   std::vector<NormalizedPointerEvent> events;
-  if (!mouse_.added) {
-    ensureMouseAdded(view_id, x, y, timestamp_us, events);
-  } else if (mouse_.buttons == 0 && mouse_.view_id != view_id) {
+  // An idle mouse changes view; a drag stays where it started.
+  if (mouse_ && mouse_->buttons == 0 && mouse_->view_id != view_id) {
     events.push_back(mouseEvent(PointerPhase::kRemove, timestamp_us));
-    mouse_.added = false;
-    ensureMouseAdded(view_id, x, y, timestamp_us, events);
+    mouse_.reset();
   }
+  ensureMouseAdded(view_id, x, y, timestamp_us, events);
 
-  mouse_.x = x;
-  mouse_.y = y;
+  mouse_->x = x;
+  mouse_->y = y;
   events.push_back(mouseEvent(
-      mouse_.buttons == 0 ? PointerPhase::kHover : PointerPhase::kMove,
-      timestamp_us, mouse_.buttons));
+      mouse_->buttons == 0 ? PointerPhase::kHover : PointerPhase::kMove,
+      timestamp_us, mouse_->buttons));
   return events;
 }
 
@@ -226,35 +206,82 @@ std::vector<NormalizedPointerEvent> InputRouter::pointerButton(
     double y,
     int64_t timestamp_us) {
   std::vector<NormalizedPointerEvent> events;
-  if (!mouse_.added) {
-    ensureMouseAdded(view_id, x, y, timestamp_us, events);
-  } else if (mouse_.buttons == 0 && mouse_.view_id != view_id) {
+  if (mouse_ && mouse_->buttons == 0 && mouse_->view_id != view_id) {
     events.push_back(mouseEvent(PointerPhase::kRemove, timestamp_us));
-    mouse_.added = false;
-    ensureMouseAdded(view_id, x, y, timestamp_us, events);
+    mouse_.reset();
   }
+  ensureMouseAdded(view_id, x, y, timestamp_us, events);
 
-  mouse_.x = x;
-  mouse_.y = y;
-  const int64_t prev_buttons = mouse_.buttons;
-  if (pressed) {
-    mouse_.buttons |= button_mask;
-    if (prev_buttons == mouse_.buttons) {
-      return events;
+  mouse_->x = x;
+  mouse_->y = y;
+  const auto rest = pointerButton(button_mask, pressed, timestamp_us);
+  events.insert(events.end(), rest.begin(), rest.end());
+  return events;
+}
+
+std::vector<NormalizedPointerEvent> InputRouter::pointerButton(
+    int64_t button_mask,
+    bool pressed,
+    int64_t timestamp_us) {
+  if (!mouse_) {
+    return {};
+  }
+  const int64_t previous = mouse_->buttons;
+  mouse_->buttons =
+      pressed ? previous | button_mask : previous & ~button_mask;
+  if (previous == mouse_->buttons) {
+    return {};
+  }
+  PointerPhase phase = PointerPhase::kMove;
+  if (previous == 0) {
+    phase = PointerPhase::kDown;
+  } else if (mouse_->buttons == 0) {
+    phase = PointerPhase::kUp;
+  }
+  return {mouseEvent(phase, timestamp_us, mouse_->buttons)};
+}
+
+std::vector<NormalizedPointerEvent> InputRouter::pointerScroll(
+    double scroll_x,
+    double scroll_y,
+    int64_t timestamp_us) {
+  if (!mouse_) {
+    return {};
+  }
+  NormalizedPointerEvent event = mouseEvent(
+      mouse_->buttons == 0 ? PointerPhase::kHover : PointerPhase::kMove,
+      timestamp_us, mouse_->buttons);
+  event.scroll_x = scroll_x;
+  event.scroll_y = scroll_y;
+  return {event};
+}
+
+std::optional<ViewId> InputRouter::touchView(int32_t touch_id) const {
+  const auto it = active_touches_.find(touch_id);
+  return it == active_touches_.end() ? std::nullopt
+                                     : std::optional(it->second.view_id);
+}
+
+std::vector<NormalizedPointerEvent> InputRouter::cancelView(
+    ViewId view_id,
+    int64_t timestamp_us) {
+  std::vector<int32_t> ids;
+  for (const auto& [id, touch] : active_touches_) {
+    if (touch.view_id == view_id) {
+      ids.push_back(id);
     }
-    events.push_back(mouseEvent(
-        prev_buttons == 0 ? PointerPhase::kDown : PointerPhase::kMove,
-        timestamp_us, mouse_.buttons));
-    return events;
   }
+  std::sort(ids.begin(), ids.end());
 
-  mouse_.buttons &= ~button_mask;
-  if (prev_buttons == mouse_.buttons) {
-    return events;
+  std::vector<NormalizedPointerEvent> events;
+  for (const int32_t id : ids) {
+    const auto batch = touchCancel(id, timestamp_us);
+    events.insert(events.end(), batch.begin(), batch.end());
   }
-  events.push_back(
-      mouseEvent(mouse_.buttons == 0 ? PointerPhase::kUp : PointerPhase::kMove,
-                 timestamp_us, mouse_.buttons));
+  if (mouseView() == view_id) {
+    const auto batch = pointerLeave(timestamp_us);
+    events.insert(events.end(), batch.begin(), batch.end());
+  }
   return events;
 }
 

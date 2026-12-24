@@ -739,6 +739,23 @@ void X11EglBackend::drainEvents() {
           default:
             break;
         }
+        // Buttons 4 to 7 are wheel steps: 53 px each, as GTK did.
+        constexpr double kWheelStep = 53.0;
+        if (id && ev.type == ButtonPress && ev.xbutton.button >= 4 &&
+            ev.xbutton.button <= 7 && pointer_handler_) {
+          const int64_t ts_us =
+              static_cast<int64_t>(ev.xbutton.time) * 1000LL;
+          const double step =
+              ev.xbutton.button % 2 == 0 ? -kWheelStep : kWheelStep;
+          const bool vertical = ev.xbutton.button <= 5;
+          auto events = input_router_.pointerMotion(
+              *id, static_cast<double>(ev.xbutton.x),
+              static_cast<double>(ev.xbutton.y), ts_us);
+          const auto scroll = input_router_.pointerScroll(
+              vertical ? 0.0 : step, vertical ? step : 0.0, ts_us);
+          events.insert(events.end(), scroll.begin(), scroll.end());
+          pointer_handler_(events);
+        }
         if (id && button != 0 && pointer_handler_) {
           const int64_t ts_us =
               static_cast<int64_t>(ev.xbutton.time) * 1000LL;

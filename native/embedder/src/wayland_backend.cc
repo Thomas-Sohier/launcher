@@ -302,6 +302,11 @@ void WaylandBackend::setVisible(ViewId id, SurfaceMode mode) {
   }
   applyInputRegion(surface, mode != SurfaceMode::kInteractive);
   if (mode == SurfaceMode::kHidden) {
+    // An unmap sends no end of touch. The seat calls nothing back that would
+    // take the lock held here.
+    if (seat_) {
+      seat_->cancelGestures(id);
+    }
     if (state.hide()) {
       unmap(surface);
     } else {
@@ -346,6 +351,18 @@ void WaylandBackend::keyboardInput(const KeyboardInput& input) {
   if (keyboard_handler_) {
     keyboard_handler_(input);
   }
+}
+
+void WaylandBackend::pointerEvents(
+    const std::vector<NormalizedPointerEvent>& events) {
+  if (pointer_handler_) {
+    pointer_handler_(events);
+  }
+}
+
+double WaylandBackend::scaleOf(ViewId id) const {
+  const auto view = views_.state(id);
+  return view ? view->size.pixel_ratio : 1.0;
 }
 
 void* WaylandBackend::resolveGlProc(const char* name) const {
@@ -507,6 +524,10 @@ void WaylandBackend::shutdown() {
   outputs_.clear();
   main_output_ = nullptr;
   seat_.reset();
+  if (shm_ != nullptr) {
+    wl_shm_destroy(shm_);
+    shm_ = nullptr;
+  }
   if (compositor_ != nullptr) {
     wl_compositor_destroy(compositor_);
     compositor_ = nullptr;
@@ -532,6 +553,10 @@ void WaylandBackend::onRegistryGlobal(void* data,
     self->compositor_ = static_cast<wl_compositor*>(
         wl_registry_bind(registry, name, &wl_compositor_interface,
                          std::min(version, 4u)));
+  } else if (std::strcmp(interface, wl_shm_interface.name) == 0) {
+    // Without a listener its events are simply dropped.
+    self->shm_ = static_cast<wl_shm*>(
+        wl_registry_bind(registry, name, &wl_shm_interface, 1));
   } else if (std::strcmp(interface, wl_seat_interface.name) == 0 &&
              self->seat_ == nullptr) {
     self->seat_ = std::make_unique<WaylandSeat>(
@@ -705,8 +730,9 @@ void WaylandBackend::onLayerSurfaceClosed(void* data,
       self->views_.views.erase(id);  // Frees `surface`.
     }
   }
-  // The compositor sends no leave for a destroyed surface.
-  self->keyboardInput(KeyboardViewGone{.view = id});
+  if (self->seat_) {
+    self->seat_->surfaceDestroyed(id);
+  }
 }
 
 void WaylandBackend::onUnmapSynced(void* data,

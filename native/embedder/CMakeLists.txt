@@ -22,6 +22,7 @@ find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(WAYLAND_EGL REQUIRED IMPORTED_TARGET wayland-egl)
+pkg_check_modules(WAYLAND_CURSOR REQUIRED IMPORTED_TARGET wayland-cursor)
 pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
 pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl)
 pkg_check_modules(GLESV2 REQUIRED IMPORTED_TARGET glesv2)
@@ -151,6 +152,7 @@ target_link_libraries(switch_launcher_embedder_core PUBLIC
   Threads::Threads
   PkgConfig::WAYLAND_CLIENT
   PkgConfig::WAYLAND_EGL
+  PkgConfig::WAYLAND_CURSOR
   PkgConfig::EGL
   PkgConfig::GLESV2
   PkgConfig::X11

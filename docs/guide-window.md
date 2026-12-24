@@ -207,6 +207,13 @@ l'application). `hidden` n'est pas envoyé : un compositeur Wayland ne signale
 pas qu'une fenêtre est masquée à la version de xdg-shell utilisée, et Flutter
 arrêterait de dessiner.
 
+**Pointeur et tactile.** `InputRouter` garde pour chaque geste la vue où il a
+commencé ; les coordonnées Wayland sont multipliées par l'échelle de la sortie.
+Une surface masquée ou détruite, ou un périphérique retiré, annule le geste. La
+molette envoie un défilement de 53 px par cran, comme GTK. Sous Wayland une
+flèche est posée en entrant sur la surface ; les curseurs demandés par
+`flutter/mousecursor` (main sur un bouton) ne sont pas appliqués.
+
 Validé sur Legion Go le 23/12/2026 en release (2560×1600 @ 144 Hz : accueil à
 **`raster p95 1,8 ms`**, `build p95 0,5–0,8 ms`, menus Guide et rapide en
 surimpression sur jeu). Déploiement opt-in via `bazzite-embedder` (voir

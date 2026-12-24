@@ -379,6 +379,44 @@ void testTouchSequences() {
   CHECK(router.activeTouchCount() == 1);
 }
 
+void testScrollAndButtonsWhereTheMouseIs() {
+  InputRouter router;
+  // Nowhere yet: nothing to click or scroll.
+  CHECK(router.pointerButton(kPointerButtonPrimary, true, 1).empty());
+  CHECK(router.pointerScroll(0.0, 53.0, 2).empty());
+  CHECK(!router.mouseView());
+
+  router.pointerEnter(kGuideViewId, 40.0, 50.0, 3);
+  auto scroll = router.pointerScroll(0.0, 53.0, 4);
+  CHECK(scroll.size() == 1);
+  CHECK(scroll[0].scroll_y == 53.0 && scroll[0].scroll_x == 0.0);
+  CHECK(scroll[0].x == 40.0 && scroll[0].view_id == kGuideViewId);
+  auto press = router.pointerButton(kPointerButtonPrimary, true, 5);
+  CHECK(press.size() == 1 && press[0].phase == PointerPhase::kDown);
+  CHECK(press[0].x == 40.0 && press[0].y == 50.0);
+}
+
+void testADestroyedViewCancelsItsGesturesOnly() {
+  InputRouter router;
+  router.touchDown(kMainViewId, 1, 10.0, 20.0, 1);
+  router.touchDown(kGuideViewId, 2, 30.0, 40.0, 2);
+  router.pointerButton(kGuideViewId, kPointerButtonPrimary, true, 5.0, 5.0, 3);
+  CHECK(router.touchView(2) == kGuideViewId);
+
+  const auto events = router.cancelView(kGuideViewId, 4);
+  CHECK(events.size() == 4);
+  for (const auto& event : events) {
+    CHECK(event.view_id == kGuideViewId);
+  }
+  CHECK(events[0].phase == PointerPhase::kCancel);
+  CHECK(events[2].phase == PointerPhase::kCancel);
+  CHECK(!router.isMouseAdded());
+  CHECK(router.activeTouchCount() == 1);
+  // The rest of the cancelled gesture says nothing.
+  CHECK(router.touchUp(2, 5).empty());
+  CHECK(router.touchUp(1, 6).size() == 2);
+}
+
 void testMouseSequences() {
   InputRouter router;
 
@@ -451,6 +489,8 @@ int main() {
   testGuideWindowChannel();
   testTouchSequences();
   testMouseSequences();
+  testScrollAndButtonsWhereTheMouseIs();
+  testADestroyedViewCancelsItsGesturesOnly();
 
   if (g_failures > 0) {
     std::cerr << g_failures << " test check(s) failed.\n";

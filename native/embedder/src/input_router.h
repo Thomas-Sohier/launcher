@@ -3,6 +3,7 @@
 #include "surface_backend.h"
 
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -40,6 +41,9 @@ struct NormalizedPointerEvent {
   double y = 0.0;
   int64_t timestamp_us = 0;
   int64_t buttons = 0;
+  // A wheel step, in physical pixels; 0 for any other event.
+  double scroll_x = 0.0;
+  double scroll_y = 0.0;
 
   bool operator==(const NormalizedPointerEvent&) const = default;
 };
@@ -87,10 +91,27 @@ class InputRouter {
                                                     double x,
                                                     double y,
                                                     int64_t timestamp_us);
+  // The same where the mouse last was; nothing if it is nowhere.
+  std::vector<NormalizedPointerEvent> pointerButton(int64_t button_mask,
+                                                    bool pressed,
+                                                    int64_t timestamp_us);
+  std::vector<NormalizedPointerEvent> pointerScroll(double scroll_x,
+                                                    double scroll_y,
+                                                    int64_t timestamp_us);
+
+  // The surface of the view is gone: its gestures are cancelled.
+  std::vector<NormalizedPointerEvent> cancelView(ViewId view_id,
+                                                 int64_t timestamp_us);
+
+  // The view a gesture started on.
+  std::optional<ViewId> touchView(int32_t touch_id) const;
+  std::optional<ViewId> mouseView() const noexcept {
+    return mouse_ ? std::optional(mouse_->view_id) : std::nullopt;
+  }
 
   size_t activeTouchCount() const noexcept { return active_touches_.size(); }
-  bool isMouseAdded() const noexcept { return mouse_.added; }
-  int64_t mouseButtons() const noexcept { return mouse_.buttons; }
+  bool isMouseAdded() const noexcept { return mouse_.has_value(); }
+  int64_t mouseButtons() const noexcept { return mouse_ ? mouse_->buttons : 0; }
 
  private:
   struct TouchState {
@@ -101,7 +122,6 @@ class InputRouter {
   };
 
   struct MouseState {
-    bool added = false;
     ViewId view_id = kMainViewId;
     double x = 0.0;
     double y = 0.0;
@@ -116,7 +136,7 @@ class InputRouter {
                                            PointerPhase phase,
                                            int64_t timestamp_us,
                                            int64_t buttons = 0) noexcept;
-  // An event of the mouse where it currently is (mouse_).
+  // An event of the mouse where it currently is; only while it is somewhere.
   NormalizedPointerEvent mouseEvent(PointerPhase phase,
                                     int64_t timestamp_us,
                                     int64_t buttons = 0) const noexcept;
@@ -128,7 +148,8 @@ class InputRouter {
                         std::vector<NormalizedPointerEvent>& out);
 
   std::unordered_map<int32_t, TouchState> active_touches_;
-  MouseState mouse_;
+  // Empty while Flutter has no mouse device.
+  std::optional<MouseState> mouse_;
 };
 
 }  // namespace switch_launcher::embedder
