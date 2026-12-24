@@ -83,6 +83,9 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **InputPlumber après une isolation échouée** : sur la Legion Go, après une
+  ouverture du menu Guide qui expire, vérifier que le mode revient à `pass` et
+  que le jeu retrouve la manette.
 - [ ] **Isolation evdev reprise après un échec** : après une libération expirée
   (bouton tenu), une nouvelle ouverture du Guide reprend la captation sans
   `EBUSY`, et la fermeture suivante relâche tout.

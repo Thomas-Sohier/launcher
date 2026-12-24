@@ -468,6 +468,131 @@ void main() {
     expect(passive.closed, isTrue);
   });
 
+  group('mode après un échec', () {
+    late _ModeSource src;
+    late FakeClock clock;
+    late InputPlumberInputService svc;
+    late List<String> errors;
+
+    setUp(() async {
+      src = _ModeSource();
+      clock = FakeClock();
+      svc = InputPlumberInputService(source: src, delayed: clock.call);
+      errors = [];
+      svc.onError.listen((e) => errors.add(e.message));
+      await svc.start([]);
+      await svc.setApplicationForeground(foreground: true);
+      src.modes.clear();
+    });
+
+    tearDown(() => svc.dispose());
+
+    test('acquisition échouée : le jeu retrouve la manette', () async {
+      src.failures = 1;
+      final result = await svc.acquireIsolation();
+      expect(result.code, InputIsolationResultCode.failed);
+      await pump();
+      expect(src.modes, [InterceptMode.always, InterceptMode.pass]);
+      expect(src.mode, InterceptMode.pass);
+      expect(clock.pending, isEmpty);
+    });
+
+    test('libération échouée : l\'isolation reste effective', () async {
+      final acquired = await svc.acquireIsolation();
+      src.failures = 1;
+      final result =
+          await svc.releaseIsolation(generation: acquired.generation);
+      expect(result.code, InputIsolationResultCode.failed);
+      await pump();
+      expect(src.mode, InterceptMode.always);
+      expect(svc.isolationState, InputIsolationState.acquired);
+    });
+
+    test('écriture aboutie après l\'expiration : annulée ensuite', () async {
+      final gate = src.gate = Completer<void>();
+      final result = await svc.acquireIsolation(timeout: Duration.zero);
+      expect(result.code, InputIsolationResultCode.timeout);
+      // Le résultat n'a pas attendu la remise en ordre.
+      expect(src.modes, isEmpty);
+      gate.complete();
+      await pump();
+      expect(src.modes, [InterceptMode.always, InterceptMode.pass]);
+      expect(src.mode, InterceptMode.pass);
+    });
+
+    test('remise en ordre refusée : essais espacés puis réussite', () async {
+      src.failures = 3;
+      await svc.acquireIsolation();
+      await pump();
+      expect(clock.pending.single.delay, svc.retryDelays[0]);
+      await clock.next();
+      expect(clock.pending.single.delay, svc.retryDelays[1]);
+      await clock.next();
+      expect(src.mode, InterceptMode.pass);
+      expect(clock.pending, isEmpty);
+      expect(errors, isEmpty);
+    });
+
+    test('toujours refusée : abandon avec une erreur', () async {
+      src.failures = 100;
+      await svc.acquireIsolation();
+      await pump();
+      await clock.drain();
+      expect(clock.timers, hasLength(svc.retryDelays.length));
+      expect(errors, ['InputPlumber: timeout']);
+      src.failures = 0;
+    });
+
+    test('nouvelle demande pendant les essais : ils s\'arrêtent', () async {
+      src.failures = 2;
+      await svc.acquireIsolation();
+      await pump();
+      final timer = clock.pending.single;
+      await svc.setApplicationForeground(foreground: false);
+      src.modes.clear();
+      timer.call();
+      await pump();
+      expect(src.modes, isEmpty);
+      expect(src.mode, InterceptMode.always);
+    });
+
+    test('nouvelle demande refusée : les essais reprennent pour elle',
+        () async {
+      src.failures = 2;
+      await svc.acquireIsolation();
+      await pump();
+      src.failures = 2;
+      await svc.setApplicationForeground(foreground: false);
+      await pump();
+      await clock.next();
+      expect(src.mode, InterceptMode.always);
+    });
+
+    test('coupure pendant les essais : la reprise du service s\'en charge',
+        () async {
+      src.failures = 2;
+      await svc.acquireIsolation();
+      await pump();
+      final timer = clock.pending.single;
+      src.links.add(InputPlumberLink.lost);
+      await pump();
+      expect(timer.cancelled, isTrue);
+    });
+
+    test('dispose pendant les essais : plus aucune écriture', () async {
+      src.failures = 2;
+      await svc.acquireIsolation();
+      await pump();
+      final timer = clock.pending.single;
+      await svc.dispose();
+      expect(timer.cancelled, isTrue);
+      src.modes.clear();
+      timer.call();
+      await pump();
+      expect(src.modes, isEmpty);
+    });
+  });
+
   group('redémarrage d\'InputPlumber', () {
     late RestartSource src;
     late FakeClock clock;
@@ -805,5 +930,27 @@ class _GatedModeSource extends FakeSource {
       await gate.future;
     }
     await super.setInterceptMode(mode);
+  }
+}
+
+/// L'appel expire côté client, mais le service applique quand même le mode.
+class _ModeSource extends FakeSource {
+  int mode = InterceptMode.pass;
+  int failures = 0;
+
+  /// Retient la prochaine écriture.
+  Completer<void>? gate;
+
+  @override
+  Future<void> setInterceptMode(int value) async {
+    final held = gate;
+    gate = null;
+    await held?.future;
+    await super.setInterceptMode(value);
+    mode = value;
+    if (failures > 0) {
+      failures--;
+      throw const InputPlumberException('timeout');
+    }
   }
 }

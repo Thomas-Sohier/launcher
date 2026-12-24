@@ -105,6 +105,9 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   StreamSubscription<InputPlumberLink>? _linkSub;
   Timer? _restoreTimer;
 
+  /// Prochain essai de remise en ordre du mode après une écriture en échec.
+  Timer? _reconcileTimer;
+
   /// Réglages à reposer, et essais en cours pour le faire.
   bool _lost = false;
   bool _restoring = false;
@@ -374,6 +377,8 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       _log.warning('InputPlumber controller lost, waiting for its return');
     }
     _linkEpoch++;
+    // La reprise reposera le mode elle-même.
+    _reconcileTimer?.cancel();
     _appliedMode = null;
     _activationApplied = false;
     _profileApplied = false;
@@ -523,6 +528,35 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
   }
 
+  /// Après un échec, le mode réel est inconnu : l'appel a pu expirer et
+  /// aboutir quand même. Repose le mode voulu, avec quelques essais tant
+  /// qu'aucune demande plus récente n'a pris le relais.
+  void _reconcileMode([int attempt = 0]) {
+    // Coupé, c'est la reprise du service qui repose le mode.
+    if (_disposed || _lost) return;
+    _reconcileTimer?.cancel();
+    _appliedMode = null;
+    final epoch = _linkEpoch;
+    final applied = _applyMode();
+    final seq = _modeRequestSeq;
+    bool stale() => _disposed || epoch != _linkEpoch || seq != _modeRequestSeq;
+    unawaited(
+      applied.then(
+        (_) {},
+        onError: (Object e) {
+          if (stale()) return;
+          if (attempt >= retryDelays.length) {
+            _errors.report('InputPlumber: $e');
+            return;
+          }
+          _reconcileTimer = _delayed(retryDelays[attempt], () {
+            if (!stale()) _reconcileMode(attempt + 1);
+          });
+        },
+      ),
+    );
+  }
+
   @override
   Future<void> setApplicationForeground({required bool foreground}) async {
     if (_disposed || !_started || _appForeground == foreground) return;
@@ -532,6 +566,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     } on Object catch (e) {
       // Pendant une coupure, le retour repose cet état.
       if (!_restoring) _errors.report('InputPlumber: $e');
+      _reconcileMode();
     }
   }
 
@@ -549,6 +584,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       await _applyMode().timeout(timeout);
     } on Object catch (e) {
       _isolated = false;
+      _reconcileMode();
       return _fail(
         e is TimeoutException
             ? InputIsolationResultCode.timeout
@@ -585,6 +621,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       await _applyMode().timeout(timeout);
     } on Object catch (e) {
       _isolated = true;
+      _reconcileMode();
       return _fail(
         e is TimeoutException
             ? InputIsolationResultCode.timeout
@@ -663,6 +700,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     final restoreProfile = _initialProfilePath;
     _disposed = true;
     _restoreTimer?.cancel();
+    _reconcileTimer?.cancel();
     await _linkSub?.cancel();
     await _sub?.cancel();
     await _passiveSub?.cancel();
