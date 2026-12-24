@@ -79,9 +79,10 @@ until grep -q 'BENCH empty' "$run/app.log" || ! kill -0 "$bench" 2>/dev/null
 do sample_rss; sleep .1; done
 sleep .5
 sample_rss
-"${clean[@]}" WAYLAND_DISPLAY="$socket" grim -s 0.1 -t ppm "$run/shot.ppm"
+# At full size: scaling down would blend the edges into colours of their own.
+"${clean[@]}" WAYLAND_DISPLAY="$socket" grim -t ppm "$run/shot.ppm"
 echo "colours left once the menu is closed (1 = nothing):" \
-  "$(tail -c +16 "$run/shot.ppm" | od -An -v -tx1 -w3 | sort -u | wc -l)"
+  "$(tail -n +4 "$run/shot.ppm" | od -An -v -tx1 -w3 | uniq | sort -u | wc -l)"
 while kill -0 "$bench" 2>/dev/null; do
   sample_rss
   sleep .2
