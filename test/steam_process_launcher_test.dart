@@ -542,5 +542,32 @@ void main() {
       await second.process.exitCode;
       expect(pending(), hasLength(1));
     });
+
+    test("a game on someone else's client asks nothing for ours", () async {
+      final linux = port();
+      client();
+      await end(await linux.launch(game));
+      quit(500);
+      gameStarts = false;
+
+      await expectLater(
+        linux.launch(game),
+        throwsA(isA<ProcessLaunchException>()),
+      );
+      expect(timers, isEmpty);
+    });
+
+    test('the request to quit goes away with its client', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      quit(500);
+      gameStarts = false;
+
+      await expectLater(
+        linux.launch(game),
+        throwsA(isA<ProcessLaunchException>()),
+      );
+      expect(pending(), isEmpty);
+    });
   });
 }

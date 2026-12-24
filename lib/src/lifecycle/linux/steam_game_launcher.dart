@@ -39,14 +39,23 @@ final class _NotOurs extends _Client {
 
 /// Started by this launcher.
 final class _Ours extends _Client {
-  const _Ours(this.processes, {this.shutdown});
+  const _Ours(this.processes, {this.close});
 
   /// pid → start time, to tell it from a newer client. Empty while not seen
   /// yet.
   final Map<int, int?> processes;
 
-  /// The pending request to quit.
-  final Timer? shutdown;
+  /// Set once a game of this client ends asking for it to quit, until the next
+  /// game starts.
+  final _Close? close;
+}
+
+/// The request to quit a client.
+final class _Close {
+  const _Close([this.timer]);
+
+  /// Armed once no launch or game is left.
+  final Timer? timer;
 }
 
 /// Ours, asked to quit and maybe still there.
@@ -113,9 +122,6 @@ class SteamGameLauncher {
   /// Steam launches under way and games still running.
   int _busy = 0;
 
-  /// The last game to end wanted the client closed, and no game started since.
-  /// Kept whoever the client belongs to: a later launch may make it ours.
-  bool _closeRequested = false;
   bool _disposed = false;
 
   /// Forgets a pending shutdown: the client outlives the launcher.
@@ -183,7 +189,7 @@ class SteamGameLauncher {
     }
     final root = await _awaitReaper(appId, isCancelled);
     _rememberClient();
-    _closeRequested = false;
+    _dropCloseRequest();
     if (asked && issue == null && !await _optionsRead(appId)) {
       issue = StoreOptionsIssue.ignored;
     }
@@ -194,7 +200,12 @@ class SteamGameLauncher {
     // Followed from now on, whoever listens to the exit code.
     final gone = _exited(scope).then((_) {
       _busy--;
-      _closeRequested = _closeAfterGame();
+      if (_client case _Ours(:final processes)) {
+        _client = _Ours(
+          processes,
+          close: _closeAfterGame() ? const _Close() : null,
+        );
+      }
       _scheduleShutdown(spec);
       return 0;
     });
@@ -252,28 +263,32 @@ class SteamGameLauncher {
   }
 
   void _scheduleShutdown(ApplicationLaunchSpec spec) {
-    if (_disposed || _busy > 0 || !_closeRequested) return;
-    if (_client case _Ours(:final processes)) {
+    if (_disposed || _busy > 0) return;
+    if (_client case _Ours(:final processes, close: _?)) {
       _cancelShutdown();
       _client = _Ours(
         processes,
-        shutdown: _createTimer(shutdownDelay, () => _shutdown(spec)),
+        close: _Close(_createTimer(shutdownDelay, () => _shutdown(spec))),
       );
     }
   }
 
+  /// Disarms the timer: the request stands.
   void _cancelShutdown() {
-    if (_client case _Ours(:final processes, :final shutdown?)) {
-      shutdown.cancel();
-      _client = _Ours(processes);
+    if (_client case _Ours(:final processes, close: _Close(:final timer?))) {
+      timer.cancel();
+      _client = _Ours(processes, close: const _Close());
     }
+  }
+
+  void _dropCloseRequest() {
+    if (_client case _Ours(:final processes)) _client = _Ours(processes);
   }
 
   Future<void> _shutdown(ApplicationLaunchSpec spec) async {
     if (_disposed || _busy > 0) return;
     final client = _client;
-    if (client is! _Ours) return;
-    _closeRequested = false;
+    if (client is! _Ours || client.close == null) return;
     if (!_clientRunning() ||
         !_isSameClient(client.processes) ||
         _clientElsewhere()) {
@@ -335,8 +350,11 @@ class SteamGameLauncher {
 
   /// Records which processes our client is, the first time they are seen.
   void _rememberClient() {
-    if (_client case _Ours(:final processes) when processes.isEmpty) {
-      _client = _Ours(_clientProcesses());
+    if (_client case _Ours(
+      :final processes,
+      :final close,
+    ) when processes.isEmpty) {
+      _client = _Ours(_clientProcesses(), close: close);
     }
   }
 
