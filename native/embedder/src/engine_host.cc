@@ -435,7 +435,13 @@ bool EngineHost::start(const EngineHostConfig& config) {
   custom_task_runners.platform_task_runner = &platform_runner;
 
   FlutterEngineAOTData aot_data = nullptr;
-  if (!config.aot_path.empty() && FlutterEngineRunsAOTCompiledDartCode()) {
+  if (FlutterEngineRunsAOTCompiledDartCode()) {
+    // FlutterEngineRun segfaults rather than fail without a Dart snapshot.
+    if (config.aot_path.empty()) {
+      std::cerr << "[embedder] this engine needs an AOT library (--aot)\n";
+      unregisterBackendFds();
+      return false;
+    }
     FlutterEngineAOTDataSource source{};
     source.type = kFlutterEngineAOTDataSourceTypeElfPath;
     source.elf_path = config.aot_path.c_str();

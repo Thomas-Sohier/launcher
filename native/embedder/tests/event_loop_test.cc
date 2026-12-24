@@ -191,6 +191,17 @@ class MockBackend final : public SurfaceBackend {
   void* resolveGlProc(const char*) const override { return nullptr; }
 };
 
+#if HAVE_FLUTTER_ENGINE
+// A real engine needs a Dart project: without one, start() must fail cleanly.
+void testEngineHostWithoutProjectFails() {
+  EventLoop loop;
+  MockBackend backend;
+  EngineHost host(backend, loop);
+
+  CHECK(!host.start(EngineHostConfig{}));
+  CHECK(!host.isRunning());
+}
+#else
 void testEngineHostStubVisibilityGating() {
   EventLoop loop;
   MockBackend backend;
@@ -225,6 +236,7 @@ void testEngineHostStubVisibilityGating() {
   host.shutdown();
   CHECK(!host.isRunning());
 }
+#endif
 
 }  // namespace
 
@@ -234,7 +246,11 @@ int main() {
   testOrderedDelayedTasks();
   testAddRemovePipeFd();
   testStopFromAnotherThread();
+#if HAVE_FLUTTER_ENGINE
+  testEngineHostWithoutProjectFails();
+#else
   testEngineHostStubVisibilityGating();
+#endif
 
   if (g_failures != 0) {
     std::cerr << g_failures << " check(s) failed\n";
