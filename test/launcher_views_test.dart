@@ -311,6 +311,9 @@ void main() {
       expect(platform.createCalls, 0);
       expect(platform.showCalls, 0);
       expect(platform.hideCalls, 0);
+      // Same root with and without the Guide view: another one would move the
+      // whole home, and rebuild it as the menu opens.
+      expect(find.byType(ViewCollection), findsOneWidget);
     },
   );
 }

@@ -39,17 +39,17 @@ class LauncherViewsRoot extends ConsumerWidget {
       launcherViewsProvider.select((v) => v.viewId),
     );
     final guideView = _viewById(guideViewId);
-    final main = View(view: mainView, child: child);
-    if (guideView == null) return main;
-
+    // A collection even for one view: swapping the root when the Guide view
+    // comes would move the whole home and rebuild it as the menu opens.
     return ViewCollection(
       views: [
-        main,
-        View(
-          key: const ValueKey('guide-flutter-view'),
-          view: guideView,
-          child: const GuideWindowContent(),
-        ),
+        View(view: mainView, child: child),
+        if (guideView != null)
+          View(
+            key: const ValueKey('guide-flutter-view'),
+            view: guideView,
+            child: const GuideWindowContent(),
+          ),
       ],
     );
   }
