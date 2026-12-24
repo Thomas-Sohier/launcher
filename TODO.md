@@ -359,6 +359,12 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] **Banc de reconstructions, partie `home`** : `dart run
   tool/rebuild_bench/run.dart home` s'arrête sur « expected the third tile »,
   déjà le cas sur `2d4d599`. Les parties `pages` et `app` passent.
+- [ ] **Banc de reconstructions, bus système** : le banc coupe le bus de session
+  mais pas le bus D-Bus système. La page *Manettes* y lit le Bluetooth réel de
+  la machine, et ses chiffres varient d'un passage à l'autre.
+- [ ] **Redémarrage à chaud sur l'embedder** : avec `flutter attach`, **R** ne
+  rend pas la main avec l'application entière (probablement des isolates bloqués
+  dans `poll`). Le rechargement à chaud (**r**) marche.
 - [ ] **Audit des règles, reste à faire** :
   - FFI synchrone sur l'isolate UI : Xlib (`linux_x11_session.dart`), à passer
     dans un isolate et à valider sur la Legion Go.

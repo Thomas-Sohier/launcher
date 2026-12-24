@@ -69,7 +69,7 @@ native/
 
 ## 4. Phase 1 — Embedder natif EGL/Wayland sans GTK (`native/embedder/`)
 
-> **Avancement** : Vagues **E1–E3 prêtes** (socle CMake/engine, backends EGL Wayland/X11, `EngineHost` epoll multi-vues, canal `switch_launcher/guide_window` + entrées, `tool/overlay_bench/run.sh --embedder`, déploiement opt-in `deploy/install.sh bazzite-embedder` et documentation). **Reste à faire** : validation matérielle sur la Legion Go avant bascule par défaut.
+> **Avancement** : Vagues **E1–E3 prêtes** (socle CMake/engine, backends EGL Wayland/X11, `EngineHost` epoll multi-vues, canal `switch_launcher/guide_window` + entrées, `tool/overlay_bench/run.sh`, déploiement opt-in `deploy/install.sh bazzite-embedder` et documentation). **Reste à faire** : validation matérielle sur la Legion Go avant bascule par défaut.
 
 **But** : éliminer `glReadPixels` (25–40 ms → < 4 ms sur l'accueil) et supprimer définitivement le conflit GLX/EGL sous Gamescope, tout en gardant exactement la même API Dart (`switch_launcher/guide_window` + `ViewCollection`).
 
@@ -140,9 +140,9 @@ native/
 
 ### Vague E3 — Benchmark & Validation cible (dépend de E2)
 
-#### Tâche E3.1 — Étendre `tool/overlay_bench/` (GTK vs Embedder) *(prêt)*
+#### Tâche E3.1 — `tool/overlay_bench/` sur l'embedder *(prêt)*
 - **Périmètre** :
-  - Ajouter un mode `--embedder` à `tool/overlay_bench/run.sh` pour comparer côte à côte sur Sway headless (2560×1600) :
+  - `tool/overlay_bench/run.sh [--backend wayland|x11]` mesure l'embedder sur Sway headless (2560×1600) :
     - FPS, raster médian & p95 (accueil + overlay animé), RSS mémoire, nombre de frames sur vue cachée.
   - Documenter les mesures dans `docs/guide-window.md`.
 
