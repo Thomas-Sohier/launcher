@@ -1,4 +1,3 @@
-#include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -6,10 +5,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-
-#include <sys/epoll.h>
-#include <sys/signalfd.h>
-#include <unistd.h>
 
 #include "channels.h"
 #include "engine_host.h"
@@ -155,44 +150,6 @@ std::unique_ptr<SurfaceBackend> CreateBackend(BackendMode mode) {
   return std::make_unique<WaylandBackend>();
 }
 
-class ScopedSignalFd {
- public:
-  ScopedSignalFd() = default;
-  ~ScopedSignalFd() { close(); }
-
-  ScopedSignalFd(const ScopedSignalFd&) = delete;
-  ScopedSignalFd& operator=(const ScopedSignalFd&) = delete;
-
-  bool open(sigset_t mask) {
-    if (::sigprocmask(SIG_BLOCK, &mask, nullptr) != 0) {
-      return false;
-    }
-    fd_ = ::signalfd(-1, &mask, SFD_NONBLOCK | SFD_CLOEXEC);
-    return fd_ >= 0;
-  }
-
-  int fd() const noexcept { return fd_; }
-
-  void drain() const noexcept {
-    if (fd_ < 0) {
-      return;
-    }
-    signalfd_siginfo info{};
-    while (::read(fd_, &info, sizeof(info)) > 0) {
-    }
-  }
-
-  void close() noexcept {
-    if (fd_ >= 0) {
-      ::close(fd_);
-      fd_ = -1;
-    }
-  }
-
- private:
-  int fd_ = -1;
-};
-
 std::optional<std::string_view> ExtractFlagValue(
     int argc,
     char* argv[],
@@ -298,20 +255,9 @@ int RunEmbedder(const EmbedderConfig& config, BackendMode resolved_backend) {
     return 1;
   }
 
-  sigset_t mask{};
-  sigemptyset(&mask);
-  sigaddset(&mask, SIGINT);
-  sigaddset(&mask, SIGTERM);
-  ScopedSignalFd sigfd;
-  if (!sigfd.open(mask)) {
-    std::cerr << "[embedder] failed to create signalfd\n";
-    return 1;
-  }
-  event_loop.addFd(sigfd.fd(), EPOLLIN, [&event_loop, &sigfd](int, uint32_t) {
-    sigfd.drain();
-    event_loop.stop();
-  });
-
+  // SIGTERM, SIGINT and SIGHUP are left alone: the app watches them to give the
+  // controller and the screens back, then exits. Blocking one here, before the
+  // engine starts its threads, would hide it from Dart.
   EngineHostConfig host_config{
       .assets_path = config.assets_path,
       .icu_path = config.icu_path,
@@ -319,14 +265,12 @@ int RunEmbedder(const EmbedderConfig& config, BackendMode resolved_backend) {
       .dart_entrypoint_args = {},
   };
   if (!host.start(host_config)) {
-    event_loop.removeFd(sigfd.fd());
     return 1;
   }
 
   event_loop.run();
 
   host.shutdown();
-  event_loop.removeFd(sigfd.fd());
   return 0;
 #else
   std::cerr << "[embedder-stub] built without FLUTTER_ENGINE_DIR\n"
