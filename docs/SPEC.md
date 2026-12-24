@@ -480,7 +480,9 @@ aucune touche ne reste enfoncée. En cas d'échec, un message s'affiche.
 30 s avant le délai puis s'éteint ; la machine ne dort pas. `screen_off_minutes` :
 0 (jamais), 2, 5, 10, 15 ou 30, défaut 5. Une session *En pause* ne l'empêche
 pas. L'appui qui rallume ne déclenche rien. La luminosité est rendue au réveil, à
-la reprise de veille et à l'arrêt.
+la reprise de veille et à l'arrêt. Après un plantage ou un `SIGKILL`, le script
+de session rallume les écrans, et le launcher les remet dans l'état voulu à son
+démarrage (sur dock, dalle interne éteinte).
 
 ### Limite de charge de la batterie
 Interrupteur de *Paramètres › Affichage*, masqué si la machine ne sait pas

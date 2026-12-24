@@ -26,24 +26,38 @@ stop_daemon() {
   rm -f "$SOCK"
 }
 
+# A launcher that crashed or was killed leaves off whatever it had switched off
+# (gamescope keeps these convars until it exits). Writing 0 to a lit screen does
+# nothing, so this runs however the launcher ended. In parallel and bounded: a
+# stuck gamescope must not hold the end of the session.
+relight_screens() {
+  local panel pid pids=()
+  for panel in internal external; do
+    timeout -s KILL 1 gamescopectl "drm_sleep_${panel}_screen" 0 >/dev/null &
+    pids+=("$!")
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" ||
+      echo "start-embedder: a screen could not be switched back on" >&2
+  done
+}
+
 cleanup() {
+  # A second signal must not cut the cleanup short.
+  trap '' TERM INT
   if [ -n "$embedder_pid" ]; then
     if kill -0 "$embedder_pid" 2>/dev/null; then
       kill "$embedder_pid" 2>/dev/null || true
       wait "$embedder_pid" 2>/dev/null || true
     fi
     embedder_pid=""
+    relight_screens
   fi
   stop_daemon
 }
 
-on_signal() {
-  cleanup
-  exit 143
-}
-
 trap cleanup EXIT
-trap on_signal TERM INT
+trap 'exit 143' TERM INT
 
 # The OSD is optional: nothing about it may stop the launcher from starting.
 if [ -z "${SWITCH_LAUNCHER_OSD_SOCK:-}" ] && [ -x "$DAEMON_BIN" ] &&
@@ -73,5 +87,4 @@ fi
 embedder_pid=$!
 status=0
 wait "$embedder_pid" || status=$?
-embedder_pid=""
 exit "$status"

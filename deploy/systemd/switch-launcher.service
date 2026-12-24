@@ -29,3 +29,7 @@ SuccessExitStatus=0
 # 9 s by the launcher itself; do not hold the session for systemd's 90 s if it
 # hangs.
 TimeoutStopSec=15
+# A crashed or killed launcher cleans nothing up, and a gamepad does not end
+# swayidle's blanking: switch the outputs back on. Nothing on a clean stop, nor
+# without a Sway socket (SWAYSOCK must be in the user manager's environment).
+ExecStopPost=-/bin/sh -c '[ "$$SERVICE_RESULT" = success ] || [ ! -S "$$SWAYSOCK" ] || timeout -s KILL 1 swaymsg "output * dpms on" || timeout -s KILL 1 swaymsg "output * power on"'

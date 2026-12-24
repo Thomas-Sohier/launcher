@@ -307,6 +307,13 @@ gamescopectl drm_sleep_external_screen 0
 Depuis SSH, `gamescopectl` a besoin de `XDG_RUNTIME_DIR=/run/user/1000` et
 `GAMESCOPE_WAYLAND_DISPLAY=gamescope-0`.
 
+Ces ConVar restent dans le processus gamescope : un launcher tué laisse
+l'écran éteint jusqu'à la fin de gamescope. `start-embedder.sh` remet donc les
+deux écrans à `0` dès que l'embedder se termine, quelle qu'en soit la cause (au
+plus 1 s ; *a screen could not be switched back on* dans le journal en cas
+d'échec), et le launcher les écrit tous à son démarrage. Si le script est tué
+avec lui (fin de session), gamescope s'arrête aussi et les ConVar avec lui.
+
 **Bouton power en session de jeu** : `/etc/systemd/logind.conf.d/deck.conf`
 (image Bazzite) contient `HandlePowerKey=ignore`, car Steam gère le bouton.
 Dans la session du launcher, c'est le launcher qui le lit (`Power Button`,
