@@ -2,16 +2,16 @@
 //
 //   dart run tool/rebuild_bench/run.dart [--no-build] [home|pages|app ...]
 //
-// Builds the debug application around `app.dart`, then plays each part of the
-// scenario in its own headless Sway: private HOME and runtime directory, fake
-// applications (`foot` windows), simulated pad, no sound. Linux only; needs
-// sway, foot and the native build tools (AGENTS.md § Toolchain).
+// Builds the debug embedder bundle around `app.dart`, then plays each part of
+// the scenario in its own headless Sway: private HOME and runtime directory,
+// fake applications (`foot` windows), simulated pad, no sound. Linux only;
+// needs sway, foot and the native build tools (docs/guide-developpeur.md § 4).
 
 import 'dart:convert';
 import 'dart:io';
 
 const _parts = ['home', 'pages', 'app'];
-const _bundle = 'build/linux/x64/debug/bundle/switch_launcher';
+const _bundle = 'build/embedder/debug/bundle/switch_launcher_embedder';
 const _timeout = Duration(seconds: 100);
 
 Future<void> main(List<String> arguments) async {
@@ -45,12 +45,12 @@ Future<void> main(List<String> arguments) async {
 }
 
 Future<bool> _build() async {
-  final process = await Process.start('flutter', const [
-    'build',
-    'linux',
-    '--debug',
-    '-t',
-    'tool/rebuild_bench/app.dart',
+  // Debug: the rebuild hook the counter uses does not exist in the AOT modes.
+  final process = await Process.start(Platform.resolvedExecutable, const [
+    'run',
+    'tool/build_embedder.dart',
+    '--mode=debug',
+    '--target=tool/rebuild_bench/app.dart',
   ], mode: ProcessStartMode.inheritStdio);
   return await process.exitCode == 0;
 }
@@ -116,14 +116,17 @@ Future<String> _play(String part, Directory directory, File widgets) async {
   try {
     final sockets = await _sockets(runtime);
     if (sockets == null) return 'FAILED $part: Sway did not start';
-    final app = await start(File(_bundle).absolute.path, const [], {
-      'SWAYSOCK': sockets.ipc,
-      'WAYLAND_DISPLAY': sockets.wayland,
-      'GDK_BACKEND': 'wayland',
-      'BENCH_PART': part,
-      'BENCH_WIDGETS': widgets.path,
-      'BENCH_RESULT': result.path,
-    });
+    final app = await start(
+      File(_bundle).absolute.path,
+      const ['--backend', 'wayland'],
+      {
+        'SWAYSOCK': sockets.ipc,
+        'WAYLAND_DISPLAY': sockets.wayland,
+        'BENCH_PART': part,
+        'BENCH_WIDGETS': widgets.path,
+        'BENCH_RESULT': result.path,
+      },
+    );
     final code = await app.exitCode.timeout(
       _timeout,
       onTimeout: () {

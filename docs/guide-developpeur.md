@@ -155,14 +155,18 @@ dart run tool/rebuild_bench/run.dart            # tout le parcours
 dart run tool/rebuild_bench/run.dart --no-build pages   # une partie, sans recompiler
 ```
 
-Le banc compile l'application en debug et joue un parcours (`home`, `pages`,
-`app`) dans des Sway sans écran : dossier personnel temporaire, fausses
-applications (`foot`), manette simulée, aucun son. Pour chaque action, il donne
-les widgets reconstruits, ceux dont le contenu n'a pas changé (`unchanged`, les
-suspects) et le widget à l'origine. Il faut `sway`, `foot`, un GPU accessible
-et de quoi compiler pour Linux. Il échoue si
+Le banc compile le bundle debug de l'embedder natif (`native/embedder`, les
+compteurs de reconstructions n'existant qu'en debug) et joue un parcours
+(`home`, `pages`, `app`) dans des Sway sans écran : dossier personnel
+temporaire, fausses applications (`foot`), manette simulée, aucun son. Pour
+chaque action, il donne les widgets reconstruits, ceux dont le contenu n'a pas
+changé (`unchanged`, les suspects) et le widget à l'origine. Il faut `sway`,
+`foot`, un GPU accessible et de quoi compiler l'embedder (`cmake`, `ninja`, un
+compilateur C++, les en-têtes Wayland, EGL, GLES et X11) ; le premier build
+télécharge le moteur debug de Flutter dans `build/flutter_engine`. Il échoue si
 le parcours n'est pas suivi (appli non lancée, page non ouverte), pas quand un
-chiffre monte : les limites sont dans les tests ci-dessus. Il remplace le binaire de `build/linux/x64/debug`.
+chiffre monte : les limites sont dans les tests ci-dessus. Le nombre d'images
+(`frames`) suit l'horloge du moteur, pas celle du compositeur.
 
 ## 5. Pièges Riverpod déjà rencontrés
 
