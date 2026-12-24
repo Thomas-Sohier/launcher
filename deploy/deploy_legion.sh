@@ -11,7 +11,6 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEGION_HOST="${LEGION_HOST:-thomas@10.0.0.76}"
-TARGET="embedder"
 DO_BUILD=1
 DO_DEPLOY=1
 DO_RESTART=1
@@ -26,8 +25,6 @@ usage() {
 Usage: $(basename "$0") [options]
 
 Options:
-  --embedder         Build/deploy the native EGL embedder (default)
-  --gtk              Build/deploy the GTK runner (instead of the embedder)
   --host USER@IP     SSH target (default: $LEGION_HOST, or \$LEGION_HOST)
   --build-only       Only compile locally, do not deploy
   --skip-build       Only deploy the existing release bundle
@@ -39,8 +36,6 @@ EOF
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --embedder)   TARGET="embedder" ;;
-    --gtk)        TARGET="gtk" ;;
     --host)       shift; [ $# -gt 0 ] || die "--host requires USER@IP"; LEGION_HOST="$1" ;;
     --host=*)     LEGION_HOST="${1#*=}" ;;
     --build-only) DO_DEPLOY=0 ;;
@@ -68,23 +63,6 @@ build_embedder() {
   (cd "$REPO_DIR" && dart run tool/build_embedder.dart --mode=release "${engine_flag[@]}")
 }
 
-build_gtk() {
-  command -v flutter >/dev/null 2>&1 || die "flutter not found in PATH (expected in ~/flutter/bin)."
-  local layer_pc="$HOME/.cache/gtk-layer-shell/root/usr/lib/x86_64-linux-gnu/pkgconfig"
-  if [ -d "$layer_pc" ]; then
-    export PKG_CONFIG_PATH="$layer_pc${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-  else
-    warn "gtk-layer-shell pkgconfig not found at $layer_pc (overlay may be disabled)."
-  fi
-  log "Building GTK Linux runner (release)…"
-  (cd "$REPO_DIR" && flutter build linux --release)
-  if command -v readelf >/dev/null 2>&1; then
-    if ! readelf -d "$REPO_DIR/build/linux/x64/release/bundle/switch_launcher" | grep -q "libgtk-layer-shell.so.0"; then
-      warn "libgtk-layer-shell.so.0 is NOT linked in switch_launcher."
-    fi
-  fi
-}
-
 deploy_bundle() {
   local src="$1"
   local rel_dest="$2"
@@ -100,33 +78,27 @@ deploy_bundle() {
 deploy_embedder() {
   local src="$REPO_DIR/build/embedder/release/bundle"
   local rel_dest=".local/lib/switch-launcher-embedder"
-  [ -x "$src/switch_launcher_embedder" ] || die "Missing $src/switch_launcher_embedder (run without --skip-build)."
+  local file
+  # A partial bundle must never replace a working installation.
+  for file in switch_launcher_embedder lib/libflutter_engine.so lib/libapp.so \
+    data/icudtl.dat data/flutter_assets; do
+    [ -e "$src/$file" ] || die "Missing $src/$file (run without --skip-build)."
+  done
 
   deploy_bundle "$src" "$rel_dest"
 
   log "Installing start-embedder.sh…"
-  ssh "$LEGION_HOST" "install -Dm755 /dev/stdin \"\$HOME/.local/lib/switch-launcher-embedder/start-embedder.sh\"" \
+  ssh "$LEGION_HOST" "install -Dm755 /dev/stdin \"\$HOME/$rel_dest/start-embedder.sh\"" \
     < "$REPO_DIR/deploy/bazzite/start-embedder.sh"
 
   if [ "$UPDATE_SESSION" -eq 1 ]; then
-    log "Updating sessions.d/ogui-steam -> ogui-steam-embedder…"
-    ssh "$LEGION_HOST" "install -Dm644 /dev/stdin \"\$HOME/.config/gamescope-session-plus/sessions.d/ogui-steam\"" \
-      < "$REPO_DIR/deploy/bazzite/ogui-steam-embedder"
-  fi
-}
-
-deploy_gtk() {
-  local src="$REPO_DIR/build/linux/x64/release/bundle"
-  local rel_dest=".local/lib/switch-launcher"
-  [ -x "$src/switch_launcher" ] || die "Missing $src/switch_launcher (run without --skip-build)."
-
-  deploy_bundle "$src" "$rel_dest"
-
-  if [ "$UPDATE_SESSION" -eq 1 ]; then
-    log "Updating sessions.d/ogui-steam -> ogui-steam…"
+    log "Updating sessions.d/ogui-steam…"
     ssh "$LEGION_HOST" "install -Dm644 /dev/stdin \"\$HOME/.config/gamescope-session-plus/sessions.d/ogui-steam\"" \
       < "$REPO_DIR/deploy/bazzite/ogui-steam"
   fi
+
+  ssh "$LEGION_HOST" "[ ! -e \"\$HOME/.local/lib/switch-launcher\" ] \
+    || echo '~/.local/lib/switch-launcher (old GTK runner) is no longer used; delete it when you want.'"
 }
 
 restart_and_verify() {
@@ -135,27 +107,19 @@ restart_and_verify() {
 
   sleep 2
   log "Status & recent launcher log:"
-  ssh "$LEGION_HOST" "pgrep -af 'switch_launcher(_embedder)?' || true; echo '---'; tail -n 15 \"\$HOME/.local/state/switch-launcher/launcher.log\" 2>/dev/null || true"
+  ssh "$LEGION_HOST" "pgrep -af 'switch_launcher_embedde[r]' || true; echo '---'; tail -n 15 \"\$HOME/.local/state/switch-launcher/launcher.log\" 2>/dev/null || true"
 }
 
 if [ "$DO_BUILD" -eq 1 ]; then
-  if [ "$TARGET" = "embedder" ]; then
-    build_embedder
-  else
-    build_gtk
-  fi
+  build_embedder
 fi
 
 if [ "$DO_DEPLOY" -eq 1 ]; then
-  if [ "$TARGET" = "embedder" ]; then
-    deploy_embedder
-  else
-    deploy_gtk
-  fi
+  deploy_embedder
 
   if [ "$DO_RESTART" -eq 1 ]; then
     restart_and_verify
   fi
 fi
 
-log "Done ($TARGET)."
+log "Done."
