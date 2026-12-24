@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# switch_launcher: opt-in embedder wrapper starting switch-launcherd in
+# switch_launcher: game mode session wrapper starting switch-launcherd in
 # OSD-only mode (`--compositor none`) alongside the Gamescope embedder.
 set -euo pipefail
 

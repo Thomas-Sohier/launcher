@@ -11,7 +11,4 @@
 # Remove that file (`deploy/install.sh bazzite-remove`) to get the stock game
 # mode back.
 
-CLIENTCMD="$HOME/.local/lib/switch-launcher/switch_launcher"
-
-# X11 (XWayland) under gamescope: window properties and the Guide overlay.
-GDK_BACKEND=x11
+CLIENTCMD="$HOME/.local/lib/switch-launcher-embedder/start-embedder.sh"

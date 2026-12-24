@@ -98,51 +98,37 @@ install_user() {
   log "Then (as $KIOSK_USER): systemctl --user enable switch-launcher.service"
 }
 
-# Bazzite (Legion Go): the launcher becomes the game mode session client. The
-# bundle is expected in ~/.local/lib/switch-launcher (see
-# docs/legion_go_runbook.md); run as the console user, no sudo.
+# Bazzite (Legion Go): the launcher becomes the game mode session client. Run as
+# the console user, no sudo. The bundle comes from this clone, or has already
+# been copied to BAZZITE_DIR (see docs/legion_go_runbook.md).
+BAZZITE_DIR="$HOME/.local/lib/switch-launcher-embedder"
+# Where the removed GTK runner was installed.
+BAZZITE_GTK_DIR="$HOME/.local/lib/switch-launcher"
 BAZZITE_SESSION="${XDG_CONFIG_HOME:-$HOME/.config}/gamescope-session-plus/sessions.d/ogui-steam"
 # KDE entry (menu + desktop icon) that goes back to the launcher session.
 BAZZITE_ENTRY="${XDG_DATA_HOME:-$HOME/.local/share}/applications/switch-launcher.desktop"
 BAZZITE_ICON="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")/switch-launcher.desktop"
 
 install_bazzite() {
-  [ -x "$HOME/.local/lib/switch-launcher/switch_launcher" ] || {
-    echo "No bundle in ~/.local/lib/switch-launcher; deploy it first." >&2
-    exit 1
-  }
+  if [ -e "$BUNDLE_SRC" ]; then
+    require_bundle "$BUNDLE_SRC"
+    log "Installing embedder bundle to $BAZZITE_DIR…"
+    replace_dir "$BUNDLE_SRC" "$BAZZITE_DIR"
+  else
+    # No build here: keep the bundle that was copied over.
+    require_bundle "$BAZZITE_DIR"
+  fi
+  install -Dm755 "$REPO_DIR/deploy/bazzite/start-embedder.sh" \
+    "$BAZZITE_DIR/start-embedder.sh"
   install -Dm644 "$REPO_DIR/deploy/bazzite/ogui-steam" "$BAZZITE_SESSION"
   install -Dm644 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ENTRY"
   # KDE only runs a desktop icon that is executable (trusted).
   install -Dm755 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ICON"
+  if [ -e "$BAZZITE_GTK_DIR" ]; then
+    log "$BAZZITE_GTK_DIR (old GTK runner) is no longer used; delete it when you want."
+  fi
   log "Game mode now starts the launcher (next session)."
   log "Switch now: steamosctl switch-to-game-mode"
-}
-
-BAZZITE_EMBEDDER_DIR="$HOME/.local/lib/switch-launcher-embedder"
-
-install_bazzite_embedder() {
-  local src="$REPO_DIR/build/embedder/release/bundle"
-  if [ -x "$src/switch_launcher_embedder" ]; then
-    log "Installing embedder bundle to $BAZZITE_EMBEDDER_DIR…"
-    rm -rf "${BAZZITE_EMBEDDER_DIR}.new"
-    mkdir -p "${BAZZITE_EMBEDDER_DIR}.new"
-    cp -a "$src"/. "${BAZZITE_EMBEDDER_DIR}.new/"
-    rm -rf "$BAZZITE_EMBEDDER_DIR"
-    mv "${BAZZITE_EMBEDDER_DIR}.new" "$BAZZITE_EMBEDDER_DIR"
-  elif [ ! -x "$BAZZITE_EMBEDDER_DIR/switch_launcher_embedder" ]; then
-    echo "No embedder bundle found at $src (nor in $BAZZITE_EMBEDDER_DIR)." >&2
-    echo "Build it first: dart run tool/fetch_flutter_engine.dart --mode=release && dart run tool/build_embedder.dart --mode=release" >&2
-    exit 1
-  fi
-  install -Dm755 "$REPO_DIR/deploy/bazzite/start-embedder.sh" \
-    "$BAZZITE_EMBEDDER_DIR/start-embedder.sh"
-  install -Dm644 "$REPO_DIR/deploy/bazzite/ogui-steam-embedder" "$BAZZITE_SESSION"
-  install -Dm644 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ENTRY"
-  install -Dm755 "$REPO_DIR/deploy/bazzite/switch-launcher.desktop" "$BAZZITE_ICON"
-  log "Game mode now starts the native EGL/Wayland embedder (next session)."
-  log "Switch now: steamosctl switch-to-game-mode"
-  log "Revert to default GTK runner: $0 bazzite"
 }
 
 # Mini-OSD binary, started by start-embedder.sh.
@@ -172,7 +158,7 @@ install_bazzite_daemon() {
     exit 1
   fi
   remove_stale_daemon_unit
-  log "The embedder session (bazzite-embedder) starts it for the native OSD."
+  log "The game mode session (bazzite) starts it for the native OSD."
 }
 
 install_bazzite_battery() {
@@ -195,6 +181,26 @@ remove_bazzite() {
   rm -f "$BAZZITE_SESSION" "$BAZZITE_ENTRY" "$BAZZITE_ICON" "$BAZZITE_DAEMON_BIN"
   remove_stale_daemon_unit
   log "Stock game mode restored (next session)."
+  log "Kept: the bundle in $BAZZITE_DIR and the battery helper (bazzite-battery)."
+}
+
+usage() {
+  cat <<EOF
+Usage: $0 [command]
+
+PC (Debian, Sway):
+  build            build the native embedder bundle
+  binary           install it to $INSTALL_DIR (sudo)
+  system           autologin, xpadneo, udev, polkit (sudo)
+  user             Sway config, systemd service, config.toml of $KIOSK_USER
+  all              the four above, in order (default)
+
+Bazzite (Legion Go), as the console user:
+  bazzite          install the embedder and make it the game mode session
+  bazzite-daemon   install switch-launcherd (native OSD)
+  bazzite-battery  install the controller battery helper (sudo)
+  bazzite-remove   restore the stock game mode
+EOF
 }
 
 case "${1:-all}" in
@@ -204,11 +210,11 @@ case "${1:-all}" in
   user)             install_user ;;
   all)              build; install_binary; install_system; install_user ;;
   bazzite)          install_bazzite ;;
-  bazzite-embedder) install_bazzite_embedder ;;
   bazzite-daemon)   install_bazzite_daemon ;;
   bazzite-battery)  install_bazzite_battery ;;
   bazzite-remove)   remove_bazzite ;;
-  *) echo "Usage: $0 {build|binary|system|user|all|bazzite|bazzite-embedder|bazzite-daemon|bazzite-battery|bazzite-remove}"; exit 1 ;;
+  -h|--help)        usage; exit 0 ;;
+  *)                usage >&2; exit 1 ;;
 esac
 
 log "Done."

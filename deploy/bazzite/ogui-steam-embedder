@@ -1,8 +1,0 @@
-# switch_launcher: opt-in native EGL/Wayland embedder session on Bazzite.
-#
-# Installed by `deploy/install.sh bazzite-embedder` into
-# ~/.config/gamescope-session-plus/sessions.d/ogui-steam.
-# Switch back to the default GTK runner with `deploy/install.sh bazzite`, or
-# restore the stock game mode with `deploy/install.sh bazzite-remove`.
-
-CLIENTCMD="$HOME/.local/lib/switch-launcher-embedder/start-embedder.sh"

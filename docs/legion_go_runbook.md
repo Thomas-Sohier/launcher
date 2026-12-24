@@ -9,8 +9,8 @@ découverte (règle de doc d'`AGENTS.md`).
 | Rôle | Accès | Détails |
 |---|---|---|
 | Poste de dev | Windows 11 | Flutter dans `~/flutter` (Git Bash). Pas d'identité git globale : passer `-c user.name=… -c user.email=…` à chaque `git commit`. |
-| Serveur de build | `ssh thomas@10.0.0.3` | Debian 12 (glibc 2.36), Flutter 3.47.3 dans `~/flutter`, pas de gtk-layer-shell. Clone de build : `~/projets/switch_launcher-legion` (l'autre clone `~/projets/switch_launcher` n'est pas à toucher). |
-| Cible | `ssh thomas@10.0.0.76` | Legion Go 83E1, Bazzite 45 (image bazzite-deck), écran 2560×1600, gamescope 3.17, InputPlumber 0.86, `KillUserProcesses=true`. Bundle installé dans `~/.local/lib/switch-launcher`. |
+| Serveur de build | `ssh thomas@10.0.0.3` | Debian 12 (glibc 2.36), Flutter 3.47.3 dans `~/flutter`. Clone de build : `~/projets/switch_launcher-legion` (l'autre clone `~/projets/switch_launcher` n'est pas à toucher). |
+| Cible | `ssh thomas@10.0.0.76` | Legion Go 83E1, Bazzite 45 (image bazzite-deck), écran 2560×1600, gamescope 3.17, InputPlumber 0.86, `KillUserProcesses=true`. Bundle installé dans `~/.local/lib/switch-launcher-embedder`. |
 
 ## 1. Vérifier sur le poste
 
@@ -37,7 +37,7 @@ scp -q "$S/launcher-main.bundle" thomas@10.0.0.3:/tmp/launcher-main.bundle
 ssh thomas@10.0.0.3 'cd ~/projets/switch_launcher-legion \
   && git pull -q --ff-only /tmp/launcher-main.bundle main \
   && export PATH=$HOME/flutter/bin:$PATH \
-  && flutter build linux --release'
+  && dart run tool/build_embedder.dart --mode=release'
 ```
 
 Si l'on travaille directement sur le serveur (clone `~/projets/switch_launcher`,
@@ -47,75 +47,6 @@ le déploiement (§3), lancer le `tar` du serveur sans le préfixe
 `ssh thomas@10.0.0.3` (vu le 21/12/2026).
 
 Le Flutter du serveur (3.47.3) réécrit `pubspec.lock` au build. Si le `git pull` refuse à cause de ce fichier, lancer d'abord `git checkout -- pubspec.lock` (vu le 21/12/2026).
-
-**`gtk-layer-shell` est indispensable pour la console** : la session active
-`SWITCH_LAUNCHER_WAYLAND_OVERLAY=1`, et un build sans la bibliothèque réussit
-quand même, mais sans la surimpression Wayland. Elle n'est pas installée sur le
-serveur ; une copie des paquets Debian, sans root, suffit (vu le 22/12/2026) :
-
-```bash
-L=~/.cache/gtk-layer-shell; mkdir -p $L && cd $L     # une seule fois
-apt-get download libgtk-layer-shell-dev libgtk-layer-shell0
-for d in *.deb; do dpkg-deb -x $d root; done
-sed -i "s|^prefix=.*|prefix=$L/root/usr|" root/usr/lib/x86_64-linux-gnu/pkgconfig/gtk-layer-shell-0.pc
-```
-
-```bash
-# avant chaque `flutter build linux --release` :
-export PKG_CONFIG_PATH=~/.cache/gtk-layer-shell/root/usr/lib/x86_64-linux-gnu/pkgconfig
-# après, une ligne libgtk-layer-shell.so.0 est attendue :
-readelf -d build/linux/x64/release/bundle/switch_launcher | grep layer
-```
-
-Le bundle (26 Mo) exige au plus GLIBC_2.34 et tourne tel quel sur Bazzite.
-Pour vérifier les bibliothèques : `ldd switch_launcher | grep "not found"`.
-
-## 3. Déployer sur la Legion Go
-
-Il n'y a rien à installer côté système. Le bundle passe du serveur à la
-console par un tube SSH :
-
-```bash
-ssh thomas@10.0.0.3 'tar -C ~/projets/switch_launcher-legion/build/linux/x64/release/bundle -czf - .' \
- | ssh thomas@10.0.0.76 'rm -rf ~/.local/lib/switch-launcher.new && mkdir ~/.local/lib/switch-launcher.new \
-   && tar -C ~/.local/lib/switch-launcher.new -xzf - \
-   && rm -rf ~/.local/lib/switch-launcher && mv ~/.local/lib/switch-launcher.new ~/.local/lib/switch-launcher'
-```
-
-Au premier lancement, la config par défaut est créée dans
-`~/.config/switch-launcher/config.toml`.
-Elle se modifie à chaud par SSH (édition directe ou `sed -i`) : le launcher la
-recharge seul et affiche *Configuration rechargée* (README §Configuration).
-
-## 3 bis. Session de jeu dédiée
-
-Le mode jeu de Bazzite démarre le launcher à la place d'OpenGamepadUI et de
-Steam :
-
-```bash
-ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam
-ssh thomas@10.0.0.76 'steamosctl switch-to-game-mode'   # ferme la session en cours (Bureau)
-```
-
-Sur la console, `deploy/install.sh bazzite` fait la même chose ; pour revenir
-au mode jeu d'origine, supprimer ce fichier (`deploy/install.sh
-bazzite-remove`). Pour basculer vers le Bureau : bouton *Bureau* du dock, ou
-`steamosctl switch-to-desktop-mode`. Pour revenir au jeu depuis le Bureau :
-entrée *Switch Launcher* (menu et icône du bureau, installée par
-`deploy/install.sh bazzite`) ou *Return to Gaming Mode*.
-
-À la sortie de la session (bascule vers le Bureau), systemd tue tout le
-service `gamescope-session-plus@ogui-steam` d'un coup par SIGKILL : le
-launcher n'a pas d'arrêt propre, et c'est le mode Bureau qui remet
-InputPlumber au mode 0.
-
-Le journal du launcher dans la session dédiée :
-`journalctl --user -b | grep -E "switch_launcher|gamescope-session"`.
-
-### Essai de l'embedder natif EGL (`bazzite-embedder`)
-
-Une cible opt-in permet de tester l'embedder C++20 sans GTK (`native/embedder/`)
-à la place du runner GTK, sans modifier `deploy/install.sh bazzite`.
 
 **Récupération de `libflutter_engine.so` en mode `release`** (vu le 23/12/2026) :
 Google ne publie `linux-x64-embedder.zip` sur `flutter_infra_release` qu'en mode
@@ -135,28 +66,63 @@ curl -fL "https://raw.githubusercontent.com/flutter/flutter/$REV/engine/src/flut
   -o "$OUT/flutter_embedder.h"
 ```
 
-```bash
-# 1. Construire le bundle release (sur le serveur de build)
-export PATH="$HOME/flutter/bin:$PATH"
-dart run tool/build_embedder.dart --mode=release --no-download
+Le bundle tourne tel quel sur Bazzite. Pour vérifier les bibliothèques :
+`ldd switch_launcher_embedder | grep "not found"`.
 
-# 2. Déployer en opt-in depuis le serveur vers la console (bundle dans
-#    ~/.local/lib/switch-launcher-embedder + session ogui-steam-embedder)
-tar -C build/embedder/release/bundle -czf - . \
+## 3. Déployer sur la Legion Go
+
+Il n'y a rien à installer côté système. Depuis un clone qui a un accès SSH à
+la console, `./deploy/deploy_legion.sh` construit, déploie, met à jour le
+fichier de session, relance la session et affiche le journal (`--help` :
+`--skip-build`, `--build-only`, `--no-restart`, `--no-session`, `--host`).
+
+À la main, le bundle passe du serveur à la console par un tube SSH :
+
+```bash
+ssh thomas@10.0.0.3 'tar -C ~/projets/switch_launcher-legion/build/embedder/release/bundle -czf - .' \
  | ssh thomas@10.0.0.76 'rm -rf ~/.local/lib/switch-launcher-embedder.new && mkdir -p ~/.local/lib/switch-launcher-embedder.new \
    && tar -C ~/.local/lib/switch-launcher-embedder.new -xzf - \
    && rm -rf ~/.local/lib/switch-launcher-embedder && mv ~/.local/lib/switch-launcher-embedder.new ~/.local/lib/switch-launcher-embedder'
-ssh thomas@10.0.0.76 'install -Dm755 /dev/stdin ~/.local/lib/switch-launcher-embedder/start-embedder.sh' < deploy/bazzite/start-embedder.sh
-ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam-embedder
-ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam.service'
-
-# 3. Vérifier le raster p95 accueil et overlay
-grep '\[frames\]' ~/.local/state/switch-launcher/launcher.log | tail -40
-
-# 4. Revenir au runner GTK par défaut à tout moment
-ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam
-ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam.service'
 ```
+
+Le bundle contient `start-embedder.sh`, que la session lance.
+
+Au premier lancement, la config par défaut est créée dans
+`~/.config/switch-launcher/config.toml`.
+Elle se modifie à chaud par SSH (édition directe ou `sed -i`) : le launcher la
+recharge seul et affiche *Configuration rechargée* (README §Configuration).
+
+## 3 bis. Session de jeu dédiée
+
+Le mode jeu de Bazzite démarre le launcher à la place d'OpenGamepadUI et de
+Steam :
+
+```bash
+ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam
+ssh thomas@10.0.0.76 'steamosctl switch-to-game-mode'   # ferme la session en cours (Bureau)
+```
+
+Le fichier de session lance `start-embedder.sh` (backend `gamescope`), qui
+démarre aussi le mini-OSD quand `~/.local/bin/switch-launcherd` est là. Un
+dossier `~/.local/lib/switch-launcher` (ancien runner GTK) ne sert plus et peut
+être supprimé à la main.
+
+Sur la console, `deploy/install.sh bazzite` fait la même chose ; pour revenir
+au mode jeu d'origine, supprimer ce fichier (`deploy/install.sh
+bazzite-remove`). Pour basculer vers le Bureau : bouton *Bureau* du dock, ou
+`steamosctl switch-to-desktop-mode`. Pour revenir au jeu depuis le Bureau :
+entrée *Switch Launcher* (menu et icône du bureau, installée par
+`deploy/install.sh bazzite`) ou *Return to Gaming Mode*.
+
+À la sortie de la session (bascule vers le Bureau), systemd tue tout le
+service `gamescope-session-plus@ogui-steam` d'un coup par SIGKILL : le
+launcher n'a pas d'arrêt propre, et c'est le mode Bureau qui remet
+InputPlumber au mode 0.
+
+Le journal du launcher dans la session dédiée :
+`journalctl --user -b | grep -E "switch_launcher|gamescope-session"`.
+
+### Embedder natif EGL
 
 **Notes techniques validées sur la Legion Go le 23/12/2026** :
 - **Backend `--backend gamescope` unifié sur X11 EGL (`X11EglBackend`)** :
@@ -190,7 +156,7 @@ ssh thomas@10.0.0.76 'systemctl --user restart gamescope-session-plus@ogui-steam
     `~/.config/systemd/user/switch-launcherd.service` si elle est encore là ;
     `bazzite-remove` retire aussi le binaire.
   - **Mini-OSD SHM natif via `start-embedder.sh`** : quand `~/.local/bin/switch-launcherd`
-    est présent, `deploy/bazzite/start-embedder.sh` (lancé par `ogui-steam-embedder`)
+    est présent, `deploy/bazzite/start-embedder.sh` (lancé par la session `ogui-steam`)
     démarre automatiquement `switch-launcherd --compositor none --socket $XDG_RUNTIME_DIR/switch-launcher/osd.sock`
     (~8 Mo RSS, 0 % CPU) et exporte `SWITCH_LAUNCHER_OSD_SOCK`. Les indicateurs
     volume/luminosité (`LevelOsdNotifier`) et les alertes batterie faible en jeu
@@ -272,9 +238,9 @@ superpose pas.
 
 ```bash
 systemd-run --user --unit=sl-test --collect -E WAYLAND_DISPLAY=wayland-1 \
-  -p WorkingDirectory=$HOME/.local/lib/switch-launcher \
+  -p WorkingDirectory=$HOME/.local/lib/switch-launcher-embedder \
   /usr/bin/gamescope -f -W 2560 -H 1600 -w 2560 -h 1600 -- \
-  $HOME/.local/lib/switch-launcher/switch_launcher
+  $HOME/.local/lib/switch-launcher-embedder/switch_launcher_embedder
 ```
 
 gamescope transmet `GAMESCOPE_WAYLAND_DISPLAY` au launcher, qui passe donc en
@@ -286,11 +252,13 @@ ne voit donc rien. Cette session ne sert qu'à contrôler les propriétés X11 :
 
 ```bash
 systemd-run --user --unit=sl-test --collect -E DISPLAY=:0 -E GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 \
-  -p WorkingDirectory=$HOME/.local/lib/switch-launcher $HOME/.local/lib/switch-launcher/switch_launcher
+  -p WorkingDirectory=$HOME/.local/lib/switch-launcher-embedder \
+  $HOME/.local/lib/switch-launcher-embedder/switch_launcher_embedder
 ```
 
-Les journaux s'affichent avec `journalctl --user -u sl-test`. Les messages
-CRITICAL « XDG desktop portal settings » sont sans conséquence.
+Les journaux s'affichent avec `journalctl --user -u sl-test`. Le nom de
+processus est tronqué à 15 caractères par le noyau : `pgrep -x switch_launcher`
+trouve bien `switch_launcher_embedder`.
 
 ## 5. Contrôler et restaurer l'état
 

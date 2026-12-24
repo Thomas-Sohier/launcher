@@ -216,5 +216,7 @@ flèche est posée en entrant sur la surface ; les curseurs demandés par
 
 Validé sur Legion Go le 23/12/2026 en release (2560×1600 @ 144 Hz : accueil à
 **`raster p95 1,8 ms`**, `build p95 0,5–0,8 ms`, menus Guide et rapide en
-surimpression sur jeu). Déploiement opt-in via `bazzite-embedder` (voir
-`docs/legion_go_runbook.md` et `docs/plan/handheld_lowlevel_rework.md`).
+surimpression sur jeu). C'est lui que le déploiement installe :
+`deploy/install.sh bazzite` sur la console, `deploy/install.sh binary` sur le PC
+Sway (voir `docs/legion_go_runbook.md`). Les sections ci-dessus qui parlent du
+runner GTK ne décrivent plus aucun déploiement.
