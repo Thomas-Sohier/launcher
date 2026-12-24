@@ -8,6 +8,7 @@ import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/linux/linux_process.dart';
 import 'package:switch_launcher/src/lifecycle/linux/proc_fs.dart';
+import 'package:switch_launcher/src/lifecycle/linux/steam_game_launcher.dart';
 
 /// Records signals sent to single pids; every pid is alive until killed.
 class _Signals implements PosixSignals {
@@ -184,6 +185,7 @@ void main() {
     late bool setting;
     late bool shutdownFails;
     late bool gameStarts;
+    late bool startFails;
 
     void client([int pid = 500]) {
       process(pid, 1, ['/home/u/.local/share/Steam/ubuntu12_32/steam']);
@@ -205,6 +207,7 @@ void main() {
           if (shutdownFails) throw const ProcessException('steam', []);
           return;
         }
+        if (startFails) throw const ProcessException('steam', []);
         if (!running(500)) client();
         if (gameStarts) {
           signals.dead.remove(600);
@@ -241,6 +244,7 @@ void main() {
       setting = true;
       shutdownFails = false;
       gameStarts = true;
+      startFails = false;
       quit(500);
     });
 
@@ -390,6 +394,153 @@ void main() {
       timers.single.run();
       await settle();
       expect(shutdowns(), 0);
+    });
+
+    test('a client that cannot be started puts the shutdown back', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      startFails = true;
+
+      await expectLater(
+        linux.launch(game),
+        throwsA(isA<ProcessLaunchException>()),
+      );
+      expect(pending(), hasLength(1));
+    });
+
+    test('a client that did not quit is asked again later', () async {
+      shutdownFails = true;
+      final linux = port();
+      await end(await linux.launch(game));
+      timers.single.run();
+      await settle();
+
+      await end(await linux.launch(game));
+      expect(timers, hasLength(2));
+      timers.last.run();
+      await settle();
+      expect(shutdowns(), 2);
+    });
+
+    test('a cancelled wait leaves the client quitting', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      timers.single.run();
+      await settle();
+      commands.clear();
+      await expectLater(
+        linux.launch(game, isCancelled: () => true),
+        throwsA(isA<ProcessLaunchCancelledException>()),
+      );
+      expect(timers, hasLength(1));
+
+      final next = linux.launch(game);
+      await settle();
+      expect(commands, isEmpty);
+      quit(500);
+      await next;
+    });
+
+    /// Without the process port, for what it does not expose.
+    SteamGameLauncher steam(Future<void> Function() exited) =>
+        SteamGameLauncher(
+          proc: ProcFs(root: proc.path),
+          startDetached: (executable, arguments, cwd) async {
+            if (arguments.contains('-shutdown')) return;
+            if (!running(500)) client();
+            process(600, 500, ['/x/reaper', 'SteamLaunch', 'AppId=2868840']);
+          },
+          exited: (_) => exited(),
+          display: ':2',
+          pollInterval: const Duration(milliseconds: 2),
+          shutdownTimeout: const Duration(milliseconds: 20),
+          closeAfterGame: () => true,
+          createTimer: (delay, run) {
+            final timer = _Timer(delay, run);
+            timers.add(timer);
+            return timer;
+          },
+        );
+
+    test('a client that never quits is launched on, still ours', () async {
+      final launcher_ = steam(() async {});
+      Future<void> play() async {
+        final launch = await launcher_.launch(game.launchSpec, 2868840);
+        await launch.process.exitCode;
+      }
+
+      await play();
+      timers.single.run();
+      await settle();
+
+      await play();
+      expect(timers, hasLength(2));
+    });
+
+    test('a game ending after dispose schedules nothing', () async {
+      final gone = Completer<void>();
+      final launcher_ = steam(() => gone.future);
+      final launch = await launcher_.launch(game.launchSpec, 2868840);
+      launcher_.dispose();
+      gone.complete();
+      await launch.process.exitCode;
+      expect(timers, isEmpty);
+    });
+
+    /// The client found when the timer fires is not one to quit: it is then
+    /// left alone for good, even if it looks like ours again.
+    Future<void> disowned(void Function() before) async {
+      final linux = port();
+      await end(await linux.launch(game));
+      before();
+      timers.single.run();
+      await settle();
+      expect(shutdowns(), 0);
+
+      client();
+      await end(await linux.launch(game));
+      expect(timers, hasLength(1), reason: 'only the fired one');
+    }
+
+    test('a client gone before the delay is disowned', () async {
+      await disowned(() => quit(500));
+    });
+
+    test('a client moved to another display is disowned', () async {
+      await disowned(() => environ(500, {'DISPLAY': ':0'}));
+    });
+
+    test('a launch on a client that replaced ours disowns it', () async {
+      final linux = port();
+      await end(await linux.launch(game));
+      quit(500);
+      client(800);
+
+      await end(await linux.launch(game));
+      expect(pending(), isEmpty);
+    });
+
+    test('waits for the last game to end', () async {
+      const other = CatalogApplicationAdapter(
+        namespace: 'steam',
+        sourceId: '99',
+        title: 'Other',
+        launchSpec: ApplicationLaunchSpec(
+          executable: 'steam',
+          arguments: ['steam://rungameid/99'],
+          steamAppId: 99,
+        ),
+      );
+      final linux = port();
+      final first = await linux.launch(game);
+      final second = await linux.launch(other);
+      await end(first);
+      expect(timers, isEmpty);
+
+      signals.dead.add(510);
+      quit(510);
+      await second.process.exitCode;
+      expect(pending(), hasLength(1));
     });
   });
 }

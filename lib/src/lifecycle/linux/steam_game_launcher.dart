@@ -27,6 +27,35 @@ typedef DetachedStarter =
       String? cwd,
     );
 
+/// What the launcher holds over the Steam client.
+sealed class _Client {
+  const _Client();
+}
+
+/// None, or one the launcher did not start: it is never asked to quit.
+final class _NotOurs extends _Client {
+  const _NotOurs();
+}
+
+/// Started by this launcher.
+final class _Ours extends _Client {
+  const _Ours(this.processes, {this.shutdown});
+
+  /// pid → start time, to tell it from a newer client. Empty while not seen
+  /// yet.
+  final Map<int, int?> processes;
+
+  /// The pending request to quit.
+  final Timer? shutdown;
+}
+
+/// Ours, asked to quit and maybe still there.
+final class _Quitting extends _Client {
+  const _Quitting(this.processes);
+
+  final Map<int, int?> processes;
+}
+
 class SteamGameLauncher {
   SteamGameLauncher({
     required ProcFs proc,
@@ -79,23 +108,20 @@ class SteamGameLauncher {
   /// How long a launch waits for a client that is quitting.
   final Duration shutdownTimeout;
 
-  /// The running client was started by this launcher.
-  bool _ownsClient = false;
-
-  /// Its processes (pid → start time), to tell it from a newer client.
-  Map<int, int?> _client = const {};
+  _Client _client = const _NotOurs();
 
   /// Steam launches under way and games still running.
   int _busy = 0;
-  bool _shutdownWanted = false;
-  bool _shuttingDown = false;
+
+  /// The last game to end wanted the client closed, and no game started since.
+  /// Kept whoever the client belongs to: a later launch may make it ours.
+  bool _closeRequested = false;
   bool _disposed = false;
-  Timer? _shutdownTimer;
 
   /// Forgets a pending shutdown: the client outlives the launcher.
   void dispose() {
     _disposed = true;
-    _shutdownTimer?.cancel();
+    _cancelShutdown();
   }
 
   Future<ProcessLaunch> launch(
@@ -104,7 +130,7 @@ class SteamGameLauncher {
     bool Function()? isCancelled,
   }) async {
     _busy++;
-    _shutdownTimer?.cancel();
+    _cancelShutdown();
     try {
       return await _launch(spec, appId, isCancelled);
     } catch (_) {
@@ -125,7 +151,7 @@ class SteamGameLauncher {
       'steam game $appId: handing ${spec.executable} to the client '
       '(DISPLAY=${_display ?? '-'}, timeout ${startTimeout.inSeconds} s)',
     );
-    if (_shuttingDown) await _awaitClientGone(appId, isCancelled);
+    if (_client is _Quitting) await _awaitClientGone(appId, isCancelled);
     // A client on another display (KDE's, in Desktop mode) would receive the
     // URL and open the game where the launcher's compositor cannot see it.
     if (_clientElsewhere()) {
@@ -135,10 +161,12 @@ class SteamGameLauncher {
       throw const ProcessLaunchException(ProcessLaunchFailure.steamElsewhere);
     }
     if (!_clientRunning()) {
-      _ownsClient = true;
-      _client = const {};
-    } else if (_ownsClient && !_isRememberedClient()) {
-      _ownsClient = false;
+      // The URL below starts it.
+      _client = const _Ours({});
+    } else if (_client case _Ours(
+      :final processes,
+    ) when !_isSameClient(processes)) {
+      _client = const _NotOurs();
     }
     final asked = spec.wrapper.isNotEmpty || spec.environment.isNotEmpty;
     var issue = await _options?.arrange(
@@ -155,7 +183,7 @@ class SteamGameLauncher {
     }
     final root = await _awaitReaper(appId, isCancelled);
     _rememberClient();
-    _shutdownWanted = false;
+    _closeRequested = false;
     if (asked && issue == null && !await _optionsRead(appId)) {
       issue = StoreOptionsIssue.ignored;
     }
@@ -166,7 +194,7 @@ class SteamGameLauncher {
     // Followed from now on, whoever listens to the exit code.
     final gone = _exited(scope).then((_) {
       _busy--;
-      _shutdownWanted = _closeAfterGame();
+      _closeRequested = _closeAfterGame();
       _scheduleShutdown(spec);
       return 0;
     });
@@ -224,32 +252,53 @@ class SteamGameLauncher {
   }
 
   void _scheduleShutdown(ApplicationLaunchSpec spec) {
-    if (_disposed || _busy > 0 || !_shutdownWanted || !_ownsClient) return;
-    _shutdownTimer?.cancel();
-    _shutdownTimer = _createTimer(shutdownDelay, () => _shutdown(spec));
+    if (_disposed || _busy > 0 || !_closeRequested) return;
+    if (_client case _Ours(:final processes)) {
+      _cancelShutdown();
+      _client = _Ours(
+        processes,
+        shutdown: _createTimer(shutdownDelay, () => _shutdown(spec)),
+      );
+    }
+  }
+
+  void _cancelShutdown() {
+    if (_client case _Ours(:final processes, :final shutdown?)) {
+      shutdown.cancel();
+      _client = _Ours(processes);
+    }
   }
 
   Future<void> _shutdown(ApplicationLaunchSpec spec) async {
     if (_disposed || _busy > 0) return;
-    _shutdownWanted = false;
-    if (!_clientRunning() || !_isRememberedClient() || _clientElsewhere()) {
-      _ownsClient = false;
+    final client = _client;
+    if (client is! _Ours) return;
+    _closeRequested = false;
+    if (!_clientRunning() ||
+        !_isSameClient(client.processes) ||
+        _clientElsewhere()) {
+      _client = const _NotOurs();
       return;
     }
     Log.process.info('asking the Steam client to quit');
-    _shuttingDown = true;
+    _client = _Quitting(client.processes);
     try {
       await _startDetached(spec.executable, const ['-shutdown'], spec.cwd);
     } catch (e) {
-      _shuttingDown = false;
+      _stopWaitingForExit();
       Log.process.warning('cannot shut the Steam client down', e);
     }
+  }
+
+  /// The client is no longer expected to leave: it stays ours.
+  void _stopWaitingForExit() {
+    if (_client case _Quitting(:final processes)) _client = _Ours(processes);
   }
 
   /// A client that is quitting would swallow the next game's URL.
   Future<void> _awaitClientGone(int appId, bool Function()? isCancelled) async {
     final waiting = Stopwatch()..start();
-    while (_shuttingDown && _clientRunning()) {
+    while (_client is _Quitting && _clientRunning()) {
       if (isCancelled?.call() ?? false) {
         throw const ProcessLaunchCancelledException();
       }
@@ -262,7 +311,7 @@ class SteamGameLauncher {
       }
       await Future<void>.delayed(pollInterval);
     }
-    _shuttingDown = false;
+    _stopWaitingForExit();
   }
 
   /// The client binary (`…/Steam/…/steam`).
@@ -284,17 +333,18 @@ class SteamGameLauncher {
         pid: _proc.stat(pid)?.startTime,
   };
 
+  /// Records which processes our client is, the first time they are seen.
   void _rememberClient() {
-    if (!_ownsClient || _shuttingDown) return;
-    final found = _clientProcesses();
-    if (_client.isEmpty) _client = found;
+    if (_client case _Ours(:final processes) when processes.isEmpty) {
+      _client = _Ours(_clientProcesses());
+    }
   }
 
   /// True while no identity was seen yet.
-  bool _isRememberedClient() =>
-      _client.isEmpty ||
+  bool _isSameClient(Map<int, int?> known) =>
+      known.isEmpty ||
       _clientProcesses().entries.any(
-        (e) => _client.containsKey(e.key) && _client[e.key] == e.value,
+        (e) => known.containsKey(e.key) && known[e.key] == e.value,
       );
 
   bool _clientElsewhere() => _clientProcesses().keys.any((pid) {
