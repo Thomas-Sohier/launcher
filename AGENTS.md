@@ -21,9 +21,12 @@ session kiosk Sway.
 - La chaîne C/C++ (compilateur, cmake, ninja, via apt) n'est nécessaire que
   pour les **builds natifs** et les **tests C++** de `native/`, pas pour les
   tests Dart et Flutter.
-- Le dossier `linux/` (runner GTK) est généré, partiellement git-ignoré. S'il
-  manque : `flutter create --platforms=linux .` puis réappliquer le patch
-  `app_id = fl_launcher` de `docs/linux-runner-patch.md`.
+- L'exécutable Linux est l'embedder C++ de `native/embedder`, construit par
+  `tool/build_embedder.dart`. Il n'y a pas de dossier `linux/` : ne pas lancer
+  `flutter create`, qui le recréerait. `flutter run` et `flutter build linux` ne
+  servent donc pas (développement avec rechargement à chaud :
+  `docs/guide-developpeur.md`). Le moteur release se récupère à part :
+  `docs/legion_go_runbook.md` §2.
 
 ## Commandes courantes
 
@@ -35,7 +38,7 @@ dart run tool/check.dart     # tout : format + analyze + tests packages, app et 
 flutter analyze              # lint seul (analysis_options.yaml : casts, inférence et types stricts)
 flutter test                 # tests de logique pure (pas de matériel/Sway)
 dart run tool/rebuild_bench/run.dart  # rebuilds par action (Sway sans écran, fausses applis)
-flutter build linux --release
+dart run tool/build_embedder.dart --mode=release  # bundle : build/embedder/release/bundle
 ```
 
 `tool/check.dart` lance ses étapes en parallèle (au plus 4 à la fois) et
@@ -48,7 +51,8 @@ pour la construction incrémentale, à part de ceux du déploiement. Sous Window
 ou sans cmake, ninja ou compilateur C++, elles sont sautées et le résumé final
 le dit. Une bibliothèque de développement manquante fait échouer l'étape, et
 CMake la nomme (l'embedder demande `wayland-client`, `wayland-egl`,
-`wayland-protocols`, `wayland-scanner`, `egl`, `glesv2`, `x11`).
+`wayland-cursor`, `wayland-protocols`, `wayland-scanner`, `xkbcommon`, `egl`,
+`glesv2`, `x11`).
 
 Hook pre-push, à activer soi-même dans son clone (il lance `tool/check.dart` et
 refuse le push en cas d'échec) :
