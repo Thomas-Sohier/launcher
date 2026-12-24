@@ -83,6 +83,9 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **Isolation evdev reprise après un échec** : après une libération expirée
+  (bouton tenu), une nouvelle ouverture du Guide reprend la captation sans
+  `EBUSY`, et la fermeture suivante relâche tout.
 - [ ] **Manettes détachées après veille (Legion Go)** : après déploiement de
   `2d4d599`, tester une mise en veille (`s2idle`) avec les manettes détachées
   et vérifier qu'elles reprennent sans les reclipser sur les rails. Si la

@@ -15,6 +15,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_linux/src/device_error.dart';
 import 'package:launcher_input_linux/src/input_discovery.dart';
 import 'package:launcher_input_linux/src/input_hotplug.dart';
+import 'package:launcher_input_linux/src/isolation_state.dart';
 import 'package:launcher_input_linux/src/stick_axis_decoder.dart';
 import 'package:launcher_linux_ffi/evdev.dart';
 import 'package:launcher_linux_ffi/fd_wait.dart';
@@ -119,14 +120,10 @@ class _InputLoop {
   /// Raw events are diagnostics: a stick sends hundreds of them per second.
   bool _rawInput = false;
 
-  InputIsolationState _isolationState = InputIsolationState.released;
+  IsolationState _isolation = const IsolationFree();
+
+  /// Counts successful acquisitions; a release naming another one is stale.
   int _isolationGeneration = 0;
-  bool _isolationOperation = false;
-  int? _activeIsolationRequest;
-  int? _isolationOwnerRequest;
-  int? _cancelledIsolationRequest;
-  bool _transitioning = false;
-  final Set<String> _grabbedPaths = {};
   Set<String> _gamepadPaths = {};
   Set<String> _unavailablePaths = {};
   String? _discoveryError;
@@ -187,7 +184,7 @@ class _InputLoop {
     _out.send({
       'tag': InputMsg.isolationStatus,
       if (requestId != null) 'request': requestId,
-      'state': _isolationState.name,
+      'state': _isolation.published.name,
       'generation': _isolationGeneration,
       'message': message,
     });
@@ -199,7 +196,7 @@ class _InputLoop {
       'tag': InputMsg.isolationResult,
       'request': requestId,
       'code': code.name,
-      'state': _isolationState.name,
+      'state': _isolation.published.name,
       'generation': _isolationGeneration,
       'message': message,
     });
@@ -231,71 +228,55 @@ class _InputLoop {
   }
 
   void _ungrabAll() {
-    for (final path in _grabbedPaths.toList()) {
-      final device = _devices[path];
+    for (final device in _devices.values) {
       try {
-        device?.ungrab();
+        device.ungrab();
       } catch (_) {
         // Au mieux : un périphérique débranché n'a plus rien à relâcher, et
         // les autres doivent l'être. Pas de journal dans cet isolate.
       }
-      _grabbedPaths.remove(path);
     }
   }
-
-  bool _isIsolationCancelled(int requestId) =>
-      _cancelledIsolationRequest == requestId;
 
   void _cancelIsolation(Map<Object?, Object?> raw) {
     final requestId = raw['request'] as int?;
     if (requestId == null) return;
-    if (_activeIsolationRequest == requestId) {
-      _cancelledIsolationRequest = requestId;
-      return;
-    }
+    final next = _isolation.cancel(requestId);
     // A timeout can race the worker's final response. If acquisition already
     // completed, release the owner here so the late cancellation cannot leak
     // a grab. The Dart side ignores this late request/result by request id.
-    if (_isolationOwnerRequest == requestId && !_isolationOperation) {
-      _ungrabAll();
-      _isolationOwnerRequest = null;
-      _isolationState = InputIsolationState.released;
-    }
+    if (next is IsolationFree && !identical(next, _isolation)) _ungrabAll();
+    _isolation = next;
   }
 
   Future<void> _acquireIsolation(Map<Object?, Object?> raw) async {
     final requestId = raw['request'] as int? ?? 0;
-    if (_isolationOperation ||
-        _isolationState == InputIsolationState.acquired) {
+    final acquiring = _isolation.acquire(requestId);
+    if (acquiring == null) {
       _sendIsolationResult(InputIsolationResultCode.busy,
           'Isolation is already active.', requestId);
       return;
     }
     if (!_requirementsSupported(raw)) {
-      _isolationState = InputIsolationState.failed;
-      const message =
-          'Required exclusive evdev capabilities are unavailable; menu must remain non-interactive.';
-      _sendIsolationStatus(message, requestId);
-      _sendIsolationResult(
-          InputIsolationResultCode.unsupported, message, requestId);
+      _failAcquisition(acquiring, InputIsolationResultCode.unsupported,
+          'Required exclusive evdev capabilities are unavailable; menu must remain non-interactive.');
       return;
     }
 
-    _isolationOperation = true;
-    _activeIsolationRequest = requestId;
-    _cancelledIsolationRequest = null;
-    _transitioning = true;
-    _isolationState = InputIsolationState.acquiring;
+    _isolation = acquiring;
     _sendIsolationStatus(null, requestId);
     final timeoutMs = (raw['timeoutMs'] as int? ?? 2000).clamp(1, 60000);
     final deadline = DateTime.now().add(Duration(milliseconds: timeoutMs));
+    // Only a cancellation can change the state while this waits.
+    bool cancelled() => switch (_isolation) {
+          IsolationAcquiring(:final cancelled) => cancelled,
+          _ => false,
+        };
     try {
       // Events already queued before EVIOCGRAB must be consumed while the
       // external client still receives them. We only acknowledge acquisition
       // after the kernel reports a neutral state.
-      while (_running &&
-          !_isIsolationCancelled(requestId) &&
-          DateTime.now().isBefore(deadline)) {
+      while (_running && !cancelled() && DateTime.now().isBefore(deadline)) {
         for (final device in _devices.values) {
           for (final event in device.drainAvailable()) {
             _handleEvent(device.path, event);
@@ -309,41 +290,31 @@ class _InputLoop {
             'Input worker stopped during acquisition.', requestId);
         return;
       }
-      if (_isIsolationCancelled(requestId)) {
-        _isolationState = InputIsolationState.failed;
+      if (cancelled()) {
+        // The caller gave up: nothing may stay grabbed, even what was held
+        // before this attempt.
+        _ungrabAll();
+        _isolation = const IsolationFree(afterFailure: true);
         _sendIsolationResult(InputIsolationResultCode.failed,
             'Isolation request was cancelled.', requestId);
         return;
       }
       if (!_allDevicesNeutral()) {
-        _isolationState = InputIsolationState.failed;
-        const message =
-            'Timed out waiting for keys, sticks and triggers to return to neutral.';
-        _sendIsolationStatus(message, requestId);
-        _sendIsolationResult(
-            InputIsolationResultCode.timeout, message, requestId);
+        _failAcquisition(acquiring, InputIsolationResultCode.timeout,
+            'Timed out waiting for keys, sticks and triggers to return to neutral.');
         return;
       }
 
       try {
-        for (final device in _devices.values) {
-          device.grab();
-          _grabbedPaths.add(device.path);
-        }
-        if (_isIsolationCancelled(requestId)) {
-          _ungrabAll();
-          _isolationState = InputIsolationState.failed;
-          _sendIsolationResult(InputIsolationResultCode.failed,
-              'Isolation request was cancelled.', requestId);
-          return;
-        }
+        grabMissing(
+          _devices.values,
+          isGrabbed: (device) => device.isGrabbed,
+          grab: (device) => device.grab(),
+          ungrab: (device) => device.ungrab(),
+        );
       } catch (error) {
-        _ungrabAll();
-        _isolationState = InputIsolationState.failed;
-        final message = 'Could not acquire all evdev devices: $error';
-        _sendIsolationStatus(message, requestId);
-        _sendIsolationResult(
-            InputIsolationResultCode.failed, message, requestId);
+        _failAcquisition(acquiring, InputIsolationResultCode.failed,
+            'Could not acquire all evdev devices: $error');
         return;
       }
 
@@ -352,57 +323,43 @@ class _InputLoop {
       // in the detector and suppress the next Guide press after return.
       _resetDecodedInputState();
       _isolationGeneration++;
-      _isolationOwnerRequest = requestId;
-      _isolationState = InputIsolationState.acquired;
+      _isolation = acquiring.succeed();
       _sendIsolationStatus(null, requestId);
       _sendIsolationResult(InputIsolationResultCode.acquired, null, requestId);
     } on UnsupportedError catch (error) {
-      _ungrabAll();
-      _isolationState = InputIsolationState.failed;
-      _sendIsolationStatus(error.toString(), requestId);
-      _sendIsolationResult(
-          InputIsolationResultCode.unsupported, error.toString(), requestId);
+      _failAcquisition(
+          acquiring, InputIsolationResultCode.unsupported, error.toString());
     } catch (error) {
-      _ungrabAll();
-      _isolationState = InputIsolationState.failed;
-      _sendIsolationStatus(error.toString(), requestId);
-      _sendIsolationResult(
-          InputIsolationResultCode.failed, error.toString(), requestId);
-    } finally {
-      if (_activeIsolationRequest == requestId) {
-        _activeIsolationRequest = null;
-      }
-      if (_cancelledIsolationRequest == requestId) {
-        _cancelledIsolationRequest = null;
-      }
-      _transitioning = false;
-      _isolationOperation = false;
+      _failAcquisition(
+          acquiring, InputIsolationResultCode.failed, error.toString());
     }
+  }
+
+  void _failAcquisition(IsolationAcquiring acquiring,
+      InputIsolationResultCode code, String message) {
+    _isolation = acquiring.fail();
+    _sendIsolationStatus(message, acquiring.request);
+    _sendIsolationResult(code, message, acquiring.request);
   }
 
   Future<void> _releaseIsolation(Map<Object?, Object?> raw) async {
     final requestId = raw['request'] as int? ?? 0;
     final requestedGeneration = raw['generation'] as int?;
-    if (_isolationState != InputIsolationState.acquired &&
-        _grabbedPaths.isEmpty) {
-      _sendIsolationResult(InputIsolationResultCode.released, null, requestId);
-      return;
-    }
-    if (requestedGeneration != null &&
-        requestedGeneration != _isolationGeneration) {
-      _sendIsolationResult(InputIsolationResultCode.staleGeneration,
-          'Isolation generation is no longer current.', requestId);
-      return;
-    }
-    if (_isolationOperation) {
-      _sendIsolationResult(InputIsolationResultCode.busy,
-          'Isolation transition is active.', requestId);
-      return;
+    final step = _isolation.release(
+      staleGeneration: requestedGeneration != null &&
+          requestedGeneration != _isolationGeneration,
+      anyGrabbed: _devices.values.any((device) => device.isGrabbed),
+    );
+    final IsolationReleasing releasing;
+    switch (step) {
+      case ReleaseAnswered(:final code, :final message):
+        _sendIsolationResult(code, message, requestId);
+        return;
+      case ReleaseStarted(:final state):
+        releasing = state;
     }
 
-    _isolationOperation = true;
-    _transitioning = true;
-    _isolationState = InputIsolationState.releasing;
+    _isolation = releasing;
     _sendIsolationStatus(null, requestId);
     final timeoutMs = (raw['timeoutMs'] as int? ?? 2000).clamp(1, 60000);
     final deadline = DateTime.now().add(Duration(milliseconds: timeoutMs));
@@ -423,7 +380,7 @@ class _InputLoop {
         // Keep the grab and the failed state explicit. A later release retry
         // can then wait for the user to let go; silently ungrabbing here could
         // re-introduce a held button into the remote client.
-        _isolationState = InputIsolationState.failed;
+        _isolation = releasing.fail();
         _sendIsolationResult(
             InputIsolationResultCode.timeout, message, requestId);
         return;
@@ -433,18 +390,14 @@ class _InputLoop {
       // the application and a held Guide cannot stay latched.
       _resetDecodedInputState();
       _ungrabAll();
-      _isolationOwnerRequest = null;
-      _isolationState = InputIsolationState.released;
+      _isolation = releasing.succeed();
       _sendIsolationStatus(null, requestId);
       _sendIsolationResult(InputIsolationResultCode.released, null, requestId);
     } catch (error) {
-      _isolationState = InputIsolationState.failed;
+      _isolation = releasing.fail();
       final message = 'Could not release evdev isolation: $error';
       _sendIsolationStatus(message, requestId);
       _sendIsolationResult(InputIsolationResultCode.failed, message, requestId);
-    } finally {
-      _transitioning = false;
-      _isolationOperation = false;
     }
   }
 
@@ -497,7 +450,7 @@ class _InputLoop {
       _sendError(InputBackendError(discoveryError));
     }
 
-    if (_isolationState == InputIsolationState.acquired) {
+    if (_isolation case final IsolationAcquired acquired) {
       // Best effort only: a device plugged between two scans is outside the
       // continuous guarantee advertised by the contract. Never drop grabs
       // from already isolated devices when a new device cannot be acquired:
@@ -512,14 +465,8 @@ class _InputLoop {
             throw StateError('new device is not neutral');
           }
           device.grab();
-          _grabbedPaths.add(path);
         } catch (error) {
-          try {
-            device.ungrab();
-          } catch (_) {
-            // Au mieux : l'échec d'isolement est signalé juste après.
-          }
-          _isolationState = InputIsolationState.failed;
+          _isolation = acquired.degrade();
           _sendIsolationStatus(
               'Hotplugged device $path could not be isolated: $error');
           break;
@@ -581,14 +528,13 @@ class _InputLoop {
   /// How long nothing may happen before the loop has work; null: for ever.
   Duration? _nextDeadline() {
     final deadline = shortestWait(_detector.untilTick, _hotplug.untilDue);
-    return _isolationOperation
+    return _isolation.inTransition
         ? shortestWait(deadline, _transitionTick)
         : deadline;
   }
 
   void _dropDevice(String path) {
     _devices.remove(path)?.close();
-    _grabbedPaths.remove(path);
     _gamepadPaths.remove(path);
     _axes.removeDevice(path);
     // The list is read again even if /dev/input says nothing.
@@ -617,7 +563,7 @@ class _InputLoop {
 
     // During hand-off/release, raw diagnostics remain observable but no local
     // navigation or Guide action can race the acknowledgement.
-    if (_transitioning) return;
+    if (_isolation.inTransition) return;
 
     final learner = _learner;
     if (learner != null) {
