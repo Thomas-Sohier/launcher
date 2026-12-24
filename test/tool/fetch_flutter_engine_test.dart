@@ -160,7 +160,6 @@ void main() {
           outputRoot: outRoot,
           noDownload: true,
         ),
-        projectRoot: p.join(tempDir.path, 'project'),
         environment: <String, String>{'FLUTTER_ROOT': sdkRoot},
       );
 
@@ -192,7 +191,6 @@ void main() {
           modes: const <EngineMode>[EngineMode.profile],
           outputRoot: outRoot,
         ),
-        projectRoot: p.join(tempDir.path, 'project'),
         environment: <String, String>{'FLUTTER_ROOT': sdkRoot},
         downloader: (url, dest) async {
           seenUrls.add(url);
@@ -239,7 +237,6 @@ void main() {
               outputRoot: outRoot,
               noDownload: true,
             ),
-            projectRoot: p.join(tempDir.path, 'project'),
             environment: <String, String>{'FLUTTER_ROOT': sdkRoot},
           ),
           throwsA(isA<FetchEngineException>()),
@@ -258,7 +255,6 @@ void main() {
           outputRoot: outRoot,
           dryRun: true,
         ),
-        projectRoot: p.join(tempDir.path, 'project'),
         environment: <String, String>{'FLUTTER_ROOT': sdkRoot},
       );
 

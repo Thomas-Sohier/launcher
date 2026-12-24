@@ -135,7 +135,6 @@ Future<void> main(List<String> arguments) async {
   try {
     final results = await fetchEngine(
       options: options,
-      projectRoot: Directory.current.path,
       environment: Platform.environment,
     );
     if (options.printUrls) {
@@ -334,7 +333,6 @@ List<String> engineEmbedderUrls({
 /// Returns local directories that may already contain cached embedder files.
 List<String> localEngineCandidates({
   String? flutterRoot,
-  required String projectRoot,
   required EngineMode mode,
 }) {
   return <String>[
@@ -347,7 +345,6 @@ List<String> localEngineCandidates({
         'engine',
         mode.storageDirectory,
       ),
-    p.join(projectRoot, 'linux', 'flutter', 'ephemeral'),
   ];
 }
 
@@ -363,7 +360,6 @@ String engineDestinationDir({
 /// Fetches (or inspects in `--dry-run` / `--print-urls`) the requested modes.
 Future<List<FetchEngineModeResult>> fetchEngine({
   required FetchEngineOptions options,
-  required String projectRoot,
   required Map<String, String> environment,
   EngineDownloader? downloader,
   EngineExtractor? extractor,
@@ -399,7 +395,6 @@ Future<List<FetchEngineModeResult>> fetchEngine({
     );
     final candidates = localEngineCandidates(
       flutterRoot: flutterRoot,
-      projectRoot: projectRoot,
       mode: mode,
     );
 

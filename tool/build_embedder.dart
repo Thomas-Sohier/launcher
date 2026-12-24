@@ -92,7 +92,6 @@ Future<void> main(List<String> arguments) async {
           noDownload: options.noDownload,
           dryRun: options.dryRun,
         ),
-        projectRoot: projectRoot,
         environment: Platform.environment,
       );
       engineDir = fetched.single.destinationDir;
