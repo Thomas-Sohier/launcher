@@ -90,8 +90,17 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   en activant l'option avec l'écran déjà branché.
 - [ ] **Veille et Smart dock ensemble** : sur la Legion Go, écran externe branché,
   laisser l'écran s'éteindre puis le réveiller, et refaire après une mise en
-  veille de la machine : la dalle interne reste éteinte. Puis, toujours ancré,
-  `kill` le launcher : la dalle interne se rallume.
+  veille de la machine : la dalle interne reste éteinte.
+- [ ] **Rallumage après la mort du launcher** : sur la Legion Go, ancrée, dalle
+  interne éteinte, `kill -KILL $(pgrep -x switch_launcher)` : la dalle se
+  rallume, ou la session se ferme normalement. `journalctl --user -b | grep
+  start-embedder` ne signale rien. Refaire avec `kill`. Puis l'éteindre à la main
+  (`gamescopectl drm_sleep_internal_screen 1`) et relancer le launcher : hors
+  dock elle se rallume, sur dock elle reste ou redevient éteinte. Écrire `0` sur
+  un écran déjà allumé ne doit rien faire de visible.
+- [ ] **Rallumage sous Sway** (`ExecStopPost=` du service) : écran éteint par
+  `swayidle`, `kill -KILL` du launcher, les sorties se rallument (impossible à
+  constater dans un Sway sans écran).
 - [ ] **Arrêt de session avec l'embedder** : les versions installées avant le
   24/12/2026 (20 h 30) ignoraient `SIGTERM` et ne rendaient ni la manette ni les
   écrans. Après mise à jour, quitter la session vers le bureau, puis vérifier
