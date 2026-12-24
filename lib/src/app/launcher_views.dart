@@ -1,7 +1,8 @@
 // Platform view composition for the optional in-game Guide window.
 //
-// The Linux runner owns the GTK/layer-shell toplevel. Flutter owns the
-// content and keeps it in the same engine/provider scope as the main view.
+// The native embedder owns the window (layer-shell or STEAM_OVERLAY). Flutter
+// owns the content and keeps it in the same engine/provider scope as the main
+// view.
 
 import 'dart:ui' as ui;
 

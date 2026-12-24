@@ -28,7 +28,7 @@ struct X11EglBackendOptions {
 };
 
 // Pure X11 + EGL_KHR_platform_x11 surface backend.
-// Zero GLX, zero GTK, zero glReadPixels.
+// Zero GLX, zero glReadPixels.
 class X11EglBackend final : public SurfaceBackend {
  public:
   explicit X11EglBackend(X11EglBackendOptions options = {});

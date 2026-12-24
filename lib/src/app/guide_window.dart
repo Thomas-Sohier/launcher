@@ -1,8 +1,8 @@
 // Shared-engine Guide window service.
 //
 // The native implementation is optional. Its port is intentionally small so
-// lifecycle coordination can be tested without GTK, a compositor or a second
-// Flutter engine.
+// lifecycle coordination can be tested without a compositor or a second Flutter
+// view.
 
 import 'dart:async';
 
@@ -214,7 +214,8 @@ class LauncherViewsNotifier extends Notifier<GuideViewStatus>
     if (!ref.mounted) return null;
     final view = GuideViewHidden(viewId);
     state = view;
-    // Let LauncherViewsRoot attach View(view: ...) before showing GTK.
+    // Let LauncherViewsRoot attach View(view: ...) before showing the
+    // window.
     await Future<void>.delayed(Duration.zero);
     return view;
   }

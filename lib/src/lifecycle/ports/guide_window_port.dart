@@ -1,4 +1,4 @@
-/// Native window boundary. It deliberately has no Flutter or GTK dependency.
+/// Native window boundary. It deliberately has no Flutter dependency.
 abstract interface class GuideWindowPort {
   /// Whether a native overlay window is available to draw above the running
   /// application without bringing the launcher to the front.

@@ -79,7 +79,7 @@ class ControllerHint extends StatelessWidget {
 /// Footer of a modal panel: the B/A hints under a divider, inside the panel.
 ///
 /// Every modal draws its hints here rather than under the panel: in the
-/// fallback composition (no gtk-layer-shell) the home, its dock included, is
+/// fallback composition (no overlay window) the home, its dock included, is
 /// still behind the modal, and floating hints crossed the dock pills.
 class ModalHintFooter extends StatelessWidget {
   const ModalHintFooter({super.key, required this.hints});

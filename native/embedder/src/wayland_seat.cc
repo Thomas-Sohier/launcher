@@ -181,7 +181,7 @@ void WaylandPointer::onAxis(
   if (!view) {
     return;
   }
-  // As GTK did: 10 units are one step of 53 px.
+  // As on Flutter desktop: 10 units are one step of 53 px.
   const double delta = wl_fixed_to_double(value) / 10.0 * 53.0 *
                        self->seat_.owner.scaleOf(*view);
   const bool vertical = axis == WL_POINTER_AXIS_VERTICAL_SCROLL;

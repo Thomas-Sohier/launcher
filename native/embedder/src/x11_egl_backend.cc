@@ -363,7 +363,7 @@ void X11EglBackend::applyWindowHints(unsigned long window,
   Atom delete_atom = static_cast<Atom>(atom_wm_delete_window_);
   XSetWMProtocols(display_, win, &delete_atom, 1);
 
-  // Borderless window hints (matches gtk_window_set_decorated(..., FALSE)).
+  // Borderless window hints.
   MotifWmHints motif = {};
   motif.flags = kMwmHintsDecorations;
   motif.decorations = 0;
@@ -747,7 +747,7 @@ void X11EglBackend::drainEvents() {
           default:
             break;
         }
-        // Buttons 4 to 7 are wheel steps: 53 px each, as GTK did.
+        // Buttons 4 to 7 are wheel steps: 53 px each, as on Flutter desktop.
         constexpr double kWheelStep = 53.0;
         if (id && ev.type == ButtonPress && ev.xbutton.button >= 4 &&
             ev.xbutton.button <= 7 && pointer_handler_) {
