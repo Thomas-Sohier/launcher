@@ -218,8 +218,7 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   seuil est supérieur), et un réglage dédié *Alerte batterie faible manette*
   (*Désactivé*, ou **5 % à 25 %** par pas de 5 %, 25 % par défaut) lorsqu'une
   manette devient faible — visible par-dessus le jeu sans le mettre en pause ni
-  lui prendre les commandes (sous
-  Sway, demande `gtk-layer-shell`). *Paramètres › Système › Mode éco
+  lui prendre les commandes. *Paramètres › Système › Mode éco
   automatique* (désactivé par défaut) peut aussi plafonner le TDP (10 W par
   défaut), la limite d'images/s (30 FPS par défaut) et la fréquence (60 Hz) en
   jeu sous le seuil choisi (15 % par défaut), sans modifier les profils
@@ -402,7 +401,7 @@ quitter les Paramètres ferme le clavier sans valider.
 ## Installation
 
 > **Prérequis** : le SDK Flutter **≥ 3.47.0** (Dart **≥ 3.9.0**) et un
-> compilateur C sont requis pour compiler (voir `pubspec.yaml`).
+> compilateur C++ sont requis pour compiler (voir `pubspec.yaml`).
 
 ### Debian 12 + Sway (session kiosk)
 
@@ -410,7 +409,8 @@ quitter les Paramètres ferme le clavier sans valider.
    ```bash
    sudo apt install \
      sway swaybg swayidle xwayland dbus-user-session seatd foot git \
-     clang cmake ninja-build pkg-config libgtk-3-dev libgtk-layer-shell-dev \
+     clang cmake ninja-build pkg-config libwayland-dev wayland-protocols \
+     libegl-dev libgles-dev libx11-dev libxrandr-dev libxi-dev libxkbcommon-dev \
      libssl-dev libcurl4-openssl-dev libexpat1-dev \
      libavahi-client-dev libavahi-common-dev \
      libavcodec59 libavutil57 libswresample4 libsdl2-2.0-0 \
@@ -427,11 +427,8 @@ quitter les Paramètres ferme le clavier sans valider.
    sudo usermod -aG render kiosk
    ```
 
-2. **Générer le runner Linux** et appliquer le patch `app_id = fl_launcher`
-   ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) :
-   ```bash
-   flutter create --platforms=linux .
-   ```
+2. **Récupérer le moteur release** (Google n'en publie pas) : voir
+   [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §2.
 
 3. **Compiler et déployer** :
    ```bash
@@ -439,7 +436,7 @@ quitter les Paramètres ferme le clavier sans valider.
    ./deploy/install.sh all
 
    # Ou étape par étape :
-   ./deploy/install.sh build         # flutter build linux --release
+   ./deploy/install.sh build         # build_embedder.dart --mode=release
    sudo ./deploy/install.sh binary   # installe dans /opt/switch_launcher/
    sudo ./deploy/install.sh system   # autologin, xpadneo, udev, polkit
    ./deploy/install.sh user          # config Sway, service systemd, config.toml
@@ -462,7 +459,7 @@ procédure complète (build distant, copie du bundle, restauration) est dans
 [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md).
 
 ```bash
-# Une fois le bundle copié dans ~/.local/lib/switch-launcher/ :
+# Une fois le bundle copié dans ~/.local/lib/switch-launcher-embedder/ (ou construit dans ce clone) :
 ./deploy/install.sh bazzite         # active la session dédiée + entrée « Switch Launcher » du bureau
 steamosctl switch-to-game-mode      # ouvre le launcher
 ./deploy/install.sh bazzite-remove  # rétablit le mode jeu d'origine
@@ -620,7 +617,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Bouton Guide non détecté | Permissions `/dev/input/event*` (groupe `input` ou règle udev) et binding appris dans *Paramètres › Manettes* |
 | L'écran ne s'éteint pas au repos (session de jeu) | La ligne *Extinction de l'écran* n'apparaît qu'avec `XDG_CURRENT_DESKTOP=gamescope` dans l'environnement du launcher ; sinon, `launcher.log` (`screen:`) et `gamescopectl drm_sleep_internal_screen 1` / `0` à la main |
 | La ligne *Limite de charge* est absente ou refuse de changer | `upower -d` doit indiquer `charge-threshold-supported: yes` ; l'état en cours est entre crochets dans `/sys/class/power_supply/BAT*/charge_types` (`Long_Life` = limitée). Sinon, `launcher.log` (`charge limit`) |
-| Launcher mal placé sous Sway | Patch `app_id = fl_launcher` ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) |
+| Launcher mal placé sous Sway | `swaymsg -t get_tree` doit montrer `app_id: fl_launcher`, attendu par `deploy/sway/config` : lancer le launcher avec `--backend wayland` (sous X11, la fenêtre a une classe à la place) |
 | Texte flou | `swaymsg -t get_outputs` : laisser `scale 1` dans Sway et utiliser *Taille de l'interface* |
 | Écran du launcher ou fenêtre vide alors que le jeu tourne (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` puis `xprop -id <fenêtre du jeu> STEAM_GAME` : la fenêtre du jeu doit porter l'appid de la base layer. Le launcher le pose sur toute fenêtre ouverte par le groupe de process de l'appli (frontend d'AppImage qui lance le vrai jeu) ; voir [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |
 | Jeu Linux / `.exe` qui ne démarre pas | Bit `+x`, partition non `noexec`, dépendances (`ldd`), ou `exe_runner` présent dans le `PATH` du service. Avec `umu-run`, le premier démarrage peut télécharger GE-Proton : la fenêtre est attendue 3 minutes |
@@ -675,10 +672,9 @@ git config core.hooksPath tool/hooks            # git push --no-verify passe out
 | [`docs/regles-de-gestion.md`](docs/regles-de-gestion.md) | Règles fonctionnelles numérotées (`RG-…`), avec le code et les tests concernés |
 | [`docs/ui-architecture.md`](docs/ui-architecture.md) | Organisation des écrans, système de thème (`context.style`) et journal (`shared/logging/`) |
 | [`docs/monorepo.md`](docs/monorepo.md) | Découpage des packages `packages/launcher_*` (entrée, système, `launcher_ui`) |
-| [`docs/guide-window.md`](docs/guide-window.md) | Fenêtre Guide (`gtk-layer-shell`) et isolation input |
+| [`docs/guide-window.md`](docs/guide-window.md) | Embedder natif, fenêtre Guide et isolation input |
 | [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) | Déploiement, test et restauration sur Legion Go / Bazzite |
 | [`docs/legion_go_tests.md`](docs/legion_go_tests.md) | Essais réels à dérouler sur la Legion Go (cases à cocher, relevés de watts et de mémoire) |
-| [`docs/linux-runner-patch.md`](docs/linux-runner-patch.md) | Patch GTK `app_id = fl_launcher` |
 | [`docs/audit-performance.md`](docs/audit-performance.md) | Notes d'audit performance |
 | [`TODO.md`](TODO.md) · [`BUGS.md`](BUGS.md) | Suivi produit (ce qui reste à faire) et bugs connus |
 | [`docs/archive/`](docs/archive/README.md) | Plans et chantiers terminés, plus tenus à jour |

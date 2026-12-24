@@ -108,6 +108,24 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   externe.
 - [ ] **Embedder sous Wayland avec deux écrans** : la fréquence suit l'écran de
   l'accueil, mais l'échelle et la place du Guide viennent toujours du premier.
+- [ ] **Entrées de l'embedder** : tactile de la Legion Go (XInput2 sous
+  gamescope, `wl_touch` sous Sway : jamais reçu de vrai appui), souris, clavier
+  AZERTY dans les champs de texte, clavier branché et retiré en marche, et
+  clavier dans le menu Guide (touche tenue pendant qu'il se ferme).
+- [ ] **Limites connues des entrées de l'embedder** : les touches mortes ne
+  composent pas (« ^ » puis « e ») ; pas de curseur « main » ; seul le premier
+  `wl_seat` est pris ; sous X11, un événement mis en file par le fil de rendu
+  pendant l'attente n'est lu qu'au réveil suivant.
+- [ ] **Déploiement de l'embedder seul** : sur la console, `deploy_legion.sh`
+  par-dessus l'installation actuelle, puis supprimer à la main
+  `~/.local/lib/switch-launcher`, qui ne sert plus. Sur un PC Debian,
+  `deploy/install.sh all` (dépendances, service, menu Guide sous Sway).
+- [ ] **Double lancement possible sous Sway** : `deploy/sway/config` démarre le
+  launcher, et le README fait aussi activer `switch-launcher.service`. Le
+  service attend `graphical-session.target` et `WAYLAND_DISPLAY`, que la config
+  Sway n'active ni n'exporte : choisir l'un des deux.
+- [ ] **`deploy/install.sh user`** écrase `config.toml` à chaque passage, et
+  `install.sh all` écrit dans le dossier de `kiosk` sous l'utilisateur courant.
 - [ ] **InputPlumber après une isolation échouée** : sur la Legion Go, après une
   ouverture du menu Guide qui expire, vérifier que le mode revient à `pass` et
   que le jeu retrouve la manette.
@@ -149,15 +167,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   Relevé du 22/12/2026 : 144 Hz annoncés pour 60 réels. Le relevé prend
   désormais la fréquence de gamescope (`DisplayPerfPort.readActiveRate`) ;
   vérifier `at 60 Hz` avec la limite à 60.
-- [ ] **Surimpression Wayland des menus en jeu** (`docs/guide-window.md`) :
-  validée sur Nightjar le 22/12/2026 (menu rapide et menu Guide au-dessus du
-  jeu). Reste à vérifier : le toucher, les avis de batterie, un jeu Steam, et
-  Recompia à 15 W (avant : raster p95 37 à 92 ms, 15 à 30 images/s).
-- [ ] **Activer la surimpression par défaut** : `SWITCH_LAUNCHER_WAYLAND_OVERLAY`
-  n'est posée qu'à la main dans le fichier de session de la console ;
-  `deploy/install.sh bazzite` l'écraserait. Rendre aussi `libgtk-layer-shell-dev`
-  obligatoire au build : sans elle, l'option est ignorée sans erreur de
-  compilation.
+- [ ] **Surimpression des menus en jeu** (`docs/guide-window.md`) :
+  validée sur Nightjar les 22 et 23/12/2026 (menu rapide et menu Guide
+  au-dessus du jeu). Reste à vérifier : le toucher, les avis de batterie, un
+  jeu Steam, et Recompia à 15 W (avant : raster p95 37 à 92 ms, 15 à 30 images/s).
 - [ ] **Écran de lancement sur la Legion Go** : fluidité du flou à valider sur
   la Legion Go (calculé une fois, puis agrandi). La barre de progression
   s'arrête désormais 12 s après que le jeu a l'écran : vérifier sur un jeu
@@ -242,9 +255,6 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] **Batterie système** : mise à jour en direct au branchement/débranchement du chargeur (UPower `DisplayDevice` via D-Bus), sur la Legion Go.
 - [ ] Corrélation PID ↔ fenêtre Sway avec RetroArch
   (Wayland/XWayland).
-- [ ] Overlay `gtk-layer-shell` au-dessus d'un plein écran sous Sway, sans
-  changement de workspace (sur le poste de dev la bibliothèque est absente :
-  build en repli mono-fenêtre).
 - [ ] Découverte des entrées par `ioctl(EVIOCGBIT)` et hotplug udev.
 - [ ] **Barre d'état** : icône réseau vérifiée seulement sur le poste de dev
   (filaire derrière des ponts Docker) ; à voir sur la cible en Wi-Fi (crans
@@ -422,8 +432,6 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] Les logs de l'isolate evdev (`input_isolate.dart`) et du worker audio ne
   passent pas par le fichier (un isolate n'hérite pas des listeners ; le worker
   audio écrit sur stderr seul) : relayer par message au besoin.
-- [ ] Les erreurs C/GTK de la fenêtre Guide natives restent dans le seul
-  journal systemd.
 
 ## Menu rapide & InputPlumber (C2) — à valider sur la cible
 
@@ -467,10 +475,8 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   veille depuis le menu Guide puis réveil ; **Y** reçu pendant un démarrage
   Steam ; tactile sur les tuiles et les segments.
 - [ ] **Alerte de batterie au-dessus d'un jeu, à valider** : visible sous
-  gamescope sans prendre le focus ; sous Sway, `guide_window.cc` compilé avec
-  `gtk-layer-shell` (absent du PC de développement : cette branche n'a pas été
-  compilée) ; pilotes de manette qui n'émettent pas d'uevent quand la charge
-  baisse (pas d'alerte avant le retour au launcher).
+  gamescope sans prendre le focus, et sous Sway ; pilotes de manette qui
+  n'émettent pas d'uevent quand la charge baisse (pas d'alerte avant le retour au launcher).
 - [ ] **Netteté déjà enregistrée** : une valeur écrite dans `perf_profiles.json`
   avant l'inversion se lit à l'envers ; pas de migration, la régler à nouveau.
 - [ ] **Pavé tactile à faire fonctionner** : constaté le 22/12/2026 par Thomas,

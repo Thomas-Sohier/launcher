@@ -201,8 +201,7 @@ their respective publishers; no game is provided with this project.</sub>
   steps, 15% by default; plus a 5% critical alert when above 5%), and a
   separate *Controller low battery warning* (*Off*, or **5% to 25%** in 5%
   steps, 25% by default) when a controller gets low — visible over the game
-  without pausing it or taking its controls (under Sway, requires
-  `gtk-layer-shell`). *Settings › System › Auto
+  without pausing it or taking its controls. *Settings › System › Auto
   eco mode* (off by default) can also cap power (TDP, 10 W by default), frame
   rate (30 FPS by default) and refresh rate (60 Hz) once the battery drops
   below the chosen threshold (15% by default) in game, without touching saved
@@ -377,7 +376,7 @@ leaving Settings closes the keyboard without confirming.
 
 ## Installation
 
-> **Requirements**: the Flutter SDK **≥ 3.47.0** (Dart **≥ 3.9.0**) and a C
+> **Requirements**: the Flutter SDK **≥ 3.47.0** (Dart **≥ 3.9.0**) and a C++
 > compiler are needed to build (see `pubspec.yaml`).
 
 ### Debian 12 + Sway (kiosk session)
@@ -386,7 +385,8 @@ leaving Settings closes the keyboard without confirming.
    ```bash
    sudo apt install \
      sway swaybg swayidle xwayland dbus-user-session seatd foot git \
-     clang cmake ninja-build pkg-config libgtk-3-dev libgtk-layer-shell-dev \
+     clang cmake ninja-build pkg-config libwayland-dev wayland-protocols \
+     libegl-dev libgles-dev libx11-dev libxrandr-dev libxi-dev libxkbcommon-dev \
      libssl-dev libcurl4-openssl-dev libexpat1-dev \
      libavahi-client-dev libavahi-common-dev \
      libavcodec59 libavutil57 libswresample4 libsdl2-2.0-0 \
@@ -403,11 +403,8 @@ leaving Settings closes the keyboard without confirming.
    sudo usermod -aG render kiosk
    ```
 
-2. **Generate the Linux runner** and apply the `app_id = fl_launcher` patch
-   ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)):
-   ```bash
-   flutter create --platforms=linux .
-   ```
+2. **Get the release engine** (Google does not publish one): see
+   [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §2.
 
 3. **Build and deploy**:
    ```bash
@@ -415,7 +412,7 @@ leaving Settings closes the keyboard without confirming.
    ./deploy/install.sh all
 
    # Or step by step:
-   ./deploy/install.sh build         # flutter build linux --release
+   ./deploy/install.sh build         # build_embedder.dart --mode=release
    sudo ./deploy/install.sh binary   # installs to /opt/switch_launcher/
    sudo ./deploy/install.sh system   # autologin, xpadneo, udev, polkit
    ./deploy/install.sh user          # Sway config, systemd service, config.toml
@@ -438,7 +435,7 @@ procedure (remote build, copying the bundle, restoring) is in
 [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md).
 
 ```bash
-# Once the bundle is copied to ~/.local/lib/switch-launcher/:
+# Once the bundle is copied to ~/.local/lib/switch-launcher-embedder/ (or built in this clone):
 ./deploy/install.sh bazzite         # enables the dedicated session + "Switch Launcher" desktop entry
 steamosctl switch-to-game-mode      # opens the launcher
 ./deploy/install.sh bazzite-remove  # restores the original game mode
@@ -591,7 +588,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Guide button not detected | Permissions on `/dev/input/event*` (`input` group or udev rule) and the binding learned in *Settings › Controllers* |
 | The screen does not turn off when idle (game session) | The *Screen off* row only appears with `XDG_CURRENT_DESKTOP=gamescope` in the launcher's environment; otherwise, check `launcher.log` (`screen:`) and run `gamescopectl drm_sleep_internal_screen 1` / `0` by hand |
 | The *Charge limit* row is missing or refuses to change | `upower -d` must show `charge-threshold-supported: yes`; the current state is in brackets in `/sys/class/power_supply/BAT*/charge_types` (`Long_Life` = limited). Otherwise, check `launcher.log` (`charge limit`) |
-| Launcher misplaced under Sway | `app_id = fl_launcher` patch ([`docs/linux-runner-patch.md`](docs/linux-runner-patch.md)) |
+| Launcher misplaced under Sway | `swaymsg -t get_tree` must show `app_id: fl_launcher`, which `deploy/sway/config` expects: start the launcher with `--backend wayland` (under X11 the window has a class instead) |
 | Blurry text | `swaymsg -t get_outputs`: keep `scale 1` in Sway and use *Interface size* |
 | Launcher screen or empty window while the game is running (gamescope) | `DISPLAY=:0 xprop -root GAMESCOPE_FOCUSED_WINDOW` then `xprop -id <game window> STEAM_GAME`: the game window must carry the base layer's appid. The launcher sets it on every window opened by the application's process group (an AppImage frontend that starts the real game); see [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §5 |
 | Linux game / `.exe` that does not start | `+x` bit, partition not mounted `noexec`, dependencies (`ldd`), or `exe_runner` present in the service's `PATH`. With `umu-run`, the first start may download GE-Proton: the window is awaited for 3 minutes |
@@ -648,10 +645,9 @@ These documents are in French.
 | [`docs/regles-de-gestion.md`](docs/regles-de-gestion.md) | Numbered functional rules (`RG-…`), with the related code and tests |
 | [`docs/ui-architecture.md`](docs/ui-architecture.md) | Screen organization, theme system (`context.style`) and logging (`shared/logging/`) |
 | [`docs/monorepo.md`](docs/monorepo.md) | Split of the `packages/launcher_*` packages (input, system, `launcher_ui`) |
-| [`docs/guide-window.md`](docs/guide-window.md) | Guide window (`gtk-layer-shell`) and input isolation |
+| [`docs/guide-window.md`](docs/guide-window.md) | Native embedder, Guide window and input isolation |
 | [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) | Deployment, testing and restoring on Legion Go / Bazzite |
 | [`docs/legion_go_tests.md`](docs/legion_go_tests.md) | Real-device tests to run on the Legion Go (checkboxes, power and memory readings) |
-| [`docs/linux-runner-patch.md`](docs/linux-runner-patch.md) | GTK patch `app_id = fl_launcher` |
 | [`docs/audit-performance.md`](docs/audit-performance.md) | Performance audit notes |
 | [`TODO.md`](TODO.md) · [`BUGS.md`](BUGS.md) | Product tracking (what remains to do) and known bugs |
 | [`docs/archive/`](docs/archive/README.md) | Finished plans and backlogs, no longer maintained |
