@@ -6,6 +6,9 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
+import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
@@ -13,6 +16,7 @@ import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
+import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 class _FakeConfig extends ConfigNotifier {
@@ -21,6 +25,23 @@ class _FakeConfig extends ConfigNotifier {
     settings: const Settings(language: 'fr'),
     sections: const [],
   );
+}
+
+class _Blanker extends ScreenBlanker {
+  _Blanker()
+    : super(
+        screen: const UnsupportedScreenPower(),
+        readBrightness: () async => null,
+        writeBrightness: (_) async {},
+      );
+
+  final pressed = <Object>[];
+
+  @override
+  bool press(Object key) {
+    pressed.add(key);
+    return super.press(key);
+  }
 }
 
 void main() {
@@ -65,6 +86,67 @@ void main() {
       );
     },
   );
+
+  group('rebuild', () {
+    Future<(ProviderContainer, ManualInputService, List<_Blanker>)>
+    shell() async {
+      final input = ManualInputService();
+      await input.start([]);
+      final blankers = <_Blanker>[];
+      final container = ProviderContainer(
+        overrides: [
+          inputServiceProvider.overrideWithValue(input),
+          appControllerProvider.overrideWithValue(null),
+          lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
+          compositorWarningProvider.overrideWithValue(null),
+          configProvider.overrideWith(_FakeConfig.new),
+          screenBlankerProvider.overrideWith((ref) {
+            blankers.add(_Blanker());
+            return blankers.last;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      addTearDown(input.dispose);
+      await container.read(configProvider.future);
+      container.listen(shellControllerProvider, (_, _) {});
+      return (container, input, blankers);
+    }
+
+    Future<void> tap(ManualInputService input, NavKey key) async {
+      input
+        ..sendKey(key)
+        ..sendKey(key, pressed: false);
+      await pumpEventQueue();
+    }
+
+    test('the current blanker is followed', () async {
+      final (container, input, blankers) = await shell();
+
+      container.invalidate(screenBlankerProvider);
+      await pumpEventQueue();
+      await tap(input, NavKey.down);
+
+      expect(container.read(shellControllerProvider), ShellMode.home);
+      expect(blankers, hasLength(2));
+      expect(blankers.first.pressed, isEmpty);
+      expect(blankers.last.pressed, [NavKey.down]);
+    });
+
+    test('a rebuilt shell keeps its page and handles a key once', () async {
+      final (container, input, blankers) = await shell();
+      container.read(shellControllerProvider.notifier).openSettings();
+
+      container.invalidate(shellControllerProvider);
+      await pumpEventQueue();
+      expect(container.read(shellControllerProvider), ShellMode.settings);
+      final before = container.read(settingsNavProvider).categoryIndex;
+      await tap(input, NavKey.down);
+
+      expect(container.read(settingsNavProvider).categoryIndex, before + 1);
+      expect(blankers.single.pressed, [NavKey.down]);
+    });
+  });
 
   test('ShellController does not ref.watch any *SyncProvider', () {
     final source = File(

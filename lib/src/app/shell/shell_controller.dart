@@ -162,28 +162,32 @@ final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(
 class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   GoRouter get _router => ref.read(goRouterProvider);
 
-  late final ShellInput _feedback;
-  late final HomeInput _home;
-  late final OverlayInput _overlay;
-  late final SettingsInput _settings;
-  late final ControllersInput _controllers;
-  late final GameConfigInput _gameConfig;
-  late final PowerMenuInput _power;
-  late final OptionsMenuInput _options;
-  late final SessionSwitchInput _sessionSwitch;
-  late final QuickMenuInput _quickMenu;
-  late final SwitchGameInput _switchGame;
-  late final CloseGameInput _closeGame;
-  late final RemoveConfirmInput _removeConfirm;
-  late final TextEntryInput _textEntry;
-  late final KeyRepeater _repeater;
-  late final KeyRepeater _volumeRepeater;
-  late final PowerButton _powerButton;
-  late final TouchRouter _touch;
-  late ScreenBlanker _blanker;
+  // Câblage refait à chaque [build] : Riverpod réutilise l'instance du notifier.
+  late ShellInput _feedback;
+  late HomeInput _home;
+  late OverlayInput _overlay;
+  late SettingsInput _settings;
+  late ControllersInput _controllers;
+  late GameConfigInput _gameConfig;
+  late PowerMenuInput _power;
+  late OptionsMenuInput _options;
+  late SessionSwitchInput _sessionSwitch;
+  late QuickMenuInput _quickMenu;
+  late SwitchGameInput _switchGame;
+  late CloseGameInput _closeGame;
+  late RemoveConfirmInput _removeConfirm;
+  late TextEntryInput _textEntry;
+  late KeyRepeater _repeater;
+  late KeyRepeater _volumeRepeater;
+  late PowerButton _powerButton;
+  late TouchRouter _touch;
+
+  ScreenBlanker get _blanker => ref.read(screenBlankerProvider);
 
   @override
   ShellMode build() {
+    // Null au premier build ; ensuite la page affichée, que le routeur garde.
+    final previous = stateOrNull;
     _feedback = ShellInput(ref);
     _home = HomeInput(ref, this);
     _settings = SettingsInput(ref, this);
@@ -226,7 +230,9 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     ref.onDispose(_volumeRepeater.cancel);
     _powerButton = PowerButton(onPress: _sleepFromPowerButton);
 
-    _blanker = ref.watch(screenBlankerProvider);
+    // Suivi sans `watch` : un nouveau blanker ne reconstruit pas le shell.
+    // L'écoute le garde actif, [_blanker] lit le courant.
+    ref.listen(screenBlankerProvider, (_, _) {});
 
     final input = _feedback.input;
     final subs = <StreamSubscription<dynamic>>[
@@ -312,6 +318,13 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       fireImmediately: true,
     );
 
+    if (previous != null) return previous;
+    _startUp();
+    return ShellMode.home;
+  }
+
+  /// Une fois par notifier : avertissements et profil de performance.
+  void _startUp() {
     // Avertissement Sway après initialisation
     final warning = ref.read(compositorWarningProvider);
     if (warning != null) {
@@ -339,8 +352,6 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         unawaited(applier.enterHome());
       });
     }
-
-    return ShellMode.home;
   }
 
   LifecycleControllerPort? get _lifecycle => _feedback.lifecycle;
