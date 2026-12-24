@@ -552,7 +552,9 @@ void main() {
           applier.markTouched(field);
 
           expect(called, 1, reason: 'expected override for ${field.name}');
-          expect(applier.isPowerSourceProfileActive, isFalse);
+          // La couche est retirée : un second réglage ne l'annule plus.
+          applier.markTouched(field);
+          expect(called, 1);
         }
       },
     );

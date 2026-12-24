@@ -200,13 +200,8 @@ class CatDef {
       listsApplications ||
       rows.any((row) => !row.isSectionHeading && row.isShown(machine));
 
-  List<int> get selectableRowIndexes => [
-    for (var i = 0; i < rows.length; i++)
-      if (rows[i].isSelectable || (browsable && !rows[i].isSectionHeading)) i,
-  ];
-
-  /// [selectableRowIndexes] without the rows that are inactive under
-  /// [settings] (`enabledWhen`) or hidden on this machine: the focus skips them.
+  /// The rows that take the cursor: those inactive under [settings]
+  /// (`enabledWhen`) or hidden on this machine are skipped.
   List<int> selectableRowIndexesFor(
     Settings settings, [
     MachineCapabilities machine = const MachineCapabilities(),

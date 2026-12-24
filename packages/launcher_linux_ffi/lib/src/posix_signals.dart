@@ -113,9 +113,4 @@ class PosixSignals {
     if (res == 0) return true;
     return lastErrno == _ePerm;
   }
-
-  bool stopGroup(int pgid) => sendToGroup(pgid, Signals.sigstop);
-  bool contGroup(int pgid) => sendToGroup(pgid, Signals.sigcont);
-  bool termGroup(int pgid) => sendToGroup(pgid, Signals.sigterm);
-  bool killGroup(int pgid) => sendToGroup(pgid, Signals.sigkill);
 }

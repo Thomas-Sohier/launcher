@@ -96,24 +96,6 @@ void main() {
     );
   });
 
-  test('readOptiscalerIni parses sections and ignores comments', () {
-    const raw =
-        '; comment\n'
-        '# another comment\n'
-        '[Upscalers]\n'
-        'Dx11Upscaler=fsr31\n'
-        '\n'
-        '[OutputScaling]\n'
-        'Enabled=false\n'
-        '[RCAS]\n'
-        'Enabled=true\n';
-    expect(LinuxOptiscaler.readOptiscalerIni(raw), {
-      (section: 'Upscalers', key: 'Dx11Upscaler'): 'fsr31',
-      (section: 'OutputScaling', key: 'Enabled'): 'false',
-      (section: 'RCAS', key: 'Enabled'): 'true',
-    });
-  });
-
   test('iniUpdates maps all options and leaves auto options untouched', () {
     expect(LinuxOptiscaler.iniUpdates(const EnhancementValues()), isEmpty);
     expect(

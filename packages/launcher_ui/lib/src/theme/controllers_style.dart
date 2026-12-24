@@ -22,7 +22,6 @@ class ControllersStyle {
       EdgeInsets.fromLTRB(52 * unit, 34 * unit, 52 * unit, 28 * unit);
   final double contentMaxWidth = 1200;
   double get bannerGap => 22 * unit;
-  double get sectionGap => 28 * unit;
   double get sectionTopGap => 34 * unit;
   double get sectionTitleGap => 18 * unit;
 
@@ -48,7 +47,6 @@ class ControllersStyle {
   double get cardTextGap => 5 * unit;
   double get cardMetaGap => 8 * unit;
   double get cardBatteryGap => 12 * unit;
-  double get cardStatusGap => 16 * unit;
   double get cardChevronSize => 28 * unit;
   double get spinnerSize => 22 * unit;
   final double spinnerStroke = 2.5;

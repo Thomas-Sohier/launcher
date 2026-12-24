@@ -320,6 +320,4 @@ class BindingLearner {
     _firstDownAt = null;
     _done = false;
   }
-
-  bool get isComplete => _done;
 }

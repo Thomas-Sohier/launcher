@@ -380,7 +380,7 @@ Le fichier `settings_model.dart` est un point d'entrée des modèles des réglag
 
 Les services Linux et les packages d'entrée conservent leur structure décrite dans [monorepo.md](monorepo.md). Cette réorganisation n'ajoute pas de dépendance des packages vers l'UI. L'agrégation `sectionsProvider` appartient à `features/catalog/` ; `config/` ne fournit que la configuration locale.
 
-Validation depuis la racine : `dart run tool/check.dart`. Les captures existantes restent opt-in avec `--goldens`. Les compteurs `BuildCounter`/`ServiceCallCounter` caractérisent les invalidations dans les tests, sans promettre un coût de rendu.
+Validation depuis la racine : `dart run tool/check.dart`. Les captures existantes restent opt-in avec `--goldens`. Le compteur `BuildCounter` caractérise les invalidations dans les tests, sans promettre un coût de rendu.
 
 ## Journal
 

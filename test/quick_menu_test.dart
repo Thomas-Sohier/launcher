@@ -899,7 +899,6 @@ void main() {
     await pumpEventQueue();
     final applier = c.read(perfProfileApplierProvider);
     expect(applier.isHomePowerSave, isTrue);
-    expect(applier.isHomeOverridden, isFalse);
     expect(port.calls, ['p:custom', 't:8']);
 
     shell.navigate(NavKey.quickMenu);
@@ -909,7 +908,11 @@ void main() {
     shell.navigate(NavKey.right);
     await pumpEventQueue();
     expect(port.calls.last, 't:9');
-    expect(applier.isHomeOverridden, isTrue);
+
+    // Le réglage fait à la main n'est pas repris en quittant l'accueil.
+    port.calls.clear();
+    await applier.restore();
+    expect(port.calls, isEmpty);
   });
 
   test('a failing display write becomes a toast', () async {

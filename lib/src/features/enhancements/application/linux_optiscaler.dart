@@ -204,29 +204,6 @@ class LinuxOptiscaler implements EnhancementPort {
         trimmed.startsWith('#');
   }
 
-  /// Parses `key=value` entries from [content], grouped by their `[Section]`.
-  /// Comments and blank lines are skipped. Keys before any `[Section]` use
-  /// an empty section name.
-  static Map<OptiscalerIniKey, String> readOptiscalerIni(String content) {
-    final result = <OptiscalerIniKey, String>{};
-    var section = '';
-    for (final line in _splitLines(content)) {
-      final text = line.text;
-      if (_isCommentOrBlank(text)) continue;
-      final header = _sectionHeader.firstMatch(text);
-      if (header != null) {
-        section = header.group(1)!.trim();
-        continue;
-      }
-      final eq = text.indexOf('=');
-      if (eq <= 0) continue;
-      final key = text.substring(0, eq).trim();
-      final value = text.substring(eq + 1).trim();
-      result[(section: section, key: key)] = value;
-    }
-    return result;
-  }
-
   /// Updates section-qualified `key=value` pairs in [content], preserving
   /// comments, line order, unmanaged keys, and line endings (`\r\n` or `\n`).
   ///

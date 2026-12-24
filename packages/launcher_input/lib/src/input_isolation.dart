@@ -124,8 +124,6 @@ class InputIsolationStatus {
   final int generation;
   final String? message;
   final List<InputDeviceInfo> devices;
-
-  bool get isAcquired => state == InputIsolationState.acquired;
 }
 
 abstract class InputIsolationService {

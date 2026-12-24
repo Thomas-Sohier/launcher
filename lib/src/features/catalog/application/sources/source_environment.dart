@@ -66,12 +66,6 @@ class SourceEnvironment {
     for (final dir in flatpakExports) p.posix.join(dir, 'applications'),
   ];
 
-  /// Every folder holding `.desktop` files.
-  List<String> get applicationDirs => [
-    ...desktopApplicationDirs,
-    ...flatpakApplicationDirs,
-  ];
-
   /// Every data directory an icon theme may live in.
   List<String> get iconDataDirs => [dataHome, ...dataDirs, ...flatpakExports];
 }

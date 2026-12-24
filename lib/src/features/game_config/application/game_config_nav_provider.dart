@@ -140,31 +140,6 @@ final gameConfigCategoryItemsProvider = Provider<List<GameConfigItem>>((ref) {
   );
 });
 
-/// Dynamic ordered items across all visible categories in the current mode,
-/// filtered by detected enhancement systems and the selected game's source.
-final gameConfigItemsProvider = Provider<List<GameConfigItem>>((ref) {
-  final mode = ref.watch(gameConfigNavProvider.select((n) => n.mode));
-  final missing = ref.watch(missingEnhancementsProvider);
-  final includeControllerProfile = ref
-      .watch(controllerProfilePortProvider)
-      .isSupported;
-  final completeMode = ref.watch(
-    settingsProvider.select((s) => s.quickMenuComplete),
-  );
-  final game = mode.game;
-  final effectiveGyro = ref.watch(
-    controllerProfilesProvider.select((p) => p.gyroFor(game?.id)),
-  );
-  return buildGameConfigItems(
-    includeResetAll: !mode.isGlobal,
-    missing: missing,
-    gameSource: game?.source.kind,
-    includeControllerProfile: includeControllerProfile,
-    includeGyroFallbackDetails: effectiveGyro.isFallback,
-    completeMode: completeMode,
-  );
-});
-
 /// Per-option obstacle reasons for the game open in Per-game mode.
 final gameConfigObstaclesProvider = FutureProvider.autoDispose
     .family<ValueMap<String, String>, CatalogApplication>((ref, game) async {

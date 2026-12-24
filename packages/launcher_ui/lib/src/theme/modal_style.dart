@@ -43,9 +43,6 @@ class ModalStyle {
   /// Gap between a panel's last row (or the header rule) and its edges.
   double get itemInset => 14 * unit;
 
-  /// Gap between a panel and the hints drawn under it.
-  double get hintsGap => 30 * unit;
-
   /// Glyph in a panel header.
   double get headerIconSize => 30 * unit * 1.6;
   double get headerIconGap => 34 * unit * .6;
@@ -63,10 +60,6 @@ class ModalStyle {
 
   /// Inside a row of fixed height.
   EdgeInsets get itemPadding => EdgeInsets.symmetric(horizontal: 34 * unit);
-
-  /// Inside a row that grows with its content (quick menu).
-  EdgeInsets get itemPaddingTall =>
-      EdgeInsets.symmetric(horizontal: 34 * unit, vertical: 14 * unit);
 
   /// Gap between buttons in the hints row.
   double get hintGap => 34 * unit;
@@ -147,7 +140,6 @@ class ModalStyle {
       EdgeInsets.fromLTRB(22 * unit, 4 * unit, 22 * unit, 8 * unit);
   EdgeInsets get quickInfoPadding =>
       EdgeInsets.symmetric(horizontal: 16 * unit, vertical: 9 * unit);
-  double get quickInfoGap => 5 * unit;
 
   /// Full-width recessed section wrapping expanded Advanced or Graphics engine
   /// controls.
@@ -231,7 +223,6 @@ class ModalStyle {
   EdgeInsets get quickTabsMargin =>
       EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 12 * unit);
   double get quickTabHeight => 34 * unit;
-  double get quickTabGap => 8 * unit;
   EdgeInsets get perfCardPadding => EdgeInsets.all(16 * unit);
   EdgeInsets get perfBodyPadding =>
       EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 12 * unit);

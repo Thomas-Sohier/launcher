@@ -1,7 +1,6 @@
 // Portable values. Numeric codes retain Linux evdev semantics for config compatibility.
 const int evSyn = 0x00;
 const int evKey = 0x01;
-const int evRel = 0x02;
 const int evAbs = 0x03;
 
 class InputEvent {
@@ -11,7 +10,6 @@ class InputEvent {
   final int code;
   final int value;
 
-  bool get isSyn => type == evSyn;
   bool get isKey => type == evKey;
   bool get isAbs => type == evAbs;
 

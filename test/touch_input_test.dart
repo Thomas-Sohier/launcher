@@ -357,7 +357,7 @@ void main() {
       addTearDown(container.dispose);
       final nav = container.read(settingsNavProvider.notifier);
       final category = kSettingsSchema.first;
-      final selectable = category.selectableRowIndexes;
+      final selectable = category.selectableRowIndexesFor(const Settings());
 
       expect(nav.selectRow(selectable.last), isTrue);
       expect(container.read(settingsNavProvider).onContent, isTrue);

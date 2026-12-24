@@ -170,24 +170,6 @@ class ConfigNotifier extends AsyncNotifier<LauncherConfig> {
     });
   }
 
-  /// Sauvegarde complète de la configuration (settings + menus) avec écriture atomique.
-  Future<void> saveConfig(LauncherConfig newConfig) {
-    final loader = _loader;
-    return _enqueue(() async {
-      try {
-        await loader.save(newConfig);
-        _publish(newConfig);
-      } catch (e, st) {
-        Log.config.severe(
-          'Failed to save config to ${loader.configPath}',
-          e,
-          st,
-        );
-        rethrow;
-      }
-    });
-  }
-
   /// Réécrit les sections de menu (entrées ajoutées ou retirées à la main) en
   /// gardant les paramètres tels qu'ils sont sur le disque, sauf si
   /// [changeSettings] les modifie dans la même écriture.

@@ -473,7 +473,6 @@ void main() {
         await home.enterHome();
         expect(log, ['hz:60', 'fps:60', 'prof:custom', 'tdp:8']);
         expect(home.isHomePowerSave, isTrue);
-        expect(home.isHomeOverridden, isFalse);
         expect(home.appliedId, isNull);
         // Saved global profile untouched.
         expect(saved.global.refreshRate, 144);
@@ -679,7 +678,6 @@ void main() {
         );
         home.markTouched(PerfField.performanceProfile);
         home.markTouched(PerfField.tdpWatts);
-        expect(home.isHomeOverridden, isTrue);
 
         // Duplicate enterHome must not re-cap TDP to 8 W.
         log.clear();
@@ -694,7 +692,6 @@ void main() {
         log.clear();
         await home.enterHome();
         expect(home.isHomePowerSave, isTrue);
-        expect(home.isHomeOverridden, isFalse);
         expect(log, ['prof:custom', 'tdp:18', 'hz:60', 'fps:60', 'tdp:8']);
       });
 

@@ -163,14 +163,6 @@ class FocusState {
 
   // --- Helpers de requêtage pour les sélecteurs UI (0 rebuild) -------------
 
-  /// Vrai si le dock a le focus global ET que cet index précis est survolé.
-  bool isDockFocused(int index) =>
-      region == FocusRegion.dock && dockIndex == index;
-
-  /// Vrai si la grille a le focus global ET que cette tuile précise est survolée.
-  bool isTileFocused(int index) =>
-      region == FocusRegion.tiles && tileIndex == index;
-
   bool get isDockRegion => region == FocusRegion.dock;
   bool get isTilesRegion => region == FocusRegion.tiles;
 

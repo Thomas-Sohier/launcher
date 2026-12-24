@@ -90,7 +90,6 @@ class PerfProfileApplier {
   /// Champs écrits ou touchés à la main, à rétablir en revenant au neutre.
   final _dirty = <PerfField>{};
   final _held = <PerfField, _Held>{};
-  bool _homeOverridden = false;
 
   /// Avance quand une couche est annulée à la main : un passage en cours
   /// s'arrête d'écrire.
@@ -107,12 +106,6 @@ class PerfProfileApplier {
 
   /// True while an automatic Battery Eco cap is registered.
   bool get isEcoCapActive => _eco != null;
-
-  /// True while an automatic AC/Battery power-source profile is registered.
-  bool get isPowerSourceProfileActive => _powerSource != null;
-
-  /// True if the user manually tweaked a perf setting during this Home visit.
-  bool get isHomeOverridden => _homeOverridden;
 
   Future<Object?> _tail = Future.value();
 
@@ -229,7 +222,6 @@ class PerfProfileApplier {
           dropped = {field, PerfField.tdpWatts};
         }
         _dirty.removeAll(dropped);
-        _homeOverridden = true;
         Log.perf.info('home power-save: manual override on ${field.name}');
       case _Game():
         if (field == PerfField.performanceProfile ||
@@ -394,7 +386,6 @@ class PerfProfileApplier {
     _context = const _Neutral();
     _dirty.clear();
     _held.clear();
-    _homeOverridden = false;
     if (fields.isEmpty) return const [];
     Log.perf.info(
       'restoring global profile '

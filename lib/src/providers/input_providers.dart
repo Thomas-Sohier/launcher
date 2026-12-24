@@ -184,8 +184,3 @@ final gamepadCountProvider = Provider<int>((ref) {
     connectedGamepadsProvider.select((gamepads) => gamepads.length),
   );
 });
-
-/// Indicateur booléen haute performance pour l'UI (ex: warning "Aucune manette").
-final hasGamepadProvider = Provider<bool>((ref) {
-  return ref.watch(gamepadCountProvider.select((count) => count > 0));
-});

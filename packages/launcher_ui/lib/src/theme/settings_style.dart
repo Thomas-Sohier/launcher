@@ -37,12 +37,10 @@ class SettingsStyle {
 
   double get headerHeight => 104 * unit;
   double get headerHorizontalPadding => 48 * unit;
-  double get headerIconBox => 46 * unit;
   double get headerIconSize => 40 * unit;
   double get headerGap => 18 * unit;
   double get sidebarTopPadding => 20 * unit;
   double get sidebarBottomPadding => 18 * unit;
-  double get sidebarDividerInset => 30 * unit;
   double get sidebarItemHeight => 66 * unit;
   double get sidebarItemHorizontalMargin => 14 * unit;
   double get sidebarItemVerticalMargin => 3 * unit;
@@ -54,7 +52,6 @@ class SettingsStyle {
   double get sidebarSectionRuleBottomPadding => 10 * unit;
   double get sidebarSectionBottomPadding => 4 * unit;
   double get breadcrumbSeparatorGap => 6 * unit;
-  double get chevronSize => 27 * unit;
   double get valueChevronSize => 24 * unit;
   double get stepperTextMinWidth => 52 * unit;
   double get contentHorizontalPadding => 52 * unit;
@@ -101,14 +98,10 @@ class SettingsStyle {
   double get footerHorizontalPadding => 42 * unit;
   double get footerHintGap => 30 * unit;
   double get hintButtonSize => 30 * unit;
-  double get hintButtonBorderWidth => 1.5 * unit;
   double get hintGap => 9 * unit;
   double get cornerRadius => 3 * unit;
   double get learningCornerRadius => 4 * unit;
   double get focusBorderWidth => 3 * unit;
-  double get focusGlowRadius => 10 * unit;
-  double get headerGlowRadius => 14 * unit;
-  double get learningGlowRadius => 22 * unit;
 
   // --- Derived dimensions ---------------------------------------------------
 

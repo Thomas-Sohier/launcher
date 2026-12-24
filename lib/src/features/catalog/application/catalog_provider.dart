@@ -14,11 +14,6 @@ import 'package:switch_launcher/src/features/catalog/models/library_filter.dart'
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
-import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
-
-final catalogServiceCallCounterProvider = Provider<ServiceCallCounter>(
-  (_) => ServiceCallCounter(),
-);
 
 /// The catalogue's applications by origin, hidden tiles removed, and all of
 /// them in one list.
