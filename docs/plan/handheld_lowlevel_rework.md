@@ -128,7 +128,7 @@ native/
     - `aboveApplicationsOnly` → retourne `bool`, toujours `false` : les deux backends dessinent aussi le Guide au-dessus de l'accueil
     - `show` / `showNotice` / `hide` → pilote `SurfaceBackend::setVisible(...)`
   - Implémenter `input_router.cc` :
-    - Clavier Wayland (`wl_keyboard` + `xkbcommon`) et X11 (`KeyPress`/`KeyRelease`) → `FlutterEngineSendKeyEvent` (avec `view_id`).
+    - Clavier Wayland (`wl_keyboard` + `xkbcommon`) et X11 (`KeyPress`/`KeyRelease`) → `FlutterEngineSendKeyEvent` (sans `view_id` : l'API clavier n'en a pas) puis `flutter/keyevent`.
     - Tactile (`wl_touch`) et pointeur (`wl_pointer` / X11 `ButtonPress`/`MotionNotify`) → `FlutterEngineSendPointerEvent` (avec `view_id`).
     - Note : la manette continue de passer par `InputPlumber` / `evdev` côté Dart (en Phase 1).
   - Côté Dart : possibilité de désactiver `SurfaceTrace` quand le runner annonce qu'il n'en a pas besoin (ou le garder no-op si l'embedder unmappe proprement).

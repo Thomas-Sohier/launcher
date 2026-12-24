@@ -332,6 +332,22 @@ void WaylandBackend::dispatchEvents(bool readable) {
   connection_.dispatch(readable);
 }
 
+std::optional<ViewId> WaylandBackend::viewOf(wl_surface* surface) const {
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  for (const auto& [id, view] : views_.views) {
+    if (view.surface->surface == surface) {
+      return id;
+    }
+  }
+  return std::nullopt;
+}
+
+void WaylandBackend::keyboardInput(const KeyboardInput& input) {
+  if (keyboard_handler_) {
+    keyboard_handler_(input);
+  }
+}
+
 void* WaylandBackend::resolveGlProc(const char* name) const {
   return EglSession::resolveGlProc(name);
 }
@@ -490,10 +506,7 @@ void WaylandBackend::shutdown() {
   }
   outputs_.clear();
   main_output_ = nullptr;
-  if (seat_ != nullptr) {
-    wl_seat_destroy(seat_);
-    seat_ = nullptr;
-  }
+  seat_.reset();
   if (compositor_ != nullptr) {
     wl_compositor_destroy(compositor_);
     compositor_ = nullptr;
@@ -521,8 +534,11 @@ void WaylandBackend::onRegistryGlobal(void* data,
                          std::min(version, 4u)));
   } else if (std::strcmp(interface, wl_seat_interface.name) == 0 &&
              self->seat_ == nullptr) {
-    self->seat_ = static_cast<wl_seat*>(wl_registry_bind(
-        registry, name, &wl_seat_interface, std::min(version, 7u)));
+    self->seat_ = std::make_unique<WaylandSeat>(
+        static_cast<wl_seat*>(wl_registry_bind(
+            registry, name, &wl_seat_interface,
+            std::min(version, WaylandSeat::kMaxVersion))),
+        *static_cast<WaylandSeatOwner*>(self));
   } else if (std::strcmp(interface, wl_output_interface.name) == 0) {
     auto output = std::make_unique<Output>();
     output->name = name;
@@ -682,11 +698,15 @@ void WaylandBackend::onLayerSurfaceClosed(void* data,
   auto* surface = static_cast<Surface*>(data);
   WaylandBackend* self = surface->owner;
   const ViewId id = surface->id;
-  const std::lock_guard<std::mutex> lock(self->views_.mutex);
-  if (Views::View* view = self->views_.find(id)) {
-    self->destroyView(*view->surface);
-    self->views_.views.erase(id);  // Frees `surface`.
+  {
+    const std::lock_guard<std::mutex> lock(self->views_.mutex);
+    if (Views::View* view = self->views_.find(id)) {
+      self->destroyView(*view->surface);
+      self->views_.views.erase(id);  // Frees `surface`.
+    }
   }
+  // The compositor sends no leave for a destroyed surface.
+  self->keyboardInput(KeyboardViewGone{.view = id});
 }
 
 void WaylandBackend::onUnmapSynced(void* data,

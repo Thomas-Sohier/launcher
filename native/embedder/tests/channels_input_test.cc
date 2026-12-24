@@ -443,100 +443,6 @@ void testMouseSequences() {
   CHECK(router.mouseButtons() == 0);
 }
 
-void testKeyboardMapping() {
-  InputRouter router;
-
-  // Navigation keys used by NavigationInputRegion.
-  const auto up = router.translateEvdevKey(kMainViewId, 103, KeyPhase::kDown, 1);
-  CHECK(up.has_value());
-  CHECK(up->physical_key == 0x00070052ULL);
-  CHECK(up->logical_key == 0x00100000304ULL);
-  CHECK(up->character.empty());
-
-  const auto down = router.translateEvdevKey(kMainViewId, 108, KeyPhase::kDown, 2);
-  CHECK(down.has_value());
-  CHECK(down->physical_key == 0x00070051ULL);
-  CHECK(down->logical_key == 0x00100000301ULL);
-
-  const auto left = router.translateEvdevKey(kMainViewId, 105, KeyPhase::kDown, 3);
-  CHECK(left.has_value());
-  CHECK(left->physical_key == 0x00070050ULL);
-  CHECK(left->logical_key == 0x00100000302ULL);
-
-  const auto right = router.translateEvdevKey(kMainViewId, 106, KeyPhase::kDown, 4);
-  CHECK(right.has_value());
-  CHECK(right->physical_key == 0x0007004fULL);
-  CHECK(right->logical_key == 0x00100000303ULL);
-
-  const auto enter = router.translateEvdevKey(kGuideViewId, 28, KeyPhase::kDown, 5);
-  CHECK(enter.has_value());
-  CHECK(enter->view_id == kGuideViewId);
-  CHECK(enter->physical_key == 0x00070028ULL);
-  CHECK(enter->logical_key == 0x0010000000dULL);
-
-  const auto kp_enter = router.translateEvdevKey(kMainViewId, 96, KeyPhase::kDown, 6);
-  CHECK(kp_enter.has_value());
-  CHECK(kp_enter->physical_key == 0x00070058ULL);
-  CHECK(kp_enter->logical_key == 0x0020000020dULL);
-
-  const auto esc = router.translateEvdevKey(kMainViewId, 1, KeyPhase::kDown, 7);
-  CHECK(esc.has_value());
-  CHECK(esc->physical_key == 0x00070029ULL);
-  CHECK(esc->logical_key == 0x0010000001bULL);
-
-  const auto backspace = router.translateEvdevKey(kMainViewId, 14, KeyPhase::kDown, 8);
-  CHECK(backspace.has_value());
-  CHECK(backspace->physical_key == 0x0007002aULL);
-  CHECK(backspace->logical_key == 0x00100000008ULL);
-
-  const auto page_up = router.translateEvdevKey(kMainViewId, 104, KeyPhase::kDown, 9);
-  CHECK(page_up.has_value());
-  CHECK(page_up->physical_key == 0x0007004bULL);
-  CHECK(page_up->logical_key == 0x00100000308ULL);
-
-  const auto page_down = router.translateEvdevKey(kMainViewId, 109, KeyPhase::kDown, 10);
-  CHECK(page_down.has_value());
-  CHECK(page_down->physical_key == 0x0007004eULL);
-  CHECK(page_down->logical_key == 0x00100000307ULL);
-
-  const auto key_x = router.translateEvdevKey(kMainViewId, 45, KeyPhase::kDown, 11);
-  CHECK(key_x.has_value());
-  CHECK(key_x->physical_key == 0x0007001bULL);
-  CHECK(key_x->logical_key == static_cast<uint64_t>('x'));
-  CHECK(key_x->character == "x");
-
-  const auto key_y = router.translateEvdevKey(kMainViewId, 21, KeyPhase::kDown, 12,
-                                              std::nullopt, true);
-  CHECK(key_y.has_value());
-  CHECK(key_y->physical_key == 0x0007001cULL);
-  CHECK(key_y->logical_key == static_cast<uint64_t>('y'));
-  CHECK(key_y->character == "Y");
-
-  // Explicit character override (from xkbcommon) and key-up suppresses text.
-  const auto key_up_x = router.translateEvdevKey(kMainViewId, 45, KeyPhase::kUp, 13, "x");
-  CHECK(key_up_x.has_value() && key_up_x->character.empty());
-
-  const auto custom_char =
-      router.translateEvdevKey(kMainViewId, 30, KeyPhase::kDown, 14, "é");
-  CHECK(custom_char.has_value() && custom_char->character == "é");
-
-  const auto suppressed =
-      router.translateEvdevKey(kMainViewId, 30, KeyPhase::kDown, 15, "");
-  CHECK(suppressed.has_value() && suppressed->character.empty());
-
-  // Space & F1 & minus.
-  const auto space = router.translateEvdevKey(kMainViewId, 57, KeyPhase::kDown, 16);
-  CHECK(space.has_value() && space->physical_key == 0x0007002cULL &&
-        space->logical_key == 0x20ULL && space->character == " ");
-
-  const auto f1 = router.translateEvdevKey(kMainViewId, 59, KeyPhase::kDown, 17);
-  CHECK(f1.has_value() && f1->physical_key == 0x0007003aULL &&
-        f1->logical_key == 0x00100000801ULL);
-
-  // Unknown keycode.
-  CHECK(!router.translateEvdevKey(kMainViewId, 9999, KeyPhase::kDown, 18).has_value());
-}
-
 }  // namespace
 
 int main() {
@@ -545,7 +451,6 @@ int main() {
   testGuideWindowChannel();
   testTouchSequences();
   testMouseSequences();
-  testKeyboardMapping();
 
   if (g_failures > 0) {
     std::cerr << g_failures << " test check(s) failed.\n";

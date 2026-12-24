@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 
+#include "keyboard.h"
 #include "termination.h"
 #include "view_state.h"
 
@@ -16,6 +17,8 @@ using PointerEventHandler =
 // A view got a new size, or may now be presented: it needs its metrics sent
 // and a frame.
 using ViewChangedHandler = std::function<void(ViewId)>;
+
+using KeyboardHandler = std::function<void(const KeyboardInput&)>;
 
 // The main window was closed, or the display server is gone.
 using StopHandler = std::function<void(StopReason)>;
@@ -62,6 +65,7 @@ class SurfaceBackend {
   virtual void setPointerEventHandler(PointerEventHandler /*handler*/) {}
   virtual void setViewChangedHandler(ViewChangedHandler /*handler*/) {}
   virtual void setStopHandler(StopHandler /*handler*/) {}
+  virtual void setKeyboardHandler(KeyboardHandler /*handler*/) {}
 };
 
 }  // namespace switch_launcher::embedder

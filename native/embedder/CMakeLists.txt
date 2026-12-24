@@ -26,6 +26,7 @@ pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
 pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl)
 pkg_check_modules(GLESV2 REQUIRED IMPORTED_TARGET glesv2)
 pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11)
+pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(XRANDR IMPORTED_TARGET xrandr)
 pkg_check_modules(XI IMPORTED_TARGET xi)
 
@@ -135,11 +136,11 @@ set(EMBEDDER_CORE_SOURCES
   src/channels.cc
   src/frame_pacer.cc
   src/input_router.cc
+  src/keyboard.cc
+  src/wayland_seat.cc
   src/termination.cc
   src/wayland_connection.cc
 )
-pkg_check_modules(XKBCOMMON IMPORTED_TARGET xkbcommon)
-
 add_library(switch_launcher_embedder_core STATIC ${EMBEDDER_CORE_SOURCES})
 target_compile_options(switch_launcher_embedder_core PRIVATE -Wall -Wextra -Werror)
 target_include_directories(switch_launcher_embedder_core PUBLIC
@@ -153,6 +154,7 @@ target_link_libraries(switch_launcher_embedder_core PUBLIC
   PkgConfig::EGL
   PkgConfig::GLESV2
   PkgConfig::X11
+  PkgConfig::XKBCOMMON
 )
 if(XRANDR_FOUND)
   target_compile_definitions(switch_launcher_embedder_core PRIVATE SWITCH_LAUNCHER_HAVE_XRANDR=1)
@@ -161,10 +163,6 @@ endif()
 if(XI_FOUND)
   target_compile_definitions(switch_launcher_embedder_core PRIVATE SWITCH_LAUNCHER_HAVE_XI=1)
   target_link_libraries(switch_launcher_embedder_core PUBLIC PkgConfig::XI)
-endif()
-if(XKBCOMMON_FOUND)
-  target_compile_definitions(switch_launcher_embedder_core PUBLIC SWITCH_LAUNCHER_HAVE_XKBCOMMON=1)
-  target_link_libraries(switch_launcher_embedder_core PUBLIC PkgConfig::XKBCOMMON)
 endif()
 
 if(FLUTTER_ENGINE_FOUND)

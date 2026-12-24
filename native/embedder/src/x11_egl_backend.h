@@ -62,6 +62,9 @@ class X11EglBackend final : public SurfaceBackend {
   void setViewChangedHandler(ViewChangedHandler handler) override {
     view_changed_ = std::move(handler);
   }
+  void setKeyboardHandler(KeyboardHandler handler) override {
+    keyboard_handler_ = std::move(handler);
+  }
   void setStopHandler(StopHandler handler) override {
     stop_handler_ = std::move(handler);
   }
@@ -98,6 +101,7 @@ class X11EglBackend final : public SurfaceBackend {
   void watchConnection();
   void reportLoss();
   void drainEvents();
+  void sendKeyboard(const KeyboardInput& input);
   void internAtoms();
   MonitorRect queryPrimaryMonitor() const;
   void applyWindowHints(unsigned long window, const MonitorRect& rect);
@@ -117,6 +121,7 @@ class X11EglBackend final : public SurfaceBackend {
   // Of the primary monitor, read again on every screen change.
   double refresh_hz_ = 0.0;
   StopHandler stop_handler_;
+  KeyboardHandler keyboard_handler_;
   std::atomic<Connection> connection_{Connection::kAlive};
 
   _XDisplay* display_ = nullptr;

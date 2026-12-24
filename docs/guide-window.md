@@ -187,6 +187,20 @@ Sous X11, Xlib appelle `exit()` à la perte du serveur. Son gestionnaire de
 sortie est remplacé (`XSetIOErrorExitHandler`, libX11 1.7) pour ne pas sauter
 ce nettoyage.
 
+### Entrées
+
+**Clavier.** Chaque touche part par `FlutterEngineSendKeyEvent`, suivie du
+message `flutter/keyevent` au format GTK : sans lui le framework garde la
+touche en attente. La touche logique et le caractère suivent la disposition
+(xkbcommon sous Wayland, Xlib sous X11). `Keyboard` tient les touches
+enfoncées : à la perte du focus clavier, ou quand la surface est détruite,
+elles sont relâchées (événements `synthesized`) et la répétition s'arrête.
+Sous Wayland la répétition est faite par l'embedder selon `repeat_info` ; sous
+X11 par le serveur (auto-répétition détectable). Une touche déjà enfoncée quand
+le focus arrive est ignorée. Les événements clavier de Flutter n'ont pas de
+vue : le compositeur choisit la surface, le framework le nœud qui a le focus.
+Les touches mortes ne composent pas de caractère.
+
 Validé sur Legion Go le 23/12/2026 en release (2560×1600 @ 144 Hz : accueil à
 **`raster p95 1,8 ms`**, `build p95 0,5–0,8 ms`, menus Guide et rapide en
 surimpression sur jeu). Déploiement opt-in via `bazzite-embedder` (voir

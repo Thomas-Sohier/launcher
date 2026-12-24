@@ -4,6 +4,7 @@
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <X11/XKBlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -63,6 +64,8 @@ bool X11EglBackend::initialize() {
   screen_ = DefaultScreen(display_);
   root_window_ = static_cast<unsigned long>(RootWindow(display_, screen_));
   internAtoms();
+  // An auto-repeat is then a press without release, not a release and a press.
+  XkbSetDetectableAutoRepeat(display_, True, nullptr);
 
 #ifdef SWITCH_LAUNCHER_HAVE_XRANDR
   int xrandr_error_base = 0;
@@ -267,7 +270,7 @@ bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
   swa.border_pixel = 0;
   swa.background_pixel = 0;
   swa.event_mask = StructureNotifyMask | ExposureMask | KeyPressMask |
-                   KeyReleaseMask | ButtonPressMask | ButtonReleaseMask |
+                   KeyReleaseMask | FocusChangeMask | ButtonPressMask | ButtonReleaseMask |
                    PointerMotionMask | EnterWindowMask | LeaveWindowMask;
 
   const unsigned long mask =
@@ -639,6 +642,44 @@ void X11EglBackend::drainEvents() {
         }
         break;
       }
+      case KeyPress:
+      case KeyRelease: {
+        KeySym keysym = NoSymbol;
+        char text[8];
+        // Applies the layout and its levels; the character is derived later.
+        XLookupString(&ev.xkey, text, sizeof(text), &keysym, nullptr);
+        // X keycodes are evdev codes shifted by 8.
+        const uint32_t evdev = ev.xkey.keycode - 8;
+        const uint32_t modifiers = gdkModifiers(ev.xkey.state);
+        if (ev.type == KeyPress) {
+          sendKeyboard(PressedKey{
+              .evdev = evdev,
+              .keysym = static_cast<uint32_t>(keysym),
+              .modifiers = modifiers,
+              .repeat = std::nullopt});
+        } else {
+          sendKeyboard(ReleasedKey{
+              .evdev = evdev, .modifiers = modifiers});
+        }
+        break;
+      }
+      case FocusIn:
+      case FocusOut: {
+        // NotifyPointer only says that the pointer is over us.
+        if (ev.xfocus.detail == NotifyPointer) {
+          break;
+        }
+        const auto id =
+            findByWindow(static_cast<unsigned long>(ev.xfocus.window));
+        if (id) {
+          sendKeyboard(KeyboardFocus{
+              .view = ev.type == FocusIn ? id : std::nullopt});
+        }
+        break;
+      }
+      case MappingNotify:
+        XRefreshKeyboardMapping(&ev.xmapping);
+        break;
       case EnterNotify: {
         const auto id =
             findByWindow(static_cast<unsigned long>(ev.xcrossing.window));
@@ -716,6 +757,12 @@ void X11EglBackend::drainEvents() {
     }
   }
   reportLoss();
+}
+
+void X11EglBackend::sendKeyboard(const KeyboardInput& input) {
+  if (keyboard_handler_) {
+    keyboard_handler_(input);
+  }
 }
 
 void* X11EglBackend::resolveGlProc(const char* name) const {

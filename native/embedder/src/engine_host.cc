@@ -498,6 +498,8 @@ bool EngineHost::start(const EngineHostConfig& config) {
       [this](const std::vector<NormalizedPointerEvent>& events) {
         sendPointerEvents(events);
       });
+  backend_.setKeyboardHandler(
+      [this](const KeyboardInput& input) { handleKeyboard(input); });
   backend_.setViewChangedHandler([this](ViewId id) { refreshView(id); });
   backend_.setStopHandler([this](StopReason reason) {
     if (reason == StopReason::kDisplayLost) {
@@ -700,6 +702,66 @@ bool EngineHost::sendPointerEvents(
                                        flutter_events.size()) == kSuccess;
 #else
   return true;
+#endif
+}
+
+void EngineHost::handleKeyboard(const KeyboardInput& input) {
+  if (running_) {
+    applyKeyboard(
+        running_->keyboard.handle(input, EventLoop::monotonicNowNs()));
+  }
+}
+
+void EngineHost::applyKeyboard(const Keyboard::Output& output) {
+  for (const KeyEvent& event : output.events) {
+    sendKeyEvent(event);
+  }
+  if (output.wake_at_ns) {
+    // A task for a repetition since cancelled finds nothing due.
+    event_loop_.postTask(*output.wake_at_ns, [this] {
+      if (running_) {
+        applyKeyboard(running_->keyboard.tick(EventLoop::monotonicNowNs()));
+      }
+    });
+  }
+}
+
+void EngineHost::sendKeyEvent(const KeyEvent& event) {
+#if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
+  if (!running_ || running_->engine == nullptr) {
+    return;
+  }
+  FlutterKeyEvent fe{};
+  fe.struct_size = sizeof(FlutterKeyEvent);
+  fe.timestamp = static_cast<double>(FlutterEngineGetCurrentTime() / 1000);
+  switch (event.phase) {
+    case KeyPhase::kDown:
+      fe.type = kFlutterKeyEventTypeDown;
+      break;
+    case KeyPhase::kUp:
+      fe.type = kFlutterKeyEventTypeUp;
+      break;
+    case KeyPhase::kRepeat:
+      fe.type = kFlutterKeyEventTypeRepeat;
+      break;
+  }
+  fe.physical = event.physical_key;
+  fe.logical = event.logical_key;
+  fe.character = event.character.empty() ? nullptr : event.character.c_str();
+  fe.synthesized = event.synthesized;
+  fe.device_type = kFlutterKeyEventDeviceTypeKeyboard;
+  FlutterEngineSendKeyEvent(asEngine(running_->engine), &fe, nullptr, nullptr);
+
+  // The framework holds the key data until this message.
+  const std::string json = keyMessageJson(event);
+  FlutterPlatformMessage message{};
+  message.struct_size = sizeof(FlutterPlatformMessage);
+  message.channel = "flutter/keyevent";
+  message.message = reinterpret_cast<const uint8_t*>(json.data());
+  message.message_size = json.size();
+  FlutterEngineSendPlatformMessage(asEngine(running_->engine), &message);
+#else
+  (void)event;
 #endif
 }
 

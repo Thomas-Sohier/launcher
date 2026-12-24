@@ -42,3 +42,11 @@ target_link_libraries(termination_test PRIVATE switch_launcher_embedder_core)
 
 add_test(NAME termination_test COMMAND termination_test)
 set_tests_properties(termination_test PROPERTIES TIMEOUT 10)
+
+add_executable(keyboard_test
+  keyboard_test.cc
+)
+target_compile_options(keyboard_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(keyboard_test PRIVATE switch_launcher_embedder_core)
+
+add_test(NAME keyboard_test COMMAND keyboard_test)

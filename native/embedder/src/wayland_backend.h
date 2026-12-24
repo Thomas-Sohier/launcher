@@ -8,6 +8,7 @@
 #include "egl_session.h"
 #include "surface_backend.h"
 #include "wayland_connection.h"
+#include "wayland_seat.h"
 
 struct wl_array;
 struct wl_callback;
@@ -16,7 +17,6 @@ struct wl_display;
 struct wl_egl_window;
 struct wl_output;
 struct wl_registry;
-struct wl_seat;
 struct wl_surface;
 struct xdg_surface;
 struct xdg_toplevel;
@@ -39,7 +39,8 @@ struct WaylandBackendOptions {
 
 // Pure Wayland + EGL (EGL_KHR_platform_wayland) surface backend.
 // Supports xdg_toplevel for kMain and zwlr_layer_shell_v1 (overlay) for kGuide.
-class WaylandBackend final : public SurfaceBackend {
+class WaylandBackend final : public SurfaceBackend,
+                             private WaylandSeatOwner {
  public:
   explicit WaylandBackend(WaylandBackendOptions options = {});
   ~WaylandBackend() override;
@@ -73,6 +74,9 @@ class WaylandBackend final : public SurfaceBackend {
   void setViewChangedHandler(ViewChangedHandler handler) override {
     view_changed_ = std::move(handler);
   }
+  void setKeyboardHandler(KeyboardHandler handler) override {
+    keyboard_handler_ = std::move(handler);
+  }
   void setStopHandler(StopHandler handler) override {
     stop_handler_ = std::move(handler);
   }
@@ -80,7 +84,6 @@ class WaylandBackend final : public SurfaceBackend {
   bool hasXdgShell() const noexcept { return xdg_wm_base_ != nullptr; }
   bool hasLayerShell() const noexcept { return layer_shell_ != nullptr; }
   wl_display* display() const noexcept { return display_; }
-  wl_seat* seat() const noexcept { return seat_; }
 
  private:
   struct BufferResize {
@@ -115,6 +118,9 @@ class WaylandBackend final : public SurfaceBackend {
   };
 
   using Views = ViewStore<std::unique_ptr<Surface>>;
+
+  std::optional<ViewId> viewOf(wl_surface* surface) const override;
+  void keyboardInput(const KeyboardInput& input) override;
 
   bool initEgl();
   bool createRole(Surface& surface, SurfaceRole role);
@@ -188,7 +194,7 @@ class WaylandBackend final : public SurfaceBackend {
   wl_display* display_ = nullptr;
   wl_registry* registry_ = nullptr;
   wl_compositor* compositor_ = nullptr;
-  wl_seat* seat_ = nullptr;
+  std::unique_ptr<WaylandSeat> seat_;
   std::vector<std::unique_ptr<Output>> outputs_;
   // The one the main surface is on, null before it is shown.
   wl_output* main_output_ = nullptr;
@@ -200,6 +206,7 @@ class WaylandBackend final : public SurfaceBackend {
   std::function<void()> frame_done_;
   std::function<void()> display_changed_;
   StopHandler stop_handler_;
+  KeyboardHandler keyboard_handler_;
   WaylandConnection connection_;
 
   // Null until initialize() succeeds.

@@ -79,6 +79,9 @@ class EngineHost {
   // Sends normalized pointer/touch events to Flutter.
   bool sendPointerEvents(const std::vector<NormalizedPointerEvent>& events);
 
+  // Keys, keyboard focus, and the repetition that follows.
+  void handleKeyboard(const KeyboardInput& input);
+
   // Replies to an incoming platform message handle.
   bool sendPlatformMessageResponse(const void* response_handle,
                                    const uint8_t* data,
@@ -107,8 +110,12 @@ class EngineHost {
     void* aot_data = nullptr;  // FlutterEngineAOTData
     // The engine's side of the Guide view; its surface may come and go.
     bool guide_view_added = false;
+    Keyboard keyboard{};
   };
 
+  // Sends the keys and schedules the next repetition.
+  void applyKeyboard(const Keyboard::Output& output);
+  void sendKeyEvent(const KeyEvent& event);
   // Sends the view its metrics and, if it is visible, asks for a frame.
   void refreshView(ViewId view_id);
   // Tells the pacer and the engine the screen's refresh rate.
