@@ -108,22 +108,26 @@ dans le journal d'InputPlumber) : toujours relire la propriété après écritur
   92 ms, build de 2 à 5 ms le plus souvent. Même menu depuis l'accueil :
   raster p95 9,8 ms.
   Menu Guide, jeu gelé : 19 ms.
-- **Cause principale** (lue dans le moteur Flutter du serveur de build, pas
-  profilée) : sous X11, donc dans gamescope, `fl_view_renderer.cc` ne partage
-  pas la texture avec GTK. `fl_compositor_opengl.cc` relit chaque image par
-  `glReadPixels`, puis GTK la renvoie au GPU : 16 Mo par vue en 2560×1600. La
-  lecture attend que le GPU ait fini, d'où un coût qui grimpe avec le jeu.
-- **Corrigé avec la surimpression Wayland** (`docs/guide-window.md`), active sur
-  la Legion Go mais pas par défaut (`SWITCH_LAUNCHER_WAYLAND_OVERLAY=1`). Sur
-  Nightjar à 10 W : menu rapide, raster p95 2,8 ms et 1 image sur 93 hors
-  budget ; menu Guide, 1 sur 119. Pas encore mesuré sur Recompia à 15 W.
-- **Reste** :
-  1. sans cette option, la relecture coûte toujours 26 ms par image (37 images/s
-     sur Nightjar), même avec l'accueil caché non dessiné (`CoveredMainView`) et
-     le contour fixe (`FocusPulseOff`) ;
-  2. la fenêtre principale reste en X11 : l'accueil, et les menus ouverts depuis
-     l'accueil, passent encore par la relecture (raster p95 25 à 40 ms relevé
-     le 22/12/2026).
+- **Cause principale** (lue dans le moteur Flutter, pas profilée) : l'ancien
+  runner GTK relisait chaque image par `glReadPixels`, puis la renvoyait au GPU :
+  16 Mo par vue en 2560×1600. La lecture attendait la fin du travail du GPU,
+  d'où un coût qui grimpait avec le jeu.
+- **Corrigé** : l'embedder (`native/embedder`) dessine directement dans ses
+  fenêtres, sans relecture, et le runner GTK est supprimé. Accueil sur la
+  Legion Go le 23/12/2026 : raster p95 1,8 ms à 144 Hz, contre 25 à 40 ms.
+- **Reste** : mesurer sur Recompia à 15 W.
+
+## Embedder en X11 sous Sway
+
+### Focus demandé en boucle sur une fenêtre introuvable
+
+- **Symptôme** : avec `--backend x11` sous Sway, le journal répète `command
+  failed: … [app_id="fl_launcher"] focus`, environ quatre fois par seconde
+  (vu le 24/12/2026 dans un Sway sans écran).
+- **Cause probable** : une fenêtre XWayland a une classe, pas d'`app_id` ; le
+  launcher ne se trouve jamais.
+- **Portée** : essais seulement. Sous Sway, `deploy/sway/config` et le service
+  lancent `--backend wayland` ; gamescope n'utilise pas Sway.
 
 ## Pistes d'amélioration et garde-fous (retour d'expérience du 24/12/2026)
 

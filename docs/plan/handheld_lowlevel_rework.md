@@ -27,7 +27,7 @@ Mesures actuelles sur Legion Go (voir `BUGS.md` et `docs/guide-window.md`) :
 
 ## 2. Règles non négociables pour les agents Helium
 
-1. **Zéro régression** : le runner GTK3 (`linux/`) et `AppController` Dart restent fonctionnels et compilables jusqu'à validation complète sur la Legion Go. Toute nouvelle brique vit dans `native/` (C++20) ou derrière un `*Port` Dart.
+1. **Zéro régression** : `AppController` Dart reste fonctionnel. (Le runner GTK3 devait rester jusqu'à validation complète ; Thomas a décidé de le supprimer le 24/12/2026.) Toute nouvelle brique vit dans `native/` (C++20) ou derrière un `*Port` Dart.
 2. **Contrats d'abord (`AGENTS.md`)** : aucun `Platform.is…` ni FFI hors des packages/providers dédiés ; repli propre pour les tests headless et Windows.
 3. **Validation obligatoire à chaque tâche** :
    - Côté Dart : `export PATH="$HOME/flutter/bin:$PATH" && dart run tool/check.dart` (0 erreur format/analyze/tests).
@@ -69,7 +69,7 @@ native/
 
 ## 4. Phase 1 — Embedder natif EGL/Wayland sans GTK (`native/embedder/`)
 
-> **Avancement** : Vagues **E1–E3 prêtes** (socle CMake/engine, backends EGL Wayland/X11, `EngineHost` epoll multi-vues, canal `switch_launcher/guide_window` + entrées, `tool/overlay_bench/run.sh`, déploiement opt-in `deploy/install.sh bazzite-embedder` et documentation). **Reste à faire** : validation matérielle sur la Legion Go avant bascule par défaut.
+> **Avancement** : Vagues **E1–E3 prêtes** (socle CMake/engine, backends EGL Wayland/X11, `EngineHost` epoll multi-vues, canal `switch_launcher/guide_window` + entrées, `tool/overlay_bench/run.sh`, déploiement par `deploy/install.sh bazzite` et documentation). Depuis le 24/12/2026, l'embedder est le seul exécutable : le runner GTK (`linux/`) est supprimé. **Reste à faire** : essais sur la Legion Go listés dans `TODO.md`.
 
 **But** : éliminer `glReadPixels` (25–40 ms → < 4 ms sur l'accueil) et supprimer définitivement le conflit GLX/EGL sous Gamescope, tout en gardant exactement la même API Dart (`switch_launcher/guide_window` + `ViewCollection`).
 
@@ -82,7 +82,7 @@ native/
   - Intégration dans `tool/build_embedder.dart` : lance `flutter build bundle` (ou `flutter assemble` pour `libapp.so` AOT + `flutter_assets` + `icudtl.dat`), puis assemble le bundle dans `build/embedder/release/bundle/`.
 - **Critères d'acceptation** :
   - Un binaire minimal `switch_launcher_embedder` démarre `FlutterEngineRun` en mode headless/test ou fenêtre noire sans erreur de symbole.
-  - Le build GTK classique (`flutter build linux`) reste 100 % intact.
+  - Le build GTK classique (`flutter build linux`) restait intact pendant la transition ; il est supprimé depuis.
 
 #### Tâche E1.2 — Abstraction `SurfaceBackend` + `WaylandBackend` + `X11EglBackend` *(prêt)*
 - **Périmètre** :
@@ -123,9 +123,8 @@ native/
 
 #### Tâche E2.2 — Canal `switch_launcher/guide_window` & Entrées (clavier/tactile) *(prêt)*
 - **Périmètre** :
-  - Implémenter dans `channels.cc` le décodeur/encodeur `StandardMethodCodec` minimal (uniquement les types utilisés : `null`, `bool`, `int32/64`, `string`, `MethodCall`, `SuccessEnvelope`, `ErrorEnvelope`) et enregistrer `switch_launcher/guide_window` avec les 5 méthodes exactes de [guide_window.dart](file:///home/thomas/projets/switch_launcher/lib/src/app/guide_window.dart) :
+  - Implémenter dans `channels.cc` le décodeur/encodeur `StandardMethodCodec` minimal (uniquement les types utilisés : `null`, `bool`, `int32/64`, `string`, `MethodCall`, `SuccessEnvelope`, `ErrorEnvelope`) et enregistrer `switch_launcher/guide_window` avec les 4 méthodes de [guide_window.dart](file:///home/thomas/projets/switch_launcher/lib/src/app/guide_window.dart) :
     - `create` → retourne `int` (`view_id = 1`)
-    - `aboveApplicationsOnly` → retourne `bool`, toujours `false` : les deux backends dessinent aussi le Guide au-dessus de l'accueil
     - `show` / `showNotice` / `hide` → pilote `SurfaceBackend::setVisible(...)`
   - Implémenter `input_router.cc` :
     - Clavier Wayland (`wl_keyboard` + `xkbcommon`) et X11 (`KeyPress`/`KeyRelease`) → `FlutterEngineSendKeyEvent` (sans `view_id` : l'API clavier n'en a pas) puis `flutter/keyevent`.
@@ -133,7 +132,7 @@ native/
     - Note : la manette continue de passer par `InputPlumber` / `evdev` côté Dart (en Phase 1).
   - Côté Dart : possibilité de désactiver `SurfaceTrace` quand le runner annonce qu'il n'en a pas besoin (ou le garder no-op si l'embedder unmappe proprement).
 - **Critères d'acceptation** :
-  - Tests unitaires C++ du codec `StandardMethodCodec` (round-trip sur les 5 méthodes + enveloppes d'erreur).
+  - Tests unitaires C++ du codec `StandardMethodCodec` (round-trip sur les 4 méthodes + enveloppes d'erreur).
   - L'application Flutter complète démarre dans `switch_launcher_embedder` sous Sway headless : navigation clavier, ouverture/fermeture Guide, toucher fonctionnels.
 
 ---
@@ -146,14 +145,14 @@ native/
     - FPS, raster médian & p95 (accueil + overlay animé), RSS mémoire, nombre de frames sur vue cachée.
   - Documenter les mesures dans `docs/guide-window.md`.
 
-#### Tâche E3.2 — Déploiement opt-in Bazzite (`deploy/install.sh`) & validation Legion Go *(validé sur Legion Go le 23/12/2026)*
+#### Tâche E3.2 — Déploiement Bazzite (`deploy/install.sh`) & validation Legion Go *(validé sur Legion Go le 23/12/2026)*
 - **Périmètre** :
-  - Cible opt-in `deploy/install.sh bazzite-embedder` et `docs/legion_go_runbook.md` documentés (récupération de `libflutter_engine.so` release via `ardera/flutter-ci`).
+  - Cible `deploy/install.sh bazzite` (d'abord opt-in, `bazzite-embedder`) et `docs/legion_go_runbook.md` documentés (récupération de `libflutter_engine.so` release via `ardera/flutter-ci`).
   - **Décision technique issue du test cible (23/12/2026)** : `--backend gamescope` utilise `X11EglBackend` unifié (un seul `EGLDisplay`/`EGLContext` avec visuel ARGB32 `Depth: 32`, `_NET_WM_PID` et `STEAM_OVERLAY=1/0`) plutôt que `HybridGamescopeBackend`, car Flutter ne partage pas ses FBO `GlBackingStore` entre deux `EGLDisplay` séparés (X11 + Wayland).
   - **Résultats mesurés sur Legion Go (2560×1600, release)** :
     1. Accueil @ 144 Hz : `build p95 0,5–0,8 ms`, **`raster p95 1,8 ms`** (cible < 4 ms atteinte, contre 25–40 ms sur GTK/X11).
     2. Menu rapide & Guide en surimpression sur jeu (`local:nightjar`) : transparence ARGB32 fonctionnelle, ouverture/fermeture stables.
-  - Reste à faire avant bascule par défaut : tests prolongés (retour accueil après jeu, veille/réveil) puis retrait des points 1 et 2 de `BUGS.md`.
+  - Reste à faire : tests prolongés (retour accueil après jeu, veille/réveil), voir `TODO.md`.
 
 ---
 
