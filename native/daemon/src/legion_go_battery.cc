@@ -1,21 +1,23 @@
 #include "legion_go_battery.h"
 
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 
-namespace switch_daemon {
+namespace switch_launcher::daemon {
 namespace {
 
 constexpr uint8_t kReportIdStatus = 0x04;
 constexpr size_t kMinReportSize = 14;
 
-std::string ReadTextFile(const std::filesystem::path& path) {
+std::string readTextFile(const std::filesystem::path& path) {
   std::ifstream in(path);
   if (!in.is_open()) return {};
   std::ostringstream ss;
@@ -25,7 +27,7 @@ std::string ReadTextFile(const std::filesystem::path& path) {
 
 }  // namespace
 
-std::optional<std::string> FindLegionGoHidraw(const std::string& root) {
+std::optional<std::string> findLegionGoHidraw(const std::string& root) {
   namespace fs = std::filesystem;
   const fs::path hidraw_dir = fs::path(root) / "sys" / "class" / "hidraw";
   std::error_code ec;
@@ -39,7 +41,7 @@ std::optional<std::string> FindLegionGoHidraw(const std::string& root) {
   std::sort(entries.begin(), entries.end());
 
   for (const auto& entry : entries) {
-    const std::string uevent = ReadTextFile(entry / "device" / "uevent");
+    const std::string uevent = readTextFile(entry / "device" / "uevent");
     if (uevent.find("DRIVER=hid-lenovo-go") != std::string::npos &&
         uevent.find("input2") != std::string::npos) {
       return (fs::path(root) / "dev" / entry.filename()).string();
@@ -48,7 +50,7 @@ std::optional<std::string> FindLegionGoHidraw(const std::string& root) {
   return std::nullopt;
 }
 
-std::optional<LegionGoBatteryState> ParseLegionGoBatteryReport(
+std::optional<LegionGoBatteryState> parseLegionGoBatteryReport(
     const uint8_t* data, size_t size) {
   if (data == nullptr || size < kMinReportSize) return std::nullopt;
   if (data[0] != kReportIdStatus) return std::nullopt;
@@ -71,7 +73,36 @@ std::optional<LegionGoBatteryState> ParseLegionGoBatteryReport(
   return state;
 }
 
-std::string FormatLegionGoBatteryStatus(const LegionGoBatteryState& state) {
+std::optional<LegionGoBatteryState> readLegionGoBatteryReport(
+    int fd, std::chrono::milliseconds timeout) {
+  const auto deadline = std::chrono::steady_clock::now() + timeout;
+  uint8_t buffer[64];
+  while (true) {
+    const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(
+        deadline - std::chrono::steady_clock::now());
+    if (remaining.count() <= 0) break;
+    pollfd pfd{fd, POLLIN, 0};
+    // Timeout, or a signal asking the helper to stop.
+    if (::poll(&pfd, 1, static_cast<int>(remaining.count())) <= 0) break;
+
+    const ssize_t n = ::read(fd, buffer, sizeof(buffer));
+    if (n > 0) {
+      if (auto parsed =
+              parseLegionGoBatteryReport(buffer, static_cast<size_t>(n))) {
+        return parsed;
+      }
+      continue;
+    }
+    // Nothing to read on a hung-up or failing device: polling again would spin.
+    if (n == 0 || errno != EAGAIN ||
+        (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+      break;
+    }
+  }
+  return std::nullopt;
+}
+
+std::string formatLegionGoBatteryStatus(const LegionGoBatteryState& state) {
   std::ostringstream ss;
   ss << "left_percent=" << state.left_percent << '\n'
      << "left_status=" << state.left_status << '\n'
@@ -82,7 +113,7 @@ std::string FormatLegionGoBatteryStatus(const LegionGoBatteryState& state) {
   return ss.str();
 }
 
-bool WriteLegionGoBatteryStatus(const std::string& status_path,
+bool writeLegionGoBatteryStatus(const std::string& status_path,
                                 const std::string& content) {
   namespace fs = std::filesystem;
   const fs::path path(status_path);
@@ -122,4 +153,4 @@ bool WriteLegionGoBatteryStatus(const std::string& status_path,
   return true;
 }
 
-}  // namespace switch_daemon
+}  // namespace switch_launcher::daemon

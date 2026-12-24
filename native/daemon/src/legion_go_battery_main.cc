@@ -10,7 +10,6 @@
 #include <csignal>
 #include <cstdlib>
 #include <fcntl.h>
-#include <poll.h>
 #include <unistd.h>
 
 #include <chrono>
@@ -21,6 +20,8 @@
 
 namespace {
 
+using namespace switch_launcher::daemon;
+
 constexpr int kReadIntervalSeconds = 5;
 constexpr int kHeartbeatSeconds = 30;
 constexpr int kReadTimeoutMs = 2000;
@@ -29,53 +30,28 @@ constexpr const char* kDefaultStatusPath =
 
 volatile std::sig_atomic_t g_running = 1;
 
-void HandleSignal(int) { g_running = 0; }
+void handleSignal(int) { g_running = 0; }
 
-void SleepInterruptible(int seconds) {
+void sleepInterruptible(int seconds) {
   for (int i = 0; i < seconds * 10 && g_running; ++i) {
     ::usleep(100 * 1000);
   }
 }
 
-std::optional<switch_daemon::LegionGoBatteryState> ReadOneReport(
-    const std::string& device) {
+std::optional<LegionGoBatteryState> readOneReport(const std::string& device) {
   const int fd = ::open(device.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
   if (fd < 0) return std::nullopt;
-
-  const auto deadline = std::chrono::steady_clock::now() +
-                        std::chrono::milliseconds(kReadTimeoutMs);
-  uint8_t buffer[64];
-
-  while (g_running) {
-    const auto now = std::chrono::steady_clock::now();
-    if (now >= deadline) break;
-    const int remaining_ms = static_cast<int>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now)
-            .count());
-    pollfd pfd{};
-    pfd.fd = fd;
-    pfd.events = POLLIN;
-    const int ready = ::poll(&pfd, 1, remaining_ms > 0 ? remaining_ms : 1);
-    if (ready <= 0) continue;
-
-    const ssize_t n = ::read(fd, buffer, sizeof(buffer));
-    if (n <= 0) continue;
-    if (auto parsed = switch_daemon::ParseLegionGoBatteryReport(
-            buffer, static_cast<size_t>(n))) {
-      ::close(fd);
-      return parsed;
-    }
-  }
-
+  const auto report = readLegionGoBatteryReport(
+      fd, std::chrono::milliseconds(kReadTimeoutMs));
   ::close(fd);
-  return std::nullopt;
+  return report;
 }
 
 }  // namespace
 
 int main() {
-  std::signal(SIGTERM, HandleSignal);
-  std::signal(SIGINT, HandleSignal);
+  std::signal(SIGTERM, handleSignal);
+  std::signal(SIGINT, handleSignal);
 
   const char* env_path = std::getenv("SWITCH_LAUNCHER_LEGION_BATTERY_FILE");
   const std::string status_path =
@@ -86,24 +62,24 @@ int main() {
   auto last_write = std::chrono::steady_clock::time_point::min();
 
   while (g_running) {
-    const auto device = switch_daemon::FindLegionGoHidraw();
+    const auto device = findLegionGoHidraw();
     if (!device) {
       if (last_content) {
         ::unlink(status_path.c_str());
         last_content.reset();
       }
-      SleepInterruptible(kReadIntervalSeconds);
+      sleepInterruptible(kReadIntervalSeconds);
       continue;
     }
 
-    const auto state = ReadOneReport(*device);
+    const auto state = readOneReport(*device);
     if (!state) {
-      SleepInterruptible(kReadIntervalSeconds);
+      sleepInterruptible(kReadIntervalSeconds);
       continue;
     }
 
     const std::string content =
-        switch_daemon::FormatLegionGoBatteryStatus(*state);
+        formatLegionGoBatteryStatus(*state);
     const auto now = std::chrono::steady_clock::now();
     const bool heartbeat_due =
         last_write == std::chrono::steady_clock::time_point::min() ||
@@ -111,7 +87,7 @@ int main() {
                 .count() >= kHeartbeatSeconds;
 
     if (!last_content || *last_content != content || heartbeat_due) {
-      if (switch_daemon::WriteLegionGoBatteryStatus(status_path, content)) {
+      if (writeLegionGoBatteryStatus(status_path, content)) {
         last_content = content;
         last_write = now;
       } else {
@@ -121,7 +97,7 @@ int main() {
       }
     }
 
-    SleepInterruptible(kReadIntervalSeconds);
+    sleepInterruptible(kReadIntervalSeconds);
   }
 
   ::unlink(status_path.c_str());

@@ -1,11 +1,12 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace switch_daemon {
+namespace switch_launcher::daemon {
 
 struct LegionGoBatteryState {
   int left_percent = 0;
@@ -20,7 +21,7 @@ struct LegionGoBatteryState {
 
 /// Finds `/dev/hidrawX` matching `DRIVER=hid-lenovo-go` and `input2` under
 /// [root] (default `/`). Works across PID changes (`17ef:61eb` / `17ef:61ed`).
-std::optional<std::string> FindLegionGoHidraw(const std::string& root = "/");
+std::optional<std::string> findLegionGoHidraw(const std::string& root = "/");
 
 /// Parses a single `0x04` HID report (>= 14 bytes) from `input2`.
 ///
@@ -32,15 +33,20 @@ std::optional<std::string> FindLegionGoHidraw(const std::string& root = "/");
 /// - byte[8]  = right status (0x01 on battery, 0x04 charging/docked)
 /// - byte[12] = left link (0x03 wireless, 0x02 docked)
 /// - byte[13] = right link (0x03 wireless, 0x02 docked)
-std::optional<LegionGoBatteryState> ParseLegionGoBatteryReport(
+std::optional<LegionGoBatteryState> parseLegionGoBatteryReport(
     const uint8_t* data, size_t size);
 
+/// Waits on the non-blocking [fd] for the next status report. Empty on timeout,
+/// signal, hang-up or read error.
+std::optional<LegionGoBatteryState> readLegionGoBatteryReport(
+    int fd, std::chrono::milliseconds timeout);
+
 /// Formats [state] as key=value lines consumed by `LinuxControllerBattery`.
-std::string FormatLegionGoBatteryStatus(const LegionGoBatteryState& state);
+std::string formatLegionGoBatteryStatus(const LegionGoBatteryState& state);
 
 /// Atomically writes [content] to [status_path] with mode `0644` (creating its
 /// parent directory with mode `0755` if missing).
-bool WriteLegionGoBatteryStatus(const std::string& status_path,
+bool writeLegionGoBatteryStatus(const std::string& status_path,
                                 const std::string& content);
 
-}  // namespace switch_daemon
+}  // namespace switch_launcher::daemon
