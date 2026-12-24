@@ -116,7 +116,7 @@ native/
     - **0 % CPU au repos** (dort dans `epoll_wait` sans timeout tant qu'aucune tâche/frame n'est planifiée).
   - **Rendu strictement par vue** :
     - Si `view_id` est masqué (`!visible`), le callback `present_view_callback` ne fait pas `eglSwapBuffers` et `wl_surface` reste unmapped.
-    - Synchronisation Vsync : `wl_surface_frame` sur Wayland ; `eglSwapInterval(1)` sur X11.
+    - Synchronisation à l'écran : `vsync_callback` / `FlutterEngineOnVsync`, décidée par `FramePacer` (`frame_pacer.cc`) à la fréquence réelle de l'écran, annoncée par `FlutterEngineNotifyDisplayUpdate`. `wl_surface_frame` sur Wayland ; minuterie sur X11. `eglSwapInterval(0)` sur les deux : avec 1, une fenêtre X11 recouverte bloque le fil raster une seconde par image. Fait et mesuré sur Sway sans écran ; reste à valider sur la console.
 - **Critères d'acceptation** :
   - `EngineHost` rend la vue principale et ajoute/affiche/masque la vue Guide dynamiquement sans fuite EGL ni crash.
   - Mesure `epoll_wait` : 0 réveil/s quand l'accueil est au repos (après fin de pulsation `FocusFrame`).

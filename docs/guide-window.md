@@ -165,6 +165,13 @@ même canal `switch_launcher/guide_window`, zéro `glReadPixels` :
   métriques partent et une image est demandée. Une surface fermée par le
   compositeur (`closed`) est recréée à l'ouverture suivante du menu.
 
+Les images suivent la fréquence réelle de l'écran (mode `wl_output`, ou mode
+XRandR actif ; 60 Hz si elle est inconnue). `FramePacer` répond au
+`vsync_callback` du moteur : sur Wayland au retour de `wl_surface_frame`, et
+par une minuterie quand aucune surface affichée ne doit rappeler (X11,
+gamescope, vue cachée ou recouverte). Aucun échange n'attend l'écran
+(`eglSwapInterval(0)`) et rien ne se réveille au repos.
+
 Validé sur Legion Go le 23/12/2026 en release (2560×1600 @ 144 Hz : accueil à
 **`raster p95 1,8 ms`**, `build p95 0,5–0,8 ms`, menus Guide et rapide en
 surimpression sur jeu). Déploiement opt-in via `bazzite-embedder` (voir

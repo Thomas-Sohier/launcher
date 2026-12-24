@@ -62,6 +62,10 @@ class WaylandBackend final : public SurfaceBackend {
   void dispatchEvents(bool readable) override;
   void* resolveGlProc(const char* name) const override;
   double refreshRate() const override;
+  bool frameCallbackPending() const override;
+  void setFrameDoneHandler(std::function<void()> handler) override {
+    frame_done_ = std::move(handler);
+  }
   void setDisplayChangedHandler(std::function<void()> handler) override {
     display_changed_ = std::move(handler);
   }
@@ -93,6 +97,8 @@ class WaylandBackend final : public SurfaceBackend {
     zwlr_layer_surface_v1* layer_surface = nullptr;
     // Pending while the handshake is kUnmapping.
     wl_callback* unmap_sync = nullptr;
+    // Requested with a frame, null once the compositor called back.
+    wl_callback* frame = nullptr;
     // wl_egl_window_resize is unsafe during a swap: the raster thread applies
     // it before the next frame.
     std::optional<BufferResize> resize;
@@ -117,6 +123,7 @@ class WaylandBackend final : public SurfaceBackend {
   bool resizeView(Views::View& view, SurfaceSize size);  // true if it changed
   void requestResize(Views::View& view);
   void unmap(Surface& surface);
+  static void dropFrameCallback(Surface& surface);
 
   // The first output: it gives the scale and takes the Guide.
   wl_output* firstOutput() const noexcept;
@@ -168,6 +175,7 @@ class WaylandBackend final : public SurfaceBackend {
                            int32_t refresh);
   static void onOutputDone(void* data, wl_output* output);
   static void onUnmapSynced(void* data, wl_callback* callback, uint32_t serial);
+  static void onFrameDone(void* data, wl_callback* callback, uint32_t time);
   static void onSurfaceEnter(void* data, wl_surface* surface, wl_output* output);
   static void onSurfaceLeave(void* data, wl_surface* surface, wl_output* output);
 
@@ -185,6 +193,7 @@ class WaylandBackend final : public SurfaceBackend {
   int output_scale_ = 1;
 
   ViewChangedHandler view_changed_;
+  std::function<void()> frame_done_;
   std::function<void()> display_changed_;
   // Between prepareEvents() and dispatchEvents().
   bool reading_ = false;

@@ -216,7 +216,7 @@ bool WaylandBackend::makeCurrent() {
     return false;
   }
   // Interval 0: an interval of 1 would block the raster thread on a surface
-  // the compositor does not draw. The vsync timer paces.
+  // the compositor does not draw. Frame callbacks pace (presentFrame).
   return egl_->makeCurrent(main->surface->egl_surface, 0);
 }
 
@@ -252,8 +252,18 @@ bool WaylandBackend::presentFrame(ViewId id,
   if (draw) {
     draw();
   }
+  // Asked before the swap, whose commit carries it.
+  if (surface.frame == nullptr) {
+    static constexpr wl_callback_listener kFrameListener = {
+        .done = &WaylandBackend::onFrameDone,
+    };
+    surface.frame = wl_surface_frame(surface.surface);
+    wl_callback_add_listener(surface.frame, &kFrameListener, &surface);
+  }
   const bool swapped = egl_->swapBuffers(surface.egl_surface);
-  if (swapped) {
+  if (!swapped) {
+    dropFrameCallback(surface);
+  } else {
     view->state.presented();
     wl_display_flush(display_);
   }
@@ -372,6 +382,21 @@ double WaylandBackend::refreshRate() const {
   return 0.0;
 }
 
+bool WaylandBackend::frameCallbackPending() const {
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  return std::ranges::any_of(views_.views, [](const auto& entry) {
+    const Views::View& view = entry.second;
+    return view.surface->frame != nullptr && view.state.isPresentable();
+  });
+}
+
+void WaylandBackend::dropFrameCallback(Surface& surface) {
+  if (surface.frame != nullptr) {
+    wl_callback_destroy(surface.frame);
+    surface.frame = nullptr;
+  }
+}
+
 wl_output* WaylandBackend::firstOutput() const noexcept {
   return outputs_.empty() ? nullptr : outputs_.front()->proxy;
 }
@@ -383,6 +408,8 @@ void WaylandBackend::notifyDisplayChanged() {
 }
 
 void WaylandBackend::unmap(Surface& surface) {
+  // An unmapped surface gets no frame callback.
+  dropFrameCallback(surface);
   wl_surface_attach(surface.surface, nullptr, 0, 0);
   wl_surface_commit(surface.surface);
   // Configures sent before the server saw the unmap must be ignored:
@@ -422,6 +449,7 @@ void WaylandBackend::destroyView(Surface& surface) {
     wl_callback_destroy(surface.unmap_sync);
     surface.unmap_sync = nullptr;
   }
+  dropFrameCallback(surface);
   if (surface.egl_surface != nullptr && egl_ != nullptr) {
     egl_->destroySurface(surface.egl_surface);
     surface.egl_surface = nullptr;
@@ -680,6 +708,22 @@ void WaylandBackend::onUnmapSynced(void* data,
   surface->unmap_sync = nullptr;
   if (Views::View* view = views.find(surface->id)) {
     view->state.unmapAcknowledged();
+  }
+}
+
+void WaylandBackend::onFrameDone(void* data,
+                                 wl_callback* callback,
+                                 uint32_t time) {
+  (void)callback;
+  (void)time;
+  auto* surface = static_cast<Surface*>(data);
+  WaylandBackend* self = surface->owner;
+  {
+    const std::lock_guard<std::mutex> lock(self->views_.mutex);
+    dropFrameCallback(*surface);
+  }
+  if (self->frame_done_) {
+    self->frame_done_();
   }
 }
 
