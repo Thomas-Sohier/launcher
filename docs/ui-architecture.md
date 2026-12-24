@@ -636,12 +636,12 @@ isolates que si la page Manettes les écoute.
 image. Quand la fenêtre Guide est affichée au-dessus d'une application que le
 compositeur montre (`applicationInFrontProvider`), `LauncherBinding`
 (`app/launcher_binding.dart`, mixin `CoveredMainView`) n'envoie plus l'image de
-la fenêtre principale au moteur ; construction et mise en page continuent. Symétriquement, une fois créée, la vue Guide n'est plus envoyée tant qu'elle n'est pas visible (`guideVisible == false`). Pour chacune des deux vues, une
-dernière image part quand elle est masquée (laissant `SurfaceTrace` nettoyer la
-surface Guide), une autre si sa taille change, une autre quand elle redevient
-visible (plus une passe de nettoyage via `flushGuideView()` si l'état d'un menu
-se vide après masquage). Pas quand le launcher est devant :
-l'accueil se voit alors derrière le voile. `test/launcher_binding_test.dart` compte
+la fenêtre principale au moteur ; construction et mise en page continuent. Une
+dernière image part quand elle est recouverte, une autre si sa taille change,
+une autre quand elle redevient visible. Pas quand le launcher est devant :
+l'accueil se voit alors derrière le voile. Symétriquement, une fois créée, la
+vue Guide n'est pas envoyée tant que sa fenêtre est masquée (l'embedder jette
+les images d'une vue masquée). `test/launcher_binding_test.dart` compte
 les images envoyées. La fenêtre Guide native est pilotée depuis une source
 unique (`OverlayCoordinator` / `AppController` / `SessionCleanup`, et
 `inGameNoticeProvider` pour les avis) ; `LauncherViewsRoot` se contente de

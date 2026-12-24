@@ -41,9 +41,9 @@ Ce n'est **pas** un frontend d'émulation ni un media center : c'est un hub d'ap
   - Choisi pour son **IPC scriptable** (`swaymsg` / socket) indispensable au pattern pause + retour menu.
   - Gère nativement le **hotplug HDMI** et le modeset (plus besoin des règles udev + stop/start côté affichage).
   - XWayland dispo automatiquement si des applis X11 doivent être lancées.
-- **Flavor Flutter : Flutter desktop Linux standard** (`flutter build linux`) tournant sous Sway.
-  - Écosystème de plugins complet, build officiel bien supporté.
-  - Alternative future : `flutter-elinux` (backend Wayland) uniquement si des mesures montrent un gain utile (empreinte, démarrage ou performance). Pas retenu en V1.
+- **Exécutable : l'embedder natif du projet** (`native/embedder`, `dart run tool/build_embedder.dart`), sur le moteur Flutter pour Linux.
+  - Il remplace le runner GTK de Flutter, supprimé : fenêtres, seconde vue du Guide et entrées sont à lui (`docs/guide-window.md`).
+  - Aucun plugin Flutter natif n'est chargé.
 
 ### Alternatives écartées
 
@@ -640,7 +640,7 @@ sous Linux ; ailleurs, `UnsupportedDesktopIcons` laisse les placeholders.
 2. ~~**Nature des applis**~~ → **Résolu (v1) : applis natives Linux** (Moonlight, émulateurs, divers hors scope). XWayland activé.
 3. ~~**Modèle de manette**~~ → **Résolu : Xbox One Bluetooth.** `xpadneo` en V1 ; `xone` + adaptateur officiel en option si Moonlight/multi-manettes.
 4. ~~**Direction visuelle**~~ → **Résolu : réplica Switch**, avec tuiles à ratio configurable, dock circulaire, barre de statut et navigation manette-first.
-5. ~~**Flavor Flutter**~~ → **Résolu V1 : Flutter desktop Linux standard.** `flutter-elinux` reste une optimisation future éventuelle.
+5. ~~**Flavor Flutter**~~ → **Résolu : embedder natif du projet** (`native/embedder`).
 6. ~~**Input**~~ → **Résolu V1 : FFI Dart dans un isolate.** Daemon séparé uniquement si un besoin de robustesse/isolation apparaît.
 7. ~~**HDMI débranché**~~ → **Résolu : ne rien faire à l’application.** Sway gère hotplug/modeset.
 8. ~~**Format de config**~~ → **Résolu : TOML.** Chaque entrée possède un `id` stable ; état runtime séparé.
@@ -739,7 +739,7 @@ if [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_VTNR" = "1" ]; then
 fi
 ```
 
-`dbus-run-session` fournit le bus de session nécessaire aux applis GTK/Flutter.
+`dbus-run-session` fournit le bus de session nécessaire au launcher (D-Bus) et aux applis lancées.
 
 ### A.3 — Permissions & siège
 
@@ -767,7 +767,7 @@ swaymsg -t get_tree # inspecter fenêtres/workspaces (debug placement)
 
 ### A.5 — Notes
 
-- L'`app_id` réel du launcher Flutter doit être confirmé (dépend du `application_id` GTK) puis reporté dans `assign [app_id=...]`.
+- L'`app_id` du launcher est `fl_launcher`, posé par l'embedder et repris dans `assign [app_id=...]` ; le vérifier sur la cible avec `swaymsg -t get_tree | grep app_id`.
 - Les `for_window` par appli sont des règles de secours ; la cible est que le launcher place et gère lui-même les fenêtres via `swaymsg` (workspaces, plein écran, inhibition de veille).
 
 ---

@@ -23,9 +23,6 @@ Sous Windows, 9 échecs sont attendus, tous propres à Linux : 5 dans
 `game_library_test`, 3 `LinuxControllerBattery` dans `status_bar_test`, et
 `linux_input_service_test`. Tout autre échec est une régression.
 
-Avant de commiter : `git checkout -- linux/flutter/`. Les fichiers générés n'y
-diffèrent que par les fins de ligne.
-
 ## 2. Builder sur le serveur
 
 `main` n'est pas poussé : le code passe par un bundle git.

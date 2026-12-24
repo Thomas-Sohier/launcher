@@ -2,12 +2,12 @@
 
 Le dépôt utilise les [Pub workspaces](https://dart.dev/tools/pub/workspaces), disponibles depuis Dart 3.6. Une seule résolution de dépendances et un seul `pubspec.lock` à la racine couvrent l'application et les packages Dart locaux. Les versions déclarées dans les dépendances sont résolues vers les membres du workspace, sans `dependency_overrides` ni outil de bootstrap supplémentaire.
 
-L'application reste à la racine : `flutter run`, les runners natifs, les assets et les scripts de déploiement gardent leurs chemins. Les packages système sont en Dart pur ; `launcher_ui`, la présentation, est un package Flutter. Aucun ne dépend de Riverpod ni de l'application.
+L'application reste à la racine : le code natif, les assets et les scripts de déploiement gardent leurs chemins. Les packages système sont en Dart pur ; `launcher_ui`, la présentation, est un package Flutter. Aucun ne dépend de Riverpod ni de l'application.
 
 ```text
 ./                              switch_launcher, application Flutter
 native/
-  embedder/                     embedder natif C++20 EGL/Wayland sans GTK (switch_launcher_embedder, Phase 1)
+  embedder/                     l'exécutable du launcher : C++20, EGL, Wayland et X11 (switch_launcher_embedder)
   daemon/                       mini-OSD SHM natif (switch-launcherd) et helper batterie Legion Go, C++20
 packages/
   launcher_input/               contrats, valeurs, bindings et backend manuel
