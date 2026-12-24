@@ -157,7 +157,7 @@ Le journal du launcher dans la session dédiée :
     `bazzite-remove` retire aussi le binaire.
   - **Mini-OSD SHM natif via `start-embedder.sh`** : quand `~/.local/bin/switch-launcherd`
     est présent, `deploy/bazzite/start-embedder.sh` (lancé par la session `ogui-steam`)
-    démarre automatiquement `switch-launcherd --compositor none --socket $XDG_RUNTIME_DIR/switch-launcher/osd.sock`
+    démarre automatiquement `switch-launcherd --compositor none --socket $XDG_RUNTIME_DIR/switch-launcher/osd-<pid du script>.sock`
     (~8 Mo RSS, 0 % CPU) et exporte `SWITCH_LAUNCHER_OSD_SOCK`. Les indicateurs
     volume/luminosité (`LevelOsdNotifier`) et les alertes batterie faible en jeu
     (`lowBatteryAlertsProvider`) passent alors par `NativeOsdPort` → `switch-launcherd`
