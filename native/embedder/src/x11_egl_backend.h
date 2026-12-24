@@ -49,6 +49,7 @@ class X11EglBackend final : public SurfaceBackend {
   bool presentFrame(ViewId id, const std::function<void()>& draw) override;
 
   std::vector<int> pollFds() const override;
+  void prepareEvents() override;
   void dispatchEvents(bool readable) override;
   void* resolveGlProc(const char* name) const override;
   double refreshRate() const override { return refresh_hz_; }
@@ -96,6 +97,7 @@ class X11EglBackend final : public SurfaceBackend {
   bool initEgl();
   void watchConnection();
   void reportLoss();
+  void drainEvents();
   void internAtoms();
   MonitorRect queryPrimaryMonitor() const;
   void applyWindowHints(unsigned long window, const MonitorRect& rect);

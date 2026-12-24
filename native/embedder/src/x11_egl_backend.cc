@@ -538,12 +538,25 @@ std::vector<int> X11EglBackend::pollFds() const {
   return {fd};
 }
 
+// Any Xlib exchange, on either thread, may read the connection and queue
+// events: the fd then stays silent. So the queue is emptied before each wait
+// too. What the raster thread queues during the wait itself is still only seen
+// at the next wake-up.
+void X11EglBackend::prepareEvents() { drainEvents(); }
+
 void X11EglBackend::dispatchEvents(bool readable) {
-  if (!readable || display_ == nullptr) {
+  if (readable) {
+    drainEvents();
+  }
+}
+
+void X11EglBackend::drainEvents() {
+  if (display_ == nullptr) {
     return;
   }
 
-  while (XPending(display_) > 0) {
+  // Also flushes our requests, and never blocks.
+  while (XEventsQueued(display_, QueuedAfterFlush) > 0) {
     XEvent ev = {};
     XNextEvent(display_, &ev);
 
