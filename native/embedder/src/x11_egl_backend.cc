@@ -44,6 +44,11 @@ bool X11EglBackend::initialize() {
     return true;
   }
 
+  // The platform and raster threads both use this display.
+  static const bool threads_ready = XInitThreads() != 0;
+  if (!threads_ready) {
+    return false;
+  }
   const char* dpy_name =
       options_.display_name.empty() ? nullptr : options_.display_name.c_str();
   display_ = XOpenDisplay(dpy_name);
@@ -197,7 +202,7 @@ X11EglBackend::MonitorRect X11EglBackend::queryPrimaryMonitor() const {
 }
 
 bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
-  if (egl_ == nullptr || views_.contains(id)) {
+  if (egl_ == nullptr || views_.state(id)) {
     return false;
   }
 
@@ -239,13 +244,13 @@ bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
     return false;
   }
 
-  auto entry = std::make_unique<ViewEntry>();
-  entry->id = id;
-  entry->role = role;
-  entry->window = static_cast<unsigned long>(win);
-  entry->colormap = static_cast<unsigned long>(colormap);
+  Surface surface{
+      .role = role,
+      .window = static_cast<unsigned long>(win),
+      .colormap = static_cast<unsigned long>(colormap),
+  };
 
-  applyWindowHints(*entry, rect);
+  applyWindowHints(surface.window, rect);
 
 #ifdef SWITCH_LAUNCHER_HAVE_XI
   if (has_xi_) {
@@ -263,7 +268,7 @@ bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
 
   if (role == SurfaceRole::kGuide && options_.steam_overlay_support) {
     // Declare overlay hidden before any map occurs.
-    setSteamOverlay(entry->window, 0);
+    setSteamOverlay(surface.window, 0);
   } else if (role == SurfaceRole::kMain && options_.steam_game_id != 0) {
     const unsigned long game_id = options_.steam_game_id;
     XChangeProperty(display_, win, static_cast<Atom>(atom_steam_game_),
@@ -271,39 +276,34 @@ bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
                     reinterpret_cast<const unsigned char*>(&game_id), 1);
   }
 
-  void* egl_surf =
+  surface.egl_surface =
       egl_->createWindowSurface(static_cast<std::uintptr_t>(win));
-  if (egl_surf == nullptr) {
-    destroyView(*entry);
+  if (surface.egl_surface == nullptr) {
+    destroyView(surface);
     return false;
   }
-  entry->egl_surface = egl_surf;
-
-  tracker_.registerView(id, role,
-                        SurfaceSize{
-                            .width = rect.width,
-                            .height = rect.height,
-                            .pixel_ratio = 1.0,
-                        });
-  tracker_.setConfigured(id, SurfaceSize{
-                                 .width = rect.width,
-                                 .height = rect.height,
-                                 .pixel_ratio = 1.0,
-                             });
 
   if (role == SurfaceRole::kMain) {
     XMapRaised(display_, win);
-    entry->mapped = true;
   }
-
   XFlush(display_);
-  views_.emplace(id, std::move(entry));
+
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  views_.views.emplace(
+      id, Views::View{
+              .state = {.mode = role == SurfaceRole::kMain
+                                    ? SurfaceMode::kInteractive
+                                    : SurfaceMode::kHidden,
+                        .handshake = Handshake::kConfigured,
+                        .size = {.width = rect.width, .height = rect.height}},
+              .surface = surface,
+          });
   return true;
 }
 
-void X11EglBackend::applyWindowHints(ViewEntry& entry,
+void X11EglBackend::applyWindowHints(unsigned long window,
                                      const MonitorRect& rect) {
-  const Window win = static_cast<Window>(entry.window);
+  const Window win = static_cast<Window>(window);
 
   XStoreName(display_, win, options_.title.c_str());
 
@@ -366,35 +366,54 @@ void X11EglBackend::setAcceptInput(unsigned long window, bool accept) {
   }
 }
 
-void X11EglBackend::fitViewToMonitor(ViewEntry& entry) {
+void X11EglBackend::fitViewToMonitor(ViewId id) {
   const MonitorRect rect = queryPrimaryMonitor();
   if (rect.width <= 0 || rect.height <= 0) {
     return;
   }
-  const SurfaceSize prev = tracker_.size(entry.id);
-  const SurfaceSize next{
-      .width = rect.width,
-      .height = rect.height,
-      .pixel_ratio = prev.pixel_ratio > 0.0 ? prev.pixel_ratio : 1.0,
-  };
-  XMoveResizeWindow(display_, static_cast<Window>(entry.window), rect.x, rect.y,
+  unsigned long window = 0;
+  {
+    const std::lock_guard<std::mutex> lock(views_.mutex);
+    const Views::View* view = views_.find(id);
+    if (view == nullptr) {
+      return;
+    }
+    window = view->surface.window;
+  }
+  XMoveResizeWindow(display_, static_cast<Window>(window), rect.x, rect.y,
                     static_cast<unsigned int>(rect.width),
                     static_cast<unsigned int>(rect.height));
-  tracker_.setConfigured(entry.id, next);
-  if (resize_handler_ && next != prev) {
-    resize_handler_(entry.id, next);
+  resizeView(id, {.width = rect.width,
+                  .height = rect.height,
+                  .pixel_ratio = 0.0});
+}
+
+void X11EglBackend::resizeView(ViewId id, SurfaceSize size) {
+  SurfaceSize applied;
+  {
+    const std::lock_guard<std::mutex> lock(views_.mutex);
+    Views::View* view = views_.find(id);
+    if (view == nullptr || !view->state.resize(size)) {
+      return;
+    }
+    applied = view->state.size;
+  }
+  if (resize_handler_) {
+    resize_handler_(id, applied);
   }
 }
 
-bool X11EglBackend::makeCurrent(ViewId id) {
+std::optional<ViewState> X11EglBackend::view(ViewId id) const {
+  return views_.state(id);
+}
+
+bool X11EglBackend::makeCurrent() {
   if (egl_ == nullptr) {
     return false;
   }
-  const auto it = views_.find(id);
-  if (it == views_.end() || it->second->egl_surface == nullptr) {
-    return false;
-  }
-  return egl_->makeCurrent(it->second->egl_surface, 1);
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  const Views::View* main = views_.find(kMainViewId);
+  return main != nullptr && egl_->makeCurrent(main->surface.egl_surface, 1);
 }
 
 bool X11EglBackend::makeResourceCurrent() {
@@ -405,41 +424,52 @@ bool X11EglBackend::clearCurrent() {
   return egl_ == nullptr || egl_->clearCurrent();
 }
 
-bool X11EglBackend::present(ViewId id) {
+bool X11EglBackend::presentFrame(ViewId id, const std::function<void()>& draw) {
   if (egl_ == nullptr) {
     return false;
   }
-  const auto it = views_.find(id);
-  if (it == views_.end() || it->second->egl_surface == nullptr) {
+  void* egl_surface = nullptr;
+  {
+    const std::lock_guard<std::mutex> lock(views_.mutex);
+    const Views::View* view = views_.find(id);
+    if (view == nullptr || !view->state.isPresentable()) {
+      return true;
+    }
+    egl_surface = view->surface.egl_surface;
+  }
+  if (!egl_->makeCurrent(egl_surface, 1)) {
     return false;
   }
-  if (!tracker_.shouldPresent(id)) {
+  if (draw) {
+    draw();
+  }
+  if (!egl_->swapBuffers(egl_surface)) {
     return false;
   }
-  if (!egl_->swapBuffers(it->second->egl_surface)) {
-    return false;
-  }
-  tracker_.markFirstFrame(id);
   XFlush(display_);
   return true;
 }
 
 void X11EglBackend::setVisible(ViewId id, SurfaceMode mode) {
-  const auto it = views_.find(id);
-  if (it == views_.end()) {
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  Views::View* view = views_.find(id);
+  if (view == nullptr) {
     return;
   }
-  ViewEntry& entry = *it->second;
-  tracker_.setMode(id, mode);
+  // The window is mapped exactly while the view is visible.
+  const bool was_visible = view->state.isVisible();
+  view->state.mode = mode;
 
-  const Window win = static_cast<Window>(entry.window);
+  const Surface& surface = view->surface;
+  const Window win = static_cast<Window>(surface.window);
+  const bool overlay =
+      surface.role == SurfaceRole::kGuide && options_.steam_overlay_support;
   if (mode == SurfaceMode::kHidden) {
-    if (entry.role == SurfaceRole::kGuide && options_.steam_overlay_support) {
-      setSteamOverlay(entry.window, 0);
+    if (overlay) {
+      setSteamOverlay(surface.window, 0);
     }
-    if (entry.mapped) {
+    if (was_visible) {
       XUnmapWindow(display_, win);
-      entry.mapped = false;
     }
     XFlush(display_);
     return;
@@ -447,18 +477,15 @@ void X11EglBackend::setVisible(ViewId id, SurfaceMode mode) {
 
   // Flag STEAM_OVERLAY before mapping so gamescope never treats it as a
   // regular window.
-  if (entry.role == SurfaceRole::kGuide && options_.steam_overlay_support) {
-    setSteamOverlay(entry.window, 1);
+  if (overlay) {
+    setSteamOverlay(surface.window, 1);
   }
-  setAcceptInput(entry.window, mode == SurfaceMode::kInteractive);
-  if (!entry.mapped) {
+  setAcceptInput(surface.window, mode == SurfaceMode::kInteractive);
+  if (!was_visible) {
     XMapRaised(display_, win);
-    entry.mapped = true;
   }
   XFlush(display_);
 }
-
-SurfaceSize X11EglBackend::size(ViewId id) const { return tracker_.size(id); }
 
 std::vector<int> X11EglBackend::pollFds() const {
   if (display_ == nullptr) {
@@ -483,9 +510,9 @@ void X11EglBackend::dispatchEvents() {
 #ifdef SWITCH_LAUNCHER_HAVE_XRANDR
     if (has_xrandr_ && ev.type == xrandr_event_base_ + RRScreenChangeNotify) {
       XRRUpdateConfiguration(&ev);
-      for (auto& [id, entry] : views_) {
-        (void)id;
-        fitViewToMonitor(*entry);
+      // Only this thread adds views: the keys may be read unlocked.
+      for (const auto& [id, view] : views_.views) {
+        fitViewToMonitor(id);
       }
       continue;
     }
@@ -497,14 +524,13 @@ void X11EglBackend::dispatchEvents() {
         XGetEventData(display_, &ev.xcookie)) {
       const auto* di = static_cast<const XIDeviceEvent*>(ev.xcookie.data);
       if (di != nullptr && pointer_handler_) {
-        ViewEntry* entry =
-            findByWindow(static_cast<unsigned long>(di->event));
-        if (entry != nullptr) {
+        const auto id = findByWindow(static_cast<unsigned long>(di->event));
+        if (id) {
           const int64_t ts_us = static_cast<int64_t>(di->time) * 1000LL;
           std::vector<NormalizedPointerEvent> events;
           switch (ev.xcookie.evtype) {
             case XI_TouchBegin:
-              events = input_router_.touchDown(entry->id, di->detail,
+              events = input_router_.touchDown(*id, di->detail,
                                                di->event_x, di->event_y, ts_us);
               break;
             case XI_TouchUpdate:
@@ -529,20 +555,12 @@ void X11EglBackend::dispatchEvents() {
 
     switch (ev.type) {
       case ConfigureNotify: {
-        ViewEntry* entry =
+        const auto id =
             findByWindow(static_cast<unsigned long>(ev.xconfigure.window));
-        if (entry != nullptr && ev.xconfigure.width > 0 &&
-            ev.xconfigure.height > 0) {
-          const SurfaceSize prev = tracker_.size(entry->id);
-          const SurfaceSize next{
-              .width = ev.xconfigure.width,
-              .height = ev.xconfigure.height,
-              .pixel_ratio = prev.pixel_ratio > 0.0 ? prev.pixel_ratio : 1.0,
-          };
-          tracker_.setConfigured(entry->id, next);
-          if (resize_handler_ && next != prev) {
-            resize_handler_(entry->id, next);
-          }
+        if (id) {
+          resizeView(*id, {.width = ev.xconfigure.width,
+                           .height = ev.xconfigure.height,
+                           .pixel_ratio = 0.0});
         }
         break;
       }
@@ -551,22 +569,22 @@ void X11EglBackend::dispatchEvents() {
                 static_cast<Atom>(atom_wm_protocols_) &&
             static_cast<Atom>(ev.xclient.data.l[0]) ==
                 static_cast<Atom>(atom_wm_delete_window_)) {
-          ViewEntry* entry =
+          const auto id =
               findByWindow(static_cast<unsigned long>(ev.xclient.window));
-          if (entry != nullptr) {
-            setVisible(entry->id, SurfaceMode::kHidden);
+          if (id) {
+            setVisible(*id, SurfaceMode::kHidden);
           }
         }
         break;
       }
       case EnterNotify: {
-        ViewEntry* entry =
+        const auto id =
             findByWindow(static_cast<unsigned long>(ev.xcrossing.window));
-        if (entry != nullptr && pointer_handler_) {
+        if (id && pointer_handler_) {
           const int64_t ts_us =
               static_cast<int64_t>(ev.xcrossing.time) * 1000LL;
           auto events = input_router_.pointerEnter(
-              entry->id, static_cast<double>(ev.xcrossing.x),
+              *id, static_cast<double>(ev.xcrossing.x),
               static_cast<double>(ev.xcrossing.y), ts_us);
           if (!events.empty()) {
             pointer_handler_(events);
@@ -586,13 +604,13 @@ void X11EglBackend::dispatchEvents() {
         break;
       }
       case MotionNotify: {
-        ViewEntry* entry =
+        const auto id =
             findByWindow(static_cast<unsigned long>(ev.xmotion.window));
-        if (entry != nullptr && pointer_handler_) {
+        if (id && pointer_handler_) {
           const int64_t ts_us =
               static_cast<int64_t>(ev.xmotion.time) * 1000LL;
           auto events = input_router_.pointerMotion(
-              entry->id, static_cast<double>(ev.xmotion.x),
+              *id, static_cast<double>(ev.xmotion.x),
               static_cast<double>(ev.xmotion.y), ts_us);
           if (!events.empty()) {
             pointer_handler_(events);
@@ -602,7 +620,7 @@ void X11EglBackend::dispatchEvents() {
       }
       case ButtonPress:
       case ButtonRelease: {
-        ViewEntry* entry =
+        const auto id =
             findByWindow(static_cast<unsigned long>(ev.xbutton.window));
         int64_t button = 0;
         switch (ev.xbutton.button) {
@@ -618,11 +636,11 @@ void X11EglBackend::dispatchEvents() {
           default:
             break;
         }
-        if (entry != nullptr && button != 0 && pointer_handler_) {
+        if (id && button != 0 && pointer_handler_) {
           const int64_t ts_us =
               static_cast<int64_t>(ev.xbutton.time) * 1000LL;
           auto events = input_router_.pointerButton(
-              entry->id, button, ev.type == ButtonPress,
+              *id, button, ev.type == ButtonPress,
               static_cast<double>(ev.xbutton.x),
               static_cast<double>(ev.xbutton.y), ts_us);
           if (!events.empty()) {
@@ -641,39 +659,41 @@ void* X11EglBackend::resolveGlProc(const char* name) const {
   return EglSession::resolveGlProc(name);
 }
 
-X11EglBackend::ViewEntry* X11EglBackend::findByWindow(unsigned long window) {
-  for (auto& [id, entry] : views_) {
-    (void)id;
-    if (entry->window == window) {
-      return entry.get();
+std::optional<ViewId> X11EglBackend::findByWindow(unsigned long window) const {
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  for (const auto& [id, view] : views_.views) {
+    if (view.surface.window == window) {
+      return id;
     }
   }
-  return nullptr;
+  return std::nullopt;
 }
 
-void X11EglBackend::destroyView(ViewEntry& entry) {
-  if (entry.egl_surface != nullptr && egl_ != nullptr) {
-    egl_->destroySurface(entry.egl_surface);
-    entry.egl_surface = nullptr;
+void X11EglBackend::destroyView(Surface& surface) {
+  if (surface.egl_surface != nullptr && egl_ != nullptr) {
+    egl_->destroySurface(surface.egl_surface);
+    surface.egl_surface = nullptr;
   }
-  if (entry.window != 0 && display_ != nullptr) {
-    XDestroyWindow(display_, static_cast<Window>(entry.window));
-    entry.window = 0;
+  if (surface.window != 0 && display_ != nullptr) {
+    XDestroyWindow(display_, static_cast<Window>(surface.window));
+    surface.window = 0;
   }
-  if (entry.colormap != 0 && display_ != nullptr) {
-    XFreeColormap(display_, static_cast<Colormap>(entry.colormap));
-    entry.colormap = 0;
+  if (surface.colormap != 0 && display_ != nullptr) {
+    XFreeColormap(display_, static_cast<Colormap>(surface.colormap));
+    surface.colormap = 0;
   }
 }
 
 void X11EglBackend::shutdown() {
   clearCurrent();
 
-  for (auto& [id, entry] : views_) {
-    (void)id;
-    destroyView(*entry);
+  {
+    const std::lock_guard<std::mutex> lock(views_.mutex);
+    for (auto& [id, view] : views_.views) {
+      destroyView(view.surface);
+    }
+    views_.views.clear();
   }
-  views_.clear();
 
   egl_.reset();
 

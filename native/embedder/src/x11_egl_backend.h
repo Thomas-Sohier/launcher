@@ -2,8 +2,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "egl_session.h"
@@ -39,13 +39,13 @@ class X11EglBackend final : public SurfaceBackend {
   bool initialize() override;
   bool createView(ViewId id, SurfaceRole role) override;
 
-  bool makeCurrent(ViewId id) override;
+  std::optional<ViewState> view(ViewId id) const override;
+  void setVisible(ViewId id, SurfaceMode mode) override;
+
+  bool makeCurrent() override;
   bool makeResourceCurrent() override;
   bool clearCurrent() override;
-  bool present(ViewId id) override;
-
-  void setVisible(ViewId id, SurfaceMode mode) override;
-  SurfaceSize size(ViewId id) const override;
+  bool presentFrame(ViewId id, const std::function<void()>& draw) override;
 
   std::vector<int> pollFds() const override;
   void dispatchEvents() override;
@@ -68,28 +68,29 @@ class X11EglBackend final : public SurfaceBackend {
     int height = 0;
   };
 
-  struct ViewEntry {
-    ViewId id = kMainViewId;
+  // The objects of one view.
+  struct Surface {
     SurfaceRole role = SurfaceRole::kMain;
     unsigned long window = 0;    // X11 Window
     unsigned long colormap = 0;  // X11 Colormap
     void* egl_surface = nullptr;
-    bool mapped = false;
   };
+
+  using Views = ViewStore<Surface>;
 
   bool initEgl();
   void internAtoms();
   MonitorRect queryPrimaryMonitor() const;
-  void applyWindowHints(ViewEntry& entry, const MonitorRect& rect);
+  void applyWindowHints(unsigned long window, const MonitorRect& rect);
   void setSteamOverlay(unsigned long window, uint32_t value);
   void setAcceptInput(unsigned long window, bool accept);
-  void fitViewToMonitor(ViewEntry& entry);
-  void destroyView(ViewEntry& entry);
+  void fitViewToMonitor(ViewId id);
+  void resizeView(ViewId id, SurfaceSize size);
+  void destroyView(Surface& surface);
   void shutdown();
-  ViewEntry* findByWindow(unsigned long window);
+  std::optional<ViewId> findByWindow(unsigned long window) const;
 
   X11EglBackendOptions options_;
-  SurfaceViewTracker tracker_;
   InputRouter input_router_;
   PointerEventHandler pointer_handler_;
   ResizeHandler resize_handler_;
@@ -118,7 +119,11 @@ class X11EglBackend final : public SurfaceBackend {
   std::unique_ptr<EglSession> egl_;
   int native_visual_id_ = 0;
 
-  std::unordered_map<ViewId, std::unique_ptr<ViewEntry>> views_;
+  // The lock only covers lookups and state changes, never a swap: with
+  // interval 1 eglSwapBuffers may block until the next vsync and the platform
+  // thread must not wait for it. Surfaces are destroyed by shutdown() alone,
+  // once the engine's threads are gone, so a swap may use one unlocked.
+  Views views_;
 };
 
 }  // namespace switch_launcher::embedder

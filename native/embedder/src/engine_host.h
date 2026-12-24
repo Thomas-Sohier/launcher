@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "surface_backend.h"
@@ -53,9 +53,12 @@ class EngineHost {
   bool start(const EngineHostConfig& config);
   void shutdown();
 
-  bool isRunning() const noexcept { return running_; }
-  bool hasGuideView() const noexcept { return guide_view_created_; }
-  bool isViewVisible(ViewId view_id) const noexcept;
+  bool isRunning() const noexcept { return running_.has_value(); }
+  // Whether the app has its Guide view.
+  bool hasGuideView() const noexcept {
+    return running_ && running_->guide_view_added;
+  }
+  bool isViewVisible(ViewId view_id) const;
 
   // Adds the secondary Guide view (kGuideViewId = 1) dynamically.
   // Idempotent if already created.
@@ -76,8 +79,7 @@ class EngineHost {
                                    const uint8_t* data,
                                    size_t size);
 
-  // Presents `view_id` only if it is currently visible.
-  // Returns true without swapping if `view_id` is hidden.
+  // Presents `view_id` if it may be shown, returns true without swapping if not.
   bool presentViewIfVisible(ViewId view_id);
 
   SurfaceBackend& backend() noexcept { return backend_; }
@@ -85,9 +87,20 @@ class EngineHost {
   // For the engine's platform task runner. The loop must not run again once
   // this host is destroyed: its pending engine tasks point to it.
   EventLoop& eventLoop() noexcept { return event_loop_; }
-  void* engine() const noexcept { return engine_; }  // FlutterEngine
+  void* engine() const noexcept {  // FlutterEngine
+    return running_ ? running_->engine : nullptr;
+  }
 
  private:
+  // What exists from a successful start() to shutdown(). The surfaces and
+  // their state belong to the backend alone.
+  struct Running {
+    void* engine = nullptr;    // FlutterEngine, null without HAVE_FLUTTER_ENGINE
+    void* aot_data = nullptr;  // FlutterEngineAOTData
+    // The engine's side of the Guide view; its surface may come and go.
+    bool guide_view_added = false;
+  };
+
   void registerBackendFds();
   void unregisterBackendFds();
 
@@ -95,13 +108,8 @@ class EngineHost {
   EventLoop& event_loop_;
   PlatformMessageHandler message_handler_;
 
-  void* engine_ = nullptr;    // FlutterEngine when HAVE_FLUTTER_ENGINE=1
-  void* aot_data_ = nullptr;  // FlutterEngineAOTData when HAVE_FLUTTER_ENGINE=1
-
-  bool running_ = false;
-  bool guide_view_created_ = false;
+  std::optional<Running> running_;
   std::vector<int> registered_fds_;
-  std::unordered_map<ViewId, SurfaceMode> view_modes_;
 };
 
 }  // namespace switch_launcher::embedder

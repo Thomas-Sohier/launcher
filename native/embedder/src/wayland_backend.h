@@ -1,14 +1,15 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "egl_session.h"
 #include "surface_backend.h"
 
 struct wl_array;
+struct wl_callback;
 struct wl_compositor;
 struct wl_display;
 struct wl_egl_window;
@@ -48,13 +49,13 @@ class WaylandBackend final : public SurfaceBackend {
   bool initialize() override;
   bool createView(ViewId id, SurfaceRole role) override;
 
-  bool makeCurrent(ViewId id) override;
+  std::optional<ViewState> view(ViewId id) const override;
+  void setVisible(ViewId id, SurfaceMode mode) override;
+
+  bool makeCurrent() override;
   bool makeResourceCurrent() override;
   bool clearCurrent() override;
-  bool present(ViewId id) override;
-
-  void setVisible(ViewId id, SurfaceMode mode) override;
-  SurfaceSize size(ViewId id) const override;
+  bool presentFrame(ViewId id, const std::function<void()>& draw) override;
 
   std::vector<int> pollFds() const override;
   void dispatchEvents() override;
@@ -66,30 +67,42 @@ class WaylandBackend final : public SurfaceBackend {
   wl_seat* seat() const noexcept { return seat_; }
 
  private:
-  struct ViewEntry {
+  struct BufferResize {
+    int width = 0;
+    int height = 0;
+    int scale = 1;
+  };
+
+  // The objects of one view. Heap-allocated: listeners point to it.
+  struct Surface {
     ViewId id = kMainViewId;
-    SurfaceRole role = SurfaceRole::kMain;
+    WaylandBackend* owner = nullptr;
     wl_surface* surface = nullptr;
     wl_egl_window* egl_window = nullptr;
     void* egl_surface = nullptr;  // EGLSurface (kept opaque in header)
     xdg_surface* xdg_surf = nullptr;
     xdg_toplevel* toplevel = nullptr;
     zwlr_layer_surface_v1* layer_surface = nullptr;
-    int scale = 1;
-    bool configured = false;
-    bool closed = false;
-    WaylandBackend* owner = nullptr;
+    // Pending while the handshake is kUnmapping.
+    wl_callback* unmap_sync = nullptr;
+    // wl_egl_window_resize is unsafe during a swap: the raster thread applies
+    // it before the next frame.
+    std::optional<BufferResize> resize;
   };
 
+  using Views = ViewStore<std::unique_ptr<Surface>>;
+
   bool initEgl();
-  void destroyView(ViewEntry& entry);
+  bool createRole(Surface& surface, SurfaceRole role);
+  void destroyView(Surface& surface);
   void shutdown();
-  void applyLayerInteractivity(ViewEntry& entry, SurfaceMode mode);
-  void applyInputRegion(ViewEntry& entry, bool empty);
-  void unmapSurface(ViewEntry& entry);
-  bool waitForConfigure(ViewEntry& entry, int timeout_ms);
-  void handleConfigure(ViewEntry& entry, uint32_t width, uint32_t height);
-  void resizeEglWindow(ViewEntry& entry, int logical_w, int logical_h);
+  void applyLayerInteractivity(Surface& surface, SurfaceMode mode);
+  void applyInputRegion(Surface& surface, bool empty);
+  bool waitForConfigure(ViewId id, int timeout_ms);
+  // The three below expect the lock of views_ to be held.
+  void resizeView(Views::View& view, SurfaceSize size);
+  void requestResize(Views::View& view);
+  void unmap(Surface& surface);
 
   // Wayland callbacks
   static void onRegistryGlobal(void* data,
@@ -136,9 +149,9 @@ class WaylandBackend final : public SurfaceBackend {
                            int32_t height,
                            int32_t refresh);
   static void onOutputDone(void* data, wl_output* output);
+  static void onUnmapSynced(void* data, wl_callback* callback, uint32_t serial);
 
   WaylandBackendOptions options_;
-  SurfaceViewTracker tracker_;
 
   wl_display* display_ = nullptr;
   wl_registry* registry_ = nullptr;
@@ -152,7 +165,11 @@ class WaylandBackend final : public SurfaceBackend {
   // Null until initialize() succeeds.
   std::unique_ptr<EglSession> egl_;
 
-  std::unordered_map<ViewId, std::unique_ptr<ViewEntry>> views_;
+  // The lock is held for a whole frame, swap included: unmapping the surface
+  // meanwhile would let a buffer reach it before the next configure, a protocol
+  // error. Swaps do not wait for vsync here (interval 0). Never dispatch
+  // Wayland events while holding it: the listeners take it.
+  Views views_;
 };
 
 }  // namespace switch_launcher::embedder

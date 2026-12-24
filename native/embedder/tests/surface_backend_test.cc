@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <mutex>
 
 namespace {
 
@@ -20,125 +21,144 @@ void check(bool condition, const char* expr, int line) {
 
 #define CHECK(expr) check((expr), #expr, __LINE__)
 
-void testTrackerMainView() {
-  SurfaceViewTracker tracker;
-  CHECK(tracker.registerView(kMainViewId, SurfaceRole::kMain,
-                             SurfaceSize{1280, 720, 1.0}));
-  // Duplicate ID must be rejected.
-  CHECK(!tracker.registerView(kMainViewId, SurfaceRole::kMain));
-
-  CHECK(tracker.find(kMainViewId) != nullptr);
-  CHECK(tracker.mode(kMainViewId) != SurfaceMode::kHidden);
-  CHECK(tracker.mode(kMainViewId) == SurfaceMode::kInteractive);
-  CHECK(tracker.mode(kMainViewId) != SurfaceMode::kNotice);
-  // Not configured yet => not mapped, should not present.
-  CHECK(!tracker.find(kMainViewId)->mapped);
-  CHECK(!tracker.shouldPresent(kMainViewId));
-
-  CHECK(tracker.setConfigured(kMainViewId, SurfaceSize{2560, 1600, 2.0}));
-  CHECK(tracker.find(kMainViewId)->configured);
-  CHECK(tracker.find(kMainViewId)->mapped);
-  CHECK(tracker.shouldPresent(kMainViewId));
-  CHECK(tracker.size(kMainViewId) == (SurfaceSize{2560, 1600, 2.0}));
-  CHECK(tracker.size(kMainViewId).physicalWidth() == 5120);
-  CHECK(tracker.size(kMainViewId).physicalHeight() == 3200);
-
-  // Hiding stops presenting and unmaps immediately.
-  CHECK(tracker.setMode(kMainViewId, SurfaceMode::kHidden));
-  CHECK(tracker.mode(kMainViewId) == SurfaceMode::kHidden);
-  CHECK(!tracker.find(kMainViewId)->mapped);
-  CHECK(!tracker.shouldPresent(kMainViewId));
-
-  // Idempotent mode change returns false.
-  CHECK(!tracker.setMode(kMainViewId, SurfaceMode::kHidden));
+ViewState shownView() {
+  return {.mode = SurfaceMode::kInteractive,
+          .handshake = Handshake::kConfigured,
+          .size = {1280, 720, 1.0}};
 }
 
-void testTrackerGuideViewLifecycle() {
-  SurfaceViewTracker tracker;
-  CHECK(tracker.registerView(kGuideViewId, SurfaceRole::kGuide,
-                             SurfaceSize{2560, 1600, 1.0}));
-  // Guide always starts hidden.
-  CHECK(tracker.mode(kGuideViewId) == SurfaceMode::kHidden);
-  CHECK(tracker.mode(kGuideViewId) == SurfaceMode::kHidden);
-  CHECK(!tracker.shouldPresent(kGuideViewId));
-  CHECK(!tracker.find(kGuideViewId)->mapped);
+void testNothingIsPresentedBeforeConfigure() {
+  ViewState view{.mode = SurfaceMode::kInteractive, .size = {1280, 720, 1.0}};
+  CHECK(view.awaitsConfigure());
+  CHECK(!view.isPresentable());
 
-  // Configure while hidden: still unmapped and zero frames allowed.
-  CHECK(tracker.setConfigured(kGuideViewId, SurfaceSize{2560, 1600, 1.0}));
-  CHECK(tracker.find(kGuideViewId)->configured);
-  CHECK(!tracker.find(kGuideViewId)->mapped);
-  CHECK(!tracker.shouldPresent(kGuideViewId));
+  CHECK(view.configure());
+  CHECK(view.handshake == Handshake::kConfigured);
+  CHECK(view.isPresentable());
 
-  // Show interactive before first frame: presenting is allowed so Flutter can
-  // draw the first frame, but mapped stays false until markFirstFrame().
-  CHECK(tracker.setMode(kGuideViewId, SurfaceMode::kInteractive));
-  CHECK(tracker.mode(kGuideViewId) != SurfaceMode::kHidden);
-  CHECK(tracker.mode(kGuideViewId) == SurfaceMode::kInteractive);
-  CHECK(tracker.mode(kGuideViewId) != SurfaceMode::kNotice);
-  CHECK(tracker.shouldPresent(kGuideViewId));
-  CHECK(!tracker.find(kGuideViewId)->mapped);
-
-  // First frame transitions Guide to mapped.
-  CHECK(tracker.markFirstFrame(kGuideViewId));
-  CHECK(tracker.find(kGuideViewId)->mapped);
-  CHECK(!tracker.markFirstFrame(kGuideViewId));
-
-  // Hide unmaps immediately and stops presenting.
-  CHECK(tracker.setMode(kGuideViewId, SurfaceMode::kHidden));
-  CHECK(!tracker.find(kGuideViewId)->mapped);
-  CHECK(!tracker.shouldPresent(kGuideViewId));
-
-  // Subsequent showNotice maps immediately because first frame already arrived.
-  CHECK(tracker.setMode(kGuideViewId, SurfaceMode::kNotice));
-  CHECK(tracker.mode(kGuideViewId) != SurfaceMode::kHidden);
-  CHECK(tracker.mode(kGuideViewId) == SurfaceMode::kNotice);
-  CHECK(tracker.mode(kGuideViewId) != SurfaceMode::kInteractive);
-  CHECK(tracker.find(kGuideViewId)->mapped);
-  CHECK(tracker.shouldPresent(kGuideViewId));
+  view.presented();
+  CHECK(view.handshake == Handshake::kMapped);
+  CHECK(view.isPresentable());
+  // A later configure (resize) is acknowledged and changes nothing.
+  CHECK(view.configure());
+  CHECK(view.handshake == Handshake::kMapped);
 }
 
-void testTrackerResizeValidation() {
-  SurfaceViewTracker tracker;
-  CHECK(tracker.registerView(kMainViewId, SurfaceRole::kMain,
-                             SurfaceSize{1280, 720, 1.5}));
-  CHECK(tracker.setConfigured(kMainViewId));
+void testHiddenViewIsNeverPresented() {
+  ViewState view{.size = {1280, 720, 1.0}};
+  CHECK(!view.isVisible());
+  CHECK(view.configure());
+  CHECK(!view.isPresentable());
+
+  view.mode = SurfaceMode::kNotice;
+  CHECK(view.isPresentable());
+  view.presented();
+  CHECK(view.hide());
+  CHECK(!view.isPresentable());
+}
+
+void testHidingUnmappedSurfaceKeepsItsConfigure() {
+  ViewState view = shownView();
+  // No buffer yet: nothing to detach, no new configure will come.
+  CHECK(!view.hide());
+  CHECK(view.handshake == Handshake::kConfigured);
+  view.mode = SurfaceMode::kInteractive;
+  CHECK(view.isPresentable());
+}
+
+void testConfigureSentBeforeUnmapIsStale() {
+  ViewState view = shownView();
+  view.presented();
+  CHECK(view.hide());
+  CHECK(view.handshake == Handshake::kUnmapping);
+  CHECK(!view.configure());
+
+  // Shown again before the server answered: still nothing to present.
+  view.mode = SurfaceMode::kInteractive;
+  CHECK(view.awaitsConfigure());
+  CHECK(!view.isPresentable());
+  CHECK(!view.configure());
+
+  view.unmapAcknowledged();
+  CHECK(view.handshake == Handshake::kUnconfigured);
+  CHECK(!view.isPresentable());
+  CHECK(view.configure());
+  CHECK(view.isPresentable());
+
+  // A late acknowledgment does not undo a configure.
+  view.unmapAcknowledged();
+  CHECK(view.handshake == Handshake::kConfigured);
+}
+
+void testClosedSurfaceStaysClosed() {
+  ViewState view = shownView();
+  view.close();
+  CHECK(!view.isVisible());
+  CHECK(!view.configure());
+  view.mode = SurfaceMode::kInteractive;
+  CHECK(!view.awaitsConfigure());
+  CHECK(!view.isPresentable());
+}
+
+void testResizeValidation() {
+  ViewState view = shownView();
+  view.size = {1280, 720, 1.5};
 
   // Invalid dimensions are ignored.
-  CHECK(!tracker.setConfigured(kMainViewId, SurfaceSize{0, 720, 1.5}));
-  CHECK(!tracker.setConfigured(kMainViewId, SurfaceSize{1280, -1, 1.5}));
-  CHECK(tracker.size(kMainViewId) == (SurfaceSize{1280, 720, 1.5}));
+  CHECK(!view.resize({0, 720, 1.5}));
+  CHECK(!view.resize({1280, -1, 1.5}));
+  CHECK(view.size == (SurfaceSize{1280, 720, 1.5}));
 
   // Zero pixel ratio preserves the existing valid ratio.
-  CHECK(tracker.setConfigured(kMainViewId, SurfaceSize{1920, 1080, 0.0}));
-  CHECK(tracker.size(kMainViewId) == (SurfaceSize{1920, 1080, 1.5}));
+  CHECK(view.resize({1920, 1080, 0.0}));
+  CHECK(view.size == (SurfaceSize{1920, 1080, 1.5}));
 
-  // Valid pixel ratio update.
-  CHECK(tracker.setPixelRatio(kMainViewId, 2.0));
-  CHECK(!tracker.setPixelRatio(kMainViewId, 2.0));
-  CHECK(!tracker.setPixelRatio(kMainViewId, 0.0));
-  CHECK(tracker.size(kMainViewId).pixel_ratio == 2.0);
+  CHECK(view.resize({1920, 1080, 2.0}));
+  CHECK(!view.resize({1920, 1080, 2.0}));
+  CHECK(view.size.physicalWidth() == 3840);
+  CHECK(view.size.physicalHeight() == 2160);
+}
+
+void testStoreHoldsOneStatePerView() {
+  ViewStore<int> store;
+  CHECK(!store.state(kMainViewId));
+  {
+    const std::lock_guard<std::mutex> lock(store.mutex);
+    CHECK(store.find(kMainViewId) == nullptr);
+    store.views.emplace(kMainViewId,
+                        ViewStore<int>::View{.state = shownView(), .surface = 7});
+    CHECK(store.find(kMainViewId)->surface == 7);
+  }
+  CHECK(store.state(kMainViewId)->isPresentable());
+  CHECK(!store.state(kGuideViewId));
 }
 
 void testConcreteBackendsLinkAndSafeDefaults() {
   WaylandBackend wl;
   CHECK(wl.pollFds().empty());
-  CHECK(!wl.makeCurrent(kMainViewId));
-  CHECK(!wl.present(kMainViewId));
+  CHECK(!wl.view(kMainViewId));
+  CHECK(!wl.makeCurrent());
+  CHECK(!wl.presentFrame(kMainViewId, {}));
   CHECK(wl.clearCurrent());
 
   X11EglBackend x11;
   CHECK(x11.pollFds().empty());
-  CHECK(!x11.makeCurrent(kMainViewId));
-  CHECK(!x11.present(kMainViewId));
+  CHECK(!x11.view(kMainViewId));
+  CHECK(!x11.makeCurrent());
+  CHECK(!x11.presentFrame(kMainViewId, {}));
   CHECK(x11.clearCurrent());
 }
 
 }  // namespace
 
 int main() {
-  testTrackerMainView();
-  testTrackerGuideViewLifecycle();
-  testTrackerResizeValidation();
+  testNothingIsPresentedBeforeConfigure();
+  testHiddenViewIsNeverPresented();
+  testHidingUnmappedSurfaceKeepsItsConfigure();
+  testConfigureSentBeforeUnmapIsStale();
+  testClosedSurfaceStaysClosed();
+  testResizeValidation();
+  testStoreHoldsOneStatePerView();
   testConcreteBackendsLinkAndSafeDefaults();
 
   if (g_failures != 0) {

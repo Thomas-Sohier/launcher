@@ -9,8 +9,11 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -21,7 +24,10 @@ using switch_launcher::embedder::EventLoop;
 using switch_launcher::embedder::SurfaceBackend;
 using switch_launcher::embedder::SurfaceMode;
 using switch_launcher::embedder::SurfaceRole;
+using switch_launcher::embedder::Handshake;
 using switch_launcher::embedder::SurfaceSize;
+using switch_launcher::embedder::ViewState;
+using switch_launcher::embedder::ViewStore;
 using switch_launcher::embedder::ViewId;
 using switch_launcher::embedder::kGuideViewId;
 using switch_launcher::embedder::kMainViewId;
@@ -168,24 +174,42 @@ class MockBackend final : public SurfaceBackend {
   int present_count_main = 0;
   int present_count_guide = 0;
   SurfaceMode guide_mode = SurfaceMode::kHidden;
+  ViewStore<std::monostate> views;
 
   bool initialize() override { return true; }
-  bool createView(ViewId, SurfaceRole) override { return true; }
-  bool makeCurrent(ViewId) override { return true; }
+  bool createView(ViewId id, SurfaceRole role) override {
+    const std::lock_guard<std::mutex> lock(views.mutex);
+    return views.views
+        .emplace(id, ViewStore<std::monostate>::View{
+                         .state = {.mode = role == SurfaceRole::kMain
+                                               ? SurfaceMode::kInteractive
+                                               : SurfaceMode::kHidden,
+                                   .handshake = Handshake::kConfigured,
+                                   .size = {1920, 1080, 1.0}}})
+        .second;
+  }
+  std::optional<ViewState> view(ViewId id) const override {
+    return views.state(id);
+  }
+  bool makeCurrent() override { return true; }
   bool makeResourceCurrent() override { return true; }
   bool clearCurrent() override { return true; }
 
-  bool present(ViewId id) override {
-    if (id == kMainViewId) ++present_count_main;
-    if (id == kGuideViewId) ++present_count_guide;
+  bool presentFrame(ViewId id, const std::function<void()>&) override {
+    const auto state = views.state(id);
+    if (state && state->isPresentable()) {
+      if (id == kMainViewId) ++present_count_main;
+      if (id == kGuideViewId) ++present_count_guide;
+    }
     return true;
   }
 
   void setVisible(ViewId id, SurfaceMode mode) override {
     if (id == kGuideViewId) guide_mode = mode;
+    const std::lock_guard<std::mutex> lock(views.mutex);
+    if (auto* found = views.find(id)) found->state.mode = mode;
   }
 
-  SurfaceSize size(ViewId) const override { return SurfaceSize{1920, 1080, 1.0}; }
   std::vector<int> pollFds() const override { return {}; }
   void dispatchEvents() override {}
   void* resolveGlProc(const char*) const override { return nullptr; }

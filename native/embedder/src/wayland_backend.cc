@@ -80,7 +80,7 @@ bool WaylandBackend::initEgl() {
 }
 
 bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
-  if (egl_ == nullptr || views_.contains(id)) {
+  if (egl_ == nullptr || views_.state(id)) {
     return false;
   }
   if (role == SurfaceRole::kMain && xdg_wm_base_ == nullptr) {
@@ -90,46 +90,76 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
     return false;
   }
 
-  auto entry = std::make_unique<ViewEntry>();
-  entry->id = id;
-  entry->role = role;
-  entry->scale = std::max(1, output_scale_);
-  entry->owner = this;
-
-  entry->surface = wl_compositor_create_surface(compositor_);
-  if (entry->surface == nullptr) {
+  auto surface = std::make_unique<Surface>();
+  surface->id = id;
+  surface->owner = this;
+  surface->surface = wl_compositor_create_surface(compositor_);
+  if (surface->surface == nullptr) {
     return false;
   }
 
-  const int initial_w = std::max(1, options_.default_width);
-  const int initial_h = std::max(1, options_.default_height);
-  tracker_.registerView(
-      id, role,
-      SurfaceSize{
-          .width = initial_w,
-          .height = initial_h,
-          .pixel_ratio = static_cast<double>(entry->scale),
-      });
+  const int scale = std::max(1, output_scale_);
+  const SurfaceSize size{
+      .width = std::max(1, options_.default_width),
+      .height = std::max(1, options_.default_height),
+      .pixel_ratio = static_cast<double>(scale),
+  };
+  if (!createRole(*surface, role)) {
+    destroyView(*surface);
+    return false;
+  }
 
+  surface->egl_window = wl_egl_window_create(
+      surface->surface, size.physicalWidth(), size.physicalHeight());
+  if (surface->egl_window == nullptr) {
+    destroyView(*surface);
+    return false;
+  }
+  surface->egl_surface = egl_->createWindowSurface(
+      reinterpret_cast<std::uintptr_t>(surface->egl_window));
+  if (surface->egl_surface == nullptr) {
+    destroyView(*surface);
+    return false;
+  }
+
+  wl_surface_set_buffer_scale(surface->surface, scale);
+  // Mandatory initial empty commit (no buffer attached) before configure.
+  wl_surface_commit(surface->surface);
+
+  {
+    const std::lock_guard<std::mutex> lock(views_.mutex);
+    views_.views.emplace(
+        id, Views::View{
+                .state = {.mode = role == SurfaceRole::kMain
+                                      ? SurfaceMode::kInteractive
+                                      : SurfaceMode::kHidden,
+                          .size = size},
+                .surface = std::move(surface),
+            });
+  }
+
+  if (!waitForConfigure(id, 150)) {
+    std::cerr << "[embedder] wayland view " << id
+              << " not yet configured after initial commit\n";
+  }
+  return true;
+}
+
+bool WaylandBackend::createRole(Surface& surface, SurfaceRole role) {
   if (role == SurfaceRole::kMain) {
-    entry->xdg_surf =
-        xdg_wm_base_get_xdg_surface(xdg_wm_base_, entry->surface);
-    if (entry->xdg_surf == nullptr) {
-      destroyView(*entry);
-      tracker_.removeView(id);
+    surface.xdg_surf =
+        xdg_wm_base_get_xdg_surface(xdg_wm_base_, surface.surface);
+    if (surface.xdg_surf == nullptr) {
       return false;
     }
 
     static constexpr xdg_surface_listener kXdgSurfaceListener = {
         .configure = &WaylandBackend::onXdgSurfaceConfigure,
     };
-    xdg_surface_add_listener(entry->xdg_surf, &kXdgSurfaceListener,
-                             entry.get());
+    xdg_surface_add_listener(surface.xdg_surf, &kXdgSurfaceListener, &surface);
 
-    entry->toplevel = xdg_surface_get_toplevel(entry->xdg_surf);
-    if (entry->toplevel == nullptr) {
-      destroyView(*entry);
-      tracker_.removeView(id);
+    surface.toplevel = xdg_surface_get_toplevel(surface.xdg_surf);
+    if (surface.toplevel == nullptr) {
       return false;
     }
 
@@ -139,81 +169,53 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
         .configure_bounds = nullptr,
         .wm_capabilities = nullptr,
     };
-    xdg_toplevel_add_listener(entry->toplevel, &kToplevelListener, entry.get());
-    xdg_toplevel_set_app_id(entry->toplevel, options_.app_id.c_str());
-    xdg_toplevel_set_title(entry->toplevel, options_.title.c_str());
-    xdg_toplevel_set_fullscreen(entry->toplevel, nullptr);
-  } else {
-    entry->layer_surface = zwlr_layer_shell_v1_get_layer_surface(
-        layer_shell_, entry->surface, output_,
-        ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, options_.guide_namespace.c_str());
-    if (entry->layer_surface == nullptr) {
-      destroyView(*entry);
-      tracker_.removeView(id);
-      return false;
-    }
-
-    static constexpr zwlr_layer_surface_v1_listener kLayerListener = {
-        .configure = &WaylandBackend::onLayerSurfaceConfigure,
-        .closed = &WaylandBackend::onLayerSurfaceClosed,
-    };
-    zwlr_layer_surface_v1_add_listener(entry->layer_surface, &kLayerListener,
-                                       entry.get());
-    zwlr_layer_surface_v1_set_anchor(entry->layer_surface, kAllEdgesAnchor);
-    zwlr_layer_surface_v1_set_size(entry->layer_surface, 0, 0);
-    zwlr_layer_surface_v1_set_exclusive_zone(entry->layer_surface, 0);
-    zwlr_layer_surface_v1_set_keyboard_interactivity(
-        entry->layer_surface, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
-    // Start passive and unmapped with an empty input region until explicitly
-    // shown.
-    applyInputRegion(*entry, true);
+    xdg_toplevel_add_listener(surface.toplevel, &kToplevelListener, &surface);
+    xdg_toplevel_set_app_id(surface.toplevel, options_.app_id.c_str());
+    xdg_toplevel_set_title(surface.toplevel, options_.title.c_str());
+    xdg_toplevel_set_fullscreen(surface.toplevel, nullptr);
+    return true;
   }
 
-  wl_surface_set_buffer_scale(entry->surface, entry->scale);
-  // Mandatory initial empty commit (no buffer attached) before configure.
-  wl_surface_commit(entry->surface);
-  waitForConfigure(*entry, 150);
-
-  if (!entry->configured) {
-    std::cerr << "[embedder] wayland view " << id
-              << " not yet configured after initial commit\n";
-  }
-
-  const SurfaceSize sz = tracker_.size(id);
-  const int phys_w = std::max(1, sz.isValid() ? sz.physicalWidth() : initial_w * entry->scale);
-  const int phys_h = std::max(1, sz.isValid() ? sz.physicalHeight() : initial_h * entry->scale);
-
-  entry->egl_window = wl_egl_window_create(entry->surface, phys_w, phys_h);
-  if (entry->egl_window == nullptr) {
-    destroyView(*entry);
-    tracker_.removeView(id);
+  surface.layer_surface = zwlr_layer_shell_v1_get_layer_surface(
+      layer_shell_, surface.surface, output_,
+      ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, options_.guide_namespace.c_str());
+  if (surface.layer_surface == nullptr) {
     return false;
   }
 
-  void* egl_surf = egl_->createWindowSurface(
-      reinterpret_cast<std::uintptr_t>(entry->egl_window));
-  if (egl_surf == nullptr) {
-    destroyView(*entry);
-    tracker_.removeView(id);
-    return false;
-  }
-  entry->egl_surface = egl_surf;
-
-  views_.emplace(id, std::move(entry));
+  static constexpr zwlr_layer_surface_v1_listener kLayerListener = {
+      .configure = &WaylandBackend::onLayerSurfaceConfigure,
+      .closed = &WaylandBackend::onLayerSurfaceClosed,
+  };
+  zwlr_layer_surface_v1_add_listener(surface.layer_surface, &kLayerListener,
+                                     &surface);
+  zwlr_layer_surface_v1_set_anchor(surface.layer_surface, kAllEdgesAnchor);
+  zwlr_layer_surface_v1_set_size(surface.layer_surface, 0, 0);
+  zwlr_layer_surface_v1_set_exclusive_zone(surface.layer_surface, 0);
+  zwlr_layer_surface_v1_set_keyboard_interactivity(
+      surface.layer_surface, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
+  // Start passive and unmapped with an empty input region until explicitly
+  // shown.
+  applyInputRegion(surface, true);
   return true;
 }
 
-bool WaylandBackend::makeCurrent(ViewId id) {
+std::optional<ViewState> WaylandBackend::view(ViewId id) const {
+  return views_.state(id);
+}
+
+bool WaylandBackend::makeCurrent() {
   if (egl_ == nullptr) {
     return false;
   }
-  const auto it = views_.find(id);
-  if (it == views_.end() || it->second->egl_surface == nullptr) {
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  const Views::View* main = views_.find(kMainViewId);
+  if (main == nullptr) {
     return false;
   }
   // Frame pacing on Wayland is driven by wl_surface_frame / scheduler so
   // eglSwapBuffers never stalls on unmapped surfaces.
-  return egl_->makeCurrent(it->second->egl_surface, 0);
+  return egl_->makeCurrent(main->surface->egl_surface, 0);
 }
 
 bool WaylandBackend::makeResourceCurrent() {
@@ -224,68 +226,80 @@ bool WaylandBackend::clearCurrent() {
   return egl_ == nullptr || egl_->clearCurrent();
 }
 
-bool WaylandBackend::present(ViewId id) {
+bool WaylandBackend::presentFrame(ViewId id,
+                                  const std::function<void()>& draw) {
   if (egl_ == nullptr) {
     return false;
   }
-  const auto it = views_.find(id);
-  if (it == views_.end() || it->second->egl_surface == nullptr ||
-      it->second->closed) {
-    return false;
-  }
-  if (!tracker_.shouldPresent(id)) {
-    return false;
+  const std::lock_guard<std::mutex> lock(views_.mutex);
+  Views::View* view = views_.find(id);
+  if (view == nullptr || !view->state.isPresentable()) {
+    return true;
   }
 
-  ViewEntry& entry = *it->second;
-  if (!entry.configured) {
+  Surface& surface = *view->surface;
+  if (surface.resize) {
+    wl_egl_window_resize(surface.egl_window, surface.resize->width,
+                         surface.resize->height, 0, 0);
+    wl_surface_set_buffer_scale(surface.surface, surface.resize->scale);
+    surface.resize.reset();
+  }
+  if (!egl_->makeCurrent(surface.egl_surface, 0)) {
     return false;
   }
-  wl_surface_set_buffer_scale(entry.surface, entry.scale);
-  if (!egl_->swapBuffers(entry.egl_surface)) {
-    return false;
+  if (draw) {
+    draw();
   }
-  tracker_.markFirstFrame(id);
-  wl_display_flush(display_);
-  return true;
+  const bool swapped = egl_->swapBuffers(surface.egl_surface);
+  if (swapped) {
+    view->state.presented();
+    wl_display_flush(display_);
+  }
+  // Outside the lock only the main surface stays current, so that the
+  // platform thread may destroy any other one.
+  const Views::View* main = views_.find(kMainViewId);
+  if (id != kMainViewId && main != nullptr) {
+    egl_->makeCurrent(main->surface->egl_surface, 0);
+  }
+  return swapped;
 }
 
 void WaylandBackend::setVisible(ViewId id, SurfaceMode mode) {
-  const auto it = views_.find(id);
-  if (it == views_.end()) {
-    return;
-  }
-  ViewEntry& entry = *it->second;
-
-  if (entry.surface == nullptr || entry.closed) {
-    tracker_.setMode(id, mode);
-    return;
-  }
-
-  if (mode == SurfaceMode::kHidden) {
-    tracker_.setMode(id, mode);
-    if (entry.role == SurfaceRole::kGuide && entry.layer_surface != nullptr) {
-      applyLayerInteractivity(entry, mode);
+  {
+    const std::lock_guard<std::mutex> lock(views_.mutex);
+    Views::View* view = views_.find(id);
+    if (view == nullptr) {
+      return;
     }
-    applyInputRegion(entry, true);
-    unmapSurface(entry);
-    return;
-  }
-
-  if (entry.role == SurfaceRole::kGuide && entry.layer_surface != nullptr) {
-    applyLayerInteractivity(entry, mode);
-  }
-  applyInputRegion(entry, mode == SurfaceMode::kNotice);
-  wl_surface_commit(entry.surface);
-  if (!entry.configured) {
-    waitForConfigure(entry, 150);
-  } else {
+    ViewState& state = view->state;
+    Surface& surface = *view->surface;
+    if (state.handshake == Handshake::kClosed) {
+      state.mode = mode;
+      return;
+    }
+    if (mode == SurfaceMode::kHidden && !state.isVisible()) {
+      return;
+    }
+    if (surface.layer_surface != nullptr) {
+      applyLayerInteractivity(surface, mode);
+    }
+    applyInputRegion(surface, mode != SurfaceMode::kInteractive);
+    if (mode == SurfaceMode::kHidden) {
+      if (state.hide()) {
+        unmap(surface);
+      } else {
+        wl_surface_commit(surface.surface);
+      }
+    } else {
+      state.mode = mode;
+      wl_surface_commit(surface.surface);
+    }
     wl_display_flush(display_);
   }
-  tracker_.setMode(id, mode);
+  if (mode != SurfaceMode::kHidden) {
+    waitForConfigure(id, 150);
+  }
 }
-
-SurfaceSize WaylandBackend::size(ViewId id) const { return tracker_.size(id); }
 
 std::vector<int> WaylandBackend::pollFds() const {
   if (display_ == nullptr) {
@@ -324,50 +338,56 @@ void* WaylandBackend::resolveGlProc(const char* name) const {
   return EglSession::resolveGlProc(name);
 }
 
-void WaylandBackend::applyLayerInteractivity(ViewEntry& entry,
+void WaylandBackend::applyLayerInteractivity(Surface& surface,
                                              SurfaceMode mode) {
   const uint32_t interactivity =
       mode == SurfaceMode::kInteractive
           ? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE
           : ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE;
-  zwlr_layer_surface_v1_set_keyboard_interactivity(entry.layer_surface,
+  zwlr_layer_surface_v1_set_keyboard_interactivity(surface.layer_surface,
                                                    interactivity);
 }
 
-void WaylandBackend::applyInputRegion(ViewEntry& entry, bool empty) {
+void WaylandBackend::applyInputRegion(Surface& surface, bool empty) {
   if (empty) {
     wl_region* region = wl_compositor_create_region(compositor_);
-    wl_surface_set_input_region(entry.surface, region);
+    wl_surface_set_input_region(surface.surface, region);
     wl_region_destroy(region);
   } else {
-    wl_surface_set_input_region(entry.surface, nullptr);
+    wl_surface_set_input_region(surface.surface, nullptr);
   }
 }
 
-void WaylandBackend::unmapSurface(ViewEntry& entry) {
-  wl_surface_attach(entry.surface, nullptr, 0, 0);
-  wl_surface_commit(entry.surface);
-  wl_display_flush(display_);
-  entry.configured = false;
+void WaylandBackend::unmap(Surface& surface) {
+  wl_surface_attach(surface.surface, nullptr, 0, 0);
+  wl_surface_commit(surface.surface);
+  // Configures sent before the server saw the unmap must be ignored:
+  // acknowledging one is a protocol error.
+  static constexpr wl_callback_listener kSyncListener = {
+      .done = &WaylandBackend::onUnmapSynced,
+  };
+  surface.unmap_sync = wl_display_sync(display_);
+  wl_callback_add_listener(surface.unmap_sync, &kSyncListener, &surface);
 }
 
-bool WaylandBackend::waitForConfigure(ViewEntry& entry, int timeout_ms) {
-  if (entry.configured) {
+bool WaylandBackend::waitForConfigure(ViewId id, int timeout_ms) {
+  const auto configured = [this, id] {
+    const auto state = views_.state(id);
+    return !state || !state->awaitsConfigure();
+  };
+  if (configured()) {
     return true;
   }
   if (wl_display_roundtrip(display_) < 0) {
     return false;
   }
-  if (entry.configured) {
-    return true;
-  }
   const int fd = wl_display_get_fd(display_);
   if (fd < 0) {
-    return entry.configured;
+    return configured();
   }
   int remaining_ms = timeout_ms;
   constexpr int kStepMs = 5;
-  while (!entry.configured && remaining_ms > 0) {
+  while (!configured() && remaining_ms > 0) {
     while (wl_display_prepare_read(display_) != 0) {
       wl_display_dispatch_pending(display_);
     }
@@ -384,74 +404,65 @@ bool WaylandBackend::waitForConfigure(ViewEntry& entry, int timeout_ms) {
     }
     remaining_ms -= kStepMs;
   }
-  return entry.configured;
+  return configured();
 }
 
-void WaylandBackend::handleConfigure(ViewEntry& entry,
-                                     uint32_t width,
-                                     uint32_t height) {
-  entry.configured = true;
-  SurfaceSize new_size;
-  if (width > 0 && height > 0) {
-    new_size = SurfaceSize{
-        .width = static_cast<int>(width),
-        .height = static_cast<int>(height),
-        .pixel_ratio = static_cast<double>(entry.scale),
-    };
-  }
-  tracker_.setConfigured(entry.id, new_size);
-
-  if (width > 0 && height > 0) {
-    resizeEglWindow(entry, static_cast<int>(width), static_cast<int>(height));
+void WaylandBackend::resizeView(Views::View& view, SurfaceSize size) {
+  if (view.state.resize(size)) {
+    requestResize(view);
   }
 }
 
-void WaylandBackend::resizeEglWindow(ViewEntry& entry,
-                                     int logical_w,
-                                     int logical_h) {
-  if (entry.egl_window == nullptr) {
-    return;
-  }
-  const int phys_w = std::max(1, logical_w * entry.scale);
-  const int phys_h = std::max(1, logical_h * entry.scale);
-  wl_egl_window_resize(entry.egl_window, phys_w, phys_h, 0, 0);
+void WaylandBackend::requestResize(Views::View& view) {
+  const SurfaceSize& size = view.state.size;
+  view.surface->resize = BufferResize{
+      .width = size.physicalWidth(),
+      .height = size.physicalHeight(),
+      .scale = static_cast<int>(size.pixel_ratio),
+  };
 }
 
-void WaylandBackend::destroyView(ViewEntry& entry) {
-  if (entry.egl_surface != nullptr && egl_ != nullptr) {
-    egl_->destroySurface(entry.egl_surface);
-    entry.egl_surface = nullptr;
+void WaylandBackend::destroyView(Surface& surface) {
+  if (surface.unmap_sync != nullptr) {
+    wl_callback_destroy(surface.unmap_sync);
+    surface.unmap_sync = nullptr;
   }
-  if (entry.egl_window != nullptr) {
-    wl_egl_window_destroy(entry.egl_window);
-    entry.egl_window = nullptr;
+  if (surface.egl_surface != nullptr && egl_ != nullptr) {
+    egl_->destroySurface(surface.egl_surface);
+    surface.egl_surface = nullptr;
   }
-  if (entry.layer_surface != nullptr) {
-    zwlr_layer_surface_v1_destroy(entry.layer_surface);
-    entry.layer_surface = nullptr;
+  if (surface.egl_window != nullptr) {
+    wl_egl_window_destroy(surface.egl_window);
+    surface.egl_window = nullptr;
   }
-  if (entry.toplevel != nullptr) {
-    xdg_toplevel_destroy(entry.toplevel);
-    entry.toplevel = nullptr;
+  if (surface.layer_surface != nullptr) {
+    zwlr_layer_surface_v1_destroy(surface.layer_surface);
+    surface.layer_surface = nullptr;
   }
-  if (entry.xdg_surf != nullptr) {
-    xdg_surface_destroy(entry.xdg_surf);
-    entry.xdg_surf = nullptr;
+  if (surface.toplevel != nullptr) {
+    xdg_toplevel_destroy(surface.toplevel);
+    surface.toplevel = nullptr;
   }
-  if (entry.surface != nullptr) {
-    wl_surface_destroy(entry.surface);
-    entry.surface = nullptr;
+  if (surface.xdg_surf != nullptr) {
+    xdg_surface_destroy(surface.xdg_surf);
+    surface.xdg_surf = nullptr;
+  }
+  if (surface.surface != nullptr) {
+    wl_surface_destroy(surface.surface);
+    surface.surface = nullptr;
   }
 }
 
 void WaylandBackend::shutdown() {
   clearCurrent();
 
-  for (auto& [id, entry] : views_) {
-    (void)id;
-    destroyView(*entry);
+  {
+    const std::lock_guard<std::mutex> lock(views_.mutex);
+    for (auto& [id, view] : views_.views) {
+      destroyView(*view.surface);
+    }
+    views_.views.clear();
   }
-  views_.clear();
 
   egl_.reset();
 
@@ -547,11 +558,15 @@ void WaylandBackend::onXdgWmBasePing(void* data,
 }
 
 void WaylandBackend::onXdgSurfaceConfigure(void* data,
-                                           xdg_surface* surface,
+                                           xdg_surface* xdg,
                                            uint32_t serial) {
-  auto* entry = static_cast<ViewEntry*>(data);
-  xdg_surface_ack_configure(surface, serial);
-  entry->configured = true;
+  auto* surface = static_cast<Surface*>(data);
+  Views& views = surface->owner->views_;
+  const std::lock_guard<std::mutex> lock(views.mutex);
+  Views::View* view = views.find(surface->id);
+  if (view == nullptr || view->state.configure()) {
+    xdg_surface_ack_configure(xdg, serial);
+  }
 }
 
 void WaylandBackend::onXdgToplevelConfigure(void* data,
@@ -561,35 +576,68 @@ void WaylandBackend::onXdgToplevelConfigure(void* data,
                                             struct wl_array* states) {
   (void)toplevel;
   (void)states;
-  auto* entry = static_cast<ViewEntry*>(data);
-  entry->owner->handleConfigure(
-      *entry, width > 0 ? static_cast<uint32_t>(width) : 0u,
-      height > 0 ? static_cast<uint32_t>(height) : 0u);
+  // Only the size: xdg_surface.configure, which follows, is the handshake.
+  auto* surface = static_cast<Surface*>(data);
+  WaylandBackend* self = surface->owner;
+  const std::lock_guard<std::mutex> lock(self->views_.mutex);
+  if (Views::View* view = self->views_.find(surface->id)) {
+    self->resizeView(*view, {.width = width,
+                             .height = height,
+                             .pixel_ratio = view->state.size.pixel_ratio});
+  }
 }
 
 void WaylandBackend::onXdgToplevelClose(void* data, xdg_toplevel* toplevel) {
   (void)toplevel;
-  auto* entry = static_cast<ViewEntry*>(data);
-  entry->closed = true;
-  entry->owner->tracker_.setMode(entry->id, SurfaceMode::kHidden);
+  auto* surface = static_cast<Surface*>(data);
+  Views& views = surface->owner->views_;
+  const std::lock_guard<std::mutex> lock(views.mutex);
+  if (Views::View* view = views.find(surface->id)) {
+    view->state.close();
+  }
 }
 
 void WaylandBackend::onLayerSurfaceConfigure(void* data,
-                                             zwlr_layer_surface_v1* surface,
+                                             zwlr_layer_surface_v1* layer,
                                              uint32_t serial,
                                              uint32_t width,
                                              uint32_t height) {
-  auto* entry = static_cast<ViewEntry*>(data);
-  zwlr_layer_surface_v1_ack_configure(surface, serial);
-  entry->owner->handleConfigure(*entry, width, height);
+  auto* surface = static_cast<Surface*>(data);
+  WaylandBackend* self = surface->owner;
+  const std::lock_guard<std::mutex> lock(self->views_.mutex);
+  Views::View* view = self->views_.find(surface->id);
+  if (view == nullptr || !view->state.configure()) {
+    return;
+  }
+  zwlr_layer_surface_v1_ack_configure(layer, serial);
+  self->resizeView(*view, {.width = static_cast<int>(width),
+                           .height = static_cast<int>(height),
+                           .pixel_ratio = view->state.size.pixel_ratio});
 }
 
 void WaylandBackend::onLayerSurfaceClosed(void* data,
-                                          zwlr_layer_surface_v1* surface) {
-  (void)surface;
-  auto* entry = static_cast<ViewEntry*>(data);
-  entry->closed = true;
-  entry->owner->tracker_.setMode(entry->id, SurfaceMode::kHidden);
+                                          zwlr_layer_surface_v1* layer) {
+  (void)layer;
+  auto* surface = static_cast<Surface*>(data);
+  Views& views = surface->owner->views_;
+  const std::lock_guard<std::mutex> lock(views.mutex);
+  if (Views::View* view = views.find(surface->id)) {
+    view->state.close();
+  }
+}
+
+void WaylandBackend::onUnmapSynced(void* data,
+                                   wl_callback* callback,
+                                   uint32_t serial) {
+  (void)serial;
+  auto* surface = static_cast<Surface*>(data);
+  Views& views = surface->owner->views_;
+  const std::lock_guard<std::mutex> lock(views.mutex);
+  wl_callback_destroy(callback);
+  surface->unmap_sync = nullptr;
+  if (Views::View* view = views.find(surface->id)) {
+    view->state.unmapAcknowledged();
+  }
 }
 
 void WaylandBackend::onOutputScale(void* data,
@@ -598,14 +646,11 @@ void WaylandBackend::onOutputScale(void* data,
   (void)output;
   auto* self = static_cast<WaylandBackend*>(data);
   self->output_scale_ = std::max(1, factor);
-  for (auto& [id, entry] : self->views_) {
-    (void)id;
-    entry->scale = self->output_scale_;
-    self->tracker_.setPixelRatio(entry->id, static_cast<double>(entry->scale));
-    const SurfaceSize sz = self->tracker_.size(entry->id);
-    if (sz.isValid()) {
-      self->resizeEglWindow(*entry, sz.width, sz.height);
-    }
+  const std::lock_guard<std::mutex> lock(self->views_.mutex);
+  for (auto& [id, view] : self->views_.views) {
+    SurfaceSize size = view.state.size;
+    size.pixel_ratio = static_cast<double>(self->output_scale_);
+    self->resizeView(view, size);
   }
 }
 

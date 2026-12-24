@@ -3,6 +3,7 @@
 #include <sys/epoll.h>
 
 #include <iostream>
+#include <optional>
 #include <type_traits>
 #include <utility>
 
@@ -56,7 +57,6 @@ using GlBlitFramebufferFn = void (*)(GLint,
 
 struct GlBackingStore {
   SurfaceBackend* backend = nullptr;
-  ViewId view_id = kMainViewId;
   GLuint fbo = 0;
   GLuint texture = 0;
   int width = 0;
@@ -122,7 +122,7 @@ FlutterEngineAOTData asAotData(void* p) noexcept {
 
 bool onMakeCurrent(void* user_data) {
   auto* host = static_cast<EngineHost*>(user_data);
-  return host->backend().makeCurrent(kMainViewId);
+  return host->backend().makeCurrent();
 }
 
 bool onClearCurrent(void* user_data) {
@@ -154,8 +154,7 @@ void destroyBackingStore(GlBackingStore* store) {
   if (store->backend != nullptr && (store->fbo != 0 || store->texture != 0)) {
     // GL object deletes silently no-op (leaking ~16 MB per 2560x1600 RGBA8
     // FBO) if no context is current on this thread.
-    if (store->backend->makeCurrent(store->view_id) ||
-        store->backend->makeCurrent(kMainViewId)) {
+    if (store->backend->makeCurrent()) {
       const GlProcs& gl = glProcs(*store->backend);
       const auto delete_fbo = gl.delete_framebuffers;
       const auto delete_tex = gl.delete_textures;
@@ -178,8 +177,7 @@ bool onCreateBackingStore(const FlutterBackingStoreConfig* config,
   auto* host = static_cast<EngineHost*>(user_data);
   SurfaceBackend& backend = host->backend();
 
-  if (!backend.makeCurrent(config->view_id) &&
-      !backend.makeCurrent(kMainViewId)) {
+  if (!backend.makeCurrent()) {
     return false;
   }
 
@@ -206,7 +204,6 @@ bool onCreateBackingStore(const FlutterBackingStoreConfig* config,
 
   auto* store = new GlBackingStore();
   store->backend = &backend;
-  store->view_id = static_cast<ViewId>(config->view_id);
   store->width = width;
   store->height = height;
 
@@ -260,73 +257,66 @@ bool onPresentView(const FlutterPresentViewInfo* info) {
   auto* host = static_cast<EngineHost*>(info->user_data);
   const ViewId view_id = static_cast<ViewId>(info->view_id);
 
-  // Never swap buffers on a hidden view (0 frames submitted while hidden).
-  if (!host->isViewVisible(view_id)) {
-    return true;
-  }
-
   SurfaceBackend& backend = host->backend();
-  if (!backend.makeCurrent(view_id)) {
-    return false;
-  }
+  // The backend skips hidden views without running the blit.
+  // Two captures at most: std::function then does not allocate each frame.
+  return backend.presentFrame(view_id, [&backend, info] {
+    const GlProcs& gl = glProcs(backend);
+    const auto bind_fbo = gl.bind_framebuffer;
+    const auto blit_fbo = gl.blit_framebuffer;
+    const auto clear_color = gl.clear_color;
+    const auto clear = gl.clear;
+    const auto disable = gl.disable;
+    const auto enable = gl.enable;
+    const auto is_enabled = gl.is_enabled;
 
-  const GlProcs& gl = glProcs(backend);
-  const auto bind_fbo = gl.bind_framebuffer;
-  const auto blit_fbo = gl.blit_framebuffer;
-  const auto clear_color = gl.clear_color;
-  const auto clear = gl.clear;
-  const auto disable = gl.disable;
-  const auto enable = gl.enable;
-  const auto is_enabled = gl.is_enabled;
-
-  if (bind_fbo != nullptr) {
-    const bool scissor_was_enabled =
-        is_enabled != nullptr && is_enabled(GL_SCISSOR_TEST) == GL_TRUE;
-    if (scissor_was_enabled && disable != nullptr) {
-      disable(GL_SCISSOR_TEST);
-    }
-
-    bind_fbo(GL_DRAW_FRAMEBUFFER, 0);
-    // Always clear the ARGB32 overlay view (or any empty frame) to
-    // transparent so stale pixels never linger on STEAM_OVERLAY.
-    if ((view_id == kGuideViewId || info->layers_count == 0) &&
-        clear_color != nullptr && clear != nullptr) {
-      clear_color(0.0f, 0.0f, 0.0f, 0.0f);
-      clear(GL_COLOR_BUFFER_BIT);
-    }
-
-    if (blit_fbo != nullptr) {
-      for (size_t i = 0; i < info->layers_count; ++i) {
-        const FlutterLayer* layer = info->layers[i];
-        if (layer == nullptr ||
-            layer->type != kFlutterLayerContentTypeBackingStore ||
-            layer->backing_store == nullptr) {
-          continue;
-        }
-        auto* store =
-            static_cast<GlBackingStore*>(layer->backing_store->user_data);
-        if (store == nullptr || store->fbo == 0) {
-          continue;
-        }
-        const GLint dst_x = static_cast<GLint>(layer->offset.x);
-        const GLint dst_y = static_cast<GLint>(layer->offset.y);
-        const GLint dst_w = static_cast<GLint>(layer->size.width);
-        const GLint dst_h = static_cast<GLint>(layer->size.height);
-
-        bind_fbo(GL_READ_FRAMEBUFFER, store->fbo);
-        bind_fbo(GL_DRAW_FRAMEBUFFER, 0);
-        blit_fbo(0, 0, store->width, store->height, dst_x, dst_y, dst_x + dst_w,
-                 dst_y + dst_h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (bind_fbo != nullptr) {
+      const bool scissor_was_enabled =
+          is_enabled != nullptr && is_enabled(GL_SCISSOR_TEST) == GL_TRUE;
+      if (scissor_was_enabled && disable != nullptr) {
+        disable(GL_SCISSOR_TEST);
       }
-    }
 
-    if (scissor_was_enabled && enable != nullptr) {
-      enable(GL_SCISSOR_TEST);
-    }
-    bind_fbo(GL_FRAMEBUFFER, 0);
-  }
+      bind_fbo(GL_DRAW_FRAMEBUFFER, 0);
+      // Always clear the ARGB32 overlay view (or any empty frame) to
+      // transparent so stale pixels never linger on STEAM_OVERLAY.
+      if ((info->view_id == kGuideViewId || info->layers_count == 0) &&
+          clear_color != nullptr && clear != nullptr) {
+        clear_color(0.0f, 0.0f, 0.0f, 0.0f);
+        clear(GL_COLOR_BUFFER_BIT);
+      }
 
-  return host->presentViewIfVisible(view_id);
+      if (blit_fbo != nullptr) {
+        for (size_t i = 0; i < info->layers_count; ++i) {
+          const FlutterLayer* layer = info->layers[i];
+          if (layer == nullptr ||
+              layer->type != kFlutterLayerContentTypeBackingStore ||
+              layer->backing_store == nullptr) {
+            continue;
+          }
+          auto* store =
+              static_cast<GlBackingStore*>(layer->backing_store->user_data);
+          if (store == nullptr || store->fbo == 0) {
+            continue;
+          }
+          const GLint dst_x = static_cast<GLint>(layer->offset.x);
+          const GLint dst_y = static_cast<GLint>(layer->offset.y);
+          const GLint dst_w = static_cast<GLint>(layer->size.width);
+          const GLint dst_h = static_cast<GLint>(layer->size.height);
+
+          bind_fbo(GL_READ_FRAMEBUFFER, store->fbo);
+          bind_fbo(GL_DRAW_FRAMEBUFFER, 0);
+          blit_fbo(0, 0, store->width, store->height, dst_x, dst_y, dst_x + dst_w,
+                   dst_y + dst_h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        }
+      }
+
+      if (scissor_was_enabled && enable != nullptr) {
+        enable(GL_SCISSOR_TEST);
+      }
+      bind_fbo(GL_FRAMEBUFFER, 0);
+    }
+  });
 }
 
 void onAddViewResult(const FlutterAddViewResult* result) {
@@ -401,7 +391,6 @@ bool EngineHost::start(const EngineHostConfig& config) {
     return false;
   }
 
-  view_modes_[kMainViewId] = SurfaceMode::kInteractive;
   registerBackendFds();
 
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
@@ -484,13 +473,12 @@ bool EngineHost::start(const EngineHostConfig& config) {
     return false;
   }
 
-  engine_ = engine;
-  aot_data_ = aot_data;
+  running_ = Running{.engine = engine, .aot_data = aot_data};
 #else
   (void)config;
+  running_ = Running{};
 #endif
 
-  running_ = true;
   sendWindowMetrics(kMainViewId);
   backend_.setPointerEventHandler(
       [this](const std::vector<NormalizedPointerEvent>& events) {
@@ -502,51 +490,46 @@ bool EngineHost::start(const EngineHostConfig& config) {
 }
 
 void EngineHost::shutdown() {
-  if (!running_ && engine_ == nullptr && aot_data_ == nullptr) {
+  if (!running_) {
     return;
   }
 
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
-  if (engine_ != nullptr) {
-    FlutterEngineShutdown(asEngine(engine_));
-    engine_ = nullptr;
+  if (running_->engine != nullptr) {
+    FlutterEngineShutdown(asEngine(running_->engine));
   }
-  if (aot_data_ != nullptr) {
-    FlutterEngineCollectAOTData(asAotData(aot_data_));
-    aot_data_ = nullptr;
+  if (running_->aot_data != nullptr) {
+    FlutterEngineCollectAOTData(asAotData(running_->aot_data));
   }
 #endif
 
   unregisterBackendFds();
   backend_.clearCurrent();
-  view_modes_.clear();
-  guide_view_created_ = false;
-  running_ = false;
+  running_.reset();
 }
 
-bool EngineHost::isViewVisible(ViewId view_id) const noexcept {
-  const auto it = view_modes_.find(view_id);
-  return it != view_modes_.end() && it->second != SurfaceMode::kHidden;
+bool EngineHost::isViewVisible(ViewId view_id) const {
+  const auto view = backend_.view(view_id);
+  return view && view->isVisible();
 }
 
 bool EngineHost::createGuideView() {
   if (!running_) {
     return false;
   }
-  if (guide_view_created_) {
-    return true;
-  }
-
-  if (!backend_.createView(kGuideViewId, SurfaceRole::kGuide)) {
+  if (!backend_.view(kGuideViewId) &&
+      !backend_.createView(kGuideViewId, SurfaceRole::kGuide)) {
     std::cerr << "[embedder] SurfaceBackend::createView(guide) failed\n";
     return false;
   }
-
-  view_modes_[kGuideViewId] = SurfaceMode::kHidden;
+  if (running_->guide_view_added) {
+    return true;
+  }
 
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
-  if (engine_ != nullptr) {
-    const SurfaceSize sz = backend_.size(kGuideViewId);
+  if (running_->engine != nullptr) {
+    const auto view = backend_.view(kGuideViewId);
+    const SurfaceSize sz = view ? view->size : SurfaceSize{};
     FlutterWindowMetricsEvent metrics{};
     metrics.struct_size = sizeof(FlutterWindowMetricsEvent);
     metrics.view_id = static_cast<FlutterViewId>(kGuideViewId);
@@ -565,7 +548,7 @@ bool EngineHost::createGuideView() {
     info.user_data = reinterpret_cast<void*>(static_cast<intptr_t>(kGuideViewId));
     info.add_view_callback = onAddViewResult;
 
-    const auto result = FlutterEngineAddView(asEngine(engine_), &info);
+    const auto result = FlutterEngineAddView(asEngine(running_->engine), &info);
     if (result != kSuccess) {
       std::cerr << "[embedder] FlutterEngineAddView failed (code "
                 << static_cast<int>(result) << ")\n";
@@ -574,7 +557,7 @@ bool EngineHost::createGuideView() {
   }
 #endif
 
-  guide_view_created_ = true;
+  running_->guide_view_added = true;
   return true;
 }
 
@@ -582,29 +565,23 @@ void EngineHost::setGuideVisible(SurfaceMode mode) {
   if (!running_) {
     return;
   }
-  if (!guide_view_created_ && mode != SurfaceMode::kHidden) {
-    if (!createGuideView()) {
-      return;
-    }
+  if (mode != SurfaceMode::kHidden && !createGuideView()) {
+    return;
   }
-  if (!guide_view_created_) {
+  const auto view = backend_.view(kGuideViewId);
+  if (!view) {
     return;
   }
 
-  const auto prev_it = view_modes_.find(kGuideViewId);
-  const bool was_visible =
-      prev_it != view_modes_.end() && prev_it->second != SurfaceMode::kHidden;
-
-  view_modes_[kGuideViewId] = mode;
   backend_.setVisible(kGuideViewId, mode);
   if (mode != SurfaceMode::kHidden) {
     sendWindowMetrics(kGuideViewId);
-  } else if (was_visible) {
+  } else if (view->isVisible()) {
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
-    if (engine_ != nullptr) {
+    if (running_->engine != nullptr) {
       // Prompt Skia/Impeller to purge cached glyph/image/FBO resources while
       // the Guide overlay is hidden.
-      FlutterEngineNotifyLowMemoryWarning(asEngine(engine_));
+      FlutterEngineNotifyLowMemoryWarning(asEngine(running_->engine));
     }
 #endif
   }
@@ -614,22 +591,23 @@ bool EngineHost::sendWindowMetrics(ViewId view_id) {
   if (!running_) {
     return false;
   }
-  const SurfaceSize sz = backend_.size(view_id);
-  if (!sz.isValid()) {
+  const auto view = backend_.view(view_id);
+  if (!view || !view->size.isValid()) {
     return false;
   }
 
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
-  if (engine_ == nullptr) {
+  if (running_->engine == nullptr) {
     return false;
   }
+  const SurfaceSize sz = view->size;
   FlutterWindowMetricsEvent metrics{};
   metrics.struct_size = sizeof(FlutterWindowMetricsEvent);
   metrics.view_id = static_cast<FlutterViewId>(view_id);
   metrics.width = static_cast<size_t>(sz.physicalWidth());
   metrics.height = static_cast<size_t>(sz.physicalHeight());
   metrics.pixel_ratio = sz.pixel_ratio > 0.0 ? sz.pixel_ratio : 1.0;
-  return FlutterEngineSendWindowMetricsEvent(asEngine(engine_), &metrics) ==
+  return FlutterEngineSendWindowMetricsEvent(asEngine(running_->engine), &metrics) ==
          kSuccess;
 #else
   return true;
@@ -642,7 +620,7 @@ bool EngineHost::sendPointerEvents(
     return false;
   }
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
-  if (engine_ == nullptr) {
+  if (running_->engine == nullptr) {
     return false;
   }
   std::vector<FlutterPointerEvent> flutter_events;
@@ -685,7 +663,7 @@ bool EngineHost::sendPointerEvents(
     fe.view_id = static_cast<FlutterViewId>(e.view_id);
     flutter_events.push_back(fe);
   }
-  return FlutterEngineSendPointerEvent(asEngine(engine_), flutter_events.data(),
+  return FlutterEngineSendPointerEvent(asEngine(running_->engine), flutter_events.data(),
                                        flutter_events.size()) == kSuccess;
 #else
   return true;
@@ -699,12 +677,12 @@ bool EngineHost::sendPlatformMessageResponse(const void* response_handle,
     return false;
   }
 #if defined(HAVE_FLUTTER_ENGINE) && HAVE_FLUTTER_ENGINE
-  if (engine_ == nullptr) {
+  if (running_->engine == nullptr) {
     return false;
   }
   const auto* handle =
       static_cast<const FlutterPlatformMessageResponseHandle*>(response_handle);
-  return FlutterEngineSendPlatformMessageResponse(asEngine(engine_), handle,
+  return FlutterEngineSendPlatformMessageResponse(asEngine(running_->engine), handle,
                                                   data, size) == kSuccess;
 #else
   (void)data;
@@ -714,10 +692,7 @@ bool EngineHost::sendPlatformMessageResponse(const void* response_handle,
 }
 
 bool EngineHost::presentViewIfVisible(ViewId view_id) {
-  if (!isViewVisible(view_id)) {
-    return true;
-  }
-  return backend_.present(view_id);
+  return backend_.presentFrame(view_id, {});
 }
 
 void EngineHost::registerBackendFds() {
