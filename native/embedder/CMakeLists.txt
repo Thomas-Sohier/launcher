@@ -138,6 +138,7 @@ set(EMBEDDER_CORE_SOURCES
   src/frame_pacer.cc
   src/input_router.cc
   src/keyboard.cc
+  src/locales.cc
   src/wayland_seat.cc
   src/termination.cc
   src/wayland_connection.cc

@@ -13,6 +13,7 @@
 #include "channels.h"
 #include "engine_host.h"
 #include "event_loop.h"
+#include "locales.h"
 #include "surface_backend.h"
 #include "termination.h"
 #include "wayland_backend.h"
@@ -292,6 +293,8 @@ int RunEmbedder(const EmbedderConfig& config, BackendMode resolved_backend) {
       .icu_path = config.icu_path,
       .aot_path = config.aot_path,
       .dart_entrypoint_args = {},
+      .locales = switch_launcher::embedder::preferredLocales(
+          [](const char* name) -> const char* { return std::getenv(name); }),
   };
   if (!host.start(host_config)) {
     return 1;

@@ -145,6 +145,31 @@ void* onGlProcResolver(void* user_data, const char* name) {
   return host->backend().resolveGlProc(name);
 }
 
+void updateLocales(FlutterEngine engine, const std::vector<Locale>& locales) {
+  if (locales.empty()) {
+    return;
+  }
+  std::vector<FlutterLocale> flutter_locales;
+  flutter_locales.reserve(locales.size());
+  for (const Locale& locale : locales) {
+    FlutterLocale value{};
+    value.struct_size = sizeof(FlutterLocale);
+    value.language_code = locale.language.c_str();
+    value.country_code =
+        locale.country.empty() ? nullptr : locale.country.c_str();
+    flutter_locales.push_back(value);
+  }
+  std::vector<const FlutterLocale*> pointers;
+  pointers.reserve(flutter_locales.size());
+  for (const FlutterLocale& value : flutter_locales) {
+    pointers.push_back(&value);
+  }
+  if (FlutterEngineUpdateLocales(engine, pointers.data(), pointers.size()) !=
+      kSuccess) {
+    std::cerr << "[embedder] FlutterEngineUpdateLocales failed\n";
+  }
+}
+
 void destroyBackingStore(GlBackingStore* store) {
   if (store == nullptr) {
     return;
@@ -485,6 +510,7 @@ bool EngineHost::start(const EngineHostConfig& config) {
   }
 
   running_ = Running{.engine = engine, .aot_data = aot_data};
+  updateLocales(engine, config.locales);
 #else
   (void)config;
   running_ = Running{};

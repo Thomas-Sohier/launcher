@@ -50,3 +50,11 @@ target_compile_options(keyboard_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(keyboard_test PRIVATE switch_launcher_embedder_core)
 
 add_test(NAME keyboard_test COMMAND keyboard_test)
+
+add_executable(locales_test
+  locales_test.cc
+)
+target_compile_options(locales_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(locales_test PRIVATE switch_launcher_embedder_core)
+
+add_test(NAME locales_test COMMAND locales_test)

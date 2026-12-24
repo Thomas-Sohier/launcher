@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "frame_pacer.h"
+#include "locales.h"
 #include "surface_backend.h"
 
 namespace switch_launcher::embedder {
@@ -21,6 +22,8 @@ struct EngineHostConfig {
   std::string icu_path;
   std::string aot_path;
   std::vector<std::string> dart_entrypoint_args;
+  // Dart reads the first one as Platform.localeName.
+  std::vector<Locale> locales;
 };
 
 struct PlatformMessage {
