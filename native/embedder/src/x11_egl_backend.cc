@@ -411,7 +411,9 @@ bool X11EglBackend::makeCurrent() {
   }
   const std::lock_guard<std::mutex> lock(views_.mutex);
   const Views::View* main = views_.find(kMainViewId);
-  return main != nullptr && egl_->makeCurrent(main->surface.egl_surface, 1);
+  // Interval 0: with 1, a window that is covered makes eglSwapBuffers block the
+  // raster thread for a second under Xwayland.
+  return main != nullptr && egl_->makeCurrent(main->surface.egl_surface, 0);
 }
 
 bool X11EglBackend::makeResourceCurrent() {
@@ -435,7 +437,7 @@ bool X11EglBackend::presentFrame(ViewId id, const std::function<void()>& draw) {
     }
     egl_surface = view->surface.egl_surface;
   }
-  if (!egl_->makeCurrent(egl_surface, 1)) {
+  if (!egl_->makeCurrent(egl_surface, 0)) {
     return false;
   }
   if (draw) {

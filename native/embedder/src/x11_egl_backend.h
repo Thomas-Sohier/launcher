@@ -119,9 +119,9 @@ class X11EglBackend final : public SurfaceBackend {
   std::unique_ptr<EglSession> egl_;
   int native_visual_id_ = 0;
 
-  // The lock only covers lookups and state changes, never a swap: with
-  // interval 1 eglSwapBuffers may block until the next vsync and the platform
-  // thread must not wait for it. Surfaces are destroyed by shutdown() alone,
+  // The lock only covers lookups and state changes, never a swap:
+  // eglSwapBuffers may wait for the server and the platform thread must not
+  // wait with it. Surfaces are destroyed by shutdown() alone,
   // once the engine's threads are gone, so a swap may use one unlocked.
   Views views_;
 };
