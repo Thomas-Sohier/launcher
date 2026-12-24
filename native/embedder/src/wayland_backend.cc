@@ -41,6 +41,12 @@ bool WaylandBackend::initialize() {
   if (display_ == nullptr) {
     return false;
   }
+  connection_.attach(display_);
+  connection_.setLostHandler([this] {
+    if (stop_handler_) {
+      stop_handler_(StopReason::kDisplayLost);
+    }
+  });
 
   registry_ = wl_display_get_registry(display_);
   if (registry_ == nullptr) {
@@ -320,31 +326,10 @@ std::vector<int> WaylandBackend::pollFds() const {
   return {fd};
 }
 
-// Mesa reads the same connection from the raster thread, and may queue our
-// events while the loop sleeps on the fd. Announcing the read before the wait
-// makes it wait for ours, so that nothing stays queued unseen.
-void WaylandBackend::prepareEvents() {
-  if (display_ == nullptr || reading_) {
-    return;
-  }
-  while (wl_display_prepare_read(display_) != 0) {
-    wl_display_dispatch_pending(display_);
-  }
-  wl_display_flush(display_);
-  reading_ = true;
-}
+void WaylandBackend::prepareEvents() { connection_.prepare(); }
 
 void WaylandBackend::dispatchEvents(bool readable) {
-  if (!reading_) {
-    return;
-  }
-  reading_ = false;
-  if (readable) {
-    wl_display_read_events(display_);
-  } else {
-    wl_display_cancel_read(display_);
-  }
-  wl_display_dispatch_pending(display_);
+  connection_.dispatch(readable);
 }
 
 void* WaylandBackend::resolveGlProc(const char* name) const {
@@ -518,6 +503,7 @@ void WaylandBackend::shutdown() {
     registry_ = nullptr;
   }
   if (display_ != nullptr) {
+    connection_.attach(nullptr);
     wl_display_disconnect(display_);
     display_ = nullptr;
   }
@@ -644,11 +630,17 @@ void WaylandBackend::onXdgToplevelConfigure(void* data,
 
 void WaylandBackend::onXdgToplevelClose(void* data, xdg_toplevel* toplevel) {
   (void)toplevel;
+  // Only the main view has a toplevel.
   auto* surface = static_cast<Surface*>(data);
-  Views& views = surface->owner->views_;
-  const std::lock_guard<std::mutex> lock(views.mutex);
-  if (Views::View* view = views.find(surface->id)) {
-    view->state.close();
+  WaylandBackend* self = surface->owner;
+  {
+    const std::lock_guard<std::mutex> lock(self->views_.mutex);
+    if (Views::View* view = self->views_.find(surface->id)) {
+      view->state.close();
+    }
+  }
+  if (self->stop_handler_) {
+    self->stop_handler_(StopReason::kWindowClosed);
   }
 }
 

@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iostream>
 
 namespace switch_launcher::embedder {
 namespace {
@@ -58,6 +59,7 @@ bool X11EglBackend::initialize() {
     return false;
   }
 
+  watchConnection();
   screen_ = DefaultScreen(display_);
   root_window_ = static_cast<unsigned long>(RootWindow(display_, screen_));
   internAtoms();
@@ -92,6 +94,32 @@ bool X11EglBackend::initialize() {
   }
   refresh_hz_ = queryPrimaryMonitor().refresh_hz;
   return true;
+}
+
+// Xlib calls exit() on a lost connection, which would skip the app's cleanup.
+// With an exit handler that returns (libX11 1.7), the display is only marked
+// broken and every later call on it does nothing.
+void X11EglBackend::watchConnection() {
+  XSetIOErrorHandler([](Display*) { return 0; });
+  XSetIOErrorExitHandler(
+      display_,
+      [](Display*, void* self) {
+        auto expected = Connection::kAlive;
+        static_cast<X11EglBackend*>(self)->connection_.compare_exchange_strong(
+            expected, Connection::kBroken);
+      },
+      this);
+}
+
+void X11EglBackend::reportLoss() {
+  auto expected = Connection::kBroken;
+  if (!connection_.compare_exchange_strong(expected, Connection::kReported)) {
+    return;
+  }
+  std::cerr << "[embedder] X server connection broken\n";
+  if (stop_handler_) {
+    stop_handler_(StopReason::kDisplayLost);
+  }
 }
 
 bool X11EglBackend::initEgl() {
@@ -587,7 +615,12 @@ void X11EglBackend::dispatchEvents(bool readable) {
                 static_cast<Atom>(atom_wm_delete_window_)) {
           const auto id =
               findByWindow(static_cast<unsigned long>(ev.xclient.window));
-          if (id) {
+          if (id == kMainViewId) {
+            // The window stays up while the app cleans up.
+            if (stop_handler_) {
+              stop_handler_(StopReason::kWindowClosed);
+            }
+          } else if (id) {
             setVisible(*id, SurfaceMode::kHidden);
           }
         }
@@ -669,6 +702,7 @@ void X11EglBackend::dispatchEvents(bool readable) {
         break;
     }
   }
+  reportLoss();
 }
 
 void* X11EglBackend::resolveGlProc(const char* name) const {

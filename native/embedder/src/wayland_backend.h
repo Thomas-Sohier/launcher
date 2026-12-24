@@ -7,6 +7,7 @@
 
 #include "egl_session.h"
 #include "surface_backend.h"
+#include "wayland_connection.h"
 
 struct wl_array;
 struct wl_callback;
@@ -71,6 +72,9 @@ class WaylandBackend final : public SurfaceBackend {
   }
   void setViewChangedHandler(ViewChangedHandler handler) override {
     view_changed_ = std::move(handler);
+  }
+  void setStopHandler(StopHandler handler) override {
+    stop_handler_ = std::move(handler);
   }
 
   bool hasXdgShell() const noexcept { return xdg_wm_base_ != nullptr; }
@@ -195,8 +199,8 @@ class WaylandBackend final : public SurfaceBackend {
   ViewChangedHandler view_changed_;
   std::function<void()> frame_done_;
   std::function<void()> display_changed_;
-  // Between prepareEvents() and dispatchEvents().
-  bool reading_ = false;
+  StopHandler stop_handler_;
+  WaylandConnection connection_;
 
   // Null until initialize() succeeds.
   std::unique_ptr<EglSession> egl_;

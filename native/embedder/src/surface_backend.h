@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 
+#include "termination.h"
 #include "view_state.h"
 
 namespace switch_launcher::embedder {
@@ -15,6 +16,9 @@ using PointerEventHandler =
 // A view got a new size, or may now be presented: it needs its metrics sent
 // and a frame.
 using ViewChangedHandler = std::function<void(ViewId)>;
+
+// The main window was closed, or the display server is gone.
+using StopHandler = std::function<void(StopReason)>;
 
 // Abstract EGL surface backend consumed by EngineHost. Unless noted, methods
 // belong to the platform thread.
@@ -57,6 +61,7 @@ class SurfaceBackend {
   virtual void* resolveGlProc(const char* name) const = 0;
   virtual void setPointerEventHandler(PointerEventHandler /*handler*/) {}
   virtual void setViewChangedHandler(ViewChangedHandler /*handler*/) {}
+  virtual void setStopHandler(StopHandler /*handler*/) {}
 };
 
 }  // namespace switch_launcher::embedder

@@ -1,3 +1,7 @@
+#include <unistd.h>
+
+#include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -10,6 +14,7 @@
 #include "engine_host.h"
 #include "event_loop.h"
 #include "surface_backend.h"
+#include "termination.h"
 #include "wayland_backend.h"
 #include "x11_egl_backend.h"
 
@@ -25,6 +30,8 @@ using switch_launcher::embedder::kGuideWindowChannelName;
 using switch_launcher::embedder::PlatformMessage;
 using switch_launcher::embedder::SurfaceBackend;
 using switch_launcher::embedder::SurfaceMode;
+using switch_launcher::embedder::StopReason;
+using switch_launcher::embedder::Termination;
 using switch_launcher::embedder::WaylandBackend;
 using switch_launcher::embedder::X11EglBackend;
 
@@ -226,10 +233,32 @@ bool ParseArgs(int argc, char* argv[], EmbedderConfig* config) {
   return true;
 }
 
+Termination::Hooks TerminationHooks(EventLoop& event_loop) {
+  return {
+      // Dart cleans up and exits on SIGTERM. Without its handler (app not
+      // started yet) the signal ends the process, with nothing to clean up.
+      .ask_app =
+          [] { kill(getpid(), SIGTERM); },
+      .force_exit =
+          [] {
+            std::fflush(nullptr);
+            _exit(1);
+          },
+      .after =
+          [&event_loop](uint64_t delay_ns, std::function<void()> task) {
+            event_loop.postTask(EventLoop::monotonicNowNs() + delay_ns,
+                                std::move(task));
+          },
+  };
+}
+
 int RunEmbedder(const EmbedderConfig& config, BackendMode resolved_backend) {
   EventLoop event_loop;
   std::unique_ptr<SurfaceBackend> backend = CreateBackend(resolved_backend);
+  Termination termination(TerminationHooks(event_loop));
   EngineHost host(*backend, event_loop);
+  host.setStopHandler(
+      [&termination](StopReason reason) { termination.stop(reason); });
   EngineGuideDelegate guide_delegate(host);
   GuideWindowChannel guide_channel(guide_delegate);
   host.setPlatformMessageHandler(

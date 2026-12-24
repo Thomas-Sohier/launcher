@@ -174,6 +174,19 @@ par une minuterie quand aucune surface affichée ne doit rappeler (X11,
 gamescope, vue cachée ou recouverte). Aucun échange n'attend l'écran
 (`eglSwapInterval(0)`) et rien ne se réveille au repos.
 
+### Arrêt
+
+Fermer la fenêtre principale, ou perdre le compositeur (connexion Wayland ou X
+coupée), termine le processus. `Termination` s'envoie `SIGTERM` pour que le
+nettoyage Dart tourne (manette, écrans, temps de jeu), et force la sortie après
+12 s sans réponse, avec le code 1. La raison est dans le journal d'erreurs ; le
+code de sortie est celui de Dart, 0 après un nettoyage complet : relancer le
+launcher sans compositeur n'aurait pas de sens (`Restart=on-failure`).
+
+Sous X11, Xlib appelle `exit()` à la perte du serveur. Son gestionnaire de
+sortie est remplacé (`XSetIOErrorExitHandler`, libX11 1.7) pour ne pas sauter
+ce nettoyage.
+
 Validé sur Legion Go le 23/12/2026 en release (2560×1600 @ 144 Hz : accueil à
 **`raster p95 1,8 ms`**, `build p95 0,5–0,8 ms`, menus Guide et rapide en
 surimpression sur jeu). Déploiement opt-in via `bazzite-embedder` (voir

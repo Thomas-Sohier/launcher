@@ -52,6 +52,9 @@ class EngineHost {
   // Entry point of the engine's platform messages.
   void handlePlatformMessage(const PlatformMessage& message);
 
+  // Told when the main window closes or the display is lost. Set before start().
+  void setStopHandler(StopHandler handler);
+
   bool start(const EngineHostConfig& config);
   void shutdown();
 
@@ -122,6 +125,7 @@ class EngineHost {
   SurfaceBackend& backend_;
   EventLoop& event_loop_;
   PlatformMessageHandler message_handler_;
+  StopHandler stop_handler_;
 
   std::optional<Running> running_;
   // The vsync callback comes from an engine thread.

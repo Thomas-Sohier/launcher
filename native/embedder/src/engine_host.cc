@@ -378,6 +378,10 @@ void EngineHost::handlePlatformMessage(const PlatformMessage& message) {
   }
 }
 
+void EngineHost::setStopHandler(StopHandler handler) {
+  stop_handler_ = std::move(handler);
+}
+
 bool EngineHost::start(const EngineHostConfig& config) {
   if (running_) {
     return true;
@@ -495,6 +499,16 @@ bool EngineHost::start(const EngineHostConfig& config) {
         sendPointerEvents(events);
       });
   backend_.setViewChangedHandler([this](ViewId id) { refreshView(id); });
+  backend_.setStopHandler([this](StopReason reason) {
+    if (reason == StopReason::kDisplayLost) {
+      // A dead fd stays readable. Removed from a task: the backend reports
+      // from within the loop's source callbacks.
+      event_loop_.postTask(0, [this] { unregisterBackendFds(); });
+    }
+    if (stop_handler_) {
+      stop_handler_(reason);
+    }
+  });
   return true;
 }
 

@@ -135,6 +135,8 @@ set(EMBEDDER_CORE_SOURCES
   src/channels.cc
   src/frame_pacer.cc
   src/input_router.cc
+  src/termination.cc
+  src/wayland_connection.cc
 )
 pkg_check_modules(XKBCOMMON IMPORTED_TARGET xkbcommon)
 
