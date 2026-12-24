@@ -64,6 +64,7 @@ else()
   target_link_libraries(embedder_protocols PUBLIC PkgConfig::WAYLAND_CLIENT)
 
   add_library(surface_backends STATIC
+    "${EMBEDDER_ROOT}/src/egl_session.cc"
     "${EMBEDDER_ROOT}/src/wayland_backend.cc"
     "${EMBEDDER_ROOT}/src/x11_egl_backend.cc"
     "${EMBEDDER_ROOT}/src/event_loop.cc"

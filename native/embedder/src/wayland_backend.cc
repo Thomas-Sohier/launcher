@@ -20,69 +20,6 @@
 namespace switch_launcher::embedder {
 namespace {
 
-using EglGetPlatformDisplayFn = EGLDisplay (*)(EGLenum,
-                                               void*,
-                                               const EGLAttrib*);
-using EglGetPlatformDisplayExtFn = EGLDisplay (*)(EGLenum,
-                                                  void*,
-                                                  const EGLint*);
-
-EGLDisplay asEglDisplay(void* p) noexcept {
-  return reinterpret_cast<EGLDisplay>(p);
-}
-
-EGLConfig asEglConfig(void* p) noexcept {
-  return reinterpret_cast<EGLConfig>(p);
-}
-
-EGLContext asEglContext(void* p) noexcept {
-  return reinterpret_cast<EGLContext>(p);
-}
-
-EGLSurface asEglSurface(void* p) noexcept {
-  return reinterpret_cast<EGLSurface>(p);
-}
-
-EGLDisplay getWaylandEglDisplay(wl_display* display) noexcept {
-  if (auto* fn = reinterpret_cast<EglGetPlatformDisplayFn>(
-          eglGetProcAddress("eglGetPlatformDisplay"));
-      fn != nullptr) {
-    EGLDisplay dpy = fn(EGL_PLATFORM_WAYLAND_KHR, display, nullptr);
-    if (dpy != EGL_NO_DISPLAY) {
-      return dpy;
-    }
-  }
-  if (auto* fn = reinterpret_cast<EglGetPlatformDisplayExtFn>(
-          eglGetProcAddress("eglGetPlatformDisplayEXT"));
-      fn != nullptr) {
-    EGLDisplay dpy = fn(EGL_PLATFORM_WAYLAND_KHR, display, nullptr);
-    if (dpy != EGL_NO_DISPLAY) {
-      return dpy;
-    }
-  }
-  return eglGetDisplay(reinterpret_cast<EGLNativeDisplayType>(display));
-}
-
-EGLContext createEsContext(EGLDisplay dpy,
-                           EGLConfig cfg,
-                           EGLContext share) noexcept {
-  static constexpr EGLint kEs3Attribs[] = {
-      EGL_CONTEXT_CLIENT_VERSION,
-      3,
-      EGL_NONE,
-  };
-  EGLContext ctx = eglCreateContext(dpy, cfg, share, kEs3Attribs);
-  if (ctx != EGL_NO_CONTEXT) {
-    return ctx;
-  }
-  static constexpr EGLint kEs2Attribs[] = {
-      EGL_CONTEXT_CLIENT_VERSION,
-      2,
-      EGL_NONE,
-  };
-  return eglCreateContext(dpy, cfg, share, kEs2Attribs);
-}
-
 constexpr uint32_t kAllEdgesAnchor =
     ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
     ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT;
@@ -95,7 +32,7 @@ WaylandBackend::WaylandBackend(WaylandBackendOptions options)
 WaylandBackend::~WaylandBackend() { shutdown(); }
 
 bool WaylandBackend::initialize() {
-  if (initialized_) {
+  if (egl_ != nullptr) {
     return true;
   }
 
@@ -132,63 +69,18 @@ bool WaylandBackend::initialize() {
     shutdown();
     return false;
   }
-
-  initialized_ = true;
   return true;
 }
 
 bool WaylandBackend::initEgl() {
-  EGLDisplay dpy = getWaylandEglDisplay(display_);
-  if (dpy == EGL_NO_DISPLAY) {
-    return false;
-  }
-  egl_display_ = dpy;
-
-  EGLint major = 0;
-  EGLint minor = 0;
-  if (eglInitialize(dpy, &major, &minor) != EGL_TRUE) {
-    egl_display_ = nullptr;
-    return false;
-  }
-
-  if (eglBindAPI(EGL_OPENGL_ES_API) != EGL_TRUE) {
-    return false;
-  }
-
-  static constexpr EGLint kConfigAttribs[] = {
-      EGL_SURFACE_TYPE,    EGL_WINDOW_BIT,
-      EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
-      EGL_RED_SIZE,        8,
-      EGL_GREEN_SIZE,      8,
-      EGL_BLUE_SIZE,       8,
-      EGL_ALPHA_SIZE,      8,
-      EGL_NONE,
-  };
-
-  EGLConfig cfg = nullptr;
-  EGLint num_configs = 0;
-  if (eglChooseConfig(dpy, kConfigAttribs, &cfg, 1, &num_configs) != EGL_TRUE ||
-      num_configs < 1 || cfg == nullptr) {
-    return false;
-  }
-  egl_config_ = cfg;
-
-  EGLContext ctx = createEsContext(dpy, cfg, EGL_NO_CONTEXT);
-  if (ctx == EGL_NO_CONTEXT) {
-    return false;
-  }
-  egl_context_ = ctx;
-
-  EGLContext res_ctx = createEsContext(dpy, cfg, ctx);
-  if (res_ctx == EGL_NO_CONTEXT) {
-    return false;
-  }
-  egl_resource_context_ = res_ctx;
-  return true;
+  egl_ = EglSession::create(
+      EGL_PLATFORM_WAYLAND_KHR, display_,
+      [](void*, std::span<void* const> configs) { return configs.front(); });
+  return egl_ != nullptr;
 }
 
 bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
-  if (!initialized_ || views_.contains(id)) {
+  if (egl_ == nullptr || views_.contains(id)) {
     return false;
   }
   if (role == SurfaceRole::kMain && xdg_wm_base_ == nullptr) {
@@ -298,10 +190,9 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
     return false;
   }
 
-  EGLSurface egl_surf = eglCreateWindowSurface(
-      asEglDisplay(egl_display_), asEglConfig(egl_config_),
-      reinterpret_cast<EGLNativeWindowType>(entry->egl_window), nullptr);
-  if (egl_surf == EGL_NO_SURFACE) {
+  void* egl_surf = egl_->createWindowSurface(
+      reinterpret_cast<std::uintptr_t>(entry->egl_window));
+  if (egl_surf == nullptr) {
     destroyView(*entry);
     tracker_.removeView(id);
     return false;
@@ -313,43 +204,28 @@ bool WaylandBackend::createView(ViewId id, SurfaceRole role) {
 }
 
 bool WaylandBackend::makeCurrent(ViewId id) {
-  if (!initialized_) {
+  if (egl_ == nullptr) {
     return false;
   }
   const auto it = views_.find(id);
   if (it == views_.end() || it->second->egl_surface == nullptr) {
     return false;
   }
-  EGLDisplay dpy = asEglDisplay(egl_display_);
-  EGLSurface surf = asEglSurface(it->second->egl_surface);
-  if (eglMakeCurrent(dpy, surf, surf, asEglContext(egl_context_)) != EGL_TRUE) {
-    return false;
-  }
   // Frame pacing on Wayland is driven by wl_surface_frame / scheduler so
   // eglSwapBuffers never stalls on unmapped surfaces.
-  eglSwapInterval(dpy, 0);
-  return true;
+  return egl_->makeCurrent(it->second->egl_surface, 0);
 }
 
 bool WaylandBackend::makeResourceCurrent() {
-  if (!initialized_) {
-    return false;
-  }
-  return eglMakeCurrent(asEglDisplay(egl_display_), EGL_NO_SURFACE,
-                        EGL_NO_SURFACE,
-                        asEglContext(egl_resource_context_)) == EGL_TRUE;
+  return egl_ != nullptr && egl_->makeResourceCurrent();
 }
 
 bool WaylandBackend::clearCurrent() {
-  if (egl_display_ == nullptr) {
-    return true;
-  }
-  return eglMakeCurrent(asEglDisplay(egl_display_), EGL_NO_SURFACE,
-                        EGL_NO_SURFACE, EGL_NO_CONTEXT) == EGL_TRUE;
+  return egl_ == nullptr || egl_->clearCurrent();
 }
 
 bool WaylandBackend::present(ViewId id) {
-  if (!initialized_) {
+  if (egl_ == nullptr) {
     return false;
   }
   const auto it = views_.find(id);
@@ -366,8 +242,7 @@ bool WaylandBackend::present(ViewId id) {
     return false;
   }
   wl_surface_set_buffer_scale(entry.surface, entry.scale);
-  if (eglSwapBuffers(asEglDisplay(egl_display_),
-                     asEglSurface(entry.egl_surface)) != EGL_TRUE) {
+  if (!egl_->swapBuffers(entry.egl_surface)) {
     return false;
   }
   tracker_.markFirstFrame(id);
@@ -446,10 +321,7 @@ void WaylandBackend::dispatchEvents() {
 }
 
 void* WaylandBackend::resolveGlProc(const char* name) const {
-  if (name == nullptr) {
-    return nullptr;
-  }
-  return reinterpret_cast<void*>(eglGetProcAddress(name));
+  return EglSession::resolveGlProc(name);
 }
 
 void WaylandBackend::applyLayerInteractivity(ViewEntry& entry,
@@ -546,9 +418,8 @@ void WaylandBackend::resizeEglWindow(ViewEntry& entry,
 }
 
 void WaylandBackend::destroyView(ViewEntry& entry) {
-  if (entry.egl_surface != nullptr && egl_display_ != nullptr) {
-    eglDestroySurface(asEglDisplay(egl_display_),
-                      asEglSurface(entry.egl_surface));
+  if (entry.egl_surface != nullptr && egl_ != nullptr) {
+    egl_->destroySurface(entry.egl_surface);
     entry.egl_surface = nullptr;
   }
   if (entry.egl_window != nullptr) {
@@ -574,9 +445,7 @@ void WaylandBackend::destroyView(ViewEntry& entry) {
 }
 
 void WaylandBackend::shutdown() {
-  if (egl_display_ != nullptr) {
-    clearCurrent();
-  }
+  clearCurrent();
 
   for (auto& [id, entry] : views_) {
     (void)id;
@@ -584,20 +453,7 @@ void WaylandBackend::shutdown() {
   }
   views_.clear();
 
-  if (egl_display_ != nullptr) {
-    EGLDisplay dpy = asEglDisplay(egl_display_);
-    if (egl_resource_context_ != nullptr) {
-      eglDestroyContext(dpy, asEglContext(egl_resource_context_));
-      egl_resource_context_ = nullptr;
-    }
-    if (egl_context_ != nullptr) {
-      eglDestroyContext(dpy, asEglContext(egl_context_));
-      egl_context_ = nullptr;
-    }
-    eglTerminate(dpy);
-    egl_display_ = nullptr;
-  }
-  egl_config_ = nullptr;
+  egl_.reset();
 
   if (layer_shell_ != nullptr) {
     if (zwlr_layer_shell_v1_get_version(layer_shell_) >=
@@ -630,7 +486,6 @@ void WaylandBackend::shutdown() {
     wl_display_disconnect(display_);
     display_ = nullptr;
   }
-  initialized_ = false;
 }
 
 void WaylandBackend::onRegistryGlobal(void* data,

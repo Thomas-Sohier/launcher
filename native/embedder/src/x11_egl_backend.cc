@@ -22,69 +22,6 @@
 namespace switch_launcher::embedder {
 namespace {
 
-using EglGetPlatformDisplayFn = EGLDisplay (*)(EGLenum,
-                                               void*,
-                                               const EGLAttrib*);
-using EglGetPlatformDisplayExtFn = EGLDisplay (*)(EGLenum,
-                                                  void*,
-                                                  const EGLint*);
-
-EGLDisplay asEglDisplay(void* p) noexcept {
-  return reinterpret_cast<EGLDisplay>(p);
-}
-
-EGLConfig asEglConfig(void* p) noexcept {
-  return reinterpret_cast<EGLConfig>(p);
-}
-
-EGLContext asEglContext(void* p) noexcept {
-  return reinterpret_cast<EGLContext>(p);
-}
-
-EGLSurface asEglSurface(void* p) noexcept {
-  return reinterpret_cast<EGLSurface>(p);
-}
-
-EGLDisplay getX11EglDisplay(Display* display) noexcept {
-  if (auto* fn = reinterpret_cast<EglGetPlatformDisplayFn>(
-          eglGetProcAddress("eglGetPlatformDisplay"));
-      fn != nullptr) {
-    EGLDisplay dpy = fn(EGL_PLATFORM_X11_KHR, display, nullptr);
-    if (dpy != EGL_NO_DISPLAY) {
-      return dpy;
-    }
-  }
-  if (auto* fn = reinterpret_cast<EglGetPlatformDisplayExtFn>(
-          eglGetProcAddress("eglGetPlatformDisplayEXT"));
-      fn != nullptr) {
-    EGLDisplay dpy = fn(EGL_PLATFORM_X11_KHR, display, nullptr);
-    if (dpy != EGL_NO_DISPLAY) {
-      return dpy;
-    }
-  }
-  return eglGetDisplay(reinterpret_cast<EGLNativeDisplayType>(display));
-}
-
-EGLContext createEsContext(EGLDisplay dpy,
-                           EGLConfig cfg,
-                           EGLContext share) noexcept {
-  static constexpr EGLint kEs3Attribs[] = {
-      EGL_CONTEXT_CLIENT_VERSION,
-      3,
-      EGL_NONE,
-  };
-  EGLContext ctx = eglCreateContext(dpy, cfg, share, kEs3Attribs);
-  if (ctx != EGL_NO_CONTEXT) {
-    return ctx;
-  }
-  static constexpr EGLint kEs2Attribs[] = {
-      EGL_CONTEXT_CLIENT_VERSION,
-      2,
-      EGL_NONE,
-  };
-  return eglCreateContext(dpy, cfg, share, kEs2Attribs);
-}
-
 struct MotifWmHints {
   unsigned long flags;
   unsigned long functions;
@@ -103,7 +40,7 @@ X11EglBackend::X11EglBackend(X11EglBackendOptions options)
 X11EglBackend::~X11EglBackend() { shutdown(); }
 
 bool X11EglBackend::initialize() {
-  if (initialized_) {
+  if (egl_ != nullptr) {
     return true;
   }
 
@@ -146,99 +83,44 @@ bool X11EglBackend::initialize() {
     shutdown();
     return false;
   }
-
-  initialized_ = true;
   return true;
 }
 
 bool X11EglBackend::initEgl() {
-  EGLDisplay dpy = getX11EglDisplay(display_);
-  if (dpy == EGL_NO_DISPLAY) {
-    return false;
-  }
-  egl_display_ = dpy;
-
-  EGLint major = 0;
-  EGLint minor = 0;
-  if (eglInitialize(dpy, &major, &minor) != EGL_TRUE) {
-    egl_display_ = nullptr;
-    return false;
-  }
-
-  if (eglBindAPI(EGL_OPENGL_ES_API) != EGL_TRUE) {
-    return false;
-  }
-
-  static constexpr EGLint kConfigAttribs[] = {
-      EGL_SURFACE_TYPE,    EGL_WINDOW_BIT,
-      EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
-      EGL_RED_SIZE,        8,
-      EGL_GREEN_SIZE,      8,
-      EGL_BLUE_SIZE,       8,
-      EGL_ALPHA_SIZE,      8,
-      EGL_NONE,
+  const auto pick = [this](void* dpy, std::span<void* const> configs) -> void* {
+    // Prefer a 32-bit ARGB X11 visual so STEAM_OVERLAY composites with alpha.
+    void* chosen_cfg = nullptr;
+    EGLint chosen_visual_id = 0;
+    for (void* config : configs) {
+      EGLint vid = 0;
+      if (eglGetConfigAttrib(dpy, config, EGL_NATIVE_VISUAL_ID, &vid) !=
+              EGL_TRUE ||
+          vid == 0) {
+        continue;
+      }
+      XVisualInfo tmpl = {};
+      tmpl.visualid = static_cast<VisualID>(vid);
+      int vi_count = 0;
+      XVisualInfo* vi = XGetVisualInfo(display_, VisualIDMask, &tmpl, &vi_count);
+      const int depth = (vi != nullptr && vi_count > 0) ? vi->depth : 0;
+      if (vi != nullptr) {
+        XFree(vi);
+      }
+      if (chosen_cfg == nullptr) {
+        chosen_cfg = config;
+        chosen_visual_id = vid;
+      }
+      if (depth == 32) {
+        chosen_cfg = config;
+        chosen_visual_id = vid;
+        break;
+      }
+    }
+    native_visual_id_ = chosen_visual_id;
+    return chosen_visual_id != 0 ? chosen_cfg : nullptr;
   };
-
-  EGLint num_configs = 0;
-  if (eglChooseConfig(dpy, kConfigAttribs, nullptr, 0, &num_configs) !=
-          EGL_TRUE ||
-      num_configs < 1) {
-    return false;
-  }
-
-  std::vector<EGLConfig> configs(static_cast<size_t>(num_configs));
-  if (eglChooseConfig(dpy, kConfigAttribs, configs.data(), num_configs,
-                      &num_configs) != EGL_TRUE ||
-      num_configs < 1) {
-    return false;
-  }
-
-  // Prefer a 32-bit ARGB X11 visual so STEAM_OVERLAY composites with alpha.
-  EGLConfig chosen_cfg = nullptr;
-  EGLint chosen_visual_id = 0;
-  for (int i = 0; i < num_configs; ++i) {
-    EGLint vid = 0;
-    if (eglGetConfigAttrib(dpy, configs[static_cast<size_t>(i)],
-                           EGL_NATIVE_VISUAL_ID, &vid) != EGL_TRUE ||
-        vid == 0) {
-      continue;
-    }
-    XVisualInfo tmpl = {};
-    tmpl.visualid = static_cast<VisualID>(vid);
-    int vi_count = 0;
-    XVisualInfo* vi = XGetVisualInfo(display_, VisualIDMask, &tmpl, &vi_count);
-    const int depth = (vi != nullptr && vi_count > 0) ? vi->depth : 0;
-    if (vi != nullptr) {
-      XFree(vi);
-    }
-    if (chosen_cfg == nullptr) {
-      chosen_cfg = configs[static_cast<size_t>(i)];
-      chosen_visual_id = vid;
-    }
-    if (depth == 32) {
-      chosen_cfg = configs[static_cast<size_t>(i)];
-      chosen_visual_id = vid;
-      break;
-    }
-  }
-  if (chosen_cfg == nullptr || chosen_visual_id == 0) {
-    return false;
-  }
-  egl_config_ = chosen_cfg;
-  native_visual_id_ = chosen_visual_id;
-
-  EGLContext ctx = createEsContext(dpy, chosen_cfg, EGL_NO_CONTEXT);
-  if (ctx == EGL_NO_CONTEXT) {
-    return false;
-  }
-  egl_context_ = ctx;
-
-  EGLContext res_ctx = createEsContext(dpy, chosen_cfg, ctx);
-  if (res_ctx == EGL_NO_CONTEXT) {
-    return false;
-  }
-  egl_resource_context_ = res_ctx;
-  return true;
+  egl_ = EglSession::create(EGL_PLATFORM_X11_KHR, display_, pick);
+  return egl_ != nullptr;
 }
 
 void X11EglBackend::internAtoms() {
@@ -315,7 +197,7 @@ X11EglBackend::MonitorRect X11EglBackend::queryPrimaryMonitor() const {
 }
 
 bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
-  if (!initialized_ || views_.contains(id)) {
+  if (egl_ == nullptr || views_.contains(id)) {
     return false;
   }
 
@@ -389,10 +271,9 @@ bool X11EglBackend::createView(ViewId id, SurfaceRole role) {
                     reinterpret_cast<const unsigned char*>(&game_id), 1);
   }
 
-  EGLSurface egl_surf = eglCreateWindowSurface(
-      asEglDisplay(egl_display_), asEglConfig(egl_config_),
-      static_cast<EGLNativeWindowType>(win), nullptr);
-  if (egl_surf == EGL_NO_SURFACE) {
+  void* egl_surf =
+      egl_->createWindowSurface(static_cast<std::uintptr_t>(win));
+  if (egl_surf == nullptr) {
     destroyView(*entry);
     return false;
   }
@@ -506,41 +387,26 @@ void X11EglBackend::fitViewToMonitor(ViewEntry& entry) {
 }
 
 bool X11EglBackend::makeCurrent(ViewId id) {
-  if (!initialized_) {
+  if (egl_ == nullptr) {
     return false;
   }
   const auto it = views_.find(id);
   if (it == views_.end() || it->second->egl_surface == nullptr) {
     return false;
   }
-  EGLDisplay dpy = asEglDisplay(egl_display_);
-  EGLSurface surf = asEglSurface(it->second->egl_surface);
-  if (eglMakeCurrent(dpy, surf, surf, asEglContext(egl_context_)) != EGL_TRUE) {
-    return false;
-  }
-  eglSwapInterval(dpy, 1);
-  return true;
+  return egl_->makeCurrent(it->second->egl_surface, 1);
 }
 
 bool X11EglBackend::makeResourceCurrent() {
-  if (!initialized_) {
-    return false;
-  }
-  return eglMakeCurrent(asEglDisplay(egl_display_), EGL_NO_SURFACE,
-                        EGL_NO_SURFACE,
-                        asEglContext(egl_resource_context_)) == EGL_TRUE;
+  return egl_ != nullptr && egl_->makeResourceCurrent();
 }
 
 bool X11EglBackend::clearCurrent() {
-  if (egl_display_ == nullptr) {
-    return true;
-  }
-  return eglMakeCurrent(asEglDisplay(egl_display_), EGL_NO_SURFACE,
-                        EGL_NO_SURFACE, EGL_NO_CONTEXT) == EGL_TRUE;
+  return egl_ == nullptr || egl_->clearCurrent();
 }
 
 bool X11EglBackend::present(ViewId id) {
-  if (!initialized_) {
+  if (egl_ == nullptr) {
     return false;
   }
   const auto it = views_.find(id);
@@ -550,8 +416,7 @@ bool X11EglBackend::present(ViewId id) {
   if (!tracker_.shouldPresent(id)) {
     return false;
   }
-  if (eglSwapBuffers(asEglDisplay(egl_display_),
-                     asEglSurface(it->second->egl_surface)) != EGL_TRUE) {
+  if (!egl_->swapBuffers(it->second->egl_surface)) {
     return false;
   }
   tracker_.markFirstFrame(id);
@@ -773,10 +638,7 @@ void X11EglBackend::dispatchEvents() {
 }
 
 void* X11EglBackend::resolveGlProc(const char* name) const {
-  if (name == nullptr) {
-    return nullptr;
-  }
-  return reinterpret_cast<void*>(eglGetProcAddress(name));
+  return EglSession::resolveGlProc(name);
 }
 
 X11EglBackend::ViewEntry* X11EglBackend::findByWindow(unsigned long window) {
@@ -790,9 +652,8 @@ X11EglBackend::ViewEntry* X11EglBackend::findByWindow(unsigned long window) {
 }
 
 void X11EglBackend::destroyView(ViewEntry& entry) {
-  if (entry.egl_surface != nullptr && egl_display_ != nullptr) {
-    eglDestroySurface(asEglDisplay(egl_display_),
-                      asEglSurface(entry.egl_surface));
+  if (entry.egl_surface != nullptr && egl_ != nullptr) {
+    egl_->destroySurface(entry.egl_surface);
     entry.egl_surface = nullptr;
   }
   if (entry.window != 0 && display_ != nullptr) {
@@ -806,9 +667,7 @@ void X11EglBackend::destroyView(ViewEntry& entry) {
 }
 
 void X11EglBackend::shutdown() {
-  if (egl_display_ != nullptr) {
-    clearCurrent();
-  }
+  clearCurrent();
 
   for (auto& [id, entry] : views_) {
     (void)id;
@@ -816,26 +675,12 @@ void X11EglBackend::shutdown() {
   }
   views_.clear();
 
-  if (egl_display_ != nullptr) {
-    EGLDisplay dpy = asEglDisplay(egl_display_);
-    if (egl_resource_context_ != nullptr) {
-      eglDestroyContext(dpy, asEglContext(egl_resource_context_));
-      egl_resource_context_ = nullptr;
-    }
-    if (egl_context_ != nullptr) {
-      eglDestroyContext(dpy, asEglContext(egl_context_));
-      egl_context_ = nullptr;
-    }
-    eglTerminate(dpy);
-    egl_display_ = nullptr;
-  }
-  egl_config_ = nullptr;
+  egl_.reset();
 
   if (display_ != nullptr) {
     XCloseDisplay(display_);
     display_ = nullptr;
   }
-  initialized_ = false;
 }
 
 }  // namespace switch_launcher::embedder

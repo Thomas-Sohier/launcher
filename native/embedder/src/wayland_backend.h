@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "egl_session.h"
 #include "surface_backend.h"
 
 struct wl_array;
@@ -150,12 +151,8 @@ class WaylandBackend final : public SurfaceBackend {
   zwlr_layer_shell_v1* layer_shell_ = nullptr;
   int output_scale_ = 1;
 
-  // Opaque EGL handles to avoid exposing EGL/X11 headers in surface headers.
-  void* egl_display_ = nullptr;
-  void* egl_config_ = nullptr;
-  void* egl_context_ = nullptr;
-  void* egl_resource_context_ = nullptr;
-  bool initialized_ = false;
+  // Null until initialize() succeeds.
+  std::unique_ptr<EglSession> egl_;
 
   std::unordered_map<ViewId, std::unique_ptr<ViewEntry>> views_;
 };

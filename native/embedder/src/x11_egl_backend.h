@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "egl_session.h"
 #include "input_router.h"
 #include "surface_backend.h"
 
@@ -115,12 +116,9 @@ class X11EglBackend final : public SurfaceBackend {
   unsigned long atom_steam_overlay_ = 0;
   unsigned long atom_steam_game_ = 0;
 
-  void* egl_display_ = nullptr;
-  void* egl_config_ = nullptr;
-  void* egl_context_ = nullptr;
-  void* egl_resource_context_ = nullptr;
+  // Null until initialize() succeeds.
+  std::unique_ptr<EglSession> egl_;
   int native_visual_id_ = 0;
-  bool initialized_ = false;
 
   std::unordered_map<ViewId, std::unique_ptr<ViewEntry>> views_;
 };

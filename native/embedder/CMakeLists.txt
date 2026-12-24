@@ -139,6 +139,7 @@ endif()
 
 # Internal core library shared by the embedder executable and C++ tests.
 set(EMBEDDER_CORE_SOURCES
+  src/egl_session.cc
   src/wayland_backend.cc
   src/x11_egl_backend.cc
   src/event_loop.cc
