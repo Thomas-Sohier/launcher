@@ -1,6 +1,7 @@
 #include "ipc_server.h"
 #include "protocol.h"
 
+#include <fcntl.h>
 #include <sys/epoll.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -247,7 +248,8 @@ void testIpcServerRoundTripAndDisconnect() {
     server.sendReply(fd, okReply(cmd.id));
   });
   server.setDisconnectHandler([&](int fd) {
-    (void)fd;
+    // Still open, so the caller can remove it from epoll.
+    EXPECT_TRUE(fcntl(fd, F_GETFD) != -1);
     ++disconnects;
   });
 
@@ -302,7 +304,17 @@ void testIpcServerRoundTripAndDisconnect() {
   EXPECT_EQ(server.clientCount(), std::size_t{0});
   EXPECT_EQ(disconnects, 1);
 
+  // stop() takes the same removal path for clients still connected.
+  const int last = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  EXPECT_EQ(connect(last, reinterpret_cast<struct sockaddr*>(&addr),
+                    sizeof(addr)),
+            0);
+  EXPECT_EQ(server.acceptPending().size(), std::size_t{1});
+
   server.stop();
+  EXPECT_EQ(disconnects, 2);
+  EXPECT_EQ(server.clientCount(), std::size_t{0});
+  close(last);
   EXPECT_TRUE(stat(sock_path.c_str(), &st) != 0);
 }
 

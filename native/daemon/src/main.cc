@@ -170,9 +170,7 @@ class SwitchDaemonApp {
         } else if (std::find(osd_fds_.begin(), osd_fds_.end(), fd) !=
                    osd_fds_.end()) {
           dispatch_osd = true;
-        } else if (!ipc_.handleClientEvent(fd, events[i].events)) {
-          removeEpollFd(fd);
-        } else {
+        } else if (ipc_.handleClientEvent(fd, events[i].events)) {
           syncClientEpollInterest(fd);
         }
       }

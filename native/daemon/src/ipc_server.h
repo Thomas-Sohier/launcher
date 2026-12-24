@@ -21,6 +21,7 @@ class IpcServer {
  public:
   using CommandHandler =
       std::function<void(int client_fd, const DaemonCommand& cmd)>;
+  /// Called for every client removal, while [client_fd] is still open.
   using DisconnectHandler = std::function<void(int client_fd)>;
   using ProtocolErrorHandler =
       std::function<void(int client_fd, const std::string& reason)>;
@@ -51,19 +52,16 @@ class IpcServer {
   /// bound socket file.
   void stop();
 
-  bool isRunning() const { return listen_fd_ >= 0; }
   int listenFd() const { return listen_fd_; }
   const std::string& socketPath() const { return socket_path_; }
 
-  std::vector<int> clientFds() const;
   std::size_t clientCount() const { return clients_.size(); }
 
   /// Accepts all pending non-blocking client connections and returns their fds.
   std::vector<int> acceptPending();
 
   /// Handles epoll events (EPOLLIN/EPOLLOUT/EPOLLERR/EPOLLHUP) for a client fd.
-  /// Returns false if the client has been disconnected and closed (caller
-  /// should remove it from epoll).
+  /// Returns false if the client is gone.
   bool handleClientEvent(int fd, uint32_t epoll_events);
 
   /// Returns true when buffered outbound bytes are waiting to be flushed.
@@ -72,26 +70,22 @@ class IpcServer {
   /// Enqueues a serialized reply to a single client and attempts immediate flush.
   bool sendReply(int fd, const std::string& payload);
 
-  /// Closes and removes a client without affecting any active session or other
-  /// connected clients.
+  /// The only way a client is removed.
   void disconnectClient(int fd);
 
  private:
   struct ClientState {
-    int fd = -1;
     FrameDecoder decoder;
-    std::vector<uint8_t> out_buffer;
-    std::size_t out_offset = 0;
+    std::vector<uint8_t> pending_out;
   };
 
   bool enqueueFrame(int fd, const std::vector<uint8_t>& frame);
-  bool flushClient(ClientState& client);
+  bool flushClient(int fd, ClientState& client);
   bool readClient(int fd);
   void dispatchPayload(int fd, const std::string& payload);
 
   int listen_fd_ = -1;
   std::string socket_path_;
-  bool owns_socket_file_ = false;
   std::unordered_map<int, ClientState> clients_;
 
   CommandHandler on_command_;

@@ -6,7 +6,6 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#include <algorithm>
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -126,37 +125,19 @@ bool IpcServer::start(const std::string& socket_path, std::string& error) {
 
   listen_fd_ = fd;
   socket_path_ = socket_path;
-  owns_socket_file_ = true;
   return true;
 }
 
 void IpcServer::stop() {
-  for (auto& [fd, client] : clients_) {
-    (void)client;
-    close(fd);
+  while (!clients_.empty()) {
+    disconnectClient(clients_.begin()->first);
   }
-  clients_.clear();
-
   if (listen_fd_ >= 0) {
     close(listen_fd_);
     listen_fd_ = -1;
-  }
-  if (owns_socket_file_ && !socket_path_.empty()) {
     unlink(socket_path_.c_str());
-    owns_socket_file_ = false;
   }
   socket_path_.clear();
-}
-
-std::vector<int> IpcServer::clientFds() const {
-  std::vector<int> fds;
-  fds.reserve(clients_.size());
-  for (const auto& [fd, client] : clients_) {
-    (void)client;
-    fds.push_back(fd);
-  }
-  std::sort(fds.begin(), fds.end());
-  return fds;
 }
 
 std::vector<int> IpcServer::acceptPending() {
@@ -171,9 +152,7 @@ std::vector<int> IpcServer::acceptPending() {
       if (errno == EAGAIN || errno == EWOULDBLOCK) break;
       break;
     }
-    ClientState state;
-    state.fd = client_fd;
-    clients_.emplace(client_fd, std::move(state));
+    clients_.try_emplace(client_fd);
     accepted.push_back(client_fd);
   }
   return accepted;
@@ -189,7 +168,7 @@ bool IpcServer::handleClientEvent(int fd, uint32_t epoll_events) {
   }
 
   if ((epoll_events & EPOLLOUT) != 0) {
-    if (!flushClient(it->second)) {
+    if (!flushClient(fd, it->second)) {
       disconnectClient(fd);
       return false;
     }
@@ -217,7 +196,7 @@ bool IpcServer::handleClientEvent(int fd, uint32_t epoll_events) {
 bool IpcServer::wantsWrite(int fd) const {
   auto it = clients_.find(fd);
   if (it == clients_.end()) return false;
-  return it->second.out_offset < it->second.out_buffer.size();
+  return !it->second.pending_out.empty();
 }
 
 bool IpcServer::sendReply(int fd, const std::string& payload) {
@@ -227,13 +206,11 @@ bool IpcServer::sendReply(int fd, const std::string& payload) {
 }
 
 void IpcServer::disconnectClient(int fd) {
-  auto it = clients_.find(fd);
-  if (it == clients_.end()) return;
-  close(it->second.fd);
-  clients_.erase(it);
+  if (clients_.erase(fd) == 0) return;
   if (on_disconnect_) {
     on_disconnect_(fd);
   }
+  close(fd);
 }
 
 bool IpcServer::enqueueFrame(int fd, const std::vector<uint8_t>& frame) {
@@ -241,49 +218,27 @@ bool IpcServer::enqueueFrame(int fd, const std::vector<uint8_t>& frame) {
   if (it == clients_.end()) return false;
 
   ClientState& client = it->second;
-  const std::size_t pending = client.out_buffer.size() - client.out_offset;
-  if (pending + frame.size() > kMaxOutboundBytes) {
-    disconnectClient(fd);
-    return false;
+  if (client.pending_out.size() + frame.size() <= kMaxOutboundBytes) {
+    client.pending_out.insert(client.pending_out.end(), frame.begin(),
+                              frame.end());
+    if (flushClient(fd, client)) return true;
   }
-
-  if (client.out_offset > 0 && client.out_offset == client.out_buffer.size()) {
-    client.out_buffer.clear();
-    client.out_offset = 0;
-  } else if (client.out_offset > 65536 &&
-             client.out_offset * 2 >= client.out_buffer.size()) {
-    client.out_buffer.erase(
-        client.out_buffer.begin(),
-        client.out_buffer.begin() + static_cast<std::ptrdiff_t>(client.out_offset));
-    client.out_offset = 0;
-  }
-
-  client.out_buffer.insert(client.out_buffer.end(), frame.begin(), frame.end());
-  if (!flushClient(client)) {
-    disconnectClient(fd);
-    return false;
-  }
-  return true;
+  disconnectClient(fd);
+  return false;
 }
 
-bool IpcServer::flushClient(ClientState& client) {
-  while (client.out_offset < client.out_buffer.size()) {
-    const std::size_t remaining = client.out_buffer.size() - client.out_offset;
+bool IpcServer::flushClient(int fd, ClientState& client) {
+  std::vector<uint8_t>& pending = client.pending_out;
+  while (!pending.empty()) {
     const ssize_t sent =
-        send(client.fd, client.out_buffer.data() + client.out_offset, remaining,
-             MSG_NOSIGNAL | MSG_DONTWAIT);
+        send(fd, pending.data(), pending.size(), MSG_NOSIGNAL | MSG_DONTWAIT);
     if (sent > 0) {
-      client.out_offset += static_cast<std::size_t>(sent);
+      pending.erase(pending.begin(), pending.begin() + sent);
       continue;
     }
     if (sent < 0 && errno == EINTR) continue;
-    if (sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-      return true;
-    }
-    return false;
+    return sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK);
   }
-  client.out_buffer.clear();
-  client.out_offset = 0;
   return true;
 }
 
