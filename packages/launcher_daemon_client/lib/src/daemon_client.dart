@@ -20,38 +20,38 @@ class DaemonClient {
   final Duration requestTimeout;
 
   final FrameEncoder _encoder = const FrameEncoder();
-  final FrameDecoder _decoder = FrameDecoder();
 
-  final Map<int, _PendingRequest> _pending = <int, _PendingRequest>{};
-
-  DaemonTransport? _transport;
-  // ignore: cancel_subscriptions, cancelled in dispose() and _handleDisconnect().
-  StreamSubscription<List<int>>? _incomingSub;
-  Future<void>? _connecting;
-
-  bool _disposed = false;
+  _Link _link = const _Disconnected();
   int _nextId = 1;
 
   /// Whether a live transport is currently attached.
-  bool get isConnected => _transport != null;
+  bool get isConnected => _link is _Connected;
 
   /// Establishes a connection to the daemon. Concurrent callers share the same
   /// attempt.
   Future<void> connect() {
-    if (_disposed) {
-      return Future<void>.error(
-        const DaemonException(
-          DaemonErrorDto(
-            code: DaemonErrorCodes.disposed,
-            message: 'DaemonClient has been disposed',
+    switch (_link) {
+      case _Disposed():
+        return Future<void>.error(
+          const DaemonException(
+            DaemonErrorDto(
+              code: DaemonErrorCodes.disposed,
+              message: 'DaemonClient has been disposed',
+            ),
           ),
-        ),
-      );
+        );
+      case _Connected():
+        return Future<void>.value();
+      case _Connecting(:final attempt):
+        return attempt;
+      case _Disconnected():
+        final attempt = _open().whenComplete(() {
+          // Still connecting once the attempt is over: it failed.
+          if (_link is _Connecting) _link = const _Disconnected();
+        });
+        _link = _Connecting(attempt);
+        return attempt;
     }
-    if (isConnected) return Future<void>.value();
-    return _connecting ??= _performConnect().whenComplete(
-      () => _connecting = null,
-    );
   }
 
   /// Sends [command] and awaits its correlated response payload.
@@ -59,37 +59,37 @@ class DaemonClient {
   /// Throws [DaemonException] if disconnected, disposed, timed out, or if the
   /// daemon responds with `ok: false`.
   Future<Map<String, Object?>> send(DaemonCommand command) {
-    final transport = _transport;
-    if (_disposed) {
-      return Future<Map<String, Object?>>.error(
-        DaemonException(
-          const DaemonErrorDto(
-            code: DaemonErrorCodes.disposed,
-            message: 'DaemonClient has been disposed',
+    Future<Map<String, Object?>> refuse(String code, String message) =>
+        Future<Map<String, Object?>>.error(
+          DaemonException(
+            DaemonErrorDto(code: code, message: message),
+            cmd: command.cmd,
           ),
-          cmd: command.cmd,
-        ),
-      );
-    }
-    if (transport == null) {
-      return Future<Map<String, Object?>>.error(
-        DaemonException(
-          const DaemonErrorDto(
-            code: DaemonErrorCodes.disconnected,
-            message: 'Not connected to daemon',
-          ),
-          cmd: command.cmd,
-        ),
-      );
-    }
+        );
+    return switch (_link) {
+      final _Connected link => _request(link, command),
+      _Disposed() => refuse(
+        DaemonErrorCodes.disposed,
+        'DaemonClient has been disposed',
+      ),
+      _Disconnected() || _Connecting() => refuse(
+        DaemonErrorCodes.disconnected,
+        'Not connected to daemon',
+      ),
+    };
+  }
 
+  Future<Map<String, Object?>> _request(
+    _Connected link,
+    DaemonCommand command,
+  ) {
     final id = _nextId++;
     final frame = _encoder.encodeJson(command.toJson(id: id));
 
     final completer = Completer<Map<String, Object?>>();
     final timer = Timer(requestTimeout, () {
-      final pending = _pending.remove(id);
-      if (pending == null || pending.completer.isCompleted) return;
+      final pending = link.pending.remove(id);
+      if (pending == null) return;
       pending.completer.completeError(
         DaemonException(
           DaemonErrorDto(
@@ -104,16 +104,16 @@ class DaemonClient {
       );
     });
 
-    _pending[id] = _PendingRequest(
+    link.pending[id] = _PendingRequest(
       cmd: command.cmd,
       completer: completer,
       timer: timer,
     );
 
     try {
-      transport.send(frame);
+      link.transport.send(frame);
     } on Object catch (error) {
-      _pending.remove(id);
+      link.pending.remove(id);
       timer.cancel();
       completer.completeError(
         DaemonException(
@@ -136,27 +136,26 @@ class DaemonClient {
 
   /// Releases the transport and fails every pending request.
   Future<void> dispose() async {
-    if (_disposed) return;
-    _disposed = true;
-
-    _failAllPending(
-      code: DaemonErrorCodes.disposed,
-      message: 'DaemonClient disposed before receiving response',
-    );
-
-    final sub = _incomingSub;
-    _incomingSub = null;
-    await sub?.cancel();
-
-    final transport = _transport;
-    _transport = null;
-    _decoder.reset();
-    await transport?.close();
+    final link = _link;
+    _link = const _Disposed();
+    switch (link) {
+      case _Connected():
+        _failPending(
+          link,
+          code: DaemonErrorCodes.disposed,
+          message: 'DaemonClient disposed before receiving response',
+        );
+        await link.incoming.cancel();
+        await link.transport.close();
+      // A pending attempt closes its own transport in [_open].
+      case _Disconnected() || _Connecting() || _Disposed():
+        break;
+    }
   }
 
-  Future<void> _performConnect() async {
+  Future<void> _open() async {
     final transport = await _connector();
-    if (_disposed) {
+    if (_link is _Disposed) {
       await transport.close();
       throw const DaemonException(
         DaemonErrorDto(
@@ -166,26 +165,29 @@ class DaemonClient {
       );
     }
 
-    _decoder.reset();
-    _transport = transport;
-    _incomingSub = transport.incoming.listen(
-      (chunk) => _handleChunk(transport, chunk),
-      onError: (Object error) =>
-          _handleDisconnect(transport, reason: 'Transport error: $error'),
-      onDone: () => _handleDisconnect(transport, reason: 'Transport closed'),
+    late final _Connected link;
+    link = _Connected(
+      transport,
+      transport.incoming.listen(
+        (chunk) => _handleChunk(link, chunk),
+        onError: (Object error) =>
+            _handleDisconnect(link, reason: 'Transport error: $error'),
+        onDone: () => _handleDisconnect(link, reason: 'Transport closed'),
+      ),
     );
+    _link = link;
   }
 
-  void _handleChunk(DaemonTransport source, List<int> chunk) {
-    if (!identical(_transport, source)) return;
+  void _handleChunk(_Connected link, List<int> chunk) {
+    if (!identical(_link, link)) return;
 
     final List<Map<String, Object?>> messages;
     try {
-      messages = _decoder.add(chunk);
+      messages = link.decoder.add(chunk);
     } on DaemonFramingException catch (error) {
       _log.warning('Framing error from daemon: ${error.message}');
       _handleDisconnect(
-        source,
+        link,
         code: DaemonErrorCodes.framingError,
         reason: error.message,
       );
@@ -196,14 +198,14 @@ class DaemonClient {
       // Binaries older than the OSD-only daemon also push events.
       if (message.containsKey('event')) continue;
       if (message.containsKey('id')) {
-        _handleResponse(message);
+        _handleResponse(link, message);
       } else {
         _log.warning('Ignoring unrecognized daemon message: $message');
       }
     }
   }
 
-  void _handleResponse(Map<String, Object?> message) {
+  void _handleResponse(_Connected link, Map<String, Object?> message) {
     final DaemonResponse response;
     try {
       response = DaemonResponse.fromJson(message);
@@ -212,13 +214,12 @@ class DaemonClient {
       return;
     }
 
-    final pending = _pending.remove(response.id);
+    final pending = link.pending.remove(response.id);
     if (pending == null) {
       _log.fine('Ignoring response for unknown request id=${response.id}');
       return;
     }
     pending.timer.cancel();
-    if (pending.completer.isCompleted) return;
 
     if (response.ok) {
       pending.completer.complete(response.result);
@@ -234,42 +235,69 @@ class DaemonClient {
   }
 
   void _handleDisconnect(
-    DaemonTransport source, {
+    _Connected link, {
     required String reason,
     String code = DaemonErrorCodes.disconnected,
   }) {
-    if (!identical(_transport, source)) return;
+    if (!identical(_link, link)) return;
 
-    _transport = null;
-    final sub = _incomingSub;
-    _incomingSub = null;
-    if (sub != null) {
-      unawaited(sub.cancel());
-    }
-    _decoder.reset();
-    unawaited(source.close());
+    _link = const _Disconnected();
+    unawaited(link.incoming.cancel());
+    unawaited(link.transport.close());
 
-    _failAllPending(code: code, message: reason);
+    _failPending(link, code: code, message: reason);
   }
 
-  void _failAllPending({required String code, required String message}) {
-    if (_pending.isEmpty) return;
-    final entries = _pending.entries.toList(growable: false);
-    _pending.clear();
+  void _failPending(
+    _Connected link, {
+    required String code,
+    required String message,
+  }) {
+    final entries = link.pending.entries.toList(growable: false);
+    link.pending.clear();
     for (final entry in entries) {
       final pending = entry.value;
       pending.timer.cancel();
-      if (!pending.completer.isCompleted) {
-        pending.completer.completeError(
-          DaemonException(
-            DaemonErrorDto(code: code, message: message),
-            cmd: pending.cmd,
-            requestId: entry.key,
-          ),
-        );
-      }
+      pending.completer.completeError(
+        DaemonException(
+          DaemonErrorDto(code: code, message: message),
+          cmd: pending.cmd,
+          requestId: entry.key,
+        ),
+      );
     }
   }
+}
+
+/// The life of a [DaemonClient]: what only exists with a live transport is
+/// held by [_Connected].
+sealed class _Link {
+  const _Link();
+}
+
+class _Disconnected extends _Link {
+  const _Disconnected();
+}
+
+class _Connecting extends _Link {
+  const _Connecting(this.attempt);
+
+  final Future<void> attempt;
+}
+
+class _Connected extends _Link {
+  _Connected(this.transport, this.incoming);
+
+  final DaemonTransport transport;
+  final StreamSubscription<List<int>> incoming;
+
+  /// A partial frame must not outlive its connection.
+  final FrameDecoder decoder = FrameDecoder();
+  final Map<int, _PendingRequest> pending = <int, _PendingRequest>{};
+}
+
+class _Disposed extends _Link {
+  const _Disposed();
 }
 
 class _PendingRequest {

@@ -9,8 +9,10 @@ import 'package:launcher_daemon_client/src/transport.dart';
 /// Never instantiate this in automated tests (on Windows 11 24H2, `afunix.sys`
 /// can bugcheck on Unix domain sockets). Tests must inject a fake transport.
 class UnixSocketDaemonTransport implements DaemonTransport {
-  UnixSocketDaemonTransport._(this._socket)
-    : _done = _socket.done.then((_) {}, onError: (_) {});
+  UnixSocketDaemonTransport._(this._socket) {
+    // A write failure reaches [Socket.done]; unheard, it would be uncaught.
+    _socket.done.ignore();
+  }
 
   /// Connects to the Unix domain socket at [socketPath].
   ///
@@ -34,7 +36,6 @@ class UnixSocketDaemonTransport implements DaemonTransport {
   }
 
   final Socket _socket;
-  final Future<void> _done;
   bool _closed = false;
 
   @override
@@ -58,7 +59,4 @@ class UnixSocketDaemonTransport implements DaemonTransport {
       _socket.destroy();
     }
   }
-
-  @override
-  Future<void> get done => _done;
 }

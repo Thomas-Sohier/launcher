@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:launcher_daemon_client/launcher_daemon_client.dart';
 import 'package:test/test.dart';
 
@@ -201,5 +203,113 @@ void main() {
         );
       },
     );
+
+    test('concurrent connects share one attempt', () async {
+      final connector = Completer<DaemonTransport>();
+      var attempts = 0;
+      final client = DaemonClient(
+        connector: () {
+          attempts++;
+          return connector.future;
+        },
+      );
+      addTearDown(client.dispose);
+
+      final first = client.connect();
+      final second = client.connect();
+      expect(client.isConnected, isFalse);
+      await expectLater(
+        client.send(DaemonCommand(DaemonCommands.showOsd)),
+        _failsWith(DaemonErrorCodes.disconnected),
+      );
+      connector.complete(MemoryDaemonTransport());
+      await Future.wait([first, second]);
+
+      expect(attempts, 1);
+      expect(client.isConnected, isTrue);
+    });
+
+    test('a failed attempt, even synchronous, can be retried', () async {
+      var attempts = 0;
+      final client = DaemonClient(
+        connector: () {
+          if (++attempts == 1) throw StateError('refused');
+          return Future.value(MemoryDaemonTransport());
+        },
+      );
+      addTearDown(client.dispose);
+
+      await expectLater(client.connect(), throwsStateError);
+      await client.connect();
+
+      expect(attempts, 2);
+      expect(client.isConnected, isTrue);
+    });
+
+    test('dispose during connect closes the late transport', () async {
+      final connector = Completer<DaemonTransport>();
+      final transport = MemoryDaemonTransport();
+      final client = DaemonClient(connector: () => connector.future);
+
+      final attempt = expectLater(
+        client.connect(),
+        _failsWith(DaemonErrorCodes.disposed),
+      );
+      await client.dispose();
+      connector.complete(transport);
+      await attempt;
+
+      expect(transport.closed, isTrue);
+      expect(client.isConnected, isFalse);
+      await expectLater(
+        client.connect(),
+        _failsWith(DaemonErrorCodes.disposed),
+      );
+    });
+
+    test('nothing of a lost connection reaches the next one', () async {
+      final transports = <MemoryDaemonTransport>[];
+      final client = DaemonClient(
+        connector: () async {
+          transports.add(MemoryDaemonTransport());
+          return transports.last;
+        },
+      );
+      addTearDown(client.dispose);
+      await client.connect();
+      final lost = [
+        expectLater(
+          client.sendHello(),
+          _failsWith(DaemonErrorCodes.disconnected),
+        ),
+        expectLater(
+          client.sendHello(),
+          _failsWith(DaemonErrorCodes.disconnected),
+        ),
+      ];
+      // Half a frame, then the loss, then a response already too late.
+      transports.first
+        ..receiveBytes(<int>[0, 0, 0, 40, 123])
+        ..receiveError(StateError('reset'))
+        ..receiveJson(<String, Object?>{'id': 1, 'ok': true});
+      await Future.wait(lost);
+      expect(transports.first.closed, isTrue);
+
+      await client.connect();
+      final next = client.sendHello();
+      transports.last
+        ..receiveJson(<String, Object?>{'id': 1, 'ok': false})
+        ..receiveJson(<String, Object?>{
+          'id': 3,
+          'ok': true,
+          'result': <String, Object?>{'shown': true},
+        });
+
+      expect(await next, <String, Object?>{'shown': true});
+      expect(client.isConnected, isTrue);
+    });
   });
 }
+
+Matcher _failsWith(String code) =>
+    throwsA(isA<DaemonException>().having((e) => e.code, 'code', code));

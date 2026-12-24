@@ -28,13 +28,12 @@ import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// In-memory [DaemonTransport] (zero `AF_UNIX` sockets).
 class _MemoryDaemonTransport implements DaemonTransport {
-  _MemoryDaemonTransport() : _doneCompleter = Completer<void>();
+  _MemoryDaemonTransport();
 
   final StreamController<Uint8List> _incoming =
       StreamController<Uint8List>.broadcast();
   final FrameDecoder _sentDecoder = FrameDecoder();
   final List<Map<String, Object?>> sentMessages = <Map<String, Object?>>[];
-  final Completer<void> _doneCompleter;
   void Function(Map<String, Object?> message)? onRequest;
   bool closed = false;
 
@@ -60,13 +59,7 @@ class _MemoryDaemonTransport implements DaemonTransport {
     if (closed) return;
     closed = true;
     await _incoming.close();
-    if (!_doneCompleter.isCompleted) {
-      _doneCompleter.complete();
-    }
   }
-
-  @override
-  Future<void> get done => _doneCompleter.future;
 }
 
 class _FakeNativeOsd implements NativeOsdPort {

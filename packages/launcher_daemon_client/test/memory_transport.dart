@@ -5,14 +5,13 @@ import 'package:launcher_daemon_client/launcher_daemon_client.dart';
 
 /// In-memory [DaemonTransport] used by unit tests (zero `AF_UNIX` sockets).
 class MemoryDaemonTransport implements DaemonTransport {
-  MemoryDaemonTransport() : _doneCompleter = Completer<void>();
+  MemoryDaemonTransport();
 
   final StreamController<Uint8List> _incoming =
       StreamController<Uint8List>.broadcast();
   final List<Uint8List> sentFrames = <Uint8List>[];
   final FrameDecoder _sentDecoder = FrameDecoder();
   final List<Map<String, Object?>> sentMessages = <Map<String, Object?>>[];
-  final Completer<void> _doneCompleter;
   final StreamController<Map<String, Object?>> _sentController =
       StreamController<Map<String, Object?>>.broadcast();
 
@@ -64,11 +63,5 @@ class MemoryDaemonTransport implements DaemonTransport {
     closed = true;
     await _incoming.close();
     await _sentController.close();
-    if (!_doneCompleter.isCompleted) {
-      _doneCompleter.complete();
-    }
   }
-
-  @override
-  Future<void> get done => _doneCompleter.future;
 }

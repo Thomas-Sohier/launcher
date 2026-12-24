@@ -14,9 +14,6 @@ abstract interface class DaemonTransport {
 
   /// Gracefully closes the transport. Must be safe to call more than once.
   Future<void> close();
-
-  /// Completes when the underlying transport closes.
-  Future<void> get done;
 }
 
 /// Factory invoked by [DaemonClient] to connect.
