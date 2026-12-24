@@ -8,6 +8,7 @@ import 'package:launcher_input_inputplumber/src/bounce_filter.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_action.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_profile.dart';
 import 'package:launcher_input_inputplumber/src/inputplumber_source.dart';
+import 'package:launcher_input_inputplumber/src/service_state.dart';
 import 'package:logging/logging.dart';
 
 final _log = Logger('input');
@@ -78,42 +79,33 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   final _nav = StreamController<NavEvent>.broadcast();
   final _activity = StreamController<void>.broadcast();
   final _errors = InputErrorChannel();
-  final _isolation = StreamController<InputIsolationStatus>.broadcast();
+  final _isolationEvents = StreamController<InputIsolationStatus>.broadcast();
 
   StreamSubscription<InputPlumberEvent>? _sub;
+  StreamSubscription<InputPlumberLink>? _linkSub;
   List<Binding> _bindings = const [];
   List<InputDeviceInfo> _currentDevices = const [];
-  InputIsolationState _isolationState = InputIsolationState.released;
+
+  ServiceLife _life = const ServiceNotStarted();
+  ServiceLink _link = LinkConnected();
+  ServiceSettings _settings = ServiceSettings();
+  Isolation _isolation = const IsolationReleased();
   int _generation = 0;
-  bool _started = false;
-  bool _disposed = false;
   bool _appForeground = false;
-  bool _isolated = false;
+
+  /// Réglages d'origine, rendus au dispose.
   int? _initialMode;
-  int? _appliedMode;
-  bool _activationApplied = false;
-  int _modeRequestSeq = 0;
   String? _initialProfilePath;
-  String? _baseProfileYaml;
-  bool _hasBaseProfileYaml = false;
+
+  BaseProfile _baseProfile = const BaseProfileUnread();
   Map<String, String> _paddleMappings = const {};
   InputPlumberGyroFallback? _gyroFallback;
-  String? _patchedProfileYaml;
-  bool _profileApplied = false;
-  Future<void>? _disposal;
+
+  int _modeRequestSeq = 0;
   Future<void> _modeQueue = Future.value();
-  StreamSubscription<InputPlumberLink>? _linkSub;
-  Timer? _restoreTimer;
 
   /// Prochain essai de remise en ordre du mode après une écriture en échec.
   Timer? _reconcileTimer;
-
-  /// Réglages à reposer, et essais en cours pour le faire.
-  bool _lost = false;
-  bool _restoring = false;
-
-  /// Périme les essais et les écritures antérieurs à une coupure.
-  int _linkEpoch = 0;
 
   /// Touches de navigation enfoncées d'après les signaux D-Bus.
   final _held = <NavKey>{};
@@ -135,12 +127,12 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   @override
   Stream<InputError> get onError => _errors.stream;
   @override
-  Stream<InputIsolationStatus> get onIsolation => _isolation.stream;
+  Stream<InputIsolationStatus> get onIsolation => _isolationEvents.stream;
   @override
-  InputIsolationState get isolationState => _isolationState;
+  InputIsolationState get isolationState => _isolation.published;
 
   /// Mode actuellement posé (pour les tests et le diagnostic).
-  int? get appliedMode => _appliedMode;
+  int? get appliedMode => _settings.mode;
 
   @override
   InputIsolationCapabilities get isolationCapabilities =>
@@ -154,8 +146,10 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   @override
   Future<void> start(List<Binding> bindings) async {
-    if (_disposed || _started) throw StateError('Input service is single-use.');
-    _started = true;
+    if (_life is! ServiceNotStarted) {
+      throw StateError('Input service is single-use.');
+    }
+    _life = const ServiceRunning();
     _bindings = List.unmodifiable(bindings);
     _linkSub = _source.link.listen(_onLink, onError: _onSourceError);
     try {
@@ -196,23 +190,25 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   Future<void> _loadLauncherProfile() async {
     try {
       _initialProfilePath = await _source.readProfilePath();
-      final baseYaml = await _source.readProfileYaml();
-      _baseProfileYaml = baseYaml;
-      _hasBaseProfileYaml = true;
-      _patchedProfileYaml = patchInputPlumberProfile(
-        baseYaml,
-        paddleMappings: _paddleMappings,
-        gyroFallback: _gyroFallback,
-      );
-      await _source.loadProfileFromYaml(_patchedProfileYaml!);
-      _profileApplied = true;
-      _activationApplied = false;
+      final base = BaseProfileRead(await _source.readProfileYaml());
+      _baseProfile = base;
+      await _source.loadProfileFromYaml(_patched(base));
+      _settings
+        ..profileLoaded = true
+        ..activationSet = false;
     } on Object catch (e) {
-      _profileApplied = false;
+      _settings.profileLoaded = false;
       _log.warning('InputPlumber: cannot apply launcher profile', e);
       _errors.report('InputPlumber: $e');
     }
   }
+
+  /// Le profil d'origine avec les palettes et le gyro courants.
+  String _patched(BaseProfileRead base) => patchInputPlumberProfile(
+        base.yaml,
+        paddleMappings: _paddleMappings,
+        gyroFallback: _gyroFallback,
+      );
 
   /// Change le type de manette virtuelle exposée (ex. `xb360` ou `ds5`).
   /// Ne rappelle InputPlumber que si la cible change réellement.
@@ -229,13 +225,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         List<String>.unmodifiable([trimmed, 'keyboard', 'mouse']);
     if (_sameList(_targetDevices, nextTargets)) return;
     _targetDevices = nextTargets;
-    if (!_started || _disposed) return;
+    if (_life is! ServiceRunning) return;
     try {
       await _source.setTargetDevices(_targetDevices);
       _updateVirtualTargetInfo();
     } on Object catch (e) {
       _errors.report('InputPlumber: $e');
-      if (!_restoring) rethrow;
+      if (!_link.recovering) rethrow;
     }
   }
 
@@ -254,73 +250,62 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   /// Re-patche le profil à partir du YAML de base mis en cache avec
   /// [mappings] (palettes arrière -> boutons) puis recharge le profil.
   Future<void> setPaddleMappings(Map<String, String> mappings) async {
+    final previous = _patchedOrNull();
     // Valide tout de suite les entrées (lève ArgumentError si invalide).
-    final validated = patchInputPlumberProfile(
-      _hasBaseProfileYaml ? _baseProfileYaml : null,
+    patchInputPlumberProfile(
+      _baseYamlOrNull,
       paddleMappings: mappings,
       gyroFallback: _gyroFallback,
     );
     _paddleMappings = Map<String, String>.unmodifiable(mappings);
-    if (!_started || _disposed) return;
-    try {
-      final String patched;
-      if (!_hasBaseProfileYaml) {
-        _baseProfileYaml = await _source.readProfileYaml();
-        _hasBaseProfileYaml = true;
-        patched = patchInputPlumberProfile(
-          _baseProfileYaml,
-          paddleMappings: _paddleMappings,
-          gyroFallback: _gyroFallback,
-        );
-      } else {
-        patched = validated;
-      }
-      if (_profileApplied && _patchedProfileYaml == patched) return;
-      _patchedProfileYaml = patched;
-      await _source.loadProfileFromYaml(patched);
-      _profileApplied = true;
-      _activationApplied = false;
-    } on Object catch (e) {
-      _profileApplied = false;
-      _errors.report('InputPlumber: $e');
-      if (!_restoring) rethrow;
-    }
+    await _reloadProfile(previous);
   }
 
   /// Re-patche le profil à partir du YAML de base mis en cache avec
   /// [fallback] (gyro fallback vers souris ou stick droit, ou `null` pour
   /// le retirer) puis recharge le profil.
   Future<void> setGyroFallback(InputPlumberGyroFallback? fallback) async {
+    final previous = _patchedOrNull();
     // Valide tout de suite les entrées (lève ArgumentError si invalide).
-    final validated = patchInputPlumberProfile(
-      _hasBaseProfileYaml ? _baseProfileYaml : null,
+    patchInputPlumberProfile(
+      _baseYamlOrNull,
       paddleMappings: _paddleMappings,
       gyroFallback: fallback,
     );
     _gyroFallback = fallback;
-    if (!_started || _disposed) return;
+    await _reloadProfile(previous);
+  }
+
+  String? get _baseYamlOrNull => switch (_baseProfile) {
+        BaseProfileRead(:final yaml) => yaml,
+        BaseProfileUnread() => null,
+      };
+
+  String? _patchedOrNull() => switch (_baseProfile) {
+        final BaseProfileRead base => _patched(base),
+        BaseProfileUnread() => null,
+      };
+
+  /// Recharge le profil, sauf si le service a déjà [previous] et qu'il ne
+  /// change pas.
+  Future<void> _reloadProfile(String? previous) async {
+    if (_life is! ServiceRunning) return;
     try {
-      final String patched;
-      if (!_hasBaseProfileYaml) {
-        _baseProfileYaml = await _source.readProfileYaml();
-        _hasBaseProfileYaml = true;
-        patched = patchInputPlumberProfile(
-          _baseProfileYaml,
-          paddleMappings: _paddleMappings,
-          gyroFallback: _gyroFallback,
-        );
-      } else {
-        patched = validated;
-      }
-      if (_profileApplied && _patchedProfileYaml == patched) return;
-      _patchedProfileYaml = patched;
+      final base = switch (_baseProfile) {
+        final BaseProfileRead read => read,
+        BaseProfileUnread() => BaseProfileRead(await _source.readProfileYaml()),
+      };
+      _baseProfile = base;
+      final patched = _patched(base);
+      if (_settings.profileLoaded && previous == patched) return;
       await _source.loadProfileFromYaml(patched);
-      _profileApplied = true;
-      _activationApplied = false;
+      _settings
+        ..profileLoaded = true
+        ..activationSet = false;
     } on Object catch (e) {
-      _profileApplied = false;
+      _settings.profileLoaded = false;
       _errors.report('InputPlumber: $e');
-      if (!_restoring) rethrow;
+      if (!_link.recovering) rethrow;
     }
   }
 
@@ -364,29 +349,28 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   // --- Coupure du service ----------------------------------------------------
 
-  void _onLink(InputPlumberLink link) {
-    if (_disposed) return;
-    if (link == InputPlumberLink.changed && !_lost) {
-      // A detached controller handle (e.g. Legion Go Joy-Con) dropped or
-      // reconnected: release any held launcher keys so nothing stays stuck.
-      _releaseHeld();
-      return;
+  void _onLink(InputPlumberLink signal) {
+    if (_life is ServiceDisposed) return;
+    switch (_link) {
+      case LinkConnected():
+        // A detached controller handle (e.g. Legion Go Joy-Con) dropped or
+        // reconnected: release any held launcher keys so nothing stays stuck.
+        if (signal == InputPlumberLink.changed) return _releaseHeld();
+        _log.warning('InputPlumber controller lost, waiting for its return');
+      case LinkRestoring(:final timer):
+        timer.cancel();
+      case LinkAwaitingSignal() || LinkAbandoned():
+        break;
     }
-    if (!_lost) {
-      _lost = true;
-      _log.warning('InputPlumber controller lost, waiting for its return');
-    }
-    _linkEpoch++;
     // La reprise reposera le mode elle-même.
     _reconcileTimer?.cancel();
-    _appliedMode = null;
-    _activationApplied = false;
-    _profileApplied = false;
+    _settings = ServiceSettings();
     _releaseHeld();
-    _restoring = true;
-    _restoreTimer?.cancel();
-    _restoreTimer = null;
-    if (link != InputPlumberLink.lost) _schedule(settleDelay, 0);
+    if (signal == InputPlumberLink.lost) {
+      _link = LinkAwaitingSignal();
+    } else {
+      _scheduleRestore(settleDelay, 0);
+    }
   }
 
   /// Le relâchement ne viendra plus : sans lui, la direction se répète.
@@ -398,15 +382,20 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
   }
 
-  void _schedule(Duration delay, int attempt) {
-    final epoch = _linkEpoch;
-    _restoreTimer = _delayed(delay, () => _restore(epoch, attempt));
+  void _scheduleRestore(Duration delay, int attempt) {
+    late final LinkRestoring restoring;
+    restoring = LinkRestoring(
+      attempt,
+      _delayed(delay, () => _restore(restoring)),
+    );
+    _link = restoring;
   }
 
-  /// Essai [attempt] : relit ce que l'essai précédent a posé, sinon (re)pose
-  /// les cibles et le mode voulu par l'état courant.
-  Future<void> _restore(int epoch, int attempt) async {
-    bool stale() => _disposed || epoch != _linkEpoch;
+  /// Un essai : relit ce que l'essai précédent a posé, sinon (re)pose les
+  /// cibles et le mode voulu par l'état courant.
+  Future<void> _restore(LinkRestoring restoring) async {
+    final attempt = restoring.attempt;
+    bool stale() => _life is ServiceDisposed || !identical(_link, restoring);
     if (stale()) return;
     try {
       await _source.refresh();
@@ -419,11 +408,11 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         // En `pass`, InputPlumber passe lui-même à `always` sur le Guide.
         final modeOk = mode == _wantedMode ||
             (_wantedMode == InterceptMode.pass && mode == InterceptMode.always);
-        if (_profileApplied &&
+        if (_settings.profileLoaded &&
             modeOk &&
             (targets == null || _hasTargets(targets))) {
-          _appliedMode = mode;
-          _lost = _restoring = false;
+          _settings.mode = mode;
+          _link = LinkConnected();
           _log.info('InputPlumber controller restored, intercept mode $mode');
           return;
         }
@@ -436,26 +425,20 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
           await _source.setTargetDevices(_targetDevices);
           if (stale()) return;
         }
-        if (!_profileApplied) {
-          if (!_hasBaseProfileYaml) {
-            _baseProfileYaml = await _source.readProfileYaml();
+        if (!_settings.profileLoaded) {
+          var base = _baseProfile;
+          if (base is! BaseProfileRead) {
+            base = BaseProfileRead(await _source.readProfileYaml());
             if (stale()) return;
-            _hasBaseProfileYaml = true;
+            _baseProfile = base;
           }
-          final patched = _patchedProfileYaml ??
-              patchInputPlumberProfile(
-                _baseProfileYaml,
-                paddleMappings: _paddleMappings,
-                gyroFallback: _gyroFallback,
-              );
+          await _source.loadProfileFromYaml(_patched(base));
           if (stale()) return;
-          _patchedProfileYaml = patched;
-          await _source.loadProfileFromYaml(patched);
-          if (stale()) return;
-          _profileApplied = true;
-          _activationApplied = false;
+          _settings
+            ..profileLoaded = true
+            ..activationSet = false;
         }
-        _appliedMode = null;
+        _settings.mode = null;
         await _applyMode();
       }
     } on Object catch (e) {
@@ -463,10 +446,9 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     }
     if (stale()) return;
     if (attempt < retryDelays.length) {
-      _schedule(retryDelays[attempt], attempt + 1);
+      _scheduleRestore(retryDelays[attempt], attempt + 1);
     } else {
-      // Reste perdu : le prochain signal relance les essais.
-      _restoring = false;
+      _link = LinkAbandoned();
       _log.warning('InputPlumber controller not restored, giving up');
       _errors.report('InputPlumber: the controller could not be restored');
     }
@@ -485,8 +467,9 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   // --- Mode d'interception ---------------------------------------------------
 
-  int get _wantedMode =>
-      _appForeground && !_isolated ? InterceptMode.pass : InterceptMode.always;
+  int get _wantedMode => _appForeground && !_isolation.interceptsAll
+      ? InterceptMode.pass
+      : InterceptMode.always;
 
   Future<void> _applyMode() {
     // Sérialise et coalesce : si une demande plus récente arrive pendant
@@ -500,28 +483,30 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   }
 
   Future<void> _applyNow(int seq) async {
-    if (_disposed && _initialMode == null) return;
+    if (_life is ServiceDisposed && _initialMode == null) return;
     if (seq != _modeRequestSeq) return;
     final mode = _wantedMode;
-    final epoch = _linkEpoch;
+    // Une coupure pendant l'écriture remplace `_settings` : ce qui est noté
+    // ici ne compte alors plus.
+    final settings = _settings;
     try {
-      if (mode == InterceptMode.pass && !_activationApplied) {
+      if (mode == InterceptMode.pass && !settings.activationSet) {
         await _source.setInterceptActivation(passActivation);
-        if (epoch == _linkEpoch) _activationApplied = true;
+        settings.activationSet = true;
       }
       if (seq != _modeRequestSeq) return;
-      if (_appliedMode != mode) {
+      if (_settings.mode != mode) {
         await _source.setInterceptMode(mode);
         _log.info(
-          'InputPlumber intercept mode ${_appliedMode ?? _initialMode} -> $mode '
-          '(foreground=$_appForeground, isolated=$_isolated)',
+          'InputPlumber intercept mode ${_settings.mode ?? _initialMode} '
+          '-> $mode (foreground=$_appForeground, '
+          'isolated=${_isolation.interceptsAll})',
         );
       }
-      // Une coupure pendant l'écriture : le service ne l'a pas forcément.
-      if (epoch == _linkEpoch) _appliedMode = mode;
+      settings.mode = mode;
     } on Object catch (e) {
-      if (epoch == _linkEpoch) _appliedMode = null;
-      if (!_restoring) {
+      settings.mode = null;
+      if (!_link.recovering) {
         _log.warning('InputPlumber intercept mode $mode failed', e);
       }
       throw InputPlumberException('$e');
@@ -533,13 +518,15 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   /// qu'aucune demande plus récente n'a pris le relais.
   void _reconcileMode([int attempt = 0]) {
     // Coupé, c'est la reprise du service qui repose le mode.
-    if (_disposed || _lost) return;
+    if (_life is ServiceDisposed || _link is! LinkConnected) return;
     _reconcileTimer?.cancel();
-    _appliedMode = null;
-    final epoch = _linkEpoch;
+    final settings = _settings..mode = null;
     final applied = _applyMode();
     final seq = _modeRequestSeq;
-    bool stale() => _disposed || epoch != _linkEpoch || seq != _modeRequestSeq;
+    bool stale() =>
+        _life is ServiceDisposed ||
+        !identical(settings, _settings) ||
+        seq != _modeRequestSeq;
     unawaited(
       applied.then(
         (_) {},
@@ -559,13 +546,13 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   @override
   Future<void> setApplicationForeground({required bool foreground}) async {
-    if (_disposed || !_started || _appForeground == foreground) return;
+    if (_life is! ServiceRunning || _appForeground == foreground) return;
     _appForeground = foreground;
     try {
       await _applyMode();
     } on Object catch (e) {
       // Pendant une coupure, le retour repose cet état.
-      if (!_restoring) _errors.report('InputPlumber: $e');
+      if (!_link.recovering) _errors.report('InputPlumber: $e');
       _reconcileMode();
     }
   }
@@ -576,29 +563,28 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         const InputIsolationRequirements(),
     Duration timeout = const Duration(seconds: 2),
   }) async {
-    if (!_started || _disposed) return _notStarted();
-    _isolated = true;
-    _isolationState = InputIsolationState.acquiring;
+    if (_life is! ServiceRunning) return _notStarted();
+    final acquiring = IsolationAcquiring();
+    _isolation = acquiring;
     _log.info('InputPlumber isolation: acquiring');
     try {
       await _applyMode().timeout(timeout);
     } on Object catch (e) {
-      _isolated = false;
+      if (identical(_isolation, acquiring)) {
+        _isolation = const IsolationFailed();
+      }
       _reconcileMode();
-      return _fail(
-        e is TimeoutException
-            ? InputIsolationResultCode.timeout
-            : InputIsolationResultCode.failed,
-        '$e',
-      );
+      return _fail(e);
     }
     _generation++;
     _log.info('InputPlumber isolation acquired (generation $_generation)');
-    _isolationState = InputIsolationState.acquired;
+    if (identical(_isolation, acquiring)) {
+      _isolation = const IsolationAcquired();
+    }
     _emit(InputIsolationState.acquired);
     return InputIsolationResult(
       code: InputIsolationResultCode.acquired,
-      state: _isolationState,
+      state: InputIsolationState.acquired,
       generation: _generation,
     );
   }
@@ -608,33 +594,34 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
     Duration timeout = const Duration(seconds: 2),
     int? generation,
   }) async {
-    if (!_started || _disposed) return _notStarted();
+    if (_life is! ServiceRunning) return _notStarted();
     if (generation != null && generation != _generation) {
       return InputIsolationResult(
         code: InputIsolationResultCode.staleGeneration,
-        state: _isolationState,
+        state: _isolation.published,
         generation: _generation,
       );
     }
-    _isolated = false;
+    final releasing = IsolationReleasing(_isolation.published);
+    _isolation = releasing;
     try {
       await _applyMode().timeout(timeout);
     } on Object catch (e) {
-      _isolated = true;
+      // La libération n'a pas eu lieu : tout reste intercepté.
+      if (identical(_isolation, releasing)) {
+        _isolation = const IsolationAcquired();
+      }
       _reconcileMode();
-      return _fail(
-        e is TimeoutException
-            ? InputIsolationResultCode.timeout
-            : InputIsolationResultCode.failed,
-        '$e',
-      );
+      return _fail(e);
     }
     _log.info('InputPlumber isolation released (generation $_generation)');
-    _isolationState = InputIsolationState.released;
+    if (identical(_isolation, releasing)) {
+      _isolation = const IsolationReleased();
+    }
     _emit(InputIsolationState.released);
     return InputIsolationResult(
       code: InputIsolationResultCode.released,
-      state: _isolationState,
+      state: InputIsolationState.released,
       generation: _generation,
     );
   }
@@ -646,10 +633,12 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
         message: 'InputPlumber input service is not active.',
       );
 
-  InputIsolationResult _fail(InputIsolationResultCode code, String message) {
+  InputIsolationResult _fail(Object error) {
+    final code = error is TimeoutException
+        ? InputIsolationResultCode.timeout
+        : InputIsolationResultCode.failed;
+    final message = '$error';
     _log.warning('InputPlumber isolation failed (${code.name}): $message');
-    _isolationState =
-        _isolated ? InputIsolationState.acquired : InputIsolationState.failed;
     _emit(InputIsolationState.failed, message: message);
     return InputIsolationResult(
       code: code,
@@ -660,8 +649,8 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   }
 
   void _emit(InputIsolationState state, {String? message}) {
-    if (_isolation.isClosed) return;
-    _isolation.add(
+    if (_isolationEvents.isClosed) return;
+    _isolationEvents.add(
       InputIsolationStatus(
         state: state,
         generation: _generation,
@@ -693,30 +682,33 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
   void rescan() => _devices.add(_currentDevices);
 
   @override
-  Future<void> dispose() => _disposal ??= _dispose();
+  Future<void> dispose() {
+    if (_life case ServiceDisposed(:final done)) return done;
+    final done = _dispose();
+    _life = ServiceDisposed(done);
+    return done;
+  }
 
   Future<void> _dispose() async {
     final restore = _initialMode;
     final restoreProfile = _initialProfilePath;
-    _disposed = true;
-    _restoreTimer?.cancel();
+    if (_link case LinkRestoring(:final timer)) timer.cancel();
     _reconcileTimer?.cancel();
     await _linkSub?.cancel();
     await _sub?.cancel();
     await _passiveSub?.cancel();
     await _passive?.close();
     await _modeQueue.catchError((Object _) {});
-    if (_started && restoreProfile != null) {
+    if (restoreProfile != null) {
       try {
         await _source.loadProfilePath(restoreProfile);
       } on Object {
         // Le service est peut-être déjà parti : rien à restaurer.
       }
     }
-    if (_started && restore != null) {
+    if (restore != null) {
       try {
         await _source.setInterceptMode(restore);
-        _appliedMode = restore;
       } on Object {
         // Le service est peut-être déjà parti : rien à restaurer.
       }
@@ -734,7 +726,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
       _nav.close(),
       _activity.close(),
       _errors.close(),
-      _isolation.close(),
+      _isolationEvents.close(),
     ]);
   }
 }
