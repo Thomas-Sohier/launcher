@@ -5,6 +5,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/input/text_entry_input.dart';
+import 'package:switch_launcher/src/app/shell/input_surface.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
@@ -22,17 +23,13 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
-import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 class TouchRouter extends ShellInput {
   TouchRouter(
     super.ref, {
     required this.navigate,
-    required this.mode,
-    required this.isTransitioning,
-    required this.isHomeBlocked,
+    required this.surface,
     required this.quickMenu,
     required this.textEntry,
     this.onSelectGameConfigMode,
@@ -40,12 +37,9 @@ class TouchRouter extends ShellInput {
 
   /// The shell's key entry point: a tap on a drawn button is that key.
   final void Function(NavKey key) navigate;
-  final ShellMode Function() mode;
 
-  /// The shell's gates, shared with the gamepad routing.
-  final bool Function(LifecycleControllerPort? lifecycle) isTransitioning;
-  final bool Function(LifecycleControllerPort? lifecycle, Object? overlay)
-  isHomeBlocked;
+  /// The shell's gate, shared with the gamepad routing.
+  final ActiveInputSurface Function() surface;
   final QuickMenuInput quickMenu;
   final TextEntryInput textEntry;
   final void Function(String profileId)? onSelectGameConfigMode;
@@ -65,11 +59,8 @@ class TouchRouter extends ShellInput {
         value: (final int row, final int column),
       ):
         textEntry.tap(row, column);
-      // Nothing behind the keyboard reacts while it is open.
-      case TouchItem() when ref.read(textEntryProvider) != null:
-        break;
       case final TouchItem item:
-        switch (_select(item)) {
+        switch (_select(surface(), item)) {
           case _TouchAction.selected:
             sfx(SoundEffect.move);
           case _TouchAction.activate || _TouchAction.selectAndActivate:
@@ -80,72 +71,81 @@ class TouchRouter extends ShellInput {
     }
   }
 
-  _TouchAction _select(TouchItem item) {
-    final lifecycle = this.lifecycle;
-    if (isTransitioning(lifecycle)) {
-      return _TouchAction.ignore;
-    }
-    final value = item.value;
-    final modal = ref.read(modalProvider);
-    if (modal != null) {
-      if (item.area != TouchArea.choice) return _TouchAction.ignore;
-      if (value is QuickSegment) {
-        quickMenu.selectProfile(value.profile);
-        return _TouchAction.ignore;
-      }
-      if (modal is QuickMenuState && value is QuickMenuTab) {
-        quickMenu.switchTab(value);
-        return _TouchAction.ignore;
-      }
-      final LauncherModal? next = switch ((modal, value)) {
-        (final QuickMenuState m, final QuickItem row) => m.at(row),
-        (PowerMenuState(), final PowerAction action) => PowerMenuState(action),
-        (final PowerConfirmState c, final PowerConfirmChoice choice) =>
-          PowerConfirmState(c.action, selected: choice),
-        (final OptionsMenuState m, final OptionsRow row)
-            when !m.detailsVisible && m.rows.contains(row) =>
-          m.copyWith(selected: row),
-        (final SessionSwitchState s, final SessionSwitchChoice choice) =>
-          s.copyWith(selected: choice),
-        (final SwitchGameState s, final int index)
-            when index < s.candidates.length =>
-          s.at(index),
-        (CloseGameState(), final CloseGameChoice choice) => CloseGameState(
-          choice,
-        ),
-        (final RemoveConfirmState s, final RemoveChoice choice) => s.at(choice),
-        _ => null,
+  _TouchAction _select(ActiveInputSurface surface, TouchItem item) =>
+      switch (surface) {
+        // Nothing behind the virtual keyboard reacts while it is open.
+        TransitioningSurface() || TextEntrySurface() => _TouchAction.ignore,
+        ModalSurface(:final modal) => _selectModal(modal, item),
+        // A launch does not hold the finger: A would be dropped anyway.
+        LaunchSurface(:final beneath) => _selectPage(beneath, item),
+        PageSurface() => _selectPage(surface, item),
       };
-      if (next == null) return _TouchAction.ignore;
-      final isInstantQuickRow =
-          modal is QuickMenuState &&
-          ((value is QuickRow &&
-                  (value.isTile || value == QuickRow.advanced)) ||
-              value is QuickSectionToggle);
-      if (next == modal) return _TouchAction.activate;
-      ref.read(modalProvider.notifier).show(next);
-      return isInstantQuickRow
-          ? _TouchAction.selectAndActivate
-          : _TouchAction.selected;
-    }
-    final overlay = ref.read(overlayProvider);
-    if (mode() == ShellMode.home && overlay != null) {
-      if (value is! OverlayChoice) return _TouchAction.ignore;
-      if (value == overlay) return _TouchAction.activate;
-      ref.read(overlayProvider.notifier).show(value);
-      return _TouchAction.selected;
-    }
-    if (isHomeBlocked(lifecycle, null)) {
+
+  _TouchAction _selectPage(PageSurface page, TouchItem item) => switch (page) {
+    BlockedByAppSurface() => _TouchAction.ignore,
+    GuideOverlaySurface(:final choice) => _selectGuide(choice, item.value),
+    RouteSurface(:final mode) => _selectRoute(mode, item),
+  };
+
+  _TouchAction _selectModal(LauncherModal modal, TouchItem item) {
+    final value = item.value;
+    if (item.area != TouchArea.choice) return _TouchAction.ignore;
+    if (value is QuickSegment) {
+      quickMenu.selectProfile(value.profile);
       return _TouchAction.ignore;
     }
-    if (mode() == ShellMode.gameConfig &&
+    if (modal is QuickMenuState && value is QuickMenuTab) {
+      quickMenu.switchTab(value);
+      return _TouchAction.ignore;
+    }
+    final LauncherModal? next = switch ((modal, value)) {
+      (final QuickMenuState m, final QuickItem row) => m.at(row),
+      (PowerMenuState(), final PowerAction action) => PowerMenuState(action),
+      (final PowerConfirmState c, final PowerConfirmChoice choice) =>
+        PowerConfirmState(c.action, selected: choice),
+      (final OptionsMenuState m, final OptionsRow row)
+          when !m.detailsVisible && m.rows.contains(row) =>
+        m.copyWith(selected: row),
+      (final SessionSwitchState s, final SessionSwitchChoice choice) =>
+        s.copyWith(selected: choice),
+      (final SwitchGameState s, final int index)
+          when index < s.candidates.length =>
+        s.at(index),
+      (CloseGameState(), final CloseGameChoice choice) => CloseGameState(
+        choice,
+      ),
+      (final RemoveConfirmState s, final RemoveChoice choice) => s.at(choice),
+      _ => null,
+    };
+    if (next == null) return _TouchAction.ignore;
+    final isInstantQuickRow =
+        modal is QuickMenuState &&
+        ((value is QuickRow && (value.isTile || value == QuickRow.advanced)) ||
+            value is QuickSectionToggle);
+    if (next == modal) return _TouchAction.activate;
+    ref.read(modalProvider.notifier).show(next);
+    return isInstantQuickRow
+        ? _TouchAction.selectAndActivate
+        : _TouchAction.selected;
+  }
+
+  _TouchAction _selectGuide(OverlayChoice selected, Object value) {
+    if (value is! OverlayChoice) return _TouchAction.ignore;
+    if (value == selected) return _TouchAction.activate;
+    ref.read(overlayProvider.notifier).show(value);
+    return _TouchAction.selected;
+  }
+
+  _TouchAction _selectRoute(ShellMode mode, TouchItem item) {
+    final value = item.value;
+    if (mode == ShellMode.gameConfig &&
         item.area == TouchArea.choice &&
         value is GameConfigSegmentTarget) {
       onSelectGameConfigMode?.call(value.profileId);
       return _TouchAction.ignore;
     }
     if (value is! int) return _TouchAction.ignore;
-    switch ((mode(), item.area)) {
+    switch ((mode, item.area)) {
       case (ShellMode.home, TouchArea.tile):
         final focus = ref.read(focusProvider);
         if (focus.isTilesRegion && focus.tileIndex == value) {

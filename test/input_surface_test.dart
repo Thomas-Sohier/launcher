@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/app/shell/input_surface.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
@@ -85,6 +85,10 @@ void main() {
       overlay: null,
     );
     expect(surface, isA<PendingLaunchSurface>());
+    expect(
+      (surface as PendingLaunchSurface).beneath,
+      isA<BlockedByAppSurface>(),
+    );
   });
 
   test('starting launch returns StartingLaunchSurface', () {
@@ -96,6 +100,32 @@ void main() {
       overlay: null,
     );
     expect(surface, isA<StartingLaunchSurface>());
+    expect(
+      (surface as StartingLaunchSurface).beneath,
+      isA<BlockedByAppSurface>(),
+    );
+  });
+
+  test('a launch keeps the page beneath it', () {
+    ActiveInputSurface under(LifecycleState state, OverlayChoice? overlay) =>
+        (resolveInputSurface(
+                  mode: ShellMode.home,
+                  lifecycle: _FakeLifecycle(
+                    state: state,
+                    hasPendingLaunch: true,
+                  ),
+                  textEntrySession: null,
+                  modal: null,
+                  overlay: overlay,
+                )
+                as LaunchSurface)
+            .beneath;
+
+    expect(under(LifecycleState.stopped, null), isA<RouteSurface>());
+    expect(
+      under(LifecycleState.starting, OverlayChoice.home),
+      isA<GuideOverlaySurface>(),
+    );
   });
 
   test('active non-retained app blocks home only without overlay', () {

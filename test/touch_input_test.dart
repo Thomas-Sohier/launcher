@@ -8,7 +8,10 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
+import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/application/power_port.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
@@ -23,12 +26,17 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
+import 'package:switch_launcher/src/lifecycle/app_controller.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+
+import 'support/lifecycle_fakes.dart';
 
 class _RecordingPower implements PowerPort {
   final executed = <PowerAction>[];
@@ -77,7 +85,44 @@ class _AdvancedSettings extends QuickSettingsNotifier {
   );
 }
 
+/// A lifecycle frozen in one situation.
+class _FrozenController extends AppController {
+  _FrozenController({
+    this.state = LifecycleState.stopped,
+    this.guideState = GuideSessionState.closed,
+    this.hasPendingLaunch = false,
+  }) : super(
+         compositor: NoopCompositor(),
+         process: NoProcessPort(),
+         pausedStore: MemoryPausedSessionStore(),
+         options: const LifecycleOptions(
+           launchTimeout: Duration(milliseconds: 10),
+           closeTimeout: Duration(milliseconds: 10),
+         ),
+       );
+
+  @override
+  final LifecycleState state;
+
+  @override
+  final GuideSessionState guideState;
+
+  @override
+  final bool hasPendingLaunch;
+}
+
+const _apps = [
+  MenuSection(
+    name: 'Apps',
+    entries: [
+      MenuEntry(id: 'a', title: 'A', exec: 'a'),
+      MenuEntry(id: 'b', title: 'B', exec: 'b'),
+    ],
+  ),
+];
+
 Future<ProviderContainer> _shell({
+  AppController? controller,
   bool advancedSettings = false,
   _FakeConnectivity? connectivity,
   List<MenuSection> sections = const [],
@@ -89,7 +134,7 @@ Future<ProviderContainer> _shell({
       if (advancedSettings)
         quickSettingsProvider.overrideWith(_AdvancedSettings.new),
       inputServiceProvider.overrideWithValue(input),
-      appControllerProvider.overrideWithValue(null),
+      appControllerProvider.overrideWithValue(controller),
       lifecycleSnapshotProvider.overrideWithValue(const AsyncData(null)),
       compositorWarningProvider.overrideWithValue(null),
       settingsProvider.overrideWithValue(
@@ -105,6 +150,7 @@ Future<ProviderContainer> _shell({
   );
   addTearDown(container.dispose);
   addTearDown(input.dispose);
+  if (controller != null) addTearDown(controller.dispose);
   container.read(shellControllerProvider.notifier);
   return container;
 }
@@ -240,6 +286,67 @@ void main() {
         shell.touch(TouchItem(TouchArea.choice, confirmValue));
         expect(container.read(modalProvider), isNot(modal));
         expect(container.read(modalProvider), isNotNull);
+      }
+    });
+  });
+
+  group('a touch meets the same gates as a key', () {
+    /// Taps the second tile; true when the cursor followed.
+    Future<bool> tapsTile(_FrozenController controller) async {
+      final container = await _shell(controller: controller, sections: _apps);
+      container
+          .read(shellControllerProvider.notifier)
+          .touch(const TouchItem(TouchArea.tile, 1));
+      return container.read(focusProvider).tileIndex == 1;
+    }
+
+    for (final guide in [
+      GuideSessionState.acquiring,
+      GuideSessionState.returning,
+    ]) {
+      test('nothing reacts while the Guide is ${guide.name}', () async {
+        expect(await tapsTile(_FrozenController(guideState: guide)), isFalse);
+      });
+    }
+
+    test('a pending launch does not hold the finger', () async {
+      expect(await tapsTile(_FrozenController(hasPendingLaunch: true)), isTrue);
+    });
+
+    for (final state in [LifecycleState.starting, LifecycleState.running]) {
+      test('the home stays still behind a ${state.name} application', () async {
+        expect(await tapsTile(_FrozenController(state: state)), isFalse);
+      });
+    }
+
+    test('a retained session leaves the home usable', () async {
+      expect(
+        await tapsTile(
+          _FrozenController(
+            state: LifecycleState.paused,
+            guideState: GuideSessionState.retained,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('the Guide menu takes a touch, even during a start', () async {
+      for (final state in [LifecycleState.starting, LifecycleState.running]) {
+        final container = await _shell(
+          controller: _FrozenController(
+            state: state,
+            guideState: GuideSessionState.open,
+          ),
+          sections: _apps,
+        );
+        container.read(overlayProvider.notifier).show();
+        final shell = container.read(shellControllerProvider.notifier);
+
+        shell.touch(const TouchItem(TouchArea.tile, 1));
+        expect(container.read(focusProvider).tileIndex, 0);
+        shell.touch(const TouchItem(TouchArea.choice, OverlayChoice.home));
+        expect(container.read(overlayProvider), OverlayChoice.home);
       }
     });
   });

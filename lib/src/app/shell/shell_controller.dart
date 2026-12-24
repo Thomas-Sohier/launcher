@@ -26,6 +26,7 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/app/shell/input/text_entry_input.dart';
 import 'package:switch_launcher/src/app/shell/input/touch_router.dart';
 import 'package:switch_launcher/src/app/shell/input_error_reporter.dart';
+import 'package:switch_launcher/src/app/shell/input_surface.dart';
 import 'package:switch_launcher/src/app/shell/session_follower.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
@@ -38,7 +39,6 @@ import 'package:switch_launcher/src/features/idle/application/screen_blanker.dar
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
-import 'package:switch_launcher/src/features/overlay/models/overlay_choice.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
@@ -51,7 +51,6 @@ import 'package:switch_launcher/src/features/settings/models/remove_confirm_stat
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -63,96 +62,6 @@ import 'package:switch_launcher/src/providers/screenshot_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
-
-/// The single surface that currently owns non-volume navigation input.
-sealed class ActiveInputSurface {
-  const ActiveInputSurface();
-}
-
-/// The Guide layer is acquiring or returning input; navigation is ignored.
-final class TransitioningSurface extends ActiveInputSurface {
-  const TransitioningSurface();
-}
-
-/// The virtual keyboard owns every non-volume key.
-final class TextEntrySurface extends ActiveInputSurface {
-  const TextEntrySurface(this.session);
-
-  final int session;
-}
-
-/// A modal in the shared slot owns keys above routes and active apps.
-final class ModalSurface extends ActiveInputSurface {
-  const ModalSurface(this.modal);
-
-  final Object modal;
-}
-
-/// A launch waiting for its process (Steam client starting).
-final class PendingLaunchSurface extends ActiveInputSurface {
-  const PendingLaunchSurface();
-}
-
-/// A followed process whose window has not appeared yet.
-final class StartingLaunchSurface extends ActiveInputSurface {
-  const StartingLaunchSurface();
-}
-
-/// An active (non-retained) application owns the screen behind the home view.
-final class BlockedByAppSurface extends ActiveInputSurface {
-  const BlockedByAppSurface();
-}
-
-/// The Guide overlay is open on the home route.
-final class GuideOverlaySurface extends ActiveInputSurface {
-  const GuideOverlaySurface(this.choice);
-
-  final OverlayChoice choice;
-}
-
-/// A regular route (`home`, `settings`, `controllers`).
-final class RouteSurface extends ActiveInputSurface {
-  const RouteSurface(this.mode);
-
-  final ShellMode mode;
-}
-
-/// Resolves which surface receives navigation input, in strict priority order.
-ActiveInputSurface resolveInputSurface({
-  required ShellMode mode,
-  required LifecycleControllerPort? lifecycle,
-  required int? textEntrySession,
-  required Object? modal,
-  required OverlayChoice? overlay,
-}) {
-  final guideState = lifecycle?.guideState;
-  if (guideState == GuideSessionState.acquiring ||
-      guideState == GuideSessionState.returning) {
-    return const TransitioningSurface();
-  }
-  if (textEntrySession != null) {
-    return TextEntrySurface(textEntrySession);
-  }
-  if (modal != null) {
-    return ModalSurface(modal);
-  }
-  if (lifecycle?.hasPendingLaunch == true) {
-    return const PendingLaunchSurface();
-  }
-  if (lifecycle?.state == LifecycleState.starting) {
-    return const StartingLaunchSurface();
-  }
-  if (mode == ShellMode.home &&
-      overlay == null &&
-      guideState != GuideSessionState.retained &&
-      lifecycle?.state.isActive == true) {
-    return const BlockedByAppSurface();
-  }
-  if (mode == ShellMode.home && overlay != null) {
-    return GuideOverlaySurface(overlay);
-  }
-  return RouteSurface(mode);
-}
 
 /// État du Shell : pilote le mode actuel et coordonne les entrées manette.
 final shellControllerProvider = NotifierProvider<ShellController, ShellMode>(
@@ -205,9 +114,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _touch = TouchRouter(
       ref,
       navigate: navigate,
-      mode: () => state,
-      isTransitioning: _isLifecycleTransitioning,
-      isHomeBlocked: _isHomeBlockedByActiveApp,
+      surface: _activeSurface,
       quickMenu: _quickMenu,
       textEntry: _textEntry,
       onSelectGameConfigMode: _gameConfig.selectPerformanceMode,
@@ -452,21 +359,6 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     RouteSurface(:final mode) => (mode, null, false),
   };
 
-  bool _isLifecycleTransitioning(LifecycleControllerPort? lifecycle) =>
-      lifecycle?.guideState == GuideSessionState.acquiring ||
-      lifecycle?.guideState == GuideSessionState.returning;
-
-  /// An active application (not a retained session) owns the screen: the home
-  /// view must not react behind it.
-  bool _isHomeBlockedByActiveApp(
-    LifecycleControllerPort? lifecycle,
-    Object? overlay,
-  ) =>
-      state == ShellMode.home &&
-      overlay == null &&
-      lifecycle?.guideState != GuideSessionState.retained &&
-      lifecycle?.state.isActive == true;
-
   void _dismissModal() {
     if (ref.read(modalProvider) is QuickMenuState) {
       unawaited(_quickMenu.close());
@@ -475,7 +367,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     }
   }
 
-  void _handleModal(NavKey key, Object modal) {
+  void _handleModal(NavKey key, LauncherModal modal) {
     switch (modal) {
       case final QuickMenuState menu:
         _quickMenu.handle(key, menu);
@@ -540,10 +432,11 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
       return;
     }
     switch (surface) {
-      case TransitioningSurface() || BlockedByAppSurface():
+      // The first two already returned above.
+      case TransitioningSurface() ||
+          TextEntrySurface() ||
+          BlockedByAppSurface():
         return;
-      case TextEntrySurface():
-        _textEntry.handle(key);
       case ModalSurface(:final modal):
         _handleModal(key, modal);
       case PendingLaunchSurface():
