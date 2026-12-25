@@ -21,20 +21,49 @@ void main() {
     expect(plan, (refreshRate: null, fpsLimit: null, epp: null, tdp: null));
   });
 
-  test('the power source sets rate and TDP, up or down', () {
+  test('mains power sets rate and TDP, up or down', () {
     final plan = planLayers(
       under,
-      powerSource: (tdpWatts: 28, refreshRate: 60),
+      powerSource: (pluggedIn: true, tdpWatts: 28, refreshRate: 60),
     );
     expect(plan.refreshRate, 60);
     expect(plan.tdp, (watts: 28, onlyLower: false));
     expect(plan.fpsLimit, isNull);
   });
 
+  test('battery power only lowers', () {
+    LayerPlan plan(int tdp, int rate, {PerfCap? cap}) => planLayers(
+      LayerInput(
+        refreshRate: rate,
+        screenRates: const [48, 60, 144],
+        performanceProfile: customProfile,
+        tdpWatts: tdp,
+      ),
+      powerSource: (pluggedIn: false, tdpWatts: 15, refreshRate: 60),
+      cap: cap,
+    );
+    expect(plan(25, 144).tdp, (watts: 15, onlyLower: false));
+    expect(plan(25, 144).refreshRate, 60);
+    expect(plan(8, 48).tdp, (watts: 8, onlyLower: false));
+    expect(plan(8, 48).refreshRate, isNull);
+    expect(plan(12, 0).refreshRate, 60);
+    expect(plan(8, 60, cap: _eco).tdp, (watts: 8, onlyLower: false));
+    expect(plan(12, 60, cap: _eco).tdp, (watts: 10, onlyLower: false));
+  });
+
+  test('battery power sets a TDP in an unknown mode, not in low-power', () {
+    LayerPlan plan(String mode) => planLayers(
+      LayerInput(performanceProfile: mode),
+      powerSource: (pluggedIn: false, tdpWatts: 15, refreshRate: 60),
+    );
+    expect(plan('performance').tdp, (watts: 15, onlyLower: false));
+    expect(plan('low-power').tdp, isNull);
+  });
+
   test('an unsupported source rate is ignored', () {
     final plan = planLayers(
       under,
-      powerSource: (tdpWatts: 15, refreshRate: 90),
+      powerSource: (pluggedIn: true, tdpWatts: 15, refreshRate: 90),
     );
     expect(plan.refreshRate, isNull);
   });
@@ -42,7 +71,7 @@ void main() {
   test('Eco caps what the power source wants', () {
     final plan = planLayers(
       under,
-      powerSource: (tdpWatts: 28, refreshRate: 144),
+      powerSource: (pluggedIn: true, tdpWatts: 28, refreshRate: 144),
       cap: _eco,
     );
     expect(plan.refreshRate, 60);
@@ -52,7 +81,7 @@ void main() {
 
     final lower = planLayers(
       under,
-      powerSource: (tdpWatts: 8, refreshRate: 60),
+      powerSource: (pluggedIn: true, tdpWatts: 8, refreshRate: 60),
       cap: _eco,
     );
     expect(lower.tdp, (watts: 8, onlyLower: false));

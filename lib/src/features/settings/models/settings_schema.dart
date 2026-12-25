@@ -1029,6 +1029,7 @@ final List<CatDef> kSettingsSchema = [
         RowDef(
           'Battery TDP',
           needs: _battery,
+          description: 'Upper limit: a game set lower keeps its own value',
           enabledWhen: (s) => s.powerProfile.enabled,
           editor: NumberEditor<Settings>(
             minimum: PowerProfileSettings.minTdpWatts,
@@ -1043,6 +1044,7 @@ final List<CatDef> kSettingsSchema = [
         RowDef(
           'Battery refresh rate',
           needs: _battery,
+          description: 'Upper limit: a game set lower keeps its own value',
           enabledWhen: (s) => s.powerProfile.enabled,
           editor: _batteryRefreshEditor,
         ),

@@ -198,12 +198,12 @@ class PowerProfileSettings extends ConfigValue {
   final int acRefreshRate;
   static const defaultAcRefreshRate = 144;
 
-  /// Transient TDP target (W) on battery (`battery_tdp_watts`), clamped to
+  /// Transient TDP ceiling (W) on battery (`battery_tdp_watts`), clamped to
   /// 5..30 W.
   final int batteryTdpWatts;
   static const defaultBatteryTdpWatts = 15;
 
-  /// Transient refresh rate (Hz) on battery (`battery_refresh_rate`).
+  /// Transient refresh rate ceiling (Hz) on battery (`battery_refresh_rate`).
   final int batteryRefreshRate;
   static const defaultBatteryRefreshRate = 60;
 

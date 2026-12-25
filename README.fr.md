@@ -352,7 +352,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   faible*, *Mode éco automatique* (qui passe aussi l'EPP en `power` si
   disponible) et *Profil secteur / batterie* sont dans *Paramètres › Énergie &
   écran* (catégorie masquée automatiquement si la machine n'expose aucune de
-  ces capacités). *Paramètres › Manettes* permet aussi de choisir la *Manette
+  ces capacités). Le profil secteur / batterie fixe le TDP et la fréquence sur
+  secteur ; sur batterie, ce sont des **plafonds** : un jeu réglé plus bas (ou
+  en mode *Éco*) garde sa valeur. *Paramètres › Manettes* permet aussi de choisir la *Manette
   virtuelle* (`Xbox 360` ou `DualSense` sous InputPlumber, sans doublon de
   périphérique virtuel ; `controller_profiles.json` est la source de vérité
   unique), configurer le *Mode gyro* (Natif, Souris ou Stick

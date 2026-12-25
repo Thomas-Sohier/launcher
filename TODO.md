@@ -262,6 +262,8 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] **Consommation, à valider sur la Legion Go** : contrôleur `memory` actif
   sur Bazzite, chiffres cohérents avec `systemd-cgtop --user`
   (`docs/legion_go_tests.md` § 10).
+- [ ] **Profil secteur et TDP par jeu** : sur secteur, 25 W remplace toujours le
+  TDP d'un jeu réglé plus bas ; à décider.
 - [ ] **CPU au repos** : ~57 % d'un cœur à l'accueil, causé par la pulsation
   infinie du cadre de focus. Pulsation bornée à ~5 s après chaque arrivée du
   focus, **à mesurer sur la cible** (`top`, accueil sans entrée).

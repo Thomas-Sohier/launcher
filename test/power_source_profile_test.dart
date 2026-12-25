@@ -64,6 +64,7 @@ class _RecordingApplier extends PerfProfileApplier {
 
   @override
   Future<List<PerfField>> applyPowerSourceProfile({
+    required bool pluggedIn,
     required int tdpWatts,
     required int refreshRate,
   }) async {
@@ -522,7 +523,11 @@ void main() {
         );
 
         await applier.begin('game');
-        await applier.applyPowerSourceProfile(tdpWatts: 15, refreshRate: 60);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: false,
+          tdpWatts: 15,
+          refreshRate: 60,
+        );
         expect(quick.tdpWatts, 15);
         expect(display.refreshRate, 60);
 
@@ -531,7 +536,11 @@ void main() {
         expect(display.fpsLimit, 30);
 
         // Changing power source target while Eco is active must not overwrite Eco.
-        await applier.applyPowerSourceProfile(tdpWatts: 25, refreshRate: 144);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: true,
+          tdpWatts: 25,
+          refreshRate: 144,
+        );
         expect(quick.tdpWatts, 10);
         expect(display.refreshRate, 60);
 
@@ -563,7 +572,11 @@ void main() {
           applier.addPowerSourceManualOverrideListener(() => called++);
 
           await applier.begin('game');
-          await applier.applyPowerSourceProfile(tdpWatts: 15, refreshRate: 60);
+          await applier.applyPowerSourceProfile(
+            pluggedIn: false,
+            tdpWatts: 15,
+            refreshRate: 60,
+          );
           applier.markTouched(field);
 
           expect(called, 1, reason: 'expected override for ${field.name}');
@@ -611,7 +624,11 @@ void main() {
 
         // 4. Manual EPP tweak overrides Eco Max without reverting or firing
         // power-source override.
-        await applier.applyPowerSourceProfile(tdpWatts: 15, refreshRate: 60);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: false,
+          tdpWatts: 15,
+          refreshRate: 60,
+        );
         await applier.applyEcoCap(tdpWatts: 10, fpsLimit: 30);
         expect(epp.current, 'power');
         epp.current = 'balance_power';
@@ -667,10 +684,18 @@ void main() {
     });
 
     test('clearing Eco lands on the current power-source target', () async {
-      await applier.applyPowerSourceProfile(tdpWatts: 12, refreshRate: 60);
+      await applier.applyPowerSourceProfile(
+        pluggedIn: false,
+        tdpWatts: 12,
+        refreshRate: 60,
+      );
       await applier.apply('g');
       await applier.applyEcoCap(tdpWatts: 8, fpsLimit: 40);
-      await applier.applyPowerSourceProfile(tdpWatts: 28, refreshRate: 144);
+      await applier.applyPowerSourceProfile(
+        pluggedIn: true,
+        tdpWatts: 28,
+        refreshRate: 144,
+      );
       expect(quick.tdpWatts, 8);
       expect(display.refreshRate, 60);
 
@@ -699,12 +724,20 @@ void main() {
       'a cancelled Eco cap is not undone by a later source change',
       () async {
         await applier.apply('g');
-        await applier.applyPowerSourceProfile(tdpWatts: 12, refreshRate: 60);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: false,
+          tdpWatts: 12,
+          refreshRate: 60,
+        );
         await applier.applyEcoCap(tdpWatts: 8, fpsLimit: 40);
         applier.markTouched(PerfField.fpsLimit);
         log.clear();
 
-        await applier.applyPowerSourceProfile(tdpWatts: 28, refreshRate: 144);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: true,
+          tdpWatts: 28,
+          refreshRate: 144,
+        );
         expect(log, ['hz:144', 'tdp:28']);
         expect(display.fpsLimit, 40);
 
@@ -712,5 +745,74 @@ void main() {
         expect(display.fpsLimit, 0);
       },
     );
+
+    group('on battery', () {
+      Future<void> play(
+        GamePerfProfile profile, {
+        required bool pluggedIn,
+      }) async {
+        applier = PerfProfileApplier(
+          profiles: () async => PerfProfiles(apps: {'g': profile}),
+          display: display,
+          quick: quick,
+          overlay: const UnsupportedPerfOverlay(),
+          delay: (_) async {},
+        );
+        await applier.applyPowerSourceProfile(
+          pluggedIn: pluggedIn,
+          tdpWatts: pluggedIn ? 25 : 15,
+          refreshRate: pluggedIn ? 144 : 60,
+        );
+        await applier.apply('g');
+      }
+
+      const low = GamePerfProfile(
+        performanceProfile: customProfile,
+        tdpWatts: 8,
+      );
+
+      test('a game saved lower keeps its TDP', () async {
+        await play(low, pluggedIn: false);
+        expect(quick.tdpWatts, 8);
+        expect(display.refreshRate, 60);
+      });
+
+      test('a game saved higher is capped, then restored', () async {
+        await play(
+          const GamePerfProfile(
+            performanceProfile: customProfile,
+            tdpWatts: 20,
+          ),
+          pluggedIn: false,
+        );
+        expect(quick.tdpWatts, 15);
+        await applier.restore();
+        expect(quick.tdpWatts, 25);
+      });
+
+      test('plugging in raises, unplugging gives the game TDP back', () async {
+        await play(low, pluggedIn: false);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: true,
+          tdpWatts: 25,
+          refreshRate: 144,
+        );
+        expect(quick.tdpWatts, 25);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: false,
+          tdpWatts: 15,
+          refreshRate: 60,
+        );
+        expect(quick.tdpWatts, 8);
+      });
+
+      test('the low-power mode is not left', () async {
+        await play(
+          const GamePerfProfile(performanceProfile: 'low-power'),
+          pluggedIn: false,
+        );
+        expect(quick.profile, 'low-power');
+      });
+    });
   });
 }

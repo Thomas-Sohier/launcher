@@ -268,12 +268,18 @@ class PerfProfileApplier {
 
   /// Applies a non-destructive transient AC/Battery profile on top of the
   /// active game profile (below Eco Max and manual override in priority).
+  /// On battery ([pluggedIn] false) it only lowers what the game asks for.
   /// Never mutates saved [PerfProfiles].
   Future<List<PerfField>> applyPowerSourceProfile({
+    required bool pluggedIn,
     required int tdpWatts,
     required int refreshRate,
   }) => _serialMutate(() async {
-    final target = (tdpWatts: tdpWatts, refreshRate: refreshRate);
+    final target = (
+      pluggedIn: pluggedIn,
+      tdpWatts: tdpWatts,
+      refreshRate: refreshRate,
+    );
     if (target == _powerSource) return const [];
     _powerSource = target;
     if (_context is! _Game) return const [];

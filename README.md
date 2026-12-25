@@ -327,7 +327,9 @@ their respective publishers; no game is provided with this project.</sub>
   *Low battery warning*, *Auto eco mode* (which also switches EPP to `power`
   when available) and *AC / Battery profile* live in
   *Settings › Power & display* (hidden automatically when none of those
-  capabilities exist on the machine). *Settings › Controllers* also lets you
+  capabilities exist on the machine). The AC / Battery profile sets the TDP and
+  refresh rate on mains power; on battery they are **ceilings**: a game set
+  lower (or in *Eco* mode) keeps its own value. *Settings › Controllers* also lets you
   pick the *Virtual controller* target (`Xbox 360` or `DualSense` on
   InputPlumber without creating duplicate virtual devices; `controller_profiles.json`
   is the single source of truth), configure *Gyro

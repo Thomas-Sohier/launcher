@@ -99,6 +99,7 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
     state = target;
     unawaited(
       applier.applyPowerSourceProfile(
+        pluggedIn: target.pluggedIn,
         tdpWatts: target.tdpWatts,
         refreshRate: target.refreshRate,
       ),

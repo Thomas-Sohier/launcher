@@ -1217,6 +1217,8 @@ const _fr = <String, String>{
   'AC / Battery profile': 'Profil secteur / batterie',
   'Switches TDP and refresh rate when plugged or unplugged':
       'Bascule le TDP et le taux de rafraîchissement selon l’alimentation',
+  'Upper limit: a game set lower keeps its own value':
+      'Plafond : un jeu réglé plus bas garde sa valeur',
   'AC TDP': 'TDP secteur',
   'AC refresh rate': 'Rafraîchissement secteur',
   'Battery TDP': 'TDP batterie',

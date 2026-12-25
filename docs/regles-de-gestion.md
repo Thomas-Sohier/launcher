@@ -198,9 +198,9 @@ fermeture). Tests : `quick_menu_test.dart`,
 | RG-PERF-16 | Une option qui ne change pas en jeu, ou dont le système n'a pas été chargé au démarrage du jeu, dit qu'elle s'appliquera au prochain démarrage. |
 | RG-PERF-17 | Un système graphique qui échoue affiche un message ; le jeu démarre sans lui. |
 | RG-PERF-18 | Les options de lancement d'un jeu Steam ne sont modifiées que Steam fermé, après une copie, et seulement par l'ajout ou le retrait de notre commande. Une ligne ambiguë n'est pas touchée. Un échec est dit, et le jeu démarre quand même. |
-| RG-PERF-19 | Trois couches automatiques passent au-dessus du profil, sans jamais le modifier : *Profil secteur / batterie* (fixe TDP et fréquence), puis le *mode éco* (plafond : il ne fait qu'abaisser) ; sur l'accueil, un plafond 60 Hz / 8 W. Une couche retirée rend la main à ce qu'il y a dessous, avec sa valeur **du moment**. Elles valent aussi pour un jeu sans aucun réglage. |
+| RG-PERF-19 | Trois couches automatiques passent au-dessus du profil, sans jamais le modifier : *Profil secteur / batterie* (sur secteur, fixe TDP et fréquence ; sur batterie, les plafonne sans jamais les relever), puis le *mode éco* (plafond : il ne fait qu'abaisser) ; sur l'accueil, un plafond 60 Hz / 8 W. Une couche retirée rend la main à ce qu'il y a dessous, avec sa valeur **du moment**. Elles valent aussi pour un jeu sans aucun réglage. |
 | RG-PERF-20 | Un réglage fait à la main sur un champ d'une couche l'annule : la valeur choisie reste, le reste de la couche garde la sienne jusqu'à la fermeture du jeu. Le mode éco se réarme après une charge, le profil secteur / batterie au prochain branchement ou débranchement. |
-| RG-PERF-21 | Un plafond ne quitte pas le mode `low-power` (sauf si le profil secteur / batterie l'a déjà fait). |
+| RG-PERF-21 | Un plafond ne quitte pas le mode `low-power` (sauf si le profil secteur l'a déjà fait). Celui de la batterie ne le quitte pas non plus. |
 
 ## 6. Batteries et notifications — `RG-NOT`
 

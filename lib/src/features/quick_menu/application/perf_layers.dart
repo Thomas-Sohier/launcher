@@ -9,7 +9,9 @@ import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 
-typedef PowerTarget = ({int tdpWatts, int refreshRate});
+/// Profil secteur / batterie. Sur secteur, des valeurs fixes ; sur batterie, un
+/// plafond : un jeu réglé plus bas garde son réglage.
+typedef PowerTarget = ({bool pluggedIn, int tdpWatts, int refreshRate});
 
 /// Un plafond : il ne fait qu'abaisser.
 @immutable
@@ -111,7 +113,9 @@ LayerPlan planLayers(
   if (powerSource != null &&
       rate != null &&
       (under.screenRates.isEmpty ||
-          under.screenRates.contains(powerSource.refreshRate))) {
+          under.screenRates.contains(powerSource.refreshRate)) &&
+      // 0 = fréquence dynamique, pas une fréquence plus basse.
+      (powerSource.pluggedIn || rate <= 0 || rate > powerSource.refreshRate)) {
     rate = powerSource.refreshRate;
   }
   final capsRate = cap != null && _isAbove(rate, under, cap.refreshRate);
@@ -150,17 +154,18 @@ bool _isAbove(int? rate, LayerInput under, int max) {
 }
 
 TdpGoal? _tdpGoal(LayerInput under, PowerTarget? powerSource, PerfCap? cap) {
-  if (powerSource != null) {
-    final watts = powerSource.tdpWatts;
-    return (
-      watts: cap == null ? watts : min(watts, cap.tdpWatts),
-      onlyLower: false,
-    );
-  }
-  if (cap == null) return null;
   final beneath = under.performanceProfile == customProfile
       ? under.tdpWatts
       : null;
+  // Sur batterie, `low-power` est déjà plus économe : la couche s'efface.
+  if (powerSource != null &&
+      (powerSource.pluggedIn || under.performanceProfile != 'low-power')) {
+    var watts = powerSource.tdpWatts;
+    if (!powerSource.pluggedIn && beneath != null) watts = min(watts, beneath);
+    if (cap != null) watts = min(watts, cap.tdpWatts);
+    return (watts: watts, onlyLower: false);
+  }
+  if (cap == null) return null;
   return beneath == null
       ? (watts: cap.tdpWatts, onlyLower: true)
       : (watts: min(beneath, cap.tdpWatts), onlyLower: false);
