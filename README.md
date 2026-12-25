@@ -74,6 +74,12 @@ their respective publishers; no game is provided with this project.</sub>
   nor a pause, nor a session left at the home screen, nor sleep. Stored in
   `$XDG_STATE_HOME/switch-launcher/play_time.json`, saved at every pause and
   exit, and every 5 min in game.
+- **Power draw per game**: on battery, one reading a minute with the game on
+  screen, averaged per TDP. After 5 min, *Options › Informations* shows what the
+  whole machine draws, how long a **full** battery lasts at that rate and the
+  GPU load ("TDP 10 W: 14 W · about 3 h 37 · GPU 99 %"), for the three TDPs
+  played the most. An average covers about 5 h of play. Stored in
+  `$XDG_STATE_HOME/switch-launcher/energy_log.json`.
 - **Folders**: group your applications by source (*Steam*, *Emulation*,
   *PC games*, *Applications*, *My additions*) from *Settings › Home › Grid*.
   Tile shape is configured there too (*Tile shape*).

@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
+import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
 import 'package:switch_launcher/src/features/home/application/launch_profile_latch.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -21,11 +22,13 @@ import 'package:switch_launcher/src/providers/perf_providers.dart';
 class SessionFollower extends ShellInput {
   SessionFollower(super.ref, this.quickMenu)
     : _history = ref.read(launchHistoryProvider.notifier),
-      _playTime = ref.read(playTimeProvider.notifier);
+      _playTime = ref.read(playTimeProvider.notifier),
+      _energy = ref.read(energyLogProvider.notifier);
 
   final QuickMenuInput quickMenu;
   final LaunchHistoryNotifier _history;
   final PlayTimeNotifier _playTime;
+  final EnergyLogNotifier _energy;
 
   /// The subscriptions to cancel with the shell's.
   List<StreamSubscription<dynamic>> follow(LifecycleControllerPort ctrl) => [
@@ -36,12 +39,11 @@ class SessionFollower extends ShellInput {
     final snapshot = ctrl.snapshot;
     // 1. Orders the home rows by last launch.
     _history.observe(snapshot);
-    // 2. Counts the time played.
-    _playTime.observe(
-      snapshot,
-      menuOverApplication:
-          ctrl.active?.entry.launchSpec.profile == AppProfile.realtime,
-    );
+    // 2. Counts the time played and the power drawn meanwhile.
+    final menuOverApplication =
+        ctrl.active?.entry.launchSpec.profile == AppProfile.realtime;
+    _playTime.observe(snapshot, menuOverApplication: menuOverApplication);
+    _energy.observe(snapshot, menuOverApplication: menuOverApplication);
     // 3. Applies the game's performance profile while it runs.
     _applyPerfProfile(snapshot);
     // 4. Applies the game's controller profile while it runs.

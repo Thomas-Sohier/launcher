@@ -76,6 +76,12 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   l'écran : ni le démarrage, ni la pause, ni une session laissée à l'accueil,
   ni la veille. Stocké dans `$XDG_STATE_HOME/switch-launcher/play_time.json`,
   enregistré à chaque pause et fin, et toutes les 5 min en jeu.
+- **Consommation par jeu** : sur batterie, un relevé par minute avec le jeu à
+  l'écran, moyenné par TDP. Après 5 min, *Options › Informations* affiche la
+  consommation de toute la machine, l'autonomie d'une batterie **pleine** à ce
+  rythme et la charge GPU (« TDP 10 W : 14 W · environ 3 h 37 · GPU 99 % »),
+  pour les trois TDP les plus joués. Une moyenne porte sur 5 h de jeu environ.
+  Stocké dans `$XDG_STATE_HOME/switch-launcher/energy_log.json`.
 - **Dossiers** : regroupez vos applications par source (*Steam*, *Émulation*,
   *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Accueil ›
   Grille*. La forme des tuiles s'y règle aussi (*Forme des tuiles*).

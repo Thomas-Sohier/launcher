@@ -11,6 +11,7 @@ class BatteryStatus {
     this.charge = BatteryCharge.discharging,
     this.remaining,
     this.powerWatts,
+    this.fullWattHours,
   });
 
   /// 0–100.
@@ -22,6 +23,9 @@ class BatteryStatus {
 
   /// Charge or discharge rate in watts, when reported by the backend.
   final double? powerWatts;
+
+  /// What the battery holds once full, in Wh, when reported by the backend.
+  final double? fullWattHours;
 
   bool get charging => charge == BatteryCharge.charging;
 
@@ -41,10 +45,12 @@ class BatteryStatus {
       other.percent == percent &&
       other.charge == charge &&
       other.remaining == remaining &&
-      other.powerWatts == powerWatts;
+      other.powerWatts == powerWatts &&
+      other.fullWattHours == fullWattHours;
 
   @override
-  int get hashCode => Object.hash(percent, charge, remaining, powerWatts);
+  int get hashCode =>
+      Object.hash(percent, charge, remaining, powerWatts, fullWattHours);
 
   @override
   String toString() =>

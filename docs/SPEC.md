@@ -412,6 +412,11 @@ Le launcher ne gère pas le mixage audio. Le routage et la sortie audio restent 
   démarrage, pause, session laissée à l'accueil et veille), dans
   `$XDG_STATE_HOME/switch-launcher/play_time.json`, enregistré à chaque pause et
   fin et toutes les 5 min. Affiché sur la ligne « Dernier lancement ».
+- **Consommation par jeu** (`features/energy/`) : un échantillon par minute
+  (`EnergyRate` d'UPower, TDP, charge GPU) tant que l'application est à l'écran
+  et sur batterie, moyenné par TDP dans
+  `$XDG_STATE_HOME/switch-launcher/energy_log.json` (écrit tous les cinq
+  échantillons et à la fin). Affiché dans *Options › Informations*.
 
 ## 7. Gestion des entrées (input)
 

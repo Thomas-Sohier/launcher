@@ -262,6 +262,13 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] **Consommation, à valider sur la Legion Go** : contrôleur `memory` actif
   sur Bazzite, chiffres cohérents avec `systemd-cgtop --user`
   (`docs/legion_go_tests.md` § 10).
+- [ ] **Consommation par jeu, à valider sur la Legion Go** : `EnergyRate` et
+  `EnergyFull` d'UPower justes et assez frais (comparer à `power_now`), TDP lu en
+  jeu, coût d'un relevé par minute. Un jeu enregistré à 8 W reste à 8 W au
+  lancement sur batterie (`journal : set tdpWatts`).
+- [ ] **Calibrage guidé du TDP** (« Optimiser ce jeu ») : tester 15, 13, 11 puis
+  9 W et proposer le plus bas qui tient les images/s. Il manque une source
+  d'images/s : essayer `--stats-path` de gamescope sur la console.
 - [ ] **Profil secteur et TDP par jeu** : sur secteur, 25 W remplace toujours le
   TDP d'un jeu réglé plus bas ; à décider.
 - [ ] **CPU au repos** : ~57 % d'un cœur à l'accueil, causé par la pulsation

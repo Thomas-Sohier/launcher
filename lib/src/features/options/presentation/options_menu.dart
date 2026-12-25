@@ -10,6 +10,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/energy/presentation/power_draw_lines.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
@@ -66,27 +67,6 @@ class OptionsMenu extends ConsumerWidget {
     final style = context.style;
     final modal = style.modal;
 
-    Widget line(String label, String value) => Padding(
-      padding: modal.detailLinePadding,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: modal.detailLabelWidth,
-            child: Text(strings.text(label), style: style.text.bodyMuted),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.body,
-            ),
-          ),
-        ],
-      ),
-    );
-
     return ModalPanel(
       header: ModalHeader(
         icon: details ? Icons.info_outline_rounded : Icons.tune_rounded,
@@ -112,20 +92,27 @@ class OptionsMenu extends ConsumerWidget {
       body: [
         SizedBox(height: modal.itemInset),
         if (details) ...[
-          line('Source', strings.text(node.source.kind.label)),
-          line('Profile', switch (node.launchSpec.profile) {
-            AppProfile.pausable => strings.text('Pausable'),
-            AppProfile.realtime => strings.text('Realtime session'),
-            AppProfile.background => strings.text('Background'),
-          }),
-          line(
-            'Command',
+          ModalDetailLine(
+            strings.text('Source'),
+            strings.text(node.source.kind.label),
+          ),
+          ModalDetailLine(
+            strings.text('Profile'),
+            switch (node.launchSpec.profile) {
+              AppProfile.pausable => strings.text('Pausable'),
+              AppProfile.realtime => strings.text('Realtime session'),
+              AppProfile.background => strings.text('Background'),
+            },
+          ),
+          ModalDetailLine(
+            strings.text('Command'),
             [
               node.launchSpec.executable,
               ...node.launchSpec.arguments,
             ].join(' '),
           ),
-          line('Identifier', node.id),
+          ModalDetailLine(strings.text('Identifier'), node.id),
+          PowerDrawLines(node.id),
         ] else
           for (final row in rows)
             Touchable(

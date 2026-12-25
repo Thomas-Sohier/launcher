@@ -15,6 +15,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
+import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_arbiter.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_blanker.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -51,13 +52,14 @@ final terminationHandlerProvider = Provider<void>((ref) {
       ref.read(screenArbiterProvider),
     );
     try {
-      // The game in progress: its time is only saved every few minutes.
-      await ref
-          .read(playTimeProvider.notifier)
-          .stop()
-          .timeout(const Duration(seconds: 2));
+      // The game in progress: its time and power draw are only saved every few
+      // minutes.
+      await Future.wait([
+        ref.read(playTimeProvider.notifier).stop(),
+        ref.read(energyLogProvider.notifier).stop(),
+      ]).timeout(const Duration(seconds: 2));
     } catch (e) {
-      Log.app.warning('termination: play time not saved', e);
+      Log.app.warning('termination: play time or power draw not saved', e);
     }
     try {
       final controller = ref.read(compositorBootProvider).value?.controller;

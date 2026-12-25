@@ -157,6 +157,9 @@ void main() {
         await File(p.join(stateDir.path, 'history.json')).writeAsString('[]');
         await File(p.join(stateDir.path, 'play_time.json')).writeAsString('{}');
         await File(
+          p.join(stateDir.path, 'energy_log.json'),
+        ).writeAsString('{}');
+        await File(
           p.join(stateDir.path, 'perf_profiles.json'),
         ).writeAsString('{}');
         await File(
@@ -189,7 +192,7 @@ void main() {
           result,
           const BackupResult(
             directoryName: 'backup-20261225-103045',
-            fileCount: 8,
+            fileCount: 9,
           ),
         );
 
@@ -206,6 +209,7 @@ void main() {
           'config.toml',
           'history.json',
           'play_time.json',
+          'energy_log.json',
           'perf_profiles.json',
           'controller_profiles.json',
           'pad_sensors.json',

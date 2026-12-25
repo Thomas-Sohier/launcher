@@ -38,6 +38,8 @@ import 'package:switch_launcher/src/features/catalog/models/library_filter.dart'
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
+import 'package:switch_launcher/src/features/energy/models/game_energy.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
@@ -749,7 +751,7 @@ void main() {
     );
   }
 
-  Widget tileOptions({bool details = false}) {
+  Widget tileOptions({bool details = false, bool energy = false}) {
     return Stack(
       children: [
         _homePreview(
@@ -758,7 +760,9 @@ void main() {
           focus: FocusState(sections: sections),
           assetsRoot: '/nonexistent',
         ),
-        Positioned.fill(child: _OptionsHost(details: details)),
+        Positioned.fill(
+          child: _OptionsHost(details: details, energy: energy),
+        ),
       ],
     );
   }
@@ -1588,6 +1592,16 @@ void main() {
       1920,
       1080,
       tileOptions(details: true),
+    ),
+  );
+  testWidgets(
+    'tile options details with the power draw 1920x1080',
+    (t) => capture(
+      t,
+      'options_details_energy_1920x1080',
+      1920,
+      1080,
+      tileOptions(details: true, energy: true),
     ),
   );
   testWidgets(
@@ -2875,9 +2889,10 @@ class _ReleaseNotesHost extends StatelessWidget {
 }
 
 class _OptionsHost extends StatelessWidget {
-  const _OptionsHost({required this.details});
+  const _OptionsHost({required this.details, required this.energy});
 
   final bool details;
+  final bool energy;
 
   @override
   Widget build(BuildContext context) {
@@ -2886,6 +2901,21 @@ class _OptionsHost extends StatelessWidget {
         themeProvider.overrideWithValue(
           LauncherTheme(accent: const Color(0xFF00E5FF)),
         ),
+        if (energy) ...[
+          batteryPortProvider.overrideWithValue(
+            const _FixedBattery(
+              BatteryStatus(percent: 64, fullWattHours: 49.2),
+            ),
+          ),
+          energyLogStoreProvider.overrideWithValue(
+            MemoryEnergyLogStore({
+              'local:retroarch': GameEnergy(const {
+                15: PowerAverage(minutes: 90, watts: 19.2, gpuPercent: 97),
+                10: PowerAverage(minutes: 40, watts: 13.6, gpuPercent: 99),
+              }),
+            }),
+          ),
+        ],
         optionsMenuProvider.overrideWithValue(
           OptionsMenuState(
             node: const CatalogApplicationAdapter(

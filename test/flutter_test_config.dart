@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/diagnostics/application/log_reader_
 import 'package:switch_launcher/src/features/diagnostics/application/rescue_port.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/system_health_port.dart';
 import 'package:switch_launcher/src/features/dock/application/external_display_port.dart';
+import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
@@ -76,6 +77,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // developer's ~/.local/state.
   LaunchHistoryStore.createDefault = MemoryLaunchHistoryStore.new;
   PlayTimeStore.createDefault = MemoryPlayTimeStore.new;
+  EnergyLogStore.createDefault = MemoryEnergyLogStore.new;
   // The status bar never reads the developer's network or controllers.
   createBatteryPort = () => const UnsupportedBattery();
   createChargeLimitPort = () => const UnsupportedChargeLimit();

@@ -102,6 +102,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `switch_game_1920x1080.png`, `close_game_confirm_1920x1080.png` | depuis le menu Guide : liste des 3 derniers jeux, confirmation « Fermer le jeu » |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `options_menu_1920x1080.png`, `options_details_1920x1080.png` | menu Options d'une tuile (X) : *Informations* sélectionnée, *Retirer de la liste*, *Fermer le logiciel* ; puis le panneau Informations (source, profil, commande, identifiant) |
+| `options_details_energy_1920x1080.png` | panneau Informations avec la consommation mesurée : moyenne, puis TDP 10 W et 15 W (watts, autonomie, charge GPU) |
 | `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, jauges 1 ligne pleine hauteur (luminosité, volume, TDP), pilules radio 1 ligne, tunnel WireGuard, profil de Prey « Modifié » et sa consommation, *Limite d'images par seconde* sélectionnée |
 | `quick_menu_brightness_2560x1600.png` | même menu, *Luminosité* sélectionnée (marge haute dégagée sous l'en-tête) |
 | `quick_menu_graphics_mako_2560x1600.png`, `quick_menu_graphics_optiscaler_2560x1600.png` | onglet *Graphismes* : micro-barre pipeline actif (`OptiScaler → MAKO`), dépliants exclusifs pleine hauteur avec sous-titre de catégorie (MAKO ouvert / OptiScaler replié, puis inversement avec jauge *Netteté OptiScaler*) |

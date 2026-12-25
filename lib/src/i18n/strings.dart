@@ -251,6 +251,15 @@ class AppStrings {
       ? '${d.inHours} h ${(d.inMinutes % 60).toString().padLeft(2, '0')}'
       : '${d.inMinutes} min';
 
+  /// Measured power draw: "19 W · environ 2 h 35 · GPU 97 %". [fullCharge] is
+  /// what a full battery would last at that rate.
+  String powerDraw(double watts, {Duration? fullCharge, int? gpuPercent}) => [
+    '${watts.round()} W',
+    if (fullCharge != null)
+      '${isFrench ? 'environ' : 'about'} ${batteryTime(fullCharge)}',
+    if (gpuPercent != null) 'GPU $gpuPercent %',
+  ].join(' · ');
+
   String batteryTimeSpoken(String time, {required bool charging}) => charging
       ? (isFrench ? 'pleine dans $time' : '$time until full')
       : (isFrench ? '$time restantes' : '$time remaining');
@@ -1219,6 +1228,7 @@ const _fr = <String, String>{
       'Bascule le TDP et le taux de rafraîchissement selon l’alimentation',
   'Upper limit: a game set lower keeps its own value':
       'Plafond : un jeu réglé plus bas garde sa valeur',
+  'Power draw': 'Consommation',
   'AC TDP': 'TDP secteur',
   'AC refresh rate': 'Rafraîchissement secteur',
   'Battery TDP': 'TDP batterie',

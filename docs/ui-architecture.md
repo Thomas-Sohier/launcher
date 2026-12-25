@@ -279,6 +279,9 @@ bande vide sous la rangée). Le temps de jeu (`play_time.dart`,
 que l'état `running` avec l'application à l'écran, mesuré sur
 `monotonicClockProvider` (arrêté pendant la veille), avec un point toutes les
 5 min ; son fichier est séparé de l'historique, plafonné à 200 entrées.
+`energyLogProvider` (`features/energy/`) suit la même règle, partagée dans
+`OnScreenApplication` (`lifecycle/on_screen_application.dart`) ; son minuteur et
+son abonnement à la batterie n'existent que jeu à l'écran.
 `LastLaunchLine` n'observe que le libellé de la durée (`select`). La bande n'existe que si `HomeScreen` lui laisse
 trois lignes de texte : `bandBuilder` est un emplacement, pas un drawer.
 

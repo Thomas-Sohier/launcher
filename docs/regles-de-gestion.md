@@ -201,6 +201,7 @@ fermeture). Tests : `quick_menu_test.dart`,
 | RG-PERF-19 | Trois couches automatiques passent au-dessus du profil, sans jamais le modifier : *Profil secteur / batterie* (sur secteur, fixe TDP et fréquence ; sur batterie, les plafonne sans jamais les relever), puis le *mode éco* (plafond : il ne fait qu'abaisser) ; sur l'accueil, un plafond 60 Hz / 8 W. Une couche retirée rend la main à ce qu'il y a dessous, avec sa valeur **du moment**. Elles valent aussi pour un jeu sans aucun réglage. |
 | RG-PERF-20 | Un réglage fait à la main sur un champ d'une couche l'annule : la valeur choisie reste, le reste de la couche garde la sienne jusqu'à la fermeture du jeu. Le mode éco se réarme après une charge, le profil secteur / batterie au prochain branchement ou débranchement. |
 | RG-PERF-21 | Un plafond ne quitte pas le mode `low-power` (sauf si le profil secteur l'a déjà fait). Celui de la batterie ne le quitte pas non plus. |
+| RG-PERF-22 | La consommation d'un jeu est relevée une fois par minute, sur batterie et jeu à l'écran seulement, et moyennée par TDP. Rien n'est affiché avant 5 min. Le launcher ne change aucun réglage d'après ces chiffres. |
 
 ## 6. Batteries et notifications — `RG-NOT`
 
@@ -241,9 +242,10 @@ Tests : `config_test.dart`, `config_reload_test.dart`,
 | `~/.config/switch-launcher/config.toml` | réglages, applications ajoutées, favoris, masquées | absent : recréé ; illisible en cours de route : RG-CFG-02 |
 | `$XDG_STATE_HOME/switch-launcher/history.json` | historique | historique vide |
 | `$XDG_STATE_HOME/switch-launcher/play_time.json` | temps de jeu par application | aucun temps joué |
+| `$XDG_STATE_HOME/switch-launcher/energy_log.json` | consommation par jeu et par TDP | aucune mesure |
 | `$XDG_STATE_HOME/switch-launcher/perf_profiles.json` | profils de performance | profils vides |
 | `$XDG_STATE_HOME/switch-launcher/launcher.log` | journal, tourné à 1 Mio | le launcher tourne sans |
 
 `$XDG_STATE_HOME` vaut `~/.local/state` par défaut. Ce qu'on peut vouloir écrire à
 la main va dans `config.toml` ; ce que le launcher note tout seul au fil des
-parties (historique, temps de jeu, profils de performance) va dans `$XDG_STATE_HOME`.
+parties (historique, temps de jeu, consommation, profils de performance) va dans `$XDG_STATE_HOME`.

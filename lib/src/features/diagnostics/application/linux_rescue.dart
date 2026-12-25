@@ -37,6 +37,7 @@ class LinuxRescue implements RescuePort {
   static const List<String> stateFileNames = [
     'history.json',
     'play_time.json',
+    'energy_log.json',
     'perf_profiles.json',
     'controller_profiles.json',
     'pad_sensors.json',

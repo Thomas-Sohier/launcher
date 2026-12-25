@@ -476,3 +476,37 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
     );
   }
 }
+
+/// Read-only line of a panel: a muted [label], then its [value].
+class ModalDetailLine extends StatelessWidget {
+  const ModalDetailLine(this.label, this.value, {super.key});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final modal = style.modal;
+    return Padding(
+      padding: modal.detailLinePadding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: modal.detailLabelWidth,
+            child: Text(label, style: style.text.bodyMuted),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.body,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

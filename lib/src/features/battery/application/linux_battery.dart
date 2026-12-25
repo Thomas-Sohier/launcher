@@ -139,11 +139,15 @@ BatteryStatus? translateUPower(Map<String, Object?>? p) {
   final watts = energyRate is num && energyRate > 0
       ? energyRate.toDouble()
       : null;
+  final energyFull = p['EnergyFull'];
   return BatteryStatus(
     percent: pct.round().clamp(0, 100),
     charge: charge,
     remaining: secs is int && secs > 0 ? Duration(seconds: secs) : null,
     powerWatts: watts,
+    fullWattHours: energyFull is num && energyFull > 0
+        ? energyFull.toDouble()
+        : null,
   );
 }
 

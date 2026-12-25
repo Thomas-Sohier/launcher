@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
-import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
+import 'package:switch_launcher/src/lifecycle/on_screen_application.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -112,8 +112,7 @@ class PlayTimeNotifier extends AsyncNotifier<Map<String, Duration>> {
   Duration _since = Duration.zero;
   Timer? _timer;
 
-  /// The application was left behind the launcher and not yet returned to.
-  bool _away = false;
+  final _onScreen = OnScreenApplication();
 
   /// Additions and their writes, one at a time and in order.
   Future<void> _queue = Future.value();
@@ -128,28 +127,12 @@ class PlayTimeNotifier extends AsyncNotifier<Map<String, Duration>> {
     return ref.read(playTimeStoreProvider).read();
   }
 
-  /// [menuOverApplication]: the Guide menu leaves the application running on
-  /// screen (realtime stream) instead of covering it with the launcher.
+  /// See [OnScreenApplication.update] for [menuOverApplication].
   void observe(LifecycleSnapshot snapshot, {bool menuOverApplication = false}) {
-    final String? id;
-    switch (snapshot) {
-      case FollowedSession(
-            :final state,
-            :final guideState,
-            :final applicationId,
-          )
-          when !state.isTerminal:
-        if (guideState == GuideSessionState.closed) {
-          _away = false;
-        } else if (guideState == GuideSessionState.retained ||
-            (guideState == GuideSessionState.open && !menuOverApplication)) {
-          _away = true;
-        }
-        id = state == LifecycleState.running && !_away ? applicationId : null;
-      case NoSession() || PendingLaunch() || FollowedSession():
-        _away = false;
-        id = null;
-    }
+    final id = _onScreen.update(
+      snapshot,
+      menuOverApplication: menuOverApplication,
+    );
     if (id == _counting) return;
     unawaited(stop());
     if (id == null) return;
