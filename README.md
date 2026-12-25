@@ -511,8 +511,8 @@ once from the Desktop.
   current, previous   links to the active version and the one before
 ```
 
-An update checks the archive's SHA-256 (and its signature once releases are
-signed), installs it **beside** the running version, then switches `current`.
+An update checks the archive's SHA-256 and the signature of the
+release, installs it **beside** the running version, then switches `current`.
 Only the current and previous versions are kept.
 
 The new bundle must confirm its boot (15 s after the first frame on screen).
@@ -722,16 +722,19 @@ commit, the tag, the atomic push and the GitHub release. A failure before the
 commit restores the files. `--dry-run` stops before the commit. Version rules:
 [`AGENTS.md`](AGENTS.md) § *Versions et releases*.
 
-**Signature** (optional, off while no key is set):
+**Signature**: every release is signed, and a launcher refuses an update that is
+not. Give the tool the private key:
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/switch_launcher_release -C release@switch-launcher
+export SWITCH_LAUNCHER_SIGNING_KEY=~/.ssh/switch_launcher_release  # or --signing-key
 ```
 
-Paste the `.pub` content into `kReleaseSigningPublicKey`
-(`lib/src/features/update/models/release_signing.dart`), then set
-`SWITCH_LAUNCHER_SIGNING_KEY=~/.ssh/switch_launcher_release` (or
-`--signing-key`). Launchers built with the key then refuse any unsigned update.
+The private key never leaves this machine: keep a backup. Its public half is
+`kReleaseSigningPublicKey`
+(`lib/src/features/update/models/release_signing.dart`). If the key is lost,
+create another one (`ssh-keygen -t ed25519 -f <file> -C release@switch-launcher`),
+replace the constant, then reinstall each machine once with `install.sh`: the
+launchers in place refuse the new key.
 
 The C++ tests of `native/daemon` and `native/embedder` (without the Flutter
 engine) are built into `build/check/`. They are skipped, and the summary says so,

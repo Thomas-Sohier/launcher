@@ -391,5 +391,7 @@ version à la main.
 - `auto` : `feat` → mineure ; `fix`, `perf`, `refactor` → patch ; sinon rien.
   Rupture (`!`, `BREAKING CHANGE`) : mineure en 0.x, décision de
   l'utilisateur à partir de 1.0.0.
+- Les releases sont signées : `SWITCH_LAUNCHER_SIGNING_KEY` ou `--signing-key`
+  (README § *Publier une release*). La clé privée ne va jamais dans le dépôt.
 - `--dry-run` d'abord en cas de doute ; `--resume vX.Y.Z` termine une release
   interrompue. `--force` et `--no-verify` ne sont jamais utilisés.

@@ -580,9 +580,7 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   service avec `KillMode=mixed` (jeux lancés par le launcher, portée cgroup),
   mise à jour et retour arrière sous `systemctl --user`, suppression de
   `/opt/switch_launcher`.
-- [ ] **Releases** : `tool/release.dart` n'a **encore jamais publié** de vraie
-  release (testé avec un dépôt jetable et un faux `gh`) ; commencer par
-  `--dry-run`.
-- [ ] **Clé de signature à créer** (README §*Publier une release*) puis à
-  coller dans `release_signing.dart` ; tant qu'elle est vide, les mises à jour
-  ne sont pas authentifiées.
+- [x] **Releases** : v0.1.0 signée et publiée par `tool/release.dart`
+  (25/12/2026), avant tout essai de cette version sur une machine cible.
+- [ ] **Mise à jour signée** : jamais essayée de bout en bout (il faut une
+  version suivante) ; sauvegarder la clé `~/.ssh/switch_launcher_release`.

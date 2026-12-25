@@ -538,8 +538,8 @@ connecté une première fois depuis le Bureau.
   current, previous   liens vers la version active et la précédente
 ```
 
-Une mise à jour vérifie la somme SHA-256 de l'archive (et sa signature quand
-les releases sont signées), l'installe **à côté** de la version en cours, puis
+Une mise à jour vérifie la somme SHA-256 de l'archive et la
+signature de la release, l'installe **à côté** de la version en cours, puis
 bascule `current`. Seules les versions courante et précédente sont gardées.
 
 Le nouveau bundle doit confirmer son démarrage (15 s après la première image
@@ -756,17 +756,19 @@ GitHub. Un échec avant le commit restaure les fichiers. `--dry-run` s'arrête
 avant le commit. Règles de version : [`AGENTS.md`](AGENTS.md) § *Versions et
 releases*.
 
-**Signature** (facultative, inactive tant qu'aucune clé n'est posée) :
+**Signature** : chaque release est signée, et un launcher refuse toute mise à
+jour qui ne l'est pas. Donner la clé privée à l'outil :
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/switch_launcher_release -C release@switch-launcher
+export SWITCH_LAUNCHER_SIGNING_KEY=~/.ssh/switch_launcher_release  # ou --signing-key
 ```
 
-Coller le contenu du `.pub` dans `kReleaseSigningPublicKey`
-(`lib/src/features/update/models/release_signing.dart`), puis définir
-`SWITCH_LAUNCHER_SIGNING_KEY=~/.ssh/switch_launcher_release` (ou
-`--signing-key`). Les launchers construits avec la clé refusent alors toute
-mise à jour non signée.
+La clé privée ne quitte pas ce poste : en garder une sauvegarde. La partie
+publique est `kReleaseSigningPublicKey`
+(`lib/src/features/update/models/release_signing.dart`). Clé perdue : en créer
+une autre (`ssh-keygen -t ed25519 -f <fichier> -C release@switch-launcher`),
+remplacer la constante, puis réinstaller chaque machine une fois avec
+`install.sh`, car les launchers en place refusent la nouvelle clé.
 
 Les tests C++ de `native/daemon` et `native/embedder` (sans le moteur Flutter)
 sont construits dans `build/check/`. Ils sont sautés, et le résumé le dit, sous

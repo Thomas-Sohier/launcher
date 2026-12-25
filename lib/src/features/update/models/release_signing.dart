@@ -11,7 +11,8 @@ const kReleaseSignatureName = '$kReleaseChecksumName.sig';
 /// Empty: signatures are not checked (a warning is logged). Once set, an
 /// unsigned or badly signed release is refused, and `tool/release.dart`
 /// refuses to publish without signing.
-const kReleaseSigningPublicKey = '';
+const kReleaseSigningPublicKey =
+    'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMUHv5h2WJ49qgPMlankqeqCTYXGHblYICGCpoD1py7H';
 
 /// Principal of the signer in the `allowed_signers` file.
 const kReleaseSigningIdentity = 'release@switch-launcher';
