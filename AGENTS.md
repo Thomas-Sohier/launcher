@@ -25,8 +25,9 @@ session kiosk Sway.
   `tool/build_embedder.dart`. Il n'y a pas de dossier `linux/` : ne pas lancer
   `flutter create`, qui le recréerait. `flutter run` et `flutter build linux` ne
   servent donc pas (développement avec rechargement à chaud :
-  `docs/guide-developpeur.md`). Le moteur release se récupère à part :
-  `docs/legion_go_runbook.md` §2.
+  `docs/guide-developpeur.md`). Le moteur release est téléchargé par le build
+  et vérifié contre `tool/flutter_engine_pins.json` ; après un changement de
+  Flutter, `dart run tool/fetch_flutter_engine.dart --pin`.
 
 ## Commandes courantes
 
@@ -39,6 +40,7 @@ flutter analyze              # lint seul (analysis_options.yaml : casts, infére
 flutter test                 # tests de logique pure (pas de matériel/Sway)
 dart run tool/rebuild_bench/run.dart  # rebuilds par action (Sway sans écran, fausses applis)
 dart run tool/build_embedder.dart --mode=release  # bundle : build/embedder/release/bundle
+dart run tool/release.dart --dry-run  # répétition d'une release (§ Versions et releases)
 ```
 
 `tool/check.dart` lance ses étapes en parallèle (au plus 4 à la fois) et
@@ -110,6 +112,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `quick_menu_enhancement_blocked_1920x1080.png` | menu rapide sur un jeu Steam : *Génération d'images* grisée, avec la raison |
 | `help_bubble_1920x1080.png`, `help_bubble_ui_scale_150_1280x720.png` | bulle d'aide de *Génération d'images*, puis la même à 150 % sur petit écran |
 | `system_status_strip_1920x1080.png` | bandeau heure, deux manettes et batterie « 64 % · 2 h 10 » seul sur un panneau |
+| `release_notes_1920x1080.png` | notes de version avant d'installer une mise à jour : *Scroll*, *Cancel*, *Install* |
 | `power_confirm_1920x1080.png` | confirmation « Confirmer : Éteindre » (*Annuler* / *Oui, éteindre*) |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |
@@ -367,6 +370,26 @@ Complète § Portabilité (contrats `*Port`, sélection dans `providers/`).
 ## Git & workflow
 
 - Remote `origin` : `github.com:Thomas-Sohier/launcher` (ne pousser que sur
-  demande).
+  demande, sauf par `tool/release.dart`, voir ci-dessous).
 - **Rester sur `main` en permanence**, sauf indication contraire explicite.
 - Mono-dév, usage perso : commits directs sur `main`.
+- **Messages de commit conventionnels et lisibles** (`feat(réseau): …`,
+  `fix: …`) : leur sujet devient le changelog que le launcher affiche.
+
+## Versions et releases
+
+Tout passe par `dart run tool/release.dart [auto|patch|minor|major|beta]`
+(pas de CI distante). Jamais de tag, de `gh release` ni de changement de
+version à la main.
+
+- L'IA peut décider et publier **seule** une version *patch*, *mineure* ou
+  *bêta*, une fois le travail commité et validé.
+- Une **majeure** (le passage à 1.0.0 compris) ne se fait que si
+  l'utilisateur la demande explicitement. `--confirm-major` ne doit **jamais**
+  être passé autrement.
+- En dehors de cet outil, pousser reste sur demande.
+- `auto` : `feat` → mineure ; `fix`, `perf`, `refactor` → patch ; sinon rien.
+  Rupture (`!`, `BREAKING CHANGE`) : mineure en 0.x, décision de
+  l'utilisateur à partir de 1.0.0.
+- `--dry-run` d'abord en cas de doute ; `--resume vX.Y.Z` termine une release
+  interrompue. `--force` et `--no-verify` ne sont jamais utilisés.
