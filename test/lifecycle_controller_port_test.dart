@@ -226,7 +226,7 @@ class FakeLifecycleController implements LifecycleControllerPort {
   }
 
   @override
-  Future<void> closeActive() async {
+  Future<bool> closeActive() async {
     calls.add('closeActive');
     emit(
       clearActive: true,
@@ -239,6 +239,7 @@ class FakeLifecycleController implements LifecycleControllerPort {
       title: '',
       signal: ControllerSignal.home,
     );
+    return true;
   }
 
   @override
@@ -275,7 +276,7 @@ class _FakeConfig extends ConfigNotifier {
 const _game = MenuEntry(id: 'demo:hades', title: 'Hades', exec: 'hades');
 
 void main() {
-  const game = _game;
+  final game = _game.toCatalogApplication();
 
   test(
     'reactive lifecycle providers work with a fake LifecycleControllerPort',

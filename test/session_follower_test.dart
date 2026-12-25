@@ -8,6 +8,8 @@ import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -15,12 +17,16 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 import 'support/lifecycle_fakes.dart';
 
 class _Applier implements PerfProfileApplier {
   final calls = <String>[];
+
+  @override
+  void Function() addMutatedListener(void Function() listener) => () {};
 
   @override
   Future<List<PerfField>> apply(String appId) async {
@@ -103,6 +109,10 @@ class _CountingControllerPort implements ControllerProfilePort {
   bool get isSupported => true;
 
   @override
+  GyroFallbackCapabilities get gyroCapabilities =>
+      const GyroFallbackCapabilities();
+
+  @override
   Future<void> setTargetGamepad(GamepadTarget target) async {}
 
   @override
@@ -116,7 +126,63 @@ class _CountingControllerPort implements ControllerProfilePort {
   }
 }
 
+class _CountingEnhancementSession extends EnhancementSession {
+  _CountingEnhancementSession()
+    : super(
+        ports: const [],
+        values: (_) async => const EnhancementValues(),
+        onFailed: (_, _) {},
+      );
+
+  int clearCalls = 0;
+
+  @override
+  void clear() {
+    clearCalls++;
+    super.clear();
+  }
+}
+
 void main() {
+  test('follow registers a single onState listener and clears enhancements '
+      'only on terminal states', () {
+    final ctrl = _Controller();
+    final applier = _Applier();
+    final enhancements = _CountingEnhancementSession();
+    final follower = Provider(
+      (ref) => SessionFollower(ref, QuickMenuInput(ref)),
+    );
+    final c = ProviderContainer(
+      overrides: [
+        appControllerProvider.overrideWithValue(ctrl),
+        perfProfileApplierProvider.overrideWithValue(applier),
+        enhancementSessionProvider.overrideWithValue(enhancements),
+        launchHistoryProvider.overrideWith(_History.new),
+      ],
+    );
+    addTearDown(c.dispose);
+    addTearDown(ctrl.dispose);
+    final subs = c.read(follower).follow(ctrl);
+    addTearDown(() {
+      for (final s in subs) {
+        s.cancel();
+      }
+    });
+
+    expect(subs, hasLength(1));
+
+    ctrl.to(LifecycleState.starting);
+    ctrl.to(LifecycleState.running);
+    ctrl.to(LifecycleState.paused, guideState: GuideSessionState.open);
+    expect(enhancements.clearCalls, 0);
+
+    ctrl.to(LifecycleState.stopped, guideState: GuideSessionState.closed);
+    expect(enhancements.clearCalls, 1);
+
+    ctrl.to(LifecycleState.failed, guideState: GuideSessionState.closed);
+    expect(enhancements.clearCalls, 2);
+  });
+
   test('profile applied on running, restored once terminal, left alone '
       'while the session is retained', () {
     final ctrl = _Controller();

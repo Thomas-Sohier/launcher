@@ -10,13 +10,13 @@ import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
-import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_view.dart';
+import 'package:switch_launcher/src/features/update/models/app_update.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/editing/row_editor.dart';
 
@@ -40,8 +40,6 @@ class RowDef {
     this.description,
     this.enabledWhen,
     this.needs,
-    this.system,
-    this.option,
     this.subRows = const [],
     this.browsableSubPage = false,
   });
@@ -73,12 +71,6 @@ class RowDef {
   /// The row exists only on machines that pass this; null means all.
   final bool Function(MachineCapabilities machine)? needs;
 
-  /// The graphics enhancement the row is about. Alone, the row explains it.
-  final Enhancement? system;
-
-  /// The option of [system] the row sets. It can go to the quick menu.
-  final EnhancementOption? option;
-
   /// Nested rows opened in a declarative sub-menu when this row is activated.
   final List<RowDef> subRows;
 
@@ -89,14 +81,8 @@ class RowDef {
   /// Whether activating this row opens a declarative nested sub-menu.
   bool get isSubMenu => subRows.isNotEmpty;
 
-  /// The row only explains, [missing] what it needs or not setting anything: A
-  /// opens its help.
-  bool opensHelp(EnhancementGaps missing) =>
-      system != null && (option?.isMissing(missing) ?? true);
-
   bool isShown([MachineCapabilities machine = const MachineCapabilities()]) =>
-      (needs?.call(machine) ?? true) &&
-      (option == null || !machine.missingEnhancements.containsKey(system!.id));
+      needs?.call(machine) ?? true;
 
   /// Whether the row is active under [settings].
   bool isEnabled(Settings settings) => enabledWhen?.call(settings) ?? true;
@@ -124,11 +110,7 @@ class RowDef {
 
   /// Informational rows and section headings are skipped by controller focus.
   bool get isSelectable =>
-      (action != null ||
-          editor != null ||
-          toggle != null ||
-          system != null ||
-          isSubMenu) &&
+      (action != null || editor != null || toggle != null || isSubMenu) &&
       !isSectionHeading;
 
   /// Indexes of [subRows] that can take controller focus under [settings].
@@ -495,6 +477,50 @@ String acBatterySummary(SettingsView v, Settings s, AppStrings strings) =>
     ? '${s.powerProfile.acTdpWatts} W/${s.powerProfile.acRefreshRate} Hz · ${s.powerProfile.batteryTdpWatts} W/${s.powerProfile.batteryRefreshRate} Hz'
     : strings.text('Off');
 
+String appUpdateSummary(SettingsView v, Settings s, AppStrings strings) =>
+    switch (v.appUpdate) {
+      AppUpdateIdle() => strings.text('Check for updates'),
+      AppUpdateChecking() => strings.text('Checking…'),
+      AppUpdateUpToDate() => strings.text('Up to date'),
+      AppUpdateAvailable(:final update) => strings.installUpdate(
+        update.version,
+      ),
+      AppUpdateInstalling(:final stage, :final progress) => switch (stage) {
+        UpdateInstallStage.downloading =>
+          progress != null
+              ? strings.downloadingProgress((progress * 100).round())
+              : strings.text('Downloading…'),
+        UpdateInstallStage.verifying => strings.text('Verifying…'),
+        UpdateInstallStage.installing => strings.text('Installing…'),
+        UpdateInstallStage.restarting => strings.text('Restarting…'),
+      },
+      AppUpdateError(:final update) =>
+        update != null
+            ? strings.installUpdate(update.version)
+            : strings.text('Retry'),
+    };
+
+String activityStatsSummary(SettingsView v, Settings s, AppStrings strings) {
+  final stats = v.activityStats;
+  if (stats.playedGamesCount == 0) return strings.text('No activity yet');
+  if (stats.totalPlayTime.inMinutes >= 1) {
+    return '${strings.durationCompact(stats.totalPlayTime)} · '
+        '${strings.gameCount(stats.playedGamesCount)}';
+  }
+  return strings.gameCount(stats.playedGamesCount);
+}
+
+String externalStorageSummary(SettingsView v, Settings s, AppStrings strings) {
+  final removable = v.system.volumes.where((vol) => vol.isRemovable).toList();
+  if (removable.isEmpty) return strings.text('None');
+  return removable
+      .map(
+        (vol) =>
+            '${vol.label} (${strings.diskFree(vol.freeBytes, vol.totalBytes)})',
+      )
+      .join(' · ');
+}
+
 String systemInfoSummary(SettingsView v, Settings s, AppStrings strings) {
   final parts = <String>[
     if (v.system.operatingSystem case final os? when os.isNotEmpty)
@@ -553,6 +579,8 @@ bool _battery(MachineCapabilities m) => m.hasBattery;
 bool _guideLearning(MachineCapabilities m) => m.canLearnGuide;
 bool _rumble(MachineCapabilities m) => m.rumbleControl;
 bool _leds(MachineCapabilities m) => m.ledControl;
+bool _controllerProfile(MachineCapabilities m) => m.hasControllerProfile;
+bool _desktopMode(MachineCapabilities m) => m.hasDesktopMode;
 
 final List<CatDef> kSettingsSchema = [
   // --- Zone: Interface -------------------------------------------------------
@@ -570,6 +598,13 @@ final List<CatDef> kSettingsSchema = [
       'Choose a picture…',
       value: (v, s, strings) => strings.text('Browse'),
       action: SettingsRowAction.pickAvatarPicture,
+      navigates: true,
+    ),
+    const RowDef('Activity', isSectionHeading: true),
+    const RowDef(
+      'Activity statistics',
+      value: activityStatsSummary,
+      action: SettingsRowAction.openActivityStats,
       navigates: true,
     ),
   ]),
@@ -700,6 +735,7 @@ final List<CatDef> kSettingsSchema = [
         apply: (s, {required on}) =>
             s.copyWith(home: s.home.copyWith(showDesktopButton: on)),
       ),
+      needs: _desktopMode,
     ),
   ]),
   CatDef('Audio', Icons.volume_up_outlined, zone: 'Interface', [
@@ -841,6 +877,7 @@ final List<CatDef> kSettingsSchema = [
     RowDef(
       'Virtual controller',
       editor: _targetGamepadEditor,
+      needs: _controllerProfile,
       description: 'DualSense enables native gyro and touchpad where supported',
     ),
     const RowDef('Feedback & lighting', isSectionHeading: true),
@@ -887,7 +924,6 @@ final List<CatDef> kSettingsSchema = [
     RowDef(
       'Controller low battery warning',
       editor: _lowControllerBatteryWarningEditor,
-      needs: _battery,
     ),
     RowDef(
       'Auto eco mode',
@@ -1039,6 +1075,13 @@ final List<CatDef> kSettingsSchema = [
     RowDef('Language', editor: _languageEditor),
     const RowDef('Device', isSectionHeading: true),
     RowDef('Version', value: (v, s, strings) => kAppVersion),
+    const RowDef(
+      'Software update',
+      value: appUpdateSummary,
+      action: SettingsRowAction.checkOrInstallUpdate,
+      isCommand: true,
+      description: 'Check and install updates from GitHub Releases',
+    ),
     RowDef(
       'System information',
       value: systemInfoSummary,
@@ -1073,6 +1116,7 @@ final List<CatDef> kSettingsSchema = [
                 _ => strings.text('Unknown'),
               },
         ),
+        const RowDef('External storage', value: externalStorageSummary),
         RowDef(
           'Display',
           value: (v, s, strings) => switch (v.screenSize) {
@@ -1085,6 +1129,32 @@ final List<CatDef> kSettingsSchema = [
           value: (v, s, strings) => _orUnknown(v.address, strings),
         ),
       ],
+    ),
+    const RowDef('Diagnostics & rescue', isSectionHeading: true),
+    const RowDef('Logs', action: SettingsRowAction.openLogs, navigates: true),
+    const RowDef(
+      'System health',
+      action: SettingsRowAction.openSystemHealth,
+      navigates: true,
+    ),
+    const RowDef(
+      'Reset controller',
+      action: SettingsRowAction.resetController,
+      isCommand: true,
+      description: 'Reconnects InputPlumber and restores controller profiles',
+    ),
+    const RowDef(
+      'Force stop Steam',
+      action: SettingsRowAction.forceStopSteam,
+      isCommand: true,
+      description: 'Stops a stuck background Steam client',
+    ),
+    const RowDef(
+      'Export config backup',
+      action: SettingsRowAction.exportConfigBackup,
+      isCommand: true,
+      description:
+          'Copies settings, profiles and play history to a backup folder',
     ),
   ]),
 ];

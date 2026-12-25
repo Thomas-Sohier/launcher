@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entries.dart';
@@ -16,6 +17,7 @@ import 'package:switch_launcher/src/features/catalog/application/sources/emulato
 import 'package:switch_launcher/src/features/catalog/application/sources/flatpak_apps.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/steam_library.dart';
+import 'package:switch_launcher/src/shared/assets/cache_root.dart';
 
 /// Real sources of this platform. Replaced in tests by
 /// `test/flutter_test_config.dart`, so no test reads the developer's `$HOME`.
@@ -25,11 +27,21 @@ List<AppSourcePort> Function() createAppSourcePorts = platformAppSources;
 List<AppSourcePort> platformAppSources() {
   if (Platform.isLinux) {
     final environment = SourceEnvironment.fromMap(Platform.environment);
+    final emulationArtworkCache = p.join(
+      launcherCacheRoot(Platform.environment),
+      'apps',
+      'artwork',
+      CatalogSourceKind.emulation.name,
+    );
     return [
       SteamLibrary(environment),
       FlatpakApps(environment),
       DesktopEntries(environment),
-      EmulatorLibrary(environment, download: httpCoverDownload),
+      EmulatorLibrary(
+        environment,
+        download: httpCoverDownload,
+        artworkCache: emulationArtworkCache,
+      ),
     ];
   }
   return unsupportedAppSources();

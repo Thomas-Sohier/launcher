@@ -4,10 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/diagnostics/presentation/health_page.dart';
+import 'package:switch_launcher/src/features/diagnostics/presentation/log_viewer_page.dart';
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_page.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/presentation/file_panel_view.dart';
+import 'package:switch_launcher/src/features/profile/presentation/activity_stats_page.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -16,6 +19,8 @@ import 'package:switch_launcher/src/features/settings/presentation/connection_pa
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 /// The page frozen in one state, for previews.
@@ -150,6 +155,28 @@ class _SettingsContentHost extends ConsumerWidget {
                 parentTitle: context.launcher.strings.text(
                   kSettingsSchema[category].title,
                 ),
+              ),
+              ActivityStatsSubPage() => ActivityStatsPage(
+                parentTitle: context.launcher.strings.text(
+                  kSettingsSchema[category].title,
+                ),
+                selectedIndex:
+                    fixed?.rowIndex ??
+                    ref.watch(settingsNavProvider.select((n) => n.rowIndex)),
+                fixedStats: preview?.view.activityStats,
+              ),
+              LogViewerSubPage() => LogViewerPage(
+                parentTitle: context.launcher.strings.text(
+                  kSettingsSchema[category].title,
+                ),
+              ),
+              HealthSubPage() => HealthPage(
+                parentTitle: context.launcher.strings.text(
+                  kSettingsSchema[category].title,
+                ),
+                selectedIndex:
+                    fixed?.rowIndex ??
+                    ref.watch(settingsNavProvider.select((n) => n.rowIndex)),
               ),
               SubMenuSubPage(:final returnRow) => _SettingsContentPane(
                 preview: preview,
@@ -338,6 +365,10 @@ class _SidebarCategory extends ConsumerWidget {
         ? _state(fixed)
         : ref.watch(settingsNavProvider.select(_state));
     final category = kSettingsSchema[index];
+    final hasBadge =
+        fixed == null &&
+        category.title == 'System' &&
+        ref.watch(hasUpdateAvailableProvider);
     return Touchable(
       target: TouchItem(TouchArea.settingsCategory, index),
       child: SidebarItem(
@@ -345,6 +376,7 @@ class _SidebarCategory extends ConsumerWidget {
         icon: category.icon,
         isCurrent: current,
         dimmed: dimmed,
+        hasBadge: hasBadge,
       ),
     );
   }
@@ -592,21 +624,27 @@ class _SettingRowHost extends ConsumerWidget {
         settingsViewProvider.select((v) => read(v.withScreenSize(screenSize))),
       ),
     };
+    final effectiveSettings =
+        preview == null && def.label == 'Virtual controller'
+        ? settings.copyWith(
+            targetGamepad: ref.watch(globalTargetGamepadProvider),
+          )
+        : settings;
     final tile = SettingRowTile(
       def: def,
       isSelected: isSelected,
       on: on,
-      settings: settings,
+      settings: effectiveSettings,
       value: switch (def.editor) {
         final editor? => editor.label(
-          settings,
-          editor.position(settings),
+          effectiveSettings,
+          editor.position(effectiveSettings),
           strings,
         ),
         null => reading,
       },
       editValue: isSelected ? editValue : null,
-      enabled: def.isEnabled(settings),
+      enabled: def.isEnabled(effectiveSettings),
       showRule: next != null && !next.isSectionHeading,
     );
     return selectable

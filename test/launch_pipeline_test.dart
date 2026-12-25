@@ -9,7 +9,11 @@ import 'package:switch_launcher/src/lifecycle/window_tracker.dart';
 
 import 'support/lifecycle_fakes.dart';
 
-const _entry = MenuEntry(id: 'demo', title: 'Demo', exec: 'demo');
+final _entry = const MenuEntry(
+  id: 'demo',
+  title: 'Demo',
+  exec: 'demo',
+).toCatalogApplication();
 
 class _Process extends NoProcessPort {
   /// Thrown by [launch] instead of following a process.

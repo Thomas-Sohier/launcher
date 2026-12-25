@@ -7,6 +7,11 @@ const maxArtworkBytes = 16 * 1024 * 1024;
 
 const _png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
+/// Whether [bytes] is within [maxArtworkBytes] and decodes as PNG, JPEG or
+/// WebP.
+bool isValidArtworkBytes(List<int> bytes) =>
+    bytes.length <= maxArtworkBytes && isDisplayableImage(bytes);
+
 /// PNG, JPEG or WebP, from at least the first 12 bytes of the file.
 bool isDisplayableImage(List<int> head) =>
     isPng(head) ||

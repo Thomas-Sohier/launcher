@@ -72,6 +72,20 @@ abstract interface class CompositorPort {
   Future<void> close();
 }
 
+/// Avertissements non bloquants rencontrés lors de la connexion au compositeur
+/// (traduits en interface via `AppStrings` plutôt que d'exposer des logs bruts).
+enum CompositorWarning { secondaryXwaylandUnavailable }
+
+/// Résultat d'une connexion au compositeur accompagné de ses éventuels
+/// avertissements non bloquants.
+@immutable
+final class CompositorConnection {
+  const CompositorConnection(this.compositor, {this.warnings = const []});
+
+  final CompositorPort compositor;
+  final List<CompositorWarning> warnings;
+}
+
 /// Établit la liaison avec un compositeur. Une implémentation par compositeur ;
 /// le choix se fait dans `providers/compositor_providers.dart`.
 abstract interface class CompositorConnector {
@@ -79,4 +93,11 @@ abstract interface class CompositorConnector {
   /// d'échec, tout ce qui a été ouvert est refermé avant de lever
   /// [CompositorException].
   Future<CompositorPort> connect();
+}
+
+/// Connecteur capable de remonter des avertissements non bloquants lors de la
+/// connexion (ex. second Xwayland indisponible sous gamescope).
+abstract interface class DiagnosticCompositorConnector
+    implements CompositorConnector {
+  Future<CompositorConnection> connectWithWarnings();
 }

@@ -3,7 +3,11 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/lifecycle/launch_state.dart';
 
 void main() {
-  const entry = MenuEntry(id: 'demo', title: 'Demo', exec: 'demo');
+  final entry = const MenuEntry(
+    id: 'demo',
+    title: 'Demo',
+    exec: 'demo',
+  ).toCatalogApplication();
 
   test('starts idle with no reservation, entry, cancellation or veil', () {
     final state = LaunchState();

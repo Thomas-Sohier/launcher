@@ -15,8 +15,8 @@ import 'package:switch_launcher/src/features/catalog/application/launch_history.
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
+import 'package:switch_launcher/src/features/games/application/file_browser_port.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
-import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
@@ -160,7 +160,7 @@ class _Overlay extends UnsupportedPerfOverlay {
   Future<void> set(PerfOverlayLevel level) => _gate.pass();
 }
 
-class _Library extends UnsupportedGameLibrary {
+class _Browser extends UnsupportedFileBrowser {
   @override
   Future<List<String>> roots() async {
     await _gate.pass();
@@ -311,7 +311,7 @@ void main() {
     });
 
     test('file browser ($name)', () async {
-      final c = open([gameLibraryPortProvider.overrideWithValue(_Library())]);
+      final c = open([fileBrowserPortProvider.overrideWithValue(_Browser())]);
       final panel = c.read(filePanelProvider.notifier);
       await goneDuring(
         c,

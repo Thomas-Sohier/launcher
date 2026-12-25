@@ -369,6 +369,15 @@ void main() {
   });
 
   final config = _sampleConfig();
+  final sections = [
+    for (final section in config.sections)
+      CatalogApplicationSection(
+        name: section.name,
+        entries: [
+          for (final entry in section.entries) entry.toCatalogApplication(),
+        ],
+      ),
+  ];
   final theme = LauncherTheme(accent: config.settings.accent);
 
   Future<void> capture(
@@ -492,7 +501,7 @@ void main() {
     return _homePreview(
       settings: config.settings,
       theme: theme,
-      focus: FocusState(sections: config.sections, tileIndex: 1),
+      focus: FocusState(sections: sections, tileIndex: 1),
       assetsRoot: '/nonexistent', // force placeholder art
     );
   }
@@ -502,7 +511,7 @@ void main() {
   Widget launchingHome() => _homePreview(
     settings: config.settings,
     theme: theme,
-    focus: FocusState(sections: config.sections),
+    focus: FocusState(sections: sections),
     assetsRoot: '/nonexistent',
     launching: 'RetroArch',
   );
@@ -513,7 +522,7 @@ void main() {
       (app) => CatalogApplicationAdapter(
         namespace: 'local',
         sourceId: app.id,
-        source: const CatalogSource(kind: CatalogSourceKind.local),
+        source: const CatalogSource(kind: CatalogSourceKind.manual),
         title: app.title,
         badge: app.badge,
         artwork: Uri.file('$_artDir/${app.id}.png'),
@@ -536,7 +545,7 @@ void main() {
   Widget lastLaunchHome() => _homePreview(
     settings: config.settings,
     theme: theme,
-    focus: FocusState(sections: config.sections, tileIndex: 1),
+    focus: FocusState(sections: sections, tileIndex: 1),
     assetsRoot: '/nonexistent',
     playTime: const {'retroarch': Duration(hours: 12, minutes: 40)},
     history: [
@@ -562,7 +571,7 @@ void main() {
           namespace: 'local',
           sourceId: '$i',
           source: CatalogSource(
-            kind: i.isEven ? CatalogSourceKind.steam : CatalogSourceKind.local,
+            kind: i.isEven ? CatalogSourceKind.steam : CatalogSourceKind.manual,
           ),
           title: [..._media, ..._games][i % 7].title,
           artwork: Uri.file('$_artDir/${[..._media, ..._games][i % 7].id}.png'),
@@ -608,7 +617,7 @@ void main() {
       settings: config.settings,
       theme: theme,
       focus: FocusState(
-        sections: config.sections,
+        sections: sections,
         region: FocusRegion.dock,
         dockIndex: 1,
       ),
@@ -619,7 +628,7 @@ void main() {
   /// The favourites row (Y) sits above the configured sections and its tiles
   /// wear the star, including where they also appear in their own section.
   Widget homeFavorites() {
-    final pinned = config.sections.first.entries.take(2).toList();
+    final pinned = sections.first.entries.take(2).toList();
     return _homePreview(
       settings: config.settings.copyWith(
         home: config.settings.home.copyWith(
@@ -630,7 +639,7 @@ void main() {
       focus: FocusState(
         sections: [
           CatalogApplicationSection(name: 'Favorites', entries: pinned),
-          ...config.sections,
+          ...sections,
         ],
         tileIndex: 1,
       ),
@@ -649,7 +658,7 @@ void main() {
         _homePreview(
           settings: config.settings,
           theme: theme,
-          focus: FocusState(sections: config.sections, tileIndex: 1),
+          focus: FocusState(sections: sections, tileIndex: 1),
           assetsRoot: '/nonexistent',
         ),
         Positioned.fill(
@@ -671,7 +680,7 @@ void main() {
           settings: config.settings,
           theme: theme,
           focus: FocusState(
-            sections: config.sections,
+            sections: sections,
             region: FocusRegion.dock,
             dockIndex: 2,
           ),
@@ -690,7 +699,7 @@ void main() {
           settings: config.settings,
           theme: theme,
           focus: FocusState(
-            sections: config.sections,
+            sections: sections,
             region: FocusRegion.dock,
             dockIndex: 2,
           ),
@@ -707,7 +716,7 @@ void main() {
         _homePreview(
           settings: config.settings,
           theme: theme,
-          focus: FocusState(sections: config.sections),
+          focus: FocusState(sections: sections),
           assetsRoot: '/nonexistent',
         ),
         Positioned.fill(child: _OptionsHost(details: details)),
@@ -724,7 +733,7 @@ void main() {
     settings: config.settings,
     theme: theme,
     focus: FocusState(
-      sections: config.sections,
+      sections: sections,
       session: session,
       tileIndex: prompt == null ? 0 : 1,
     ),
@@ -744,7 +753,7 @@ void main() {
       language: 'fr',
     ),
     theme: theme,
-    focus: FocusState(sections: config.sections, tileIndex: 1),
+    focus: FocusState(sections: sections, tileIndex: 1),
     assetsRoot: '/nonexistent',
     network: const NetworkWired(),
     batteries: const [
@@ -874,6 +883,8 @@ void main() {
     bool hasBattery = false,
     bool ledControl = false,
     bool rumbleControl = false,
+    bool hasControllerProfile = true,
+    bool hasDesktopMode = true,
     EnhancementGaps missingEnhancements = const {},
     Map<String, String> enhancements = const {},
     String language = 'en',
@@ -916,6 +927,8 @@ void main() {
               hasBattery: hasBattery,
               ledControl: ledControl,
               rumbleControl: rumbleControl,
+              hasControllerProfile: hasControllerProfile,
+              hasDesktopMode: hasDesktopMode,
               missingEnhancements: missingEnhancements,
             ),
             chargeLimit: chargeLimit,
@@ -1072,7 +1085,7 @@ void main() {
   CatalogApplication game(String id, String title) => CatalogApplicationAdapter(
     namespace: 'local',
     sourceId: id,
-    source: const CatalogSource(kind: CatalogSourceKind.local),
+    source: const CatalogSource(kind: CatalogSourceKind.manual),
     title: title,
     artwork: Uri.file('$_artDir/$id.png'),
     launchSpec: ApplicationLaunchSpec(executable: id),
@@ -1136,7 +1149,7 @@ void main() {
       _homePreview(
         settings: config.settings,
         theme: theme,
-        focus: FocusState(sections: config.sections, tileIndex: 1),
+        focus: FocusState(sections: sections, tileIndex: 1),
         assetsRoot: '/nonexistent',
       ),
       Positioned.fill(
@@ -1416,7 +1429,7 @@ void main() {
         child: _homePreview(
           settings: config.settings,
           theme: theme,
-          focus: FocusState(sections: config.sections),
+          focus: FocusState(sections: sections),
           assetsRoot: '/nonexistent',
           launching: 'Prey',
         ),
@@ -1451,7 +1464,7 @@ void main() {
         child: _homePreview(
           settings: config.settings,
           theme: theme,
-          focus: FocusState(sections: config.sections),
+          focus: FocusState(sections: sections),
           assetsRoot: '/nonexistent',
           launching: 'Afterglow',
           launchingArtwork: Uri.file(_landscapeArt),
@@ -1472,7 +1485,7 @@ void main() {
       _homePreview(
         settings: config.settings.copyWith(uiScale: 1.5),
         theme: theme,
-        focus: FocusState(sections: config.sections),
+        focus: FocusState(sections: sections),
         assetsRoot: '/nonexistent',
         launching:
             'Afterglow: The Extraordinarily Long Chronicles of the Last '
@@ -1511,7 +1524,7 @@ void main() {
       'home_retained_local_1920x1080',
       1920,
       1080,
-      retainedHome(config.sections.first.entries[2]),
+      retainedHome(sections.first.entries[2]),
     ),
   );
   testWidgets(
@@ -1522,10 +1535,10 @@ void main() {
       1920,
       1080,
       retainedHome(
-        config.sections.first.entries[2],
+        sections.first.entries[2],
         prompt: SessionSwitchState(
-          running: config.sections.first.entries[2],
-          target: config.sections.first.entries[0],
+          running: sections.first.entries[2],
+          target: sections.first.entries[0],
         ),
       ),
     ),
@@ -1715,7 +1728,7 @@ void main() {
             statusBar: config.settings.statusBar.copyWith(showClock: true),
           ),
           theme: theme,
-          focus: FocusState(sections: config.sections, tileIndex: 1),
+          focus: FocusState(sections: sections, tileIndex: 1),
           assetsRoot: '/nonexistent',
           battery: battery,
         ),
@@ -1827,7 +1840,7 @@ void main() {
           statusBar: config.settings.statusBar.copyWith(showDate: true),
         ),
         theme: theme,
-        focus: FocusState(sections: config.sections, tileIndex: 1),
+        focus: FocusState(sections: sections, tileIndex: 1),
         assetsRoot: '/nonexistent',
       ),
     ),
@@ -2318,7 +2331,7 @@ class _OverlayHost extends StatelessWidget {
           const CatalogApplicationAdapter(
             namespace: 'local',
             sourceId: 'dolphin',
-            source: CatalogSource(kind: CatalogSourceKind.local),
+            source: CatalogSource(kind: CatalogSourceKind.manual),
             title: 'Dolphin',
             launchSpec: ApplicationLaunchSpec(executable: 'dolphin'),
           ),
@@ -2386,7 +2399,7 @@ Widget _homePreview({
         CatalogApplicationAdapter(
           namespace: 'local',
           sourceId: 'launching',
-          source: const CatalogSource(kind: CatalogSourceKind.local),
+          source: const CatalogSource(kind: CatalogSourceKind.manual),
           title: launching!,
           artwork: launchingArtwork,
           launchSpec: const ApplicationLaunchSpec(executable: 'launching'),
@@ -2742,7 +2755,7 @@ class _OptionsHost extends StatelessWidget {
             node: const CatalogApplicationAdapter(
               namespace: 'local',
               sourceId: 'retroarch',
-              source: CatalogSource(kind: CatalogSourceKind.local),
+              source: CatalogSource(kind: CatalogSourceKind.manual),
               title: 'RetroArch',
               launchSpec: ApplicationLaunchSpec(
                 executable: 'retroarch',

@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -13,13 +15,20 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1920, 1080),
     double uiScale = 1.0,
-    List<MenuSection> sections = const [
-      MenuSection(
-        name: 'Apps',
-        entries: [MenuEntry(id: 'one', title: 'One', exec: 'one')],
-      ),
-    ],
+    List<CatalogSection>? sections,
   }) async {
+    sections ??= [
+      CatalogApplicationSection(
+        name: 'Apps',
+        entries: [
+          const MenuEntry(
+            id: 'one',
+            title: 'One',
+            exec: 'one',
+          ).toCatalogApplication(),
+        ],
+      ),
+    ];
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -64,14 +73,26 @@ void main() {
       tester,
       size: const Size(1280, 720),
       uiScale: 1.5,
-      sections: const [
-        MenuSection(
+      sections: [
+        CatalogApplicationSection(
           name: 'Games',
-          entries: [MenuEntry(id: 'one', title: 'One', exec: 'one')],
+          entries: [
+            const MenuEntry(
+              id: 'one',
+              title: 'One',
+              exec: 'one',
+            ).toCatalogApplication(),
+          ],
         ),
-        MenuSection(
+        CatalogApplicationSection(
           name: 'Emulation',
-          entries: [MenuEntry(id: 'two', title: 'Two', exec: 'two')],
+          entries: [
+            const MenuEntry(
+              id: 'two',
+              title: 'Two',
+              exec: 'two',
+            ).toCatalogApplication(),
+          ],
         ),
       ],
     );
@@ -101,12 +122,20 @@ void main() {
               uiScale: 1.5,
             ),
           ),
-          sectionsProvider.overrideWithValue(const [
-            MenuSection(
+          sectionsProvider.overrideWithValue([
+            CatalogApplicationSection(
               name: 'Games',
               entries: [
-                MenuEntry(id: 'z', title: 'Zelda', exec: 'zelda'),
-                MenuEntry(id: 'm', title: 'Mario', exec: 'mario'),
+                const MenuEntry(
+                  id: 'z',
+                  title: 'Zelda',
+                  exec: 'zelda',
+                ).toCatalogApplication(),
+                const MenuEntry(
+                  id: 'm',
+                  title: 'Mario',
+                  exec: 'mario',
+                ).toCatalogApplication(),
               ],
             ),
           ]),

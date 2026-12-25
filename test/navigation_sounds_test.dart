@@ -5,6 +5,7 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/audio/application/sound_player.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
@@ -25,15 +26,23 @@ void main() {
         compositorWarningProvider.overrideWithValue(null),
         soundEffectsProvider.overrideWithValue(sounds),
         settingsProvider.overrideWithValue(settings),
-        sectionsProvider.overrideWithValue(const [
-          MenuSection(
+        sectionsProvider.overrideWithValue([
+          CatalogApplicationSection(
             name: 'First',
             entries: [
-              MenuEntry(id: 'one', title: 'One', exec: 'one'),
-              MenuEntry(id: 'two', title: 'Two', exec: 'two'),
+              const MenuEntry(
+                id: 'one',
+                title: 'One',
+                exec: 'one',
+              ).toCatalogApplication(),
+              const MenuEntry(
+                id: 'two',
+                title: 'Two',
+                exec: 'two',
+              ).toCatalogApplication(),
             ],
           ),
-          MenuSection(name: 'Second', entries: []),
+          CatalogApplicationSection(name: 'Second', entries: const []),
         ]),
       ],
     );

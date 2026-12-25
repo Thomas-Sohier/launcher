@@ -12,10 +12,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
+import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
@@ -23,7 +26,9 @@ import 'package:switch_launcher/src/features/text_entry/application/text_entry_p
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
+import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
@@ -31,6 +36,7 @@ import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
+import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
@@ -47,21 +53,14 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     // Entries and folders can go away under the cursor (removal, reload from
     // disk): the pages follow the configuration.
     ref.listen(configProvider, (_, next) => _reconcile(next.value));
-    // Capabilities can resolve after entering Settings; keep the cursor on a
-    // visible category.
-    ref.listen(chargeLimitProvider, (_, _) => _reconcileCapabilities());
-    ref.listen(
-      batteryStatusProvider.select((b) => b != null),
-      (_, _) => _reconcileCapabilities(),
-    );
-    // A pad brings its motors and LEDs, and takes them away.
-    ref.listen(gamepadCountProvider, (_, _) => _reconcileCapabilities());
+    // Capabilities can resolve or change after entering Settings; keep the
+    // cursor on a visible category and row.
+    ref.listen(machineCapabilitiesProvider, (_, _) => _reconcileCapabilities());
     return const SettingsNavState();
   }
 
   void enter() {
-    // One may have been installed since the last visit.
-    unawaited(ref.read(missingEnhancementsProvider.notifier).refresh());
+    ref.invalidate(machineCapabilitiesProvider);
     // The desktop may have changed it.
     unawaited(ref.read(chargeLimitProvider.notifier).refresh());
     final visible = _visibleCategoryIndexes();
@@ -75,10 +74,8 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   List<MenuEntry> get _applications =>
       ref.read(configProvider).value?.allEntries ?? const [];
 
-  /// Read afresh on every use: the ports are asked again, and a listener
-  /// below may run before the provider has seen the change.
   MachineCapabilities get _capabilities =>
-      ref.refresh(machineCapabilitiesProvider);
+      ref.read(machineCapabilitiesProvider);
 
   List<int> _visibleCategoryIndexes() {
     final capabilities = _capabilities;
@@ -153,6 +150,15 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       (i) => i,
     ),
     GameConfigSubPage() => const [],
+    LogViewerSubPage() => const [],
+    HealthSubPage() => List.generate(
+      ref.read(systemHealthProvider).value?.length ?? 0,
+      (i) => i,
+    ),
+    ActivityStatsSubPage() => List.generate(
+      ref.read(activityStatsProvider).displayRowCount,
+      (i) => i,
+    ),
     ConnectionsSubPage(:final list) => List.generate(
       ref.read(connectionEntriesProvider(list)).length,
       (i) => i,
@@ -179,7 +185,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       ApplicationSubPage() => kApplicationRows[cursor.rowIndex].editor != null,
       GameFoldersSubPage() ||
       GameConfigSubPage() ||
-      ConnectionsSubPage() => false,
+      ConnectionsSubPage() ||
+      ActivityStatsSubPage() ||
+      LogViewerSubPage() ||
+      HealthSubPage() => false,
     };
     if (!editable) return false;
     state = state.doing(EditingValue(value));
@@ -215,6 +224,9 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       case GameFoldersSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():
+      case ActivityStatsSubPage():
+      case LogViewerSubPage():
+      case HealthSubPage():
         next = null;
     }
     if (next == null || next == value) return false;
@@ -315,6 +327,15 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   /// Opens the global Game configuration sub-page inside the Settings tree.
   bool openGameConfig() => _open(GameConfigSubPage.new);
 
+  /// Opens Profile › Activity statistics.
+  bool openActivityStats() => _open(ActivityStatsSubPage.new);
+
+  /// Opens System › Logs.
+  bool openLogs() => _open(LogViewerSubPage.new);
+
+  /// Opens System › System health.
+  bool openHealth() => _open(HealthSubPage.new);
+
   /// Opens one of the connection lists, from its row.
   bool openConnections(ConnectionList list) =>
       _open((row) => ConnectionsSubPage(list, row));
@@ -400,6 +421,9 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       case ApplicationSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():
+      case ActivityStatsSubPage():
+      case LogViewerSubPage():
+      case HealthSubPage():
       case SubMenuSubPage():
       case null:
         break;
@@ -506,7 +530,8 @@ final machineCapabilitiesProvider = Provider.autoDispose<MachineCapabilities>((
     canLearnGuide: ref.watch(inputServiceProvider).canLearn,
     ledControl: ref.watch(ledPortProvider).isSupported,
     rumbleControl: ref.watch(rumblePortProvider).isAvailable(),
-    missingEnhancements: ref.watch(missingEnhancementsProvider),
+    hasControllerProfile: ref.watch(controllerProfilePortProvider).isSupported,
+    hasDesktopMode: ref.watch(desktopModeAvailableProvider).value ?? false,
   );
 });
 
@@ -569,5 +594,13 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     wifi: ref.watch(wifiStateProvider),
     bluetooth: ref.watch(bluetoothStateProvider),
     wireGuard: ref.watch(wireGuardProvider),
+    appUpdate: ref.watch(appUpdateProvider),
+    // Summary row only displays totals and game count; computing without the
+    // full catalogue avoids flushing catalogProviders while Settings mounts.
+    activityStats: computeActivityStats(
+      playTimes: ref.watch(playTimeProvider).value ?? const {},
+      launchHistory: ref.watch(launchHistoryProvider).value ?? const [],
+      catalogTitles: const {},
+    ),
   );
 });

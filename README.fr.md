@@ -218,7 +218,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   *Paramètres › Système › Alerte batterie faible* (*Désactivé*, ou **5 % à
   25 %** par pas de 5 %, 15 % par défaut ; plus une alerte critique à 5 % si le
   seuil est supérieur), et un réglage dédié *Alerte batterie faible manette*
-  (*Désactivé*, ou **5 % à 25 %** par pas de 5 %, 25 % par défaut) lorsqu'une
+  (*Désactivé*, ou **5 % à 25 %** par pas de 5 %, 25 % par défaut, également
+  disponible sur un PC sans batterie machine) lorsqu'une
   manette devient faible — visible par-dessus le jeu sans le mettre en pause ni
   lui prendre les commandes. *Paramètres › Système › Mode éco
   automatique* (désactivé par défaut) peut aussi plafonner le TDP (10 W par
@@ -295,7 +296,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   - **MAKO** ([génération d'images](https://github.com/eugeniosegala/MAKO), à
     installer soi-même) : une **cible** (60, 90, 120, 144 FPS ou la fréquence de
     l'écran) ou un **multiplicateur** (×2, ×3, ×4), changeable en jouant.
-  - MAKO couvre les jeux de vos dossiers, les applications ajoutées à la main
+  - MAKO couvre les jeux de vos dossiers, les applications Windows ajoutées à
+    la main (`.exe` / Wine / Proton, quelle que soit la position de l'argument)
     et les émulateurs (choisir Vulkan dans l'émulateur). Les applications
     **Flatpak** aussi, une fois l'[extension Flatpak de MAKO](https://github.com/eugeniosegala/MAKO/blob/main/engine/docs/FLATPAK-GUIDE.md)
     installée et *Aussi dans les applications Flatpak* activé ; leurs
@@ -314,25 +316,54 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   dans `hidden_entries`) et *Fermer le logiciel* (si en cours).
 
 ### Barre d'état & profil
-- **Profil** : nom (`user_name`, saisi au clavier virtuel) et avatar (initiale colorée ou image choisie
-  dans *Paramètres › Profil › Choisir une image…*).
+- **Profil** : nom (`user_name`, saisi au clavier virtuel), avatar (initiale
+  colorée ou image choisie dans *Paramètres › Profil › Choisir une image…*), et
+  *Statistiques d'activité* (temps de jeu total, nombre de jeux joués, top 5 des
+  plus joués et 5 derniers lancements issus de `play_time.json` et `history.json`).
 - **Indicateurs** : horloge (24 h / 12 h / masquée), date courte, réseau
   (filaire / Wi-Fi / hors ligne), batterie machine et batterie des manettes sans
   fil. Chaque élément se règle dans le sous-menu *Paramètres › Accueil › Barre d’état*.
-- **Informations système** : *Paramètres › Système › Informations système*
-  affiche en lecture seule la machine, le système, le noyau, l'uptime, le
-  disque, la résolution et l'adresse IP. *Extinction de l’écran*, *Veille
+- **Informations système, mises à jour & diagnostic** : *Paramètres › Système ›
+  Informations système* affiche en lecture seule la machine, le système, le
+  noyau, l'uptime, le disque interne, le *Stockage externe* (carte microSD / USB,
+  dédupliqué sous Bazzite/ostree, avec rescan automatique du catalogue et du
+  stockage au branchement/retrait), la résolution et l'adresse IP. *Paramètres ›
+  Système › Mise à jour* vérifie GitHub Releases (plus une vérification passive
+  silencieuse au plus toutes les 24 h qui affiche une pastille discrète sur le
+  bouton *Paramètres* du dock et sur la catégorie *Système* dès qu'une version
+  est prête), télécharge et contrôle la somme SHA-256, conserve le bundle
+  précédent (`.prev`) et pose un marqueur `update_pending` nettoyé après 15 s
+  de fonctionnement sain (`boot_ok`), puis redémarre le service du launcher
+  (avec confirmation préalable si un jeu est en pause, comme pour la pastille
+  *Bureau*). Sous Bazzite (`start-embedder.sh`), deux crashs rapides sur une
+  mise à jour en cours déclenchent un rollback automatique vers `.prev`, trois
+  crashs rapides basculent vers le Bureau KDE, et toute sortie restaure
+  InputPlumber (`InterceptMode = 1`) et rallume les écrans. *Paramètres ›
+  Système › Diagnostic et secours* propose un lecteur de *Journal*
+  (`launcher.log`, filtrable par niveau et domaine), un bilan *État du système*
+  (InputPlumber, compositeur, NetworkManager, UPower, `umu-run`, MAKO, cgroup
+  mémoire, stockage) et des actions de secours à la manette (*Réinitialiser la
+  manette*, *Forcer l'arrêt de Steam*, *Sauvegarder la configuration*).
+  *Extinction de l’écran*, *Veille
   automatique*, *Mode dock intelligent*, *Limite de charge*, *Alerte batterie
   faible*, *Mode éco automatique* (qui passe aussi l'EPP en `power` si
   disponible) et *Profil secteur / batterie* sont dans *Paramètres › Énergie &
   écran* (catégorie masquée automatiquement si la machine n'expose aucune de
   ces capacités). *Paramètres › Manettes* permet aussi de choisir la *Manette
   virtuelle* (`Xbox 360` ou `DualSense` sous InputPlumber, sans doublon de
-  périphérique virtuel), configurer le *Mode gyro* (Natif, Souris ou Stick
-  droit en repli), continue
+  périphérique virtuel ; `controller_profiles.json` est la source de vérité
+  unique), configurer le *Mode gyro* (Natif, Souris ou Stick
+  droit en repli ; les réglages non pris en charge par InputPlumber 0.86.1
+  — activation, inversion Y et sensibilité stick — sont masqués
+  automatiquement tout en conservant la sensibilité souris), continue
   d'afficher les batteries L/R détachables non appairées à un nœud d'entrée, et
   les overrides par jeu de cible/palettes arrière sont persistés dans
   `controller_profiles.json` et appliqués/restaurés automatiquement par session.
+  *Configuration de jeu › Performances › Avancé* expose aussi *Cœurs CPU*
+  (nombre de cœurs logiques actifs) ; l'affinité CPU est automatiquement
+  désactivée sur les jeux Steam. Les lectures/écritures matérielles de
+  performance passent par une file séquentielle ré-entrante unique
+  (`PerfProfileApplier`) pour éviter les courses et le scintillement.
   Les LEDs des joysticks signalent batterie faible (rouge), mode Éco Max et
   charge lorsqu'elles ne sont pas réglées sur *Désactivé*, et la vibration écrit
   aussi `EV_FF` / `FF_GAIN` sous Linux pour les manettes externes compatibles.
@@ -349,7 +380,7 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 | **B** | Retour / fermer un menu |
 | **X** | Menu *Options* de la tuile (*Informations*, *Retirer*, *Fermer*) |
 | **Y** | Épingler / détacher des favoris (ou afficher les dossiers cachés dans un navigateur de fichiers) ; dans le menu Guide, le menu rapide et pendant un démarrage : profil du jeu |
-| **L / R** ou **+ / −** | Changer de section (dans le menu rapide, **L/R** basculent entre *Réglages* et *Performances* et **+ / −** ouvrent l'aide ; dans *Tous les logiciels*, **L/R** filtrent, **+** change le tri, **−** ouvre la recherche ; grand pas sur les réglages numériques des *Paramètres*) |
+| **L / R** ou **+ / −** | Changer de section (depuis l'accueil, **−** ouvre directement la recherche dans la bibliothèque et annuler une recherche vide ramène à l'accueil ; dans le menu rapide, **L/R** basculent entre *Réglages* et *Performances* et **+ / −** ouvrent l'aide ; dans *Tous les logiciels*, **L/R** filtrent, **+** change le tri, **−** ouvre la recherche ; grand pas sur les réglages numériques des *Paramètres*) |
 | **Guide** | Ouvrir le menu Guide (configurable et apprenable dans *Paramètres › Manettes*) |
 | **Legion L / Legion R** (`F1` au clavier) | Legion Go (InputPlumber) : Guide / **Menu rapide** |
 | **Volume + / −** | ±5 % du volume système (`wpctl`), rappelé par un petit indicateur en haut à gauche (idem pour la luminosité) |
@@ -665,6 +696,7 @@ dart run tool/check.dart                        # format + analyze + tests paque
 flutter test --update-goldens test/screenshot_test.dart  # aperçus UI dans test/goldens/
 dart run tool/rebuild_bench/run.dart            # widgets reconstruits par action (Sway sans écran)
 dart run tool/play_sounds.dart                  # écouter les sons synthétisés (--wav <dossier>)
+dart run tool/publish_release.dart              # empaqueter et publier une release GitHub Linux x86_64
 ```
 
 Les tests C++ de `native/daemon` et `native/embedder` (sans le moteur Flutter)

@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_exit_confirm_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
@@ -108,6 +109,8 @@ class TouchRouter extends ShellInput {
           when !m.detailsVisible && m.rows.contains(row) =>
         m.copyWith(selected: row),
       (final SessionSwitchState s, final SessionSwitchChoice choice) =>
+        s.copyWith(selected: choice),
+      (final SessionExitConfirmState s, final SessionExitChoice choice) =>
         s.copyWith(selected: choice),
       (final SwitchGameState s, final int index)
           when index < s.candidates.length =>

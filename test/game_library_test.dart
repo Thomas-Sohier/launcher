@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/games/application/file_browser_port.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/game_scanner.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
@@ -559,12 +560,13 @@ void main() {
 
   test('unsupported platforms fail with a readable reason', () {
     const library = UnsupportedGameLibrary();
+    const browser = UnsupportedFileBrowser();
 
-    expect(library.roots(), throwsA(isA<GameLibraryException>()));
+    expect(browser.roots(), throwsA(isA<FileBrowserException>()));
     expect(library.scan(['/games']), throwsA(isA<GameLibraryException>()));
     expect(
-      library.applications('/games'),
-      throwsA(isA<GameLibraryException>()),
+      browser.applications('/games'),
+      throwsA(isA<FileBrowserException>()),
     );
     expect(library.windowsGamesLabel, 'Unavailable');
   });

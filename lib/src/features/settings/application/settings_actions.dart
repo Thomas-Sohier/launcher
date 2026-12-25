@@ -8,26 +8,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/rescue_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_exit_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/features/update/models/app_update.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 final settingsActionsProvider = Provider<SettingsActions>(SettingsActions.new);
@@ -84,12 +93,110 @@ class SettingsActions {
         unawaited(
           ref.read(filePanelProvider.notifier).open(FolderPicker.avatar),
         );
+      case SettingsRowAction.openActivityStats:
+        _nav.openActivityStats();
       case SettingsRowAction.manageGameFolders:
         ref.read(settingsNavProvider.notifier).openGameFolders();
       case SettingsRowAction.rescanGameFolders:
         await _rescanGameFolders();
       case SettingsRowAction.refreshAppSources:
         _refreshAppSources();
+      case SettingsRowAction.checkOrInstallUpdate:
+        await _checkOrInstallUpdate();
+      case SettingsRowAction.openLogs:
+        _nav.openLogs();
+      case SettingsRowAction.openSystemHealth:
+        _nav.openHealth();
+      case SettingsRowAction.resetController:
+        await _resetController();
+      case SettingsRowAction.forceStopSteam:
+        await _forceStopSteam();
+      case SettingsRowAction.exportConfigBackup:
+        await _exportConfigBackup();
+    }
+  }
+
+  Future<void> _checkOrInstallUpdate() async {
+    final updateState = ref.read(appUpdateProvider);
+    final willInstall =
+        updateState is AppUpdateAvailable ||
+        (updateState is AppUpdateError && updateState.update != null);
+    if (willInstall) {
+      final ctrl = ref.read(appControllerProvider);
+      if (ctrl != null && ctrl.hasActive) {
+        final running = ctrl.active?.entry;
+        if (running != null) {
+          ref
+              .read(modalProvider.notifier)
+              .show(
+                SessionExitConfirmState(
+                  runningTitle: running.title,
+                  reason: SessionExitReason.updateRestart,
+                ),
+              );
+          return;
+        }
+      }
+    }
+    await ref.read(appUpdateProvider.notifier).checkOrInstall();
+  }
+
+  Future<void> _resetController() async {
+    try {
+      await ref.read(rescuePortProvider).resetController();
+      if (ref.mounted) _say('Controller reset');
+    } on RescueException catch (e) {
+      if (ref.mounted) {
+        _fail(
+          _strings.labelled(
+            'Could not reset controller',
+            _strings.text(e.message),
+          ),
+        );
+      }
+    } on Object catch (e) {
+      if (ref.mounted) {
+        _fail(_strings.labelled('Could not reset controller', e));
+      }
+    }
+  }
+
+  Future<void> _forceStopSteam() async {
+    try {
+      final stopped = await ref.read(rescuePortProvider).forceStopSteam();
+      if (!ref.mounted) return;
+      _say(stopped ? 'Steam stopped' : 'Steam was not running');
+    } on RescueException catch (e) {
+      if (ref.mounted) {
+        _fail(
+          _strings.labelled('Could not stop Steam', _strings.text(e.message)),
+        );
+      }
+    } on Object catch (e) {
+      if (ref.mounted) {
+        _fail(_strings.labelled('Could not stop Steam', e));
+      }
+    }
+  }
+
+  Future<void> _exportConfigBackup() async {
+    try {
+      final result = await ref.read(rescuePortProvider).exportConfigBackup();
+      if (!ref.mounted) return;
+      _toast(_strings.backupSaved(result.directoryName, result.fileCount));
+    } on RescueException catch (e) {
+      if (ref.mounted) {
+        _fail(
+          _strings.labelled(
+            'Could not export backup',
+            _strings.text(e.message),
+          ),
+        );
+      }
+    } on Object catch (e) {
+      if (ref.mounted) {
+        _fail(_strings.labelled('Could not export backup', e));
+      }
     }
   }
 
@@ -153,14 +260,18 @@ class SettingsActions {
         Log.settings.warning('Skipping malformed fallback: "$raw"', error);
       }
     }
-    _input.setBindings([learned, ...fallback]);
     try {
       await ref.read(configProvider.notifier).saveGuideBinding(learned);
-      _toast(_strings.labelled('Guide set to', learned.describe()));
+      _input.setBindings([learned, ...fallback]);
+      if (ref.mounted) {
+        _toast(_strings.labelled('Guide set to', learned.describe()));
+      }
     } catch (error) {
-      _fail(_strings.labelled('Guide learned but could not be saved', error));
+      if (ref.mounted) {
+        _fail(_strings.labelled('Guide learned but could not be saved', error));
+      }
     } finally {
-      if (clearSettingsLearning) {
+      if (clearSettingsLearning && ref.mounted) {
         ref.read(settingsNavProvider.notifier).stopLearning();
       }
     }
@@ -208,15 +319,27 @@ class SettingsActions {
   Future<void> saveEdit(RowDef row, int position) async {
     final editor = row.editor;
     final settings = ref.read(settingsProvider);
-    if (editor == null || editor.position(settings) == position) return;
-    final next = editor.write(settings, position);
+    final isVirtualController = row.label == 'Virtual controller';
+    final current = isVirtualController
+        ? settings.copyWith(
+            targetGamepad: ref.read(globalTargetGamepadProvider),
+          )
+        : settings;
+    if (editor == null || editor.position(current) == position) return;
+    final next = editor.write(current, position);
     // A new language confirms in that language.
     final strings = next.language == settings.language
         ? _strings
         : AppStrings(next.language);
+    if (isVirtualController) {
+      final saved = await ref
+          .read(controllerProfilesProvider.notifier)
+          .setGlobalTarget(next.targetGamepad);
+      if (!saved || !ref.mounted) return;
+    }
     await _save(
       next,
-      strings.labelled(row.label, editor.label(settings, position, strings)),
+      strings.labelled(row.label, editor.label(current, position, strings)),
     );
   }
 
@@ -478,7 +601,7 @@ class SettingsActions {
   Future<void> removeApplication(String id) async {
     // Favourites and hidden tiles hold catalogue node ids; the raw id is what
     // older files may contain.
-    final listIds = {'local:$id', id};
+    final listIds = {manualCatalogId(id), id};
     final title = ref.read(configProvider).value?.entryById(id)?.title ?? id;
     try {
       await ref

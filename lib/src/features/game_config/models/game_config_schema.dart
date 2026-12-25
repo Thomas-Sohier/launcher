@@ -4,6 +4,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
+import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
@@ -121,10 +123,11 @@ final class GameConfigPaddleItem extends GameConfigItem {
 
 /// Selects gyroscope mode (Inherit / Off / Native / Mouse / Right stick).
 final class GameConfigGyroModeItem extends GameConfigItem {
-  const GameConfigGyroModeItem({super.section})
+  const GameConfigGyroModeItem({super.section, String? description})
     : super(
         label: 'Gyro mode',
         description:
+            description ??
             'Maps the gyroscope to mouse or right stick in games without native support',
       );
 }
@@ -198,6 +201,7 @@ const _performanceAdvancedFields = <PerfField>[
   PerfField.gpuClockMhz,
   PerfField.cpuBoost,
   PerfField.smtEnabled,
+  PerfField.cpuCores,
   PerfField.cpuAffinityCores,
   PerfField.epp,
 ];
@@ -218,12 +222,13 @@ String? _perfFieldDescription(PerfField field) => switch (field) {
   PerfField.gpuClockMhz => 'Fixed GPU frequency in MHz, or Automatic',
   PerfField.cpuBoost => 'Enables or disables CPU turbo boost',
   PerfField.smtEnabled => 'Simultaneous multithreading (2 threads per core)',
+  PerfField.cpuCores => 'Limits how many logical CPU cores stay online',
   PerfField.cpuAffinityCores =>
     'Physical cores assigned to the game process (no kernel hotplug)',
   PerfField.epp => 'Hints the CPU frequency governor (amd_pstate_epp)',
   PerfField.sharpness => 'Used by FSR and NIS scaling filters',
   PerfField.displayScalePercent =>
-    'Custom toolkit scale (100–250 %) applied at launch',
+    'Toolkit UI scale (QT/GDK, 100–250 %) applied at launch; does not change Gamescope render resolution',
   PerfField.vrs => 'Variable rate shading',
   _ => null,
 };
@@ -254,8 +259,11 @@ List<GameConfigItem> buildGameConfigCategoryItems(
   required bool includeResetAll,
   EnhancementGaps missing = const {},
   CatalogSourceKind? gameSource,
+  ApplicationLaunchSpec? gameLaunchSpec,
   bool includeControllerProfile = false,
   bool includeGyroFallbackDetails = false,
+  GyroMode? gyroMode,
+  GyroFallbackCapabilities gyroCapabilities = const GyroFallbackCapabilities(),
   bool completeMode = true,
 }) {
   final isGlobal = !includeResetAll;
@@ -282,6 +290,7 @@ List<GameConfigItem> buildGameConfigCategoryItems(
         isGlobal: isGlobal,
         missing: missing,
         gameSource: gameSource,
+        gameLaunchSpec: gameLaunchSpec,
         completeMode: completeMode,
       );
       return List.unmodifiable([
@@ -296,13 +305,27 @@ List<GameConfigItem> buildGameConfigCategoryItems(
 
     case GameConfigCategory.controller:
       if (!includeControllerProfile) return const [];
+      final showFallback = gyroMode != null
+          ? (gyroMode == GyroMode.asMouse || gyroMode == GyroMode.asRightStick)
+          : includeGyroFallbackDetails;
+      final showSensitivity =
+          gyroMode == GyroMode.asMouse ||
+          gyroCapabilities.supportsStickSensitivity;
       return List.unmodifiable([
         const GameConfigControllerTargetItem(section: 'Controller'),
-        const GameConfigGyroModeItem(),
-        if (includeGyroFallbackDetails) ...[
-          const GameConfigGyroActivationItem(),
-          const GameConfigGyroSensitivityItem(),
-          const GameConfigGyroInvertYItem(),
+        if (gyroCapabilities.supportsActivation)
+          const GameConfigGyroModeItem()
+        else
+          const GameConfigGyroModeItem(
+            description:
+                'Maps the gyroscope to mouse or right stick; stays active while this mode is selected',
+          ),
+        if (showFallback) ...[
+          if (gyroCapabilities.supportsActivation)
+            const GameConfigGyroActivationItem(),
+          if (showSensitivity) const GameConfigGyroSensitivityItem(),
+          if (gyroCapabilities.supportsInvertY)
+            const GameConfigGyroInvertYItem(),
         ],
         for (final (i, paddle) in ControllerProfile.paddleButtons.indexed)
           GameConfigPaddleItem(
@@ -321,6 +344,7 @@ List<GameConfigItem> _buildEnhancementItems({
   required bool isGlobal,
   required EnhancementGaps missing,
   required CatalogSourceKind? gameSource,
+  ApplicationLaunchSpec? gameLaunchSpec,
   required bool completeMode,
 }) {
   final enhancementItems = <GameConfigItem>[];
@@ -340,16 +364,13 @@ List<GameConfigItem> _buildEnhancementItems({
       continue;
     }
 
-    // In Per-game mode, hide FSR 4 on non-Windows/Steam sources and hide
-    // enhancements completely on desktop/other entries.
+    // In Per-game mode, follow the single-source-of-truth eligibility rules
+    // on `CatalogSourceKind`.
     if (!isGlobal && gameSource != null) {
-      if (gameSource == CatalogSourceKind.desktop ||
-          gameSource == CatalogSourceKind.other) {
+      if (!gameSource.supportsEnhancements(gameLaunchSpec)) {
         continue;
       }
-      if (system.id == 'fsr4' &&
-          gameSource != CatalogSourceKind.local &&
-          gameSource != CatalogSourceKind.steam) {
+      if (system.id == 'fsr4' && !gameSource.supportsFsr4(gameLaunchSpec)) {
         continue;
       }
     }
@@ -400,8 +421,11 @@ List<GameConfigItem> buildGameConfigItems({
   required bool includeResetAll,
   EnhancementGaps missing = const {},
   CatalogSourceKind? gameSource,
+  ApplicationLaunchSpec? gameLaunchSpec,
   bool includeControllerProfile = false,
   bool includeGyroFallbackDetails = false,
+  GyroMode? gyroMode,
+  GyroFallbackCapabilities gyroCapabilities = const GyroFallbackCapabilities(),
   bool completeMode = true,
 }) => List.unmodifiable([
   for (final category in buildGameConfigCategories(
@@ -413,8 +437,11 @@ List<GameConfigItem> buildGameConfigItems({
       includeResetAll: includeResetAll,
       missing: missing,
       gameSource: gameSource,
+      gameLaunchSpec: gameLaunchSpec,
       includeControllerProfile: includeControllerProfile,
       includeGyroFallbackDetails: includeGyroFallbackDetails,
+      gyroMode: gyroMode,
+      gyroCapabilities: gyroCapabilities,
       completeMode: completeMode,
     ),
 ]);
@@ -460,6 +487,7 @@ List<GameConfigOverrideEntry> buildGameConfigOverrides({
   required GamePerfProfile? gameOverride,
   required ControllerProfile? controllerOverride,
   required AppStrings strings,
+  GyroFallbackCapabilities gyroCapabilities = const GyroFallbackCapabilities(),
 }) {
   final entries = <GameConfigOverrideEntry>[];
 
@@ -523,23 +551,28 @@ List<GameConfigOverrideEntry> buildGameConfigOverrides({
         ),
       );
       if (gyro.isFallback) {
-        entries.add(
-          GameConfigOverrideEntry(
-            category: GameConfigCategory.controller,
-            label: strings.text('Gyro activation'),
-            valueText: gyroActivationLabel(strings, gyro.activation),
-            icon: Icons.touch_app_rounded,
-          ),
-        );
-        entries.add(
-          GameConfigOverrideEntry(
-            category: GameConfigCategory.controller,
-            label: strings.text('Gyro sensitivity'),
-            valueText: '${gyro.sensitivityPercent} %',
-            icon: Icons.tune_rounded,
-          ),
-        );
-        if (gyro.invertY) {
+        if (gyroCapabilities.supportsActivation) {
+          entries.add(
+            GameConfigOverrideEntry(
+              category: GameConfigCategory.controller,
+              label: strings.text('Gyro activation'),
+              valueText: gyroActivationLabel(strings, gyro.activation),
+              icon: Icons.touch_app_rounded,
+            ),
+          );
+        }
+        if (gyro.mode == GyroMode.asMouse ||
+            gyroCapabilities.supportsStickSensitivity) {
+          entries.add(
+            GameConfigOverrideEntry(
+              category: GameConfigCategory.controller,
+              label: strings.text('Gyro sensitivity'),
+              valueText: '${gyro.sensitivityPercent} %',
+              icon: Icons.tune_rounded,
+            ),
+          );
+        }
+        if (gyroCapabilities.supportsInvertY && gyro.invertY) {
           entries.add(
             GameConfigOverrideEntry(
               category: GameConfigCategory.controller,
@@ -652,9 +685,11 @@ bool isGameConfigItemEnabled({
   required EnhancementGaps missing,
   required Map<String, String> obstacles,
   required bool hasOverrides,
+  bool isSteamGame = false,
 }) => switch (item) {
   GameConfigPerfItem(:final field) => switch (field) {
     PerfField.tdpWatts => effectiveProfile.performanceProfile == customProfile,
+    PerfField.cpuAffinityCores => !isSteamGame,
     PerfField.sharpness =>
       effectiveProfile.scalingFilter == ScalingFilter.fsr ||
           effectiveProfile.scalingFilter == ScalingFilter.nis,

@@ -34,13 +34,38 @@ class _Tree {
       );
 }
 
-/// `df -P -k /`: POSIX header, then one line per filesystem in 1024-byte
-/// blocks (the kiosk's root filesystem, and a second line that must be
-/// ignored).
+/// `df -P -k`: POSIX header, then one line per filesystem in 1024-byte
+/// blocks (the kiosk's root filesystem, and a removable USB drive).
 const _dfOutput =
     'Filesystem     1024-blocks      Used Available Capacity Mounted on\n'
     '/dev/sda2        491238000 186721000 304517000      39% /\n'
     '/dev/sdb1        100000000  90000000  10000000      90% /media/usb\n';
+
+/// Realistic Bazzite / ostree + btrfs `df -P -k` output with duplicate root
+/// subvolumes, pseudo-filesystems, boot partitions, and removable media.
+const _bazziteDfOutput =
+    'Filesystem     1024-blocks      Used Available Capacity Mounted on\n'
+    'devtmpfs           8000000         0   8000000       0% /dev\n'
+    'tmpfs              8100000     12345   8087655       1% /dev/shm\n'
+    'tmpfs              3240000      2048   3237952       1% /run\n'
+    '/dev/nvme0n1p3   975000000 400000000 575000000      42% /sysroot\n'
+    '/dev/nvme0n1p3   975000000 400000000 575000000      42% /\n'
+    '/dev/nvme0n1p3   975000000 400000000 575000000      42% /var\n'
+    '/dev/nvme0n1p3   975000000 400000000 575000000      42% /var/home\n'
+    '/dev/nvme0n1p2     1000000    300000    700000      30% /boot\n'
+    '/dev/nvme0n1p1      500000     50000    450000      10% /boot/efi\n'
+    'efivarfs               128        40        88      32% /sys/firmware/efi/efivars\n'
+    'squashfs            120000    120000         0     100% /snap/core\n'
+    '/dev/loop0          120000    120000         0     100% /var/lib/snapd/snap/core\n'
+    'overlay          975000000 400000000 575000000      42% /var/lib/containers/storage/overlay\n'
+    'proc                     0         0         0        - /proc\n'
+    'sysfs                    0         0         0        - /sys\n'
+    'cgroup2                  0         0         0        - /sys/fs/cgroup\n'
+    'fuse.portal              0         0         0        - /run/user/1000/doc\n'
+    'portal                   0         0         0        - /run/user/1000/gvfs\n'
+    '/dev/mmcblk0p1   512000000 200000000 312000000      40% /run/media/bazzite/SDCard\n'
+    '/dev/sda1        256000000 100000000 156000000      40% /run/media/bazzite/My Games\n'
+    '/dev/sdb1        128000000  28000000 100000000      22% /mnt/Archive\n';
 
 void main() {
   late _Tree tree;
@@ -72,14 +97,131 @@ void main() {
   );
 
   test(
-    'takes the free space from df, in bytes, on the first filesystem',
+    'takes the free space from df -P -k and lists internal + removable volumes',
     () async {
       tree.distribution();
-      final info = await read();
+      String? invokedExe;
+      List<String>? invokedArgs;
+      final info = await read(
+        runner: (exe, args) async {
+          invokedExe = exe;
+          invokedArgs = args;
+          return ProcessResult(0, 0, _dfOutput, '');
+        },
+      );
+      expect(invokedExe, 'df');
+      expect(invokedArgs, ['-P', '-k']);
       expect(info.diskFreeBytes, 304517000 * 1024);
       expect(info.diskTotalBytes, 491238000 * 1024);
+      expect(info.volumes, const [
+        StorageVolume(
+          label: 'Internal',
+          freeBytes: 304517000 * 1024,
+          totalBytes: 491238000 * 1024,
+        ),
+        StorageVolume(
+          label: 'usb',
+          freeBytes: 10000000 * 1024,
+          totalBytes: 100000000 * 1024,
+          isRemovable: true,
+        ),
+      ]);
     },
   );
+
+  test(
+    'deduplicates ostree/btrfs root mounts, skips pseudo-FS, and labels SD/USB volumes cleanly',
+    () async {
+      final info = await read(
+        runner: (_, _) async => ProcessResult(0, 0, _bazziteDfOutput, ''),
+      );
+
+      expect(info.diskFreeBytes, 575000000 * 1024);
+      expect(info.diskTotalBytes, 975000000 * 1024);
+      expect(info.volumes, const [
+        StorageVolume(
+          label: 'Internal',
+          freeBytes: 575000000 * 1024,
+          totalBytes: 975000000 * 1024,
+        ),
+        StorageVolume(
+          label: 'SDCard',
+          freeBytes: 312000000 * 1024,
+          totalBytes: 512000000 * 1024,
+          isRemovable: true,
+        ),
+        StorageVolume(
+          label: 'My Games',
+          freeBytes: 156000000 * 1024,
+          totalBytes: 256000000 * 1024,
+          isRemovable: true,
+        ),
+        StorageVolume(
+          label: 'Archive',
+          freeBytes: 100000000 * 1024,
+          totalBytes: 128000000 * 1024,
+          isRemovable: true,
+        ),
+      ]);
+      // No raw OS paths leak into StorageVolume labels.
+      for (final volume in info.volumes) {
+        expect(volume.label.contains('/'), isFalse);
+      }
+    },
+  );
+
+  test('falls back cleanly when df output does not contain /', () async {
+    const noRootDf =
+        'Filesystem     1024-blocks      Used Available Capacity Mounted on\n'
+        'tmpfs              8100000     12345   8087655       1% /tmp\n'
+        '/dev/mmcblk0p1   512000000 200000000 312000000      40% /run/media/SDCard\n';
+
+    final info = await read(
+      runner: (_, _) async => ProcessResult(0, 0, noRootDf, ''),
+    );
+    expect(info.diskFreeBytes, isNull);
+    expect(info.diskTotalBytes, isNull);
+    expect(info.volumes, const [
+      StorageVolume(
+        label: 'SDCard',
+        freeBytes: 312000000 * 1024,
+        totalBytes: 512000000 * 1024,
+        isRemovable: true,
+      ),
+    ]);
+  });
+
+  test('StorageVolume and SystemInfo equality compare volumes by value', () {
+    const v1 = StorageVolume(
+      label: 'SDCard',
+      freeBytes: 100,
+      totalBytes: 200,
+      isRemovable: true,
+    );
+    const v2 = StorageVolume(
+      label: 'SDCard',
+      freeBytes: 100,
+      totalBytes: 200,
+      isRemovable: true,
+    );
+    const v3 = StorageVolume(
+      label: 'Internal',
+      freeBytes: 100,
+      totalBytes: 200,
+    );
+
+    expect(v1, v2);
+    expect(v1.hashCode, v2.hashCode);
+    expect(v1, isNot(v3));
+
+    const s1 = SystemInfo(volumes: [v1]);
+    const s2 = SystemInfo(volumes: [v2]);
+    const s3 = SystemInfo(volumes: [v3]);
+
+    expect(s1, s2);
+    expect(s1.hashCode, s2.hashCode);
+    expect(s1, isNot(s3));
+  });
 
   test('a missing file or a failed df leaves the field empty', () async {
     // Nothing written at all: every file is absent.
@@ -96,6 +238,7 @@ void main() {
     ).read();
     expect(refused.diskFreeBytes, isNull);
     expect(refused.diskTotalBytes, isNull);
+    expect(refused.volumes, isEmpty);
   });
 
   test('an unreadable os-release is not an error', () async {

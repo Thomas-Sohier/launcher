@@ -31,7 +31,7 @@ import 'support/lifecycle_fakes.dart';
 CatalogApplication _app(String id) => CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: id,
-  source: const CatalogSource(kind: CatalogSourceKind.local),
+  source: const CatalogSource(kind: CatalogSourceKind.manual),
   title: id,
   launchSpec: ApplicationLaunchSpec(executable: id),
 );
@@ -94,9 +94,10 @@ class _Paused extends AppController {
   }
 
   @override
-  Future<void> closeActive() async {
+  Future<bool> closeActive() async {
     calls.add('close');
     if (!closeFails) _closed = true;
+    return !closeFails;
   }
 
   @override

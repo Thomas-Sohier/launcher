@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/features/games/application/file_browser_port.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/game_scanner.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
@@ -16,7 +17,8 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 /// It owns the listing and the walk, which are the same everywhere; an
 /// implementation declares its [roots], what a game looks like there
 /// ([isGame], [isGameDirectory]) and how it starts one.
-abstract class FileSystemGameLibrary implements GameLibraryPort {
+abstract class FileSystemGameLibrary
+    implements GameLibraryPort, FileBrowserPort {
   const FileSystemGameLibrary();
 
   /// Whether [file] is a game this platform can start. Installers and other

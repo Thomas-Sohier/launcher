@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_writer.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
@@ -109,14 +110,11 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
   /// [QuickSettingsException], the previous profile put back.
   Future<TdpRange?> _enableTdp(QuickSettings s) async {
     if (!s.profiles.contains(customProfile)) return null;
-    final port = _port;
-    final delay = ref.read(quickDelayProvider);
-    await port.setPerformanceProfile(customProfile);
-    final tdp = await waitForTdp(port, delay);
-    final previous = s.profile;
-    if (tdp == null && previous != null && previous != customProfile) {
-      await port.setPerformanceProfile(previous);
-    }
+    final tdp = await enableCustomTdp(
+      _port,
+      ref.read(quickDelayProvider),
+      previousProfile: s.profile,
+    );
     await load();
     if (tdp == null) {
       throw const QuickSettingsException(
@@ -160,16 +158,16 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           final keeper = ref.read(quickLevelsKeeperProvider)
             ..markBrightnessTouched();
           state = s.copyWith(brightness: v);
-          _showLevel(LevelKind.brightness, v);
           await port.setBrightness(v);
+          _showLevel(LevelKind.brightness, v);
           await keeper.rememberBrightness(v);
         case QuickRow.volume:
           final v = _step(s.volume, direction);
           final keeper = ref.read(quickLevelsKeeperProvider)
             ..markVolumeTouched();
           state = s.copyWith(volume: v);
-          _showLevel(LevelKind.volume, v);
           await port.setVolume(v);
+          _showLevel(LevelKind.volume, v);
           await keeper.rememberVolume(v);
         case QuickRow.performance:
           if (!s.hasProfiles) return;
@@ -255,6 +253,13 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     } on QuickSettingsException catch (e) {
       Log.quickMenu.warning('adjust ${row.name} ($direction) failed', e);
       await load();
+      if (ref.mounted) {
+        if (row == QuickRow.brightness && state.brightness != null) {
+          _showLevel(LevelKind.brightness, state.brightness!);
+        } else if (row == QuickRow.volume && state.volume != null) {
+          _showLevel(LevelKind.volume, state.volume!);
+        }
+      }
       rethrow;
     }
   }

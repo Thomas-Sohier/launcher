@@ -1,5 +1,4 @@
 import 'package:switch_launcher/src/domain/catalog_application.dart';
-import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 
 /// Filter of the "All software" grid (the library), cycled there with L/R.
 /// The only place that says which application belongs to which filter.
@@ -22,19 +21,17 @@ enum LibraryFilter {
   static const folders = [steam, emulation, pcGames, applications, mine];
 
   /// The folder category of [application], null for an `other` source.
-  /// Steam, emulation and the PC games folders are games; applications are
-  /// Flatpak and desktop entries; the rest of `local` is what the user added.
-  static LibraryFilter? categoryOf(CatalogApplication application) {
-    final source = application.source;
-    return switch (source.kind) {
-      CatalogSourceKind.steam => steam,
-      CatalogSourceKind.emulation => emulation,
-      CatalogSourceKind.flatpak || CatalogSourceKind.desktop => applications,
-      CatalogSourceKind.local =>
-        source.groupId == gamesGroupId ? pcGames : mine,
-      CatalogSourceKind.other => null,
-    };
-  }
+  /// Delegates to [CatalogSourceKind.filterCategory] so source metadata stays
+  /// in one place.
+  static LibraryFilter? categoryOf(CatalogApplication application) =>
+      switch (application.source.kind.filterCategory) {
+        CatalogFilterCategory.steam => steam,
+        CatalogFilterCategory.emulation => emulation,
+        CatalogFilterCategory.pcGames => pcGames,
+        CatalogFilterCategory.applications => applications,
+        CatalogFilterCategory.mine => mine,
+        null => null,
+      };
 
   bool matches(CatalogApplication application) {
     final category = categoryOf(application);

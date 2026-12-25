@@ -269,10 +269,6 @@ final _fields =
         set: (s) => s.copyWith(language: 'fr'),
         get: (s) => s.language,
       ),
-      'enhancements': (
-        set: (s) => s.copyWith(enhancements: {'fsr4': 'on'}),
-        get: (s) => s.enhancements,
-      ),
       'quickPins': (
         set: (s) => s.copyWith(quickPins: const []),
         get: (s) => s.quickPins,
@@ -343,13 +339,24 @@ void main() {
   test('every field of Settings is covered here', () {
     expect(
       _fields.keys.toSet(),
-      _declaredFields(_classes(), 'Settings'),
+      // `enhancements` is kept read-only in Settings.fromMap for one-time
+      // migration into PerfProfiles and is no longer written by toMap().
+      _declaredFields(_classes(), 'Settings')..remove('enhancements'),
       reason:
           'Fields of Settings and `_fields` differ. For a new field: add it to '
           '`_fields` in test/settings_merge_test.dart (a non-default value), '
           'to the constructor, fromMap, copyWith and values of its class, and '
           'to Settings.toMap, all in lib/src/config/.',
     );
+  });
+
+  test('legacy enhancements are parsed on load but omitted from toMap', () {
+    final loaded = Settings.fromMap(const {
+      'fsr4_upgrade': true,
+      'enhancements': {'mako': true},
+    });
+    expect(loaded.enhancements, {'fsr4': 'on', 'mako': 'on'});
+    expect(loaded.toMap().containsKey('enhancements'), isFalse);
   });
 
   for (final MapEntry(key: name, value: field) in _fields.entries) {

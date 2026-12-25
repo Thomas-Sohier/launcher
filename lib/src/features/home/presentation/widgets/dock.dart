@@ -9,6 +9,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
+import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/layout/responsive_metrics.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -53,6 +54,7 @@ class Dock extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: metrics.dockGap / 2),
                 child: _DockButton(
                   index: i,
+                  action: actions[i],
                   icon: _dockIcons[actions[i]] ?? Icons.circle_outlined,
                   label: strings.text(_dockLabels[actions[i]] ?? ''),
                   metrics: metrics,
@@ -70,12 +72,14 @@ class Dock extends StatelessWidget {
 class _DockButton extends ConsumerWidget {
   const _DockButton({
     required this.index,
+    required this.action,
     required this.icon,
     required this.label,
     required this.metrics,
   });
 
   final int index;
+  final DockAction action;
   final IconData icon;
   final String label;
   final ResponsiveMetrics metrics;
@@ -88,6 +92,8 @@ class _DockButton extends ConsumerWidget {
         (s) => s.region == FocusRegion.dock && s.dockIndex == index,
       ),
     );
+    final hasBadge =
+        action == DockAction.settings && ref.watch(hasUpdateAvailableProvider);
     final style = context.style;
     final home = style.home;
     final size = metrics.dockButtonSize;
@@ -115,6 +121,15 @@ class _DockButton extends ConsumerWidget {
               ),
             ),
           ),
+          if (hasBadge)
+            Positioned(
+              top: home.dockBadgeInset,
+              right: home.dockBadgeInset,
+              child: DecoratedBox(
+                decoration: home.dockBadge,
+                child: SizedBox.square(dimension: home.dockBadgeSize),
+              ),
+            ),
           // The name hangs under the disc without widening the dock row.
           Positioned(
             top: size + home.dockLabelGap,

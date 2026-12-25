@@ -2,6 +2,7 @@ enum SettingsRowAction {
   editUserName,
   reassignGuide,
   pickAvatarPicture,
+  openActivityStats,
   openControllers,
   openGameConfig,
   manageGameFolders,
@@ -13,4 +14,10 @@ enum SettingsRowAction {
   openWifiNetworks,
   openBluetoothDevices,
   openWireGuard,
+  checkOrInstallUpdate,
+  openLogs,
+  openSystemHealth,
+  resetController,
+  forceStopSteam,
+  exportConfigBackup,
 }

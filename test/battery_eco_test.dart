@@ -100,6 +100,19 @@ class _RecordingApplier extends PerfProfileApplier {
       );
 
   final calls = <String>[];
+  final _ecoListeners = <void Function()>{};
+
+  @override
+  void Function() addEcoManualOverrideListener(void Function() listener) {
+    _ecoListeners.add(listener);
+    return () => _ecoListeners.remove(listener);
+  }
+
+  void triggerEcoManualOverride() {
+    for (final listener in List.of(_ecoListeners)) {
+      listener();
+    }
+  }
 
   @override
   Future<List<PerfField>> applyEcoCap({
@@ -208,7 +221,7 @@ void main() {
     expect(container.read(batteryEcoStateProvider), isA<BatteryEcoActive>());
 
     // User overrides manually.
-    applier.onEcoManualOverride?.call();
+    applier.triggerEcoManualOverride();
     expect(
       container.read(batteryEcoStateProvider),
       const BatteryEcoOverriddenUntilCharge(),

@@ -35,14 +35,12 @@ class BatteryEcoNotifier extends Notifier<BatteryEcoState> {
   @override
   BatteryEcoState build() {
     final applier = ref.read(perfProfileApplierProvider);
-    void onOverride() {
+    final removeOverrideListener = applier.addEcoManualOverrideListener(() {
       if (!ref.mounted) return;
       if (state is BatteryEcoActive) {
         state = const BatteryEcoOverriddenUntilCharge();
       }
-    }
-
-    applier.onEcoManualOverride = onOverride;
+    });
 
     final sub = ref.read(batteryPortProvider).watch().listen(
       (status) {
@@ -57,9 +55,7 @@ class BatteryEcoNotifier extends Notifier<BatteryEcoState> {
 
     ref.onDispose(() {
       sub.cancel();
-      if (identical(applier.onEcoManualOverride, onOverride)) {
-        applier.onEcoManualOverride = null;
-      }
+      removeOverrideListener();
     });
 
     return const BatteryEcoInactive();

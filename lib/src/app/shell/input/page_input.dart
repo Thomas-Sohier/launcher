@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.da
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
@@ -19,6 +20,8 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 
 class SettingsInput extends ShellInput {
   SettingsInput(super.ref, this._routes)
@@ -40,6 +43,10 @@ class SettingsInput extends ShellInput {
 
     if (nav.subPage is GameConfigSubPage) {
       return _gameConfig.handle(key, onBack: notifier.closeSubPage);
+    }
+
+    if (nav.subPage is LogViewerSubPage) {
+      return _handleLogViewer(key, notifier);
     }
 
     switch (nav.activity) {
@@ -100,7 +107,10 @@ class SettingsInput extends ShellInput {
               case GameFoldersSubPage():
                 _activateFolderRow(rowIndex);
               case GameConfigSubPage():
-                break;
+              case LogViewerSubPage():
+              case HealthSubPage():
+              case ActivityStatsSubPage():
+                sfx(SoundEffect.boundary);
               case ConnectionsSubPage(:final list):
                 _activateConnection(list, rowIndex);
               case SubMenuSubPage():
@@ -123,6 +133,9 @@ class SettingsInput extends ShellInput {
             subPage: ConnectionsSubPage(:final list),
           ):
             _forgetConnection(list, rowIndex);
+          case ContentCursor(subPage: HealthSubPage()):
+            sfx(SoundEffect.select);
+            run(ref.read(systemHealthProvider.notifier).refresh());
           default:
             break;
         }
@@ -140,6 +153,50 @@ class SettingsInput extends ShellInput {
     }
   }
 
+  void _handleLogViewer(NavKey key, SettingsNavNotifier notifier) {
+    final viewer = ref.read(logViewerProvider.notifier);
+    switch (key) {
+      case NavKey.up:
+        final before = ref.read(logViewerProvider).selectedIndex;
+        viewer.moveSelection(-1);
+        cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
+      case NavKey.down:
+        final before = ref.read(logViewerProvider).selectedIndex;
+        viewer.moveSelection(1);
+        cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
+      case NavKey.l2:
+        final before = ref.read(logViewerProvider).selectedIndex;
+        viewer.pageSelection(-8);
+        cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
+      case NavKey.r2:
+        final before = ref.read(logViewerProvider).selectedIndex;
+        viewer.pageSelection(8);
+        cursor(moved: ref.read(logViewerProvider).selectedIndex != before);
+      case NavKey.l:
+      case NavKey.minus:
+        sfx(SoundEffect.section);
+        viewer.cycleLevel(-1);
+      case NavKey.r:
+      case NavKey.plus:
+        sfx(SoundEffect.section);
+        viewer.cycleLevel(1);
+      case NavKey.left:
+        sfx(SoundEffect.move);
+        viewer.cycleDomain(-1);
+      case NavKey.right:
+        sfx(SoundEffect.move);
+        viewer.cycleDomain(1);
+      case NavKey.y:
+        sfx(SoundEffect.select);
+        run(viewer.refresh());
+      case NavKey.b:
+        sfx(SoundEffect.back);
+        notifier.closeSubPage();
+      default:
+        break;
+    }
+  }
+
   void _activateRow(RowDef? row) {
     if (row != null && row.isSubMenu) {
       sfx(SoundEffect.select);
@@ -148,9 +205,15 @@ class SettingsInput extends ShellInput {
     }
     if (row?.editor case final editor?) {
       sfx(SoundEffect.select);
+      final settings = ref.read(settingsProvider);
+      final current = row!.label == 'Virtual controller'
+          ? settings.copyWith(
+              targetGamepad: ref.read(globalTargetGamepadProvider),
+            )
+          : settings;
       ref
           .read(settingsNavProvider.notifier)
-          .startEditing(editor.position(ref.read(settingsProvider)));
+          .startEditing(editor.position(current));
       return;
     }
     if (row != null && row.toggle != null) {

@@ -113,12 +113,8 @@ final _pauseEditor = ChoiceEditor<MenuEntry, AppProfile>(
 );
 
 /// The file an entry starts: the `.exe` handed to a runner, else the program.
-String applicationFile(MenuEntry entry) {
-  final first = entry.args.firstOrNull;
-  return first != null && p.extension(first).toLowerCase() == '.exe'
-      ? first
-      : entry.exec;
-}
+String applicationFile(MenuEntry entry) =>
+    findWindowsExecutableArg(entry.args) ?? entry.exec;
 
 /// The command and its arguments on one line.
 String commandLine(MenuEntry entry) =>

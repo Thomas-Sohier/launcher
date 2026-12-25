@@ -35,7 +35,9 @@ bool appSourceEnabled(Settings settings, CatalogSourceKind kind) =>
       CatalogSourceKind.flatpak => settings.sources.flatpak,
       CatalogSourceKind.desktop => settings.sources.desktop,
       CatalogSourceKind.emulation => settings.sources.emulation,
-      CatalogSourceKind.local || CatalogSourceKind.other => false,
+      CatalogSourceKind.manual ||
+      CatalogSourceKind.pcGame ||
+      CatalogSourceKind.other => false,
     };
 
 /// An installed application with the file of its cover, when it has one.
@@ -70,25 +72,15 @@ final appSourceTilesProvider =
         'source ${kind.name}: ${applications.length} applications '
         '(${scanning.elapsedMilliseconds} ms)',
       );
-      final tiles = await Future.wait(
-        applications.map((application) async {
-          String? file;
-          try {
-            final artwork = await port.artwork(application);
-            if (artwork != null) {
-              file = await cacheArtworkBytes(cache, artwork.bytes);
-            }
-          } on Exception {
-            file = null; // a missing cover is local to one tile
-          }
-          return (application: application, artwork: file);
-        }),
+      final cached = await cacheAndPruneArtwork(
+        cache,
+        applications,
+        (application) async => (await port.artwork(application))?.bytes,
       );
-      await pruneArtworkCache(cache, {
-        for (final tile in tiles)
-          if (tile.artwork != null) tile.artwork!,
-      });
-      return tiles;
+      return [
+        for (final (application, artwork) in cached)
+          (application: application, artwork: artwork),
+      ];
     });
 
 /// The tiles of every enabled source, in catalogue order: Steam, Flatpak,

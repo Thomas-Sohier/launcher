@@ -6,9 +6,11 @@ import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
+import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
+import 'package:switch_launcher/src/features/update/models/app_update.dart';
 
 /// What the Settings page is laid out from: which rows and applications exist.
 /// The readings of [SettingsView] are left to the rows that show them.
@@ -49,6 +51,8 @@ class SettingsView {
     this.wifi = const WifiUnavailable(),
     this.bluetooth = const BluetoothUnavailable(),
     this.wireGuard = const WireGuardUnavailable(),
+    this.appUpdate = const AppUpdateIdle(),
+    this.activityStats = ActivityStats.empty,
   });
 
   final Binding guideBinding;
@@ -85,6 +89,12 @@ class SettingsView {
   final BluetoothState bluetooth;
   final WireGuardState wireGuard;
 
+  /// Self-update state shown in Settings › System › Software update.
+  final AppUpdateState appUpdate;
+
+  /// Aggregated play-time and launch statistics shown under Profile.
+  final ActivityStats activityStats;
+
   SettingsStructure get structure =>
       SettingsStructure(applications: applications, capabilities: capabilities);
 
@@ -104,7 +114,9 @@ class SettingsView {
       radios == other.radios &&
       wifi == other.wifi &&
       bluetooth == other.bluetooth &&
-      wireGuard == other.wireGuard;
+      wireGuard == other.wireGuard &&
+      appUpdate == other.appUpdate &&
+      activityStats == other.activityStats;
 
   @override
   int get hashCode => Object.hash(
@@ -122,6 +134,8 @@ class SettingsView {
     wifi,
     bluetooth,
     wireGuard,
+    appUpdate,
+    activityStats,
   );
 
   /// Same view, told the screen it is drawn on.
@@ -140,5 +154,7 @@ class SettingsView {
     wifi: wifi,
     bluetooth: bluetooth,
     wireGuard: wireGuard,
+    appUpdate: appUpdate,
+    activityStats: activityStats,
   );
 }

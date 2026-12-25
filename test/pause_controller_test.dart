@@ -104,8 +104,13 @@ void main() {
     );
   });
 
-  AppInstance paused() =>
-      pausedInstance(const MenuEntry(id: 'demo', title: 'Demo', exec: 'demo'));
+  AppInstance paused() => pausedInstance(
+    const MenuEntry(
+      id: 'demo',
+      title: 'Demo',
+      exec: 'demo',
+    ).toCatalogApplication(),
+  );
 
   AppInstance running() => paused()
     ..transitionTo(LifecycleState.resuming)

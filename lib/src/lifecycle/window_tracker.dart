@@ -37,6 +37,7 @@ class WindowTracker {
   final Duration pollInterval;
 
   ({AppInstance owner, Completer<CompositorWindow> found})? _pending;
+  Future<void>? _adopting;
 
   /// True when a process of [inst] opened [window].
   bool owns(AppInstance inst, CompositorWindow window) {
@@ -84,17 +85,21 @@ class WindowTracker {
   void handleEvent(CompositorWindowEvent event) {
     _completeWait(event);
     final inst = _activeSession();
-    final current = inst?.windowId;
-    if (inst == null || current == null) return;
+    if (inst == null) return;
+    final current = inst.windowId;
     if (event.change == CompositorWindowChange.closed &&
+        current != null &&
         event.window.id == current) {
       Log.lifecycle.info('window $current of "${inst.id}" closed');
       inst.detachWindow();
     }
     if (event.change == CompositorWindowChange.opened &&
         event.window.id != current &&
+        !identical(_pending?.owner, inst) &&
+        !inst.state.isTerminal &&
+        inst.state != LifecycleState.stopping &&
         owns(inst, event.window)) {
-      unawaited(_adopt(inst, event.window));
+      _scheduleAdopt(inst, event.window);
     }
   }
 
@@ -109,14 +114,40 @@ class WindowTracker {
     }
   }
 
+  /// Serializes adoptions so rapid `opened` events complete in arrival order
+  /// and cannot race to leave an older window attached. Runs immediately when
+  /// idle.
+  void _scheduleAdopt(AppInstance inst, CompositorWindow window) {
+    final previous = _adopting;
+    final current = previous == null
+        ? _adopt(inst, window)
+        : previous.then((_) => _adopt(inst, window));
+    late final Future<void> tracked;
+    tracked = current.whenComplete(() {
+      if (identical(_adopting, tracked)) _adopting = null;
+    });
+    _adopting = tracked;
+    unawaited(tracked);
+  }
+
   /// A process of the application opened another window after the first one
   /// (an AppImage frontend that starts the real game, for instance). The
   /// newest window becomes the application's: under gamescope, the first one
   /// alone would stay on screen while the game renders unseen.
   Future<void> _adopt(AppInstance inst, CompositorWindow window) async {
+    if (!identical(_activeSession(), inst) ||
+        inst.state.isTerminal ||
+        inst.state == LifecycleState.stopping) {
+      return;
+    }
+    if (inst.windowId == window.id) return;
     try {
       await _compositor.adoptApplicationWindow(window.id);
-      if (!identical(_activeSession(), inst)) return;
+      if (!identical(_activeSession(), inst) ||
+          inst.state.isTerminal ||
+          inst.state == LifecycleState.stopping) {
+        return;
+      }
       inst.attachWindow(window);
       Log.lifecycle.info(
         'adopted window ${window.id} (pid ${window.pid}) of "${inst.id}"',

@@ -63,13 +63,14 @@ void main() {
           (ref) => [
             CatalogNodeSection(
               name: 'Apps',
-              entries: MenuSection(
-                name: 'Apps',
-                entries: [
-                  for (final title in ref.watch(_titles))
-                    MenuEntry(id: title, title: title, exec: title),
-                ],
-              ).entries,
+              entries: [
+                for (final title in ref.watch(_titles))
+                  MenuEntry(
+                    id: title,
+                    title: title,
+                    exec: title,
+                  ).toCatalogApplication(),
+              ],
             ),
           ],
         ),

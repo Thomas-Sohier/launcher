@@ -93,12 +93,6 @@ class OverlayCoordinator {
   /// A close has hidden the window: nothing of the quick menu is left.
   void noteWindowHidden() => _overlay = _overlay.windowTaken();
 
-  /// A close went through: the Guide is gone with the session.
-  void closeGuide(AppInstance inst) {
-    _overlay = _overlay.withGuide(GuideSessionState.closed);
-    _publishGuideState(inst);
-  }
-
   /// The session is forgotten.
   void reset() => _overlay = const OverlayNone();
 
@@ -304,15 +298,20 @@ class OverlayCoordinator {
         _overlay.quickMenuOpening) {
       return false;
     }
-    return _input.trackQuickMenuOpening(() => _openQuickMenu(inst));
+    return _input.trackQuickMenuOpening(
+      (isCancelled) => _openQuickMenu(inst, isCancelled),
+    );
   }
 
-  Future<bool> _openQuickMenu(AppInstance inst) async {
+  Future<bool> _openQuickMenu(
+    AppInstance inst,
+    bool Function() isCancelled,
+  ) async {
     _overlay = _overlay.beginQuickMenuOpening();
     try {
       // The Guide took over meanwhile: it owns the window and the input.
       bool guideTookOver() =>
-          _input.busy || guideState != GuideSessionState.closed;
+          _input.guideTakeover || guideState != GuideSessionState.closed;
       bool sessionGone() =>
           _host.isDisposed ||
           !_isActive(inst) ||
@@ -332,7 +331,7 @@ class OverlayCoordinator {
       }
       var shown = false;
       Object? showError;
-      if (!sessionGone() && !guideTookOver()) {
+      if (!sessionGone() && !guideTookOver() && !isCancelled()) {
         try {
           await _guideWindow?.show();
           shown = true;
@@ -348,6 +347,11 @@ class OverlayCoordinator {
         return false;
       }
       if (guideTookOver()) return false;
+      if (isCancelled()) {
+        if (shown) await _hideQuickWindow();
+        await _input.release();
+        return false;
+      }
       if (showError != null) {
         _report(LifecycleErrorKind.quickMenuUnavailable, showError, inst);
         await _input.release();
@@ -365,18 +369,21 @@ class OverlayCoordinator {
     }
   }
 
-  Future<void> closeQuickMenu() async {
-    if (!quickMenuOpen) return;
-    Log.quickMenu.info('quick menu closing');
-    _overlay = _overlay.windowTaken();
-    try {
-      await _guideWindow?.hide();
-    } catch (error) {
-      _report(LifecycleErrorKind.quickMenuStuck, error);
-    }
-    if (guideState == GuideSessionState.closed) {
-      await _input.release();
-    }
+  Future<void> closeQuickMenu() {
+    if (!_input.busy) _input.cancelQuickMenuOpening();
+    return _input.runAfterCurrent(() async {
+      if (!quickMenuOpen) return;
+      Log.quickMenu.info('quick menu closing');
+      _overlay = _overlay.windowTaken();
+      try {
+        await _guideWindow?.hide();
+      } catch (error) {
+        _report(LifecycleErrorKind.quickMenuStuck, error);
+      }
+      if (guideState == GuideSessionState.closed) {
+        await _input.release();
+      }
+    }, takeover: false);
   }
 
   // --- Return to the session (§6.8) ----------------------------------------

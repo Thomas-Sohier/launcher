@@ -24,6 +24,8 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 class _Config extends ConfigNotifier {
   _Config(this.initial);
@@ -360,9 +362,43 @@ void main() {
             PerfField.gpuClockMhz,
             PerfField.cpuBoost,
             PerfField.smtEnabled,
+            PerfField.cpuCores,
             PerfField.cpuAffinityCores,
             PerfField.epp,
           ]),
+        );
+
+        final cpuCoresSummary = buildGameConfigOverrides(
+          gameOverride: const GamePerfProfile(cpuCores: 6),
+          controllerOverride: null,
+          strings: const AppStrings('en'),
+        );
+        expect(cpuCoresSummary, hasLength(1));
+        expect(cpuCoresSummary.single.category, GameConfigCategory.performance);
+        expect(cpuCoresSummary.single.label, 'CPU cores');
+
+        expect(
+          isGameConfigItemEnabled(
+            item: GameConfigPerfItem(field: PerfField.cpuAffinityCores),
+            effectiveProfile: GamePerfProfile.empty,
+            effectiveEnhancements: const EnhancementValues(),
+            missing: const {},
+            obstacles: const {},
+            hasOverrides: false,
+          ),
+          isTrue,
+        );
+        expect(
+          isGameConfigItemEnabled(
+            item: GameConfigPerfItem(field: PerfField.cpuAffinityCores),
+            effectiveProfile: GamePerfProfile.empty,
+            effectiveEnhancements: const EnhancementValues(),
+            missing: const {},
+            obstacles: const {},
+            hasOverrides: false,
+            isSteamGame: true,
+          ),
+          isFalse,
         );
 
         final simpleOpti = buildGameConfigCategoryItems(
@@ -459,7 +495,7 @@ void main() {
           namespace: 'local',
           sourceId: 'prey',
           title: 'Prey',
-          source: CatalogSource(kind: CatalogSourceKind.local),
+          source: CatalogSource(kind: CatalogSourceKind.manual),
           launchSpec: ApplicationLaunchSpec(executable: 'prey'),
         );
         final container = ProviderContainer(
@@ -531,16 +567,226 @@ void main() {
         );
       },
     );
+
+    test(
+      'GyroFallbackCapabilities hides unsupported InputPlumber gyro rows while keeping mouse sensitivity',
+      () {
+        const inputPlumberCaps = GyroFallbackCapabilities(
+          supportsActivation: false,
+          supportsInvertY: false,
+          supportsStickSensitivity: false,
+        );
+
+        // Mouse mode: sensitivity works via speed_pps, activation & invertY hidden.
+        final mouseItems = buildGameConfigCategoryItems(
+          GameConfigCategory.controller,
+          includeResetAll: false,
+          includeControllerProfile: true,
+          includeGyroFallbackDetails: true,
+          gyroMode: GyroMode.asMouse,
+          gyroCapabilities: inputPlumberCaps,
+        );
+        expect(mouseItems.whereType<GameConfigGyroModeItem>(), hasLength(1));
+        expect(
+          mouseItems.whereType<GameConfigGyroModeItem>().single.description,
+          contains('stays active'),
+        );
+        expect(
+          mouseItems.whereType<GameConfigGyroSensitivityItem>(),
+          hasLength(1),
+        );
+        expect(mouseItems.whereType<GameConfigGyroActivationItem>(), isEmpty);
+        expect(mouseItems.whereType<GameConfigGyroInvertYItem>(), isEmpty);
+
+        // Right stick mode: all three fallback detail rows hidden.
+        final stickItems = buildGameConfigCategoryItems(
+          GameConfigCategory.controller,
+          includeResetAll: false,
+          includeControllerProfile: true,
+          includeGyroFallbackDetails: true,
+          gyroMode: GyroMode.asRightStick,
+          gyroCapabilities: inputPlumberCaps,
+        );
+        expect(stickItems.whereType<GameConfigGyroActivationItem>(), isEmpty);
+        expect(stickItems.whereType<GameConfigGyroSensitivityItem>(), isEmpty);
+        expect(stickItems.whereType<GameConfigGyroInvertYItem>(), isEmpty);
+
+        // Default full capabilities: all three rows visible in both fallback modes.
+        final fullStickItems = buildGameConfigCategoryItems(
+          GameConfigCategory.controller,
+          includeResetAll: false,
+          includeControllerProfile: true,
+          includeGyroFallbackDetails: true,
+          gyroMode: GyroMode.asRightStick,
+        );
+        expect(
+          fullStickItems.whereType<GameConfigGyroActivationItem>(),
+          hasLength(1),
+        );
+        expect(
+          fullStickItems.whereType<GameConfigGyroSensitivityItem>(),
+          hasLength(1),
+        );
+        expect(
+          fullStickItems.whereType<GameConfigGyroInvertYItem>(),
+          hasLength(1),
+        );
+
+        // Off mode hides all fallback rows regardless of capabilities.
+        final offItems = buildGameConfigCategoryItems(
+          GameConfigCategory.controller,
+          includeResetAll: false,
+          includeControllerProfile: true,
+          gyroMode: GyroMode.off,
+        );
+        expect(offItems.whereType<GameConfigGyroActivationItem>(), isEmpty);
+        expect(offItems.whereType<GameConfigGyroSensitivityItem>(), isEmpty);
+        expect(offItems.whereType<GameConfigGyroInvertYItem>(), isEmpty);
+
+        // displayScalePercent description clarifies QT/GDK vs Gamescope render res.
+        final displayScale =
+            buildGameConfigCategoryItems(
+              GameConfigCategory.graphics,
+              includeResetAll: false,
+            ).whereType<GameConfigPerfItem>().firstWhere(
+              (i) => i.field == PerfField.displayScalePercent,
+            );
+        expect(displayScale.description, contains('QT/GDK'));
+        expect(displayScale.description, contains('Gamescope'));
+
+        // buildGameConfigOverrides respects gyroCapabilities.
+        final limitedSummary = buildGameConfigOverrides(
+          gameOverride: null,
+          controllerOverride: ControllerProfile(
+            gyro: const GyroConfig(
+              mode: GyroMode.asRightStick,
+              activation: GyroActivation.holdL1,
+              sensitivityPercent: 150,
+              invertY: true,
+            ),
+          ),
+          strings: const AppStrings('en'),
+          gyroCapabilities: inputPlumberCaps,
+        );
+        expect(limitedSummary.map((e) => e.label), ['Gyro mode']);
+
+        final mouseSummary = buildGameConfigOverrides(
+          gameOverride: null,
+          controllerOverride: ControllerProfile(
+            gyro: const GyroConfig(
+              mode: GyroMode.asMouse,
+              activation: GyroActivation.holdL1,
+              sensitivityPercent: 150,
+              invertY: true,
+            ),
+          ),
+          strings: const AppStrings('en'),
+          gyroCapabilities: inputPlumberCaps,
+        );
+        expect(mouseSummary.map((e) => e.label), [
+          'Gyro mode',
+          'Gyro sensitivity',
+        ]);
+      },
+    );
+
+    test(
+      'gameConfigCategoryItemsProvider reads gyroCapabilities from controllerProfilePortProvider',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            controllerProfilePortProvider.overrideWithValue(
+              const _FakeControllerProfilePort(
+                supported: true,
+                gyroCapabilities: GyroFallbackCapabilities(
+                  supportsActivation: false,
+                  supportsInvertY: false,
+                  supportsStickSensitivity: false,
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final profiles = container.read(controllerProfilesProvider.notifier);
+        await profiles.loaded();
+        await profiles.setGlobalGyro(
+          const GyroConfig(mode: GyroMode.asMouse, sensitivityPercent: 125),
+        );
+
+        final nav = container.read(gameConfigNavProvider.notifier);
+        nav.openGlobal();
+        nav.selectCategory(
+          container
+              .read(gameConfigCategoriesProvider)
+              .indexOf(GameConfigCategory.controller),
+        );
+
+        final mouseItems = container.read(gameConfigCategoryItemsProvider);
+        expect(
+          mouseItems.whereType<GameConfigGyroSensitivityItem>(),
+          hasLength(1),
+        );
+        expect(mouseItems.whereType<GameConfigGyroActivationItem>(), isEmpty);
+        expect(mouseItems.whereType<GameConfigGyroInvertYItem>(), isEmpty);
+
+        await profiles.setGlobalGyro(
+          const GyroConfig(
+            mode: GyroMode.asRightStick,
+            sensitivityPercent: 125,
+          ),
+        );
+        final stickItems = container.read(gameConfigCategoryItemsProvider);
+        expect(stickItems.whereType<GameConfigGyroSensitivityItem>(), isEmpty);
+      },
+    );
+
+    test(
+      'PerfProfilesNotifier surfaces StoreException via toastProvider',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            perfProfileStoreProvider.overrideWithValue(_FailingPerfStore()),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(perfProfilesProvider.future);
+        final toasts = <Toast>[];
+        container.listen(toastProvider, (_, next) {
+          if (next != null) toasts.add(next);
+        });
+
+        await container
+            .read(perfProfilesProvider.notifier)
+            .setGlobalField(PerfField.cpuCores, 4);
+
+        expect(toasts, hasLength(1));
+        expect(toasts.single.isError, isTrue);
+        expect(
+          toasts.single.message,
+          contains('Could not save performance profiles'),
+        );
+        expect(toasts.single.message, contains('read-only fs'));
+      },
+    );
   });
 }
 
 class _FakeControllerProfilePort implements ControllerProfilePort {
-  const _FakeControllerProfilePort({required this.supported});
+  const _FakeControllerProfilePort({
+    required this.supported,
+    this.gyroCapabilities = const GyroFallbackCapabilities(),
+  });
 
   final bool supported;
 
   @override
   bool get isSupported => supported;
+
+  @override
+  final GyroFallbackCapabilities gyroCapabilities;
 
   @override
   Future<void> setTargetGamepad(GamepadTarget target) async {}
@@ -550,4 +796,14 @@ class _FakeControllerProfilePort implements ControllerProfilePort {
 
   @override
   Future<void> setGyroConfig(GyroConfig config) async {}
+}
+
+class _FailingPerfStore implements PerfProfileStore {
+  @override
+  Future<PerfProfiles> read() async => PerfProfiles.empty;
+
+  @override
+  Future<void> write(PerfProfiles profiles) async {
+    throw const StoreException('read-only fs');
+  }
 }

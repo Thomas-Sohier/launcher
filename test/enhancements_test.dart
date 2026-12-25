@@ -37,7 +37,7 @@ const _steam = ApplicationLaunchSpec(
 
 CatalogApplication _game({
   ApplicationLaunchSpec spec = _umu,
-  CatalogSourceKind kind = CatalogSourceKind.local,
+  CatalogSourceKind kind = CatalogSourceKind.pcGame,
 }) => CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: 'prey',
@@ -468,6 +468,35 @@ void main() {
       expect(written, isEmpty);
     });
 
+    test(
+      'manual Linux utility is left alone; manual Windows target gets enhancements',
+      () async {
+        final s = session();
+        final utility = _game(
+          kind: CatalogSourceKind.manual,
+          spec: const ApplicationLaunchSpec(executable: '/usr/bin/kodi'),
+        );
+        expect(await s.prepare(utility), same(utility));
+        expect(
+          await s.obstacle(makoOutput, utility.id, values),
+          'Not for this application',
+        );
+        expect(s.isLoaded(mako, utility.id), isFalse);
+
+        final winManual = _game(
+          kind: CatalogSourceKind.manual,
+          spec: const ApplicationLaunchSpec(
+            executable: 'umu-run',
+            arguments: ['--flag', '/games/Prey.exe'],
+            cwd: '/games',
+          ),
+        );
+        final started = await s.prepare(winManual);
+        expect(s.isLoaded(mako, started.id), isTrue);
+        expect(started.launchSpec.environment['PROTON_FSR4_UPGRADE'], '1');
+      },
+    );
+
     test('a Steam game: off by default, then through a wrapper', () async {
       final game = _game(kind: CatalogSourceKind.steam, spec: _steam);
       final s = session();
@@ -560,6 +589,18 @@ void main() {
       expect(await s.obstacle(makoLoad, game.id, values), isNull);
 
       values = const EnhancementValues({'mako': 'on'});
+      await s.refresh();
+      expect(written, isEmpty);
+    });
+
+    test('clear forgets the session so refresh is a no-op', () async {
+      final s = session();
+      await s.prepare(_game());
+      expect(s.isLoaded(mako, 'local:prey'), isTrue);
+
+      s.clear();
+      expect(s.isLoaded(mako, 'local:prey'), isFalse);
+      written.clear();
       await s.refresh();
       expect(written, isEmpty);
     });

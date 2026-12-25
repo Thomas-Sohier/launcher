@@ -211,10 +211,6 @@ class Settings extends ConfigValue {
     targetGamepad: targetGamepad ?? this.targetGamepad,
   );
 
-  /// [value] chosen for the enhancement option [key].
-  Settings withEnhancement(String key, String value) =>
-      copyWith(enhancements: {...enhancements, key: value});
-
   /// Three-way merge: a key of the file that [next] changed relative to [base]
   /// wins (or goes, when [next] no longer writes it), any other keeps its
   /// [current] value (e.g. reloaded from disk meanwhile). Done on [toMap], so
@@ -292,7 +288,6 @@ class Settings extends ConfigValue {
       'source_desktop': sources.desktop,
       'source_emulation': sources.emulation,
       'close_steam_after_game': sources.closeSteamAfterGame,
-      'enhancements': enhancements,
       'quick_pins': quickPins,
       'language': language,
       'animations': animations,

@@ -52,26 +52,7 @@ class SettingRowTile extends StatelessWidget {
       navigates: def.navigates,
       // A typed text or the summary of a page can be long.
       flexibleValue: def.opensKeyboard || def.navigates,
-      value: _pinned(context, _value(context)),
-    );
-  }
-
-  /// [value], led by a pin when the option is in the quick menu.
-  Widget _pinned(BuildContext context, Widget value) {
-    if (!settings.quickPins.contains(def.option?.key)) return value;
-    final style = context.style;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.push_pin_rounded,
-          size: style.settings.swatchSize,
-          color: style.colors.accent,
-          semanticLabel: context.launcher.strings.text('In the quick menu'),
-        ),
-        SizedBox(width: style.settings.valuePartGap),
-        value,
-      ],
+      value: _value(context),
     );
   }
 

@@ -7,6 +7,40 @@
 
 import 'package:flutter/foundation.dart';
 
+/// A user-visible storage volume (internal disk, SD card, USB drive).
+///
+/// Never carries raw OS paths (`/run/media/...`): backends translate mount
+/// points into a human-readable [label].
+@immutable
+final class StorageVolume {
+  const StorageVolume({
+    required this.label,
+    required this.freeBytes,
+    required this.totalBytes,
+    this.isRemovable = false,
+  });
+
+  final String label;
+  final int freeBytes;
+  final int totalBytes;
+  final bool isRemovable;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StorageVolume &&
+      other.label == label &&
+      other.freeBytes == freeBytes &&
+      other.totalBytes == totalBytes &&
+      other.isRemovable == isRemovable;
+
+  @override
+  int get hashCode => Object.hash(label, freeBytes, totalBytes, isRemovable);
+
+  @override
+  String toString() =>
+      'StorageVolume($label, $freeBytes/$totalBytes, removable=$isRemovable)';
+}
+
 @immutable
 class SystemInfo {
   const SystemInfo({
@@ -16,6 +50,7 @@ class SystemInfo {
     this.uptime,
     this.diskFreeBytes,
     this.diskTotalBytes,
+    this.volumes = const [],
   });
 
   /// Host name, as the machine calls itself.
@@ -34,6 +69,9 @@ class SystemInfo {
   final int? diskFreeBytes;
   final int? diskTotalBytes;
 
+  /// All detected storage volumes (internal first, then removable).
+  final List<StorageVolume> volumes;
+
   @override
   bool operator ==(Object other) =>
       other is SystemInfo &&
@@ -42,7 +80,8 @@ class SystemInfo {
       other.kernel == kernel &&
       other.uptime == uptime &&
       other.diskFreeBytes == diskFreeBytes &&
-      other.diskTotalBytes == diskTotalBytes;
+      other.diskTotalBytes == diskTotalBytes &&
+      listEquals(other.volumes, volumes);
 
   @override
   int get hashCode => Object.hash(
@@ -52,10 +91,11 @@ class SystemInfo {
     uptime,
     diskFreeBytes,
     diskTotalBytes,
+    Object.hashAll(volumes),
   );
 
   @override
   String toString() =>
       'SystemInfo($machine, $operatingSystem, $kernel, $uptime, '
-      '$diskFreeBytes/$diskTotalBytes)';
+      '$diskFreeBytes/$diskTotalBytes, volumes=${volumes.length})';
 }

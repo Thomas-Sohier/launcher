@@ -55,6 +55,7 @@ class SidebarItem extends StatelessWidget {
     required this.icon,
     required this.isCurrent,
     this.dimmed = false,
+    this.hasBadge = false,
   });
   final String title;
   final IconData icon;
@@ -64,6 +65,9 @@ class SidebarItem extends StatelessWidget {
 
   /// The cursor is elsewhere: the current item keeps its marker, not the focus.
   final bool dimmed;
+
+  /// Shows a subtle accent indicator dot on the right of the category row.
+  final bool hasBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +111,13 @@ class SidebarItem extends StatelessWidget {
                   ),
                 ),
               ),
+              if (hasBadge) ...[
+                SizedBox(width: settings.rowActionGap),
+                DecoratedBox(
+                  decoration: settings.sidebarBadge,
+                  child: SizedBox.square(dimension: settings.sidebarBadgeSize),
+                ),
+              ],
             ],
           ),
         ),

@@ -2,8 +2,9 @@
 // each system below `~/Emulation/roms/<folder>`, started by the first emulator
 // of the system that is installed (`<emulator> <rom>`, argv, no shell). A
 // system without an emulator lists nothing. Covers come from the system's
-// cover service (Switch: tinfoil.media, by title id), downloaded once into
-// [EmulatorLibrary.coverCache]; offline, tiles keep their placeholder.
+// cover service (Switch: tinfoil.media, by title id), stored once in the
+// shared content-addressed [EmulatorLibrary.artworkCache] and indexed by URL
+// in [EmulatorLibrary.coverCache]; offline, tiles keep their placeholder.
 
 import 'dart:async';
 import 'dart:io';
@@ -16,8 +17,11 @@ import 'package:switch_launcher/src/features/catalog/application/app_source_port
 import 'package:switch_launcher/src/features/catalog/application/sources/emulated_system.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/source_environment.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
+import 'package:switch_launcher/src/shared/assets/artwork_cache.dart';
 import 'package:switch_launcher/src/shared/assets/image_bytes.dart';
-import 'package:switch_launcher/src/shared/io/atomic_file.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 /// Downloads [url]; null on any failure.
 typedef CoverDownloader = Future<Uint8List?> Function(Uri url);
@@ -28,21 +32,87 @@ class EmulatorLibrary implements AppSourcePort {
     this.systems = emulatedSystems,
     this.download,
     String? coverCache,
+    String? artworkCache,
   }) : coverCache =
            coverCache ??
-           p.join(environment.dataHome, 'switch-launcher', 'covers');
+           p.join(environment.dataHome, 'switch-launcher', 'covers'),
+       artworkCache =
+           artworkCache ??
+           p.join(
+             coverCache ??
+                 p.join(environment.dataHome, 'switch-launcher', 'covers'),
+             'artwork',
+           );
 
   final SourceEnvironment environment;
   final List<EmulatedSystem> systems;
 
-  /// Null: covers already downloaded are shown, nothing new is fetched.
+  /// Null: covers already indexed in [coverCache] and present in [artworkCache]
+  /// are shown, nothing new is fetched.
   final CoverDownloader? download;
 
-  /// `<coverCache>/<system id>/<url last segments>`, kept across scans.
+  /// Directory holding the `URL → <sha1>.img` JSON index (`index.json`).
+  /// Kept outside [artworkCache] so cache pruning never deletes the index.
   final String coverCache;
+
+  /// Content-addressed artwork directory (`<sha1>.img`) shared with the tile
+  /// cache so downloaded cover bytes are stored only once on disk.
+  final String artworkCache;
+
+  /// Path to the `URL → <sha1>.img` JSON index file.
+  String get coverIndexPath => p.join(coverCache, 'index.json');
+
+  late final FileJsonStateStore<Map<String, String>> _indexStore =
+      FileJsonStateStore(
+        fileName: 'index.json',
+        path: coverIndexPath,
+        fallback: const {},
+        decode: _decodeIndex,
+        encode: (value) => value,
+        logger: Log.catalog,
+        label: 'emulator cover index',
+      );
+
+  Future<Map<String, String>>? _indexLoad;
+  Future<void> _indexWrite = Future.value();
 
   /// Dump tags in file names: `[0100152000022000]`, `(USA)`.
   static final _tags = RegExp(r'\[[^\]]*\]|\([^)]*\)');
+
+  static Map<String, String> _decodeIndex(Object? raw) {
+    if (raw is! Map) return const {};
+    return {
+      for (final entry in raw.entries)
+        if (entry.key is String && entry.value is String)
+          entry.key as String: entry.value as String,
+    };
+  }
+
+  static bool _isSafeFileName(String name) =>
+      name.isNotEmpty &&
+      name != '.' &&
+      name != '..' &&
+      p.basename(name) == name;
+
+  Future<Map<String, String>> _loadIndex() =>
+      _indexLoad ??= _indexStore.read().then(Map.of);
+
+  Future<void> _recordIndexEntry(String urlKey, String fileName) {
+    // Serialize index updates so concurrent artwork fetches never race on the
+    // sibling `.part` file or overwrite each other's entries.
+    final write = _indexWrite.then((_) async {
+      final index = await _loadIndex();
+      if (index[urlKey] == fileName) return;
+      index[urlKey] = fileName;
+      try {
+        await _indexStore.write(Map.unmodifiable(index));
+      } on StoreException {
+        // Shown this time, fetched again next scan.
+      }
+    });
+    _indexWrite = write;
+    return write;
+  }
 
   @override
   CatalogSourceKind get kind => CatalogSourceKind.emulation;
@@ -107,24 +177,27 @@ class EmulatorLibrary implements AppSourcePort {
     final system = systems.where((s) => s.id == systemId).firstOrNull;
     final url = system?.cover?.call(application.sourceId.substring(split + 1));
     if (url == null) return null;
-    final file = File(
-      p.join(coverCache, systemId, '${url.pathSegments.join('_')}.img'),
-    );
-    try {
-      if (await file.exists()) return GameArtwork(await file.readAsBytes());
-    } on FileSystemException {
-      return null;
+    final urlKey = url.toString();
+    // Look up the URL in the JSON index and read the shared content-addressed
+    // `<sha1>.img` file directly so cover bytes are stored only once on disk
+    // and rescans work offline without hitting the network.
+    final index = await _loadIndex();
+    final indexed = index[urlKey];
+    if (indexed != null && _isSafeFileName(indexed)) {
+      final file = File(p.join(artworkCache, indexed));
+      try {
+        if (await file.exists()) return GameArtwork(await file.readAsBytes());
+      } on FileSystemException {
+        return null;
+      }
     }
     final bytes = await download?.call(url);
-    if (bytes == null ||
-        bytes.length > maxArtworkBytes ||
-        !isDisplayableImage(bytes)) {
+    if (bytes == null || !isValidArtworkBytes(bytes)) {
       return null;
     }
-    try {
-      await atomicWriteBytes(file.path, bytes);
-    } on FileSystemException {
-      // Shown this time, fetched again next scan.
+    final cachedPath = await cacheArtworkBytes(artworkCache, bytes);
+    if (cachedPath != null) {
+      await _recordIndexEntry(urlKey, p.basename(cachedPath));
     }
     return GameArtwork(bytes);
   }

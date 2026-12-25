@@ -6,9 +6,10 @@ import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_por
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
-import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
@@ -27,9 +28,10 @@ class BluetoothActions {
   Future<void> powerOn() => _run(() async {
     // BlueZ cannot power an adapter the radio switch blocks; it does so by
     // itself once unblocked.
-    final radios = _ref.read(connectivityPortProvider);
-    if ((await radios.read()).bluetooth == false) {
-      await radios.setBluetooth(on: true);
+    final radios = _ref.read(connectivityProvider.notifier);
+    await radios.load();
+    if (_ref.read(connectivityProvider).bluetooth == false) {
+      await radios.set(QuickRow.bluetooth, on: true);
     } else {
       await _port.setPowered(powered: true);
     }

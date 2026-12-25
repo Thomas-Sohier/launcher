@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
+import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 /// Fed by the controller's own `onState` stream, never through a provider
@@ -28,23 +29,37 @@ class SessionFollower extends ShellInput {
 
   /// The subscriptions to cancel with the shell's.
   List<StreamSubscription<dynamic>> follow(LifecycleControllerPort ctrl) => [
-    // Orders the home rows by last launch.
-    ctrl.onState.listen((_) => _history.observe(ctrl.snapshot)),
-    // Counts the time played.
-    ctrl.onState.listen(
-      (_) => _playTime.observe(
-        ctrl.snapshot,
-        menuOverApplication:
-            ctrl.active?.entry.launchSpec.profile == AppProfile.realtime,
-      ),
-    ),
-    // Applies the game's performance profile while it runs.
-    ctrl.onState.listen((_) => _applyPerfProfile(ctrl.snapshot)),
-    // Applies the game's controller profile while it runs.
-    ctrl.onState.listen((_) => _applyControllerProfile(ctrl.snapshot)),
-    // Opens the game profile asked for during the launch.
-    ctrl.onState.listen((_) => _followProfileLatch(ctrl.snapshot)),
+    ctrl.onState.listen((_) => _onSnapshot(ctrl)),
   ];
+
+  void _onSnapshot(LifecycleControllerPort ctrl) {
+    final snapshot = ctrl.snapshot;
+    // 1. Orders the home rows by last launch.
+    _history.observe(snapshot);
+    // 2. Counts the time played.
+    _playTime.observe(
+      snapshot,
+      menuOverApplication:
+          ctrl.active?.entry.launchSpec.profile == AppProfile.realtime,
+    );
+    // 3. Applies the game's performance profile while it runs.
+    _applyPerfProfile(snapshot);
+    // 4. Applies the game's controller profile while it runs.
+    _applyControllerProfile(snapshot);
+    // 5. Clears enhancement session tracking once the session ends.
+    _clearEnhancementsIfEnded(snapshot);
+    // 6. Opens the game profile asked for during the launch.
+    _followProfileLatch(snapshot);
+  }
+
+  void _clearEnhancementsIfEnded(LifecycleSnapshot snapshot) {
+    final ended = switch (snapshot) {
+      NoSession() => true,
+      PendingLaunch() => false,
+      FollowedSession(:final state) => state.isTerminal,
+    };
+    if (ended) ref.read(enhancementSessionProvider).clear();
+  }
 
   /// `running`/`resuming` apply the game's profile; the end of the session
   /// restores it and enters transient home power-save. Best effort.

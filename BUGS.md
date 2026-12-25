@@ -64,26 +64,23 @@ Constatés le 21/12/2026, lancement décrit dans `docs/legion_go_runbook.md` §4
   au lieu de 13 à 14 %. La copie est à refaire si Bazzite met à jour le fichier
   d'origine. Le défaut est dans InputPlumber, pas encore signalé.
 
-### Réglages du gyroscope sans effet
+### Réglages du gyroscope sans effet *(corrigé le 25/12/2026)*
 
-- **Symptôme** : *Activation gyroscope* et *Inverser axe Y* ne changent rien, ni
-  *Sensibilité gyroscope* avec le mode *Stick droit*. Le gyroscope est actif en
-  permanence.
 - **Cause** : le schéma `DeviceProfile` v1 d'InputPlumber 0.86.1 n'a ni
-  condition d'activation, ni inversion, ni vitesse de stick, et refuse les clés
-  inconnues ; `inputplumber_profile.dart` ne les écrit donc pas, alors que les
-  trois réglages restent proposés.
-- **À décider** : retirer ces lignes de l'interface, ou obtenir l'effet
-  autrement.
+  condition d'activation, ni inversion Y, ni vitesse de stick.
+- **Corrigé** : `ControllerProfilePort.gyroCapabilities` expose les capacités
+  réelles du backend (`InputPlumberControllerProfile` déclare ces 3 capacités à
+  `false`). *Activation gyroscope*, *Inverser axe Y* et *Sensibilité* (hors mode
+  *Souris*, où `speed_pps` fonctionne) sont masqués automatiquement sans casser
+  `controller_profiles.json`.
 
-### Couper le pavé tactile par `FilteredEvents` : noms à corriger
+### Couper le pavé tactile par `FilteredEvents` : vérification stricte *(corrigé le 25/12/2026)*
 
-La propriété `FilteredEvents` de `CompositeDevice0` s'écrit sans `sudo`, mais
-elle remplace tout le filtre, et deux des noms annoncés par `FilterableEvents`
-sont refusés tels quels : écrire `Touchpad:RightPad:Motion` au lieu de
-`Touchpad:RightPad:Touch:Motion` (même règle pour `Button:Press`). Une entrée
-invalide peut aussi être refusée en silence (code de retour 0, erreur seulement
-dans le journal d'InputPlumber) : toujours relire la propriété après écriture.
+`InputPlumberPadSensors` normalise déjà `Touchpad:<pad>:Touch:*` vers
+`Touchpad:<pad>:*` (`Motion` et `Button:Press`) et vérifie désormais par
+relecture exacte de `FilteredEvents` que **toutes** les capacités attendues ont
+bien été appliquées (tout refus silencieux partiel lève `PadSensorsException`
+et journalise précisément les capacités refusées).
 
 ## Legion Go, relevé des journaux du 22/12/2026
 

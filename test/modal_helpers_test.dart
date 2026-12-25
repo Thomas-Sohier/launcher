@@ -54,6 +54,6 @@ CatalogApplication _app(String id) => CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: id,
   title: id,
-  source: const CatalogSource(kind: CatalogSourceKind.local),
+  source: const CatalogSource(kind: CatalogSourceKind.manual),
   launchSpec: const ApplicationLaunchSpec(executable: '/usr/bin/\$id'),
 );

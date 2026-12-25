@@ -73,30 +73,59 @@ class InputPlumberPadSensors implements PadSensorsPort {
 
   Future<void> _set(PadSensor sensor, bool on) async {
     Log.quickMenu.info('pad ${sensor.name}: ${on ? 'on' : 'off'}');
+    final targetBySource = <String, Set<String>>{};
+    final Map<String, List<String>> actual;
     try {
       final filterable = await _source.filterableEvents();
       final filtered = await _source.filteredEvents();
       final next = <String, List<String>>{};
       for (final MapEntry(key: source, value: events) in filterable.entries) {
         final silenced = {...?filtered[source]?.map(writable)};
+        final sensorCaps = <String>{};
         // Only what the source announces: one foreign name voids the write.
-        final kept = [
-          for (final event in events)
-            if (_belongs(sensor, event)
-                ? !on
-                : silenced.contains(writable(event)))
-              writable(event),
-        ];
+        final kept = <String>[];
+        for (final event in events) {
+          final name = writable(event);
+          if (_belongs(sensor, event)) {
+            sensorCaps.add(name);
+            if (!on) kept.add(name);
+          } else if (silenced.contains(name)) {
+            kept.add(name);
+          }
+        }
+        if (sensorCaps.isNotEmpty) targetBySource[source] = sensorCaps;
         if (kept.isNotEmpty) next[source] = kept;
       }
       await _source.setFilteredEvents(next);
+      // A refusal (full or partial) is only written to InputPlumber's own log:
+      // re-read the raw FilteredEvents property on every touched source.
+      actual = await _source.filteredEvents();
     } on InputPlumberException catch (error) {
       Log.quickMenu.warning('pad ${sensor.name}: failed', error);
       throw _failure(sensor);
     }
-    // A refusal is only written to InputPlumber's own log.
-    if ((await read())[sensor] != on) {
-      Log.quickMenu.warning('pad ${sensor.name}: not applied');
+    if (targetBySource.isEmpty) {
+      Log.quickMenu.warning(
+        'pad ${sensor.name}: not applied (no filterable events)',
+      );
+      throw _failure(sensor);
+    }
+    final refused = <String>[];
+    for (final MapEntry(key: source, value: expected)
+        in targetBySource.entries) {
+      final silenced = {...?actual[source]?.map(writable)};
+      for (final capability in expected) {
+        final isSilenced = silenced.contains(capability);
+        if (on ? isSilenced : !isSilenced) {
+          refused.add('$source ($capability)');
+        }
+      }
+    }
+    if (refused.isNotEmpty) {
+      Log.quickMenu.warning(
+        'pad ${sensor.name}: not applied; refused capabilities: '
+        '${refused.join(', ')}',
+      );
       throw _failure(sensor);
     }
   }

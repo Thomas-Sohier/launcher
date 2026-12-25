@@ -1,13 +1,8 @@
 // The player's choice for the controller sensors:
 // `$XDG_STATE_HOME/switch-launcher/pad_sensors.json`.
 
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
-import 'package:switch_launcher/src/shared/io/atomic_file.dart';
-import 'package:switch_launcher/src/shared/system/state_root.dart';
+import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 /// A missing or damaged file means no choice.
@@ -23,47 +18,41 @@ abstract interface class PadSensorsStore {
 
 class FilePadSensorsStore implements PadSensorsStore {
   FilePadSensorsStore({String? path, Map<String, String>? environment})
-    : path = path ?? _defaultPath(environment ?? Platform.environment);
+    : _store = FileJsonStateStore(
+        fileName: 'pad_sensors.json',
+        path: path,
+        environment: environment,
+        fallback: PadSensors.unavailable,
+        decode: _decode,
+        encode: _encode,
+      );
 
-  final String path;
+  final FileJsonStateStore<PadSensors> _store;
 
-  static String _defaultPath(Map<String, String> env) =>
-      p.join(launcherStateRoot(env), 'pad_sensors.json');
+  String get path => _store.path;
+
+  static PadSensors _decode(Object? raw) {
+    if (raw is! Map) return PadSensors.unavailable;
+    bool? flag(PadSensor sensor) => switch (raw[sensor.name]) {
+      final bool on => on,
+      _ => null,
+    };
+    return PadSensors(
+      touchpad: flag(PadSensor.touchpad),
+      gyroscope: flag(PadSensor.gyroscope),
+    );
+  }
+
+  static Object _encode(PadSensors choice) => {
+    for (final sensor in PadSensor.values) sensor.name: ?choice[sensor],
+  };
 
   @override
-  Future<PadSensors> read() async {
-    try {
-      final raw = jsonDecode(await File(path).readAsString());
-      if (raw is! Map) return PadSensors.unavailable;
-      bool? flag(PadSensor sensor) => switch (raw[sensor.name]) {
-        final bool on => on,
-        _ => null,
-      };
-      return PadSensors(
-        touchpad: flag(PadSensor.touchpad),
-        gyroscope: flag(PadSensor.gyroscope),
-      );
-    } on FileSystemException {
-      return PadSensors.unavailable;
-    } on FormatException {
-      return PadSensors.unavailable;
-    }
-  }
+  Future<PadSensors> read() => _store.read();
 
   /// Atomic: written beside, then renamed over.
   @override
-  Future<void> write(PadSensors choice) async {
-    try {
-      await atomicWriteString(
-        path,
-        jsonEncode({
-          for (final sensor in PadSensor.values) sensor.name: ?choice[sensor],
-        }),
-      );
-    } on FileSystemException catch (e) {
-      throw StoreException('$path: $e');
-    }
-  }
+  Future<void> write(PadSensors choice) => _store.write(choice);
 }
 
 class MemoryPadSensorsStore implements PadSensorsStore {

@@ -12,6 +12,9 @@ import 'package:switch_launcher/src/features/catalog/application/play_time.dart'
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/log_reader_port.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/rescue_port.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/system_health_port.dart';
 import 'package:switch_launcher/src/features/dock/application/external_display_port.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
@@ -33,7 +36,11 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_levels
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/features/screenshot/application/screenshot_port.dart';
+import 'package:switch_launcher/src/features/system/application/linux_mount_watcher.dart';
+import 'package:switch_launcher/src/features/system/application/mount_watcher_port.dart';
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
+import 'package:switch_launcher/src/features/update/application/app_update_port.dart';
+import 'package:switch_launcher/src/features/update/application/update_check_store.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
@@ -41,6 +48,7 @@ import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/connectivity_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
+import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
@@ -54,6 +62,7 @@ import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/screenshot_providers.dart';
 import 'package:switch_launcher/src/providers/system_monitor_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
+import 'package:switch_launcher/src/providers/update_providers.dart';
 
 import 'support/no_unix_sockets.dart';
 
@@ -119,5 +128,17 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createAudioRoutePort = () => const UnsupportedAudioRoute();
   // ...nor captures screenshots with grim.
   createScreenshotPort = () => const UnsupportedScreenshot();
+  // ...nor probes the developer's install dir or contacts GitHub.
+  createAppUpdatePort = () => const UnsupportedAppUpdate();
+  UpdateCheckStore.createDefault = MemoryUpdateCheckStore.new;
+  // ...nor reads host logs, inspects host services or runs rescue commands.
+  createLogReaderPort = () => const UnsupportedLogReader();
+  createSystemHealthPort = ({required inputPlumberAvailable}) =>
+      const UnsupportedSystemHealth();
+  createRescuePort = ({required onResetController, required configDir}) =>
+      const UnsupportedRescue();
+  // ...nor watches host mount directories.
+  createMountWatcherPort = () => const UnsupportedMountWatcher();
+  LinuxMountWatcher.watchDirectory = (_) => const Stream.empty();
   await testMain();
 }

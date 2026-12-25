@@ -67,7 +67,7 @@ void main() {
                 CatalogApplicationAdapter(
                   namespace: 'local',
                   sourceId: 'retroarch',
-                  source: const CatalogSource(kind: CatalogSourceKind.local),
+                  source: const CatalogSource(kind: CatalogSourceKind.manual),
                   title: 'RetroArch',
                   artwork: Uri.file(artwork),
                   launchSpec: const ApplicationLaunchSpec(

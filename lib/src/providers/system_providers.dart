@@ -7,9 +7,15 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
+import 'package:switch_launcher/src/features/games/application/games_provider.dart';
+import 'package:switch_launcher/src/features/system/application/linux_mount_watcher.dart';
 import 'package:switch_launcher/src/features/system/application/linux_system_info.dart';
+import 'package:switch_launcher/src/features/system/application/mount_watcher_port.dart';
 import 'package:switch_launcher/src/features/system/application/system_info_port.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 SystemInfoPort platformSystemInfo() {
   if (Platform.isLinux) return LinuxSystemInfo();
@@ -18,12 +24,24 @@ SystemInfoPort platformSystemInfo() {
   return const UnsupportedSystemInfo();
 }
 
+MountWatcherPort platformMountWatcher() {
+  if (Platform.isLinux) return LinuxMountWatcher();
+  return const UnsupportedMountWatcher();
+}
+
 /// Factory of the default backend. `test/flutter_test_config.dart` swaps it so
 /// no test reads the developer's `/proc` or runs `df`.
 SystemInfoPort Function() createSystemInfoPort = platformSystemInfo;
 
+/// Factory of the default mount watcher; swapped in `test/flutter_test_config.dart`.
+MountWatcherPort Function() createMountWatcherPort = platformMountWatcher;
+
 final systemInfoPortProvider = Provider<SystemInfoPort>(
   (_) => createSystemInfoPort(),
+);
+
+final mountWatcherPortProvider = Provider<MountWatcherPort>(
+  (_) => createMountWatcherPort(),
 );
 
 /// One reading per session: the About page is not a system monitor. A backend
@@ -32,3 +50,19 @@ final systemInfoPortProvider = Provider<SystemInfoPort>(
 final systemInfoProvider = FutureProvider<SystemInfo>(
   (ref) => ref.watch(systemInfoPortProvider).read(),
 );
+
+/// Refreshes disk readings and removable-media catalogues (Steam, emulation,
+/// local folders) whenever a mount appears or disappears. Mounted from
+/// `_ShellHost` via `ref.listen`.
+final mountRescanProvider = Provider<void>((ref) {
+  final watcher = ref.watch(mountWatcherPortProvider);
+  final sub = watcher.watchChanges().listen((_) {
+    Log.catalog.info('storage mount changed: refreshing library and disk info');
+    ref
+      ..invalidate(systemInfoProvider)
+      ..invalidate(appSourceTilesProvider(CatalogSourceKind.steam))
+      ..invalidate(appSourceTilesProvider(CatalogSourceKind.emulation))
+      ..invalidate(gameExecutablesProvider);
+  });
+  ref.onDispose(sub.cancel);
+});

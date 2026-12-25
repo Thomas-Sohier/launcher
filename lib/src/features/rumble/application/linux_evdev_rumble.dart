@@ -23,6 +23,7 @@ const int _ffGainWordIndex = ffGain ~/ _bitsPerWord64;
 const int _ffGainBitInWord = ffGain % _bitsPerWord64;
 final _hexWordPattern = RegExp(r'^[0-9a-fA-F]+$');
 
+typedef EvdevHasDevices = bool Function(String sysInputDir);
 typedef EvdevListEventNodes = Future<List<String>> Function(String sysInputDir);
 typedef EvdevReadCapability = Future<String?> Function(String path);
 typedef EvdevWriteEvent = Future<void> Function(String path, Uint8List bytes);
@@ -68,6 +69,29 @@ bool hasFfGainCapability(String ffHex) {
   return (target & (BigInt.one << _ffGainBitInWord)) != BigInt.zero;
 }
 
+bool _defaultHasDevices(String sysInputDir) {
+  final dir = Directory(sysInputDir);
+  if (!dir.existsSync()) return false;
+  try {
+    for (final entity in dir.listSync(followLinks: false)) {
+      final name = p.basename(entity.path);
+      if (!name.startsWith('event')) continue;
+      final capFile = File(
+        p.join(sysInputDir, name, 'device', 'capabilities', 'ff'),
+      );
+      if (!capFile.existsSync()) continue;
+      try {
+        if (hasFfGainCapability(capFile.readAsStringSync())) return true;
+      } on FileSystemException {
+        continue;
+      }
+    }
+  } on FileSystemException {
+    return false;
+  }
+  return false;
+}
+
 Future<List<String>> _defaultListEventNodes(String sysInputDir) async {
   final dir = Directory(sysInputDir);
   if (!await dir.exists()) return const [];
@@ -104,10 +128,14 @@ class LinuxEvdevRumble {
   LinuxEvdevRumble({
     this.sysInputDir = defaultSysInputDir,
     this.devInputDir = defaultDevInputDir,
+    EvdevHasDevices? hasDevices,
     EvdevListEventNodes? listEventNodes,
     EvdevReadCapability? readCapability,
     EvdevWriteEvent? writeEvent,
-  }) : _listEventNodes = listEventNodes ?? _defaultListEventNodes,
+  }) : _hasDevices =
+           hasDevices ??
+           (listEventNodes == null ? _defaultHasDevices : (_) => false),
+       _listEventNodes = listEventNodes ?? _defaultListEventNodes,
        _readCapability = readCapability ?? _defaultReadCapability,
        _writeEvent = writeEvent ?? _defaultWriteEvent;
 
@@ -116,9 +144,20 @@ class LinuxEvdevRumble {
 
   final String sysInputDir;
   final String devInputDir;
+  final EvdevHasDevices _hasDevices;
   final EvdevListEventNodes _listEventNodes;
   final EvdevReadCapability _readCapability;
   final EvdevWriteEvent _writeEvent;
+
+  /// True when at least one `event*` node advertises `FF_GAIN`.
+  bool hasDevices() {
+    try {
+      return _hasDevices(sysInputDir);
+    } on FileSystemException catch (e) {
+      Log.app.warning('rumble: could not scan evdev nodes in $sysInputDir', e);
+      return false;
+    }
+  }
 
   /// Writes `EV_FF` / `FF_GAIN` for [intensity] to every `event*` node
   /// advertising `FF_GAIN`, returning the number of devices updated.
@@ -168,7 +207,7 @@ class CompositeRumble implements RumblePort {
   final LinuxEvdevRumble external;
 
   @override
-  bool isAvailable() => primary.isAvailable();
+  bool isAvailable() => primary.isAvailable() || external.hasDevices();
 
   @override
   Future<RumbleIntensity?> read() => primary.read();

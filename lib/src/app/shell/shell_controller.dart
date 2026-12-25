@@ -43,6 +43,7 @@ import 'package:switch_launcher/src/features/power/models/power_confirm_state.da
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_exit_confirm_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
@@ -82,6 +83,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late PowerMenuInput _power;
   late OptionsMenuInput _options;
   late SessionSwitchInput _sessionSwitch;
+  late SessionExitConfirmInput _sessionExitConfirm;
   late QuickMenuInput _quickMenu;
   late SwitchGameInput _switchGame;
   late CloseGameInput _closeGame;
@@ -106,6 +108,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _power = PowerMenuInput(ref);
     _options = OptionsMenuInput(ref, this);
     _sessionSwitch = SessionSwitchInput(ref);
+    _sessionExitConfirm = SessionExitConfirmInput(ref);
     _quickMenu = QuickMenuInput(ref);
     _overlay = OverlayInput(ref, _quickMenu);
     _switchGame = SwitchGameInput(ref);
@@ -233,10 +236,19 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
 
   /// Une fois par notifier : avertissements et profil de performance.
   void _startUp() {
-    // Avertissement Sway après initialisation
-    final warning = ref.read(compositorWarningProvider);
-    if (warning != null) {
-      scheduleMicrotask(() => _feedback.error(warning));
+    // Avertissement compositeur après initialisation (traduit si structuré).
+    final rawWarning = ref.read(compositorWarningProvider);
+    if (rawWarning != null) {
+      final failure = ref.read(compositorBootFailureProvider);
+      scheduleMicrotask(() {
+        if (!ref.mounted) return;
+        final message = failure == null
+            ? rawWarning
+            : failure.detail == null || failure.detail!.isEmpty
+            ? _feedback.strings.text(failure.reasonKey)
+            : _feedback.strings.labelled(failure.reasonKey, failure.detail!);
+        _feedback.error(message);
+      });
     } else if (ref.read(configProvider.notifier).startupError
         case final error?) {
       scheduleMicrotask(
@@ -247,6 +259,22 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
           ),
         ),
       );
+    } else {
+      final bootWarnings = ref.read(compositorBootWarningsProvider);
+      if (bootWarnings.isNotEmpty) {
+        scheduleMicrotask(() {
+          if (!ref.mounted) return;
+          for (final w in bootWarnings) {
+            final text = switch (w) {
+              CompositorWarning.secondaryXwaylandUnavailable =>
+                _feedback.strings.text(
+                  'Secondary Xwayland unavailable; some Steam games may not appear',
+                ),
+            };
+            _feedback.say(text, severity: ToastSeverity.error);
+          }
+        });
+      }
     }
 
     // Restore saved global performance profile (CPU boost, SMT, CPU cores,
@@ -380,6 +408,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         _options.handle(key, menu);
       case final SessionSwitchState prompt:
         _sessionSwitch.handle(key, prompt);
+      case final SessionExitConfirmState prompt:
+        _sessionExitConfirm.handle(key, prompt);
       case final SwitchGameState list:
         _switchGame.handle(key, list);
       case final CloseGameState prompt:
@@ -566,7 +596,11 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         ref.read(overlayProvider.notifier).show();
       case ControllerSignal.home:
       case ControllerSignal.error:
-        // `home` also ends a return to the game, which keeps its profile.
+        // Kept here even though SessionFollower handles terminal states:
+        // SessionFollower intentionally skips enterHome() when guideState is
+        // `retained`, so this covers returning to the launcher with a retained
+        // session (and `home` also ends a return to the game, which keeps its
+        // profile).
         if (!_applicationOnScreen) {
           unawaited(ref.read(perfProfileApplierProvider).enterHome());
         }

@@ -202,7 +202,8 @@ their respective publishers; no game is provided with this project.</sub>
   *Settings › System › Low battery warning* (*Off*, or **5% to 25%** in 5%
   steps, 15% by default; plus a 5% critical alert when above 5%), and a
   separate *Controller low battery warning* (*Off*, or **5% to 25%** in 5%
-  steps, 25% by default) when a controller gets low — visible over the game
+  steps, 25% by default, also available on desktops without a host battery)
+  when a controller gets low — visible over the game
   without pausing it or taking its controls. *Settings › System › Auto
   eco mode* (off by default) can also cap power (TDP, 10 W by default), frame
   rate (30 FPS by default) and refresh rate (60 Hz) once the battery drops
@@ -274,7 +275,8 @@ their respective publishers; no game is provided with this project.</sub>
   - **MAKO** ([frame generation](https://github.com/eugeniosegala/MAKO), to be
     installed yourself): a **target** (60, 90, 120, 144 FPS or the screen's
     refresh rate) or a **multiplier** (×2, ×3, ×4), adjustable while playing.
-  - MAKO covers the games in your folders, applications added by hand and
+  - MAKO covers the games in your folders, Windows applications added by hand
+    (`.exe` / Wine / Proton, regardless of argument order) and
     emulators (choose Vulkan in the emulator). **Flatpak** applications too, once
     [MAKO's Flatpak extension](https://github.com/eugeniosegala/MAKO/blob/main/engine/docs/FLATPAK-GUIDE.md)
     is installed and *Flatpak applications too* is turned on; their permissions
@@ -292,25 +294,52 @@ their respective publishers; no game is provided with this project.</sub>
   `hidden_entries`) and *Close software* (if running).
 
 ### Status bar & profile
-- **Profile**: name (`user_name`, typed with the virtual keyboard) and avatar
+- **Profile**: name (`user_name`, typed with the virtual keyboard), avatar
   (colored initial or a picture chosen in *Settings › Profile › Choose a
-  picture…*).
+  picture…*), and *Activity statistics* (total play time, played games count,
+  top 5 most played and 5 most recently launched games from `play_time.json` and
+  `history.json`).
 - **Indicators**: clock (24 h / 12 h / hidden), short date, network (wired /
   Wi-Fi / offline), machine battery and wireless controllers' batteries. Each
   item is set in the *Settings › Home › Status bar* sub-menu.
-- **System information**: *Settings › System › System information* shows,
-  read-only, the machine, system, kernel, uptime, disk, resolution and IP
-  address. *Screen off*, *Auto sleep*, *Smart dock mode*, *Charge limit*,
+- **System information, updates & diagnostics**: *Settings › System › System
+  information* shows, read-only, the machine, system, kernel, uptime, internal
+  disk, external/removable storage volumes (microSD / USB, deduplicated on
+  Bazzite/ostree, with automatic library and disk refresh when media are
+  mounted or removed), resolution and IP address. *Settings › System › Software
+  update* checks GitHub Releases (plus a silent passive check at most once
+  every 24 h that shows a subtle accent badge on the dock *Settings* button and
+  *System* sidebar category when a release is ready), downloads and verifies
+  the SHA-256 checksum, preserves the previous bundle (`.prev`) and marks the
+  update pending until the new build stays healthy for 15 s (`boot_ok`), and
+  restarts the launcher service (asking confirmation first if a game is paused).
+  On Bazzite (`start-embedder.sh`), two rapid crashes under a pending update
+  roll back automatically to `.prev`, three rapid crashes fall back to KDE
+  Desktop, and exiting always restores InputPlumber (`InterceptMode = 1`) and
+  relights the screens. *Settings › System › Diagnostics & rescue* provides an
+  in-app *Logs* viewer (`launcher.log`, filterable by level and domain),
+  *System health* checks (InputPlumber, compositor, NetworkManager, UPower,
+  `umu-run`, MAKO, memory cgroup, storage), and controller-driven rescue
+  actions (*Reset controller*, *Force stop Steam*, *Export config backup*).
+  *Screen off*, *Auto sleep*, *Smart dock mode*, *Charge limit*,
   *Low battery warning*, *Auto eco mode* (which also switches EPP to `power`
   when available) and *AC / Battery profile* live in
   *Settings › Power & display* (hidden automatically when none of those
   capabilities exist on the machine). *Settings › Controllers* also lets you
   pick the *Virtual controller* target (`Xbox 360` or `DualSense` on
-  InputPlumber without creating duplicate virtual devices), configure *Gyro
-  mode* (Native, Mouse or Right stick fallback), keep displaying unmatched
+  InputPlumber without creating duplicate virtual devices; `controller_profiles.json`
+  is the single source of truth), configure *Gyro
+  mode* (Native, Mouse or Right stick fallback; unsupported activation,
+  invert-Y and stick-sensitivity controls are hidden automatically on
+  InputPlumber 0.86.1 while keeping mouse sensitivity), keep displaying unmatched
   detachable L/R controller
   batteries, and per-game target/back-paddle overrides are stored in
   `controller_profiles.json` and applied/restored automatically per session.
+  *Game configuration › Performance › Advanced* also exposes *CPU cores*
+  (logical cores kept online); *CPU affinity* is automatically disabled on
+  Steam games. Hardware performance reads/writes are serialized through a single
+  re-entrant queue (`PerfProfileApplier`) so live edits, eco caps and restores
+  do not race or flicker.
   Joystick ring LEDs show low-battery (red), Eco Max, and charging feedback
   when not set to *Off*, and rumble intensity also writes Linux `EV_FF` /
   `FF_GAIN` for compatible external controllers.
@@ -327,7 +356,7 @@ their respective publishers; no game is provided with this project.</sub>
 | **B** | Back / close a menu |
 | **X** | *Options* menu of the tile (*Informations*, *Remove*, *Close*) |
 | **Y** | Pin to / unpin from favorites (or show hidden folders in a file browser); in the Guide menu, the quick menu and during a startup: game profile |
-| **L / R** or **+ / −** | Change section (in the quick menu, **L/R** switch between *Controls* and *Performance* and **+ / −** open help; in *All software*, **L/R** filter, **+** cycles sort, **−** opens search; large step on the numeric values of *Settings*) |
+| **L / R** or **+ / −** | Change section (on the home screen, **−** jumps straight into library search and cancelling an empty search returns to home; in the quick menu, **L/R** switch between *Controls* and *Performance* and **+ / −** open help; in *All software*, **L/R** filter, **+** cycles sort, **−** opens search; large step on the numeric values of *Settings*) |
 | **Guide** | Open the Guide menu (can be configured and learned in *Settings › Controllers*) |
 | **Legion L / Legion R** (`F1` on a keyboard) | Legion Go (InputPlumber): Guide / **Quick menu** |
 | **Volume + / −** | ±5% of the system volume (`wpctl`), shown by a small indicator at the top left (same for brightness) |
@@ -635,6 +664,7 @@ dart run tool/check.dart                        # format + analyze + package, ap
 flutter test --update-goldens test/screenshot_test.dart  # UI previews in test/goldens/
 dart run tool/rebuild_bench/run.dart            # widgets rebuilt per action (headless Sway)
 dart run tool/play_sounds.dart                  # listen to the synthesized sounds (--wav <folder>)
+dart run tool/publish_release.dart              # package and publish a Linux x86_64 GitHub Release
 ```
 
 The C++ tests of `native/daemon` and `native/embedder` (without the Flutter

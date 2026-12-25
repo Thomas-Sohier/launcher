@@ -34,23 +34,16 @@ final _catalogPartsProvider = Provider<_CatalogParts>((ref) {
   // entry, the catalogue skips it.
   final hidden = ref.watch(hiddenEntryIdsProvider);
   final library = ref.watch(gameLibraryPortProvider);
-  CatalogApplicationAdapter localApplication(MenuEntry entry) =>
-      CatalogApplicationAdapter(
-        namespace: 'local',
-        sourceId: entry.id,
-        source: const CatalogSource(kind: CatalogSourceKind.local),
-        title: entry.title,
-        subtitle: entry.subtitle,
-        badge: entry.badge,
-        artwork: entry.artwork,
-        launchSpec: manualLaunchSpec(entry, library),
-      );
   final configuredLocal = configured
       .map(
         (section) => CatalogApplicationSection(
           name: section.name,
           entries: section.entries
-              .map(localApplication)
+              .map(
+                (entry) => entry.toCatalogApplication(
+                  launchSpec: manualLaunchSpec(entry, library),
+                ),
+              )
               .where((application) => !hidden.contains(application.id))
               .toList(growable: false),
         ),

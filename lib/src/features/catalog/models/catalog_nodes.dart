@@ -2,10 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 
-/// `CatalogSource.groupId` (and id namespace) of the games found in the game
-/// folders: local entries that are not user additions.
-const gamesGroupId = 'games';
-
 abstract interface class CatalogFolder implements CatalogNode {
   List<CatalogNode> get children;
 }

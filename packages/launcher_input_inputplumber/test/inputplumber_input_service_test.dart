@@ -1101,6 +1101,119 @@ void main() {
       },
     );
   });
+
+  group('reset()', () {
+    test(
+      'refreshes composite device and reapplies targets, profile and mode '
+      'without duplicating subscriptions',
+      () async {
+        final src = FakeSource();
+        final svc = InputPlumberInputService(source: src);
+        addTearDown(svc.dispose);
+
+        // Safe no-op before start.
+        await svc.reset();
+        expect(src.refreshes, 0);
+
+        await svc.start([Binding.defaultGuide]);
+        await svc.setTargetGamepad('ds5');
+        await svc.setPaddleMappings({'LeftPaddle1': 'South'});
+        await svc.setApplicationForeground(foreground: true);
+
+        final keys = <NavEvent>[];
+        svc.onKey.listen(keys.add);
+        // Simulate a stuck held key before reset.
+        src.controller.add(const InputPlumberEvent('ui_down', 1));
+        await pump();
+
+        src.targets.clear();
+        src.loadedProfileYamls.clear();
+        src.modes.clear();
+        src.activations.clear();
+
+        // Repeated sequential resets remain idempotent and never duplicate
+        // event subscriptions.
+        await svc.reset();
+        await svc.reset();
+
+        expect(src.refreshes, 2);
+        expect(src.targets, [
+          ['ds5', 'keyboard', 'mouse'],
+          ['ds5', 'keyboard', 'mouse'],
+        ]);
+        expect(src.loadedProfileYamls, hasLength(2));
+        expect(src.loadedProfileYamls.last, contains('button: South'));
+        expect(src.activations, hasLength(2));
+        expect(src.modes, [InterceptMode.pass, InterceptMode.pass]);
+
+        // Held key was released once on the first reset.
+        expect(keys.map((e) => (e.key, e.pressed)), [
+          (NavKey.down, true),
+          (NavKey.down, false),
+        ]);
+
+        // Subsequent events arrive exactly once (no duplicate D-Bus listener).
+        keys.clear();
+        src.controller
+          ..add(const InputPlumberEvent('ui_accept', 1))
+          ..add(const InputPlumberEvent('ui_accept', 0));
+        await pump();
+        expect(keys.map((e) => (e.key, e.pressed)), [
+          (NavKey.a, true),
+          (NavKey.a, false),
+        ]);
+
+        // Safe no-op after dispose.
+        await svc.dispose();
+        await svc.reset();
+        expect(src.refreshes, 2);
+      },
+    );
+
+    test('coalesces concurrent reset calls and propagates failures', () async {
+      final gate = Completer<void>();
+      final src = _SlowRefreshSource(gate);
+      final svc = InputPlumberInputService(source: src);
+      addTearDown(svc.dispose);
+      await svc.start([]);
+
+      src.targets.clear();
+      src.modes.clear();
+
+      final first = svc.reset();
+      final second = svc.reset();
+      gate.complete();
+      await Future.wait([first, second]);
+
+      expect(src.refreshes, 1);
+      expect(src.targets, hasLength(1));
+      expect(src.modes, [InterceptMode.always]);
+
+      // D-Bus error during reset surfaces to caller and error stream.
+      final errors = <String>[];
+      svc.onError.listen((e) => errors.add(e.message));
+      src.failTargets = true;
+      await expectLater(svc.reset(), throwsA(isA<InputPlumberException>()));
+      await pump();
+      expect(errors, isNotEmpty);
+    });
+  });
+}
+
+class _SlowRefreshSource extends FakeSource {
+  _SlowRefreshSource(this.gate);
+
+  final Completer<void> gate;
+  bool _gated = true;
+
+  @override
+  Future<void> refresh() async {
+    if (_gated) {
+      _gated = false;
+      await gate.future;
+    }
+    await super.refresh();
+  }
 }
 
 class _GatedModeSource extends FakeSource {

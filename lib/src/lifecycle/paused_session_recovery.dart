@@ -52,6 +52,7 @@ class PausedSessionRecovery {
       return false;
     }
     if (!_process.matches(session)) {
+      await _clear('Could not clear stale paused session');
       _report(
         LifecycleErrorKind.pausedSessionLost,
         'Paused session identity no longer matches; no signal was sent.',

@@ -87,6 +87,29 @@ void main() {
       expect(spec.cwd, '/games/Prey/x64/Release');
     });
 
+    test(
+      'a .exe with prepended flags still gets runner env and processTree',
+      () {
+        final library = LinuxGameLibrary(
+          windowsRunner: '/usr/bin/umu-run',
+          environment: const {'HOME': '/home/u'},
+        );
+        const entry = MenuEntry(
+          id: 'prey',
+          title: 'Prey',
+          exec: '/usr/bin/umu-run',
+          args: ['--some-flag', '/games/Prey/x64/Release/Prey.exe', '-dx12'],
+        );
+
+        final spec = manualLaunchSpec(entry, library);
+
+        expect(spec.environment['GAMEID'], 'umu-default');
+        expect(spec.environment['PROTONPATH'], 'GE-Proton');
+        expect(spec.processTree, isTrue);
+        expect(spec.arguments, entry.args);
+      },
+    );
+
     test('another runner or a native program keeps its own command', () {
       final library = LinuxGameLibrary(
         windowsRunner: 'umu-run',
@@ -171,6 +194,78 @@ void main() {
         throwsA(isA<GameLibraryException>()),
       );
     });
+
+    test(
+      'FileSystemException is translated to GameLibraryException keys',
+      () async {
+        final lib = LinuxGameLibrary(environment: const {});
+
+        await expectLater(
+          manualEntry('${dir.path}/missing.desktop', lib),
+          throwsA(
+            isA<GameLibraryException>().having(
+              (e) => e.message,
+              'message',
+              'File not found',
+            ),
+          ),
+        );
+
+        await expectLater(
+          manualEntry(
+            '/root/secret.desktop',
+            lib,
+            readText: (_) async => throw const FileSystemException(
+              'Cannot open file',
+              '/root/secret.desktop',
+              OSError('Permission denied', 13),
+            ),
+          ),
+          throwsA(
+            isA<GameLibraryException>().having(
+              (e) => e.message,
+              'message',
+              'Permission denied',
+            ),
+          ),
+        );
+
+        await expectLater(
+          manualEntry(
+            '/tmp/broken.desktop',
+            lib,
+            readText: (_) async => throw const FileSystemException(
+              'I/O error',
+              '/tmp/broken.desktop',
+              OSError('Input/output error', 5),
+            ),
+          ),
+          throwsA(
+            isA<GameLibraryException>().having(
+              (e) => e.message,
+              'message',
+              'Could not read file',
+            ),
+          ),
+        );
+
+        await expectLater(
+          manualEntry(
+            '/tmp/bad_utf8.desktop',
+            lib,
+            readText: (_) async =>
+                throw const FileSystemException('Failed to decode data'),
+          ),
+          throwsA(
+            isA<GameLibraryException>().having(
+              (e) => e.message,
+              'message',
+              'Could not read file',
+            ),
+          ),
+        );
+      },
+    );
   });
 
   test('a refused .desktop is explained in French', () async {

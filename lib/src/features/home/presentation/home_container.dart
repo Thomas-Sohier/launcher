@@ -27,6 +27,7 @@ import 'package:switch_launcher/src/features/overlay/presentation/pause_overlay.
 import 'package:switch_launcher/src/features/power/presentation/power_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/power/presentation/power_menu.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.dart';
+import 'package:switch_launcher/src/features/session_switch/presentation/session_exit_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/session_switch/presentation/session_switch_dialog.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
@@ -71,6 +72,7 @@ class HomeContainer extends ConsumerWidget {
             const Positioned.fill(child: PowerConfirmDialog()),
             const Positioned.fill(child: OptionsMenu()),
             const Positioned.fill(child: SessionSwitchDialog()),
+            const Positioned.fill(child: SessionExitConfirmDialog()),
           ],
         ],
       ),
@@ -233,6 +235,9 @@ class _HomeFooterHost extends ConsumerWidget {
           ref.watch(focusProvider.select((s) => s.sections.length > 1)),
       filterLabel: filter,
       showLibraryHints: inLibrary,
+      showQuickSearch:
+          !inLibrary &&
+          ref.watch(focusProvider.select((s) => s.library != null)),
       showTileActions: ref.watch(
         focusProvider.select(
           (s) =>

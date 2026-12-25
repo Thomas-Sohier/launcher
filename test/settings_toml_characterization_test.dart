@@ -186,12 +186,6 @@ const _everyKeyLoaded = <String, dynamic>{
     r'''source_desktop''': true,
     r'''source_emulation''': false,
     r'''close_steam_after_game''': false,
-    r'''enhancements''': {
-      r'''fsr4''': r'''on''',
-      r'''mako''': r'''on''',
-      r'''optiscaler''': r'''off''',
-      r'''level''': r'''2''',
-    },
     r'''quick_pins''': [r'''fsr4''', r'''mako_output'''],
     r'''language''': r'''fr''',
     r'''animations''': false,
@@ -283,13 +277,7 @@ battery_tdp_watts = 12
 battery_refresh_rate = 144
 target_gamepad = 'ds5'
 smart_dock_enabled = true
-quick_menu_complete = true
-
-[settings.enhancements]
-fsr4 = 'on'
-mako = 'on'
-optiscaler = 'off'
-level = '2'""";
+quick_menu_complete = true""";
 
 const _invalidLoaded = <String, dynamic>{
   r'''settings''': {
@@ -327,7 +315,6 @@ const _invalidLoaded = <String, dynamic>{
     r'''source_desktop''': false,
     r'''source_emulation''': true,
     r'''close_steam_after_game''': true,
-    r'''enhancements''': {r'''fsr4''': r'''on'''},
     r'''quick_pins''': [r'''mako_output'''],
     r'''language''': r'''auto''',
     r'''animations''': true,
@@ -417,10 +404,7 @@ battery_tdp_watts = 15
 battery_refresh_rate = 60
 target_gamepad = 'xb360'
 smart_dock_enabled = false
-quick_menu_complete = false
-
-[settings.enhancements]
-fsr4 = 'on'""";
+quick_menu_complete = false""";
 
 const _emptyLoaded = <String, dynamic>{
   r'''settings''': {
@@ -458,7 +442,6 @@ const _emptyLoaded = <String, dynamic>{
     r'''source_desktop''': false,
     r'''source_emulation''': true,
     r'''close_steam_after_game''': true,
-    r'''enhancements''': <String, String>{},
     r'''quick_pins''': [r'''mako_output'''],
     r'''language''': r'''auto''',
     r'''animations''': true,
@@ -548,9 +531,7 @@ battery_tdp_watts = 15
 battery_refresh_rate = 60
 target_gamepad = 'xb360'
 smart_dock_enabled = false
-quick_menu_complete = false
-
-[settings.enhancements]""";
+quick_menu_complete = false""";
 
 const _badValueOutcomes = <String, String>{
   r'''background''':
@@ -617,7 +598,6 @@ const _badValueOutcomes = <String, String>{
       r'''throws | true | throws | throws | throws | throws | throws''',
   r'''close_steam_after_game''':
       r'''throws | true | throws | throws | throws | throws | throws''',
-  r'''enhancements''': r'''{} | {} | {} | {} | {} | {} | {}''',
   r'''quick_pins''':
       r'''[mako_output] | [mako_output] | [mako_output] | [mako_output] | [mako_output] | [mako_output] | [a, 1]''',
   r'''language''': r'''auto | auto | auto | auto | auto | auto | auto''',

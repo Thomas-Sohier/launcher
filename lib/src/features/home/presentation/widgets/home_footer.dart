@@ -20,6 +20,7 @@ class HomeFooter extends StatelessWidget {
     this.showTileActions = false,
     this.filterLabel,
     this.showLibraryHints = false,
+    this.showQuickSearch = false,
     this.battery,
   });
 
@@ -43,6 +44,9 @@ class HomeFooter extends StatelessWidget {
 
   /// Shows the − Search / + Sort hints inside the "All software" grid.
   final bool showLibraryHints;
+
+  /// Shows the − Search hint on the home screen to jump straight into search.
+  final bool showQuickSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +144,12 @@ class HomeFooter extends StatelessWidget {
                               ControllerHint(
                                 button: '+',
                                 label: strings.text('Sort'),
+                              ),
+                              SizedBox(width: gap * 1.2),
+                            ] else if (showQuickSearch) ...[
+                              ControllerHint(
+                                button: '−',
+                                label: strings.text('Search'),
                               ),
                               SizedBox(width: gap * 1.2),
                             ],

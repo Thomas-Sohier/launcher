@@ -5,6 +5,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/main.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
@@ -52,10 +53,16 @@ void main() {
           const Settings(statusBar: StatusBarSettings(showClock: false)),
         ),
         assetsRootProvider.overrideWithValue('/unused'),
-        sectionsProvider.overrideWithValue(const [
-          MenuSection(
+        sectionsProvider.overrideWithValue([
+          CatalogApplicationSection(
             name: 'First',
-            entries: [MenuEntry(id: 'one', title: 'One', exec: 'one')],
+            entries: [
+              const MenuEntry(
+                id: 'one',
+                title: 'One',
+                exec: 'one',
+              ).toCatalogApplication(),
+            ],
           ),
         ]),
         powerPortProvider.overrideWithValue(power),

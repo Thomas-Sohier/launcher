@@ -34,12 +34,16 @@ class GuideInputCoordinator {
 
   bool _held = false;
   int _generation = 0;
+  int _quickMenuGeneration = 0;
+  bool _quickMenuCancelled = false;
+  bool _guideTakeover = false;
   Future<void>? _operation;
   Future<bool>? _quickMenuOpening;
 
   bool get held => _held;
   InputIsolationService? get service => _service;
   bool get busy => _operation != null;
+  bool get guideTakeover => _guideTakeover;
 
   Future<bool> acquire() async {
     final service = _service;
@@ -106,19 +110,33 @@ class GuideInputCoordinator {
       await _settle(current);
       return;
     }
-    await _track(_runAfterQuickMenu(body));
+    _guideTakeover = true;
+    try {
+      await _track(_runAfterQuickMenu(body));
+    } finally {
+      _guideTakeover = false;
+    }
   }
 
   /// Waits for any in-flight Guide operation, then runs [body]. With [track]
   /// the body itself becomes the current Guide operation and waits for any
-  /// in-flight quick menu opening after claiming the slot.
+  /// in-flight quick menu opening after claiming the slot. When [takeover] is
+  /// false (e.g. closing the quick menu), an in-flight quick menu opening is
+  /// not told that the Guide took over its grab.
   Future<void> runAfterCurrent(
     Future<void> Function() body, {
     bool track = true,
+    bool takeover = true,
   }) async {
     await waitIdle();
     if (track) {
-      await _track(_runAfterQuickMenu(body));
+      final previous = _guideTakeover;
+      if (takeover) _guideTakeover = true;
+      try {
+        await _track(_runAfterQuickMenu(body));
+      } finally {
+        _guideTakeover = previous;
+      }
     } else {
       await body();
     }
@@ -126,14 +144,27 @@ class GuideInputCoordinator {
 
   /// Tracks a quick menu opening separately from [_operation] so Guide presses
   /// wait and take over instead of being dropped, and closes/exits do not wait.
-  Future<bool> trackQuickMenuOpening(Future<bool> Function() body) async {
+  Future<bool> trackQuickMenuOpening(
+    Future<bool> Function(bool Function() isCancelled) body,
+  ) async {
     if (_quickMenuOpening != null) return false;
-    final opening = body();
+    final gen = ++_quickMenuGeneration;
+    _quickMenuCancelled = false;
+    bool isCancelled() => _quickMenuCancelled || gen != _quickMenuGeneration;
+    final opening = body(isCancelled);
     _quickMenuOpening = opening;
     try {
       return await opening;
     } finally {
       if (identical(_quickMenuOpening, opening)) _quickMenuOpening = null;
+    }
+  }
+
+  /// Marks any in-flight quick menu opening as cancelled so it cleans up its
+  /// grab and window instead of opening once its pending acquire/show settles.
+  void cancelQuickMenuOpening() {
+    if (_quickMenuOpening != null) {
+      _quickMenuCancelled = true;
     }
   }
 

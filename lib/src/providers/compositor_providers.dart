@@ -15,9 +15,10 @@ import 'package:launcher_gamescope/launcher_gamescope.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
-import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/cpu_affinity/cpu_affinity_strategy.dart';
+import 'package:switch_launcher/src/features/cpu_affinity/cpu_topology_port.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_connector.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -50,18 +51,45 @@ sealed class CompositorBoot {
     CompositorBootSuccess() => null,
     CompositorBootFailure(:final warning) => warning,
   };
+
+  List<CompositorWarning> get warnings => switch (this) {
+    CompositorBootSuccess(:final warnings) => warnings,
+    CompositorBootFailure() => const [],
+  };
 }
 
 class CompositorBootSuccess extends CompositorBoot {
-  const CompositorBootSuccess(this.controller);
+  const CompositorBootSuccess(this.controller, {this.warnings = const []});
+
   @override
   final LifecycleControllerPort controller;
+
+  @override
+  final List<CompositorWarning> warnings;
 }
 
+/// Échec de connexion au compositeur.
+///
+/// [warning] conserve le message complet pour compatibilité ; [reasonKey] porte
+/// la clé traduisible (`AppStrings`) et [detail] le détail technique brut.
 class CompositorBootFailure extends CompositorBoot {
-  const CompositorBootFailure(this.warning);
+  const CompositorBootFailure(
+    this.warning, {
+    this.reasonKey = defaultReasonKey,
+    this.detail,
+  });
+
+  static const defaultReasonKey =
+      'Compositor unavailable; launching apps is disabled';
+
   @override
   final String warning;
+
+  /// Clé anglaise traduisible via `AppStrings`.
+  final String reasonKey;
+
+  /// Détail technique brut (ex. message de [CompositorException]).
+  final String? detail;
 }
 
 /// Environnement de la session (surchargeable en test).
@@ -106,57 +134,83 @@ final processPortProvider = Provider<ProcessPort>((ref) {
   ref.onDispose(port.dispose);
   // Read at each launch: resolve the game's unified config once, apply
   // enhancements, and wrap the command/env with CPU affinity when requested.
-  return EnhancedProcess(port, (application) async {
-    var prepared = await ref
-        .read(enhancementSessionProvider)
-        .prepare(application);
-    final profiles = await ref.read(perfProfilesProvider.future);
-    final config = profiles.resolveConfigForGame(application.id);
-    if (config.displayScalePercent case final percent?
-        when percent >= 100 && percent <= 250) {
-      final factor = percent / 100.0;
-      final gdkScale = factor.round().clamp(1, 3);
-      final gdkDpiScale = factor / gdkScale;
-      final spec = prepared.launchSpec;
-      prepared = _AffinityPrepared(
-        prepared,
-        spec.copyWith(
-          environment: {
-            ...spec.environment,
-            'QT_SCALE_FACTOR': factor.toStringAsFixed(2),
-            'QT_AUTO_SCREEN_SCALE_FACTOR': '0',
-            'GDK_SCALE': '$gdkScale',
-            'GDK_DPI_SCALE': gdkDpiScale.toStringAsFixed(3),
-          },
-        ),
+  return EnhancedProcess(
+    port,
+    (application) async {
+      final profiles = await ref.read(perfProfilesProvider.future);
+      final config = profiles.resolveConfigForGame(application.id);
+      return applyLaunchConfig(
+        application,
+        prepareEnhancements: ref.read(enhancementSessionProvider).prepare,
+        config: config,
+        readCpuTopology: () => ref.read(cpuTopologyProvider.future),
+        exeRunner: ref.read(settingsProvider).sources.exeRunner,
       );
-      Log.process.info(
-        'display scale for "${application.id}": $percent % '
-        '(QT_SCALE_FACTOR=${factor.toStringAsFixed(2)}, '
-        'GDK_SCALE=$gdkScale, GDK_DPI_SCALE=${gdkDpiScale.toStringAsFixed(3)})',
-      );
-    }
-    final cores = config.cpuAffinityCores;
-    if (cores == null || cores <= 0) return prepared;
-    final topology = await ref.read(cpuTopologyProvider.future);
-    final cpuIds = topology.logicalCpusFor(
-      physicalCores: cores,
-      smtEnabled: config.smtEnabled ?? true,
-    );
-    if (cpuIds.isEmpty) return prepared;
-    final strategy = selectCpuAffinityStrategy(
-      prepared.launchSpec,
-      exeRunner: ref.read(settingsProvider).sources.exeRunner,
-    );
-    final nextSpec = strategy.apply(prepared.launchSpec, cpuIds);
-    if (nextSpec == prepared.launchSpec) return prepared;
-    Log.process.info(
-      'cpu affinity for "${application.id}": '
-      'cores=$cores smt=${config.smtEnabled ?? true} cpus=${cpuIds.join(',')}',
-    );
-    return _AffinityPrepared(prepared, nextSpec);
-  }, onStoreIssue: (issue) => ref.read(enhancementSessionProvider).leftOut(issue));
+    },
+    onStoreIssue: (issue) =>
+        ref.read(enhancementSessionProvider).leftOut(issue),
+  );
 });
+
+/// Prepares [application] with enhancements, display scale env vars, and CPU
+/// affinity. CPU affinity strategy is chosen from the **original**
+/// `application.launchSpec` before enhancement wrappers (such as `mako-launch`)
+/// replace the executable.
+@visibleForTesting
+Future<CatalogApplication> applyLaunchConfig(
+  CatalogApplication application, {
+  required Future<CatalogApplication> Function(CatalogApplication)
+  prepareEnhancements,
+  required GamePerfProfile config,
+  required Future<CpuTopology> Function() readCpuTopology,
+  required String exeRunner,
+  bool Function(String command)? commandExists,
+}) async {
+  var prepared = await prepareEnhancements(application);
+  if (config.displayScalePercent case final percent?
+      when percent >= 100 && percent <= 250) {
+    final factor = percent / 100.0;
+    final gdkScale = factor.round().clamp(1, 3);
+    final gdkDpiScale = factor / gdkScale;
+    final spec = prepared.launchSpec;
+    prepared = prepared.withLaunchSpec(
+      spec.copyWith(
+        environment: {
+          ...spec.environment,
+          'QT_SCALE_FACTOR': factor.toStringAsFixed(2),
+          'QT_AUTO_SCREEN_SCALE_FACTOR': '0',
+          'GDK_SCALE': '$gdkScale',
+          'GDK_DPI_SCALE': gdkDpiScale.toStringAsFixed(3),
+        },
+      ),
+    );
+    Log.process.info(
+      'display scale for "${application.id}": $percent % '
+      '(QT_SCALE_FACTOR=${factor.toStringAsFixed(2)}, '
+      'GDK_SCALE=$gdkScale, GDK_DPI_SCALE=${gdkDpiScale.toStringAsFixed(3)})',
+    );
+  }
+  final cores = config.cpuAffinityCores;
+  if (cores == null || cores <= 0) return prepared;
+  final topology = await readCpuTopology();
+  final cpuIds = topology.logicalCpusFor(
+    physicalCores: cores,
+    smtEnabled: config.smtEnabled ?? true,
+  );
+  if (cpuIds.isEmpty) return prepared;
+  final strategy = selectCpuAffinityStrategy(
+    application.launchSpec,
+    exeRunner: exeRunner,
+    commandExists: commandExists,
+  );
+  final nextSpec = strategy.apply(prepared.launchSpec, cpuIds);
+  if (nextSpec == prepared.launchSpec) return prepared;
+  Log.process.info(
+    'cpu affinity for "${application.id}": '
+    'cores=$cores smt=${config.smtEnabled ?? true} cpus=${cpuIds.join(',')}',
+  );
+  return prepared.withLaunchSpec(nextSpec);
+}
 
 final pausedSessionStoreProvider = Provider<PausedSessionStore>(
   (ref) => FilePausedSessionStore.forEnvironment(
@@ -186,7 +240,17 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
   ref.read(bootstrapCancellationProvider).register(close);
 
   try {
-    final connected = await ref.read(compositorConnectorProvider).connect();
+    final connector = ref.read(compositorConnectorProvider);
+    final CompositorPort connected;
+    final List<CompositorWarning> warnings;
+    if (connector is DiagnosticCompositorConnector) {
+      final result = await connector.connectWithWarnings();
+      connected = result.compositor;
+      warnings = result.warnings;
+    } else {
+      connected = await connector.connect();
+      warnings = const [];
+    }
     if (closing != null) {
       // Aborted while connecting: close() had nothing to release yet.
       await connected.close();
@@ -210,7 +274,7 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
     // launcher se présente lui-même dès que sa fenêtre existe.
     unawaited(started.presentLauncher());
     Log.app.info('compositor boot done');
-    return CompositorBootSuccess(started);
+    return CompositorBootSuccess(started, warnings: warnings);
   } catch (e, st) {
     final reason = e is CompositorException ? e.message : '$e';
     Log.app.severe('compositor unavailable, launching disabled', e, st);
@@ -218,6 +282,7 @@ final compositorBootProvider = FutureProvider<CompositorBoot>((ref) async {
     return CompositorBootFailure(
       'Compositor unavailable: $reason\n'
       'Launching apps is disabled; the menu is still navigable.',
+      detail: reason,
     );
   }
 });
@@ -298,23 +363,23 @@ final compositorWarningProvider = Provider<String?>((ref) {
   );
 });
 
-class _AffinityPrepared implements CatalogApplication {
-  const _AffinityPrepared(this._application, this.launchSpec);
+/// Détail structuré d'un échec de connexion au compositeur (null si réussi ou
+/// en cours). Permet à la couche UI de traduire [CompositorBootFailure.reasonKey].
+final compositorBootFailureProvider = Provider<CompositorBootFailure?>((ref) {
+  return ref.watch(
+    compositorBootProvider.select(
+      (async) => switch (async.value) {
+        final CompositorBootFailure failure => failure,
+        _ => null,
+      },
+    ),
+  );
+});
 
-  final CatalogApplication _application;
-
-  @override
-  final ApplicationLaunchSpec launchSpec;
-  @override
-  String get id => _application.id;
-  @override
-  String get title => _application.title;
-  @override
-  String? get subtitle => _application.subtitle;
-  @override
-  String? get badge => _application.badge;
-  @override
-  Uri? get artwork => _application.artwork;
-  @override
-  CatalogSource get source => _application.source;
-}
+/// Avertissements non bloquants émis à la connexion du compositeur (ex. second
+/// Xwayland indisponible sous gamescope).
+final compositorBootWarningsProvider = Provider<List<CompositorWarning>>((ref) {
+  return ref.watch(
+    compositorBootProvider.select((async) => async.value?.warnings ?? const []),
+  );
+});

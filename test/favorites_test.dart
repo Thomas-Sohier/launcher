@@ -363,9 +363,17 @@ favorite_entries = ["local:two", "other:host:3"]
       ..physicalSize = const Size(1920, 1080);
     addTearDown(tester.view.reset);
 
-    const entries = [
-      MenuEntry(id: 'one', title: 'One', exec: 'one'),
-      MenuEntry(id: 'two', title: 'Two', exec: 'two'),
+    final entries = [
+      const MenuEntry(
+        id: 'one',
+        title: 'One',
+        exec: 'one',
+      ).toCatalogApplication(),
+      const MenuEntry(
+        id: 'two',
+        title: 'Two',
+        exec: 'two',
+      ).toCatalogApplication(),
     ];
     await tester.pumpWidget(
       MaterialApp(
@@ -381,7 +389,7 @@ favorite_entries = ["local:two", "other:host:3"]
                 selectedIndex: 1,
                 metrics: ResponsiveMetrics.of(const Size(1920, 1080)),
                 focused: true,
-                favorites: const {'one'},
+                favorites: const {'local:one'},
               ),
             ),
           ),
@@ -389,8 +397,8 @@ favorite_entries = ["local:two", "other:host:3"]
       ),
     );
 
-    final pinned = find.byKey(const ValueKey('one'));
-    final plain = find.byKey(const ValueKey('two'));
+    final pinned = find.byKey(const ValueKey('local:one'));
+    final plain = find.byKey(const ValueKey('local:two'));
     expect(
       find.descendant(of: pinned, matching: find.byIcon(Icons.star_rounded)),
       findsOneWidget,

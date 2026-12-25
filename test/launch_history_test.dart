@@ -33,7 +33,7 @@ import 'support/lifecycle_fakes.dart';
 CatalogApplication _app(String id) => CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: id,
-  source: const CatalogSource(kind: CatalogSourceKind.local),
+  source: const CatalogSource(kind: CatalogSourceKind.manual),
   title: id,
   launchSpec: ApplicationLaunchSpec(executable: id),
 );

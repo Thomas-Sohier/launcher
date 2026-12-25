@@ -7,7 +7,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
+import 'package:switch_launcher/src/features/games/application/file_browser_port.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
@@ -18,7 +18,7 @@ final filePanelProvider = NotifierProvider<FilePanelNotifier, FilePanel?>(
 );
 
 class FilePanelNotifier extends Notifier<FilePanel?> {
-  GameLibraryPort get _library => ref.read(gameLibraryPortProvider);
+  FileBrowserPort get _browser => ref.read(fileBrowserPortProvider);
 
   /// Bumped by every navigation, so a slow listing that lands after the
   /// player moved on is dropped instead of yanking the panel back.
@@ -69,7 +69,7 @@ class FilePanelNotifier extends Notifier<FilePanel?> {
   /// cursor lands on [focus] when it is listed: the folder just left.
   Future<void> browse(String? folder, {String? focus}) async {
     final request = ++_request;
-    final library = _library;
+    final library = _browser;
     final current = state;
     if (current != null) state = current.copyWith(loading: true);
     try {

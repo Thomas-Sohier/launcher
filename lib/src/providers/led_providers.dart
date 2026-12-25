@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/led/application/linux_led.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// Warning red used while discharging at or below `energy.lowBatteryWarningPercent`.
 const _ledLowBatteryColor = LedColor(red: 255, green: 32, blue: 32);
@@ -83,7 +84,7 @@ final ledSyncProvider = Provider<void>((ref) {
       ecoState: ref.read(batteryEcoStateProvider),
       lowBatteryWarningPercent: s.energy.lowBatteryWarningPercent,
     );
-    unawaited(_applyLed(port, color));
+    unawaited(_applyLed(ref, port, color));
   }
 
   ref.listen(
@@ -101,7 +102,7 @@ final ledSyncProvider = Provider<void>((ref) {
   sync();
 });
 
-Future<void> _applyLed(LedPort port, LedColor? color) async {
+Future<void> _applyLed(Ref ref, LedPort port, LedColor? color) async {
   try {
     if (color == null) {
       await port.setOff();
@@ -110,5 +111,11 @@ Future<void> _applyLed(LedPort port, LedColor? color) async {
     }
   } on Object catch (e) {
     Log.app.warning('led: update failed', e);
+    if (ref.mounted) {
+      final strings = ref.read(stringsProvider);
+      ref
+          .read(toastProvider.notifier)
+          .error(strings.labelled('Could not change the setting', e));
+    }
   }
 }

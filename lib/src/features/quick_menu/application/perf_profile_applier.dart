@@ -4,6 +4,8 @@
 // cycle de vie ; les échecs sont rendus à l'appelant. Les profils enregistrés
 // ne sont jamais modifiés.
 
+import 'dart:async';
+
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/epp_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_layers.dart';
@@ -72,13 +74,40 @@ class PerfProfileApplier {
     delay: delay,
   );
 
-  /// Invoked when the user manually touches a capped field while eco cap is
-  /// active.
-  void Function()? onEcoManualOverride;
+  final _ecoOverrideListeners = <void Function()>{};
+  final _powerSourceOverrideListeners = <void Function()>{};
+  final _mutatedListeners = <void Function()>{};
 
-  /// Invoked when the user manually touches a managed field while an automatic
-  /// AC/Battery power-source profile is active.
-  void Function()? onPowerSourceManualOverride;
+  /// Registers a listener invoked when the user manually touches a capped field
+  /// while eco cap is active. Returns a disposer to unregister it.
+  void Function() addEcoManualOverrideListener(void Function() listener) {
+    _ecoOverrideListeners.add(listener);
+    return () => _ecoOverrideListeners.remove(listener);
+  }
+
+  /// Registers a listener invoked when the user manually touches a managed
+  /// field while an automatic AC/Battery power-source profile is active.
+  /// Returns a disposer to unregister it.
+  void Function() addPowerSourceManualOverrideListener(
+    void Function() listener,
+  ) {
+    _powerSourceOverrideListeners.add(listener);
+    return () => _powerSourceOverrideListeners.remove(listener);
+  }
+
+  /// Registers a listener invoked after a background perf mutation finishes and
+  /// releases the serial queue so open UI surfaces can re-read real hardware
+  /// state. Returns a disposer to unregister it.
+  void Function() addMutatedListener(void Function() listener) {
+    _mutatedListeners.add(listener);
+    return () => _mutatedListeners.remove(listener);
+  }
+
+  void _notify(Set<void Function()> listeners) {
+    for (final listener in List.of(listeners)) {
+      listener();
+    }
+  }
 
   _Context _context = const _Neutral();
 
@@ -107,21 +136,70 @@ class PerfProfileApplier {
   /// True while an automatic Battery Eco cap is registered.
   bool get isEcoCapActive => _eco != null;
 
-  Future<Object?> _tail = Future.value();
+  final _serialKey = Object();
+  Future<Object?>? _tail;
+  bool _mutated = false;
 
-  /// Les passages se suivent : un `restore` lancé pendant un `apply` attend.
-  Future<List<PerfField>> _serial(Future<List<PerfField>> Function() job) {
-    final run = _tail.then((_) => job());
-    _tail = run.then<Object?>((_) => null, onError: (_) => null);
+  /// Serializes all perf hardware reads/writes through a single queue.
+  /// Re-entrant within the same zone so nested applier calls inside an outer
+  /// [serialize] block do not deadlock.
+  Future<T> serialize<T>(Future<T> Function() action) {
+    if (identical(Zone.current[_serialKey], this)) return action();
+    final previous = _tail;
+    final run = previous == null
+        ? Future.sync(() => runZoned(action, zoneValues: {_serialKey: this}))
+        : previous.then(
+            (_) => runZoned(action, zoneValues: {_serialKey: this}),
+          );
+    late final Future<Object?> tail;
+    tail = run.then<Object?>((_) => null, onError: (_) => null).whenComplete(
+      () {
+        if (identical(_tail, tail)) _tail = null;
+      },
+    );
+    _tail = tail;
     return run;
+  }
+
+  Future<List<PerfField>> _serialMutate(
+    Future<List<PerfField>> Function() job,
+  ) {
+    if (identical(Zone.current[_serialKey], this)) return job();
+    final run = serialize(() {
+      _mutated = false;
+      return job();
+    });
+    return run.then((failed) {
+      if (_mutated) _notify(_mutatedListeners);
+      return failed;
+    });
   }
 
   /// Applique le profil effectif de [appId] puis les couches enregistrées ;
   /// sans effet si le jeu est déjà en place. Renvoie les réglages en échec.
-  Future<List<PerfField>> apply(String appId) => _serial(() => _apply(appId));
+  Future<List<PerfField>> apply(String appId) =>
+      _serialMutate(() => _apply(appId));
+
+  /// Re-applies the active profile for [appId] in a single pass without
+  /// `restore()` + `apply()` flicker. When [fields] is provided, only those
+  /// fields are written (falling back to [_apply] if [appId] is not active).
+  /// When [manualOverride] is true, successfully written fields cancel
+  /// conflicting automatic layers; otherwise held layers are reconciled.
+  Future<List<PerfField>> reapply(
+    String appId, {
+    Set<PerfField>? fields,
+    bool manualOverride = false,
+  }) => _serialMutate(
+    () => _reapply(appId, fields: fields, manualOverride: manualOverride),
+  );
+
+  /// Applies a single global [field] = [value] live while outside a game
+  /// (Home / Neutral), marking it touched so Home power-save does not fight it.
+  Future<List<PerfField>> applyHomeField(PerfField field, Object? value) =>
+      _serialMutate(() => _applyHomeField(field, value));
 
   /// Remet le global (ou l'état initial pour les champs qu'il ne fixe pas).
-  Future<List<PerfField>> restore() => _serial(_release);
+  Future<List<PerfField>> restore() => _serialMutate(_release);
 
   /// Applies the saved global profile on startup (CPU boost, SMT, CPU cores,
   /// EPP, GPU clock, scaling/overlay…) so kernel-reset settings survive reboot.
@@ -131,24 +209,23 @@ class PerfProfileApplier {
       Duration(seconds: 1),
       Duration(seconds: 2),
     ],
-  }) => _serial(() => _applyGlobalOnStartup(retryDelays));
+  }) => _serialMutate(() => _applyGlobalOnStartup(retryDelays));
 
   /// Applies transient runtime power-save while on Home (60 Hz + low TDP),
   /// without modifying the user's saved default profile.
   /// No-op while already in Home power-save so manual Home tweaks are never
   /// fought until the next Home return.
-  Future<List<PerfField>> enterHome() => _serial(_enterHome);
+  Future<List<PerfField>> enterHome() => _serialMutate(_enterHome);
 
   /// Le menu rapide va modifier des réglages pendant [appId] : retient l'état
   /// d'avant pour que la fermeture du jeu le rétablisse. Sans effet si un jeu
   /// est déjà suivi.
-  Future<void> begin(String appId) => _serial(() async {
-    if (_context is _Game) return const [];
+  Future<void> begin(String appId) => serialize(() async {
+    if (_context is _Game) return;
     await _release();
     _context = _Game(appId);
     _baseline = await _writer.readBaseline();
     Log.perf.info('quick menu opened over "$appId": baseline kept for restore');
-    return const [];
   });
 
   /// Applies a non-destructive transient eco cap on top of the active game
@@ -161,7 +238,7 @@ class PerfProfileApplier {
     required int tdpWatts,
     required int fpsLimit,
     int refreshRate = 60,
-  }) => _serial(() async {
+  }) => _serialMutate(() async {
     final cap = EcoCap(
       tdpWatts: tdpWatts,
       fpsLimit: fpsLimit,
@@ -171,6 +248,7 @@ class PerfProfileApplier {
     final replaced = _eco != null;
     _eco = cap;
     if (_context is! _Game) return const [];
+    _mutated = true;
     return [
       // Un plafond qui change repart de ce qu'il y avait dessous.
       if (replaced) ...await _reconcile(powerSource: _powerSource),
@@ -180,10 +258,12 @@ class PerfProfileApplier {
 
   /// Removes the transient eco cap; fields it lowered go back to what the
   /// layers below want now.
-  Future<List<PerfField>> clearEcoCap() => _serial(() async {
+  Future<List<PerfField>> clearEcoCap() => _serialMutate(() async {
     if (_eco == null) return const [];
     _eco = null;
-    return _context is _Game ? _reconcileGame() : const [];
+    if (_context is! _Game) return const [];
+    _mutated = true;
+    return _reconcileGame();
   });
 
   /// Applies a non-destructive transient AC/Battery profile on top of the
@@ -192,19 +272,23 @@ class PerfProfileApplier {
   Future<List<PerfField>> applyPowerSourceProfile({
     required int tdpWatts,
     required int refreshRate,
-  }) => _serial(() async {
+  }) => _serialMutate(() async {
     final target = (tdpWatts: tdpWatts, refreshRate: refreshRate);
     if (target == _powerSource) return const [];
     _powerSource = target;
-    return _context is _Game ? _reconcileGame() : const [];
+    if (_context is! _Game) return const [];
+    _mutated = true;
+    return _reconcileGame();
   });
 
   /// Removes the transient AC/Battery profile and restores what was below it
   /// when a game is active.
-  Future<List<PerfField>> clearPowerSourceProfile() => _serial(() async {
+  Future<List<PerfField>> clearPowerSourceProfile() => _serialMutate(() async {
     if (_powerSource == null) return const [];
     _powerSource = null;
-    return _context is _Game ? _reconcileGame() : const [];
+    if (_context is! _Game) return const [];
+    _mutated = true;
+    return _reconcileGame();
   });
 
   /// Un réglage de [field] vient d'être écrit à la main : en jeu il sera
@@ -245,11 +329,11 @@ class PerfProfileApplier {
     );
     if (overridesEco) {
       Log.perf.info('battery eco: manual override on ${field.name}');
-      onEcoManualOverride?.call();
+      _notify(_ecoOverrideListeners);
     }
     if (overridesPowerSource) {
       Log.perf.info('power source profile: manual override on ${field.name}');
-      onPowerSourceManualOverride?.call();
+      _notify(_powerSourceOverrideListeners);
     }
   }
 
@@ -261,6 +345,7 @@ class PerfProfileApplier {
     await _release();
     _context = _Game(appId);
     _baseline = await _writer.readBaseline();
+    _mutated = true;
     Log.perf.info(
       'applying profile for "$appId": '
       '${saved.fields.map((f) => f.name).join(', ')}',
@@ -270,6 +355,77 @@ class PerfProfileApplier {
       ...await _writer.write(saved, saved.fields),
       ...await _reconcileGame(),
     ];
+  }
+
+  Future<List<PerfField>> _reapply(
+    String appId, {
+    Set<PerfField>? fields,
+    bool manualOverride = false,
+  }) async {
+    if (appliedId != appId) return _apply(appId);
+    final saved = (await profiles()).effectiveFor(appId);
+    final target = saved.over(_baseline);
+    _mutated = true;
+    if (fields == null) {
+      final writeFields = {..._dirty, ...saved.fields};
+      _dirty
+        ..clear()
+        ..addAll(saved.fields);
+      _held.clear();
+      Log.perf.info(
+        'reapplying profile for "$appId": '
+        '${writeFields.map((f) => f.name).join(', ')}',
+      );
+      return [
+        ...await _writer.write(target, writeFields),
+        ...await _reconcileGame(),
+      ];
+    }
+    _dirty.addAll(fields);
+    final failed = <PerfField>[];
+    if (fields.contains(PerfField.tdpWatts) &&
+        !fields.contains(PerfField.performanceProfile) &&
+        target.tdpWatts is int) {
+      final q = await _writer.readQuick();
+      if (q.profile != customProfile) {
+        await _writer.applyTdp(q, (
+          watts: target.tdpWatts!,
+          onlyLower: false,
+        ), failed);
+        final rest = fields.difference({PerfField.tdpWatts});
+        if (rest.isNotEmpty) failed.addAll(await _writer.write(target, rest));
+      } else {
+        failed.addAll(await _writer.write(target, fields));
+      }
+    } else {
+      failed.addAll(await _writer.write(target, fields));
+    }
+    if (manualOverride) {
+      for (final f in fields) {
+        if (!failed.contains(f)) markTouched(f);
+      }
+    } else {
+      _held.removeWhere((f, _) => fields.contains(f));
+      failed.addAll(await _reconcileGame());
+    }
+    return failed;
+  }
+
+  Future<List<PerfField>> _applyHomeField(
+    PerfField field,
+    Object? value,
+  ) async {
+    _mutated = true;
+    final failed = <PerfField>[];
+    if (field == PerfField.tdpWatts && value is int) {
+      final q = await _writer.readQuick();
+      await _writer.applyTdp(q, (watts: value, onlyLower: false), failed);
+    } else {
+      final target = GamePerfProfile.empty.withField(field, value);
+      failed.addAll(await _writer.write(target, {field}));
+    }
+    if (failed.isEmpty) markTouched(field);
+    return failed;
   }
 
   Future<List<PerfField>> _reconcileGame() =>
@@ -387,6 +543,7 @@ class PerfProfileApplier {
     _dirty.clear();
     _held.clear();
     if (fields.isEmpty) return const [];
+    _mutated = true;
     Log.perf.info(
       'restoring global profile '
       '(touched: ${fields.map((f) => f.name).join(', ')})',
@@ -418,7 +575,10 @@ class PerfProfileApplier {
     _baseline = await _writer.readBaseline();
     final failed = await _reconcile(cap: _homeCap);
     // Rien d'abaissé : on réessaiera au prochain retour.
-    if (_dirty.isNotEmpty) _context = const _Home();
+    if (_dirty.isNotEmpty) {
+      _context = const _Home();
+      _mutated = true;
+    }
     return failed;
   }
 
@@ -449,6 +609,7 @@ class PerfProfileApplier {
       };
     }).toSet();
     if (remaining.isEmpty) return const [];
+    _mutated = true;
     Log.perf.info(
       'restoring global profile on startup: '
       '${remaining.map((f) => f.name).join(', ')}',

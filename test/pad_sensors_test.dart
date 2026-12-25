@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
+import 'package:logging/logging.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/inputplumber_pad_sensors.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
@@ -15,6 +16,7 @@ import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 const _touchpad = 'hidraw://hidraw1';
@@ -42,6 +44,10 @@ class _Source implements InputPlumberFilterSource {
   final writes = <Map<String, List<String>>>[];
   bool broken = false;
   bool deaf = false;
+
+  /// Capabilities silently dropped when added, or kept stuck when removed.
+  Set<String> silentlyDropOnAdd = {};
+  Map<String, List<String>> stuckFiltered = {};
   final controller = StreamController<void>.broadcast(sync: true);
 
   static String _announced(String name) => name.replaceFirstMapped(
@@ -79,7 +85,20 @@ class _Source implements InputPlumberFilterSource {
     final valid = next.entries.every(
       (e) => e.value.every((filterable[e.key] ?? const []).contains),
     );
-    if (valid && !deaf) filtered = next;
+    if (valid && !deaf) {
+      final applied = <String, List<String>>{};
+      for (final e in next.entries) {
+        final kept = [
+          for (final cap in e.value)
+            if (!silentlyDropOnAdd.contains(cap)) cap,
+        ];
+        if (kept.isNotEmpty) applied[e.key] = kept;
+      }
+      for (final e in stuckFiltered.entries) {
+        applied.putIfAbsent(e.key, () => []).addAll(e.value);
+      }
+      filtered = applied;
+    }
   }
 
   @override
@@ -174,6 +193,58 @@ void main() {
       await expectLater(port.set(PadSensor.touchpad, on: false), failure);
       expect(await port.read(), PadSensors.unavailable);
     });
+
+    test(
+      'a partial silent refusal when disabling touchpad logs refused capabilities and throws',
+      () async {
+        final source = _Source()
+          ..silentlyDropOnAdd = {'Touchpad:RightPad:Touch:Motion'};
+        final port = InputPlumberPadSensors(source);
+        final warnings = <String>[];
+        final sub = Log.quickMenu.onRecord.listen((r) {
+          if (r.level >= Level.WARNING) warnings.add(r.message);
+        });
+        addTearDown(sub.cancel);
+
+        await expectLater(
+          port.set(PadSensor.touchpad, on: false),
+          throwsA(
+            isA<PadSensorsException>().having(
+              (e) => e.sensor,
+              'sensor',
+              PadSensor.touchpad,
+            ),
+          ),
+        );
+        expect(warnings, contains(contains('Touchpad:RightPad:Motion')));
+      },
+    );
+
+    test(
+      'a partial silent refusal when enabling touchpad is caught even if another event is unblocked',
+      () async {
+        final source = _Source();
+        final port = InputPlumberPadSensors(source);
+        await port.set(PadSensor.touchpad, on: false);
+
+        // InputPlumber removes Motion (so read() alone would consider touchpad
+        // on) but silently leaves Button:Press filtered.
+        source.stuckFiltered = {
+          _touchpad: ['Touchpad:RightPad:Touch:Button:Press'],
+        };
+        final warnings = <String>[];
+        final sub = Log.quickMenu.onRecord.listen((r) {
+          if (r.level >= Level.WARNING) warnings.add(r.message);
+        });
+        addTearDown(sub.cancel);
+
+        await expectLater(
+          port.set(PadSensor.touchpad, on: true),
+          throwsA(isA<PadSensorsException>()),
+        );
+        expect(warnings, contains(contains('Touchpad:RightPad:Button:Press')));
+      },
+    );
 
     test('a console without sensors has no tile', () async {
       final source = _Source()

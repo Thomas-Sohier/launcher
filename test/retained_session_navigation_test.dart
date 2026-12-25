@@ -25,14 +25,14 @@ import 'support/lifecycle_fakes.dart';
 const _kodi = CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: 'kodi',
-  source: CatalogSource(kind: CatalogSourceKind.local),
+  source: CatalogSource(kind: CatalogSourceKind.manual),
   title: 'Kodi',
   launchSpec: ApplicationLaunchSpec(executable: 'kodi'),
 );
 const _firefox = CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: 'firefox',
-  source: CatalogSource(kind: CatalogSourceKind.local),
+  source: CatalogSource(kind: CatalogSourceKind.manual),
   title: 'Firefox',
   launchSpec: ApplicationLaunchSpec(executable: 'firefox'),
 );
@@ -173,6 +173,36 @@ void main() {
     );
   });
 
+  test(
+    'a teardown failure that cleared the active session still starts nothing',
+    () async {
+      final controller = _RetainedController(
+        session: _kodi,
+        closeFails: true,
+        clearActiveOnFailure: true,
+      );
+      final container = await setUpShell(controller);
+      final shell = container.read(shellControllerProvider.notifier);
+
+      shell.navigate(NavKey.right);
+      shell.navigate(NavKey.a);
+      shell.navigate(NavKey.down);
+      shell.navigate(NavKey.a);
+      await pumpEventQueue();
+
+      expect(controller.closeCalls, 1);
+      expect(controller.hasActive, isFalse);
+      expect(controller.launched, isEmpty);
+      expect(
+        container.read(toastProvider),
+        const Toast(
+          'The running software could not be closed.',
+          severity: ToastSeverity.error,
+        ),
+      );
+    },
+  );
+
   test('the dock stays reachable while a session is retained', () async {
     final controller = _RetainedController(session: _kodi);
     final container = await setUpShell(controller);
@@ -190,22 +220,28 @@ void main() {
 }
 
 class _RetainedController extends AppController {
-  _RetainedController({this.session, this.closeFails = false})
-    : super(
-        compositor: NoopCompositor(),
-        process: NoProcessPort(),
-        pausedStore: MemoryPausedSessionStore(),
-        options: const LifecycleOptions(
-          launchTimeout: Duration(milliseconds: 10),
-          closeTimeout: Duration(milliseconds: 10),
-        ),
-      );
+  _RetainedController({
+    this.session,
+    this.closeFails = false,
+    this.clearActiveOnFailure = false,
+  }) : super(
+         compositor: NoopCompositor(),
+         process: NoProcessPort(),
+         pausedStore: MemoryPausedSessionStore(),
+         options: const LifecycleOptions(
+           launchTimeout: Duration(milliseconds: 10),
+           closeTimeout: Duration(milliseconds: 10),
+         ),
+       );
 
   /// The application kept at the launcher; null for the snapshot-only fake.
   final CatalogApplication? session;
 
   /// Simulates a teardown that did not go through.
   final bool closeFails;
+
+  /// Simulates `AppController.closeActive()` clearing `_active` on failure.
+  final bool clearActiveOnFailure;
 
   int resumeCalls = 0;
   int closeCalls = 0;
@@ -243,9 +279,10 @@ class _RetainedController extends AppController {
   Future<void> returnToSession() async => resumeCalls++;
 
   @override
-  Future<void> closeActive() async {
+  Future<bool> closeActive() async {
     closeCalls++;
-    if (!closeFails) _closed = true;
+    if (!closeFails || clearActiveOnFailure) _closed = true;
+    return !closeFails;
   }
 
   @override

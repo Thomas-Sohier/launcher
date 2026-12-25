@@ -9,12 +9,14 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -142,6 +144,7 @@ class GameConfigInput extends ShellInput {
       missing: missing,
       obstacles: obstacles ?? const <String, String>{},
       hasOverrides: hasOverrides,
+      isSteamGame: game?.launchSpec.steamAppId != null,
     );
   }
 
@@ -317,15 +320,15 @@ class GameConfigInput extends ShellInput {
     switch (item) {
       case GameConfigPerfItem(:final field):
         sfx(SoundEffect.select);
-        run(repo.clearGameField(gameId, field).then((_) => _applyLive(gameId)));
+        run(
+          repo
+              .clearGameField(gameId, field)
+              .then((_) => _applyLive(gameId, fields: {field})),
+        );
         say('Reset to global default');
       case GameConfigEnhancementItem(:final option):
         sfx(SoundEffect.select);
-        run(
-          repo
-              .clearGameEnhancement(gameId, option.key)
-              .then((_) => _refreshEnhancements(option)),
-        );
+        run(_resetEnhancement(gameId, option));
         say('Reset to global default');
       case GameConfigControllerTargetItem():
         sfx(SoundEffect.select);
@@ -402,6 +405,20 @@ class GameConfigInput extends ShellInput {
     modal.show(help);
   }
 
+  bool get _hasActiveGame {
+    final ctrl = lifecycle;
+    return ctrl != null &&
+        ctrl.hasActive &&
+        ctrl.guideState != GuideSessionState.retained;
+  }
+
+  void _reportFailedFields(List<PerfField> failed) {
+    final labels = failed
+        .map((f) => strings.text(perfFieldLabel(f)))
+        .join(', ');
+    error(strings.labelled('Could not change the setting', labels));
+  }
+
   Future<void> _saveField(
     String? gameId,
     PerfField field,
@@ -410,10 +427,16 @@ class GameConfigInput extends ShellInput {
     final repo = ref.read(perfProfilesProvider.notifier);
     if (gameId == null) {
       await repo.setGlobalField(field, value);
+      if (!_hasActiveGame) {
+        final failed = await ref
+            .read(perfProfileApplierProvider)
+            .applyHomeField(field, value);
+        if (failed.isNotEmpty) _reportFailedFields(failed);
+      }
       return;
     }
     await repo.setGameField(gameId, field, value);
-    await _applyLive(gameId);
+    await _applyLive(gameId, fields: {field}, manualOverride: value != null);
   }
 
   Future<void> _saveEnhancement(
@@ -422,30 +445,94 @@ class GameConfigInput extends ShellInput {
     String value,
   ) async {
     final repo = ref.read(perfProfilesProvider.notifier);
+    final profiles = await ref.read(perfProfilesProvider.future);
+    final previousGlobal = profiles.global;
+    final previousApp = gameId == null ? null : profiles.apps[gameId];
     if (gameId == null) {
       await repo.setGlobalEnhancement(option.key, value);
     } else {
       await repo.setGameEnhancement(gameId, option.key, value);
     }
-    await _refreshEnhancements(option);
+    final refreshed = await _refreshEnhancements(
+      option: option,
+      gameId: gameId,
+    );
+    if (!refreshed) {
+      await _rollbackEnhancement(
+        repo,
+        gameId: gameId,
+        previousGlobal: previousGlobal,
+        previousApp: previousApp,
+      );
+    }
   }
 
-  Future<void> _applyLive(String gameId) async {
+  Future<void> _resetEnhancement(
+    String gameId,
+    EnhancementOption option,
+  ) async {
+    final repo = ref.read(perfProfilesProvider.notifier);
+    final profiles = await ref.read(perfProfilesProvider.future);
+    final previousApp = profiles.apps[gameId];
+    await repo.clearGameEnhancement(gameId, option.key);
+    final refreshed = await _refreshEnhancements(
+      option: option,
+      gameId: gameId,
+    );
+    if (!refreshed) {
+      await _rollbackEnhancement(
+        repo,
+        gameId: gameId,
+        previousGlobal: profiles.global,
+        previousApp: previousApp,
+      );
+    }
+  }
+
+  Future<void> _rollbackEnhancement(
+    PerfProfilesNotifier repo, {
+    required String? gameId,
+    required GamePerfProfile previousGlobal,
+    required GamePerfProfile? previousApp,
+  }) async {
+    if (gameId == null) {
+      await repo.setGlobal(previousGlobal);
+    } else if (previousApp != null) {
+      await repo.setApp(gameId, previousApp);
+    } else {
+      await repo.resetApp(gameId);
+    }
+  }
+
+  Future<void> _applyLive(
+    String gameId, {
+    Set<PerfField>? fields,
+    bool manualOverride = false,
+  }) async {
     final running = lifecycle?.snapshot.applicationId;
     if (running != gameId) return;
-    final applier = ref.read(perfProfileApplierProvider);
-    if (applier.appliedId == gameId) {
-      await applier.restore();
-    }
-    await applier.apply(gameId);
+    final failed = await ref
+        .read(perfProfileApplierProvider)
+        .reapply(gameId, fields: fields, manualOverride: manualOverride);
+    if (failed.isNotEmpty) _reportFailedFields(failed);
   }
 
-  Future<void> _refreshEnhancements([EnhancementOption? option]) async {
-    if (option != null && !option.live) return;
+  Future<bool> _refreshEnhancements({
+    EnhancementOption? option,
+    String? gameId,
+  }) async {
+    final session = ref.read(enhancementSessionProvider);
+    final loadedForGame =
+        option != null &&
+        gameId != null &&
+        session.isLoaded(enhancementOf(option), gameId);
+    if (option != null && !option.live && !loadedForGame) return true;
     try {
-      await ref.read(enhancementSessionProvider).refresh();
+      await session.refresh();
+      return true;
     } on EnhancementException catch (error) {
       this.error(strings.text(error.message));
+      return false;
     }
   }
 }

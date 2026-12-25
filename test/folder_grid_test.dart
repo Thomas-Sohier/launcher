@@ -25,7 +25,7 @@ const _screen = Size(1920, 1080);
 CatalogApplicationAdapter _app(int index) => CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: 'app-$index',
-  source: const CatalogSource(kind: CatalogSourceKind.local),
+  source: const CatalogSource(kind: CatalogSourceKind.manual),
   title: 'App $index',
   launchSpec: ApplicationLaunchSpec(executable: 'app-$index'),
 );

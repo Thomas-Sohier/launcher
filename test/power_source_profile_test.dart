@@ -46,6 +46,21 @@ class _RecordingApplier extends PerfProfileApplier {
       );
 
   final calls = <String>[];
+  final _psListeners = <void Function()>{};
+
+  @override
+  void Function() addPowerSourceManualOverrideListener(
+    void Function() listener,
+  ) {
+    _psListeners.add(listener);
+    return () => _psListeners.remove(listener);
+  }
+
+  void triggerPowerSourceManualOverride() {
+    for (final listener in List.of(_psListeners)) {
+      listener();
+    }
+  }
 
   @override
   Future<List<PerfField>> applyPowerSourceProfile({
@@ -328,7 +343,7 @@ void main() {
         isA<PowerSourceProfileActive>(),
       );
 
-      applier.onPowerSourceManualOverride?.call();
+      applier.triggerPowerSourceManualOverride();
       expect(
         container.read(powerSourceProfileStateProvider),
         const PowerSourceProfileOverriddenUntilChange(pluggedIn: false),
@@ -545,7 +560,7 @@ void main() {
             delay: (_) async {},
           );
           var called = 0;
-          applier.onPowerSourceManualOverride = () => called++;
+          applier.addPowerSourceManualOverrideListener(() => called++);
 
           await applier.begin('game');
           await applier.applyPowerSourceProfile(tdpWatts: 15, refreshRate: 60);
@@ -579,8 +594,8 @@ void main() {
           epp: epp,
           delay: (_) async {},
         );
-        applier.onEcoManualOverride = () => ecoOverridden++;
-        applier.onPowerSourceManualOverride = () => psOverridden++;
+        applier.addEcoManualOverrideListener(() => ecoOverridden++);
+        applier.addPowerSourceManualOverrideListener(() => psOverridden++);
 
         // 1. Game profile applies saved EPP ('performance').
         await applier.apply('g');

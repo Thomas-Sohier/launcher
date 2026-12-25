@@ -100,13 +100,12 @@ class EppNotifier extends Notifier<EppState> {
     final start = currentIndex < 0 ? 0 : currentIndex;
     final nextIndex = (start + direction + options.length) % options.length;
     final target = options[nextIndex];
-    final previous = state;
     state = EppState(available: true, current: target, options: options);
     try {
       await _port.setPreference(target);
       await refresh();
     } on EppException {
-      if (ref.mounted) state = previous;
+      await refresh();
       rethrow;
     }
   }

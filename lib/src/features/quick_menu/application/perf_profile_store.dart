@@ -1,14 +1,9 @@
 // Stockage des profils de performance : `$XDG_STATE_HOME/switch-launcher/
 // perf_profiles.json`, comme `history.json`, jamais le `config.toml`.
 
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
-import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-import 'package:switch_launcher/src/shared/system/state_root.dart';
+import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 /// Un fichier absent ou abîmé donne des profils vides : il ne doit jamais
@@ -25,60 +20,50 @@ abstract interface class PerfProfileStore {
 
 class FilePerfProfileStore implements PerfProfileStore {
   FilePerfProfileStore({String? path, Map<String, String>? environment})
-    : path = path ?? _defaultPath(environment ?? Platform.environment);
+    : _store = FileJsonStateStore(
+        fileName: 'perf_profiles.json',
+        path: path,
+        environment: environment,
+        fallback: PerfProfiles.empty,
+        decode: _decode,
+        encode: _encode,
+        logger: Log.perf,
+        label: 'perf profiles',
+      );
 
-  final String path;
+  final FileJsonStateStore<PerfProfiles> _store;
 
-  static String _defaultPath(Map<String, String> env) =>
-      p.join(launcherStateRoot(env), 'perf_profiles.json');
+  String get path => _store.path;
+
+  static PerfProfiles _decode(Object? raw) {
+    if (raw is! Map) throw const FormatException('not an object');
+    final global = raw['global'];
+    final apps = raw['apps'];
+    return PerfProfiles(
+      global: global is Map
+          ? GamePerfProfile.fromJson(global)
+          : GamePerfProfile.empty,
+      apps: Map.unmodifiable({
+        if (apps is Map)
+          for (final e in apps.entries)
+            if (e.key is String && e.value is Map)
+              e.key as String: GamePerfProfile.fromJson(e.value as Map),
+      }),
+    );
+  }
+
+  static Object _encode(PerfProfiles profiles) => {
+    'version': 2,
+    'global': profiles.global.toJson(),
+    'apps': {for (final e in profiles.apps.entries) e.key: e.value.toJson()},
+  };
 
   @override
-  Future<PerfProfiles> read() async {
-    try {
-      final raw = jsonDecode(await File(path).readAsString());
-      if (raw is! Map) {
-        Log.perf.warning('perf profiles unreadable ($path): not an object');
-        return PerfProfiles.empty;
-      }
-      final global = raw['global'];
-      final apps = raw['apps'];
-      return PerfProfiles(
-        global: global is Map
-            ? GamePerfProfile.fromJson(global)
-            : GamePerfProfile.empty,
-        apps: Map.unmodifiable({
-          if (apps is Map)
-            for (final e in apps.entries)
-              if (e.key is String && e.value is Map)
-                e.key as String: GamePerfProfile.fromJson(e.value as Map),
-        }),
-      );
-    } on FileSystemException {
-      return PerfProfiles.empty;
-    } on FormatException catch (e) {
-      Log.perf.warning('perf profiles unreadable ($path)', e);
-      return PerfProfiles.empty;
-    }
-  }
+  Future<PerfProfiles> read() => _store.read();
 
   /// Atomique : écrit à côté, puis renommé par-dessus.
   @override
-  Future<void> write(PerfProfiles profiles) async {
-    try {
-      await atomicWriteString(
-        path,
-        jsonEncode({
-          'version': 2,
-          'global': profiles.global.toJson(),
-          'apps': {
-            for (final e in profiles.apps.entries) e.key: e.value.toJson(),
-          },
-        }),
-      );
-    } on FileSystemException catch (e) {
-      throw StoreException('$path: $e');
-    }
-  }
+  Future<void> write(PerfProfiles profiles) => _store.write(profiles);
 }
 
 class MemoryPerfProfileStore implements PerfProfileStore {

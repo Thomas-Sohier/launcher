@@ -56,8 +56,8 @@ class _Config extends ConfigNotifier {
 void main() {
   test('folders, the setting and the filter share one table of names', () {
     final apps = [
-      _app('1', CatalogSourceKind.local, group: gamesGroupId),
-      _app('2', CatalogSourceKind.local),
+      _app('1', CatalogSourceKind.pcGame),
+      _app('2', CatalogSourceKind.manual),
       _app('3', CatalogSourceKind.steam),
       _app('4', CatalogSourceKind.flatpak),
       _app('5', CatalogSourceKind.desktop),
@@ -95,10 +95,10 @@ void main() {
   group('membership', () {
     final steam = _app('s', CatalogSourceKind.steam);
     final emulated = _app('r', CatalogSourceKind.emulation);
-    final pcGame = _app('g', CatalogSourceKind.local, group: gamesGroupId);
+    final pcGame = _app('g', CatalogSourceKind.pcGame);
     final flatpak = _app('f', CatalogSourceKind.flatpak);
     final desktop = _app('d', CatalogSourceKind.desktop);
-    final added = _app('m', CatalogSourceKind.local);
+    final added = _app('m', CatalogSourceKind.manual);
     final all = [steam, emulated, pcGame, flatpak, desktop, added];
 
     List<CatalogApplication> kept(LibraryFilter filter) => filter.apply(all);
@@ -241,18 +241,18 @@ void main() {
     });
 
     test('LibrarySort orders case-insensitively and wraps around', () {
-      final b = _app('b', CatalogSourceKind.local);
+      final b = _app('b', CatalogSourceKind.manual);
       const c = CatalogApplicationAdapter(
         namespace: 'local',
         sourceId: 'c',
-        source: CatalogSource(kind: CatalogSourceKind.local),
+        source: CatalogSource(kind: CatalogSourceKind.manual),
         title: 'alpha',
         launchSpec: ApplicationLaunchSpec(executable: 'c'),
       );
       const a = CatalogApplicationAdapter(
         namespace: 'local',
         sourceId: 'a',
-        source: CatalogSource(kind: CatalogSourceKind.local),
+        source: CatalogSource(kind: CatalogSourceKind.manual),
         title: 'Zelda',
         launchSpec: ApplicationLaunchSpec(executable: 'a'),
       );

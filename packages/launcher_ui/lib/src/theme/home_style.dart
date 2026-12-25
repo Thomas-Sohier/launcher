@@ -222,9 +222,23 @@ class HomeStyle {
   final double dockIconFraction = .46;
   double get dockLabelGap => 16 * unit;
 
+  /// Small notification dot on a dock button (e.g. update available).
+  double get dockBadgeSize => (12 * unit).clamp(8.0, 18.0);
+  double get dockBadgeInset => (4 * unit).clamp(2.0, 8.0);
+
   /// Round dock button.
   BoxDecoration get dockDisc =>
       BoxDecoration(shape: BoxShape.circle, color: colors.dockFill);
+
+  /// Accent notification badge over a dock disc.
+  BoxDecoration get dockBadge => BoxDecoration(
+    shape: BoxShape.circle,
+    color: colors.accent,
+    border: Border.all(
+      color: colors.background,
+      width: (2 * unit).clamp(1.5, 3.0),
+    ),
+  );
 
   // --- Footer ---------------------------------------------------------------
 

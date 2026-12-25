@@ -11,6 +11,8 @@ class MachineCapabilities {
     this.canLearnGuide = true,
     this.ledControl = false,
     this.rumbleControl = false,
+    this.hasControllerProfile = false,
+    this.hasDesktopMode = false,
     this.missingEnhancements = const {},
   });
 
@@ -32,6 +34,12 @@ class MachineCapabilities {
   /// Controller rumble intensity can be controlled on this machine.
   final bool rumbleControl;
 
+  /// The input backend supports virtual controller profiles (e.g. InputPlumber).
+  final bool hasControllerProfile;
+
+  /// A desktop session can be entered from the launcher on this machine.
+  final bool hasDesktopMode;
+
   /// What this machine lacks of the graphics enhancements.
   final EnhancementGaps missingEnhancements;
 
@@ -44,6 +52,8 @@ class MachineCapabilities {
       canLearnGuide == other.canLearnGuide &&
       ledControl == other.ledControl &&
       rumbleControl == other.rumbleControl &&
+      hasControllerProfile == other.hasControllerProfile &&
+      hasDesktopMode == other.hasDesktopMode &&
       mapEquals(missingEnhancements, other.missingEnhancements);
 
   @override
@@ -54,6 +64,8 @@ class MachineCapabilities {
     canLearnGuide,
     ledControl,
     rumbleControl,
+    hasControllerProfile,
+    hasDesktopMode,
     Object.hashAllUnordered(missingEnhancements.keys),
   );
 }

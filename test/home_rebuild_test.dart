@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/catalog_tile.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/status_bar.dart';
@@ -28,13 +29,29 @@ void main() {
           const Settings(statusBar: StatusBarSettings(showClock: false)),
         ),
         sectionsProvider.overrideWithValue([
-          const MenuSection(
+          CatalogApplicationSection(
             name: 'Apps',
             entries: [
-              MenuEntry(id: 'one', title: 'Same title', exec: 'one'),
-              MenuEntry(id: 'two', title: 'Same title', exec: 'two'),
-              MenuEntry(id: 'three', title: 'Third', exec: 'three'),
-              MenuEntry(id: 'four', title: 'Fourth', exec: 'four'),
+              const MenuEntry(
+                id: 'one',
+                title: 'Same title',
+                exec: 'one',
+              ).toCatalogApplication(),
+              const MenuEntry(
+                id: 'two',
+                title: 'Same title',
+                exec: 'two',
+              ).toCatalogApplication(),
+              const MenuEntry(
+                id: 'three',
+                title: 'Third',
+                exec: 'three',
+              ).toCatalogApplication(),
+              const MenuEntry(
+                id: 'four',
+                title: 'Fourth',
+                exec: 'four',
+              ).toCatalogApplication(),
             ],
           ),
         ]),

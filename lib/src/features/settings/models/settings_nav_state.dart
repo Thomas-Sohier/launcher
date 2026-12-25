@@ -80,6 +80,42 @@ final class ConnectionsSubPage extends SettingsSubPage {
   int get hashCode => Object.hash(list, returnRow);
 }
 
+/// Profile › Activity statistics (total play time, top games, recent launches).
+final class ActivityStatsSubPage extends SettingsSubPage {
+  const ActivityStatsSubPage(super.returnRow);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ActivityStatsSubPage && returnRow == other.returnRow;
+
+  @override
+  int get hashCode => returnRow;
+}
+
+/// System › Logs (controller-navigable launcher.log viewer).
+final class LogViewerSubPage extends SettingsSubPage {
+  const LogViewerSubPage(super.returnRow);
+
+  @override
+  bool operator ==(Object other) =>
+      other is LogViewerSubPage && returnRow == other.returnRow;
+
+  @override
+  int get hashCode => returnRow;
+}
+
+/// System › System health (asynchronous backend health checks).
+final class HealthSubPage extends SettingsSubPage {
+  const HealthSubPage(super.returnRow);
+
+  @override
+  bool operator ==(Object other) =>
+      other is HealthSubPage && returnRow == other.returnRow;
+
+  @override
+  int get hashCode => returnRow;
+}
+
 /// What the selected row is busy with. Anything but [Browsing] holds the
 /// cursor where it is.
 @immutable

@@ -44,6 +44,8 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
+import 'package:switch_launcher/src/providers/system_providers.dart';
+import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/logging/launcher_logging.dart';
 
 Future<void> main() async {
@@ -156,20 +158,26 @@ class _ShellHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp
+    // Déclenche l'écoute globale des inputs et du cycle de vie sans invalider MaterialApp.
     ref.watch(shellControllerProvider.notifier);
-    ref.watch(lowBatteryAlertsProvider);
-    ref.watch(batteryEcoStateProvider);
-    ref.watch(powerSourceProfileStateProvider);
-    ref.watch(frameMonitorProvider);
-    ref.watch(coveredMainViewProvider);
-    ref.watch(imageCacheTrimmerProvider);
-    // Effets de bord matériels hébergés ici plutôt que dans ShellController
-    // afin qu'une réévaluation ne coupe jamais les abonnements d'entrées.
-    ref.watch(ledSyncProvider);
-    ref.watch(rumbleSyncProvider);
-    ref.watch(dockSyncProvider);
-    ref.watch(controllerProfileSyncProvider);
+    // Effets de bord en écoute seule : garder ces providers montés sans
+    // reconstruire tout l'arbre de _ShellHost à chaque changement d'état.
+    ref
+      ..listen(lowBatteryAlertsProvider, (_, _) {})
+      ..listen(batteryEcoStateProvider, (_, _) {})
+      ..listen(powerSourceProfileStateProvider, (_, _) {})
+      ..listen(frameMonitorProvider, (_, _) {})
+      ..listen(coveredMainViewProvider, (_, _) {})
+      ..listen(imageCacheTrimmerProvider, (_, _) {})
+      // Effets de bord matériels hébergés ici plutôt que dans ShellController
+      // afin qu'une réévaluation ne coupe jamais les abonnements d'entrées.
+      ..listen(ledSyncProvider, (_, _) {})
+      ..listen(rumbleSyncProvider, (_, _) {})
+      ..listen(dockSyncProvider, (_, _) {})
+      ..listen(controllerProfileSyncProvider, (_, _) {})
+      ..listen(bootHealthMonitorProvider, (_, _) {})
+      ..listen(passiveUpdateCheckProvider, (_, _) {})
+      ..listen(mountRescanProvider, (_, _) {});
 
     final shell = ref.read(shellControllerProvider.notifier);
     return MotionGate(

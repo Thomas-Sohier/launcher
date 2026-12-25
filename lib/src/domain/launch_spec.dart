@@ -1,4 +1,24 @@
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
+/// Whether [path] names a Windows executable (`.exe`, case-insensitive).
+bool isWindowsExecutable(String path) =>
+    p.extension(path).toLowerCase() == '.exe';
+
+/// First argument in [args] naming a Windows executable (`.exe`), or null.
+/// Scans all arguments so flags placed before the `.exe` do not hide it.
+String? findWindowsExecutableArg(List<String> args) {
+  for (final arg in args) {
+    if (isWindowsExecutable(arg)) return arg;
+  }
+  return null;
+}
+
+/// Whether [spec] targets a Windows/Wine/Proton executable.
+bool isWindowsLaunchSpec(ApplicationLaunchSpec spec) =>
+    spec.processTree ||
+    isWindowsExecutable(spec.executable) ||
+    findWindowsExecutableArg(spec.arguments) != null;
 
 enum AppProfile { pausable, realtime, background }
 

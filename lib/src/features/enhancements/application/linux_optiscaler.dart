@@ -53,7 +53,7 @@ class LinuxOptiscaler implements EnhancementPort {
     addDir(spec.cwd);
     addDir(p.dirname(spec.executable));
     for (final arg in spec.arguments) {
-      if (arg.toLowerCase().endsWith('.exe')) {
+      if (isWindowsExecutable(arg)) {
         addDir(p.dirname(arg));
       }
     }

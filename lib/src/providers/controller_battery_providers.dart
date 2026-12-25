@@ -14,7 +14,7 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
-import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/stream_notifier.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
@@ -140,9 +140,7 @@ final visibleControllerBatteriesProvider =
     Provider.autoDispose<List<ControllerBattery>>((ref) {
       final batteries = ref.watch(controllerBatteriesProvider);
       final inputPlumberPresent = ref.watch(inputPlumberPresentProvider);
-      final targetGamepad = ref.watch(
-        settingsProvider.select((s) => s.targetGamepad),
-      );
+      final targetGamepad = ref.watch(globalTargetGamepadProvider);
       return ValueList(
         visibleControllerBatteries(
           batteries,

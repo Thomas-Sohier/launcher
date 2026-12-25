@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/async/latest_wins.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 /// Adapts [InputPlumberInputService] to [ControllerProfilePort].
@@ -28,6 +29,16 @@ final class InputPlumberControllerProfile implements ControllerProfilePort {
 
   @override
   bool get isSupported => true;
+
+  /// InputPlumber 0.86.1 `DeviceProfile` v1 lacks activation triggers, Y-axis
+  /// inversion, and right-stick sensitivity (only mouse `speed_pps` works).
+  @override
+  GyroFallbackCapabilities get gyroCapabilities =>
+      const GyroFallbackCapabilities(
+        supportsActivation: false,
+        supportsInvertY: false,
+        supportsStickSensitivity: false,
+      );
 
   @override
   Future<void> setTargetGamepad(GamepadTarget target) =>
@@ -134,7 +145,7 @@ class ControllerProfilesNotifier extends Notifier<ControllerProfiles> {
     }
   }
 
-  Future<void> setGlobalTarget(GamepadTarget? target) =>
+  Future<bool> setGlobalTarget(GamepadTarget? target) =>
       _update((p) => p.withGlobal(p.global.withTarget(target)));
 
   Future<void> setAppTarget(String appId, GamepadTarget? target) =>
@@ -156,20 +167,28 @@ class ControllerProfilesNotifier extends Notifier<ControllerProfiles> {
 
   Future<void> resetApp(String appId) => _update((p) => p.withoutApp(appId));
 
-  Future<void> _update(
+  Future<bool> _update(
     ControllerProfiles Function(ControllerProfiles) change,
   ) async {
     _dirty = true;
     final next = change(state);
     state = next;
-    await _persist(next);
+    return _persist(next);
   }
 
-  Future<void> _persist(ControllerProfiles next) async {
+  Future<bool> _persist(ControllerProfiles next) async {
     try {
       await _store.write(next);
+      return true;
     } on StoreException catch (e) {
       Log.input.warning('controller profiles not saved', e);
+      if (ref.mounted) {
+        final strings = ref.read(stringsProvider);
+        ref
+            .read(toastProvider.notifier)
+            .error(strings.labelled('Could not save controller profiles', e));
+      }
+      return false;
     }
   }
 }
@@ -182,13 +201,16 @@ class ControllerProfileApplier {
     required ControllerProfilePort Function() port,
     required Future<ControllerProfiles> Function() profiles,
     required GamepadTarget Function() defaultTarget,
+    void Function(String label, Object error)? onError,
   }) : _port = port,
        _profiles = profiles,
-       _defaultTarget = defaultTarget;
+       _defaultTarget = defaultTarget,
+       _onError = onError;
 
   final ControllerProfilePort Function() _port;
   final Future<ControllerProfiles> Function() _profiles;
   final GamepadTarget Function() _defaultTarget;
+  final void Function(String label, Object error)? _onError;
 
   /// The requested profile: a game's id, or `null` for home.
   String? _activeAppId;
@@ -244,6 +266,7 @@ class ControllerProfileApplier {
       if (await _attempt(
         () => port.setTargetGamepad(target),
         'Failed to switch virtual gamepad target to ${target.name}',
+        'Could not switch virtual controller',
       )) {
         _appliedTarget = target;
       }
@@ -253,6 +276,7 @@ class ControllerProfileApplier {
       if (await _attempt(
         () => port.setPaddleMappings(paddles),
         'Failed to apply back-paddle mappings',
+        'Could not apply back-paddle mappings',
       )) {
         _appliedPaddles = Map<String, String>.unmodifiable(paddles);
       }
@@ -262,21 +286,24 @@ class ControllerProfileApplier {
       if (await _attempt(
         () => port.setGyroConfig(gyro),
         'Failed to apply gyro config (${gyro.mode.name})',
+        'Could not apply gyro settings',
       )) {
         _appliedGyro = gyro;
       }
     }
   }
 
-  static Future<bool> _attempt(
+  Future<bool> _attempt(
     Future<void> Function() write,
     String failure,
+    String errorLabel,
   ) async {
     try {
       await write();
       return true;
     } on Object catch (error, st) {
       Log.input.warning(failure, error, st);
+      _onError?.call(errorLabel, error);
       return false;
     }
   }
@@ -287,8 +314,24 @@ final controllerProfileApplierProvider = Provider<ControllerProfileApplier>(
     port: () => ref.read(controllerProfilePortProvider),
     profiles: () => ref.read(controllerProfilesProvider.notifier).loaded(),
     defaultTarget: () => ref.read(settingsProvider).targetGamepad,
+    onError: (label, error) {
+      if (!ref.mounted) return;
+      final strings = ref.read(stringsProvider);
+      ref.read(toastProvider.notifier).error(strings.labelled(label, error));
+    },
   ),
 );
+
+/// Effective global virtual controller target: the override in
+/// `controller_profiles.json` when set, otherwise `config.toml`'s legacy
+/// `target_gamepad`.
+final globalTargetGamepadProvider = Provider<GamepadTarget>((ref) {
+  final global = ref.watch(
+    controllerProfilesProvider.select((p) => p.global.targetGamepad),
+  );
+  final legacy = ref.watch(settingsProvider.select((s) => s.targetGamepad));
+  return global ?? legacy;
+});
 
 /// Re-applies the home profile when the backend, the default target or the
 /// global profile changes.

@@ -44,8 +44,11 @@ GuideAction _guideActionFrom(String? s, String entryId) {
 }
 
 /// One launchable application (§10 "Champs par entrée").
+///
+/// Pure configuration DTO stored in `config.toml`; convert to a
+/// [CatalogApplication] with [toCatalogApplication].
 @immutable
-class MenuEntry implements CatalogApplication {
+class MenuEntry {
   const MenuEntry({
     required this.id,
     required this.title,
@@ -60,9 +63,7 @@ class MenuEntry implements CatalogApplication {
     this.subtitle,
   }) : _args = args;
 
-  @override
   final String id;
-  @override
   final String title;
   final String exec;
   final String? icon;
@@ -72,12 +73,9 @@ class MenuEntry implements CatalogApplication {
   final bool fullscreen;
   final AppProfile profile;
   final GuideAction guideAction;
-  @override
   final String? badge;
-  @override
   final String? subtitle;
 
-  @override
   Uri? get artwork => switch (icon) {
     null || '' => null,
     final uri when uri.startsWith('file:') => Uri.parse(uri),
@@ -115,11 +113,6 @@ class MenuEntry implements CatalogApplication {
     subtitle: clearSubtitle ? null : subtitle ?? this.subtitle,
   );
 
-  @override
-  CatalogSource get source =>
-      const CatalogSource(kind: CatalogSourceKind.local);
-
-  @override
   ApplicationLaunchSpec get launchSpec => ApplicationLaunchSpec(
     executable: exec,
     arguments: args,
@@ -127,6 +120,19 @@ class MenuEntry implements CatalogApplication {
     fullscreen: fullscreen,
     profile: profile,
     guideAction: guideAction,
+  );
+
+  /// Converts this configuration entry into its canonical [CatalogApplication]
+  /// (`local:<id>` with [CatalogSourceKind.manual]).
+  CatalogApplication toCatalogApplication({
+    ApplicationLaunchSpec? launchSpec,
+  }) => _ManualCatalogApplication(
+    id: manualCatalogId(id),
+    title: title,
+    subtitle: subtitle,
+    badge: badge,
+    artwork: artwork,
+    launchSpec: launchSpec ?? this.launchSpec,
   );
 
   factory MenuEntry.fromMap(Map<String, dynamic> m) {
@@ -222,14 +228,56 @@ class MenuEntry implements CatalogApplication {
   );
 }
 
-/// A named row/section of entries (§5.1 tile row; dock sections group them).
 @immutable
-class MenuSection implements CatalogSection {
-  const MenuSection({required this.name, required this.entries});
+class _ManualCatalogApplication implements CatalogApplication {
+  const _ManualCatalogApplication({
+    required this.id,
+    required this.title,
+    required this.launchSpec,
+    this.subtitle,
+    this.badge,
+    this.artwork,
+  });
 
   @override
-  final String name;
+  final String id;
   @override
+  final String title;
+  @override
+  final String? subtitle;
+  @override
+  final String? badge;
+  @override
+  final Uri? artwork;
+  @override
+  final ApplicationLaunchSpec launchSpec;
+
+  @override
+  CatalogSource get source =>
+      const CatalogSource(kind: CatalogSourceKind.manual);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _ManualCatalogApplication &&
+          id == other.id &&
+          title == other.title &&
+          subtitle == other.subtitle &&
+          badge == other.badge &&
+          artwork == other.artwork &&
+          launchSpec == other.launchSpec;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, title, subtitle, badge, artwork, launchSpec);
+}
+
+/// A named row/section of entries (§5.1 tile row; dock sections group them).
+@immutable
+class MenuSection {
+  const MenuSection({required this.name, required this.entries});
+
+  final String name;
   final List<MenuEntry> entries;
 
   factory MenuSection.fromMap(Map<String, dynamic> m) {

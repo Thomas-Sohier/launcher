@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
+import 'package:switch_launcher/src/features/games/application/file_browser_port.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
@@ -26,7 +27,7 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 /// In-memory file system: each folder maps to its subfolders.
-class _FakeLibrary implements GameLibraryPort {
+class _FakeLibrary implements GameLibraryPort, FileBrowserPort {
   @override
   Future<List<String>> applicationRoots() async => const [];
 
@@ -214,7 +215,7 @@ void main() {
         final game = sections.last.entries.single as CatalogApplication;
         expect(game.id, 'games:${_celeste.path}');
         expect(game.title, 'Celeste');
-        expect(game.source.kind, CatalogSourceKind.local);
+        expect(game.source.kind, CatalogSourceKind.pcGame);
         expect(game.launchSpec.executable, _celeste.path);
       },
     );

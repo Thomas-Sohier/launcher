@@ -1,9 +1,11 @@
 // Emulation source: emulator detection, ROM filtering, titles, argv and the
 // catalogue tiles, with a temporary `$HOME` (nothing real is started).
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -265,39 +267,209 @@ void main() {
     expect(switchCover('homebrew.nro'), isNull);
   });
 
-  test('cover downloaded once, then read from the cache', () async {
-    roms();
-    touch('home/$ryujinx');
-    final png = Uint8List.fromList([
-      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, //
-    ]);
-    final fetched = <Uri>[];
-    EmulatorLibrary lib(CoverDownloader? download, {String cache = 'covers'}) =>
-        EmulatorLibrary(
-          SourceEnvironment(
-            home: home,
-            dataHome: p.join(home, '.local/share'),
-            dataDirs: const [],
-          ),
-          download: download,
-          coverCache: p.join(root.path, cache),
-        );
-    final first = lib((url) async {
-      fetched.add(url);
-      return png;
-    });
-    final apps = await first.scan();
-    final mario = apps.firstWhere((a) => a.title == 'Mario Kart 8 Deluxe');
-    expect((await first.artwork(mario))?.bytes, png);
-    // No title id: never asked.
-    expect(await first.artwork(apps.first), isNull);
-    expect(fetched, hasLength(1));
+  test(
+    'cover bytes stored once via URL-to-SHA-1 index, reused offline',
+    () async {
+      roms();
+      touch('home/$ryujinx');
+      final png = Uint8List.fromList([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, //
+      ]);
+      final expectedName = '${sha1.convert(png)}.img';
+      final sharedArtworkRoot = p.join(root.path, 'cache');
+      final sharedArtworkDir = p.join(
+        sharedArtworkRoot,
+        CatalogSourceKind.emulation.name,
+      );
+      final fetched = <Uri>[];
+      EmulatorLibrary lib(
+        CoverDownloader? download, {
+        String cache = 'covers',
+        String? artworkCache,
+      }) => EmulatorLibrary(
+        SourceEnvironment(
+          home: home,
+          dataHome: p.join(home, '.local/share'),
+          dataDirs: const [],
+        ),
+        download: download,
+        coverCache: p.join(root.path, cache),
+        artworkCache: artworkCache ?? sharedArtworkDir,
+      );
 
-    // Offline afterwards: the cached file still answers.
-    expect((await lib(null).artwork(mario))?.bytes, png);
-    // A download that is not an image is neither shown nor kept.
-    final bad = lib((_) async => Uint8List.fromList([1, 2, 3]), cache: 'x');
-    expect(await bad.artwork(mario), isNull);
-    expect(Directory(p.join(root.path, 'x')).existsSync(), isFalse);
-  });
+      // End-to-end through appSourceTilesProvider: only one `.img` file exists
+      // on disk and the JSON index lives outside the pruned artwork directory.
+      final first = lib((url) async {
+        fetched.add(url);
+        return png;
+      });
+      final container = ProviderContainer(
+        overrides: [
+          appSourcePortsProvider.overrideWithValue([first]),
+          appSourceCacheRootProvider.overrideWithValue(sharedArtworkRoot),
+          settingsProvider.overrideWith((ref) => const Settings()),
+        ],
+      );
+      addTearDown(container.dispose);
+      final tiles = await container.read(
+        appSourceTilesProvider(CatalogSourceKind.emulation).future,
+      );
+      final mario = tiles
+          .map((t) => t.application)
+          .firstWhere((a) => a.title == 'Mario Kart 8 Deluxe');
+      final marioTile = tiles.firstWhere(
+        (t) => t.application.sourceId == mario.sourceId,
+      );
+      expect(marioTile.artwork, p.join(sharedArtworkDir, expectedName));
+      expect(fetched, hasLength(1));
+
+      // Exactly one `.img` file across both coverCache and shared artworkCache.
+      final imgFiles = root
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.img'))
+          .toList();
+      expect(imgFiles.map((f) => f.path), [
+        p.join(sharedArtworkDir, expectedName),
+      ]);
+      final indexFile = File(first.coverIndexPath);
+      expect(indexFile.existsSync(), isTrue);
+      expect(jsonDecode(indexFile.readAsStringSync()), {
+        fetched.single.toString(): expectedName,
+      });
+
+      // No title id: never asked.
+      final homebrew = tiles
+          .map((t) => t.application)
+          .firstWhere((a) => a.title == 'homebrew');
+      expect(await first.artwork(homebrew), isNull);
+      expect(fetched, hasLength(1));
+
+      // Offline afterwards: the URL index resolves the shared `.img` file.
+      final offlineContainer = ProviderContainer(
+        overrides: [
+          appSourcePortsProvider.overrideWithValue([lib(null)]),
+          appSourceCacheRootProvider.overrideWithValue(sharedArtworkRoot),
+          settingsProvider.overrideWith((ref) => const Settings()),
+        ],
+      );
+      addTearDown(offlineContainer.dispose);
+      final offlineTiles = await offlineContainer.read(
+        appSourceTilesProvider(CatalogSourceKind.emulation).future,
+      );
+      expect(
+        offlineTiles
+            .firstWhere((t) => t.application.sourceId == mario.sourceId)
+            .artwork,
+        p.join(sharedArtworkDir, expectedName),
+      );
+      expect((await lib(null).artwork(mario))?.bytes, png);
+
+      // A download that is not an image is neither shown nor kept.
+      final bad = lib(
+        (_) async => Uint8List.fromList([1, 2, 3]),
+        cache: 'x',
+        artworkCache: p.join(root.path, 'x', 'artwork'),
+      );
+      expect(await bad.artwork(mario), isNull);
+      expect(Directory(p.join(root.path, 'x')).existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'missing or pruned .img file returns null offline and re-downloads online',
+    () async {
+      roms();
+      touch('home/$ryujinx');
+      final png1 = Uint8List.fromList([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, //
+      ]);
+      final png2 = Uint8List.fromList([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 4, 5, 6, //
+      ]);
+      final coverCache = p.join(root.path, 'covers');
+      final artworkCache = p.join(root.path, 'artwork');
+      EmulatorLibrary lib(CoverDownloader? download) => EmulatorLibrary(
+        SourceEnvironment(
+          home: home,
+          dataHome: p.join(home, '.local/share'),
+          dataDirs: const [],
+        ),
+        download: download,
+        coverCache: coverCache,
+        artworkCache: artworkCache,
+      );
+
+      final apps = await lib(null).scan();
+      final mario = apps.firstWhere((a) => a.title == 'Mario Kart 8 Deluxe');
+
+      var calls = 0;
+      final first = lib((_) async {
+        calls++;
+        return png1;
+      });
+      expect((await first.artwork(mario))?.bytes, png1);
+      expect(calls, 1);
+
+      // Simulate pruneArtworkCache deleting the `.img` file while index stays.
+      final oldFile = File(p.join(artworkCache, '${sha1.convert(png1)}.img'));
+      expect(oldFile.existsSync(), isTrue);
+      oldFile.deleteSync();
+
+      // Offline: returns null cleanly without throwing.
+      expect(await lib(null).artwork(mario), isNull);
+
+      // Online: re-downloads and updates the index to the new content hash.
+      final second = lib((_) async {
+        calls++;
+        return png2;
+      });
+      expect((await second.artwork(mario))?.bytes, png2);
+      expect(calls, 2);
+      final newName = '${sha1.convert(png2)}.img';
+      expect(File(p.join(artworkCache, newName)).existsSync(), isTrue);
+      final index = jsonDecode(File(second.coverIndexPath).readAsStringSync());
+      expect((index as Map).values, [newName]);
+    },
+  );
+
+  test(
+    'concurrent cover downloads preserve every entry in the index',
+    () async {
+      touch('home/$ryujinx');
+      touch('home/Emulation/roms/switch/Game One [0100000000001000].nsp');
+      touch('home/Emulation/roms/switch/Game Two [0100000000002000].nsp');
+      final png1 = Uint8List.fromList([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 1, 1, //
+      ]);
+      final png2 = Uint8List.fromList([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 2, 2, 2, //
+      ]);
+      final lib = EmulatorLibrary(
+        SourceEnvironment(
+          home: home,
+          dataHome: p.join(home, '.local/share'),
+          dataDirs: const [],
+        ),
+        coverCache: p.join(root.path, 'covers'),
+        artworkCache: p.join(root.path, 'artwork'),
+        download: (url) async {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          return url.path.contains('0100000000001000') ? png1 : png2;
+        },
+      );
+      final apps = await lib.scan();
+      await Future.wait(apps.map(lib.artwork));
+
+      final index =
+          jsonDecode(File(lib.coverIndexPath).readAsStringSync())
+              as Map<String, dynamic>;
+      expect(index, {
+        'https://tinfoil.media/ti/0100000000001000/512/512':
+            '${sha1.convert(png1)}.img',
+        'https://tinfoil.media/ti/0100000000002000/512/512':
+            '${sha1.convert(png2)}.img',
+      });
+    },
+  );
 }

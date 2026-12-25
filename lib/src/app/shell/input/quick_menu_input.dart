@@ -47,6 +47,22 @@ class QuickMenuInput extends ShellInput {
         _airplaneArmedAt = null;
       }
     });
+    // Refresh open Quick Menu values after background perf mutations finish.
+    final removeMutatedListener = ref
+        .read(perfProfileApplierProvider)
+        .addMutatedListener(_onPerfMutated);
+    ref.onDispose(removeMutatedListener);
+  }
+
+  void _onPerfMutated() {
+    if (!ref.mounted || ref.read(modalProvider) is! QuickMenuState) return;
+    run(
+      Future.wait([
+        ref.read(quickSettingsProvider.notifier).load(),
+        ref.read(perfMenuProvider.notifier).refreshLive(),
+        ref.read(eppStateProvider.notifier).refresh(),
+      ]),
+    );
   }
 
   QuickMenuState? _last;
@@ -448,8 +464,9 @@ class QuickMenuInput extends ShellInput {
             final current = ref.read(eppStateProvider).current;
             if (current != null) {
               await perf.record(PerfField.epp, current);
+            } else {
+              ref.read(perfProfileApplierProvider).markTouched(PerfField.epp);
             }
-            ref.read(perfProfileApplierProvider).markTouched(PerfField.epp);
           });
         case QuickRow.overlay ||
             QuickRow.fpsLimit ||

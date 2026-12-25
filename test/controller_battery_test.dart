@@ -3,13 +3,18 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/battery/presentation/battery_indicators.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/application/linux_controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
+import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 
 class _FixedBatteries implements ControllerBatteryPort {
@@ -249,6 +254,54 @@ right_link=3
         );
       },
     );
+
+    test(
+      'visibleControllerBatteriesProvider prefers global controller profile over settings',
+      () async {
+        const rightWireless = ControllerBattery(
+          name: legionGoRightControllerName,
+          percent: 72,
+        );
+        const emulatedDs5 = ControllerBattery(
+          name: 'Sony Interactive Entertainment DualSense Wireless Controller',
+          percent: 100,
+        );
+        final container = ProviderContainer(
+          overrides: [
+            controllerBatteryPortProvider.overrideWithValue(
+              const _FixedBatteries([rightWireless, emulatedDs5]),
+            ),
+            inputPlumberPresentProvider.overrideWithValue(true),
+            configProvider.overrideWith(
+              () => _StaticConfig(
+                LauncherConfig(settings: const Settings(), sections: const []),
+              ),
+            ),
+            controllerProfileStoreProvider.overrideWithValue(
+              MemoryControllerProfileStore(
+                ControllerProfiles(
+                  global: ControllerProfile(targetGamepad: GamepadTarget.ds5),
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(configProvider.future);
+        await container.read(controllerProfilesProvider.notifier).loaded();
+        final sub = container.listen(
+          visibleControllerBatteriesProvider,
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        await pumpEventQueue();
+
+        expect(container.read(visibleControllerBatteriesProvider), const [
+          rightWireless,
+        ]);
+      },
+    );
   });
 
   group('LinuxControllerBattery Legion Go sources', () {
@@ -325,4 +378,13 @@ right_link=3
       ]);
     });
   });
+}
+
+class _StaticConfig extends ConfigNotifier {
+  _StaticConfig(this.config);
+
+  final LauncherConfig config;
+
+  @override
+  Future<LauncherConfig> build() async => config;
 }

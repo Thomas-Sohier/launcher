@@ -1,5 +1,38 @@
+import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+
+/// Which gyroscope fallback controls the active backend actually honors.
+///
+/// Backends whose profile schema lacks activation triggers, Y-axis inversion,
+/// or right-stick sensitivity (e.g. InputPlumber 0.86.1 `DeviceProfile` v1)
+/// report `false` so the UI hides controls that would have no effect.
+@immutable
+final class GyroFallbackCapabilities {
+  const GyroFallbackCapabilities({
+    this.supportsActivation = true,
+    this.supportsInvertY = true,
+    this.supportsStickSensitivity = true,
+  });
+
+  final bool supportsActivation;
+  final bool supportsInvertY;
+  final bool supportsStickSensitivity;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GyroFallbackCapabilities &&
+      other.supportsActivation == supportsActivation &&
+      other.supportsInvertY == supportsInvertY &&
+      other.supportsStickSensitivity == supportsStickSensitivity;
+
+  @override
+  int get hashCode => Object.hash(
+    supportsActivation,
+    supportsInvertY,
+    supportsStickSensitivity,
+  );
+}
 
 /// Optional platform capability for switching the virtual gamepad target,
 /// remapping hardware back paddles (`LeftPaddle1/2`, `RightPaddle1/2/3`), and
@@ -7,6 +40,10 @@ import 'package:switch_launcher/src/features/controllers/models/controller_profi
 abstract interface class ControllerProfilePort {
   /// Whether this backend supports runtime target/paddle/gyro changes.
   bool get isSupported;
+
+  /// Which gyroscope fallback options this backend honors.
+  GyroFallbackCapabilities get gyroCapabilities =>
+      const GyroFallbackCapabilities();
 
   /// Switches the virtual gamepad target (`xb360` or `ds5`).
   Future<void> setTargetGamepad(GamepadTarget target);
@@ -27,6 +64,10 @@ final class UnsupportedControllerProfile implements ControllerProfilePort {
 
   @override
   bool get isSupported => false;
+
+  @override
+  GyroFallbackCapabilities get gyroCapabilities =>
+      const GyroFallbackCapabilities();
 
   @override
   Future<void> setTargetGamepad(GamepadTarget target) async {}

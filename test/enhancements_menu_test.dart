@@ -163,7 +163,7 @@ void main() {
     ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
     final perGameOptions = buildGameConfigItems(
       includeResetAll: true,
-      gameSource: CatalogSourceKind.local,
+      gameSource: CatalogSourceKind.pcGame,
     ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
 
     expect(globalOptions, containsAll([fsr4Steam, makoSteam, makoFlatpak]));
@@ -215,7 +215,7 @@ void main() {
       final perGameItems = buildGameConfigItems(
         includeResetAll: true,
         missing: missing,
-        gameSource: CatalogSourceKind.local,
+        gameSource: CatalogSourceKind.pcGame,
       );
       expect(perGameItems.whereType<GameConfigEnhancementItem>(), isEmpty);
       expect(
@@ -264,6 +264,30 @@ void main() {
     final profiles = await c.read(perfProfilesProvider.future);
     expect(profiles.global.enhancements['mako_output'], '144');
   });
+
+  test(
+    'Per-game hides enhancements for manual Linux utilities, shows them for manual Windows targets',
+    () {
+      final linuxUtility = buildGameConfigItems(
+        includeResetAll: true,
+        gameSource: CatalogSourceKind.manual,
+        gameLaunchSpec: const ApplicationLaunchSpec(
+          executable: '/usr/bin/kodi',
+        ),
+      ).whereType<GameConfigEnhancementItem>().toList();
+      expect(linuxUtility, isEmpty);
+
+      final windowsExe = buildGameConfigItems(
+        includeResetAll: true,
+        gameSource: CatalogSourceKind.manual,
+        gameLaunchSpec: const ApplicationLaunchSpec(
+          executable: 'umu-run',
+          arguments: ['--flag', '/games/Prey.exe'],
+        ),
+      ).whereType<GameConfigEnhancementItem>().map((i) => i.option).toList();
+      expect(windowsExe, containsAll([fsr4Upgrade, makoLoad]));
+    },
+  );
 
   test('Per-game hides FSR 4 on Flatpak and emulation sources', () {
     for (final source in [
@@ -357,7 +381,7 @@ void main() {
 
   test('in a game it changes that game, at once, and X resets it', () async {
     final c = await open();
-    final game = _game(CatalogSourceKind.local);
+    final game = _game(CatalogSourceKind.pcGame);
     await c.read(enhancementSessionProvider).prepare(game);
     final perf = c.read(perfMenuProvider.notifier);
     await perf.load(appId: game.id, appTitle: game.title);

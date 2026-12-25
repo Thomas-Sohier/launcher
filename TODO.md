@@ -21,8 +21,8 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] **Clavier virtuel, à valider sur la cible** : lisibilité à 150 % sur la
   Legion Go, saisie AltGr et touches mortes (^ puis e) d'un clavier physique,
   qui ne passent pas par la composition de texte du système.
-- [ ] **Erreurs d'ajout hors `GameLibraryException`** (`FileSystemException`…) :
-  affichées brutes.
+- [x] **Erreurs d'ajout hors `GameLibraryException`** (`FileSystemException`…) :
+  converties en `GameLibraryException` traduisibles dans `manual_application.dart`.
 - [ ] **Fond vidéo** (M7, *roadmap*).
 - [ ] **Plusieurs utilisateurs** : un seul profil aujourd'hui.
 - [ ] **Icônes automatiques** : sans `icon`, une lettre sur dégradé. Chercher
@@ -32,6 +32,18 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   config ; écran de calibrage de l'overscan (repères aux coins).
 - [x] **Catégorie Réseau** : *Paramètres › Connexions* (Wi-Fi, Bluetooth,
   WireGuard). L'adresse IP reste dans *Informations système*.
+- [x] **Gestion des applications (vague 3)** : `CatalogSourceKind.local`
+  séparé en `manual` et `pcGame` avec métadonnées centralisées
+  (`CatalogSourceMeta`), `manualCatalogId` partagé, détection `.exe` unifiée
+  sur tous les arguments, `FileBrowserPort` extrait de `GameLibraryPort`, et
+  pipeline de cache jaquettes partagé (`cacheAndPruneArtwork`).
+- [x] **Simplifier `MenuEntry`** : `implements CatalogApplication` (et
+  `implements CatalogSection` sur `MenuSection`) retirés au profit d'une
+  conversion explicite (`toCatalogApplication()`) ; `controller_battery_providers`
+  réutilise `globalTargetGamepadProvider`.
+- [x] **Cache de jaquettes d'émulation** : index `URL → <sha1>.img`
+  (`index.json`) dans `EmulatorLibrary` pointant vers le cache par contenu
+  partagé avec les tuiles, sans doublon sur disque.
 - [ ] **Connexions, limites** : pas de réseau Wi-Fi masqué, WEP ou à identifiant
   (802.1X) ; pas d'implémentation hors Linux ni sans NetworkManager.
 - [ ] **Fond d'écran** : couleur unie ou image en config seulement ; pas de
@@ -46,10 +58,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   (*Analyser à nouveau*) ; les jeux à plusieurs exécutables (Unreal : `Jeu.sh` +
   `Jeu-Linux-Shipping`) donnent plusieurs tuiles, à masquer avec X.
 - [ ] **Autres radios** dans le menu rapide (NFC, GPS…) : non traitées.
-- [ ] **Avertissement du compositeur en anglais** : au démarrage, le message de
-  `CompositorBootFailure` est affiché brut en toast.
-- [ ] **Échec du second Xwayland sans message** : journalisé seulement
-  (`[gamescope]`) ; les jeux Steam resteraient introuvables sans toast.
+- [x] **Avertissement du compositeur en anglais** : `CompositorBootFailure`
+  traduit dans `ShellController._startUp()`.
+- [x] **Échec du second Xwayland sans message** : remonte
+  `CompositorWarning.secondaryXwaylandUnavailable` et affiche un toast traduit.
 - [ ] **Zones mortes des sticks** *(optionnel)* : pas de réglage de calibrage.
 - [ ] **Ventilateur (mode silencieux / pleine vitesse)**, *bloqué côté noyau*
   (relevé du 23/12/2026) : aucun `fan*_input` ni `pwm*` sur la Legion Go
@@ -222,9 +234,20 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   démarrage de la session, jeu Steam lancé à froid sans Steam préalable
   (fenêtre, focus, plein écran), profil InputPlumber sans OpenGamepadUI
   (manette vue par les jeux), retour depuis l'entrée *Switch Launcher* du
-  bureau. Bascule vers le Bureau validée (21/12/2026). Pas de confirmation
-  avant la bascule : une session en pause est perdue. La sortie de session
-  tue le launcher par SIGKILL (pas d'arrêt propre possible).
+  bureau. Bascule vers le Bureau validée (21/12/2026). La bascule vers le
+  Bureau (et le redémarrage post-update) demande désormais confirmation et ferme
+  proprement une session *En pause* avant de quitter.
+- [ ] **Blindage session & diagnostic (25/12/2026), à valider sur la Legion Go** :
+  - Rollback automatique `.prev` dans `start-embedder.sh` après 2 crashs sous
+    `update_pending`, marquage `boot_ok` après 15 s de boot sain, et fallback
+    KDE (`SwitchToDesktopMode`) au 3ᵉ crash sans `.prev`.
+  - Restauration `InterceptMode = 1` d'InputPlumber dans `cleanup()` après un
+    arrêt brutal ou une sortie de session.
+  - Surveillance des montages amovibles (`LinuxMountWatcher` sur `/run/media`) :
+    insertion/retrait de carte microSD déclenchant le rescan Steam/dossiers et
+    la mise à jour de *Stockage externe* dans *Informations système*.
+  - Actions de secours in-app (*Réinitialiser la manette*, *Forcer l'arrêt de
+    Steam*, *Sauvegarder la configuration*), *Journal* et *État du système*.
 - [ ] **Plantage X11 au lancement d'un jeu Steam** : gestionnaire d'erreurs
   Xlib appelé depuis l'isolate d'événements. Corrigé (`NativeCallable.listener`
   appelable de tout thread), **à valider sur la cible** en lançant un jeu Steam

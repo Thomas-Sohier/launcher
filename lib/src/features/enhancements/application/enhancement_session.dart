@@ -3,7 +3,6 @@
 // the game starts anyway.
 
 import 'package:switch_launcher/src/domain/catalog_application.dart';
-import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
@@ -66,15 +65,12 @@ class EnhancementSession {
     EnhancementPort port,
     CatalogApplication application,
     EnhancementValues values,
-  ) async => switch (application.source.kind) {
-    // Mostly desktop software.
-    CatalogSourceKind.desktop ||
-    CatalogSourceKind.other => 'Not for this application',
-    CatalogSourceKind.local ||
-    CatalogSourceKind.steam ||
-    CatalogSourceKind.emulation ||
-    CatalogSourceKind.flatpak => port.obstacle(application.launchSpec, values),
-  };
+  ) async {
+    if (!application.source.kind.supportsEnhancements(application.launchSpec)) {
+      return 'Not for this application';
+    }
+    return port.obstacle(application.launchSpec, values);
+  }
 
   /// [application] as it should be started.
   Future<CatalogApplication> prepare(CatalogApplication application) async {
@@ -115,7 +111,7 @@ class EnhancementSession {
     );
     return spec == application.launchSpec
         ? application
-        : _Prepared(application, spec);
+        : application.withLaunchSpec(spec);
   }
 
   /// The store that started the game left the enhancements out.
@@ -137,6 +133,14 @@ class EnhancementSession {
     );
   }
 
+  /// Forgets the last launched application and any loaded enhancement ports
+  /// once the session ends.
+  void clear() {
+    _appId = null;
+    _application = null;
+    _loaded = const [];
+  }
+
   /// Passes the current choices to the game that runs, in the order they were
   /// made. Throws [EnhancementException].
   Future<void> refresh() {
@@ -151,28 +155,6 @@ class EnhancementSession {
     _tail = run.then<void>((_) {}, onError: (_) {});
     return run;
   }
-}
-
-/// The same application, started another way.
-class _Prepared implements CatalogApplication {
-  const _Prepared(this._application, this.launchSpec);
-
-  final CatalogApplication _application;
-
-  @override
-  final ApplicationLaunchSpec launchSpec;
-  @override
-  String get id => _application.id;
-  @override
-  String get title => _application.title;
-  @override
-  String? get subtitle => _application.subtitle;
-  @override
-  String? get badge => _application.badge;
-  @override
-  Uri? get artwork => _application.artwork;
-  @override
-  CatalogSource get source => _application.source;
 }
 
 /// Starts applications through [prepare]; everything else is [_port]'s.

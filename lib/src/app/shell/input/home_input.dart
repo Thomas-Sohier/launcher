@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/home/application/focus_provider.dar
 import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_exit_confirm_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
@@ -62,6 +63,8 @@ class HomeInput extends ShellInput {
       case NavKey.minus:
         if (_inLibrary) {
           run(_openLibrarySearch());
+        } else if (focus.openLibrary()) {
+          run(_openLibrarySearch(returnOnEmptyCancel: true));
         } else {
           section(changed: focus.previousSection());
         }
@@ -147,7 +150,7 @@ class HomeInput extends ShellInput {
   bool get _inLibrary =>
       ref.read(focusProvider).currentFolder is AllSoftwareFolder;
 
-  Future<void> _openLibrarySearch() async {
+  Future<void> _openLibrarySearch({bool returnOnEmptyCancel = false}) async {
     final current = ref.read(focusProvider).libraryQuery;
     sfx(SoundEffect.menuOpen);
     final answer = await ref
@@ -161,7 +164,14 @@ class HomeInput extends ShellInput {
             allowEmpty: true,
           ),
         );
-    if (answer == null) return;
+    if (answer == null) {
+      if (returnOnEmptyCancel &&
+          _inLibrary &&
+          ref.read(focusProvider).libraryQuery.isEmpty) {
+        ref.read(focusProvider.notifier).back();
+      }
+      return;
+    }
     if (!ref.read(focusProvider.notifier).setLibraryQuery(answer)) return;
     sfx(SoundEffect.select);
   }
@@ -177,6 +187,20 @@ class HomeInput extends ShellInput {
       case DockAction.settings:
         _routes.openSettings();
       case DockAction.desktop:
+        final ctrl = lifecycle;
+        if (ctrl != null && ctrl.hasActive) {
+          final running = ctrl.active?.entry;
+          if (running != null) {
+            sfx(SoundEffect.menuOpen);
+            modal.show(
+              SessionExitConfirmState(
+                runningTitle: running.title,
+                reason: SessionExitReason.desktopMode,
+              ),
+            );
+            return;
+          }
+        }
         sfx(SoundEffect.select);
         run(_switchToDesktop());
       case DockAction.power:

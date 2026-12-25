@@ -6,6 +6,9 @@
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 
+export 'package:switch_launcher/src/domain/launch_spec.dart'
+    show isWindowsExecutable;
+
 /// Programs shipped next to games that are never the game itself:
 /// installers, uninstallers, runtimes, crash reporters, anti-cheat services.
 /// Matched against the lower-case name without its extension.
@@ -60,10 +63,6 @@ bool isSkippedFolder(String path) =>
     // its Program Files, which stays scanned.
     (p.basename(path).toLowerCase() == 'windows' &&
         p.basename(p.dirname(path)).toLowerCase() == 'drive_c');
-
-/// A Windows executable, by its name.
-bool isWindowsExecutable(String path) =>
-    p.extension(path).toLowerCase() == '.exe';
 
 /// Names the games found under [root].
 ///

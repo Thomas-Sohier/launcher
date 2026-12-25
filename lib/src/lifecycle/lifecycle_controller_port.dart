@@ -44,7 +44,7 @@ abstract interface class LifecycleControllerPort {
   Future<void> pause();
   Future<void> resume();
   Future<void> returnToSession();
-  Future<void> closeActive();
+  Future<bool> closeActive();
   Future<void> wakeDisplay();
   Future<void> presentLauncher({
     Duration timeout = const Duration(seconds: 15),

@@ -15,7 +15,7 @@ const _app = CatalogApplicationAdapter(
   namespace: 'local',
   sourceId: 'one',
   title: 'One',
-  source: CatalogSource(kind: CatalogSourceKind.local),
+  source: CatalogSource(kind: CatalogSourceKind.manual),
   launchSpec: ApplicationLaunchSpec(executable: 'one'),
 );
 

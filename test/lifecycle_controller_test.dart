@@ -27,7 +27,11 @@ const _options = LifecycleOptions(
   closeTimeout: Duration(milliseconds: 100),
 );
 
-const _entry = MenuEntry(id: 'demo', title: 'Demo', exec: 'demo');
+final _entry = const MenuEntry(
+  id: 'demo',
+  title: 'Demo',
+  exec: 'demo',
+).toCatalogApplication();
 
 class _FakeProcessHandle implements ProcessHandle {
   _FakeProcessHandle(this.pid);
@@ -552,15 +556,111 @@ void main() {
       controller.onSignal.listen(signals.add);
 
       await controller.launch(_entry);
+      final guideStatesOnStopped = <GuideSessionState>[];
+      controller.onState.listen((s) {
+        if (s == LifecycleState.stopped) {
+          guideStatesOnStopped.add(controller.guideState);
+        }
+      });
       sway.launcherWindowMissing = 1;
-      await controller.closeActive();
+      final closed = await controller.closeActive();
       await pumpEventQueue();
 
+      expect(closed, isFalse);
       expect(process.events, ['terminate']);
       expect(controller.active, isNull);
       expect(controller.state, LifecycleState.stopped);
+      expect(guideStatesOnStopped, [GuideSessionState.closed]);
       expect(errors.single.kind, LifecycleErrorKind.closeFailed);
       expect(signals.last, ControllerSignal.error);
+    },
+  );
+
+  test(
+    'closeActive teardown failure with Guide open clears guideState before emitting terminal states',
+    () async {
+      final process = _FakeProcess();
+      final sway = _FakeCompositor();
+      final isolation = _FakeIsolation();
+      final window = _FakeWindow();
+      final controller = AppController(
+        compositor: sway,
+        options: _options,
+        process: process,
+        pausedStore: _FakeStore(),
+        inputIsolation: isolation,
+        guideWindow: window,
+      );
+      addTearDown(controller.dispose);
+      final seen = <(LifecycleState, GuideSessionState)>[];
+      controller.onState.listen((s) {
+        if (s.isTerminal) {
+          seen.add((s, controller.guideState));
+        }
+      });
+
+      await controller.launch(_entry);
+      await controller.handleGuide();
+      expect(controller.guideState, GuideSessionState.open);
+
+      sway.launcherWindowMissing = 1;
+      final closed = await controller.closeActive();
+      await pumpEventQueue();
+
+      expect(closed, isFalse);
+      expect(seen, isNotEmpty);
+      for (final (state, guide) in seen) {
+        expect(
+          guide,
+          GuideSessionState.closed,
+          reason: 'terminal state $state carried stale guideState $guide',
+        );
+      }
+    },
+  );
+
+  test(
+    'non-closeActive failure with Guide open clears guideState before emitting failed',
+    () async {
+      final process = _FakeProcess();
+      final sway = _FakeCompositor();
+      final isolation = _FakeIsolation();
+      final window = _GatedWindow()..gate.complete();
+      final controller = AppController(
+        compositor: sway,
+        options: _options,
+        process: process,
+        pausedStore: _FakeStore(),
+        inputIsolation: isolation,
+        guideWindow: window,
+      );
+      addTearDown(controller.dispose);
+      final seen = <(LifecycleState, GuideSessionState)>[];
+      controller.onState.listen((s) {
+        if (s == LifecycleState.failed || s.isTerminal) {
+          seen.add((s, controller.guideState));
+        }
+      });
+
+      await controller.launch(_entry);
+      await controller.handleGuide();
+      expect(controller.guideState, GuideSessionState.open);
+
+      // Force returnToSession() into _failReturn() -> _failActive() while
+      // Guide is still open (hide throws and process is gone).
+      window.failHide = true;
+      process.alive = false;
+      await controller.returnToSession();
+      await pumpEventQueue();
+
+      expect(seen.map((e) => e.$1), contains(LifecycleState.failed));
+      for (final (state, guide) in seen) {
+        expect(
+          guide,
+          GuideSessionState.closed,
+          reason: 'state $state carried stale guideState $guide',
+        );
+      }
     },
   );
 
@@ -602,23 +702,35 @@ void main() {
     expect(controller.active, isNull);
   });
 
-  test('stale recovery identity never receives SIGCONT', () async {
-    final process = _StaleIdentityProcess();
-    final sway = _FakeCompositor();
-    final store = _FakeStore()
-      ..record = const ProcessIdentity(
-        pid: 101,
-        scope: ProcessScope.group(202),
-        startTimeTicks: 12,
-      );
-    final controller = _controller(process, sway, store);
-    addTearDown(controller.dispose);
+  test(
+    'stale recovery identity clears the record and never receives SIGCONT',
+    () async {
+      final process = _StaleIdentityProcess();
+      final sway = _FakeCompositor();
+      final store = _FakeStore()
+        ..record = const ProcessIdentity(
+          pid: 101,
+          scope: ProcessScope.group(202),
+          startTimeTicks: 12,
+        );
+      final errors = <LifecycleError>[];
+      final controller = _controller(process, sway, store);
+      controller.onError.listen(errors.add);
+      addTearDown(controller.dispose);
 
-    await controller.recoverOrphans();
+      await controller.recoverOrphans();
+      await pumpEventQueue();
 
-    expect(process.events, isEmpty);
-    expect(store.record, isNotNull);
-  });
+      expect(process.events, isEmpty);
+      expect(store.record, isNull);
+      expect(errors, hasLength(1));
+
+      // Subsequent boot finds no stale record and emits no duplicate toast.
+      await controller.recoverOrphans();
+      await pumpEventQueue();
+      expect(errors, hasLength(1));
+    },
+  );
 
   test('persistence failure prevents SIGSTOP', () async {
     final process = _FakeProcess();
@@ -795,7 +907,7 @@ void main() {
         namespace: 'local',
         sourceId: 'stream-client',
         title: 'Remote Game',
-        source: CatalogSource(kind: CatalogSourceKind.local),
+        source: CatalogSource(kind: CatalogSourceKind.manual),
         launchSpec: ApplicationLaunchSpec(
           executable: 'stream-client',
           profile: AppProfile.realtime,
@@ -1591,7 +1703,7 @@ void main() {
     Future<void> start({
       _FakeIsolation? input,
       bool gateShow = false,
-      CatalogApplication entry = _entry,
+      CatalogApplication? entry,
     }) async {
       process = _FakeProcess();
       isolation = input ?? _FakeIsolation();
@@ -1601,7 +1713,7 @@ void main() {
       addTearDown(controller.dispose);
       errors = [];
       controller.onError.listen(errors.add);
-      await controller.launch(entry);
+      await controller.launch(entry ?? _entry);
     }
 
     void expectGuideOpen() {
@@ -1662,11 +1774,25 @@ void main() {
 
       test('a close while $phase leaves nothing behind', () async {
         final (quick, finish) = await opening();
-        await controller.closeActive();
+        final closed = await controller.closeActive();
+        expect(closed, isTrue);
         finish();
         expect(await quick, isFalse);
         expectNothingHeld();
       });
+
+      test(
+        'closeQuickMenu while $phase cancels cleanly and leaves nothing held',
+        () async {
+          final (quick, finish) = await opening();
+          final closing = controller.closeQuickMenu();
+          await pumpEventQueue();
+          finish();
+          await closing;
+          expect(await quick, isFalse);
+          expectNothingHeld();
+        },
+      );
 
       test('an exit while $phase accepts the next launch', () async {
         final (quick, finish) = await opening();
@@ -1700,7 +1826,7 @@ void main() {
       namespace: 'local',
       sourceId: 'stream-client',
       title: 'Remote Game',
-      source: const CatalogSource(kind: CatalogSourceKind.local),
+      source: const CatalogSource(kind: CatalogSourceKind.manual),
       launchSpec: ApplicationLaunchSpec(
         executable: 'stream-client',
         guideAction: action,
@@ -1778,7 +1904,7 @@ void main() {
           namespace: 'local',
           sourceId: 'game',
           title: 'Game',
-          source: const CatalogSource(kind: CatalogSourceKind.local),
+          source: const CatalogSource(kind: CatalogSourceKind.manual),
           launchSpec: ApplicationLaunchSpec(
             executable: 'game',
             profile: profile,
@@ -1935,7 +2061,7 @@ void main() {
           namespace: 'local',
           sourceId: 'stream',
           title: 'Stream',
-          source: const CatalogSource(kind: CatalogSourceKind.local),
+          source: const CatalogSource(kind: CatalogSourceKind.manual),
           launchSpec: ApplicationLaunchSpec(
             executable: 'stream',
             profile: profile,

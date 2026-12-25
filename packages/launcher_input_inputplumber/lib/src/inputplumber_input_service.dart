@@ -103,6 +103,7 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   int _modeRequestSeq = 0;
   Future<void> _modeQueue = Future.value();
+  Future<void>? _resetInFlight;
 
   /// Prochain essai de remise en ordre du mode après une écriture en échec.
   Timer? _reconcileTimer;
@@ -699,6 +700,78 @@ class InputPlumberInputService implements InputService, InputForegroundAware {
 
   @override
   void rescan() => _devices.add(_currentDevices);
+
+  /// Forces a full refresh of the composite device and re-applies the active
+  /// virtual targets, launcher profile and intercept mode without duplicating
+  /// D-Bus subscriptions. Safe and idempotent when called repeatedly or when
+  /// the service is not running.
+  Future<void> reset() {
+    if (_life is! ServiceRunning) return Future<void>.value();
+    final inFlight = _resetInFlight;
+    if (inFlight != null) return inFlight;
+    final run = _performReset();
+    _resetInFlight = run;
+    return run.whenComplete(() {
+      if (identical(_resetInFlight, run)) {
+        _resetInFlight = null;
+      }
+    });
+  }
+
+  Future<void> _performReset() async {
+    if (_life is! ServiceRunning) return;
+    if (_link case LinkRestoring(:final timer)) timer.cancel();
+    _reconcileTimer?.cancel();
+    _link = LinkConnected();
+    _settings = ServiceSettings();
+    _releaseHeld();
+
+    final settings = _settings;
+    try {
+      await _source.refresh();
+      if (_life is! ServiceRunning || !identical(settings, _settings)) return;
+
+      final name = await _safeName();
+      if (_life is! ServiceRunning || !identical(settings, _settings)) return;
+      if (name != null) {
+        _currentDevices = List.unmodifiable([
+          InputDeviceInfo(
+            eventPath: 'inputplumber:CompositeDevice0',
+            name: name,
+            isGamepad: true,
+            origin: InputDeviceOrigin.builtin,
+            virtualTarget: currentTargetGamepad,
+          ),
+        ]);
+        if (!_devices.isClosed) _devices.add(_currentDevices);
+      }
+
+      await _writeTargets();
+      if (_life is! ServiceRunning || !identical(settings, _settings)) return;
+
+      var base = _baseProfile;
+      if (base is! BaseProfileRead) {
+        base = BaseProfileRead(await _source.readProfileYaml());
+        if (_life is! ServiceRunning || !identical(settings, _settings)) return;
+        _baseProfile = base;
+      }
+      await _source.loadProfileFromYaml(_patched(base));
+      if (_life is! ServiceRunning || !identical(settings, _settings)) return;
+      settings
+        ..profileLoaded = true
+        ..activationSet = false;
+
+      await _applyMode();
+      _log.info('InputPlumber controller reset, intercept mode $_wantedMode');
+    } on Object catch (e) {
+      _log.warning('InputPlumber reset failed', e);
+      _errors.report('InputPlumber: $e');
+      if (_life is ServiceRunning && identical(settings, _settings)) {
+        _reconcileMode();
+      }
+      rethrow;
+    }
+  }
 
   @override
   Future<void> dispose() {

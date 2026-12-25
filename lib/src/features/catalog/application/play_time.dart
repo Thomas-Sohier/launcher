@@ -3,17 +3,13 @@
 // reordered: a total must outlive the 200 entries.
 
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
-import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-import 'package:switch_launcher/src/shared/system/state_root.dart';
+import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -35,56 +31,50 @@ abstract interface class PlayTimeStore {
 /// the variable is unset).
 class FilePlayTimeStore implements PlayTimeStore {
   FilePlayTimeStore({String? path, Map<String, String>? environment})
-    : path = path ?? _defaultPath(environment ?? Platform.environment);
+    : _store = FileJsonStateStore(
+        fileName: 'play_time.json',
+        path: path,
+        environment: environment,
+        fallback: const {},
+        decode: _decode,
+        encode: _encode,
+        logger: Log.catalog,
+        label: 'play time',
+      );
 
-  final String path;
+  final FileJsonStateStore<Map<String, Duration>> _store;
+
+  String get path => _store.path;
 
   /// Beyond this a value is damage, not play.
   static const _absurd = Duration(days: 3650);
 
-  static String _defaultPath(Map<String, String> env) =>
-      p.join(launcherStateRoot(env), 'play_time.json');
+  static Map<String, Duration> _decode(Object? raw) {
+    if (raw is! Map || raw['seconds'] is! Map) return const {};
+    return {
+      for (final MapEntry(:key, :value) in (raw['seconds'] as Map).entries)
+        if (key is String &&
+            key.isNotEmpty &&
+            value is int &&
+            value > 0 &&
+            value <= _absurd.inSeconds)
+          key: Duration(seconds: value),
+    };
+  }
+
+  static Object _encode(Map<String, Duration> totals) => {
+    'version': 1,
+    'seconds': {
+      for (final MapEntry(:key, :value) in totals.entries) key: value.inSeconds,
+    },
+  };
 
   @override
-  Future<Map<String, Duration>> read() async {
-    try {
-      final raw = jsonDecode(await File(path).readAsString());
-      if (raw is! Map || raw['seconds'] is! Map) return const {};
-      return {
-        for (final MapEntry(:key, :value) in (raw['seconds'] as Map).entries)
-          if (key is String &&
-              key.isNotEmpty &&
-              value is int &&
-              value > 0 &&
-              value <= _absurd.inSeconds)
-            key: Duration(seconds: value),
-      };
-    } on FileSystemException {
-      return const {};
-    } on FormatException catch (e) {
-      Log.catalog.warning('play time unreadable ($path)', e);
-      return const {};
-    }
-  }
+  Future<Map<String, Duration>> read() => _store.read();
 
   /// Atomic: written aside, then renamed over the previous file.
   @override
-  Future<void> write(Map<String, Duration> totals) async {
-    try {
-      await atomicWriteString(
-        path,
-        jsonEncode({
-          'version': 1,
-          'seconds': {
-            for (final MapEntry(:key, :value) in totals.entries)
-              key: value.inSeconds,
-          },
-        }),
-      );
-    } on FileSystemException catch (e) {
-      throw StoreException('$path: $e');
-    }
-  }
+  Future<void> write(Map<String, Duration> totals) => _store.write(totals);
 }
 
 /// Totals that last as long as the process.

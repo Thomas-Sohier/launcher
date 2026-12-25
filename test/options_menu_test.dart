@@ -18,7 +18,7 @@ CatalogApplicationAdapter _app({String id = 'one', String title = 'One'}) =>
       namespace: 'local',
       sourceId: id,
       title: title,
-      source: const CatalogSource(kind: CatalogSourceKind.local),
+      source: const CatalogSource(kind: CatalogSourceKind.manual),
       launchSpec: ApplicationLaunchSpec(
         executable: '/usr/bin/$id',
         arguments: const ['--fullscreen'],

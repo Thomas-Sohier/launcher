@@ -8,6 +8,8 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
@@ -111,12 +113,12 @@ class _FrozenController extends AppController {
   final bool hasPendingLaunch;
 }
 
-const _apps = [
-  MenuSection(
+final _apps = [
+  CatalogApplicationSection(
     name: 'Apps',
     entries: [
-      MenuEntry(id: 'a', title: 'A', exec: 'a'),
-      MenuEntry(id: 'b', title: 'B', exec: 'b'),
+      const MenuEntry(id: 'a', title: 'A', exec: 'a').toCatalogApplication(),
+      const MenuEntry(id: 'b', title: 'B', exec: 'b').toCatalogApplication(),
     ],
   ),
 ];
@@ -125,7 +127,7 @@ Future<ProviderContainer> _shell({
   AppController? controller,
   bool advancedSettings = false,
   _FakeConnectivity? connectivity,
-  List<MenuSection> sections = const [],
+  List<CatalogSection> sections = const [],
 }) async {
   final input = ManualInputService();
   await input.start([]);
@@ -245,17 +247,7 @@ void main() {
     });
 
     test('home tiles stay two-tap', () async {
-      final container = await _shell(
-        sections: const [
-          MenuSection(
-            name: 'Apps',
-            entries: [
-              MenuEntry(id: 'a', title: 'A', exec: 'a'),
-              MenuEntry(id: 'b', title: 'B', exec: 'b'),
-            ],
-          ),
-        ],
-      );
+      final container = await _shell(sections: _apps);
       final shell = container.read(shellControllerProvider.notifier);
 
       shell.touch(const TouchItem(TouchArea.tile, 1));
@@ -270,9 +262,17 @@ void main() {
         const PowerConfirmState(PowerAction.powerOff),
         const CloseGameState(),
         const RemoveConfirmState(RemoveTarget.gameFolder, '/a', name: 'A'),
-        const SessionSwitchState(
-          running: MenuEntry(id: 'a', title: 'A', exec: 'a'),
-          target: MenuEntry(id: 'b', title: 'B', exec: 'b'),
+        SessionSwitchState(
+          running: const MenuEntry(
+            id: 'a',
+            title: 'A',
+            exec: 'a',
+          ).toCatalogApplication(),
+          target: const MenuEntry(
+            id: 'b',
+            title: 'B',
+            exec: 'b',
+          ).toCatalogApplication(),
         ),
       ]) {
         container.read(modalProvider.notifier).show(modal);

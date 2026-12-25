@@ -5,17 +5,21 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
+import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_confirm_state.dart';
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
+import 'package:switch_launcher/src/features/session_switch/models/session_exit_confirm_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
+import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
+import 'package:switch_launcher/src/providers/update_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// The dock's Power menu (§5.1).
@@ -247,8 +251,8 @@ class SessionSwitchInput extends ShellInput {
     final ctrl = lifecycle;
     if (ctrl == null) return;
     sfx(SoundEffect.select);
-    await ctrl.closeActive();
-    if (ctrl.hasActive) {
+    final closed = await ctrl.closeActive();
+    if (!closed || ctrl.hasActive) {
       say(
         'The running software could not be closed.',
         severity: ToastSeverity.error,
@@ -257,5 +261,58 @@ class SessionSwitchInput extends ShellInput {
     }
     sfx(SoundEffect.launch);
     await ctrl.launch(target);
+  }
+}
+
+/// "Close paused game before switching to desktop / restarting for update?"
+class SessionExitConfirmInput extends ShellInput {
+  SessionExitConfirmInput(super.ref);
+
+  void handle(NavKey key, SessionExitConfirmState prompt) {
+    switch (key) {
+      case NavKey.up:
+      case NavKey.down:
+        moveModal(prompt.moved(key == NavKey.down ? 1 : -1));
+      case NavKey.a:
+        switch (prompt.selected) {
+          case SessionExitChoice.cancel:
+            closeModal(SoundEffect.back);
+          case SessionExitChoice.closeAndContinue:
+            modal.hide();
+            sfx(SoundEffect.select);
+            run(_closeAndContinue(prompt.reason));
+        }
+      case NavKey.b:
+        closeModal(SoundEffect.back);
+      default:
+        break;
+    }
+  }
+
+  Future<void> _closeAndContinue(SessionExitReason reason) async {
+    final ctrl = lifecycle;
+    if (ctrl != null && ctrl.hasActive) {
+      final closed = await ctrl.closeActive();
+      if (!ref.mounted) return;
+      if (!closed || ctrl.hasActive) {
+        say(
+          'The running software could not be closed.',
+          severity: ToastSeverity.error,
+        );
+        return;
+      }
+    }
+    switch (reason) {
+      case SessionExitReason.desktopMode:
+        try {
+          await ref.read(desktopModePortProvider).switchToDesktop();
+        } on DesktopModeException catch (e) {
+          if (ref.mounted) {
+            error(strings.labelled('Could not switch to the desktop', e));
+          }
+        }
+      case SessionExitReason.updateRestart:
+        await ref.read(appUpdateProvider.notifier).installUpdate();
+    }
   }
 }

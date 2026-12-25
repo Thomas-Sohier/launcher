@@ -4,14 +4,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_input_inputplumber/launcher_input_inputplumber.dart';
+import 'package:launcher_ui/launcher_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
+import 'package:switch_launcher/src/features/controllers/application/controller_profile_editor.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_port.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_store.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_view.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 class _FakeInputPlumberSource implements InputPlumberSource {
   final eventsController = StreamController<InputPlumberEvent>.broadcast();
@@ -91,6 +105,10 @@ class _FakeControllerProfilePort implements ControllerProfilePort {
   bool get isSupported => true;
 
   @override
+  GyroFallbackCapabilities get gyroCapabilities =>
+      const GyroFallbackCapabilities();
+
+  @override
   Future<void> setTargetGamepad(GamepadTarget target) async {
     targets.add(target);
   }
@@ -114,6 +132,10 @@ class _GatedPort implements ControllerProfilePort {
 
   @override
   bool get isSupported => true;
+
+  @override
+  GyroFallbackCapabilities get gyroCapabilities =>
+      const GyroFallbackCapabilities();
 
   @override
   Future<void> setTargetGamepad(GamepadTarget target) async {
@@ -201,8 +223,29 @@ void main() {
       final port = container.read(controllerProfilePortProvider);
       expect(port, isA<UnsupportedControllerProfile>());
       expect(port.isSupported, isFalse);
+      expect(port.gyroCapabilities, const GyroFallbackCapabilities());
+      expect(port.gyroCapabilities.supportsActivation, isTrue);
+      expect(port.gyroCapabilities.supportsInvertY, isTrue);
+      expect(port.gyroCapabilities.supportsStickSensitivity, isTrue);
     },
   );
+
+  test('GyroFallbackCapabilities value equality and hashCode', () {
+    const full = GyroFallbackCapabilities();
+    const limited = GyroFallbackCapabilities(
+      supportsActivation: false,
+      supportsInvertY: false,
+      supportsStickSensitivity: false,
+    );
+    const sameLimited = GyroFallbackCapabilities(
+      supportsActivation: false,
+      supportsInvertY: false,
+      supportsStickSensitivity: false,
+    );
+    expect(limited, sameLimited);
+    expect(limited.hashCode, sameLimited.hashCode);
+    expect(limited, isNot(full));
+  });
 
   test(
     'controllerProfilePortProvider adapts InputPlumberInputService inside HybridInputService',
@@ -224,6 +267,14 @@ void main() {
 
       final port = container.read(controllerProfilePortProvider);
       expect(port.isSupported, isTrue);
+      expect(
+        port.gyroCapabilities,
+        const GyroFallbackCapabilities(
+          supportsActivation: false,
+          supportsInvertY: false,
+          supportsStickSensitivity: false,
+        ),
+      );
 
       await port.setTargetGamepad(GamepadTarget.ds5);
       expect(source.targets.last, ['ds5', 'keyboard', 'mouse']);
@@ -540,4 +591,218 @@ void main() {
     ]);
     expect(port.gyros, [GyroConfig.off, gyro, GyroConfig.off]);
   });
+
+  test('store write failures surface a localized error toast', () async {
+    final container = ProviderContainer(
+      overrides: [
+        controllerProfileStoreProvider.overrideWithValue(_FailingStore()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final toasts = <Toast>[];
+    container.listen(toastProvider, (_, next) {
+      if (next != null) toasts.add(next);
+    });
+
+    final saved = await container
+        .read(controllerProfilesProvider.notifier)
+        .setGlobalTarget(GamepadTarget.ds5);
+
+    expect(saved, isFalse);
+    expect(toasts, hasLength(1));
+    expect(toasts.single.isError, isTrue);
+    expect(toasts.single.message, contains('Could not save controller'));
+    expect(toasts.single.message, contains('disk full'));
+  });
+
+  test('hardware apply failures surface a localized error toast', () async {
+    final port = _TimingOutPort()..timingOut = true;
+    final container = ProviderContainer(
+      overrides: [
+        controllerProfilePortProvider.overrideWithValue(port),
+        controllerProfileStoreProvider.overrideWithValue(
+          MemoryControllerProfileStore(
+            ControllerProfiles(
+              global: ControllerProfile(
+                targetGamepad: GamepadTarget.ds5,
+                paddleMappings: const {'LeftPaddle1': 'A'},
+                gyro: const GyroConfig(mode: GyroMode.asMouse),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final toasts = <Toast>[];
+    container.listen(toastProvider, (_, next) {
+      if (next != null) toasts.add(next);
+    });
+
+    await container.read(controllerProfileApplierProvider).restoreHome();
+
+    expect(toasts, hasLength(3));
+    expect(toasts.every((t) => t.isError), isTrue);
+    expect(toasts[0].message, contains('Could not switch virtual controller'));
+    expect(toasts[1].message, contains('Could not apply back-paddle mappings'));
+    expect(toasts[2].message, contains('Could not apply gyro settings'));
+  });
+
+  test(
+    'Settings Virtual controller edit updates global controller profile',
+    () async {
+      final store = MemoryControllerProfileStore();
+      final config = _RecordingConfig();
+      final container = ProviderContainer(
+        overrides: [
+          configProvider.overrideWith(() => config),
+          controllerProfileStoreProvider.overrideWithValue(store),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(configProvider.future);
+      await container.read(controllerProfilesProvider.notifier).loaded();
+
+      final row = kSettingsSchema
+          .firstWhere((c) => c.title == 'Controllers')
+          .rows
+          .firstWhere((r) => r.label == 'Virtual controller');
+      await container
+          .read(settingsActionsProvider)
+          .saveEdit(row, GamepadTarget.ds5.index);
+
+      expect(store.profiles.global.targetGamepad, GamepadTarget.ds5);
+      expect(
+        container.read(controllerProfilesProvider).global.targetGamepad,
+        GamepadTarget.ds5,
+      );
+      expect(config.saved.single.targetGamepad, GamepadTarget.ds5);
+    },
+  );
+
+  testWidgets(
+    'GameConfig (Global) and Settings Virtual controller stay in sync both ways',
+    (tester) async {
+      final store = MemoryControllerProfileStore();
+      final config = _RecordingConfig();
+      final container = ProviderContainer(
+        overrides: [
+          configProvider.overrideWith(() => config),
+          controllerProfileStoreProvider.overrideWithValue(store),
+          controllerProfilePortProvider.overrideWithValue(
+            _FakeControllerProfilePort(),
+          ),
+          settingsViewProvider.overrideWithValue(
+            SettingsView(
+              guideBinding: Binding.guideButton(),
+              gamepadCount: 0,
+              capabilities: const MachineCapabilities(
+                hasControllerProfile: true,
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(configProvider.future);
+      await container.read(controllerProfilesProvider.notifier).loaded();
+
+      final controllersCatIndex = kSettingsSchema.indexWhere(
+        (c) => c.title == 'Controllers',
+      );
+      final virtualRowIndex = kSettingsSchema[controllersCatIndex].rows
+          .indexWhere((r) => r.label == 'Virtual controller');
+      container.read(shellControllerProvider.notifier).openSettings();
+      final nav = container.read(settingsNavProvider.notifier);
+      nav.selectCategory(controllersCatIndex);
+      nav.intoContent();
+      nav.selectRow(virtualRowIndex);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: LauncherScope(
+              theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
+              strings: const AppStrings('en'),
+              assetsRoot: '/unused',
+              child: const Scaffold(body: SettingsPage()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Initially falls back to config.toml default (Xbox 360).
+      expect(container.read(globalTargetGamepadProvider), GamepadTarget.xb360);
+      expect(find.text('Xbox 360'), findsOneWidget);
+
+      // Change in GameConfig (Global) -> immediately reflected in Settings UI.
+      await container
+          .read(controllerProfileEditorProvider)
+          .setTarget(null, GamepadTarget.ds5);
+      await tester.pump(Duration.zero);
+      await tester.pump();
+
+      expect(container.read(globalTargetGamepadProvider), GamepadTarget.ds5);
+      expect(find.text('Xbox 360'), findsNothing);
+      expect(find.text('DualSense'), findsOneWidget);
+
+      // Pressing A in Settings starts editing at the synced DualSense index,
+      // and moving left + A saves Xbox 360 back to both stores.
+      final press = container.read(shellControllerProvider.notifier).navigate;
+      press(NavKey.a);
+      await tester.pump();
+      expect(
+        container.read(settingsNavProvider).editValue,
+        GamepadTarget.ds5.index,
+      );
+
+      press(NavKey.left);
+      press(NavKey.a);
+      await tester.pump();
+      await tester.pump();
+
+      expect(store.profiles.global.targetGamepad, GamepadTarget.xb360);
+      expect(
+        container.read(controllerProfilesProvider).global.targetGamepad,
+        GamepadTarget.xb360,
+      );
+      expect(config.saved.last.targetGamepad, GamepadTarget.xb360);
+      expect(container.read(globalTargetGamepadProvider), GamepadTarget.xb360);
+      expect(find.text('Xbox 360'), findsOneWidget);
+      expect(find.text('DualSense'), findsNothing);
+
+      // Let toast dismiss timer and Riverpod scheduled refresh settle.
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+}
+
+class _RecordingConfig extends ConfigNotifier {
+  final saved = <Settings>[];
+
+  @override
+  Future<LauncherConfig> build() async =>
+      LauncherConfig(settings: const Settings(), sections: const []);
+
+  @override
+  Future<void> saveSettings(Settings settings) async {
+    saved.add(settings);
+    state = AsyncData(LauncherConfig(settings: settings, sections: const []));
+  }
+}
+
+class _FailingStore implements ControllerProfileStore {
+  @override
+  Future<ControllerProfiles> read() async => ControllerProfiles.empty;
+
+  @override
+  Future<void> write(ControllerProfiles profiles) async {
+    throw const StoreException('disk full');
+  }
 }

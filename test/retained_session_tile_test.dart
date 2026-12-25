@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
@@ -15,9 +16,21 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'support/lifecycle_fakes.dart';
 
 void main() {
-  const one = MenuEntry(id: 'one', title: 'One', exec: 'one');
-  const two = MenuEntry(id: 'two', title: 'Two', exec: 'two');
-  const three = MenuEntry(id: 'three', title: 'Three', exec: 'three');
+  final one = const MenuEntry(
+    id: 'one',
+    title: 'One',
+    exec: 'one',
+  ).toCatalogApplication();
+  final two = const MenuEntry(
+    id: 'two',
+    title: 'Two',
+    exec: 'two',
+  ).toCatalogApplication();
+  final three = const MenuEntry(
+    id: 'three',
+    title: 'Three',
+    exec: 'three',
+  ).toCatalogApplication();
 
   Future<void> pumpHome(
     WidgetTester tester, {
@@ -41,7 +54,7 @@ void main() {
             ),
           ),
           sectionsProvider.overrideWithValue([
-            const MenuSection(name: 'Apps', entries: [one, two, three]),
+            CatalogApplicationSection(name: 'Apps', entries: [one, two, three]),
           ]),
           assetsRootProvider.overrideWithValue('/unused'),
           appControllerProvider.overrideWithValue(controller),
@@ -62,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  double left(WidgetTester tester, MenuEntry entry) =>
+  double left(WidgetTester tester, CatalogApplication entry) =>
       tester.getTopLeft(find.byKey(ValueKey(entry.id))).dx;
 
   testWidgets('the retained session leads the row with an indicator', (
@@ -73,7 +86,7 @@ void main() {
     expect(left(tester, two), lessThan(left(tester, one)));
     expect(left(tester, one), lessThan(left(tester, three)));
     // Moved, not duplicated: the session tile replaces its own slot.
-    expect(find.byKey(const ValueKey('two')), findsOneWidget);
+    expect(find.byKey(const ValueKey('local:two')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('retained-session-indicator')),
       findsOneWidget,

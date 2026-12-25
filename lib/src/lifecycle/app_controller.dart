@@ -291,6 +291,9 @@ class AppController implements LifecycleControllerPort {
     // results must never transition that session or publish stale errors.
     if (!identical(_active, inst)) return;
     Log.lifecycle.warning('startup of "${inst.id}" failed: $reason');
+    // Clear overlay state before emitting terminal states so snapshots
+    // never carry a stale guideState.
+    _overlay.reset();
     _emit(inst, LifecycleState.failed);
     _reportError(kind, reason, inst);
     await _endSession(
@@ -380,16 +383,21 @@ class AppController implements LifecycleControllerPort {
   // --- Close (§6.9) --------------------------------------------------------
 
   @override
-  Future<void> closeActive() async {
+  Future<bool> closeActive() async {
     // Runs after an in-flight Guide operation instead of dropping the request.
     await _guide.waitIdle();
+    // Cancel any quick menu opening still in flight so it cleans up its grab
+    // and window instead of opening after closeActive checks quickMenuOpen.
+    // Do not block on it: a gated acquire/show may finish after teardown.
+    _guide.cancelQuickMenuOpening();
     final inst = _active;
     bool closable() =>
         identical(_active, inst) &&
         (inst?.state == LifecycleState.starting ||
             inst?.state == LifecycleState.running ||
             inst?.state == LifecycleState.paused);
-    if (inst == null || !closable()) return;
+    if (inst == null) return true;
+    if (!closable()) return false;
 
     // Never tear down a healthy process because the presentation failed. A
     // close requested from the menu must first make the menu non-visible.
@@ -398,11 +406,11 @@ class AppController implements LifecycleControllerPort {
         await _guideWindow?.hide();
       } catch (error) {
         _reportError(LifecycleErrorKind.closeFailed, error, inst);
-        return;
+        return false;
       }
       _overlay.noteWindowHidden();
       // Another close or a natural exit may have run meanwhile.
-      if (!closable()) return;
+      if (!closable()) return false;
     }
 
     if (inst.state == LifecycleState.paused) {
@@ -416,7 +424,7 @@ class AppController implements LifecycleControllerPort {
           'could not resume process group for close: $error',
           resumeBeforeTerminate: false,
         );
-        return;
+        return false;
       }
       if (!continued) {
         await _failActive(
@@ -425,7 +433,7 @@ class AppController implements LifecycleControllerPort {
           'could not resume process group for close',
           resumeBeforeTerminate: false,
         );
-        return;
+        return false;
       }
     }
     Log.lifecycle.info('closing "${inst.id}" on request');
@@ -434,6 +442,9 @@ class AppController implements LifecycleControllerPort {
     if (failure != null) {
       Log.lifecycle.severe('"${inst.id}" failed: $failure');
       _reportError(LifecycleErrorKind.closeFailed, failure, inst);
+      // Clear overlay state before emitting terminal states so snapshots
+      // never carry a stale guideState.
+      _overlay.reset();
       if (inst.state.canTransitionTo(LifecycleState.failed)) {
         _emit(inst, LifecycleState.failed);
       }
@@ -443,15 +454,16 @@ class AppController implements LifecycleControllerPort {
       _finalize(inst);
       Log.lifecycle.info('teardown "${inst.id}" done');
       _events.signal(ControllerSignal.error);
-      return;
+      return false;
     }
+    _overlay.reset();
     if (inst.state.canTransitionTo(LifecycleState.stopped)) {
       _emit(inst, LifecycleState.stopped);
     }
-    _overlay.closeGuide(inst);
     _finalize(inst);
     Log.lifecycle.info('"${inst.id}" closed');
     _events.signal(ControllerSignal.home);
+    return true;
   }
 
   // --- Natural termination / crash watching (§6.9) -------------------------
@@ -635,6 +647,9 @@ class AppController implements LifecycleControllerPort {
         resumeBeforeTerminate ?? inst.state == LifecycleState.paused;
     Log.lifecycle.severe('"${inst.id}" failed: $reason');
     _reportError(kind, reason, inst);
+    // Clear overlay state before emitting terminal states so snapshots
+    // never carry a stale guideState.
+    _overlay.reset();
     if (inst.state.canTransitionTo(LifecycleState.failed)) {
       _emit(inst, LifecycleState.failed);
     }

@@ -20,6 +20,7 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 
 String? _env(String name) {
@@ -91,6 +92,7 @@ class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
     _latest = null;
     final store = _store = ref.read(perfProfileStoreProvider);
     var loaded = await store.read();
+    if (!ref.mounted) return _latest = loaded;
     // Migration douce (une seule fois) : si le profil global n'a aucune
     // amélioration, reprendre celles de `[settings.enhancements]` sans bloquer
     // ni créer de dépendance circulaire sur `configProvider`.
@@ -155,13 +157,22 @@ class PerfProfilesNotifier extends AsyncNotifier<PerfProfiles> {
     } on StoreException catch (e) {
       // Valable pour cette exécution ; la prochaine modification réessaie.
       Log.perf.warning('perf profiles not saved', e);
+      if (ref.mounted) {
+        final strings = ref.read(stringsProvider);
+        ref
+            .read(toastProvider.notifier)
+            .error(strings.labelled('Could not save performance profiles', e));
+      }
     }
   }
 }
 
 final perfProfileApplierProvider = Provider<PerfProfileApplier>(
   (ref) => PerfProfileApplier(
-    profiles: () => ref.read(perfProfilesProvider.future),
+    profiles: () async {
+      if (!ref.mounted) return PerfProfiles.empty;
+      return ref.read(perfProfilesProvider.future);
+    },
     display: ref.read(displayPerfPortProvider),
     quick: ref.read(quickSettingsPortProvider),
     overlay: ref.read(perfOverlayPortProvider),

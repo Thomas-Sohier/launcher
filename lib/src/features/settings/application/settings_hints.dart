@@ -42,6 +42,23 @@ ValueList<SettingsHint> settingsHints(
   if (nav.subPage is ConnectionsSubPage) {
     return _connectionHints(connection, strings);
   }
+  if (nav.subPage is LogViewerSubPage) {
+    return ValueList([
+      (button: 'L / R', label: strings.text('Level')),
+      (button: ControllerButtonGlyph.leftRight, label: strings.text('Domain')),
+      (button: 'Y', label: strings.text('Refresh')),
+      (button: 'B', label: strings.text('Back')),
+    ]);
+  }
+  if (nav.subPage is HealthSubPage) {
+    return ValueList([
+      (button: 'Y', label: strings.text('Refresh')),
+      (button: 'B', label: strings.text('Back')),
+    ]);
+  }
+  if (nav.subPage is ActivityStatsSubPage) {
+    return ValueList([(button: 'B', label: strings.text('Back'))]);
+  }
   return switch (nav.activity) {
     EditingValue() => _editingHints(nav, settings, strings),
     // The learning card covers the page and words its own hint.
@@ -91,26 +108,9 @@ ValueList<SettingsHint> _browsingHints(
 ) {
   final action = _actionLabel(nav, structure, settings);
   final clear = _clearLabel(nav, structure);
-  final rowOption = nav.row?.option;
-  // Its A already opens the help.
-  final option =
-      rowOption?.isMissing(structure.capabilities.missingEnhancements) ?? false
-      ? null
-      : rowOption;
   return ValueList([
     if (action != null) (button: 'A', label: strings.text(action)),
     if (clear != null) (button: 'Y', label: strings.text(clear)),
-    if (option != null) ...[
-      (button: 'Y', label: strings.text('Help')),
-      (
-        button: 'X',
-        label: strings.text(
-          settings.quickPins.contains(option.key)
-              ? 'Remove from the quick menu'
-              : 'Add to the quick menu',
-        ),
-      ),
-    ],
     (button: 'B', label: strings.text(nav.onContent ? 'Back' : 'Close')),
   ]);
 }
@@ -144,6 +144,9 @@ String? _actionLabel(
       return rowIndex == 0 ? 'Add' : 'Remove';
     case GameConfigSubPage():
     case ConnectionsSubPage():
+    case ActivityStatsSubPage():
+    case LogViewerSubPage():
+    case HealthSubPage():
       return null;
     case SubMenuSubPage():
       break;

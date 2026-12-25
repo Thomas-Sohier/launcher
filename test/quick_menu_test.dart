@@ -145,6 +145,10 @@ class _Pad implements ControllerProfilePort {
   bool get isSupported => true;
 
   @override
+  GyroFallbackCapabilities get gyroCapabilities =>
+      const GyroFallbackCapabilities();
+
+  @override
   Future<void> setTargetGamepad(GamepadTarget target) async {}
 
   @override
@@ -1099,7 +1103,7 @@ void main() {
       namespace: 'local',
       sourceId: 'prey',
       title: 'Prey',
-      source: CatalogSource(kind: CatalogSourceKind.local),
+      source: CatalogSource(kind: CatalogSourceKind.manual),
       launchSpec: ApplicationLaunchSpec(executable: 'prey'),
     );
     final (c, _, shell) = await setUp(pad: _Pad());

@@ -306,6 +306,28 @@ class AppStrings {
   String resolution(Size size) =>
       '${size.width.round()} × ${size.height.round()}';
 
+  /// Action label on Settings › System › Software update when a release is ready.
+  String installUpdate(String version) =>
+      isFrench ? 'Installer v$version' : 'Install v$version';
+
+  /// Progress label on Settings › System › Software update during download.
+  String downloadingProgress(int percent) =>
+      isFrench ? 'Téléchargement… $percent %' : 'Downloading… $percent %';
+
+  /// Compact play duration for activity statistics: "25 min", "1 h 30", "12 h".
+  String durationCompact(Duration time) {
+    if (time.inMinutes < 1) return isFrench ? '0 min' : '0 min';
+    final minutes = time.inMinutes % 60;
+    if (time.inHours < 1) return '${time.inMinutes} min';
+    if (time.inHours >= 10 || minutes == 0) return '${time.inHours} h';
+    return '${time.inHours} h ${'$minutes'.padLeft(2, '0')}';
+  }
+
+  /// Toast shown after exporting a configuration backup.
+  String backupSaved(String folder, int count) => isFrench
+      ? 'Sauvegarde enregistrée : $folder ($count fichier${count > 1 ? 's' : ''})'
+      : 'Backup saved: $folder ($count file${count == 1 ? '' : 's'})';
+
   String _gigabytes(int bytes, {bool noDecimals = false}) {
     const gigabyte = 1000 * 1000 * 1000;
     final value = bytes / gigabyte;
@@ -598,6 +620,20 @@ const _fr = <String, String>{
   'Refresh': 'Actualiser',
   'About': 'À propos',
   'Version': 'Version',
+  'Software update': 'Mise à jour',
+  'Check and install updates from GitHub Releases':
+      'Vérifier et installer les mises à jour depuis GitHub',
+  'Check for updates': 'Rechercher',
+  'Checking…': 'Recherche…',
+  'Up to date': 'À jour',
+  'Downloading…': 'Téléchargement…',
+  'Verifying…': 'Vérification…',
+  'Installing…': 'Installation…',
+  'Restarting…': 'Redémarrage…',
+  'Retry': 'Réessayer',
+  'Update failed': 'Échec de la mise à jour',
+  'Updates are not available on this installation':
+      'Mises à jour indisponibles sur cette installation',
   'Machine': 'Machine',
   'Operating system': 'Système',
   'Kernel': 'Noyau',
@@ -1055,6 +1091,19 @@ const _fr = <String, String>{
   'Guide learned but could not be saved':
       'Bouton Guide appris mais non enregistré',
   'Could not save setting': 'Impossible d’enregistrer le réglage',
+  'Could not save performance profiles':
+      'Impossible d’enregistrer les profils de performance',
+  'Could not save controller profiles':
+      'Impossible d’enregistrer les profils manette',
+  'Could not switch virtual controller':
+      'Impossible de changer la manette virtuelle',
+  'Could not apply back-paddle mappings':
+      'Impossible d’appliquer les palettes arrière',
+  'Could not apply gyro settings':
+      'Impossible d’appliquer le réglage du gyroscope',
+  'Limits how many logical CPU cores stay online':
+      'Limite le nombre de cœurs logiques actifs',
+  'Unavailable for Steam games': 'Indisponible pour les jeux Steam',
   'Folder added': 'Dossier ajouté',
   'Folder removed': 'Dossier retiré',
   'Folder already added': 'Dossier déjà ajouté',
@@ -1291,4 +1340,96 @@ const _fr = <String, String>{
       'FSR de Gamescope et OptiScaler sont actifs en même temps : passez le filtre Image de Gamescope sur Lissé pour éviter un double upscaling.',
   'MAKO and OptiScaler frame generation are both active: disable one to avoid double frame generation.':
       'Les générations d’images de MAKO et d’OptiScaler sont actives en même temps : coupez-en une pour éviter un doublon.',
+  // Session exit confirmation (paused game before desktop / update restart).
+  'Switch to desktop?': 'Passer au Bureau ?',
+  'Restart to finish update?': 'Redémarrer pour terminer la mise à jour ?',
+  'is paused and will be closed before switching to the desktop. Unsaved progress will be lost.':
+      'est en pause et va être fermé avant de passer au Bureau. La progression non sauvegardée sera perdue.',
+  'is paused and will be closed before restarting. Unsaved progress will be lost.':
+      'est en pause et va être fermé avant le redémarrage. La progression non sauvegardée sera perdue.',
+  'Close game and switch': 'Fermer le jeu et basculer',
+  'Close game and restart': 'Fermer le jeu et redémarrer',
+  // Diagnostics, log viewer, system health & rescue actions.
+  'Diagnostics & rescue': 'Diagnostic et secours',
+  'Diagnostics': 'Diagnostic',
+  'Logs': 'Journal',
+  'System health': 'État du système',
+  'Checking system…': 'Vérification du système…',
+  'Inspecting active services and hardware backends.':
+      'Vérification des services actifs et des backends matériels.',
+  'Health check failed': 'Échec de la vérification',
+  'System health checks are not available on this platform.':
+      'Les vérifications système ne sont pas disponibles sur cette plateforme.',
+  'InputPlumber': 'InputPlumber',
+  'Compositor': 'Compositeur',
+  'NetworkManager': 'NetworkManager',
+  'UPower': 'UPower',
+  'umu-run': 'umu-run',
+  'MAKO': 'MAKO',
+  'Memory cgroup': 'Cgroup mémoire',
+  'Storage': 'Stockage',
+  'OK': 'OK',
+  'Warning': 'Avertissement',
+  'Error': 'Erreur',
+  'Active': 'Actif',
+  'Inactive': 'Inactif',
+  'Not detected': 'Non détecté',
+  'Sysfs': 'Sysfs',
+  'Enabled': 'Activé',
+  'Level': 'Niveau',
+  'Domain': 'Domaine',
+  'Debug': 'Débogage',
+  'Info': 'Info',
+  'Loading logs…': 'Chargement du journal…',
+  'Reading recent launcher activity.':
+      'Lecture de l’activité récente du launcher.',
+  'Could not read logs': 'Impossible de lire le journal',
+  'No log entries': 'Aucune entrée dans le journal',
+  'Launcher logs will appear here once written.':
+      'Les journaux du launcher apparaîtront ici dès leur écriture.',
+  'No matching log entries': 'Aucune entrée correspondante',
+  'Change the level or domain filter to see more entries.':
+      'Changez le filtre de niveau ou de domaine pour voir plus d’entrées.',
+  'Reset controller': 'Réinitialiser la manette',
+  'Reconnects InputPlumber and restores controller profiles':
+      'Reconnecte InputPlumber et rétablit les profils manette',
+  'Force stop Steam': 'Forcer l’arrêt de Steam',
+  'Stops a stuck background Steam client':
+      'Arrête un client Steam bloqué en arrière-plan',
+  'Export config backup': 'Sauvegarder la configuration',
+  'Copies settings, profiles and play history to a backup folder':
+      'Copie les réglages, profils et historiques dans un dossier de sauvegarde',
+  'Controller reset': 'Manette réinitialisée',
+  'Could not reset controller': 'Impossible de réinitialiser la manette',
+  'Steam stopped': 'Steam arrêté',
+  'Steam was not running': 'Steam n’était pas lancé',
+  'Could not stop Steam': 'Impossible d’arrêter Steam',
+  'Could not export backup': 'Impossible d’exporter la sauvegarde',
+  'Rescue actions are not available on this platform':
+      'Les actions de secours ne sont pas disponibles sur cette plateforme',
+  'Controller reset is not available':
+      'La réinitialisation de la manette n’est pas disponible',
+  // Legion Go fixes & localized errors.
+  'Maps the gyroscope to mouse or right stick; stays active while this mode is selected':
+      'Associe le gyroscope à la souris ou au stick droit ; reste actif tant que ce mode est sélectionné',
+  'Toolkit UI scale (QT/GDK, 100–250 %) applied at launch; does not change Gamescope render resolution':
+      'Échelle d’interface toolkit (QT/GDK, 100–250 %) appliquée au lancement ; ne change pas la résolution de rendu gamescope',
+  'File not found': 'Fichier introuvable',
+  'Permission denied': 'Accès refusé',
+  'Could not read file': 'Impossible de lire le fichier',
+  'Compositor unavailable; launching apps is disabled':
+      'Compositeur indisponible ; le lancement d’applications est désactivé',
+  'Secondary Xwayland unavailable; some Steam games may not appear':
+      'Second Xwayland indisponible ; certains jeux Steam peuvent ne pas s’afficher',
+  // Activity statistics & multi-volume storage.
+  'Activity': 'Activité',
+  'Activity statistics': 'Statistiques d’activité',
+  'Launch games to track play time and recent sessions.':
+      'Lancez des jeux pour suivre votre temps de jeu et vos sessions récentes.',
+  'Total play time': 'Temps de jeu total',
+  'Games played': 'Jeux joués',
+  'Most played': 'Les plus joués',
+  'Recently launched': 'Récemment lancés',
+  'External storage': 'Stockage externe',
+  'Internal': 'Interne',
 };

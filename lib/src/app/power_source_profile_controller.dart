@@ -26,17 +26,17 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
   @override
   PowerSourceProfileState build() {
     final applier = ref.read(perfProfileApplierProvider);
-    void onOverride() {
-      if (!ref.mounted) return;
-      final current = state;
-      if (current is PowerSourceProfileActive) {
-        state = PowerSourceProfileOverriddenUntilChange(
-          pluggedIn: current.pluggedIn,
-        );
-      }
-    }
-
-    applier.onPowerSourceManualOverride = onOverride;
+    final removeOverrideListener = applier.addPowerSourceManualOverrideListener(
+      () {
+        if (!ref.mounted) return;
+        final current = state;
+        if (current is PowerSourceProfileActive) {
+          state = PowerSourceProfileOverriddenUntilChange(
+            pluggedIn: current.pluggedIn,
+          );
+        }
+      },
+    );
 
     final sub = ref.read(batteryPortProvider).watch().listen(
       (status) {
@@ -54,9 +54,7 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
 
     ref.onDispose(() {
       sub.cancel();
-      if (identical(applier.onPowerSourceManualOverride, onOverride)) {
-        applier.onPowerSourceManualOverride = null;
-      }
+      removeOverrideListener();
     });
 
     return const PowerSourceProfileInactive();

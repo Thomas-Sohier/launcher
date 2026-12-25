@@ -840,7 +840,7 @@ void main() {
           quick: q,
           overlay: _Overlay(log),
           delay: (_) async {},
-        )..onEcoManualOverride = () => overridden++;
+        )..addEcoManualOverrideListener(() => overridden++);
 
         await eco.apply('g');
         await eco.applyEcoCap(tdpWatts: 10, fpsLimit: 30);

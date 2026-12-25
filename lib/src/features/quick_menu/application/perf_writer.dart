@@ -13,6 +13,27 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 /// fallu passer en `custom`, [previousTdp] non nul quand le TDP a été écrit.
 typedef TdpChange = ({String? previousProfile, int? previousTdp, int watts});
 
+/// Switches [quick] to [customProfile], waits for the TDP control to appear,
+/// and rolls back to [previousProfile] if it never appears.
+Future<TdpRange?> enableCustomTdp(
+  QuickSettingsPort quick,
+  Delay delay, {
+  required String? previousProfile,
+}) async {
+  await quick.setPerformanceProfile(customProfile);
+  final range = await waitForTdp(quick, delay);
+  if (range == null &&
+      previousProfile != null &&
+      previousProfile != customProfile) {
+    try {
+      await quick.setPerformanceProfile(previousProfile);
+    } on Object catch (e) {
+      Log.perf.warning('rollback to $previousProfile failed', e);
+    }
+  }
+  return range;
+}
+
 class PerfWriter {
   const PerfWriter({
     required this.display,
@@ -77,6 +98,7 @@ class PerfWriter {
       vrs: d.vrs,
       performanceProfile: q.profile,
       tdpWatts: q.tdp?.current,
+      gpuClockMhz: q.gpuClock?.target,
       cpuBoost: q.cpuBoost,
       smtEnabled: q.smtEnabled,
       cpuCores: q.cpuCores?.current,
@@ -201,17 +223,15 @@ class PerfWriter {
       if (goal.onlyLower && current == 'low-power') return null;
       if (!q.profiles.contains(customProfile)) return null;
       try {
-        await quick.setPerformanceProfile(customProfile);
+        range = await enableCustomTdp(quick, delay, previousProfile: current);
         Log.perf.info('set performanceProfile = $customProfile');
       } on Object catch (e) {
         Log.perf.warning('switch to $customProfile failed', e);
         failed.add(PerfField.performanceProfile);
         return null;
       }
-      range = await waitForTdp(quick, delay);
       if (range == null) {
         Log.perf.warning('TDP range unavailable, restoring $current');
-        await rollback();
         failed.add(PerfField.tdpWatts);
         return null;
       }

@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/launcher_scope_host.dart';
 import 'package:switch_launcher/src/features/help/help_bubble.dart';
+import 'package:switch_launcher/src/features/session_switch/presentation/session_exit_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
@@ -22,7 +23,12 @@ class SettingsContainer extends StatelessWidget {
     return const LauncherRouteScaffold(
       body: Stack(
         fit: StackFit.expand,
-        children: [SettingsPage(), RemoveConfirmDialog(), HelpBubble()],
+        children: [
+          SettingsPage(),
+          RemoveConfirmDialog(),
+          SessionExitConfirmDialog(),
+          HelpBubble(),
+        ],
       ),
     );
   }

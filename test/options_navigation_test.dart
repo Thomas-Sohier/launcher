@@ -167,7 +167,7 @@ void main() {
     const session = CatalogApplicationAdapter(
       namespace: 'local',
       sourceId: 'two',
-      source: CatalogSource(kind: CatalogSourceKind.local),
+      source: CatalogSource(kind: CatalogSourceKind.manual),
       title: 'Two',
       launchSpec: ApplicationLaunchSpec(executable: 'two'),
     );
@@ -252,5 +252,8 @@ class _RetainedController extends AppController {
   Future<void> returnToSession() async => resumeCalls++;
 
   @override
-  Future<void> closeActive() async => closeCalls++;
+  Future<bool> closeActive() async {
+    closeCalls++;
+    return true;
+  }
 }

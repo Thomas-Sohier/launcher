@@ -60,7 +60,6 @@ class AudioRoutesNotifier extends Notifier<List<AudioRoute>> {
     final start = currentIndex < 0 ? 0 : currentIndex;
     final nextIndex = (start + direction + routes.length) % routes.length;
     final target = routes[nextIndex];
-    final previous = state;
     state = List.unmodifiable([
       for (final route in routes)
         AudioRoute(
@@ -73,7 +72,11 @@ class AudioRoutesNotifier extends Notifier<List<AudioRoute>> {
       await _port.setDefault(target.id);
       await refresh();
     } on AudioRouteException {
-      if (ref.mounted) state = previous;
+      try {
+        await refresh();
+      } on Object catch (e) {
+        Log.audio.warning('audio route refresh after failure failed', e);
+      }
       rethrow;
     }
   }

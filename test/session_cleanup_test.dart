@@ -124,7 +124,11 @@ class _Isolation implements InputIsolationService {
 void main() {
   const all = ['hide', 'terminate', 'clear', 'showLauncher', 'release'];
   final inst = pausedInstance(
-    const MenuEntry(id: 'demo', title: 'Demo', exec: 'demo'),
+    const MenuEntry(
+      id: 'demo',
+      title: 'Demo',
+      exec: 'demo',
+    ).toCatalogApplication(),
   );
 
   late _Steps steps;

@@ -64,24 +64,37 @@ Future<(ProviderContainer, List<Toast>)> _setUp({Object? failure}) async {
 
 void main() {
   test(
-    'learning on the Controllers page emits one translated success toast',
+    'learning on the Controllers page emits one translated success toast and updates bindings',
     () async {
-      final (_, toasts) = await _setUp();
+      final (container, toasts) = await _setUp();
 
       expect(toasts, hasLength(1));
       expect(toasts.single.isError, isFalse);
       expect(toasts.single.message, startsWith('Bouton Guide'));
       expect(toasts.single.message, contains(_learned.describe()));
       expect(toasts.single.message, isNot(contains('reassigned')));
+      expect(
+        (container.read(inputServiceProvider) as ManualInputService).bindings,
+        contains(_learned),
+      );
     },
   );
 
-  test('a failing save emits one translated error toast', () async {
-    final (_, toasts) = await _setUp(failure: StateError('disk full'));
+  test(
+    'a failing save emits one translated error toast and leaves active bindings untouched',
+    () async {
+      final (container, toasts) = await _setUp(
+        failure: StateError('disk full'),
+      );
 
-    expect(toasts, hasLength(1));
-    expect(toasts.single.isError, isTrue);
-    expect(toasts.single.message, startsWith('Bouton Guide appris mais non'));
-    expect(toasts.single.message, contains('disk full'));
-  });
+      expect(toasts, hasLength(1));
+      expect(toasts.single.isError, isTrue);
+      expect(toasts.single.message, startsWith('Bouton Guide appris mais non'));
+      expect(toasts.single.message, contains('disk full'));
+      expect(
+        (container.read(inputServiceProvider) as ManualInputService).bindings,
+        isNot(contains(_learned)),
+      );
+    },
+  );
 }

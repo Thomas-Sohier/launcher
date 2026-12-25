@@ -35,6 +35,7 @@ class _Desktop extends NoopCompositor {
   final windows = StreamController<CompositorWindowEvent>.broadcast(sync: true);
   final adopted = <int>[];
   final adoption = Completer<void>();
+  final adoptions = <int, Completer<void>>{};
 
   @override
   Stream<CompositorWindowEvent> get onWindow => windows.stream;
@@ -42,7 +43,7 @@ class _Desktop extends NoopCompositor {
   @override
   Future<void> adoptApplicationWindow(int windowId) {
     adopted.add(windowId);
-    return adoption.future;
+    return adoptions[windowId]?.future ?? adoption.future;
   }
 
   void announce(CompositorWindowChange change, int id, {int pid = 4243}) =>
@@ -59,7 +60,11 @@ class _BrokenCompositor extends NoopCompositor {
 
 void main() {
   final inst = pausedInstance(
-    const MenuEntry(id: 'demo', title: 'Demo', exec: 'demo'),
+    const MenuEntry(
+      id: 'demo',
+      title: 'Demo',
+      exec: 'demo',
+    ).toCatalogApplication(),
   );
   const timeout = Duration(milliseconds: 50);
 
@@ -246,6 +251,77 @@ void main() {
         expect(failures, isEmpty);
       },
     );
+
+    test('adopts the real window after a splash window closes', () async {
+      desktop.announce(CompositorWindowChange.closed, 1);
+      expect(session.windowId, isNull);
+
+      desktop.announce(CompositorWindowChange.opened, 2);
+      desktop.adoption.complete();
+      await pumpEventQueue();
+      expect(desktop.adopted, [2]);
+      expect(session.windowId, 2);
+    });
+
+    test('serializes rapid opened events in arrival order', () async {
+      final first = Completer<void>();
+      final second = Completer<void>();
+      desktop.adoptions[2] = first;
+      desktop.adoptions[3] = second;
+
+      desktop.announce(CompositorWindowChange.opened, 2);
+      desktop.announce(CompositorWindowChange.opened, 3);
+      // Window 3 must wait until window 2 finishes adopting.
+      expect(desktop.adopted, [2]);
+
+      first.complete();
+      await pumpEventQueue();
+      expect(session.windowId, 2);
+      expect(desktop.adopted, [2, 3]);
+
+      second.complete();
+      await pumpEventQueue();
+      expect(session.windowId, 3);
+    });
+
+    test('does not adopt while waitFor is pending for the session', () async {
+      final starting = AppInstance(
+        entry: inst.entry,
+        launch: ProcessLaunch(
+          process: _Handle(),
+          scope: const ProcessScope.group(4242),
+        ),
+      );
+      active = starting;
+      final wait = windows.waitFor(
+        starting,
+        timeout: const Duration(seconds: 5),
+        isCancelled: () => false,
+      );
+      desktop.announce(CompositorWindowChange.opened, 2);
+      expect((await wait)?.id, 2);
+      expect(desktop.adopted, isEmpty);
+    });
+
+    test('ignores opened events once the session is stopping or terminal', () {
+      for (final state in [
+        LifecycleState.stopping,
+        LifecycleState.stopped,
+        LifecycleState.failed,
+      ]) {
+        final ending = AppInstance(
+          entry: inst.entry,
+          launch: ProcessLaunch(
+            process: _Handle(),
+            scope: const ProcessScope.group(4242),
+          ),
+          state: state,
+        );
+        active = ending;
+        desktop.announce(CompositorWindowChange.opened, 9);
+      }
+      expect(desktop.adopted, isEmpty);
+    });
 
     test('is no longer followed after dispose', () async {
       await windows.dispose();

@@ -7,11 +7,9 @@ import 'dart:collection';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/app/guide_window.dart';
-import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
-import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/osd_providers.dart';
+import 'package:switch_launcher/src/providers/ui_visibility_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 /// [topic] : un nouvel avis du même sujet remplace l'ancien sans attendre.
@@ -68,9 +66,7 @@ class InGameNotices {
     _present(_pending.removeFirst());
   }
 
-  bool get _inGame =>
-      _ref.read(applicationOnScreenProvider) &&
-      _ref.read(modalProvider) is! QuickMenuState;
+  bool get _inGame => _ref.read(launcherUiHiddenProvider);
 
   void _present(InGameNotice notice) {
     _cancelExpiry();

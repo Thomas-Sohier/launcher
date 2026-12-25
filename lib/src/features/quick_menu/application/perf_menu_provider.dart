@@ -123,15 +123,13 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
   @override
   PerfMenuState build() => PerfMenuState.unavailable;
 
-  Future<void> _tail = Future.value();
+  /// Routes all perf hardware writes through [PerfProfileApplier]'s single
+  /// serialized queue so menu actions and background layers never interleave.
+  Future<void> serialize(Future<void> Function() job) =>
+      ref.read(perfProfileApplierProvider).serialize(job);
 
-  /// Les réglages se suivent : deux appuis rapprochés partent chacun de la
-  /// valeur laissée par le précédent, et s'enregistrent dans l'ordre.
-  Future<void> serialize(Future<void> Function() job) {
-    final run = _tail.then((_) => job());
-    _tail = run.then<void>((_) {}, onError: (_) {});
-    return run;
-  }
+  /// Re-reads display and overlay values from hardware.
+  Future<void> refreshLive() => _readLive();
 
   DisplayPerfPort get _display => ref.read(displayPerfPortProvider);
   PerfOverlayPort get _overlay => ref.read(perfOverlayPortProvider);
@@ -193,9 +191,7 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
     await ref.read(perfProfilesProvider.notifier).resetApp(id);
     // Le profil est effacé ; sans launcher, plus rien à remettre en place.
     if (!ref.mounted) return;
-    await applier.restore();
-    if (!ref.mounted) return;
-    await applier.apply(id);
+    await applier.reapply(id);
     if (!ref.mounted) return;
     state = state.copyWith(hasOverride: false);
     await _readLive();
@@ -291,7 +287,6 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         );
         if (next == current) return;
         await prepare();
-        await display.setFpsLimit(next);
         final targetHz = targetRefreshRateForFps(
           next,
           s.display.screenRates,
@@ -299,8 +294,14 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         );
         final updateRefresh =
             targetHz != null && targetHz != s.display.refreshRate;
-        if (updateRefresh) {
-          await display.setRefreshRate(targetHz);
+        try {
+          await display.setFpsLimit(next);
+          if (updateRefresh) {
+            await display.setRefreshRate(targetHz);
+          }
+        } on Object {
+          await _readLive();
+          rethrow;
         }
         if (ref.mounted) {
           state = state.copyWith(
@@ -362,6 +363,8 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         final notifier = ref.read(perfProfilesProvider.notifier);
         final session = ref.read(enhancementSessionProvider);
         final profiles = await ref.read(perfProfilesProvider.future);
+        final previousGlobal = profiles.global;
+        final previousApp = id == null ? null : profiles.apps[id];
         // Pas quickEnhancementsProvider, qui dépend de ce notifier.
         var values = EnhancementValues(profiles.activeGlobal.enhancements);
         if (id != null) {
@@ -378,7 +381,26 @@ class PerfMenuNotifier extends Notifier<PerfMenuState> {
         } else {
           await notifier.setGlobalEnhancement(option.key, next);
         }
-        if (ref.mounted) await session.refresh();
+        if (!ref.mounted) return;
+        try {
+          await session.refresh();
+        } on EnhancementException {
+          if (id != null) {
+            if (previousApp != null) {
+              await notifier.setApp(id, previousApp);
+            } else {
+              await notifier.resetApp(id);
+            }
+            if (ref.mounted) {
+              state = state.copyWith(
+                hasOverride: previousApp != null && previousApp.enabled,
+              );
+            }
+          } else {
+            await notifier.setGlobal(previousGlobal);
+          }
+          rethrow;
+        }
       });
 
   /// Preset suivant (ou précédent) sans retour à la ligne.

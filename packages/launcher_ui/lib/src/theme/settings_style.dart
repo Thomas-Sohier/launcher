@@ -47,6 +47,9 @@ class SettingsStyle {
   double get sidebarItemHorizontalPadding => 12 * unit;
   double get sidebarIconSize => 28 * unit;
   double get sidebarGap => 18 * unit;
+  double get sidebarBadgeSize => (9 * unit).clamp(6.0, 14.0);
+  BoxDecoration get sidebarBadge =>
+      BoxDecoration(shape: BoxShape.circle, color: colors.accent);
   double get sidebarSectionFirstTopPadding => 4 * unit;
   double get sidebarSectionRuleTopPadding => 14 * unit;
   double get sidebarSectionRuleBottomPadding => 10 * unit;

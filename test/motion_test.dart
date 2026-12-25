@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/app/launcher_views.dart';
 import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
 import 'package:switch_launcher/src/features/home/presentation/home_container.dart';
@@ -67,11 +68,15 @@ Future<ProviderContainer> _container(
       settingsProvider.overrideWithValue(settings),
       assetsRootProvider.overrideWithValue('/unused'),
       sectionsProvider.overrideWithValue([
-        MenuSection(
+        CatalogApplicationSection(
           name: 'Apps',
           entries: [
             for (var i = 0; i < 6; i++)
-              MenuEntry(id: '$i', title: 'App $i', exec: 'app$i'),
+              MenuEntry(
+                id: '$i',
+                title: 'App $i',
+                exec: 'app$i',
+              ).toCatalogApplication(),
           ],
         ),
       ]),

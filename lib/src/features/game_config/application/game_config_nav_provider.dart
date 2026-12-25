@@ -119,9 +119,8 @@ final gameConfigCategoryItemsProvider = Provider<List<GameConfigItem>>((ref) {
   final mode = ref.watch(gameConfigNavProvider.select((n) => n.mode));
   final category = ref.watch(gameConfigActiveCategoryProvider);
   final missing = ref.watch(missingEnhancementsProvider);
-  final includeControllerProfile = ref
-      .watch(controllerProfilePortProvider)
-      .isSupported;
+  final controllerProfilePort = ref.watch(controllerProfilePortProvider);
+  final includeControllerProfile = controllerProfilePort.isSupported;
   final completeMode = ref.watch(
     settingsProvider.select((s) => s.quickMenuComplete),
   );
@@ -134,8 +133,11 @@ final gameConfigCategoryItemsProvider = Provider<List<GameConfigItem>>((ref) {
     includeResetAll: !mode.isGlobal,
     missing: missing,
     gameSource: game?.source.kind,
+    gameLaunchSpec: game?.launchSpec,
     includeControllerProfile: includeControllerProfile,
     includeGyroFallbackDetails: effectiveGyro.isFallback,
+    gyroMode: effectiveGyro.mode,
+    gyroCapabilities: controllerProfilePort.gyroCapabilities,
     completeMode: completeMode,
   );
 });
@@ -153,6 +155,7 @@ final gameConfigObstaclesProvider = FutureProvider.autoDispose
         includeResetAll: true,
         missing: missing,
         gameSource: game.source.kind,
+        gameLaunchSpec: game.launchSpec,
         includeControllerProfile: ref
             .read(controllerProfilePortProvider)
             .isSupported,
@@ -191,9 +194,8 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
     GameConfigCategory category,
   ) {
     final missing = ref.read(missingEnhancementsProvider);
-    final includeControllerProfile = ref
-        .read(controllerProfilePortProvider)
-        .isSupported;
+    final controllerProfilePort = ref.read(controllerProfilePortProvider);
+    final includeControllerProfile = controllerProfilePort.isSupported;
     final completeMode = ref.read(
       settingsProvider.select((s) => s.quickMenuComplete),
     );
@@ -206,8 +208,11 @@ class GameConfigNavNotifier extends Notifier<GameConfigNavState> {
       includeResetAll: !mode.isGlobal,
       missing: missing,
       gameSource: game?.source.kind,
+      gameLaunchSpec: game?.launchSpec,
       includeControllerProfile: includeControllerProfile,
       includeGyroFallbackDetails: effectiveGyro.isFallback,
+      gyroMode: effectiveGyro.mode,
+      gyroCapabilities: controllerProfilePort.gyroCapabilities,
       completeMode: completeMode,
     );
   }

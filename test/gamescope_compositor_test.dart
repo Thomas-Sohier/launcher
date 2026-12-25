@@ -617,22 +617,42 @@ void main() {
 
     test('opens both Xwaylands and closes them together', () async {
       final sessions = <String?, _FakeX11>{};
-      final compositor = await connector(
+      final connection = await connector(
         ({display}) async => sessions[display] = _FakeX11(),
-      ).connect();
+      ).connectWithWarnings();
       expect(sessions.keys, [null, ':1']);
-      await compositor.close();
+      expect(connection.warnings, isEmpty);
+      await connection.compositor.close();
       expect(sessions.values.every((session) => session.closed), isTrue);
     });
 
-    test('works without the second Xwayland', () async {
+    test(
+      'works without the second Xwayland and records a typed warning',
+      () async {
+        final primary = _FakeX11();
+        final connection = await connector(
+          ({display}) async =>
+              display == null ? primary : throw const X11Exception('refused'),
+        ).connectWithWarnings();
+        expect(connection.warnings, [
+          CompositorWarning.secondaryXwaylandUnavailable,
+        ]);
+        await connection.compositor.close();
+        expect(primary.closed, isTrue);
+      },
+    );
+
+    test('emits no warning when a single Xwayland is configured', () async {
       final primary = _FakeX11();
-      final compositor = await connector(
-        ({display}) async =>
-            display == null ? primary : throw const X11Exception('refused'),
-      ).connect();
-      await compositor.close();
-      expect(primary.closed, isTrue);
+      final single = GamescopeConnector(
+        environment: const {'DISPLAY': ':0'},
+        openSession: ({display}) async => primary,
+        launcherPid: _launcherPid,
+        socketExists: (_) => true,
+      );
+      final connection = await single.connectWithWarnings();
+      expect(connection.warnings, isEmpty);
+      await connection.compositor.close();
     });
 
     test('a refused primary session is a CompositorException', () {
@@ -643,5 +663,51 @@ void main() {
         throwsA(isA<CompositorException>()),
       );
     });
+
+    test(
+      'compositorBootProvider surfaces secondary Xwayland warnings and structured failure',
+      () async {
+        final primary = _FakeX11();
+        final okContainer = ProviderContainer(
+          overrides: [
+            compositorConnectorProvider.overrideWithValue(
+              connector(
+                ({display}) async => display == null
+                    ? primary
+                    : throw const X11Exception('refused'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(okContainer.dispose);
+
+        final boot = await okContainer.read(compositorBootProvider.future);
+        expect(boot, isA<CompositorBootSuccess>());
+        expect(boot.warnings, [CompositorWarning.secondaryXwaylandUnavailable]);
+        expect(okContainer.read(compositorBootWarningsProvider), [
+          CompositorWarning.secondaryXwaylandUnavailable,
+        ]);
+        expect(okContainer.read(compositorBootFailureProvider), isNull);
+
+        final failContainer = ProviderContainer(
+          overrides: [
+            compositorConnectorProvider.overrideWithValue(
+              connector(
+                ({display}) async => throw const X11Exception('no server'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(failContainer.dispose);
+
+        final failed = await failContainer.read(compositorBootProvider.future);
+        expect(failed, isA<CompositorBootFailure>());
+        final failure = failed as CompositorBootFailure;
+        expect(failure.reasonKey, CompositorBootFailure.defaultReasonKey);
+        expect(failure.detail, 'gamescope: no server');
+        expect(failContainer.read(compositorBootFailureProvider), failure);
+        expect(failContainer.read(compositorBootWarningsProvider), isEmpty);
+      },
+    );
   });
 }

@@ -13,6 +13,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/features/games/application/file_browser_port.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
 import 'package:switch_launcher/src/features/games/application/macos_game_library.dart';
@@ -34,6 +35,14 @@ final gameLibraryPortProvider = Provider<GameLibraryPort>((ref) {
   if (Platform.isMacOS) {
     return MacOsGameLibrary(environment: Platform.environment);
   }
-  // Unknown platform: Settings still opens, browsing reports why it cannot.
+  // Unknown platform: Settings still opens, scanning reports why it cannot.
   return const UnsupportedGameLibrary();
+});
+
+/// Generic file/folder browsing port used by Settings pickers (game folders,
+/// profile picture, manual applications, WireGuard configs).
+final fileBrowserPortProvider = Provider<FileBrowserPort>((ref) {
+  final library = ref.watch(gameLibraryPortProvider);
+  if (library is FileBrowserPort) return library as FileBrowserPort;
+  return const UnsupportedFileBrowser();
 });

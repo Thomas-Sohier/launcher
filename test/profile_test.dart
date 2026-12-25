@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_battery_port.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
+import 'package:switch_launcher/src/features/games/application/file_browser_port.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
@@ -32,7 +33,7 @@ class _FixedBatteries implements ControllerBatteryPort {
 }
 
 /// In-memory file system: folders and the pictures they hold.
-class _FakeLibrary implements GameLibraryPort {
+class _FakeLibrary implements GameLibraryPort, FileBrowserPort {
   @override
   Future<List<String>> applicationRoots() async => const [];
 

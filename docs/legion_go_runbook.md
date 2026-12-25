@@ -483,3 +483,28 @@ Le 22/12/2026, 3 clics sur 28 du bouton Legion droit rebondissaient : appui
 suivant 7 à 12 ms après le relâchement, contre 76 ms au moins pour un doigt
 rapide. Le launcher écarte tout appui à moins de 30 ms du relâchement du même
 bouton (`BounceFilter`, `packages/launcher_input_inputplumber`).
+
+---
+
+## 9. Rollback post-mise à jour & secours session (`start-embedder.sh`)
+
+Lors d'une mise à jour en place (`Paramètres › Système › Mise à jour`),
+`LinuxAppUpdate` conserve l'ancien bundle dans
+`~/.local/lib/switch-launcher-embedder.prev` et écrit le marqueur plat
+`~/.local/state/switch-launcher/update_pending`. Après 15 s de fonctionnement
+sain, le launcher appelle `confirmBootHealthy()`, qui supprime `update_pending`
+et `boot_failures` puis écrit `boot_ok`.
+
+- **Rollback automatique** : si le nouveau bundle quitte en erreur en moins de
+  10 s deux fois de suite alors que `update_pending` et `.prev` existent,
+  `start-embedder.sh` déplace le bundle défaillant vers `.failed`, restaure
+  `.prev` et relance immédiatement la version précédente.
+- **Fallback Bureau KDE** : après 3 crashs rapides consécutifs sans rollback
+  disponible, `start-embedder.sh` rallume les écrans, remet InputPlumber en
+  `InterceptMode = 1` et bascule vers KDE via
+  `com.steampowered.SteamOSManager1.SessionManagement1.SwitchToDesktopMode`.
+- **Vérification manuelle** :
+  ```bash
+  ls -la ~/.local/lib/switch-launcher-embedder* ~/.local/state/switch-launcher/{update_pending,boot_ok,boot_failures} 2>/dev/null
+  ```
+

@@ -1,0 +1,255 @@
+// Self-update backend selection and state machine, Riverpod-wrapped.
+//
+// The only place that selects a platform backend for [AppUpdatePort].
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/app/app_version.dart';
+import 'package:switch_launcher/src/features/update/application/app_update_port.dart';
+import 'package:switch_launcher/src/features/update/application/linux_app_update.dart';
+import 'package:switch_launcher/src/features/update/application/update_check_store.dart';
+import 'package:switch_launcher/src/features/update/models/app_update.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
+
+AppUpdatePort _platformAppUpdatePort() {
+  if (!Platform.isLinux) return const UnsupportedAppUpdate();
+  final home = Platform.environment['HOME'];
+  final exeDir = p.dirname(Platform.resolvedExecutable);
+  final exeName = p.basename(Platform.resolvedExecutable);
+
+  final String? installDir;
+  if (exeName == 'switch_launcher_embedder') {
+    installDir = exeDir;
+  } else if (home != null && home.isNotEmpty) {
+    installDir = p.join(home, '.local', 'lib', 'switch-launcher-embedder');
+  } else {
+    installDir = null;
+  }
+
+  final daemonBinPath = (home != null && home.isNotEmpty)
+      ? p.join(home, '.local', 'bin', 'switch-launcherd')
+      : null;
+
+  return LinuxAppUpdate(installDir: installDir, daemonBinPath: daemonBinPath);
+}
+
+/// Factory of the default backend; swapped by `test/flutter_test_config.dart`.
+AppUpdatePort Function() createAppUpdatePort = _platformAppUpdatePort;
+
+final appUpdatePortProvider = Provider<AppUpdatePort>(
+  (_) => createAppUpdatePort(),
+);
+
+final updateCheckStoreProvider = Provider<UpdateCheckStore>(
+  (_) => UpdateCheckStore.createDefault(),
+);
+
+final appUpdateProvider = NotifierProvider<AppUpdateNotifier, AppUpdateState>(
+  AppUpdateNotifier.new,
+);
+
+/// True when a newer release has been detected (either manually or by the
+/// passive 24-hour check) so the dock and Settings sidebar can show a subtle
+/// badge.
+final hasUpdateAvailableProvider = Provider<bool>((ref) {
+  final state = ref.watch(appUpdateProvider);
+  if (state is AppUpdateAvailable ||
+      (state is AppUpdateError && state.update != null)) {
+    return true;
+  }
+  return ref.watch(_passiveUpdateAvailableProvider);
+});
+
+final _passiveUpdateAvailableProvider =
+    NotifierProvider<_PassiveUpdateBadgeNotifier, bool>(
+      _PassiveUpdateBadgeNotifier.new,
+    );
+
+class _PassiveUpdateBadgeNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setAvailable({required bool available}) {
+    if (state != available) state = available;
+  }
+}
+
+/// Marks the running bundle as healthy after [kBootHealthConfirmDelay] of
+/// stable operation so `start-embedder.sh` clears `update_pending` and does
+/// not roll back a working release.
+const kBootHealthConfirmDelay = Duration(seconds: 15);
+
+final bootHealthMonitorProvider = Provider<void>((ref) {
+  final port = ref.watch(appUpdatePortProvider);
+  if (!port.isSupported) return;
+  final timer = Timer(kBootHealthConfirmDelay, () {
+    unawaited(port.confirmBootHealthy());
+  });
+  ref.onDispose(timer.cancel);
+});
+
+/// Silently checks GitHub Releases at most once every 24 hours when the
+/// launcher starts on a self-updating install. Offline or network errors are
+/// ignored without showing a toast.
+final passiveUpdateCheckProvider = Provider<void>((ref) {
+  final port = ref.watch(appUpdatePortProvider);
+  if (!port.isSupported) return;
+  unawaited(ref.read(appUpdateProvider.notifier).checkIfDue());
+});
+
+/// Coordinates update checks, staged installation, and restart requests.
+class AppUpdateNotifier extends Notifier<AppUpdateState> {
+  AppUpdatePort get _port => ref.read(appUpdatePortProvider);
+
+  @override
+  AppUpdateState build() => const AppUpdateIdle();
+
+  Future<void> checkForUpdate() async {
+    if (state is AppUpdateChecking || state is AppUpdateInstalling) return;
+    state = const AppUpdateChecking();
+    try {
+      final update = await _port.checkLatest(kAppVersion);
+      if (!ref.mounted) return;
+      final now = ref.read(clockProvider)().toUtc();
+      await _persistCheck(now, update);
+      if (!ref.mounted) return;
+      if (update == null) {
+        Log.app.info('update: already up to date ($kAppVersion)');
+        ref
+            .read(_passiveUpdateAvailableProvider.notifier)
+            .setAvailable(available: false);
+        state = const AppUpdateUpToDate();
+      } else {
+        Log.app.info('update: available ${update.tagName}');
+        ref
+            .read(_passiveUpdateAvailableProvider.notifier)
+            .setAvailable(available: true);
+        state = AppUpdateAvailable(update);
+      }
+    } on AppUpdateException catch (e) {
+      Log.app.warning('update: check failed: $e');
+      if (!ref.mounted) return;
+      state = AppUpdateError(e.message);
+      _showErrorToast(e);
+    } on Object catch (e) {
+      Log.app.warning('update: unexpected check failure: $e');
+      if (!ref.mounted) return;
+      state = AppUpdateError('$e');
+      _showErrorToast(e);
+    }
+  }
+
+  /// Passive background check, throttled by [interval] (24 h by default).
+  /// Never shows an error toast when offline or unreachable.
+  Future<void> checkIfDue({
+    Duration interval = UpdateCheckState.defaultInterval,
+  }) async {
+    if (!_port.isSupported) return;
+    if (state is AppUpdateChecking || state is AppUpdateInstalling) return;
+    final store = ref.read(updateCheckStoreProvider);
+    final saved = await store.load();
+    if (!ref.mounted) return;
+    final hasCached =
+        saved.availableVersion != null && saved.availableVersion != kAppVersion;
+    if (hasCached) {
+      ref
+          .read(_passiveUpdateAvailableProvider.notifier)
+          .setAvailable(available: true);
+    }
+    final now = ref.read(clockProvider)().toUtc();
+    if (!saved.isDue(now, interval)) return;
+    try {
+      final update = await _port.checkLatest(kAppVersion);
+      if (!ref.mounted) return;
+      await _persistCheck(now, update);
+      if (!ref.mounted) return;
+      ref
+          .read(_passiveUpdateAvailableProvider.notifier)
+          .setAvailable(available: update != null);
+      if (update != null && state is AppUpdateIdle) {
+        state = AppUpdateAvailable(update);
+      }
+    } on Object catch (e) {
+      Log.app.fine('update: passive check skipped ($e)');
+    }
+  }
+
+  Future<void> _persistCheck(DateTime now, AvailableUpdate? update) async {
+    try {
+      await ref
+          .read(updateCheckStoreProvider)
+          .save(
+            UpdateCheckState(
+              lastCheckedAt: now,
+              availableVersion: update?.version,
+              availableTag: update?.tagName,
+            ),
+          );
+    } on Object catch (e) {
+      Log.app.fine('update: could not save check timestamp ($e)');
+    }
+  }
+
+  Future<void> installUpdate() async {
+    final update = switch (state) {
+      AppUpdateAvailable(:final update) => update,
+      AppUpdateError(:final update) when update != null => update,
+      _ => null,
+    };
+    if (update == null) return;
+
+    state = AppUpdateInstalling(
+      update,
+      stage: UpdateInstallStage.downloading,
+      progress: 0,
+    );
+    try {
+      await _port.install(
+        update,
+        onProgress: (stage, progress) {
+          if (!ref.mounted) return;
+          state = AppUpdateInstalling(update, stage: stage, progress: progress);
+        },
+      );
+      if (!ref.mounted) return;
+      state = AppUpdateInstalling(update, stage: UpdateInstallStage.restarting);
+      await _port.restart();
+    } on AppUpdateException catch (e) {
+      Log.app.warning('update: install/restart failed: $e');
+      if (!ref.mounted) return;
+      state = AppUpdateError(e.message, update: update);
+      _showErrorToast(e);
+    } on Object catch (e) {
+      Log.app.warning('update: unexpected install failure: $e');
+      if (!ref.mounted) return;
+      state = AppUpdateError('$e', update: update);
+      _showErrorToast(e);
+    }
+  }
+
+  /// Single entry point for the Settings row.
+  Future<void> checkOrInstall() {
+    return switch (state) {
+      AppUpdateChecking() || AppUpdateInstalling() => Future<void>.value(),
+      AppUpdateAvailable() => installUpdate(),
+      AppUpdateError(:final update) when update != null => installUpdate(),
+      _ => checkForUpdate(),
+    };
+  }
+
+  void _showErrorToast(Object error) {
+    final strings = ref.read(stringsProvider);
+    final detail = error is AppUpdateException
+        ? strings.text(error.message)
+        : error;
+    ref
+        .read(toastProvider.notifier)
+        .error(strings.labelled('Update failed', detail));
+  }
+}

@@ -171,6 +171,9 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
             gameOverride: gameOverride,
             controllerOverride: controllerOverride,
             strings: strings,
+            gyroCapabilities: ref
+                .watch(controllerProfilePortProvider)
+                .gyroCapabilities,
           )
         : const <GameConfigOverrideEntry>[];
 
@@ -280,6 +283,8 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
                                       selected:
                                           nav.onContent && nav.rowIndex == i,
                                       isGlobal: game == null,
+                                      isSteamGame:
+                                          game?.launchSpec.steamAppId != null,
                                       effectiveProfile: effectiveProfile,
                                       effectiveEnhancements:
                                           effectiveEnhancements,
@@ -523,6 +528,7 @@ class _GameConfigRow extends StatelessWidget {
     required this.item,
     required this.selected,
     required this.isGlobal,
+    required this.isSteamGame,
     required this.effectiveProfile,
     required this.effectiveEnhancements,
     required this.gameOverride,
@@ -541,6 +547,7 @@ class _GameConfigRow extends StatelessWidget {
   final GameConfigItem item;
   final bool selected;
   final bool isGlobal;
+  final bool isSteamGame;
   final GamePerfProfile effectiveProfile;
   final EnhancementValues effectiveEnhancements;
   final GamePerfProfile? gameOverride;
@@ -601,6 +608,7 @@ class _GameConfigRow extends StatelessWidget {
       missing: missing,
       obstacles: obstacles,
       hasOverrides: hasOverrides,
+      isSteamGame: isSteamGame,
     );
 
     final (
@@ -746,6 +754,10 @@ class _GameConfigRow extends StatelessWidget {
         break;
     }
 
+    final detail = field == PerfField.cpuAffinityCores && isSteamGame
+        ? strings.text('Unavailable for Steam games')
+        : null;
+
     return (
       perfFieldIcon(field),
       overridden,
@@ -753,7 +765,7 @@ class _GameConfigRow extends StatelessWidget {
       isToggle,
       effectiveVal == true,
       level,
-      null,
+      detail,
     );
   }
 

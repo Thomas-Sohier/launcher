@@ -3,18 +3,13 @@
 // one was — machine state rather than configuration: it lives in its own JSON
 // file under `$XDG_STATE_HOME`, never in the hand-edited `config.toml`.
 
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
-import 'package:switch_launcher/src/shared/io/atomic_file.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
-import 'package:switch_launcher/src/shared/system/state_root.dart';
+import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
@@ -69,33 +64,32 @@ abstract interface class LaunchHistoryStore {
 /// the variable is unset).
 class FileLaunchHistoryStore implements LaunchHistoryStore {
   FileLaunchHistoryStore({String? path, Map<String, String>? environment})
-    : path = path ?? _defaultPath(environment ?? Platform.environment);
+    : _store = FileJsonStateStore(
+        fileName: 'history.json',
+        path: path,
+        environment: environment,
+        fallback: const [],
+        decode: _decode,
+        encode: _encode,
+        logger: Log.catalog,
+        label: 'launch history',
+      );
 
-  final String path;
+  final FileJsonStateStore<List<LaunchRecord>> _store;
 
-  static String _defaultPath(Map<String, String> env) =>
-      p.join(launcherStateRoot(env), 'history.json');
+  String get path => _store.path;
 
-  @override
-  Future<List<LaunchRecord>> read() async {
-    try {
-      final raw = jsonDecode(await File(path).readAsString());
-      if (raw is! Map || raw['recent'] is! List) return const [];
-      final records = <LaunchRecord>[];
-      final seen = <String>{};
-      for (final entry in raw['recent'] as List) {
-        final record = _record(entry);
-        // A version 1 file holds bare ids: the order is all it knows.
-        if (record == null || !seen.add(record.id)) continue;
-        records.add(record);
-      }
-      return List.unmodifiable(records);
-    } on FileSystemException {
-      return const [];
-    } on FormatException catch (e) {
-      Log.catalog.warning('launch history unreadable ($path)', e);
-      return const [];
+  static List<LaunchRecord> _decode(Object? raw) {
+    if (raw is! Map || raw['recent'] is! List) return const [];
+    final records = <LaunchRecord>[];
+    final seen = <String>{};
+    for (final entry in raw['recent'] as List) {
+      final record = _record(entry);
+      // A version 1 file holds bare ids: the order is all it knows.
+      if (record == null || !seen.add(record.id)) continue;
+      records.add(record);
     }
+    return List.unmodifiable(records);
   }
 
   static LaunchRecord? _record(Object? entry) {
@@ -114,29 +108,24 @@ class FileLaunchHistoryStore implements LaunchHistoryStore {
     );
   }
 
+  static Object _encode(List<LaunchRecord> recent) => {
+    'version': 2,
+    'recent': [
+      for (final record in recent)
+        {
+          'id': record.id,
+          if (record.title case final title?) 'title': title,
+          if (record.at case final at?) 'at': at.toUtc().toIso8601String(),
+        },
+    ],
+  };
+
+  @override
+  Future<List<LaunchRecord>> read() => _store.read();
+
   /// Atomic: written aside, then renamed over the previous file.
   @override
-  Future<void> write(List<LaunchRecord> recent) async {
-    try {
-      await atomicWriteString(
-        path,
-        jsonEncode({
-          'version': 2,
-          'recent': [
-            for (final record in recent)
-              {
-                'id': record.id,
-                if (record.title case final title?) 'title': title,
-                if (record.at case final at?)
-                  'at': at.toUtc().toIso8601String(),
-              },
-          ],
-        }),
-      );
-    } on FileSystemException catch (e) {
-      throw StoreException('$path: $e');
-    }
-  }
+  Future<void> write(List<LaunchRecord> recent) => _store.write(recent);
 }
 
 /// A history that lasts as long as the process.

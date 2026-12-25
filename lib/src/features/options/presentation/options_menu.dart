@@ -112,14 +112,7 @@ class OptionsMenu extends ConsumerWidget {
       body: [
         SizedBox(height: modal.itemInset),
         if (details) ...[
-          line('Source', switch (node.source.kind) {
-            CatalogSourceKind.local => strings.text('Local'),
-            CatalogSourceKind.steam => strings.text('Steam'),
-            CatalogSourceKind.flatpak => strings.text('Flatpak'),
-            CatalogSourceKind.desktop => strings.text('Applications'),
-            CatalogSourceKind.emulation => strings.text('Emulation'),
-            CatalogSourceKind.other => strings.text('Other'),
-          }),
+          line('Source', strings.text(node.source.kind.label)),
           line('Profile', switch (node.launchSpec.profile) {
             AppProfile.pausable => strings.text('Pausable'),
             AppProfile.realtime => strings.text('Realtime session'),

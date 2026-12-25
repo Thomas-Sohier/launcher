@@ -81,7 +81,12 @@ void main() {
     () async {
       final l = LinuxProcess(environment: const {});
       final res = await l.launch(
-        const MenuEntry(id: 's', title: 'S', exec: 'sleep', args: ['5']),
+        const MenuEntry(
+          id: 's',
+          title: 'S',
+          exec: 'sleep',
+          args: ['5'],
+        ).toCatalogApplication(),
       );
       addTearDown(() => Process.killPid(res.pid));
       expect(res.scope, ProcessScope.group(res.pid));
@@ -93,7 +98,12 @@ void main() {
   test('a real process group is paused, resumed and terminated', () async {
     final l = LinuxProcess(environment: const {});
     final res = await l.launch(
-      const MenuEntry(id: 's', title: 'S', exec: 'sleep', args: ['30']),
+      const MenuEntry(
+        id: 's',
+        title: 'S',
+        exec: 'sleep',
+        args: ['30'],
+      ).toCatalogApplication(),
     );
     addTearDown(() => Process.killPid(res.pid, ProcessSignal.sigkill));
     expect(l.matches(res.identity), isTrue);

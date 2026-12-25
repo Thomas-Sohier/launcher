@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/audio/application/sound_player.dart
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
+import 'package:switch_launcher/src/features/desktop_mode/application/desktop_mode_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/rumble/application/rumble_port.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
@@ -18,6 +19,7 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
@@ -60,8 +62,16 @@ void main() {
       SettingsRowAction.pickAvatarPicture,
     );
 
+    // Heading "Activity" (4) is skipped; Activity statistics (5) follows.
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).rowIndex, 5);
+    expect(
+      kSettingsSchema[0].rows[5].action,
+      SettingsRowAction.openActivityStats,
+    );
+
     expect(navigation.down(), isFalse);
-    expect(container.read(settingsNavProvider).rowIndex, 3);
+    expect(container.read(settingsNavProvider).rowIndex, 5);
 
     // Controllers: Devices heading (0), Connected controllers (1), Guide (2),
     // Virtual controller (3), Feedback & lighting heading (4), Vibration (5),
@@ -70,11 +80,22 @@ void main() {
       (cat) => cat.title == 'Controllers',
     );
     expect(controllers.rows[1].action, SettingsRowAction.openControllers);
-    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 2, 3]);
+    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 2]);
     expect(
       controllers.selectableRowIndexesFor(
         const Settings(),
-        const MachineCapabilities(rumbleControl: true, ledControl: true),
+        const MachineCapabilities(hasControllerProfile: true),
+      ),
+      [1, 2, 3],
+    );
+    expect(
+      controllers.selectableRowIndexesFor(
+        const Settings(),
+        const MachineCapabilities(
+          hasControllerProfile: true,
+          rumbleControl: true,
+          ledControl: true,
+        ),
       ),
       [1, 2, 3, 5, 6],
     );
@@ -121,13 +142,15 @@ void main() {
       isRowVisibleInList(power.rows, sleepHeading, const MachineCapabilities()),
       isFalse,
     );
+    // Controller low battery warning has no host battery guard so desktop PCs
+    // with wireless controllers can always configure it.
     expect(
       isRowVisibleInList(
         power.rows,
         batteryHeading,
         const MachineCapabilities(),
       ),
-      isFalse,
+      isTrue,
     );
     expect(
       isRowVisibleInList(
@@ -143,7 +166,7 @@ void main() {
         batteryHeading,
         const MachineCapabilities(screenBlanking: true),
       ),
-      isFalse,
+      isTrue,
     );
     expect(
       isRowVisibleInList(
@@ -163,53 +186,50 @@ void main() {
     );
   });
 
-  test('Power & display category is hidden and skipped when unavailable', () {
-    final powerIndex = kSettingsSchema.indexWhere(
-      (cat) => cat.title == 'Power & display',
-    );
-    final controllersIndex = kSettingsSchema.indexWhere(
-      (cat) => cat.title == 'Controllers',
-    );
-    final connectionsIndex = kSettingsSchema.indexWhere(
-      (c) => c.title == 'Connections',
-    );
+  test(
+    'Power & display category stays visible for controller low battery warning',
+    () {
+      final powerIndex = kSettingsSchema.indexWhere(
+        (cat) => cat.title == 'Power & display',
+      );
+      final controllersIndex = kSettingsSchema.indexWhere(
+        (cat) => cat.title == 'Controllers',
+      );
 
-    expect(kSettingsSchema[powerIndex].isShown(), isFalse);
-    expect(
-      kSettingsSchema[powerIndex].isShown(
-        const MachineCapabilities(screenBlanking: true),
-      ),
-      isTrue,
-    );
-    expect(
-      kSettingsSchema[powerIndex].isShown(
-        const MachineCapabilities(chargeLimit: true),
-      ),
-      isTrue,
-    );
-    expect(
-      kSettingsSchema[powerIndex].isShown(
-        const MachineCapabilities(hasBattery: true),
-      ),
-      isTrue,
-    );
+      expect(kSettingsSchema[powerIndex].isShown(), isTrue);
+      expect(
+        kSettingsSchema[powerIndex].isShown(
+          const MachineCapabilities(screenBlanking: true),
+        ),
+        isTrue,
+      );
+      expect(
+        kSettingsSchema[powerIndex].isShown(
+          const MachineCapabilities(chargeLimit: true),
+        ),
+        isTrue,
+      );
+      expect(
+        kSettingsSchema[powerIndex].isShown(
+          const MachineCapabilities(hasBattery: true),
+        ),
+        isTrue,
+      );
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final navigation = container.read(settingsNavProvider.notifier);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final navigation = container.read(settingsNavProvider.notifier);
 
-    expect(navigation.selectCategory(powerIndex), isFalse);
-    expect(navigation.selectCategory(controllersIndex), isTrue);
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).categoryIndex, connectionsIndex);
-    expect(navigation.up(), isTrue);
-    expect(container.read(settingsNavProvider).categoryIndex, controllersIndex);
-
-    navigation.nextCategory();
-    expect(container.read(settingsNavProvider).categoryIndex, connectionsIndex);
-    navigation.previousCategory();
-    expect(container.read(settingsNavProvider).categoryIndex, controllersIndex);
-  });
+      expect(navigation.selectCategory(controllersIndex), isTrue);
+      expect(navigation.down(), isTrue);
+      expect(container.read(settingsNavProvider).categoryIndex, powerIndex);
+      expect(navigation.intoContent(), isTrue);
+      expect(
+        container.read(settingsNavProvider).row!.label,
+        'Controller low battery warning',
+      );
+    },
+  );
 
   test('Power & display category is reachable when hardware supports it', () {
     final powerIndex = kSettingsSchema.indexWhere(
@@ -278,13 +298,16 @@ void main() {
       return nav();
     }
 
-    test('the category goes away', () async {
-      final nav = await loseBattery(machine());
+    test(
+      'the category hides battery-only rows when battery goes away',
+      () async {
+        final nav = await loseBattery(machine());
 
-      expect(nav.category.title, isNot('Power & display'));
-      expect(nav.onContent, isFalse);
-      expect(nav.editValue, isNull);
-    });
+        expect(nav.category.title, 'Power & display');
+        expect(nav.editValue, isNull);
+        expect(nav.row!.label, 'Controller low battery warning');
+      },
+    );
 
     test('the row goes away, the category stays', () async {
       final nav = await loseBattery(machine(blanking: true));
@@ -369,9 +392,19 @@ void main() {
         const Settings(),
         const MachineCapabilities(canLearnGuide: false),
       ),
+      [1],
+    );
+    expect(
+      controllers.selectableRowIndexesFor(
+        const Settings(),
+        const MachineCapabilities(
+          canLearnGuide: false,
+          hasControllerProfile: true,
+        ),
+      ),
       [1, 3],
     );
-    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 2, 3]);
+    expect(controllers.selectableRowIndexesFor(const Settings()), [1, 2]);
 
     final container = ProviderContainer(
       overrides: [inputServiceProvider.overrideWithValue(_NoLearnInput())],
@@ -381,8 +414,6 @@ void main() {
     expect(navigation.selectCategory(controllersIndex), isTrue);
     expect(navigation.intoContent(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 1);
-    expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 3);
     expect(navigation.down(), isFalse);
     expect(navigation.selectRow(guideIndex), isFalse);
   });
@@ -405,6 +436,12 @@ void main() {
     expect(navigation.selectCategory(systemIndex), isTrue);
     expect(navigation.intoContent(), isTrue);
     expect(container.read(settingsNavProvider).row!.label, 'Language');
+    expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).row!.label, 'Software update');
+    expect(
+      container.read(settingsNavProvider).row!.action,
+      SettingsRowAction.checkOrInstallUpdate,
+    );
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, infoIndex);
     expect(
@@ -654,13 +691,13 @@ void main() {
         'AC / Battery profile',
       ],
     );
-    expect(power.selectableRowIndexesFor(const Settings()), isEmpty);
+    expect(power.selectableRowIndexesFor(const Settings()), [7]);
     expect(
       power.selectableRowIndexesFor(
         const Settings(),
         const MachineCapabilities(screenBlanking: true, chargeLimit: true),
       ),
-      [1, 3, 5],
+      [1, 3, 5, 7],
     );
     expect(
       power.selectableRowIndexesFor(
@@ -690,9 +727,16 @@ void main() {
     );
   });
 
-  test('home covers layout, grid density and screen elements', () {
-    final container = ProviderContainer();
+  test('home covers layout, grid density and screen elements', () async {
+    final container = ProviderContainer(
+      overrides: [
+        desktopModePortProvider.overrideWithValue(
+          const _FakeDesktopMode(available: true),
+        ),
+      ],
+    );
     addTearDown(container.dispose);
+    await container.read(desktopModeAvailableProvider.future);
     final navigation = container.read(settingsNavProvider.notifier);
 
     final homeIndex = kSettingsSchema.indexWhere((c) => c.title == 'Home');
@@ -715,6 +759,20 @@ void main() {
       expect(home.rows[row].label, label);
     }
     expect(navigation.down(), isFalse);
+  });
+
+  test('Desktop button row is hidden when desktop mode is unavailable', () {
+    final home = kSettingsSchema.firstWhere((c) => c.title == 'Home');
+    final desktopIndex = home.rows.indexWhere(
+      (r) => r.label == 'Desktop button',
+    );
+    expect(home.rows[desktopIndex].isShown(), isFalse);
+    expect(
+      home.rows[desktopIndex].isShown(
+        const MachineCapabilities(hasDesktopMode: true),
+      ),
+      isTrue,
+    );
   });
 
   test('audio ties the effect volume to the sound effects', () {
@@ -842,7 +900,7 @@ void main() {
     addTearDown(container.dispose);
     final navigation = container.read(settingsNavProvider.notifier);
 
-    // Home has 8 selectable rows: [1, 2, 3, 4, 6, 7, 9, 10].
+    // Home without desktop mode has 7 selectable rows: [1, 2, 3, 4, 6, 7, 9].
     final home = kSettingsSchema.indexWhere((c) => c.title == 'Home');
     expect(navigation.selectCategory(home), isTrue);
 
@@ -858,14 +916,14 @@ void main() {
     expect(navigation.pageDown(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, 7);
 
-    // Another 5 clamps to last row (row 10).
+    // Another 5 clamps to last row (row 9).
     expect(navigation.pageDown(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 10);
+    expect(container.read(settingsNavProvider).rowIndex, 9);
     expect(navigation.pageDown(), isFalse);
 
-    // 5 selectable rows up from row 10 lands on row 3.
+    // 5 selectable rows up from row 9 lands on row 2.
     expect(navigation.pageUp(), isTrue);
-    expect(container.read(settingsNavProvider).rowIndex, 3);
+    expect(container.read(settingsNavProvider).rowIndex, 2);
 
     // Clamps to first selectable row (row 1).
     expect(navigation.pageUp(10), isTrue);
@@ -1003,4 +1061,16 @@ class _Pads extends Notifier<List<InputDeviceInfo>> {
 class _FakeChargeLimit extends ChargeLimitNotifier {
   @override
   ChargeLimit build() => ChargeLimit.on;
+}
+
+class _FakeDesktopMode implements DesktopModePort {
+  const _FakeDesktopMode({required this.available});
+
+  final bool available;
+
+  @override
+  Future<bool> isAvailable() async => available;
+
+  @override
+  Future<void> switchToDesktop() async {}
 }

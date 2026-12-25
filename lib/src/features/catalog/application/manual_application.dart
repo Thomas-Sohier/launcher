@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/catalog/application/sources/desktop_entry.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/models/game_executable.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Stable id of the entry added for [path]: its readable name, then the
 /// FNV-1a hash of the whole path so two files with the same name stay apart.
@@ -40,32 +41,45 @@ Future<MenuEntry> manualEntry(
   Future<String> Function(String path)? readText,
 }) async {
   id ??= manualEntryId(path);
-  if (p.extension(path).toLowerCase() == '.desktop') {
-    final desktop = DesktopEntry.parse(
-      await (readText ?? (path) => File(path).readAsString())(path),
-    );
-    if (desktop == null) {
-      throw const GameLibraryException('Not a launchable desktop entry');
+  try {
+    if (p.extension(path).toLowerCase() == '.desktop') {
+      final text = await (readText ?? (path) => File(path).readAsString())(
+        path,
+      );
+      final desktop = DesktopEntry.parse(text);
+      if (desktop == null) {
+        throw const GameLibraryException('Not a launchable desktop entry');
+      }
+      return MenuEntry(
+        id: id,
+        title: desktop.name,
+        icon: await icons?.find(desktop.icon),
+        exec: desktop.argv.first,
+        args: desktop.argv.skip(1).toList(growable: false),
+        cwd: desktop.path,
+      );
     }
+    final title = p.basenameWithoutExtension(path);
+    final spec = library.launchSpec(GameExecutable(path: path, title: title));
     return MenuEntry(
       id: id,
-      title: desktop.name,
-      icon: await icons?.find(desktop.icon),
-      exec: desktop.argv.first,
-      args: desktop.argv.skip(1).toList(growable: false),
-      cwd: desktop.path,
+      title: title,
+      exec: spec.executable,
+      args: spec.arguments,
+      cwd: spec.cwd,
     );
+  } on FileSystemException catch (error) {
+    Log.catalog.warning('manual application unreadable: $path', error);
+    throw _fileSystemError(error);
   }
-  final title = p.basenameWithoutExtension(path);
-  final spec = library.launchSpec(GameExecutable(path: path, title: title));
-  return MenuEntry(
-    id: id,
-    title: title,
-    exec: spec.executable,
-    args: spec.arguments,
-    cwd: spec.cwd,
-  );
 }
+
+GameLibraryException _fileSystemError(FileSystemException error) =>
+    switch (error.osError?.errorCode) {
+      2 => const GameLibraryException('File not found'),
+      13 => const GameLibraryException('Permission denied'),
+      _ => const GameLibraryException('Could not read file'),
+    };
 
 /// How [entry] is started. `config.toml` keeps its command only: when that is
 /// what [library] uses for a `.exe`, the environment (Wine prefix, Proton) and
@@ -75,8 +89,8 @@ ApplicationLaunchSpec manualLaunchSpec(
   GameLibraryPort library,
 ) {
   final spec = entry.launchSpec;
-  final path = entry.args.firstOrNull;
-  if (path == null || p.extension(path).toLowerCase() != '.exe') return spec;
+  final path = findWindowsExecutableArg(entry.args);
+  if (path == null) return spec;
   final game = library.launchSpec(
     GameExecutable(path: path, title: p.basenameWithoutExtension(path)),
   );
