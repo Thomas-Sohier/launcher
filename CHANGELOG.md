@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — 2026-12-25
+
+Nouveautés :
+
+- réseau : importer un tunnel WireGuard depuis un téléphone
+
 ## 0.1.0 — 2026-12-25
 
 Nouveautés :
