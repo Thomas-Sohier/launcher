@@ -19,6 +19,7 @@ Usage: install.sh [options]
 
   --session bazzite|sway|none  session integration (default: none)
   --battery                    install the Legion Go controller battery helper (sudo)
+  --wifi-recovery              let the launcher reload a stuck Wi-Fi driver (sudo)
   --id <name>                  version folder name (default: the version)
   --integration-only           leave the installed versions alone
   -h, --help                   show this help
@@ -27,6 +28,7 @@ USAGE
 
 session=none
 battery=0
+wifi_recovery=0
 id=""
 integration_only=0
 while [ $# -gt 0 ]; do
@@ -34,6 +36,7 @@ while [ $# -gt 0 ]; do
     --session) shift; [ $# -gt 0 ] || die "--session needs a value"; session="$1" ;;
     --id) shift; [ $# -gt 0 ] || die "--id needs a value"; id="$1" ;;
     --battery) battery=1 ;;
+    --wifi-recovery) wifi_recovery=1 ;;
     --integration-only) integration_only=1 ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; die "unknown option: $1" ;;
@@ -65,6 +68,9 @@ required_files=(
   share/ogui-steam
   share/switch-launcher.desktop
   share/switch-launcher-legion-battery.service
+  share/switch-launcher-wifi-reset
+  share/switch-launcher-wifi-reset.service
+  share/50-switch-launcher-wifi.rules
   share/switch-launcher.service
   share/sway/config
   share/config.example.toml
@@ -268,6 +274,19 @@ install_battery() {
   sudo systemctl restart switch-launcher-legion-battery.service
 }
 
+install_wifi_recovery() {
+  local share="$1/share"
+  log "Installing the Wi-Fi recovery service (needs sudo)"
+  sudo install -Dm755 "$share/switch-launcher-wifi-reset" \
+    /usr/local/libexec/switch-launcher-wifi-reset
+  sudo install -Dm644 "$share/switch-launcher-wifi-reset.service" \
+    /etc/systemd/system/switch-launcher-wifi-reset.service
+  sed "s/@CONSOLE_USER@/$(id -un)/" "$share/50-switch-launcher-wifi.rules" \
+    | sudo tee /etc/polkit-1/rules.d/50-switch-launcher-wifi.rules >/dev/null
+  sudo chmod 644 /etc/polkit-1/rules.d/50-switch-launcher-wifi.rules
+  sudo systemctl daemon-reload
+}
+
 bundle="$SRC"
 if [ "$integration_only" -eq 0 ]; then
   install_bundle
@@ -276,3 +295,4 @@ if [ "$integration_only" -eq 0 ]; then
 fi
 install_session "$bundle"
 if [ "$battery" -eq 1 ]; then install_battery "$bundle"; fi
+if [ "$wifi_recovery" -eq 1 ]; then install_wifi_recovery "$bundle"; fi

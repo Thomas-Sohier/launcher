@@ -80,6 +80,23 @@ final class ConnectionsSubPage extends SettingsSubPage {
   int get hashCode => Object.hash(list, returnRow);
 }
 
+/// Connections › Wi-Fi networks › the saved network [ssid].
+final class WifiNetworkSubPage extends SettingsSubPage {
+  WifiNetworkSubPage(this.ssid, this.list) : super(list.returnRow);
+
+  final String ssid;
+
+  /// The list it was opened from, where B goes back.
+  final ConnectionsSubPage list;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WifiNetworkSubPage && ssid == other.ssid && list == other.list;
+
+  @override
+  int get hashCode => Object.hash(ssid, list);
+}
+
 /// Profile › Activity statistics (total play time, top games, recent launches).
 final class ActivityStatsSubPage extends SettingsSubPage {
   const ActivityStatsSubPage(super.returnRow);

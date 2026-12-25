@@ -189,6 +189,15 @@ class AppStrings {
   String connectedTo(String name) =>
       isFrench ? 'Connecté à « $name »' : 'Connected to “$name”';
 
+  String wifiBandOf(String ssid) =>
+      isFrench ? 'Bande de « $ssid »' : 'Band of “$ssid”';
+
+  String wifiChannel(int channel) =>
+      isFrench ? 'canal $channel' : 'channel $channel';
+
+  /// [band] is an AppStrings key.
+  String wifiBandSet(String ssid, String band) => labelled(ssid, text(band));
+
   /// Null when there is nothing to say of the link itself.
   String? connectionLink(ConnectionLink link) => switch (link) {
     ConnectionLink.disconnected => null,
@@ -625,6 +634,34 @@ const _fr = <String, String>{
   'Forget this device?': 'Oublier cet appareil ?',
   'Remove this tunnel?': 'Supprimer ce tunnel ?',
   'Network forgotten': 'Réseau oublié',
+  'Band': 'Bande',
+  'Signal strength': 'Puissance du signal',
+  'Frequency': 'Fréquence',
+  'Link speed': 'Vitesse de connexion',
+  'Security': 'Sécurité',
+  'Gateway': 'Passerelle',
+  'DNS servers': 'Serveurs DNS',
+  'MAC address': 'Adresse MAC',
+  'Enterprise (802.1X)': 'Entreprise (802.1X)',
+  '2.4 GHz': '2,4 GHz',
+  '5 GHz': '5 GHz',
+  '6 GHz': '6 GHz',
+  'Keep to one band if the connection drops when the machine changes band. The Wi-Fi is cut for a few seconds.':
+      'Restez sur une seule bande si la connexion se coupe quand la machine en change. Le Wi-Fi est coupé quelques secondes.',
+  'Could not change the band': 'Impossible de changer la bande',
+  'This network is not saved': 'Ce réseau n’est pas enregistré',
+  'Could not connect on this band: the previous one is back':
+      'Connexion impossible sur cette bande : la précédente est rétablie',
+  'Restart the Wi-Fi': 'Relancer le Wi-Fi',
+  'Reloads the driver when no network answers any more':
+      'Recharge le pilote quand plus aucun réseau ne répond',
+  'Restarting the Wi-Fi…': 'Relance du Wi-Fi…',
+  'Wi-Fi restarted': 'Wi-Fi relancé',
+  'Could not restart the Wi-Fi': 'Impossible de relancer le Wi-Fi',
+  'The Wi-Fi recovery service is missing':
+      'Le service de relance du Wi-Fi n’est pas installé',
+  'The Wi-Fi cannot be restarted on this machine':
+      'Le Wi-Fi ne peut pas être relancé sur cette machine',
   'Tunnel imported': 'Tunnel importé',
   'Tunnel removed': 'Tunnel supprimé',
   'Wi-Fi networks cannot be managed on this machine':

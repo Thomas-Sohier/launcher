@@ -1158,6 +1158,12 @@ final List<CatDef> kSettingsSchema = [
       description: 'Reconnects InputPlumber and restores controller profiles',
     ),
     const RowDef(
+      'Restart the Wi-Fi',
+      action: SettingsRowAction.restartWifi,
+      isCommand: true,
+      description: 'Reloads the driver when no network answers any more',
+    ),
+    const RowDef(
       'Force stop Steam',
       action: SettingsRowAction.forceStopSteam,
       isCommand: true,

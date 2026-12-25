@@ -228,9 +228,17 @@ their respective publishers; no game is provided with this project.</sub>
 - **Connections** (*Settings › Connections*, Linux):
   - *Wi-Fi* and *Bluetooth* switches, the same as in the quick menu.
   - *Wi-Fi networks*: the networks in range, the one in use then the saved ones
-    first. **A** connects or disconnects (the password is typed on the virtual
-    keyboard, a refused one is not kept), **Y** forgets. Hidden networks, WEP
+    first. **A** connects (the password is typed on the virtual keyboard, a
+    refused one is not kept), **Y** forgets. Hidden networks, WEP
     and networks with a login (enterprise, eduroam) are not supported.
+  - The page of a saved network opens with **A** on the one in use, **X** on
+    the others: *Disconnect* or *Connect*, *Band*, *Forget*, then signal,
+    frequency and channel, link speed, security, IP address, gateway, DNS
+    servers and MAC address (what is only known while connected shows then).
+    *Band* keeps the network on 2.4, 5 or 6 GHz, as the adapter allows, instead
+    of *Automatic*: useful if the connection drops when the console changes
+    band. The network in use is joined again at once; if the band does not
+    work, the previous one comes back.
   - *Bluetooth devices*: search, pair, connect, disconnect and forget any
     device, headsets included; the same actions as in *Controllers*.
   - *WireGuard*: *Import a configuration…* picks the `.conf` file of your VPN.
@@ -328,7 +336,8 @@ their respective publishers; no game is provided with this project.</sub>
   in-app *Logs* viewer (`launcher.log`, filterable by level and domain),
   *System health* checks (InputPlumber, compositor, NetworkManager, UPower,
   `umu-run`, MAKO, memory cgroup, storage), and controller-driven rescue
-  actions (*Reset controller*, *Force stop Steam*, *Export config backup*).
+  actions (*Reset controller*, *Restart the Wi-Fi*, *Force stop Steam*,
+  *Export config backup*).
   *Screen off*, *Auto sleep*, *Smart dock mode*, *Charge limit*,
   *Low battery warning*, *Auto eco mode* (which also switches EPP to `power`
   when available) and *AC / Battery profile* live in
@@ -505,6 +514,14 @@ mkdir switch-launcher && tar -xzf switch-launcher-linux-x86_64.tar.gz -C switch-
 bash switch-launcher/install.sh --session bazzite   # --battery: Legion batteries (sudo)
 steamosctl switch-to-game-mode                      # opens the launcher
 ```
+
+**Wi-Fi that dies until a reboot** (optional, sudo):
+`bash switch-launcher/install.sh --integration-only --wifi-recovery`, or
+`./deploy/install.sh bazzite-wifi` from a clone. When a lost connection is not
+back after 10 s, the launcher has the Wi-Fi driver reloaded, once per loss;
+*Restart the Wi-Fi* (*Settings › System*) does it by hand. It installs a root
+service that only reloads the driver of the PCI Wi-Fi card, and a polkit rule
+that lets your user start that service alone.
 
 From a clone: `./deploy/install.sh bazzite` (after `build`), and
 `./deploy/install.sh bazzite-remove` restores the original game mode.
@@ -702,6 +719,8 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Controller battery missing | A driver exposing `/sys/class/power_supply/*` with the `Device` scope (e.g. `xpadneo` over Bluetooth) |
 | *Wi-Fi networks* or *WireGuard* shows "Unavailable" | NetworkManager must run and manage the adapter: `nmcli device` must not list it as `unmanaged` |
 | Connecting to a network or importing a tunnel is refused | The session needs NetworkManager's rights: `nmcli general permissions` (`settings.modify`, `network-control`), and `NetworkManager` in `launcher.log` |
+| The Wi-Fi drops in the middle of a game, on a network with several bands | *Settings › Connections › Wi-Fi networks*, **A** on the network in use, *Band*, *5 GHz* |
+| No network answers until a reboot, or *Restart the Wi-Fi* says its service is missing | `install.sh --integration-only --wifi-recovery` (§*Bazzite / Legion Go*), then `journalctl -u switch-launcher-wifi-reset` |
 | The phone does not open the import page | Phone and console on the same network (no guest Wi-Fi, no client isolation, mobile data off). With a firewall, incoming TCP on ports 32768–60999 must be allowed from the local network: `firewall-cmd --list-all` |
 | Network / battery icon stuck | Falls back to polling (5 s network, 15 s controllers) when netlink events are unavailable |
 

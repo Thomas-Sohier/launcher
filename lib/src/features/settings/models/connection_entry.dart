@@ -72,6 +72,12 @@ final class WifiEntry extends ConnectionEntry {
   @override
   bool get canForget => network.saved;
 
+  /// It has a page of its own.
+  bool get hasPage => network.saved;
+
+  /// A opens its page; on another network, A joins it.
+  bool get opensPage => hasPage && network.link != ConnectionLink.disconnected;
+
   /// Joining it needs a setup this launcher does not offer.
   bool get isBlocked =>
       network.security == WifiSecurity.unsupported && !network.saved;
@@ -167,7 +173,7 @@ String? connectionActionLabel(ConnectionEntry entry) => switch (entry) {
   CommandEntry(command: ConnectionCommand.importTunnel) => 'Choose',
   CommandEntry() => 'Run',
   WifiEntry(isBlocked: true) || BluetoothEntry(busy: true) => null,
-  WifiEntry(:final network) => _toggleLabel(network.link),
+  WifiEntry(:final opensPage) => opensPage ? 'Details' : 'Connect',
   TunnelEntry(:final tunnel) => _toggleLabel(tunnel.link),
   BluetoothEntry(:final device) =>
     device.connected

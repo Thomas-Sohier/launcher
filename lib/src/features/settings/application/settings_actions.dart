@@ -108,6 +108,8 @@ class SettingsActions {
         _nav.openHealth();
       case SettingsRowAction.resetController:
         await _resetController();
+      case SettingsRowAction.restartWifi:
+        await _connections.restartWifi();
       case SettingsRowAction.forceStopSteam:
         await _forceStopSteam();
       case SettingsRowAction.exportConfigBackup:

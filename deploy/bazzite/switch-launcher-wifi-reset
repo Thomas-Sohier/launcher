@@ -1,0 +1,35 @@
+#!/bin/sh
+# Reloads the driver of the PCI Wi-Fi card, which starts the card again from
+# scratch. For a card that answers no access point any more (MT7922).
+#
+# Run as root by switch-launcher-wifi-reset.service. $1: the PCI bus in sysfs,
+# replaced by a fake one in test/wifi_reset_script_test.dart.
+set -eu
+
+pci="${1:-/sys/bus/pci}"
+found=0
+
+for card in "$pci"/devices/*; do
+  [ -r "$card/class" ] || continue
+  read -r class < "$card/class"
+  # 0x0280: network controller, neither Ethernet nor anything else.
+  case "$class" in 0x0280*) ;; *) continue ;; esac
+  found=1
+  address="${card##*/}"
+  if [ -e "$card/driver" ]; then
+    driver="$(readlink -f "$card/driver")"
+    echo "Reloading ${driver##*/} for $address"
+    echo "$address" > "$driver/unbind"
+    sleep 1
+    echo "$address" > "$driver/bind"
+  else
+    # An earlier attempt stopped halfway.
+    echo "Looking for the driver of $address"
+    echo "$address" > "$pci/drivers_probe"
+  fi
+done
+
+if [ "$found" -eq 0 ]; then
+  echo "No PCI Wi-Fi card" >&2
+  exit 1
+fi

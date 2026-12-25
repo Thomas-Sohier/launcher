@@ -1,0 +1,15 @@
+// Lets the console user start the Wi-Fi driver reload, and nothing else, without
+// a password.
+//
+// Installed by `install.sh --wifi-recovery`, which substitutes @CONSOLE_USER@.
+
+polkit.addRule(function (action, subject) {
+  if (
+    action.id == "org.freedesktop.systemd1.manage-units" &&
+    action.lookup("unit") == "switch-launcher-wifi-reset.service" &&
+    action.lookup("verb") == "start" &&
+    subject.user == "@CONSOLE_USER@"
+  ) {
+    return polkit.Result.YES;
+  }
+});

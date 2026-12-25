@@ -5,12 +5,16 @@
 // `providers/network_providers.dart`.
 
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 
 /// Every action throws [NetworkException].
 abstract interface class WifiPort {
   /// The current state when listened to, then each change, whoever made it.
   Stream<WifiState> watch();
+
+  /// What there is to tell about [ssid], then each change.
+  Stream<WifiDetails> watchDetails(String ssid);
 
   /// Looks for networks; they arrive through [watch].
   Future<void> scan();
@@ -23,6 +27,10 @@ abstract interface class WifiPort {
 
   /// Drops the saved connection and its password.
   Future<void> forget(String ssid);
+
+  /// Keeps the saved network [ssid] on [band]. In use, it is joined again at
+  /// once; if that fails, the previous band is put back.
+  Future<void> setBand(String ssid, WifiBand band);
 
   Future<void> dispose();
 }
@@ -39,6 +47,10 @@ class UnsupportedWifi implements WifiPort {
   Stream<WifiState> watch() => Stream.value(const WifiUnavailable());
 
   @override
+  Stream<WifiDetails> watchDetails(String ssid) =>
+      Stream.value(const WifiDetails());
+
+  @override
   Future<void> scan() async => throw _unavailable;
 
   @override
@@ -50,6 +62,9 @@ class UnsupportedWifi implements WifiPort {
 
   @override
   Future<void> forget(String ssid) async => throw _unavailable;
+
+  @override
+  Future<void> setBand(String ssid, WifiBand band) async => throw _unavailable;
 
   @override
   Future<void> dispose() async {}

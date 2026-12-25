@@ -54,7 +54,7 @@ class ConnectionActions {
   /// A on [entry].
   Future<void> activate(ConnectionEntry entry) => switch (entry) {
     CommandEntry(:final command) => _command(command),
-    WifiEntry(:final network) => _toggleWifi(network),
+    WifiEntry(:final network) => toggleWifi(network),
     BluetoothEntry(:final device) => _bluetooth.activate(device),
     TunnelEntry(:final tunnel) => _toggleTunnel(tunnel),
   };
@@ -83,7 +83,8 @@ class ConnectionActions {
     if (_ref.read(wifiStateProvider) is WifiReady) await _run(_wifi.scan);
   }
 
-  Future<void> _toggleWifi(WifiNetwork network) async {
+  /// Joins [network], or leaves it when it is in use.
+  Future<void> toggleWifi(WifiNetwork network) async {
     final ssid = network.ssid;
     if (network.link != ConnectionLink.disconnected) {
       return _run(() => _wifi.disconnect(ssid));
@@ -133,6 +134,23 @@ class ConnectionActions {
 
   Future<void> forgetNetwork(String ssid) =>
       _run(() => _wifi.forget(ssid), done: _strings.text('Network forgotten'));
+
+  Future<void> setWifiBand(WifiNetwork network, WifiBand band) async {
+    if (band == network.band) return;
+    await _run(
+      () => _wifi.setBand(network.ssid, band),
+      done: _strings.wifiBandSet(network.ssid, band.label),
+    );
+  }
+
+  /// Settings › System › Diagnostics & rescue.
+  Future<void> restartWifi() {
+    _toasts.show(_strings.text('Restarting the Wi-Fi…'));
+    return _run(
+      _ref.read(wifiRecoveryPortProvider).restart,
+      done: _strings.text('Wi-Fi restarted'),
+    );
+  }
 
   Future<void> forgetDevice(String address) => _bluetooth.forget(address);
 

@@ -22,6 +22,7 @@ import 'package:switch_launcher/src/features/network/application/phone_import_po
 import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
@@ -32,6 +33,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_hints
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/features/settings/presentation/phone_import_dialogs.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -82,6 +84,11 @@ class _Wifi implements WifiPort {
     if (failure case final failure?) throw failure;
   }
 
+  final details = _Live(const WifiDetails());
+
+  @override
+  Stream<WifiDetails> watchDetails(String ssid) => details.watch();
+
   @override
   Future<void> scan() => _do('scan');
   @override
@@ -91,6 +98,9 @@ class _Wifi implements WifiPort {
   Future<void> disconnect(String ssid) => _do('disconnect $ssid');
   @override
   Future<void> forget(String ssid) => _do('forget $ssid');
+  @override
+  Future<void> setBand(String ssid, WifiBand band) =>
+      _do('band $ssid ${band.name}');
   @override
   Future<void> dispose() async {}
 }
@@ -346,7 +356,7 @@ void main() {
       expect(h.wifi.calls, ['scan']);
       expect(h.nav.rowIndex, 0);
       await h.press([NavKey.down]);
-      expect(h.hints, ['A Connect', 'Y Forget', 'B Back']);
+      expect(h.hints, ['A Connect', 'X Details', 'Y Forget', 'B Back']);
       await h.press([NavKey.a]);
       expect(h.wifi.calls.last, 'connect Home null');
       expect(h.toast, 'Connected to “Home”');
@@ -397,6 +407,133 @@ void main() {
       expect(h.wifi.calls, ['scan'], reason: 'cancel comes first');
       await h.press([NavKey.y, NavKey.down, NavKey.a]);
       expect(h.wifi.calls.last, 'forget Home');
+    });
+
+    group('page of a network', () {
+      const used = WifiNetwork(
+        ssid: 'Home',
+        saved: true,
+        link: ConnectionLink.connected,
+        bands: {WifiBand.ghz5, WifiBand.ghz6},
+      );
+      const details = WifiDetails(signalPercent: 80, address: '192.0.2.5');
+
+      WifiPageItem? item() {
+        final page = h.container.read(wifiPageProvider('Home'));
+        return page?.items.elementAtOrNull(h.nav.rowIndex!);
+      }
+
+      Future<void> open() async {
+        h.wifi.live.value = const WifiReady([used, _cafe]);
+        await h.openList(ConnectionList.wifi);
+        h.container.listen(wifiPageCursorProvider('Home'), (_, _) {});
+        await h.press([NavKey.down]);
+        expect(h.hints, ['A Details', 'Y Forget', 'B Back']);
+        await h.press([NavKey.a]);
+        expect(h.nav.subPage, isA<WifiNetworkSubPage>());
+        expect(h.wifi.calls, ['scan'], reason: 'A no longer disconnects');
+      }
+
+      test('A opens the network in use, which it can leave', () async {
+        await open();
+        expect(h.hints, ['A Disconnect', 'B Back']);
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls.last, 'disconnect Home');
+        await h.press([NavKey.b]);
+        expect(h.nav.subPage, isA<ConnectionsSubPage>());
+        expect(h.nav.rowIndex, 1);
+        await h.press([NavKey.b]);
+        expect(h.nav.row!.label, 'Wi-Fi networks');
+      });
+
+      test('X opens a saved one, and no other', () async {
+        await h.openList(ConnectionList.wifi);
+        await h.press([NavKey.x, NavKey.down, NavKey.down, NavKey.x]);
+        expect(h.nav.subPage, isA<ConnectionsSubPage>());
+        await h.press([NavKey.up, NavKey.x]);
+        expect(h.nav.subPage, isA<WifiNetworkSubPage>());
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls.last, 'connect Home null');
+      });
+
+      test('keeps the network on one of its bands', () async {
+        await open();
+        await h.press([NavKey.down]);
+        expect(h.hints, ['A Choose', 'B Back']);
+        await h.press([NavKey.a]);
+        final choice = h.container.read(modalProvider)! as WifiBandState;
+        expect(choice.choices, [
+          WifiBand.automatic,
+          WifiBand.ghz5,
+          WifiBand.ghz6,
+        ]);
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls, ['scan'], reason: 'already automatic');
+        await h.press([NavKey.a, NavKey.down, NavKey.b]);
+        expect(h.wifi.calls, ['scan'], reason: 'cancelled');
+        await h.press([NavKey.a, NavKey.down, NavKey.a]);
+        expect(h.wifi.calls.last, 'band Home ghz5');
+        expect(h.toast, 'Home: 5 GHz');
+        expect(h.container.read(modalProvider), isNull);
+        expect(h.nav.subPage, isA<WifiNetworkSubPage>());
+      });
+
+      test('forgetting it, once confirmed, goes back to the list', () async {
+        await open();
+        await h.press([NavKey.down, NavKey.down, NavKey.a, NavKey.a]);
+        expect(h.wifi.calls, ['scan'], reason: 'cancel comes first');
+        await h.press([NavKey.a, NavKey.down, NavKey.a]);
+        expect(h.wifi.calls.last, 'forget Home');
+        h.wifi.live.value = const WifiReady([_cafe, WifiNetwork(ssid: 'Home')]);
+        await pumpEventQueue();
+        expect(h.nav.subPage, isA<ConnectionsSubPage>());
+        expect(h.nav.rowIndex, 2, reason: 'where the network went');
+      });
+
+      test('out of range, it closes what was asked about it', () async {
+        await open();
+        await h.press([NavKey.down, NavKey.a]);
+        h.wifi.live.value = const WifiOff();
+        await pumpEventQueue();
+        expect(h.container.read(modalProvider), isNull);
+        expect(h.nav.subPage, isA<ConnectionsSubPage>());
+        expect(h.nav.rowIndex, 0);
+      });
+
+      test('the readings do nothing, and keep the cursor', () async {
+        h.wifi.details.value = details;
+        await open();
+        await h.press([NavKey.down, NavKey.down, NavKey.down, NavKey.down]);
+        expect(item(), WifiPageItem.address);
+        expect(h.hints, ['B Back']);
+        await h.press([NavKey.a, NavKey.x, NavKey.y]);
+        expect(h.wifi.calls, ['scan']);
+        h.wifi.details.value = const WifiDetails(
+          signalPercent: 70,
+          speedMbps: 866,
+          address: '192.0.2.5',
+        );
+        await pumpEventQueue();
+        expect(item(), WifiPageItem.address);
+        h.wifi.details.value = const WifiDetails();
+        await pumpEventQueue();
+        expect(item(), WifiPageItem.forget);
+      });
+
+      test('no band to choose with an adapter of a single one', () {
+        const one = WifiNetwork(
+          ssid: 'One',
+          saved: true,
+          bands: {WifiBand.ghz2},
+        );
+        expect(const WifiPage(one).items, [
+          WifiPageItem.link,
+          WifiPageItem.forget,
+        ]);
+        // An imposed band can always be lifted.
+        const kept = WifiNetwork(ssid: 'One', saved: true, band: WifiBand.ghz5);
+        expect(const WifiPage(kept).items, contains(WifiPageItem.band));
+      });
     });
 
     test('the cursor follows its network, not its place', () async {

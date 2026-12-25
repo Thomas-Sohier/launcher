@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/features/settings/presentation/application_p
 import 'package:switch_launcher/src/features/settings/presentation/connection_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
+import 'package:switch_launcher/src/features/settings/presentation/wifi_network_page.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
@@ -30,6 +31,7 @@ typedef SettingsPreview = ({
   Settings settings,
   FilePanel? browser,
   List<ConnectionEntry>? connections,
+  WifiPage? wifiPage,
 });
 
 class SettingsPage extends StatelessWidget {
@@ -130,7 +132,11 @@ class _SettingsContentHost extends ConsumerWidget {
         ContentSwitcher(
           value: category,
           child: ContentSwitcher(
-            value: subPage == null ? 0 : 1,
+            value: switch (subPage) {
+              null => 0,
+              WifiNetworkSubPage() => 2,
+              _ => 1,
+            },
             axis: Axis.horizontal,
             child: switch (subPage) {
               // Gone from the configuration: the navigation is on its way back.
@@ -149,6 +155,11 @@ class _SettingsContentHost extends ConsumerWidget {
                 fixedNav: fixed,
                 fixedEntries: preview?.connections,
                 list: list,
+              ),
+              WifiNetworkSubPage(:final ssid) => WifiNetworkPage(
+                fixedNav: fixed,
+                fixedPage: preview?.wifiPage,
+                ssid: ssid,
               ),
               GameConfigSubPage() => GameConfigPage(
                 embedded: true,
@@ -229,6 +240,7 @@ class _SettingsHintHost extends ConsumerWidget {
           connection: preview.connections?.elementAtOrNull(
             preview.nav.rowIndex ?? 0,
           ),
+          wifiPage: preview.wifiPage,
         ),
         null => ref.watch(settingsHintsProvider),
       },

@@ -625,6 +625,7 @@ un backend attend un événement du noyau, il ne vérifie pas à intervalle fixe
 | Wi-Fi, Bluetooth, mode avion | uevent `rfkill`, menu ouvert seulement | 3 s |
 | Batterie de la machine | signal D-Bus UPower | — |
 | Réseaux Wi-Fi, tunnels WireGuard | signaux D-Bus NetworkManager, Paramètres ouverts (ou menu rapide, pour WireGuard) seulement | 5 s |
+| Perte du Wi-Fi | signal D-Bus `StateChanged` de NetworkManager, en permanence | — |
 | Retour de la manette (InputPlumber) | signaux D-Bus `PropertiesChanged`, `NameOwnerChanged`, `InterfacesAdded` / `InterfacesRemoved` | réessais bornés après un signal |
 
 Restent sondés, faute d'événement fiable : le signal Wi-Fi et la charge des manettes (30 s),
@@ -788,6 +789,29 @@ garde le curseur sur son réseau quand la liste bouge. A et Y passent par
 page *Manettes*. Dans le menu rapide, `WireGuardNotifier.step` montre tout de
 suite le choix, puis n'écrit qu'une bascule à la fois (`LatestWins`) en relisant
 l'état réel : jamais deux tunnels montés ensemble.
+
+**Bande Wi-Fi.** `WifiPort.setBand` écrit `802-11-wireless.band` du profil
+NetworkManager (`Update` sans les secrets, que NetworkManager garde), puis
+rejoint le réseau s'il est en service ; un échec rétablit la bande précédente.
+`WifiNetwork.bandChoices` propose les bandes de la carte
+(`WirelessCapabilities`), et non celles où le réseau est vu : une fois connectée,
+la console ne voit souvent plus que la sienne. Le choix est
+`WifiBandState`, dans l'emplacement modal.
+
+**Page d'un réseau Wi-Fi.** `WifiNetworkSubPage` est la seule sous-page ouverte
+depuis une autre : elle garde sa liste (`ConnectionsSubPage`), où B revient.
+`wifiPageProvider(ssid)` réunit le réseau et ses mesures
+(`WifiPort.watchDetails`, un flux à part : une variation du signal ne
+reconstruit pas la liste). `WifiPage.items` donne les lignes, une mesure
+inconnue n'en a pas ; `wifiPageCursorProvider` garde le curseur sur la sienne et
+ferme la page d'un réseau oublié ou hors de portée.
+
+**Relance du Wi-Fi.** `WifiRecoveryPort` dit quand le lien est perdu sans qu'on
+l'ait demandé (`activated` → `failed` chez NetworkManager) et sait relancer la
+carte. `WifiRecovery`, monté par `_ShellHost` et actif aussi pendant un jeu,
+laisse 10 s au système puis relance, une fois par coupure. `LinuxWifiRecovery`
+n'a que le droit de démarrer `switch-launcher-wifi-reset.service` (root,
+facultatif), qui détache puis rattache le pilote de la carte.
 
 **Import WireGuard depuis un téléphone.** `PhoneImportPort.open` rend le lien
 d'une page tant qu'on l'écoute, et confie ce que le téléphone envoie à

@@ -27,18 +27,34 @@ final settingsHintsProvider = Provider.autoDispose<ValueList<SettingsHint>>(
         ref.watch(connectionEntriesProvider(list)).elementAtOrNull(rowIndex),
       _ => null,
     },
+    wifiPage: switch (ref.watch(settingsNavProvider)) {
+      SettingsNavState(subPage: WifiNetworkSubPage(:final ssid)) => ref.watch(
+        wifiPageProvider(ssid),
+      ),
+      _ => null,
+    },
   ),
 );
 
-/// The hints under the cursor; [connection] is the row of a connection list.
-
+/// The hints under the cursor; [connection] is the row of a connection list,
+/// [wifiPage] the network whose page is open.
 ValueList<SettingsHint> settingsHints(
   SettingsNavState nav,
   SettingsStructure structure,
   Settings settings,
   AppStrings strings, {
   ConnectionEntry? connection,
+  WifiPage? wifiPage,
 }) {
+  if (nav.subPage is WifiNetworkSubPage) {
+    final action = wifiPage?.actionLabel(
+      wifiPage.items.elementAtOrNull(nav.rowIndex ?? 0),
+    );
+    return ValueList([
+      if (action != null) (button: 'A', label: strings.text(action)),
+      (button: 'B', label: strings.text('Back')),
+    ]);
+  }
   if (nav.subPage is ConnectionsSubPage) {
     return _connectionHints(connection, strings);
   }
@@ -74,6 +90,8 @@ ValueList<SettingsHint> _connectionHints(
   final action = entry == null ? null : connectionActionLabel(entry);
   return ValueList([
     if (action != null) (button: 'A', label: strings.text(action)),
+    if (entry case WifiEntry(hasPage: true, opensPage: false))
+      (button: 'X', label: strings.text('Details')),
     if (entry?.canForget ?? false) (button: 'Y', label: strings.text('Forget')),
     (button: 'B', label: strings.text('Back')),
   ]);
@@ -144,6 +162,7 @@ String? _actionLabel(
       return rowIndex == 0 ? 'Add' : 'Remove';
     case GameConfigSubPage():
     case ConnectionsSubPage():
+    case WifiNetworkSubPage():
     case ActivityStatsSubPage():
     case LogViewerSubPage():
     case HealthSubPage():

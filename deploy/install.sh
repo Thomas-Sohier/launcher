@@ -103,6 +103,11 @@ install_bazzite_battery() {
   bash "$BUNDLE_SRC/install.sh" --integration-only --session none --battery
 }
 
+install_bazzite_wifi() {
+  require_bundle
+  bash "$BUNDLE_SRC/install.sh" --integration-only --session none --wifi-recovery
+}
+
 remove_bazzite() {
   local config="${XDG_CONFIG_HOME:-$HOME/.config}"
   local data="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -112,7 +117,7 @@ remove_bazzite() {
     "$data/applications/switch-launcher.desktop" \
     "$desktop/switch-launcher.desktop"
   log "Stock game mode restored (next session)."
-  log "Kept: the versions in ~/.local/lib/switch-launcher-embedder and the battery helper."
+  log "Kept: the versions in ~/.local/lib/switch-launcher-embedder and the root helpers (battery, Wi-Fi)."
 }
 
 usage() {
@@ -129,6 +134,7 @@ PC (Debian, Sway):
 Bazzite (Legion Go), as the console user:
   bazzite          install the bundle and make it the game mode session
   bazzite-battery  install the controller battery helper (sudo)
+  bazzite-wifi     install the Wi-Fi recovery service (sudo)
   bazzite-remove   restore the stock game mode
 EOF
 }
@@ -141,6 +147,7 @@ case "${1:-all}" in
   all)              build; install_binary; install_system; install_user ;;
   bazzite)          install_bazzite ;;
   bazzite-battery)  install_bazzite_battery ;;
+  bazzite-wifi)     install_bazzite_wifi ;;
   bazzite-remove)   remove_bazzite ;;
   -h|--help)        usage; exit 0 ;;
   *)                usage >&2; exit 1 ;;

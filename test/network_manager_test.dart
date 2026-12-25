@@ -4,15 +4,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dbus/dbus.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/features/network/application/linux_wifi.dart';
+import 'package:switch_launcher/src/features/network/application/linux_wifi_recovery.dart';
 import 'package:switch_launcher/src/features/network/application/linux_wireguard.dart';
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
 import 'package:switch_launcher/src/features/network/application/network_manager.dart';
+import 'package:switch_launcher/src/features/network/application/wifi_recovery_port.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -27,6 +31,7 @@ const _activated = 2;
 class _FakeSource implements NetworkManagerSource {
   _FakeSource() {
     addTearDown(_changes.close);
+    addTearDown(_devices.close);
   }
 
   final _changes = StreamController<void>.broadcast();
@@ -56,6 +61,7 @@ class _FakeSource implements NetworkManagerSource {
     int wpa = 0,
     int rsn = 0x100,
     int mode = 2,
+    int frequency = 5260,
   }) {
     final path = '$nmPath/AccessPoint/$id';
     (tree[_wlan]![nmWireless]!['AccessPoints']! as List).add(path);
@@ -67,6 +73,7 @@ class _FakeSource implements NetworkManagerSource {
         'WpaFlags': wpa,
         'RsnFlags': rsn,
         'Mode': mode,
+        'Frequency': frequency,
       },
     };
   }
@@ -76,6 +83,7 @@ class _FakeSource implements NetworkManagerSource {
     String type, {
     String? ssid,
     String? mode,
+    String? band,
     int? active,
   }) {
     final path = '$nmPath/Settings/$id';
@@ -86,6 +94,7 @@ class _FakeSource implements NetworkManagerSource {
         '802-11-wireless': {
           'ssid': utf8.encode(ssid),
           if (mode != null) 'mode': mode,
+          if (band != null) 'band': band,
         },
     };
     if (active != null) _activation(path, active);
@@ -101,6 +110,18 @@ class _FakeSource implements NetworkManagerSource {
   }
 
   void announce() => _changes.add(null);
+
+  final _devices = StreamController<NmDeviceChange>.broadcast();
+
+  @override
+  Stream<NmDeviceChange> get deviceChanges => _devices.stream;
+
+  void deviceGoes(int previous, int state, {String path = _wlan}) =>
+      _devices.add((path: path, state: state, previous: previous));
+
+  @override
+  Future<void> setWifiBand(String profile, String? band) async =>
+      calls.add('band $profile $band');
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -207,10 +228,16 @@ void main() {
             bars: 1,
             saved: true,
             link: ConnectionLink.connected,
+            bands: {WifiBand.ghz5},
           ),
-          WifiNetwork(ssid: 'Saved', bars: 1, saved: true),
-          WifiNetwork(ssid: 'Alpha', bars: 2),
-          WifiNetwork(ssid: 'Zoo'),
+          WifiNetwork(
+            ssid: 'Saved',
+            bars: 1,
+            saved: true,
+            bands: {WifiBand.ghz5},
+          ),
+          WifiNetwork(ssid: 'Alpha', bars: 2, bands: {WifiBand.ghz5}),
+          WifiNetwork(ssid: 'Zoo', bands: {WifiBand.ghz5}),
         ]);
       },
     );
@@ -321,6 +348,171 @@ void main() {
         'deactivate $nmPath/ActiveConnection/h',
         'delete $nmPath/Settings/h',
       ]);
+    });
+
+    test('the bands of a network, and the one it is kept on', () async {
+      source
+        ..accessPoint('1', 'Home', frequency: 2462)
+        ..accessPoint('2', 'Home')
+        ..accessPoint('3', 'Home', frequency: 6375)
+        ..profile('h', '802-11-wireless', ssid: 'Home', band: 'a');
+      final home = (await networks()).single;
+      expect(home.bands, {WifiBand.ghz2, WifiBand.ghz5, WifiBand.ghz6});
+      expect(home.band, WifiBand.ghz5);
+    });
+
+    test('the details of the network in use, and of another', () async {
+      source
+        ..accessPoint('1', 'Home', strength: 90, frequency: 6375)
+        ..accessPoint('2', 'Home', strength: 62, rsn: 0x500)
+        ..accessPoint('3', 'Away', strength: 40, frequency: 2462)
+        ..tree['$nmPath/IP4Config/7'] = {
+          nmIp4Config: {
+            'AddressData': [
+              {'address': '192.0.2.5', 'prefix': 24},
+            ],
+            'Gateway': '192.0.2.1',
+            'NameserverData': [
+              {'address': '192.0.2.1'},
+              {'address': '192.0.2.2'},
+            ],
+          },
+        };
+      source.tree[_wlan]![nmDevice]!['Ip4Config'] = '$nmPath/IP4Config/7';
+      source.tree[_wlan]![nmWireless]!.addAll({
+        'ActiveAccessPoint': '$nmPath/AccessPoint/2',
+        'Bitrate': 866700,
+        'HwAddress': '02:00:00:00:00:01',
+      });
+      const used = WifiDetails(
+        signalPercent: 62,
+        band: WifiBand.ghz5,
+        frequencyMhz: 5260,
+        channel: 52,
+        speedMbps: 867,
+        protection: WifiProtection.wpa2Wpa3,
+        address: '192.0.2.5',
+        gateway: '192.0.2.1',
+        dns: ['192.0.2.1', '192.0.2.2'],
+        hardwareAddress: '02:00:00:00:00:01',
+      );
+      expect(await wifi.watchDetails('Home').first, used);
+      expect(
+        await wifi.watchDetails('Away').first,
+        const WifiDetails(
+          signalPercent: 40,
+          band: WifiBand.ghz2,
+          frequencyMhz: 2462,
+          channel: 11,
+          protection: WifiProtection.wpa2,
+          hardwareAddress: '02:00:00:00:00:01',
+        ),
+      );
+      // On its way: no address yet, nor a speed.
+      source.tree[_wlan]![nmDevice]!['State'] = 70;
+      final joining = await wifi.watchDetails('Home').first;
+      expect(joining.address, isNull);
+      expect(joining.speedMbps, isNull);
+      expect(joining.signalPercent, 62);
+      source.down = true;
+      expect(await wifi.watchDetails('Home').first, const WifiDetails());
+    });
+
+    test('the protection and the channel of each access point', () async {
+      final cases = {
+        'open': (0, 0, 0, 2484, WifiProtection.open, 14),
+        'owe': (0, 0, 0x800, 2412, WifiProtection.enhancedOpen, 1),
+        'wep': (1, 0, 0, 5180, WifiProtection.wep, 36),
+        'wpa': (1, 0x100, 0, 5825, WifiProtection.wpa, 165),
+        'sae': (1, 0, 0x400, 5955, WifiProtection.wpa3, 1),
+        '802.1X': (1, 0, 0x200, 6375, WifiProtection.enterprise, 85),
+      };
+      for (final MapEntry(key: ssid, value: c) in cases.entries) {
+        source.accessPoint(
+          ssid,
+          ssid,
+          flags: c.$1,
+          wpa: c.$2,
+          rsn: c.$3,
+          frequency: c.$4,
+        );
+        final details = await wifi.watchDetails(ssid).first;
+        expect((details.protection, details.channel), (c.$5, c.$6));
+      }
+    });
+
+    test('the bands of the adapter, though the network shows on one', () async {
+      source
+        ..accessPoint('1', 'Home', frequency: 6375)
+        ..profile('h', '802-11-wireless', ssid: 'Home', active: _activated);
+      final wireless = source.tree[_wlan]![nmWireless]!;
+      // As the MT7922 of a Legion Go, then an adapter without 6 GHz.
+      wireless['WirelessCapabilities'] = 0xf7f;
+      expect((await networks()).single.bandChoices, WifiBand.values);
+      wireless['WirelessCapabilities'] = 0x700;
+      source.tree['$nmPath/AccessPoint/1']![nmAccessPoint]!['Frequency'] = 2412;
+      expect((await networks()).single.bandChoices, [
+        WifiBand.automatic,
+        WifiBand.ghz2,
+        WifiBand.ghz5,
+      ]);
+      wireless['WirelessCapabilities'] = 0x7f;
+      expect((await networks()).single.canChooseBand, isFalse);
+    });
+
+    test('a band is written, then the network in use joined again', () async {
+      source
+        ..accessPoint('1', 'Home')
+        ..accessPoint('2', 'Away')
+        ..profile('h', '802-11-wireless', ssid: 'Home', active: _activated)
+        ..profile('w', '802-11-wireless', ssid: 'Away', band: 'bg');
+      await wifi.setBand('Home', WifiBand.ghz5);
+      expect(source.calls, [
+        'band $nmPath/Settings/h a',
+        'activate $nmPath/Settings/h on $_wlan',
+      ]);
+      source.calls.clear();
+      await wifi.setBand('Away', WifiBand.ghz2);
+      expect(source.calls, isEmpty, reason: 'already there');
+      await wifi.setBand('Away', WifiBand.automatic);
+      expect(source.calls, ['band $nmPath/Settings/w null']);
+    });
+
+    test('a band that does not connect gives way to the previous', () async {
+      source
+        ..accessPoint('1', 'Home')
+        ..profile('h', '802-11-wireless', ssid: 'Home', active: _activated)
+        ..outcome = 4;
+      await expectLater(
+        wifi.setBand('Home', WifiBand.ghz6),
+        _says('Could not connect on this band: the previous one is back'),
+      );
+      expect(source.calls, [
+        'band $nmPath/Settings/h 6GHz',
+        'activate $nmPath/Settings/h on $_wlan',
+        'band $nmPath/Settings/h null',
+        'activate $nmPath/Settings/h on $_wlan',
+      ]);
+    });
+
+    test('only the band of a profile changes', () {
+      final profile = DBusDict(DBusSignature('s'), DBusSignature('a{sv}'), {
+        const DBusString('connection'): DBusDict.stringVariant({
+          'id': const DBusString('Home'),
+        }),
+        const DBusString('802-11-wireless'): DBusDict.stringVariant({
+          'ssid': DBusArray.byte(utf8.encode('Home')),
+          'band': const DBusString('bg'),
+          'channel': const DBusUint32(11),
+        }),
+      });
+      Map<String, Object?> wireless(String? band) =>
+          decodeDBusInterfaces(withWifiBand(profile, band))['802-11-wireless']!;
+      expect(wireless('a'), {'ssid': utf8.encode('Home'), 'band': 'a'});
+      expect(wireless(null), {'ssid': utf8.encode('Home')});
+      expect(decodeDBusInterfaces(withWifiBand(profile, 'a'))['connection'], {
+        'id': 'Home',
+      });
     });
 
     test('a refused search is not a failure, a missing adapter is', () async {
@@ -468,6 +660,69 @@ void main() {
     });
   });
 
+  group('Wi-Fi recovery', () {
+    late List<List<String>> commands;
+    late bool installed;
+    late int exitCode;
+    late LinuxWifiRecovery port;
+
+    setUp(() {
+      commands = [];
+      installed = true;
+      exitCode = 0;
+      source.wifiDevice();
+      source.tree['$nmPath/Devices/9'] = {
+        nmDevice: {'DeviceType': 29},
+      };
+      port = LinuxWifiRecovery(
+        source,
+        runner: (executable, arguments) async {
+          commands.add([executable, ...arguments]);
+          return ProcessResult(1, exitCode, '', 'Access denied');
+        },
+        isInstalled: () async => installed,
+      );
+    });
+
+    test('reads the link of the Wi-Fi adapter alone', () async {
+      final seen = <WifiLinkChange>[];
+      final subscription = port.watch().listen(seen.add);
+      addTearDown(subscription.cancel);
+      source
+        ..deviceGoes(90, 100)
+        ..deviceGoes(100, 120, path: '$nmPath/Devices/9')
+        ..deviceGoes(100, 120)
+        ..deviceGoes(120, 30)
+        ..deviceGoes(100, 110)
+        ..deviceGoes(30, 20)
+        ..deviceGoes(100, 10)
+        ..deviceGoes(100, 120, path: '$nmPath/Devices/gone');
+      await pumpEventQueue();
+      expect(seen, [
+        WifiLinkChange.up,
+        WifiLinkChange.lost,
+        WifiLinkChange.ended,
+        WifiLinkChange.ended,
+        WifiLinkChange.ended,
+      ]);
+    });
+
+    test('starts the root service, and nothing else', () async {
+      await port.restart();
+      expect(commands, [
+        ['systemctl', 'start', '--no-ask-password', kWifiResetUnit],
+      ]);
+      exitCode = 1;
+      await expectLater(port.restart(), _says('Could not restart the Wi-Fi'));
+      installed = false;
+      await expectLater(
+        port.restart(),
+        _says('The Wi-Fi recovery service is missing'),
+      );
+      expect(commands, hasLength(2));
+    });
+  });
+
   test('every message of the backends exists in French', () {
     const french = AppStrings('fr');
     final messages = RegExp(
@@ -476,8 +731,10 @@ void main() {
     final found = <String>[];
     for (final name in [
       'linux_wifi',
+      'linux_wifi_recovery',
       'linux_wireguard',
       'wifi_port',
+      'wifi_recovery_port',
       'wireguard_port',
       'wireguard_config',
       'phone_import_port',

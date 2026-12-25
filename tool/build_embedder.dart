@@ -475,6 +475,21 @@ const _scriptFiles = <(String, String, bool)>[
     false,
   ),
   (
+    'deploy/bazzite/switch-launcher-wifi-reset',
+    'share/switch-launcher-wifi-reset',
+    true,
+  ),
+  (
+    'deploy/bazzite/switch-launcher-wifi-reset.service',
+    'share/switch-launcher-wifi-reset.service',
+    false,
+  ),
+  (
+    'deploy/polkit/50-switch-launcher-wifi.rules',
+    'share/50-switch-launcher-wifi.rules',
+    false,
+  ),
+  (
     'deploy/systemd/switch-launcher.service',
     'share/switch-launcher.service',
     false,

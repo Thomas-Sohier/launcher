@@ -139,17 +139,19 @@ class ConnectionsList extends ConsumerWidget {
     },
     accent: network.link == ConnectionLink.connected,
     title: network.ssid,
-    subtitle:
-        strings.connectionLink(network.link) ??
-        strings.text(
-          entry.isBlocked
-              ? 'Needs a login: not supported'
-              : network.saved
-              ? 'Saved'
-              : network.security == WifiSecurity.open
-              ? 'Open network'
-              : 'Secured network',
-        ),
+    subtitle: [
+      strings.connectionLink(network.link) ??
+          strings.text(
+            entry.isBlocked
+                ? 'Needs a login: not supported'
+                : network.saved
+                ? 'Saved'
+                : network.security == WifiSecurity.open
+                ? 'Open network'
+                : 'Secured network',
+          ),
+      if (network.band != WifiBand.automatic) strings.text(network.band.label),
+    ].join(' · '),
   ),
   BluetoothEntry(:final device, :final busy) => (
     icon: device.isGamepad

@@ -1,0 +1,13 @@
+[Unit]
+Description=Reload the Wi-Fi driver for switch_launcher
+
+# Started on demand by the launcher (50-switch-launcher-wifi.rules), never at
+# boot: no [Install] section.
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/switch-launcher-wifi-reset
+TimeoutStartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

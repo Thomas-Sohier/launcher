@@ -18,6 +18,7 @@ enum SettingsRowAction {
   openLogs,
   openSystemHealth,
   resetController,
+  restartWifi,
   forceStopSteam,
   exportConfigBackup,
 }

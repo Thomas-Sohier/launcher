@@ -26,6 +26,7 @@ import 'package:switch_launcher/src/features/monitor/application/system_monitor_
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
 import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
+import 'package:switch_launcher/src/features/network/application/wifi_recovery_port.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
@@ -84,6 +85,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createBluetoothPort = () => const UnsupportedBluetooth();
   createNetworkPort = () => const UnsupportedNetwork();
   createWifiPort = () => const UnsupportedWifi();
+  createWifiRecoveryPort = () => const UnsupportedWifiRecovery();
   createWireGuardPort = () => const UnsupportedWireGuard();
   // ...nor opens a page on the developer's network.
   createPhoneImportPort = (_) => const UnsupportedPhoneImport();

@@ -136,7 +136,9 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
   sous-écran avec toute la configuration de l'entrée, **B** revient à la liste.
 - *Connexions* règle le Wi-Fi, le Bluetooth et les tunnels WireGuard de la
   machine : interrupteurs, puis une liste par sorte (**A** connecte ou
-  déconnecte, **Y** oublie après confirmation). NetworkManager et BlueZ gardent
+  déconnecte, **Y** oublie après confirmation). Un réseau Wi-Fi enregistré a sa
+  page (**A** sur celui en service, **X** sur les autres) : se déconnecter,
+  choisir la bande, oublier, et les informations de la connexion. NetworkManager et BlueZ gardent
   tout ; rien n'est écrit dans la configuration du launcher. Un tunnel
   WireGuard s'importe d'un fichier de la machine, ou d'un téléphone : QR code,
   page à usage unique pendant 2 minutes, confirmation sur la console (*Annuler*

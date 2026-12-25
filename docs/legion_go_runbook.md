@@ -12,6 +12,15 @@ découverte (règle de doc d'`AGENTS.md`).
 | Serveur de build | `ssh thomas@10.0.0.3` | Debian 12 (glibc 2.36), Flutter 3.47.3 dans `~/flutter`. Clone de build : `~/projets/switch_launcher-legion` (l'autre clone `~/projets/switch_launcher` n'est pas à toucher). |
 | Cible | `ssh thomas@10.0.0.76` | Legion Go 83E1, Bazzite 45 (image bazzite-deck), écran 2560×1600, gamescope 3.17, InputPlumber 0.86, `KillUserProcesses=true`. Bundle installé dans `~/.local/lib/switch-launcher-embedder`. |
 
+**Console hors du réseau local** (client `peer_legiongo`, `10.8.0.4`, du
+conteneur `wireguard` du serveur) : depuis le serveur, passer par le conteneur,
+sans route à ajouter (validé le 25/12/2026) :
+
+```bash
+ssh -o HostKeyAlias=10.0.0.76 \
+  -o ProxyCommand='docker exec -i wireguard nc 10.8.0.4 22' thomas@10.8.0.4
+```
+
 ## 1. Vérifier sur le poste
 
 ```bash
@@ -451,6 +460,54 @@ le helper C++20 opt-in `switch-launcher-legion-battery` (compilé dans
 nécessite `sudo`) lit `input2` toutes les 5 s et écrit
 `/run/switch-launcher/legion-go-battery` (`0644`), consommé par
 `LinuxControllerBattery`.
+
+## 5 quater. Wi-Fi perdu en pleine partie (bascule vers le 6 GHz)
+
+Constaté deux fois le 25/12/2026 (19 h 00 et 20 h 27) sur une Freebox qui
+diffuse le même nom en 2,4, 5 et 6 GHz : `wpa_supplicant` quitte le 5 GHz pour
+le 6 GHz (6375 MHz), l'authentification échoue, puis toutes les bornes
+expirent, celle d'origine comprise. Un stream (Nightjar) s'arrête environ 10 s
+plus tard.
+
+```bash
+journalctl -k -b | grep -E 'wlp1s0: (disconnect from AP|associated|auth.*timed out|aborting)'
+journalctl -b -u wpa_supplicant | grep 'Trying to authenticate'   # freq=
+```
+
+Après la panne de 19 h 00, ni la mise en veille ni trois coupures de la radio
+n'ont ranimé la puce ; seul un redémarrage l'a fait.
+
+Une fois connectée en 6 GHz, la console ne liste plus que cette bande (vu le
+25/12/2026) : la page du réseau propose donc les bandes de la carte, pas celles
+qui sont vues.
+
+**Éviter la panne** : *Paramètres › Connexions › Réseaux Wi-Fi*, **A** sur le
+réseau en service, *Bande*, *5 GHz*. Sans le launcher, par SSH (`sudo`, donc à Thomas de le lancer) :
+
+```bash
+sudo nmcli connection modify '<réseau>' 802-11-wireless.band a    # '' pour revenir en arrière
+```
+
+**En sortir sans redémarrer** : le service de relance recharge le pilote. À
+installer une fois (`sudo`, à Thomas de le lancer) :
+
+```bash
+./deploy/install.sh bazzite-wifi          # depuis un clone, après build
+bash ~/.local/lib/switch-launcher-embedder/current/install.sh --integration-only --wifi-recovery
+systemctl start switch-launcher-wifi-reset      # coupe le Wi-Fi quelques secondes
+journalctl -u switch-launcher-wifi-reset
+grep '\[network\] Wi-Fi' ~/.local/state/switch-launcher/launcher.log
+```
+
+**Pas encore validé sur la console** : ni la bande, ni la relance. Un essai de
+relance coupe SSH et le VPN : rester devant la console. Désinstaller :
+
+```bash
+sudo rm /etc/systemd/system/switch-launcher-wifi-reset.service \
+  /usr/local/libexec/switch-launcher-wifi-reset \
+  /etc/polkit-1/rules.d/50-switch-launcher-wifi.rules
+sudo systemctl daemon-reload
+```
 
 ## 6. À ne pas faire
 

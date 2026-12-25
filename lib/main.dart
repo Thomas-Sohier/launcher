@@ -42,6 +42,7 @@ import 'package:switch_launcher/src/providers/controller_profile_providers.dart'
 import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/system_providers.dart';
@@ -174,6 +175,7 @@ class _ShellHost extends ConsumerWidget {
       ..listen(ledSyncProvider, (_, _) {})
       ..listen(rumbleSyncProvider, (_, _) {})
       ..listen(dockSyncProvider, (_, _) {})
+      ..listen(wifiRecoveryProvider, (_, _) {})
       ..listen(controllerProfileSyncProvider, (_, _) {})
       ..listen(bootHealthMonitorProvider, (_, _) {})
       ..listen(passiveUpdateCheckProvider, (_, _) {})

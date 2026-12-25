@@ -13,14 +13,18 @@ import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/features/network/application/http_phone_import.dart';
 import 'package:switch_launcher/src/features/network/application/linux_network.dart';
 import 'package:switch_launcher/src/features/network/application/linux_wifi.dart';
+import 'package:switch_launcher/src/features/network/application/linux_wifi_recovery.dart';
 import 'package:switch_launcher/src/features/network/application/linux_wireguard.dart';
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
 import 'package:switch_launcher/src/features/network/application/network_manager.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
 import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
+import 'package:switch_launcher/src/features/network/application/wifi_recovery.dart';
+import 'package:switch_launcher/src/features/network/application/wifi_recovery_port.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/providers/stream_notifier.dart';
@@ -80,6 +84,46 @@ class WifiStateNotifier extends StreamFollowingNotifier<WifiState> {
   @override
   WifiState get initial => const WifiUnavailable();
 }
+
+/// What the page of a network shows, followed while it is open.
+final wifiDetailsProvider = NotifierProvider.autoDispose
+    .family<WifiDetailsNotifier, WifiDetails, String>(WifiDetailsNotifier.new);
+
+class WifiDetailsNotifier extends StreamFollowingNotifier<WifiDetails> {
+  WifiDetailsNotifier(this.ssid);
+
+  final String ssid;
+
+  @override
+  Stream<WifiDetails> Function() get source {
+    final port = ref.watch(wifiPortProvider);
+    return () => port.watchDetails(ssid);
+  }
+
+  @override
+  WifiDetails get initial => const WifiDetails();
+}
+
+WifiRecoveryPort platformWifiRecovery() {
+  if (Platform.isLinux) return LinuxWifiRecovery(DBusNetworkManagerSource());
+  return const UnsupportedWifiRecovery();
+}
+
+/// Factory of the default backend, swapped by `test/flutter_test_config.dart`.
+WifiRecoveryPort Function() createWifiRecoveryPort = platformWifiRecovery;
+
+final wifiRecoveryPortProvider = Provider<WifiRecoveryPort>((ref) {
+  final port = createWifiRecoveryPort();
+  ref.onDispose(() => unawaited(port.dispose()));
+  return port;
+});
+
+/// Watches the Wi-Fi link as long as the launcher runs, a game on screen
+/// included: that is when a loss hurts.
+final wifiRecoveryProvider = Provider<void>((ref) {
+  final recovery = WifiRecovery(ref.watch(wifiRecoveryPortProvider));
+  ref.onDispose(recovery.dispose);
+});
 
 WireGuardPort platformWireGuard() {
   if (Platform.isLinux) return LinuxWireGuard(DBusNetworkManagerSource());

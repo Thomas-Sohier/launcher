@@ -10,7 +10,6 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
-
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
@@ -18,9 +17,11 @@ import 'package:switch_launcher/src/features/games/application/file_panel_provid
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
@@ -163,6 +164,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       ref.read(connectionEntriesProvider(list)).length,
       (i) => i,
     ),
+    WifiNetworkSubPage(:final ssid) => List.generate(
+      ref.read(wifiPageProvider(ssid))?.items.length ?? 0,
+      (i) => i,
+    ),
     ApplicationSubPage(:final id) => _applicationRows(_entry(id)),
   };
 
@@ -186,6 +191,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       GameFoldersSubPage() ||
       GameConfigSubPage() ||
       ConnectionsSubPage() ||
+      WifiNetworkSubPage() ||
       ActivityStatsSubPage() ||
       LogViewerSubPage() ||
       HealthSubPage() => false,
@@ -224,6 +230,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       case GameFoldersSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():
+      case WifiNetworkSubPage():
       case ActivityStatsSubPage():
       case LogViewerSubPage():
       case HealthSubPage():
@@ -359,6 +366,34 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     if (target != row) state = state.onRow(target);
   }
 
+  /// Opens the page of the saved network [ssid], from the list.
+  bool openWifiNetwork(String ssid) {
+    final list = state.subPage;
+    if (_busy || list is! ConnectionsSubPage) return false;
+    state = SettingsNavState(
+      categoryIndex: state.categoryIndex,
+      cursor: ContentCursor(0, subPage: WifiNetworkSubPage(ssid, list)),
+    );
+    return true;
+  }
+
+  /// The page of [ssid] changed: the cursor stays on the same row. A network
+  /// that is forgotten or out of range takes its page with it.
+  void followWifiPage(String ssid, WifiPage? previous, WifiPage? next) {
+    final row = state.rowIndex;
+    final page = state.subPage;
+    if (row == null || page is! WifiNetworkSubPage || page.ssid != ssid) return;
+    if (next == null) {
+      dismissPrompt();
+      closeSubPage();
+      return;
+    }
+    final item = previous?.items.elementAtOrNull(row);
+    final moved = item == null ? -1 : next.items.indexOf(item);
+    final target = moved >= 0 ? moved : math.min(row, next.items.length - 1);
+    if (target != row) state = state.onRow(target);
+  }
+
   /// Opens the declarative sub-menu belonging to the focused row.
   bool openSubMenu() {
     final parent = state.row;
@@ -381,10 +416,21 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     return true;
   }
 
-  /// Back to the category, cursor on the row the sub-page was opened from.
+  /// Back to the category, or to the list of networks from one of them, cursor
+  /// on the row the sub-page was opened from.
   bool closeSubPage() {
     final page = state.subPage;
     if (page == null) return false;
+    if (page is WifiNetworkSubPage) {
+      final row = ref
+          .read(connectionEntriesProvider(page.list.list))
+          .indexWhere((entry) => entry.key == page.ssid);
+      state = SettingsNavState(
+        categoryIndex: state.categoryIndex,
+        cursor: ContentCursor(math.max(0, row), subPage: page.list),
+      );
+      return true;
+    }
     final rows = _rowsOf(state.category);
     final closed = SettingsNavState(categoryIndex: state.categoryIndex);
     state = rows.isEmpty
@@ -421,6 +467,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       case ApplicationSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():
+      case WifiNetworkSubPage():
       case ActivityStatsSubPage():
       case LogViewerSubPage():
       case HealthSubPage():
@@ -439,9 +486,9 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     }
   }
 
-  /// Closes the removal prompt of Settings if it is up.
+  /// Closes the removal prompt or the band choice of Settings if it is up.
   void dismissPrompt() {
-    if (ref.read(modalProvider) is RemoveConfirmState) {
+    if (ref.read(modalProvider) case RemoveConfirmState() || WifiBandState()) {
       ref.read(modalProvider.notifier).hide();
     }
   }
@@ -516,6 +563,37 @@ final connectionCursorProvider = Provider.autoDispose
             .followConnections(list, previous ?? const [], next),
       );
     });
+
+/// The page of a saved network; null once it is forgotten or out of range.
+final wifiPageProvider = Provider.autoDispose.family<WifiPage?, String>((
+  ref,
+  ssid,
+) {
+  final network = ref.watch(
+    wifiStateProvider.select(
+      (state) => switch (state) {
+        WifiReady(:final networks) =>
+          networks.where((n) => n.ssid == ssid && n.saved).firstOrNull,
+        WifiOff() || WifiUnavailable() => null,
+      },
+    ),
+  );
+  if (network == null) return null;
+  return WifiPage(network, ref.watch(wifiDetailsProvider(ssid)));
+});
+
+/// Keeps the cursor on its row while the page of a network is on screen.
+final wifiPageCursorProvider = Provider.autoDispose.family<void, String>((
+  ref,
+  ssid,
+) {
+  ref.listen(
+    wifiPageProvider(ssid),
+    (previous, next) => ref
+        .read(settingsNavProvider.notifier)
+        .followWifiPage(ssid, previous, next),
+  );
+});
 
 /// Ce que la machine sait faire : décide des lignes présentes.
 final machineCapabilitiesProvider = Provider.autoDispose<MachineCapabilities>((

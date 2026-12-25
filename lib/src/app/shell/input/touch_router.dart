@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
 import 'package:switch_launcher/src/features/home/application/focus_provider.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/overlay/models/close_game_state.dart';
@@ -26,6 +27,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 
 class TouchRouter extends ShellInput {
@@ -120,6 +122,9 @@ class TouchRouter extends ShellInput {
         choice,
       ),
       (final RemoveConfirmState s, final RemoveChoice choice) => s.at(choice),
+      (final WifiBandState s, final WifiBand band)
+          when s.choices.contains(band) =>
+        s.at(band),
       (final TunnelConfirmState s, final TunnelChoice choice) => s.at(choice),
       _ => null,
     };

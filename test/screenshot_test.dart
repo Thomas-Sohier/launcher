@@ -53,6 +53,7 @@ import 'package:switch_launcher/src/features/monitor/models/system_telemetry.dar
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
@@ -91,9 +92,11 @@ import 'package:switch_launcher/src/features/session_switch/models/switch_game_s
 import 'package:switch_launcher/src/features/settings/application/phone_import_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/features/settings/presentation/phone_import_dialogs.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
+import 'package:switch_launcher/src/features/settings/presentation/wifi_band_dialog.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_layer.dart';
@@ -932,6 +935,7 @@ void main() {
     Map<String, String> enhancements = const {},
     String language = 'en',
     List<ConnectionEntry>? connections,
+    WifiPage? wifiPage,
     ConnectivityStatus radios = ConnectivityStatus.unavailable,
     WifiState wifi = const WifiUnavailable(),
     BluetoothState bluetooth = const BluetoothUnavailable(),
@@ -987,6 +991,7 @@ void main() {
           ),
           browser: browser,
           connections: connections,
+          wifiPage: wifiPage,
         ),
       ),
     );
@@ -2089,15 +2094,28 @@ void main() {
     int rowIndex = 1,
     ConnectionList? list,
     List<ConnectionEntry>? entries,
+    WifiPage? wifiPage,
   }) => settings(
     language: 'fr',
     categoryIndex: catIndex('Connections'),
     onContent: true,
     rowIndex: rowIndex,
-    subPage: list == null
-        ? null
-        : ConnectionsSubPage(list, rowIndexOf('Connections', list.title)),
+    subPage: switch ((list, wifiPage)) {
+      (_, final page?) => WifiNetworkSubPage(
+        page.network.ssid,
+        ConnectionsSubPage(
+          ConnectionList.wifi,
+          rowIndexOf('Connections', ConnectionList.wifi.title),
+        ),
+      ),
+      (final list?, _) => ConnectionsSubPage(
+        list,
+        rowIndexOf('Connections', list.title),
+      ),
+      _ => null,
+    },
     connections: entries,
+    wifiPage: wifiPage,
     radios: const ConnectivityStatus(wifi: true, bluetooth: true),
     wifi: _wifi,
     bluetooth: _bluetooth,
@@ -2117,6 +2135,66 @@ void main() {
       1920,
       1080,
       connections(list: ConnectionList.wifi, entries: wifiEntries(_wifi)),
+    ),
+  );
+  const wifiPage = WifiPage(
+    WifiNetwork(
+      ssid: 'Freebox-4F2A',
+      saved: true,
+      link: ConnectionLink.connected,
+      band: WifiBand.ghz5,
+      bands: {WifiBand.ghz2, WifiBand.ghz5, WifiBand.ghz6},
+    ),
+    WifiDetails(
+      signalPercent: 82,
+      band: WifiBand.ghz5,
+      frequencyMhz: 5260,
+      channel: 52,
+      speedMbps: 1201,
+      protection: WifiProtection.wpa2Wpa3,
+      address: '192.168.1.42',
+      gateway: '192.168.1.254',
+      dns: ['192.168.1.254'],
+      hardwareAddress: '02:00:00:4F:2A:01',
+    ),
+  );
+  for (final (name, row) in [('', 1), ('_bottom', 10)]) {
+    testWidgets(
+      'Wi-Fi network page$name 1920x1080',
+      (t) => capture(
+        t,
+        'settings_wifi_network${name}_1920x1080',
+        1920,
+        1080,
+        connections(rowIndex: row, wifiPage: wifiPage),
+      ),
+    );
+  }
+  testWidgets(
+    'Wi-Fi band 1920x1080',
+    (t) => capture(
+      t,
+      'settings_wifi_band_1920x1080',
+      1920,
+      1080,
+      ProviderScope(
+        overrides: [
+          modalProvider.overrideWithBuild(
+            (ref, notifier) =>
+                WifiBandState(wifiPage.network, WifiBand.automatic),
+          ),
+        ],
+        child: scoped(
+          Stack(
+            fit: StackFit.expand,
+            children: [
+              connections(wifiPage: wifiPage),
+              const WifiBandDialog(),
+            ],
+          ),
+          language: 'fr',
+        ),
+      ),
     ),
   );
   testWidgets(
@@ -2644,7 +2722,13 @@ const _wifi = WifiReady([
     saved: true,
     link: ConnectionLink.connected,
   ),
-  WifiNetwork(ssid: 'Maison 5 GHz', bars: 2, saved: true),
+  WifiNetwork(
+    ssid: 'Maison',
+    bars: 2,
+    saved: true,
+    band: WifiBand.ghz5,
+    bands: {WifiBand.ghz2, WifiBand.ghz5, WifiBand.ghz6},
+  ),
   WifiNetwork(ssid: 'Bibliothèque', bars: 1, security: WifiSecurity.open),
   WifiNetwork(ssid: 'eduroam', bars: 2, security: WifiSecurity.unsupported),
   WifiNetwork(ssid: 'Livebox-A1C0', bars: 1),

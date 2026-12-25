@@ -51,6 +51,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
@@ -92,6 +93,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late SwitchGameInput _switchGame;
   late CloseGameInput _closeGame;
   late RemoveConfirmInput _removeConfirm;
+  late WifiBandInput _wifiBand;
   late TextEntryInput _textEntry;
   late KeyRepeater _repeater;
   late KeyRepeater _volumeRepeater;
@@ -120,6 +122,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _switchGame = SwitchGameInput(ref);
     _closeGame = CloseGameInput(ref);
     _removeConfirm = RemoveConfirmInput(ref);
+    _wifiBand = WifiBandInput(ref);
     _textEntry = TextEntryInput(ref);
     _touch = TouchRouter(
       ref,
@@ -422,6 +425,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         _closeGame.handle(key, prompt);
       case final RemoveConfirmState prompt:
         _removeConfirm.handle(key, prompt);
+      case final WifiBandState choice:
+        _wifiBand.handle(key, choice);
       case final ReleaseNotesState notes:
         _releaseNotes.handle(key, notes);
       case PhoneImportState():

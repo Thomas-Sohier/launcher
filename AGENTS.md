@@ -140,6 +140,8 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Bibliothèque : catégorie (sous-menu « Sources automatiques », dossiers locaux, configuration des jeux), sous-page des dossiers de jeux, navigateur |
 | `settings_connections_1920x1080.png` | Paramètres › Connexions (français) : interrupteurs Wi-Fi et Bluetooth, réseau et appareil en service, tunnel WireGuard |
 | `settings_wifi_1920x1080.png`, `settings_bluetooth_1920x1080.png`, `settings_wireguard_empty_1920x1080.png` | Paramètres › Connexions : liste des réseaux (en service, enregistré, ouvert, à identifiant, protégé), liste des appareils, WireGuard sans tunnel |
+| `settings_wifi_network_1920x1080.png`, `settings_wifi_network_bottom_1920x1080.png` | page d'un réseau Wi-Fi (français) : *Déconnecter*, *Bande* sélectionnée, *Oublier*, puis les informations de la connexion ; bas de la page, *Adresse MAC* sélectionnée |
+| `settings_wifi_band_1920x1080.png` | choix de la bande, par-dessus la page du réseau : *Automatique* sélectionné, 2,4 GHz, 5 GHz en service, 6 GHz |
 | `settings_about_1920x1080.png` | Paramètres › Système › Informations système (sous-menu en lecture seule avec fil d'Ariane) : machine, système, noyau, démarré depuis, disque, affichage, adresse IP |
 
 Pour écouter les effets sonores (synthétisés, joués via ALSA) :

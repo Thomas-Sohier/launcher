@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/features/settings/application/connection_act
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
@@ -206,6 +207,32 @@ class RemoveConfirmInput extends ShellInput {
           RemoveTarget.bluetoothDevice => connections.forgetDevice(prompt.id),
           RemoveTarget.wireGuardTunnel => connections.forgetTunnel(prompt.id),
         });
+      case NavKey.b:
+        closeModal(SoundEffect.back);
+      default:
+        break;
+    }
+  }
+}
+
+/// The band of a saved Wi-Fi network.
+class WifiBandInput extends ShellInput {
+  WifiBandInput(super.ref);
+
+  void handle(NavKey key, WifiBandState choice) {
+    switch (key) {
+      case NavKey.up:
+        moveModal(choice.moved(-1));
+      case NavKey.down:
+        moveModal(choice.moved(1));
+      case NavKey.a:
+        modal.hide();
+        sfx(SoundEffect.select);
+        run(
+          ref
+              .read(connectionActionsProvider)
+              .setWifiBand(choice.network, choice.selected),
+        );
       case NavKey.b:
         closeModal(SoundEffect.back);
       default:

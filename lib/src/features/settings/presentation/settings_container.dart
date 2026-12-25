@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/features/session_switch/presentation/session
 import 'package:switch_launcher/src/features/settings/presentation/phone_import_dialogs.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
+import 'package:switch_launcher/src/features/settings/presentation/wifi_band_dialog.dart';
 import 'package:switch_launcher/src/features/update/presentation/release_notes_dialog.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
 
@@ -28,6 +29,7 @@ class SettingsContainer extends StatelessWidget {
         children: [
           SettingsPage(),
           RemoveConfirmDialog(),
+          WifiBandDialog(),
           SessionExitConfirmDialog(),
           ReleaseNotesDialog(),
           PhoneImportDialog(),

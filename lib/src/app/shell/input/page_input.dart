@@ -18,6 +18,7 @@ import 'package:switch_launcher/src/features/settings/application/connection_act
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
@@ -113,6 +114,8 @@ class SettingsInput extends ShellInput {
                 sfx(SoundEffect.boundary);
               case ConnectionsSubPage(:final list):
                 _activateConnection(list, rowIndex);
+              case WifiNetworkSubPage(:final ssid):
+                _activateWifiPage(ssid, rowIndex);
               case SubMenuSubPage():
                 _activateRow(nav.row);
               case null when nav.category.listsApplications:
@@ -120,6 +123,13 @@ class SettingsInput extends ShellInput {
               case null:
                 _activateRow(nav.row);
             }
+        }
+      case NavKey.x:
+        if (nav.cursor case ContentCursor(
+          :final rowIndex,
+          subPage: ConnectionsSubPage(:final list),
+        )) {
+          _openWifiPage(_connection(list, rowIndex));
         }
       case NavKey.y:
         switch (nav.cursor) {
@@ -284,14 +294,44 @@ class SettingsInput extends ShellInput {
     if (entry == null || connectionActionLabel(entry) == null) {
       return sfx(SoundEffect.boundary);
     }
+    if (entry case WifiEntry(opensPage: true)) return _openWifiPage(entry);
     sfx(SoundEffect.select);
     run(ref.read(connectionActionsProvider).activate(entry));
+  }
+
+  /// The page of a saved network: X in the list, or A when it is in use.
+  void _openWifiPage(ConnectionEntry? entry) {
+    if (entry is! WifiEntry || !entry.hasPage) {
+      return sfx(SoundEffect.boundary);
+    }
+    sfx(SoundEffect.select);
+    ref.read(settingsNavProvider.notifier).openWifiNetwork(entry.network.ssid);
+  }
+
+  void _activateWifiPage(String ssid, int index) {
+    final page = ref.read(wifiPageProvider(ssid));
+    final item = page?.items.elementAtOrNull(index);
+    if (page == null || page.actionLabel(item) == null) {
+      return sfx(SoundEffect.boundary);
+    }
+    final network = page.network;
+    if (item == WifiPageItem.forget) return _askForget(WifiEntry(network));
+    sfx(SoundEffect.select);
+    if (item == WifiPageItem.band) {
+      modal.show(WifiBandState.of(network));
+    } else {
+      run(ref.read(connectionActionsProvider).toggleWifi(network));
+    }
   }
 
   /// Y asks before forgetting a saved network, device or tunnel.
   void _forgetConnection(ConnectionList list, int index) {
     final entry = _connection(list, index);
     if (entry == null || !entry.canForget) return sfx(SoundEffect.boundary);
+    _askForget(entry);
+  }
+
+  void _askForget(ConnectionEntry entry) {
     final prompt = switch (entry) {
       WifiEntry(:final network) => RemoveConfirmState(
         RemoveTarget.wifiNetwork,

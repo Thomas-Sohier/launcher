@@ -23,8 +23,20 @@ const nmPath = '/org/freedesktop/NetworkManager';
 const nmDevice = '$nmService.Device';
 const nmWireless = '$nmDevice.Wireless';
 const nmAccessPoint = '$nmService.AccessPoint';
+const nmIp4Config = '$nmService.IP4Config';
 const nmActive = '$nmService.Connection.Active';
 const nmProfile = '$nmService.Settings.Connection';
+
+/// The Wi-Fi part of a profile.
+const nmWirelessSetting = '802-11-wireless';
+
+// NMDeviceType and NMDeviceState.
+const nmWifiDevice = 2;
+const nmUnmanaged = 10;
+const nmUnavailable = 20;
+const nmActivated = 100;
+const nmDeactivating = 110;
+const nmFailed = 120;
 
 const _callTimeout = Duration(seconds: 5);
 
@@ -33,6 +45,9 @@ const nmActivationTimeout = Duration(seconds: 60);
 
 /// Polling when the announcements are lost, while something is listening.
 const nmFallbackPollInterval = Duration(seconds: 5);
+
+/// A device went from [previous] to [state] (NMDeviceState).
+typedef NmDeviceChange = ({String path, int state, int previous});
 
 /// The D-Bus boundary. Paths are those of the objects read.
 abstract interface class NetworkManagerSource {
@@ -43,6 +58,9 @@ abstract interface class NetworkManagerSource {
 
   /// Something changed.
   Stream<void> get changes;
+
+  /// The state changes of every device, and nothing else.
+  Stream<NmDeviceChange> get deviceChanges;
 
   /// Returns the path of the activation.
   Future<String> activate(String profile, {String? device});
@@ -55,6 +73,9 @@ abstract interface class NetworkManagerSource {
     String? keyManagement,
     String? password,
   });
+
+  /// Writes the `band` of a Wi-Fi profile; null: any. Its password stays.
+  Future<void> setWifiBand(String profile, String? band);
 
   Future<void> deactivate(String active);
   Future<void> delete(String profile);
@@ -114,6 +135,22 @@ class DBusNetworkManagerSource implements NetworkManagerSource {
   StreamSubscription<DBusSignal>? _signals;
 
   @override
+  Stream<NmDeviceChange> get deviceChanges =>
+      DBusSignalStream(
+        _bus,
+        sender: nmService,
+        interface: nmDevice,
+        name: 'StateChanged',
+        signature: DBusSignature('uuu'),
+      ).map(
+        (signal) => (
+          path: signal.path.value,
+          state: signal.values[0].asUint32(),
+          previous: signal.values[1].asUint32(),
+        ),
+      );
+
+  @override
   Future<String> activate(String profile, {String? device}) async {
     final reply = await _call(nmPath, nmService, 'ActivateConnection', [
       DBusObjectPath(profile),
@@ -150,6 +187,21 @@ class DBusNetworkManagerSource implements NetworkManagerSource {
   }
 
   @override
+  Future<void> setWifiBand(String profile, String? band) async {
+    final current = await _call(
+      profile,
+      nmProfile,
+      'GetSettings',
+      [],
+      'a{sa{sv}}',
+    );
+    // Sent back without its secrets, which NetworkManager then keeps.
+    await _call(profile, nmProfile, 'Update', [
+      withWifiBand(current.first, band),
+    ]);
+  }
+
+  @override
   Future<void> deactivate(String active) => _call(
     nmPath,
     nmService,
@@ -171,6 +223,21 @@ class DBusNetworkManagerSource implements NetworkManagerSource {
     await _bus.close();
   }
 }
+
+/// The profile [settings] (`a{sa{sv}}`) kept on [band], everything else as it
+/// was. A channel belongs to a band, so it goes.
+DBusDict withWifiBand(DBusValue settings, String? band) =>
+    DBusDict(DBusSignature('s'), DBusSignature('a{sv}'), {
+      for (final MapEntry(:key, :value) in settings.asDict().entries)
+        key: key.asString() == nmWirelessSetting
+            ? DBusDict.stringVariant({
+                for (final property in value.asStringVariantDict().entries)
+                  if (property.key != 'band' && property.key != 'channel')
+                    property.key: property.value,
+                if (band != null) 'band': DBusString(band),
+              })
+            : value,
+    });
 
 /// A saved connection and, when it is in use, its activation.
 @immutable
