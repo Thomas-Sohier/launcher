@@ -1,5 +1,5 @@
 // Settings › Connections › Wi-Fi networks › a saved network: leaving, keeping it
-// on a band or forgetting it, then what there is to know about the connection.
+// on a band or an access point, forgetting it, then what there is to know about the connection.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -50,6 +50,9 @@ class WifiNetworkPage extends ConsumerWidget {
           selected: selected,
           showRule: showRule,
           navigates: item == WifiPageItem.band,
+          trailing: item == WifiPageItem.stays
+              ? ToggleSwitch(on: page.network.stays)
+              : null,
         );
       },
     );
@@ -75,6 +78,11 @@ class WifiNetworkPage extends ConsumerWidget {
       icon: Icons.settings_input_antenna,
       title: strings.text('Band'),
       value: strings.text(network.band.label),
+    ),
+    WifiPageItem.stays => (
+      icon: Icons.push_pin_outlined,
+      title: strings.text('Stay on this access point'),
+      value: strings.text('If the connection drops while you play'),
     ),
     WifiPageItem.forget => (
       icon: Icons.delete_outline,

@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.d
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
+import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
 import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
 import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
@@ -101,6 +102,9 @@ class _Wifi implements WifiPort {
   @override
   Future<void> setBand(String ssid, WifiBand band) =>
       _do('band $ssid ${band.name}');
+  @override
+  Future<void> setStays(String ssid, {required bool stays}) =>
+      _do('stays $ssid $stays');
   @override
   Future<void> dispose() async {}
 }
@@ -478,9 +482,36 @@ void main() {
         expect(h.nav.subPage, isA<WifiNetworkSubPage>());
       });
 
+      test('stays on its access point, which + explains', () async {
+        await open();
+        await h.press([NavKey.plus]);
+        expect(h.container.read(modalProvider), isNull);
+        expect(h.nav.subPage, isA<WifiNetworkSubPage>());
+        await h.press([NavKey.down, NavKey.down]);
+        expect(h.hints, ['A Change', '+ Help', 'B Back']);
+        await h.press([NavKey.plus]);
+        final help = h.container.read(modalProvider)! as HelpBubbleState;
+        const french = AppStrings('fr');
+        for (final text in [help.title, ...help.paragraphs, help.note!]) {
+          expect(french.text(text), isNot(text), reason: 'translated');
+        }
+        await h.press([NavKey.b]);
+        expect(h.container.read(modalProvider), isNull);
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls.last, 'stays Home true');
+        expect(h.toast, 'Staying on this access point');
+        h.wifi.live.value = const WifiReady([
+          WifiNetwork(ssid: 'Home', saved: true, stays: true),
+        ]);
+        await pumpEventQueue();
+        await h.press([NavKey.a]);
+        expect(h.wifi.calls.last, 'stays Home false');
+      });
+
       test('forgetting it, once confirmed, goes back to the list', () async {
         await open();
-        await h.press([NavKey.down, NavKey.down, NavKey.a, NavKey.a]);
+        await h.press([NavKey.down, NavKey.down, NavKey.down]);
+        await h.press([NavKey.a, NavKey.a]);
         expect(h.wifi.calls, ['scan'], reason: 'cancel comes first');
         await h.press([NavKey.a, NavKey.down, NavKey.a]);
         expect(h.wifi.calls.last, 'forget Home');
@@ -503,7 +534,7 @@ void main() {
       test('the readings do nothing, and keep the cursor', () async {
         h.wifi.details.value = details;
         await open();
-        await h.press([NavKey.down, NavKey.down, NavKey.down, NavKey.down]);
+        await h.press(List.filled(5, NavKey.down));
         expect(item(), WifiPageItem.address);
         expect(h.hints, ['B Back']);
         await h.press([NavKey.a, NavKey.x, NavKey.y]);
@@ -528,6 +559,7 @@ void main() {
         );
         expect(const WifiPage(one).items, [
           WifiPageItem.link,
+          WifiPageItem.stays,
           WifiPageItem.forget,
         ]);
         // An imposed band can always be lifted.

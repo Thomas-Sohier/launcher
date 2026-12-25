@@ -74,8 +74,8 @@ abstract interface class NetworkManagerSource {
     String? password,
   });
 
-  /// Writes the `band` of a Wi-Fi profile; null: any. Its password stays.
-  Future<void> setWifiBand(String profile, String? band);
+  /// Writes where a Wi-Fi profile is kept. Its password stays.
+  Future<void> setWifiPlace(String profile, NmWifiPlace place);
 
   Future<void> deactivate(String active);
   Future<void> delete(String profile);
@@ -187,7 +187,7 @@ class DBusNetworkManagerSource implements NetworkManagerSource {
   }
 
   @override
-  Future<void> setWifiBand(String profile, String? band) async {
+  Future<void> setWifiPlace(String profile, NmWifiPlace place) async {
     final current = await _call(
       profile,
       nmProfile,
@@ -197,7 +197,7 @@ class DBusNetworkManagerSource implements NetworkManagerSource {
     );
     // Sent back without its secrets, which NetworkManager then keeps.
     await _call(profile, nmProfile, 'Update', [
-      withWifiBand(current.first, band),
+      withWifiPlace(current.first, place),
     ]);
   }
 
@@ -224,17 +224,24 @@ class DBusNetworkManagerSource implements NetworkManagerSource {
   }
 }
 
-/// The profile [settings] (`a{sa{sv}}`) kept on [band], everything else as it
+/// The `band` and the `bssid` (6 bytes) of a Wi-Fi profile; null: any.
+typedef NmWifiPlace = ({String? band, List<int>? accessPoint});
+
+const _placeProperties = {'band', 'bssid', 'channel'};
+
+/// The profile [settings] (`a{sa{sv}}`) kept on [place], everything else as it
 /// was. A channel belongs to a band, so it goes.
-DBusDict withWifiBand(DBusValue settings, String? band) =>
+DBusDict withWifiPlace(DBusValue settings, NmWifiPlace place) =>
     DBusDict(DBusSignature('s'), DBusSignature('a{sv}'), {
       for (final MapEntry(:key, :value) in settings.asDict().entries)
         key: key.asString() == nmWirelessSetting
             ? DBusDict.stringVariant({
                 for (final property in value.asStringVariantDict().entries)
-                  if (property.key != 'band' && property.key != 'channel')
+                  if (!_placeProperties.contains(property.key))
                     property.key: property.value,
-                if (band != null) 'band': DBusString(band),
+                if (place.band case final band?) 'band': DBusString(band),
+                if (place.accessPoint case final address?)
+                  'bssid': DBusArray.byte(address),
               })
             : value,
     });

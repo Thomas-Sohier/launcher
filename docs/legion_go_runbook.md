@@ -461,17 +461,31 @@ nécessite `sudo`) lit `input2` toutes les 5 s et écrit
 `/run/switch-launcher/legion-go-battery` (`0644`), consommé par
 `LinuxControllerBattery`.
 
-## 5 quater. Wi-Fi perdu en pleine partie (bascule vers le 6 GHz)
+## 5 quater. Wi-Fi perdu en pleine partie (changement de borne)
 
-Constaté deux fois le 25/12/2026 (19 h 00 et 20 h 27) sur une Freebox qui
-diffuse le même nom en 2,4, 5 et 6 GHz : `wpa_supplicant` quitte le 5 GHz pour
-le 6 GHz (6375 MHz), l'authentification échoue, puis toutes les bornes
-expirent, celle d'origine comprise. Un stream (Nightjar) s'arrête environ 10 s
+Constaté trois fois le 25/12/2026 (19 h 00, 20 h 27 et 21 h 06) sur une Freebox
+qui diffuse le même nom sur plusieurs bornes, dont deux en 5 GHz (5260 et
+5640 MHz) et une en 6 GHz (6375 MHz). `wpa_supplicant` quitte la borne pour une
+autre, l'authentification échoue, puis toutes les bornes expirent, celle
+d'origine comprise. Un stream (Nightjar) s'arrête environ 10 s
 plus tard.
 
+Le changement suit la recherche périodique que NetworkManager demande dès qu'un
+réseau a plusieurs bornes connues (`bgscan` `simple:30:-65:300`, toutes les
+5 min) : 5 min 07 après la connexion à 20 h 27 et à 21 h 06, 30 min 40 à 19 h 00.
+**La bande seule ne suffit pas** : à 21 h 06 le profil était déjà en 5 GHz, et la
+console est passée d'une borne 5 GHz à l'autre.
+
+Le défaut est connu du pilote `mt7921e` avec la puce MT7922, ticket encore ouvert
+le 25/12/2026 : <https://github.com/openwrt/mt76/issues/1167> (même enchaînement ;
+couper la radio ou relancer NetworkManager n'y change rien, recharger le pilote
+ranime la puce). Les saccades toutes les 5 min en streaming ont la même origine :
+<https://github.com/ublue-os/bazzite/issues/1735>.
+
 ```bash
-journalctl -k -b | grep -E 'wlp1s0: (disconnect from AP|associated|auth.*timed out|aborting)'
+journalctl -k -b | grep -E 'wlp1s0: (disconnect from AP|associated|auth.*timed out|aborting)'   # -b -1 : avant le redémarrage
 journalctl -b -u wpa_supplicant | grep 'Trying to authenticate'   # freq=
+journalctl -b -u NetworkManager | grep bgscan                     # absent si la borne est fixée
 ```
 
 Après la panne de 19 h 00, ni la mise en veille ni trois coupures de la radio
@@ -482,10 +496,13 @@ Une fois connectée en 6 GHz, la console ne liste plus que cette bande (vu le
 qui sont vues.
 
 **Éviter la panne** : *Paramètres › Connexions › Réseaux Wi-Fi*, **A** sur le
-réseau en service, *Bande*, *5 GHz*. Sans le launcher, par SSH (`sudo`, donc à Thomas de le lancer) :
+réseau en service, *Bande*, *5 GHz*, puis *Rester sur cette borne*. Sans le
+launcher, dans un terminal de la console :
 
 ```bash
-sudo nmcli connection modify '<réseau>' 802-11-wireless.band a    # '' pour revenir en arrière
+nmcli connection modify '<réseau>' 802-11-wireless.bssid <adresse>    # '' pour revenir en arrière
+nmcli connection up '<réseau>'
+nmcli -f IN-USE,BSSID,FREQ,SIGNAL dev wifi list --rescan no           # adresse de la borne en service
 ```
 
 **En sortir sans redémarrer** : le service de relance recharge le pilote. À
@@ -499,8 +516,11 @@ journalctl -u switch-launcher-wifi-reset
 grep '\[network\] Wi-Fi' ~/.local/state/switch-launcher/launcher.log
 ```
 
-**Pas encore validé sur la console** : ni la bande, ni la relance. Un essai de
-relance coupe SSH et le VPN : rester devant la console. Désinstaller :
+**Validé le 25/12/2026** : le choix de la bande (profil modifié, mot de passe
+gardé, réseau rejoint en 12 s) et la détection de la coupure (28 s après le
+premier échec). **Pas encore validé** : *Rester sur cette borne*, et la relance,
+son service n'étant pas installé ce jour-là. Un essai de relance coupe SSH et le
+VPN : rester devant la console. Désinstaller :
 
 ```bash
 sudo rm /etc/systemd/system/switch-launcher-wifi-reset.service \

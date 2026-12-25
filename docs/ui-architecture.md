@@ -798,6 +798,14 @@ rejoint le réseau s'il est en service ; un échec rétablit la bande précéden
 la console ne voit souvent plus que la sienne. Le choix est
 `WifiBandState`, dans l'emplacement modal.
 
+**Rester sur une borne.** `WifiPort.setStays` écrit l'adresse de la borne en
+service dans `802-11-wireless.bssid`, puis rejoint le réseau ; un échec rétablit
+le réglage précédent. NetworkManager ne demande alors plus de recherche
+périodique à `wpa_supplicant` (`bgscan`), qui ne change plus de borne. Changer
+de bande libère l'ancienne borne, puis garde celle qui a été rejointe. L'aide
+(`WifiPage.help`) s'ouvre avec **+**, qui sur cette page ne change donc pas de
+catégorie.
+
 **Page d'un réseau Wi-Fi.** `WifiNetworkSubPage` est la seule sous-page ouverte
 depuis une autre : elle garde sa liste (`ConnectionsSubPage`), où B revient.
 `wifiPageProvider(ssid)` réunit le réseau et ses mesures

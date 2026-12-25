@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
+import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_details.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 
@@ -9,6 +10,7 @@ import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 enum WifiPageItem {
   link,
   band,
+  stays,
   forget,
   signal,
   frequency,
@@ -31,6 +33,7 @@ class WifiPage {
   List<WifiPageItem> get items => [
     WifiPageItem.link,
     if (network.canChooseBand) WifiPageItem.band,
+    WifiPageItem.stays,
     WifiPageItem.forget,
     if (details.signalPercent != null) WifiPageItem.signal,
     if (details.frequencyMhz != null) WifiPageItem.frequency,
@@ -47,7 +50,23 @@ class WifiPage {
     WifiPageItem.link =>
       network.link == ConnectionLink.disconnected ? 'Connect' : 'Disconnect',
     WifiPageItem.band => 'Choose',
+    WifiPageItem.stays => 'Change',
     WifiPageItem.forget => 'Forget',
+    _ => null,
+  };
+
+  /// What + explains about [item].
+  HelpBubbleState? help(WifiPageItem? item) => switch (item) {
+    WifiPageItem.stays => const HelpBubbleState(
+      'Stay on this access point',
+      [
+        'A network often has several access points: one per band, or one per repeater. The machine regularly looks for a better one, and may change on its own.',
+        'While you play or stream, that search can cause stutters and the change can cut the connection. With some Wi-Fi chips, such as the MT7922 of the Legion Go, the Wi-Fi can even stay blocked until a restart.',
+        'Turned on, the machine keeps the access point in use and no longer looks for another.',
+      ],
+      note:
+          'Turn it off if you move to another room or change your router: no other access point will take over.',
+    ),
     _ => null,
   };
 

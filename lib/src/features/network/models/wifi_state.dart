@@ -37,6 +37,7 @@ class WifiNetwork {
     this.link = ConnectionLink.disconnected,
     this.band = WifiBand.automatic,
     this.bands = const {},
+    this.stays = false,
   });
 
   final String ssid;
@@ -55,6 +56,9 @@ class WifiNetwork {
   /// The bands of this machine's adapter. Not only those the network is seen
   /// on: once connected, the others are often out of the last search.
   final Set<WifiBand> bands;
+
+  /// Kept on a single access point.
+  final bool stays;
 
   /// Automatic, then the bands of the adapter.
   List<WifiBand> get bandChoices => [
@@ -78,7 +82,8 @@ class WifiNetwork {
       other.saved == saved &&
       other.link == link &&
       other.band == band &&
-      setEquals(other.bands, bands);
+      setEquals(other.bands, bands) &&
+      other.stays == stays;
 
   @override
   int get hashCode => Object.hash(
@@ -89,6 +94,7 @@ class WifiNetwork {
     link,
     band,
     Object.hashAllUnordered(bands),
+    stays,
   );
 }
 

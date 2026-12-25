@@ -89,6 +89,8 @@ class SettingsInput extends ShellInput {
       case NavKey.minus:
         sfx(SoundEffect.section);
         notifier.previousCategory();
+      case NavKey.plus when nav.subPage is WifiNetworkSubPage:
+        _showWifiHelp(nav);
       case NavKey.r:
       case NavKey.plus:
         sfx(SoundEffect.section);
@@ -317,11 +319,25 @@ class SettingsInput extends ShellInput {
     final network = page.network;
     if (item == WifiPageItem.forget) return _askForget(WifiEntry(network));
     sfx(SoundEffect.select);
-    if (item == WifiPageItem.band) {
-      modal.show(WifiBandState.of(network));
-    } else {
-      run(ref.read(connectionActionsProvider).toggleWifi(network));
+    final actions = ref.read(connectionActionsProvider);
+    switch (item) {
+      case WifiPageItem.band:
+        modal.show(WifiBandState.of(network));
+      case WifiPageItem.stays:
+        run(actions.toggleWifiStays(network));
+      default:
+        run(actions.toggleWifi(network));
     }
+  }
+
+  void _showWifiHelp(SettingsNavState nav) {
+    final subPage = nav.subPage;
+    if (subPage is! WifiNetworkSubPage) return;
+    final page = ref.read(wifiPageProvider(subPage.ssid));
+    final help = page?.help(page.items.elementAtOrNull(nav.rowIndex ?? 0));
+    if (help == null) return sfx(SoundEffect.boundary);
+    sfx(SoundEffect.menuOpen);
+    modal.show(help);
   }
 
   /// Y asks before forgetting a saved network, device or tunnel.

@@ -650,6 +650,25 @@ const _fr = <String, String>{
       'Restez sur une seule bande si la connexion se coupe quand la machine en change. Le Wi-Fi est coupé quelques secondes.',
   'Could not change the band': 'Impossible de changer la bande',
   'This network is not saved': 'Ce réseau n’est pas enregistré',
+  'Stay on this access point': 'Rester sur cette borne',
+  'If the connection drops while you play':
+      'Si la connexion se coupe quand vous jouez',
+  'Staying on this access point': 'La borne actuelle est conservée',
+  'Free to change access point': 'Le changement de borne est de nouveau permis',
+  'Connect to this network first': 'Connectez-vous d’abord à ce réseau',
+  'Could not change this setting': 'Impossible de changer ce réglage',
+  'Could not connect: the previous setting is back':
+      'Connexion impossible : le réglage précédent est rétabli',
+  'Band changed, but no longer kept to one access point':
+      'Bande changée, mais la borne n’est plus conservée',
+  'A network often has several access points: one per band, or one per repeater. The machine regularly looks for a better one, and may change on its own.':
+      'Un réseau a souvent plusieurs bornes : une par bande, ou une par répéteur. La machine en cherche régulièrement une meilleure, et peut en changer d’elle-même.',
+  'While you play or stream, that search can cause stutters and the change can cut the connection. With some Wi-Fi chips, such as the MT7922 of the Legion Go, the Wi-Fi can even stay blocked until a restart.':
+      'En jeu ou en streaming, cette recherche peut causer des saccades et le changement peut couper la connexion. Avec certaines puces Wi-Fi, comme la MT7922 de la Legion Go, le Wi-Fi peut même rester bloqué jusqu’au redémarrage.',
+  'Turned on, the machine keeps the access point in use and no longer looks for another.':
+      'Une fois l’option activée, la machine garde la borne actuelle et n’en cherche plus d’autre.',
+  'Turn it off if you move to another room or change your router: no other access point will take over.':
+      'Désactivez-la si vous changez de pièce ou de box : aucune autre borne ne prendra le relais.',
   'Could not connect on this band: the previous one is back':
       'Connexion impossible sur cette bande : la précédente est rétablie',
   'Restart the Wi-Fi': 'Relancer le Wi-Fi',

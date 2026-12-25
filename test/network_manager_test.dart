@@ -62,8 +62,11 @@ class _FakeSource implements NetworkManagerSource {
     int rsn = 0x100,
     int mode = 2,
     int frequency = 5260,
+    String? address,
+    bool used = false,
   }) {
     final path = '$nmPath/AccessPoint/$id';
+    if (used) tree[_wlan]![nmWireless]!['ActiveAccessPoint'] = path;
     (tree[_wlan]![nmWireless]!['AccessPoints']! as List).add(path);
     tree[path] = {
       nmAccessPoint: {
@@ -74,6 +77,7 @@ class _FakeSource implements NetworkManagerSource {
         'RsnFlags': rsn,
         'Mode': mode,
         'Frequency': frequency,
+        'HwAddress': ?address,
       },
     };
   }
@@ -84,6 +88,7 @@ class _FakeSource implements NetworkManagerSource {
     String? ssid,
     String? mode,
     String? band,
+    List<int>? bssid,
     int? active,
   }) {
     final path = '$nmPath/Settings/$id';
@@ -95,6 +100,7 @@ class _FakeSource implements NetworkManagerSource {
           'ssid': utf8.encode(ssid),
           if (mode != null) 'mode': mode,
           if (band != null) 'band': band,
+          'bssid': ?bssid,
         },
     };
     if (active != null) _activation(path, active);
@@ -120,8 +126,10 @@ class _FakeSource implements NetworkManagerSource {
       _devices.add((path: path, state: state, previous: previous));
 
   @override
-  Future<void> setWifiBand(String profile, String? band) async =>
-      calls.add('band $profile $band');
+  Future<void> setWifiPlace(String profile, NmWifiPlace place) async {
+    final address = place.accessPoint?.map((b) => b.toRadixString(16));
+    calls.add('place $profile ${place.band} ${address?.join(':')}');
+  }
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -468,14 +476,14 @@ void main() {
         ..profile('w', '802-11-wireless', ssid: 'Away', band: 'bg');
       await wifi.setBand('Home', WifiBand.ghz5);
       expect(source.calls, [
-        'band $nmPath/Settings/h a',
+        'place $nmPath/Settings/h a null',
         'activate $nmPath/Settings/h on $_wlan',
       ]);
       source.calls.clear();
       await wifi.setBand('Away', WifiBand.ghz2);
       expect(source.calls, isEmpty, reason: 'already there');
       await wifi.setBand('Away', WifiBand.automatic);
-      expect(source.calls, ['band $nmPath/Settings/w null']);
+      expect(source.calls, ['place $nmPath/Settings/w null null']);
     });
 
     test('a band that does not connect gives way to the previous', () async {
@@ -488,14 +496,91 @@ void main() {
         _says('Could not connect on this band: the previous one is back'),
       );
       expect(source.calls, [
-        'band $nmPath/Settings/h 6GHz',
+        'place $nmPath/Settings/h 6GHz null',
         'activate $nmPath/Settings/h on $_wlan',
-        'band $nmPath/Settings/h null',
+        'place $nmPath/Settings/h null null',
         'activate $nmPath/Settings/h on $_wlan',
       ]);
     });
 
-    test('only the band of a profile changes', () {
+    test('stays on the access point in use, then lets go', () async {
+      source
+        ..accessPoint('1', 'Home', address: '02:00:00:4F:2A:B4', used: true)
+        ..accessPoint('2', 'Home', address: '02:00:00:4F:2A:B8', strength: 90)
+        ..profile(
+          'h',
+          '802-11-wireless',
+          ssid: 'Home',
+          band: 'a',
+          active: _activated,
+        );
+      expect((await networks()).single.stays, isFalse);
+      await wifi.setStays('Home', stays: false);
+      expect(source.calls, isEmpty, reason: 'already so');
+      await wifi.setStays('Home', stays: true);
+      expect(source.calls, [
+        'place $nmPath/Settings/h a 2:0:0:4f:2a:b4',
+        'activate $nmPath/Settings/h on $_wlan',
+      ]);
+      source.calls.clear();
+      source.profileSettings['$nmPath/Settings/h']!['802-11-wireless']!['bssid'] =
+          [2, 0, 0, 0x4f, 0x2a, 0xb4];
+      expect((await networks()).single.stays, isTrue);
+      await wifi.setStays('Home', stays: false);
+      expect(source.calls.first, 'place $nmPath/Settings/h a null');
+    });
+
+    test('nothing to stay on when not connected', () async {
+      source
+        ..accessPoint('1', 'Home', address: '02:00:00:4F:2A:B4')
+        ..profile('h', '802-11-wireless', ssid: 'Home');
+      await expectLater(
+        wifi.setStays('Home', stays: true),
+        _says('Connect to this network first'),
+      );
+      expect(source.calls, isEmpty);
+    });
+
+    test('staying that does not connect is undone', () async {
+      source
+        ..accessPoint('1', 'Home', address: '02:00:00:4F:2A:B4', used: true)
+        ..profile('h', '802-11-wireless', ssid: 'Home', active: _activated)
+        ..outcome = 4;
+      await expectLater(
+        wifi.setStays('Home', stays: true),
+        _says('Could not connect: the previous setting is back'),
+      );
+      expect(source.calls[2], 'place $nmPath/Settings/h null null');
+      expect(source.calls, hasLength(4));
+    });
+
+    test('a new band stays on the access point joined there', () async {
+      source
+        ..accessPoint('1', 'Home', address: '02:00:00:4F:2A:B4')
+        ..accessPoint(
+          '2',
+          'Home',
+          address: '02:00:00:4F:2A:BC',
+          frequency: 6375,
+          used: true,
+        )
+        ..profile(
+          'h',
+          '802-11-wireless',
+          ssid: 'Home',
+          bssid: [2, 0, 0, 0x4f, 0x2a, 0xb4],
+          active: _activated,
+        );
+      await wifi.setBand('Home', WifiBand.ghz6);
+      expect(source.calls, [
+        'place $nmPath/Settings/h 6GHz null',
+        'activate $nmPath/Settings/h on $_wlan',
+        'place $nmPath/Settings/h 6GHz 2:0:0:4f:2a:bc',
+        'activate $nmPath/Settings/h on $_wlan',
+      ]);
+    });
+
+    test('only the band and the access point of a profile change', () {
       final profile = DBusDict(DBusSignature('s'), DBusSignature('a{sv}'), {
         const DBusString('connection'): DBusDict.stringVariant({
           'id': const DBusString('Home'),
@@ -504,15 +589,21 @@ void main() {
           'ssid': DBusArray.byte(utf8.encode('Home')),
           'band': const DBusString('bg'),
           'channel': const DBusUint32(11),
+          'bssid': DBusArray.byte([1, 2, 3, 4, 5, 6]),
         }),
       });
-      Map<String, Object?> wireless(String? band) =>
-          decodeDBusInterfaces(withWifiBand(profile, band))['802-11-wireless']!;
-      expect(wireless('a'), {'ssid': utf8.encode('Home'), 'band': 'a'});
-      expect(wireless(null), {'ssid': utf8.encode('Home')});
-      expect(decodeDBusInterfaces(withWifiBand(profile, 'a'))['connection'], {
-        'id': 'Home',
+      DBusInterfaces placed(String? band, List<int>? accessPoint) =>
+          decodeDBusInterfaces(
+            withWifiPlace(profile, (band: band, accessPoint: accessPoint)),
+          );
+      final ssid = utf8.encode('Home');
+      expect(placed('a', null)['802-11-wireless'], {'ssid': ssid, 'band': 'a'});
+      expect(placed(null, null)['802-11-wireless'], {'ssid': ssid});
+      expect(placed(null, [6, 5, 4, 3, 2, 1])['802-11-wireless'], {
+        'ssid': ssid,
+        'bssid': [6, 5, 4, 3, 2, 1],
       });
+      expect(placed('a', null)['connection'], {'id': 'Home'});
     });
 
     test('a refused search is not a failure, a missing adapter is', () async {

@@ -143,6 +143,15 @@ class ConnectionActions {
     );
   }
 
+  Future<void> toggleWifiStays(WifiNetwork network) => _run(
+    () => _wifi.setStays(network.ssid, stays: !network.stays),
+    done: _strings.text(
+      network.stays
+          ? 'Free to change access point'
+          : 'Staying on this access point',
+    ),
+  );
+
   /// Settings › System › Diagnostics & rescue.
   Future<void> restartWifi() {
     _toasts.show(_strings.text('Restarting the Wi-Fi…'));

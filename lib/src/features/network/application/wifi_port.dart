@@ -30,7 +30,13 @@ abstract interface class WifiPort {
 
   /// Keeps the saved network [ssid] on [band]. In use, it is joined again at
   /// once; if that fails, the previous band is put back.
+  /// A network kept on its access point is then kept on the one joined there.
   Future<void> setBand(String ssid, WifiBand band);
+
+  /// Keeps the saved network [ssid] on the access point in use, or lets the
+  /// machine change it again. In use, it is joined again at once; if that
+  /// fails, the previous choice is put back.
+  Future<void> setStays(String ssid, {required bool stays});
 
   Future<void> dispose();
 }
@@ -65,6 +71,10 @@ class UnsupportedWifi implements WifiPort {
 
   @override
   Future<void> setBand(String ssid, WifiBand band) async => throw _unavailable;
+
+  @override
+  Future<void> setStays(String ssid, {required bool stays}) async =>
+      throw _unavailable;
 
   @override
   Future<void> dispose() async {}

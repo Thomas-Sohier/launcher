@@ -349,12 +349,13 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   (WPA2 et WPA3), mauvais mot de passe puis nouvel essai, oubli, droits polkit
   depuis la session kiosque, tunnel qui laisse vraiment passer le trafic,
   appairage d'un casque Bluetooth.
-- [ ] **Bande et relance du Wi-Fi** : jamais essayées sur la Legion Go. Vérifier
-  que *5 GHz* tient plus de 30 min de stream sans tentative vers le 6 GHz, que le
-  mot de passe est gardé, et surtout que recharger le pilote ranime la puce
-  MT7922 bloquée (`docs/legion_go_runbook.md` § 5 quater) : déduit du code du
-  noyau, pas observé. Vérifier aussi que détacher un pilote bloqué rend la main,
-  et que la page du réseau affiche les vraies valeurs (IP, DNS, vitesse).
+- [ ] **Borne et relance du Wi-Fi** : sur la Legion Go, le choix de la bande
+  marche mais n'évite pas la panne (25/12/2026). Vérifier que *Rester sur cette
+  borne* tient plus de 30 min de stream sans changement de borne ni `bgscan`
+  dans le journal, et que recharger le pilote ranime la puce MT7922 bloquée
+  (`docs/legion_go_runbook.md` § 5 quater) : rapporté par d'autres, pas observé
+  ici. Vérifier aussi que détacher un pilote bloqué rend la main, et que la page
+  du réseau affiche les vraies valeurs (IP, DNS, vitesse).
 - [ ] **Import WireGuard depuis un téléphone** : vérifié avec Chromium sur la
   machine de développement, jamais avec un vrai téléphone ni avec `nmcli`. Sur
   la Legion Go : lecture du QR code à l'écran, page sous iOS et Android, choix

@@ -251,14 +251,18 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
     réseaux masqués, WEP ou à identifiant (entreprise, eduroam) ne sont pas pris
     en charge.
   - La page d'un réseau enregistré s'ouvre avec **A** sur celui en service,
-    **X** sur les autres : *Déconnecter* ou *Connecter*, *Bande*, *Oublier*,
-    puis puissance du signal, fréquence et canal, vitesse de connexion,
-    sécurité, adresse IP, passerelle, serveurs DNS et adresse MAC (ce qui n'est
+    **X** sur les autres : *Déconnecter* ou *Connecter*, *Bande*, *Rester sur
+    cette borne*, *Oublier*, puis puissance du signal, fréquence et canal,
+    vitesse de connexion, sécurité, adresse IP, passerelle, serveurs DNS et adresse MAC (ce qui n'est
     connu qu'une fois connecté apparaît alors). *Bande* garde le réseau sur 2,4,
     5 ou 6 GHz, selon la carte Wi-Fi, au lieu d'*Automatique* : utile si la
     connexion se coupe quand la console change de bande. Le réseau en service
     est rejoint aussitôt ; si la bande ne marche pas, la précédente est
     rétablie.
+    *Rester sur cette borne* garde celle en service, parmi celles qui partagent
+    le nom du réseau : la console n'en cherche plus de meilleure, une recherche
+    qui peut causer des saccades ou couper la connexion en jeu. **+** l'explique.
+    À désactiver si vous changez de pièce ou de box.
   - *Appareils Bluetooth* : rechercher, appairer, connecter, déconnecter et
     oublier tout appareil, casque compris ; mêmes actions que dans *Manettes*.
   - *WireGuard* : *Importer une configuration…* choisit le fichier `.conf` de
@@ -755,7 +759,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Batterie de manette absente | Pilote exposant `/sys/class/power_supply/*` de portée `Device` (ex. `xpadneo` en Bluetooth) |
 | *Réseaux Wi-Fi* ou *WireGuard* indique « Indisponible » | NetworkManager doit être lancé et gérer l'adaptateur : `nmcli device` ne doit pas le donner `unmanaged` |
 | Connexion à un réseau ou import d'un tunnel refusé | La session a besoin des droits de NetworkManager : `nmcli general permissions` (`settings.modify`, `network-control`), et `NetworkManager` dans `launcher.log` |
-| Le Wi-Fi se coupe en pleine partie, sur un réseau à plusieurs bandes | *Paramètres › Connexions › Réseaux Wi-Fi*, **A** sur le réseau en service, *Bande*, *5 GHz* |
+| Le Wi-Fi se coupe ou saccade en pleine partie, sur un réseau à plusieurs bornes ou bandes | *Paramètres › Connexions › Réseaux Wi-Fi*, **A** sur le réseau en service, *Bande*, *5 GHz*, puis *Rester sur cette borne* : la bande seule ne suffit pas si le réseau y a plusieurs bornes |
 | Plus aucun réseau ne répond jusqu'au redémarrage, ou *Relancer le Wi-Fi* indique que son service n'est pas installé | `install.sh --integration-only --wifi-recovery` (§*Bazzite / Legion Go*), puis `journalctl -u switch-launcher-wifi-reset` |
 | Le téléphone n'ouvre pas la page d'import | Téléphone et console sur le même réseau (pas de Wi-Fi invité ni d'isolation des clients, données mobiles coupées). Avec un pare-feu, autoriser les connexions TCP entrantes du réseau local sur les ports 32768 à 60999 : `firewall-cmd --list-all` |
 | Icône réseau / batterie figée | Repli sur sondage (5 s réseau, 15 s manettes) si les événements netlink sont indisponibles |

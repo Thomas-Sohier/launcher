@@ -232,13 +232,18 @@ their respective publishers; no game is provided with this project.</sub>
     refused one is not kept), **Y** forgets. Hidden networks, WEP
     and networks with a login (enterprise, eduroam) are not supported.
   - The page of a saved network opens with **A** on the one in use, **X** on
-    the others: *Disconnect* or *Connect*, *Band*, *Forget*, then signal,
+    the others: *Disconnect* or *Connect*, *Band*, *Stay on this
+    access point*, *Forget*, then signal,
     frequency and channel, link speed, security, IP address, gateway, DNS
     servers and MAC address (what is only known while connected shows then).
     *Band* keeps the network on 2.4, 5 or 6 GHz, as the adapter allows, instead
     of *Automatic*: useful if the connection drops when the console changes
     band. The network in use is joined again at once; if the band does not
     work, the previous one comes back.
+    *Stay on this access point* keeps the one in use, among those sharing the
+    name of the network: the console no longer looks for a better one, a search
+    that can cause stutters or cut the connection while you play. **+** explains
+    it. Turn it off if you move to another room or change your router.
   - *Bluetooth devices*: search, pair, connect, disconnect and forget any
     device, headsets included; the same actions as in *Controllers*.
   - *WireGuard*: *Import a configuration…* picks the `.conf` file of your VPN.
@@ -719,7 +724,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Controller battery missing | A driver exposing `/sys/class/power_supply/*` with the `Device` scope (e.g. `xpadneo` over Bluetooth) |
 | *Wi-Fi networks* or *WireGuard* shows "Unavailable" | NetworkManager must run and manage the adapter: `nmcli device` must not list it as `unmanaged` |
 | Connecting to a network or importing a tunnel is refused | The session needs NetworkManager's rights: `nmcli general permissions` (`settings.modify`, `network-control`), and `NetworkManager` in `launcher.log` |
-| The Wi-Fi drops in the middle of a game, on a network with several bands | *Settings › Connections › Wi-Fi networks*, **A** on the network in use, *Band*, *5 GHz* |
+| The Wi-Fi drops or stutters in the middle of a game, on a network with several access points or bands | *Settings › Connections › Wi-Fi networks*, **A** on the network in use, *Band*, *5 GHz*, then *Stay on this access point*: the band alone is not enough if the network has several access points on it |
 | No network answers until a reboot, or *Restart the Wi-Fi* says its service is missing | `install.sh --integration-only --wifi-recovery` (§*Bazzite / Legion Go*), then `journalctl -u switch-launcher-wifi-reset` |
 | The phone does not open the import page | Phone and console on the same network (no guest Wi-Fi, no client isolation, mobile data off). With a firewall, incoming TCP on ports 32768–60999 must be allowed from the local network: `firewall-cmd --list-all` |
 | Network / battery icon stuck | Falls back to polling (5 s network, 15 s controllers) when netlink events are unavailable |

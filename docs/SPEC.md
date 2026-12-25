@@ -138,7 +138,8 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
   machine : interrupteurs, puis une liste par sorte (**A** connecte ou
   déconnecte, **Y** oublie après confirmation). Un réseau Wi-Fi enregistré a sa
   page (**A** sur celui en service, **X** sur les autres) : se déconnecter,
-  choisir la bande, oublier, et les informations de la connexion. NetworkManager et BlueZ gardent
+  choisir la bande, rester sur la borne en service (expliqué par **+**), oublier,
+  et les informations de la connexion. NetworkManager et BlueZ gardent
   tout ; rien n'est écrit dans la configuration du launcher. Un tunnel
   WireGuard s'importe d'un fichier de la machine, ou d'un téléphone : QR code,
   page à usage unique pendant 2 minutes, confirmation sur la console (*Annuler*

@@ -60,6 +60,7 @@ class _AccessPoint {
     : ssid = _ssid(properties['Ssid']),
       strength = properties['Strength'] as int? ?? 0,
       frequency = properties['Frequency'] as int? ?? 0,
+      address = _addressBytes(properties['HwAddress']),
       _hasRsn = (properties['RsnFlags'] as int? ?? 0) != 0,
       _mode = properties['Mode'],
       _private = (properties['Flags'] as int? ?? 0) & _privacy != 0,
@@ -75,6 +76,9 @@ class _AccessPoint {
 
   /// In MHz; 0 when not known.
   final int frequency;
+
+  /// BSSID; null when not known.
+  final List<int>? address;
   final bool _hasRsn;
   final Object? _mode;
   final bool _private;
@@ -116,6 +120,15 @@ class _AccessPoint {
 /// A name is bytes, nearly always UTF-8.
 String _ssid(Object? bytes) =>
     bytes is List ? utf8.decode(bytes.cast<int>(), allowMalformed: true) : '';
+
+/// The 6 bytes of `02:00:00:4F:2A:B4`.
+List<int>? _addressBytes(Object? text) {
+  if (text is! String) return null;
+  final bytes = [
+    for (final part in text.split(':')) ?int.tryParse(part, radix: 16),
+  ];
+  return bytes.length == 6 ? List.unmodifiable(bytes) : null;
+}
 
 class LinuxWifi implements WifiPort {
   LinuxWifi(this._source);
@@ -237,6 +250,7 @@ class LinuxWifi implements WifiPort {
           link: profiles?.first.link ?? ConnectionLink.disconnected,
           band: _savedBand(profiles?.first),
           bands: Set.unmodifiable({...adapterBands, ...?bands[point.ssid]}),
+          stays: _place(profiles?.first).accessPoint != null,
         );
       });
     }
@@ -263,8 +277,19 @@ class LinuxWifi implements WifiPort {
         if (capabilities & flag != 0) band,
   };
 
+  static NmWifiPlace _place(NmProfile? profile) {
+    final wireless = profile?.settings[nmWirelessSetting];
+    final address = wireless?['bssid'];
+    return (
+      band: wireless?['band'] as String?,
+      accessPoint: address is List && address.isNotEmpty
+          ? address.cast<int>()
+          : null,
+    );
+  }
+
   static WifiBand _savedBand(NmProfile? profile) {
-    final name = profile?.settings[nmWirelessSetting]?['band'];
+    final name = _place(profile).band;
     return _bandNames.entries
             .where((entry) => entry.value == name)
             .firstOrNull
@@ -379,23 +404,94 @@ class LinuxWifi implements WifiPort {
   Future<void> setBand(String ssid, WifiBand band) =>
       nmGuard('Could not change the band', () async {
         final objects = await _source.objects();
-        final profile = (await _saved(objects))[ssid]?.first;
-        if (profile == null) {
-          throw const NetworkException('This network is not saved');
-        }
-        final before = _savedBand(profile);
-        if (band == before) return;
-        await _source.setWifiBand(profile.path, _bandNames[band]);
-        // The band only counts from the next connection on.
-        if (profile.link == ConnectionLink.disconnected) return;
+        final profile = await _savedProfile(objects, ssid);
+        if (band == _savedBand(profile)) return;
         final device = _device(objects);
-        if (await _rejoined(profile.path, device)) return;
-        await _source.setWifiBand(profile.path, _bandNames[before]);
-        await _rejoined(profile.path, device);
-        throw const NetworkException(
-          'Could not connect on this band: the previous one is back',
-        );
+        final before = _place(profile);
+        // The access point kept until now belongs to the previous band.
+        final moved = (band: _bandNames[band], accessPoint: null);
+        if (!await _move(profile, device, from: before, to: moved)) {
+          throw const NetworkException(
+            'Could not connect on this band: the previous one is back',
+          );
+        }
+        if (before.accessPoint == null ||
+            profile.link == ConnectionLink.disconnected) {
+          return;
+        }
+        final joined = _usedAddress(await _source.objects(), device, ssid);
+        if (joined == null ||
+            !await _move(
+              profile,
+              device,
+              from: moved,
+              to: (band: moved.band, accessPoint: joined),
+            )) {
+          throw const NetworkException(
+            'Band changed, but no longer kept to one access point',
+          );
+        }
       });
+
+  @override
+  Future<void> setStays(String ssid, {required bool stays}) =>
+      nmGuard('Could not change this setting', () async {
+        final objects = await _source.objects();
+        final profile = await _savedProfile(objects, ssid);
+        final before = _place(profile);
+        if (stays == (before.accessPoint != null)) return;
+        final device = _device(objects);
+        final address = stays ? _usedAddress(objects, device, ssid) : null;
+        if (stays && address == null) {
+          throw const NetworkException('Connect to this network first');
+        }
+        if (!await _move(
+          profile,
+          device,
+          from: before,
+          to: (band: before.band, accessPoint: address),
+        )) {
+          throw const NetworkException(
+            'Could not connect: the previous setting is back',
+          );
+        }
+      });
+
+  Future<NmProfile> _savedProfile(DBusObjects objects, String ssid) async =>
+      (await _saved(objects))[ssid]?.first ??
+      (throw const NetworkException('This network is not saved'));
+
+  /// The address of the access point through which [ssid] is connected.
+  static List<int>? _usedAddress(
+    DBusObjects objects,
+    String? device,
+    String ssid,
+  ) {
+    if (device == null || objects[device]?[nmDevice]?['State'] != nmActivated) {
+      return null;
+    }
+    final used = objects[device]?[nmWireless]?['ActiveAccessPoint'];
+    return _accessPoints(objects, device)
+        .where((point) => point.path == used && point.ssid == ssid)
+        .firstOrNull
+        ?.address;
+  }
+
+  /// Writes [to], which only counts from the next connection on: a network in
+  /// use is joined again. False once [from] is back, that having failed.
+  Future<bool> _move(
+    NmProfile profile,
+    String? device, {
+    required NmWifiPlace from,
+    required NmWifiPlace to,
+  }) async {
+    await _source.setWifiPlace(profile.path, to);
+    if (profile.link == ConnectionLink.disconnected) return true;
+    if (await _rejoined(profile.path, device)) return true;
+    await _source.setWifiPlace(profile.path, from);
+    await _rejoined(profile.path, device);
+    return false;
+  }
 
   Future<bool> _rejoined(String profile, String? device) async {
     try {

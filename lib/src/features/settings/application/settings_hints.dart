@@ -47,11 +47,12 @@ ValueList<SettingsHint> settingsHints(
   WifiPage? wifiPage,
 }) {
   if (nav.subPage is WifiNetworkSubPage) {
-    final action = wifiPage?.actionLabel(
-      wifiPage.items.elementAtOrNull(nav.rowIndex ?? 0),
-    );
+    final item = wifiPage?.items.elementAtOrNull(nav.rowIndex ?? 0);
+    final action = wifiPage?.actionLabel(item);
     return ValueList([
       if (action != null) (button: 'A', label: strings.text(action)),
+      if (wifiPage?.help(item) != null)
+        (button: '+', label: strings.text('Help')),
       (button: 'B', label: strings.text('Back')),
     ]);
   }

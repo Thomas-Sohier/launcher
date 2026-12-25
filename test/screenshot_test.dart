@@ -2144,6 +2144,7 @@ void main() {
       link: ConnectionLink.connected,
       band: WifiBand.ghz5,
       bands: {WifiBand.ghz2, WifiBand.ghz5, WifiBand.ghz6},
+      stays: true,
     ),
     WifiDetails(
       signalPercent: 82,
@@ -2158,7 +2159,7 @@ void main() {
       hardwareAddress: '02:00:00:4F:2A:01',
     ),
   );
-  for (final (name, row) in [('', 1), ('_bottom', 10)]) {
+  for (final (name, row) in [('', 1), ('_stays', 2), ('_bottom', 11)]) {
     testWidgets(
       'Wi-Fi network page$name 1920x1080',
       (t) => capture(
@@ -2170,6 +2171,25 @@ void main() {
       ),
     );
   }
+  testWidgets(
+    'help of a Wi-Fi network 1920x1080',
+    (t) => capture(
+      t,
+      'settings_wifi_stays_help_1920x1080',
+      1920,
+      1080,
+      scoped(
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            connections(rowIndex: 2, wifiPage: wifiPage),
+            HelpBubblePanel(help: wifiPage.help(WifiPageItem.stays)!),
+          ],
+        ),
+        language: 'fr',
+      ),
+    ),
+  );
   testWidgets(
     'Wi-Fi band 1920x1080',
     (t) => capture(

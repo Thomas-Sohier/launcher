@@ -21,6 +21,7 @@ class LibraryRow extends StatelessWidget {
     required this.selected,
     this.showRule = true,
     this.navigates = false,
+    this.trailing,
   });
 
   /// Square thumbnail, at [SettingsStyle.thumbnailSize].
@@ -30,6 +31,9 @@ class LibraryRow extends StatelessWidget {
   final bool selected;
   final bool showRule;
   final bool navigates;
+
+  /// The value at the end of the row, such as a [ToggleSwitch].
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +75,7 @@ class LibraryRow extends StatelessWidget {
                   ],
                 ),
               ),
+              ?trailing,
               if (navigates)
                 Icon(
                   Icons.chevron_right_rounded,
