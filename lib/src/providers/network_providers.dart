@@ -1,16 +1,28 @@
-// Network indicator of the status bar, Riverpod-wrapped.
+// Network indicator of the status bar, Wi-Fi networks and WireGuard tunnels,
+// Riverpod-wrapped.
 //
 // This is the *only* place that knows which network backends exist. The status
 // bar depends on [NetworkStatus] alone. Adding a target: `<os>_network.dart`
 // implementing `NetworkPort`, one branch below, its test on a fake tree.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/features/network/application/linux_network.dart';
+import 'package:switch_launcher/src/features/network/application/linux_wifi.dart';
+import 'package:switch_launcher/src/features/network/application/linux_wireguard.dart';
+import 'package:switch_launcher/src/features/network/application/network_exception.dart';
+import 'package:switch_launcher/src/features/network/application/network_manager.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
+import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/providers/stream_notifier.dart';
+import 'package:switch_launcher/src/shared/async/latest_wins.dart';
 
 NetworkPort platformNetwork() {
   if (Platform.isLinux) return LinuxNetwork();
@@ -37,4 +49,110 @@ class NetworkStatusNotifier extends StreamFollowingNotifier<NetworkStatus> {
 
   @override
   NetworkStatus get initial => const NetworkUnknown();
+}
+
+WifiPort platformWifi() {
+  if (Platform.isLinux) return LinuxWifi(DBusNetworkManagerSource());
+  return const UnsupportedWifi();
+}
+
+/// Factory of the default backend, swapped by `test/flutter_test_config.dart`.
+WifiPort Function() createWifiPort = platformWifi;
+
+final wifiPortProvider = Provider<WifiPort>((ref) {
+  final port = createWifiPort();
+  ref.onDispose(() => unawaited(port.dispose()));
+  return port;
+});
+
+/// The networks in range, followed while something shows them.
+final wifiStateProvider =
+    NotifierProvider.autoDispose<WifiStateNotifier, WifiState>(
+      WifiStateNotifier.new,
+    );
+
+class WifiStateNotifier extends StreamFollowingNotifier<WifiState> {
+  @override
+  Stream<WifiState> Function() get source => ref.watch(wifiPortProvider).watch;
+
+  @override
+  WifiState get initial => const WifiUnavailable();
+}
+
+WireGuardPort platformWireGuard() {
+  if (Platform.isLinux) return LinuxWireGuard(DBusNetworkManagerSource());
+  return const UnsupportedWireGuard();
+}
+
+/// Factory of the default backend, swapped by `test/flutter_test_config.dart`.
+WireGuardPort Function() createWireGuardPort = platformWireGuard;
+
+final wireGuardPortProvider = Provider<WireGuardPort>((ref) {
+  final port = createWireGuardPort();
+  ref.onDispose(() => unawaited(port.dispose()));
+  return port;
+});
+
+/// The tunnels as last seen: the quick menu opens on them, then
+/// [wireGuardFollowerProvider] keeps them up to date.
+final wireGuardProvider = NotifierProvider<WireGuardNotifier, WireGuardState>(
+  WireGuardNotifier.new,
+);
+
+/// Keeps [wireGuardProvider] in step with the system while watched.
+final wireGuardFollowerProvider = Provider.autoDispose<void>((ref) {
+  final tunnels = ref.watch(wireGuardProvider.notifier);
+  final subscription = ref
+      .watch(wireGuardPortProvider)
+      .watch()
+      .listen(tunnels.observed);
+  ref.onDispose(subscription.cancel);
+});
+
+class WireGuardNotifier extends Notifier<WireGuardState> {
+  @override
+  WireGuardState build() => const WireGuardUnavailable();
+
+  /// A state announced by the system.
+  void observed(WireGuardState next) => state = next;
+
+  late final _switches = LatestWins<String?>(_switchTo);
+
+  /// The next choice among "off" and each tunnel, shown at once. Quick presses
+  /// end on the last one, never on two tunnels. Throws [NetworkException].
+  Future<void> step(int direction) {
+    final tunnels = state.tunnels;
+    if (tunnels.isEmpty) return Future.value();
+    // 0 is "off".
+    final current = tunnels.indexWhere((tunnel) => tunnel.isUp) + 1;
+    final next = (current + direction) % (tunnels.length + 1);
+    final target = next == 0 ? null : tunnels[next - 1].id;
+    state = WireGuardReady([
+      for (final tunnel in tunnels)
+        WireGuardTunnel(
+          id: tunnel.id,
+          name: tunnel.name,
+          link: tunnel.id == target
+              ? ConnectionLink.connecting
+              : ConnectionLink.disconnected,
+        ),
+    ]);
+    return _switches(target);
+  }
+
+  /// Leaves the tunnel [id] alone up, or none, from what the system says.
+  Future<void> _switchTo(String? id) async {
+    final port = ref.read(wireGuardPortProvider);
+    try {
+      final tunnels = (await port.watch().first).tunnels;
+      for (final tunnel in tunnels) {
+        if (tunnel.isUp && tunnel.id != id) await port.disconnect(tunnel.id);
+      }
+      if (id != null) await port.connect(id);
+    } finally {
+      // A refusal announces nothing: drop what was shown in advance.
+      final actual = await port.watch().first;
+      if (ref.mounted) state = actual;
+    }
+  }
 }

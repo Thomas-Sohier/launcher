@@ -5,6 +5,13 @@ import 'package:flutter/foundation.dart';
 
 enum NetworkMedium { wired, wireless }
 
+/// Arcs drawn for a Wi-Fi [signal] from 0 to 1.
+int wifiBars(double signal) => switch (signal) {
+  >= .6 => 3,
+  >= .3 => 2,
+  _ => 1,
+};
+
 @immutable
 sealed class NetworkStatus {
   const NetworkStatus();
@@ -64,9 +71,7 @@ final class NetworkWireless extends NetworkStatus {
   /// Arcs of the status bar icon, from 1 to 3 (3 when unknown).
   int get bars => switch (signal) {
     null => 3,
-    final s when s >= .6 => 3,
-    final s when s >= .3 => 2,
-    _ => 1,
+    final signal => wifiBars(signal),
   };
 
   @override

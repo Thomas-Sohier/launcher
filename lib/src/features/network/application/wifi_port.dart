@@ -1,0 +1,56 @@
+// Contract of the Wi-Fi networks: which are in range, and joining one. The
+// radio itself is switched by `ConnectivityPort`, like the other radios.
+//
+// Platform implementations live next to this file and are selected in
+// `providers/network_providers.dart`.
+
+import 'package:switch_launcher/src/features/network/application/network_exception.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+
+/// Every action throws [NetworkException].
+abstract interface class WifiPort {
+  /// The current state when listened to, then each change, whoever made it.
+  Stream<WifiState> watch();
+
+  /// Looks for networks; they arrive through [watch].
+  Future<void> scan();
+
+  /// Joins [ssid] and waits for the outcome. A network that is not saved is
+  /// saved, unless it could not be joined; [password] only serves then.
+  Future<void> connect(String ssid, {String? password});
+
+  Future<void> disconnect(String ssid);
+
+  /// Drops the saved connection and its password.
+  Future<void> forget(String ssid);
+
+  Future<void> dispose();
+}
+
+/// Platforms without a backend.
+class UnsupportedWifi implements WifiPort {
+  const UnsupportedWifi();
+
+  static const _unavailable = NetworkException(
+    'Wi-Fi networks cannot be managed on this machine',
+  );
+
+  @override
+  Stream<WifiState> watch() => Stream.value(const WifiUnavailable());
+
+  @override
+  Future<void> scan() async => throw _unavailable;
+
+  @override
+  Future<void> connect(String ssid, {String? password}) async =>
+      throw _unavailable;
+
+  @override
+  Future<void> disconnect(String ssid) async => throw _unavailable;
+
+  @override
+  Future<void> forget(String ssid) async => throw _unavailable;
+
+  @override
+  Future<void> dispose() async {}
+}

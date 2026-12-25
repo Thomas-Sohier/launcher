@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' show Size;
 
+import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_error.dart';
 
 /// Immutable, side-effect-free translations for the kiosk UI.
@@ -144,6 +145,33 @@ class AppStrings {
       ? 'Les jeux de « $folder » quittent l’accueil. Aucun fichier n’est '
             'supprimé.'
       : 'The games of “$folder” leave the home screen. No file is deleted.';
+
+  String forgottenNetworkNote(String ssid) => isFrench
+      ? 'Le mot de passe de « $ssid » sera redemandé.'
+      : 'The password of “$ssid” will be asked again.';
+
+  String forgottenDeviceNote(String name) => isFrench
+      ? '« $name » devra être appairé de nouveau.'
+      : '“$name” will have to be paired again.';
+
+  String removedTunnelNote(String name) => isFrench
+      ? 'Les clés de « $name » sont effacées de la machine. Le fichier importé '
+            'n’est pas supprimé.'
+      : 'The keys of “$name” are erased from the machine. The imported file '
+            'is not deleted.';
+
+  String wifiPassword(String ssid) =>
+      isFrench ? 'Mot de passe de « $ssid »' : 'Password of “$ssid”';
+
+  String connectedTo(String name) =>
+      isFrench ? 'Connecté à « $name »' : 'Connected to “$name”';
+
+  /// Null when there is nothing to say of the link itself.
+  String? connectionLink(ConnectionLink link) => switch (link) {
+    ConnectionLink.disconnected => null,
+    ConnectionLink.connecting => text('Connecting…'),
+    ConnectionLink.connected => isFrench ? 'Connecté' : 'Connected',
+  };
 
   String gameCount(int count) => isFrench
       ? '$count jeu${count > 1 ? 'x' : ''}'

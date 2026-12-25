@@ -1,0 +1,455 @@
+// The Wi-Fi and WireGuard backends on a fake NetworkManager: no D-Bus here.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:switch_launcher/src/domain/connection_link.dart';
+import 'package:switch_launcher/src/features/network/application/linux_wifi.dart';
+import 'package:switch_launcher/src/features/network/application/linux_wireguard.dart';
+import 'package:switch_launcher/src/features/network/application/network_exception.dart';
+import 'package:switch_launcher/src/features/network/application/network_manager.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/system/dbus_values.dart';
+
+const _wlan = '$nmPath/Devices/3';
+const _activating = 1;
+const _activated = 2;
+
+class _FakeSource implements NetworkManagerSource {
+  _FakeSource() {
+    addTearDown(_changes.close);
+  }
+
+  final _changes = StreamController<void>.broadcast();
+  final calls = <String>[];
+  final DBusObjects tree = {
+    nmPath: {
+      nmService: {'WirelessEnabled': true, 'WirelessHardwareEnabled': true},
+    },
+  };
+  final profileSettings = <String, DBusInterfaces>{};
+  bool down = false;
+
+  /// State reached by the next activation; null leaves it on its way.
+  int? outcome = _activated;
+  bool scanRefused = false;
+
+  void wifiDevice({int state = 100}) => tree[_wlan] = {
+    nmDevice: {'DeviceType': 2, 'State': state},
+    nmWireless: {'AccessPoints': <Object?>[]},
+  };
+
+  void accessPoint(
+    String id,
+    String ssid, {
+    int strength = 80,
+    int flags = 1,
+    int wpa = 0,
+    int rsn = 0x100,
+    int mode = 2,
+  }) {
+    final path = '$nmPath/AccessPoint/$id';
+    (tree[_wlan]![nmWireless]!['AccessPoints']! as List).add(path);
+    tree[path] = {
+      nmAccessPoint: {
+        'Ssid': utf8.encode(ssid),
+        'Strength': strength,
+        'Flags': flags,
+        'WpaFlags': wpa,
+        'RsnFlags': rsn,
+        'Mode': mode,
+      },
+    };
+  }
+
+  String profile(
+    String id,
+    String type, {
+    String? ssid,
+    String? mode,
+    int? active,
+  }) {
+    final path = '$nmPath/Settings/$id';
+    tree[path] = {nmProfile: <String, Object?>{}};
+    profileSettings[path] = {
+      'connection': {'type': type, 'id': id, 'uuid': 'uuid-$id'},
+      if (ssid != null)
+        '802-11-wireless': {
+          'ssid': utf8.encode(ssid),
+          if (mode != null) 'mode': mode,
+        },
+    };
+    if (active != null) _activation(path, active);
+    return path;
+  }
+
+  String _activation(String profile, int state) {
+    final path = profile.replaceFirst('Settings', 'ActiveConnection');
+    tree[path] = {
+      nmActive: {'Connection': profile, 'State': state},
+    };
+    return path;
+  }
+
+  void announce() => _changes.add(null);
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<DBusObjects> objects() async =>
+      down ? throw StateError('no NetworkManager') : Map.of(tree);
+
+  @override
+  Future<DBusInterfaces> settings(String path) async =>
+      profileSettings[path] ?? (throw StateError('gone'));
+
+  String _activate(String profile) {
+    final path = _activation(profile, _activating);
+    final reached = outcome;
+    if (reached != null) {
+      // As the real one: a failed activation is removed.
+      scheduleMicrotask(() {
+        reached == _activated
+            ? _activation(profile, _activated)
+            : tree.remove(path);
+        announce();
+      });
+    }
+    return path;
+  }
+
+  @override
+  Future<String> activate(String profile, {String? device}) async {
+    calls.add('activate $profile on $device');
+    return _activate(profile);
+  }
+
+  @override
+  Future<({String profile, String active})> addWifi({
+    required String device,
+    required String accessPoint,
+    String? keyManagement,
+    String? password,
+  }) async {
+    calls.add('add $accessPoint $keyManagement $password');
+    final path = profile('new', '802-11-wireless', ssid: 'added');
+    return (profile: path, active: _activate(path));
+  }
+
+  @override
+  Future<void> deactivate(String active) async {
+    calls.add('deactivate $active');
+    tree.remove(active);
+    announce();
+  }
+
+  @override
+  Future<void> delete(String profile) async {
+    calls.add('delete $profile');
+    tree.remove(profile);
+  }
+
+  @override
+  Future<void> requestScan(String device) async {
+    calls.add('scan $device');
+    if (scanRefused) throw StateError('Scanning not allowed');
+  }
+
+  @override
+  Future<void> close() async => calls.add('close');
+}
+
+Matcher _says(String message) => throwsA(
+  isA<NetworkException>().having((e) => e.message, 'message', message),
+);
+
+void main() {
+  late _FakeSource source;
+  setUp(() => source = _FakeSource());
+
+  group('Wi-Fi', () {
+    late LinuxWifi wifi;
+    setUp(() {
+      wifi = LinuxWifi(source);
+      source.wifiDevice();
+    });
+
+    Future<List<WifiNetwork>> networks() async =>
+        (await wifi.watch().first as WifiReady).networks;
+
+    test(
+      'one row per name, strongest signal, in use then saved first',
+      () async {
+        source
+          ..accessPoint('1', 'Zoo', strength: 90)
+          ..accessPoint('2', 'Alpha', strength: 20)
+          ..accessPoint('3', 'Alpha', strength: 45)
+          ..accessPoint('4', 'Saved', strength: 10)
+          ..accessPoint('5', 'Used', strength: 10)
+          ..accessPoint('6', '')
+          ..accessPoint('7', 'Ad hoc', mode: 1)
+          ..profile('s', '802-11-wireless', ssid: 'Saved')
+          ..profile('u', '802-11-wireless', ssid: 'Used', active: _activated)
+          ..profile('h', '802-11-wireless', ssid: 'Zoo', mode: 'ap');
+        expect(await networks(), const [
+          WifiNetwork(
+            ssid: 'Used',
+            bars: 1,
+            saved: true,
+            link: ConnectionLink.connected,
+          ),
+          WifiNetwork(ssid: 'Saved', bars: 1, saved: true),
+          WifiNetwork(ssid: 'Alpha', bars: 2),
+          WifiNetwork(ssid: 'Zoo'),
+        ]);
+      },
+    );
+
+    test('what each kind of access point asks for', () async {
+      source
+        ..accessPoint('1', 'a-open', flags: 0, rsn: 0)
+        ..accessPoint('2', 'b-owe', rsn: 0x800)
+        ..accessPoint('3', 'c-wpa2')
+        ..accessPoint('4', 'd-wpa3', rsn: 0x400)
+        ..accessPoint('5', 'e-wep', rsn: 0)
+        ..accessPoint('6', 'f-login', rsn: 0x200);
+      expect((await networks()).map((n) => n.security), [
+        WifiSecurity.open,
+        WifiSecurity.open,
+        WifiSecurity.password,
+        WifiSecurity.password,
+        WifiSecurity.unsupported,
+        WifiSecurity.unsupported,
+      ]);
+    });
+
+    test(
+      'off, without an adapter, unmanaged, without NetworkManager',
+      () async {
+        source.tree[nmPath]![nmService]!['WirelessEnabled'] = false;
+        expect(await wifi.watch().first, const WifiOff());
+        source.wifiDevice(state: 10);
+        expect(await wifi.watch().first, const WifiUnavailable());
+        source.tree.remove(_wlan);
+        expect(await wifi.watch().first, const WifiUnavailable());
+        source.down = true;
+        expect(await wifi.watch().first, const WifiUnavailable());
+      },
+    );
+
+    test('a saved network is activated, without a password', () async {
+      source
+        ..accessPoint('1', 'Home')
+        ..profile('h', '802-11-wireless', ssid: 'Home');
+      await wifi.connect('Home');
+      expect(source.calls, ['activate $nmPath/Settings/h on $_wlan']);
+    });
+
+    test('a new network is saved with what its access point uses', () async {
+      source
+        ..accessPoint('1', 'wpa2')
+        ..accessPoint('2', 'wpa3', rsn: 0x400)
+        ..accessPoint('3', 'open', flags: 0, rsn: 0);
+      await wifi.connect('wpa2', password: 'secret12');
+      await wifi.connect('wpa3', password: 'secret12');
+      await wifi.connect('open');
+      expect(source.calls, [
+        'add $nmPath/AccessPoint/1 wpa-psk secret12',
+        'add $nmPath/AccessPoint/2 sae secret12',
+        'add $nmPath/AccessPoint/3 null null',
+      ]);
+    });
+
+    test('a wrong password is not kept', () async {
+      source
+        ..accessPoint('1', 'Home')
+        ..outcome = 4;
+      await expectLater(
+        wifi.connect('Home', password: 'wrong-one'),
+        _says('Could not connect: check the password'),
+      );
+      expect(source.calls.last, 'delete $nmPath/Settings/new');
+    });
+
+    test('a saved network that fails stays saved', () async {
+      source
+        ..accessPoint('1', 'Home')
+        ..profile('h', '802-11-wireless', ssid: 'Home')
+        ..outcome = 4;
+      await expectLater(
+        wifi.connect('Home'),
+        _says('Could not connect to this network'),
+      );
+      expect(source.calls, hasLength(1));
+    });
+
+    test('an activation that never ends is given up on', () async {
+      Object? error;
+      fakeAsync((async) {
+        source
+          ..accessPoint('1', 'Home')
+          ..profile('h', '802-11-wireless', ssid: 'Home')
+          ..outcome = null;
+        wifi.connect('Home').catchError((Object e) => error = e);
+        async.elapse(nmActivationTimeout - const Duration(seconds: 1));
+        expect(source._changes.hasListener, isTrue);
+        async.elapse(const Duration(seconds: 1));
+        expect(source._changes.hasListener, isFalse);
+      });
+      // Cancelling a subscription completes outside the fake zone.
+      await pumpEventQueue();
+      expect(error, isA<NetworkException>());
+    });
+
+    test('disconnecting keeps the network, forgetting drops it', () async {
+      source
+        ..accessPoint('1', 'Home')
+        ..profile('h', '802-11-wireless', ssid: 'Home', active: _activated);
+      await wifi.disconnect('Home');
+      await wifi.forget('Home');
+      expect(source.calls, [
+        'deactivate $nmPath/ActiveConnection/h',
+        'delete $nmPath/Settings/h',
+      ]);
+    });
+
+    test('a refused search is not a failure, a missing adapter is', () async {
+      source.scanRefused = true;
+      await wifi.scan();
+      source.tree.remove(_wlan);
+      await expectLater(wifi.scan(), _says('Wi-Fi is not available'));
+    });
+
+    test(
+      'out of range',
+      () => expectLater(
+        wifi.connect('Nowhere'),
+        _says('This network is out of range'),
+      ),
+    );
+  });
+
+  group('WireGuard', () {
+    final commands = <List<String>>[];
+    var exitCode = 0;
+    late LinuxWireGuard tunnels;
+    setUp(() {
+      commands.clear();
+      exitCode = 0;
+      tunnels = LinuxWireGuard(
+        source,
+        runner: (exe, args) async {
+          commands.add([exe, ...args]);
+          return ProcessResult(0, exitCode, '', 'refused');
+        },
+      );
+    });
+
+    test('lists the tunnels only, and follows them', () async {
+      source
+        ..profile('work', 'wireguard')
+        ..profile('Home', 'wireguard', active: _activated)
+        ..profile('wifi', '802-11-wireless', ssid: 'x');
+      final seen = StreamIterator(tunnels.watch());
+      await seen.moveNext();
+      expect(
+        seen.current,
+        const WireGuardReady([
+          WireGuardTunnel(
+            id: 'uuid-Home',
+            name: 'Home',
+            link: ConnectionLink.connected,
+          ),
+          WireGuardTunnel(id: 'uuid-work', name: 'work'),
+        ]),
+      );
+      await tunnels.disconnect('uuid-Home');
+      await seen.moveNext();
+      expect(seen.current.tunnels.any((t) => t.isUp), isFalse);
+      await seen.cancel();
+    });
+
+    test('without NetworkManager', () async {
+      source.down = true;
+      expect(await tunnels.watch().first, const WireGuardUnavailable());
+      await expectLater(
+        tunnels.connect('uuid-a'),
+        _says('Could not connect the tunnel'),
+      );
+    });
+
+    test('connects by id, and says so when the tunnel is gone', () async {
+      source.profile('a', 'wireguard');
+      await tunnels.connect('uuid-a');
+      expect(source.calls, ['activate $nmPath/Settings/a on null']);
+      await expectLater(
+        tunnels.connect('uuid-b'),
+        _says('This tunnel no longer exists'),
+      );
+    });
+
+    test('imports through nmcli, the path as one argument', () async {
+      await tunnels.importConfig('/home/me/My files/wg-home.conf');
+      expect(commands.single, [
+        'nmcli',
+        'connection',
+        'import',
+        'type',
+        'wireguard',
+        'file',
+        '/home/me/My files/wg-home.conf',
+      ]);
+    });
+
+    test('refuses a bad or a taken name before running anything', () async {
+      source.profile('home', 'wireguard');
+      await expectLater(
+        tunnels.importConfig('/x/home.conf'),
+        _says('A tunnel already has this name'),
+      );
+      for (final name in ['my tunnel', 'a-name-far-too-long']) {
+        await expectLater(
+          tunnels.importConfig('/x/$name.conf'),
+          _says('Rename the file: 15 characters at most, without spaces'),
+        );
+      }
+      expect(commands, isEmpty);
+      exitCode = 1;
+      await expectLater(
+        tunnels.importConfig('/x/broken.conf'),
+        _says('Could not import this configuration'),
+      );
+    });
+  });
+
+  test('every message of the backends exists in French', () {
+    const french = AppStrings('fr');
+    final messages = RegExp(
+      r"(?:nmGuard|NetworkException)\(\s*(?:password == null\s*\? )?'([^']+)'(?:\s*: '([^']+)')?",
+    );
+    final found = <String>[];
+    for (final name in [
+      'linux_wifi',
+      'linux_wireguard',
+      'wifi_port',
+      'wireguard_port',
+    ]) {
+      final code = File(
+        'lib/src/features/network/application/$name.dart',
+      ).readAsStringSync();
+      for (final match in messages.allMatches(code)) {
+        found.addAll([?match.group(1), ?match.group(2)]);
+      }
+    }
+    expect(found, hasLength(greaterThan(14)));
+    for (final message in found) {
+      expect(french.text(message), isNot(message));
+    }
+  });
+}
