@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_por
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
+import 'package:switch_launcher/src/shared/system/dbus_values.dart';
 
 const _bluezService = 'org.bluez';
 const _adapterInterface = 'org.bluez.Adapter1';
@@ -55,7 +56,7 @@ final class BluezPropertiesChanged extends BluezEvent {
 
 /// Abstract BlueZ D-Bus boundary injected into [LinuxBluetooth].
 abstract interface class BluezSource {
-  Future<Map<String, Map<String, Map<String, Object?>>>> getManagedObjects();
+  Future<DBusObjects> getManagedObjects();
 
   Stream<BluezEvent> get events;
 
@@ -86,18 +87,15 @@ class DBusBluezSource implements BluezSource {
       DBusRemoteObject(_bus, name: _bluezService, path: DBusObjectPath(path));
 
   @override
-  Future<Map<String, Map<String, Map<String, Object?>>>>
-  getManagedObjects() async {
+  Future<DBusObjects> getManagedObjects() async {
     final manager = DBusRemoteObjectManager(
       _bus,
       name: _bluezService,
       path: DBusObjectPath('/'),
     );
-    final raw = await manager.getManagedObjects().timeout(_actionTimeout);
-    return {
-      for (final entry in raw.entries)
-        entry.key.value: _decodeInterfaces(entry.value),
-    };
+    return decodeDBusObjects(
+      await manager.getManagedObjects().timeout(_actionTimeout),
+    );
   }
 
   @override
@@ -143,14 +141,9 @@ class DBusBluezSource implements BluezSource {
     }
     final path = _stringPath(signal.values[0]);
     if (signal.name == 'InterfacesAdded') {
-      final raw = signal.values[1].asDict();
-      final interfaces = <String, Map<String, Object?>>{
-        for (final entry in raw.entries)
-          entry.key.asString(): _decodeProperties(
-            entry.value.asStringVariantDict(),
-          ),
-      };
-      _events.add(BluezInterfacesAdded(path, interfaces));
+      _events.add(
+        BluezInterfacesAdded(path, decodeDBusInterfaces(signal.values[1])),
+      );
     } else if (signal.name == 'InterfacesRemoved') {
       final interfaces = signal.values[1].asStringArray().toList(
         growable: false,
@@ -169,7 +162,9 @@ class DBusBluezSource implements BluezSource {
         interfaceName != _batteryInterface) {
       return;
     }
-    final changed = _decodeProperties(signal.values[1].asStringVariantDict());
+    final changed = decodeDBusProperties(
+      signal.values[1].asStringVariantDict(),
+    );
     final invalidated = signal.values[2].asStringArray().toList(
       growable: false,
     );
@@ -271,36 +266,6 @@ class DBusBluezSource implements BluezSource {
     await _client?.close();
     _client = null;
   }
-
-  static Map<String, Map<String, Object?>> _decodeInterfaces(
-    Map<String, Map<String, DBusValue>> raw,
-  ) {
-    return {
-      for (final entry in raw.entries)
-        entry.key: _decodeProperties(entry.value),
-    };
-  }
-
-  static Map<String, Object?> _decodeProperties(Map<String, DBusValue> raw) {
-    return {for (final entry in raw.entries) entry.key: _decode(entry.value)};
-  }
-
-  static Object? _decode(DBusValue value) => switch (value) {
-    DBusVariant(:final value) => _decode(value),
-    DBusObjectPath(:final value) => value,
-    DBusBoolean(:final value) => value,
-    DBusByte(:final value) => value,
-    DBusInt16(:final value) => value,
-    DBusUint16(:final value) => value,
-    DBusInt32(:final value) => value,
-    DBusUint32(:final value) => value,
-    DBusInt64(:final value) => value,
-    DBusUint64(:final value) => value,
-    DBusDouble(:final value) => value,
-    DBusString(:final value) => value,
-    DBusArray(:final children) => children.map(_decode).toList(growable: false),
-    _ => value.toNative(),
-  };
 
   static String _stringPath(DBusValue value) =>
       value is DBusObjectPath ? value.value : value.asString();
@@ -652,10 +617,7 @@ class LinuxBluetooth implements BluetoothPort {
     } on BluetoothException {
       rethrow;
     } on Object catch (error) {
-      throw BluetoothException(
-        'Could not pair Bluetooth controller',
-        cause: error,
-      );
+      throw BluetoothException('Could not pair Bluetooth device', cause: error);
     } finally {
       if (_busyAddress == address) _busyAddress = null;
       _publishState();
@@ -676,7 +638,7 @@ class LinuxBluetooth implements BluetoothPort {
       rethrow;
     } on Object catch (error) {
       throw BluetoothException(
-        'Could not connect Bluetooth controller',
+        'Could not connect Bluetooth device',
         cause: error,
       );
     } finally {
@@ -699,7 +661,7 @@ class LinuxBluetooth implements BluetoothPort {
       rethrow;
     } on Object catch (error) {
       throw BluetoothException(
-        'Could not disconnect Bluetooth controller',
+        'Could not disconnect Bluetooth device',
         cause: error,
       );
     } finally {
@@ -722,7 +684,7 @@ class LinuxBluetooth implements BluetoothPort {
       rethrow;
     } on Object catch (error) {
       throw BluetoothException(
-        'Could not forget Bluetooth controller',
+        'Could not forget Bluetooth device',
         cause: error,
       );
     } finally {

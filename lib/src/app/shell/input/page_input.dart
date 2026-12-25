@@ -5,7 +5,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/app/shell/input/game_config_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
-import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
+import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_actions.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
@@ -366,7 +366,7 @@ class ControllersInput extends ShellInput {
 
   final ShellRoutes _routes;
 
-  BluetoothPort get _bluetooth => ref.read(bluetoothPortProvider);
+  BluetoothActions get _bluetooth => ref.read(bluetoothActionsProvider);
 
   void handle(NavKey key) {
     final nav = ref.read(controllersNavigationProvider.notifier);
@@ -384,7 +384,7 @@ class ControllersInput extends ShellInput {
       case NavKey.y:
         if (btState is BluetoothReady) {
           sfx(SoundEffect.select);
-          run(_toggleScan(btState));
+          run(_bluetooth.toggleScan());
         } else {
           sfx(SoundEffect.boundary);
         }
@@ -405,24 +405,14 @@ class ControllersInput extends ShellInput {
           return;
         }
         sfx(SoundEffect.select);
-        run(
-          _btAction(
-            () => _bluetooth.disconnect(bluetooth.address),
-            successKey: 'Controller disconnected',
-          ),
-        );
+        run(_bluetooth.disconnect(bluetooth.address));
       case BluetoothActionItem():
         if (btState is BluetoothPoweredOff) {
           sfx(SoundEffect.select);
-          run(
-            _btAction(
-              () => _bluetooth.setPowered(powered: true),
-              successKey: 'Bluetooth turned on',
-            ),
-          );
+          run(_bluetooth.powerOn());
         } else if (btState is BluetoothReady) {
           sfx(SoundEffect.select);
-          run(_toggleScan(btState));
+          run(_bluetooth.toggleScan());
         } else {
           sfx(SoundEffect.boundary);
         }
@@ -432,28 +422,7 @@ class ControllersInput extends ShellInput {
           return;
         }
         sfx(SoundEffect.select);
-        if (device.connected) {
-          run(
-            _btAction(
-              () => _bluetooth.disconnect(device.address),
-              successKey: 'Controller disconnected',
-            ),
-          );
-        } else if (device.paired) {
-          run(
-            _btAction(
-              () => _bluetooth.connect(device.address),
-              successKey: 'Controller connected',
-            ),
-          );
-        } else {
-          run(
-            _btAction(
-              () => _bluetooth.pairAndConnect(device.address),
-              successKey: 'Controller paired and connected',
-            ),
-          );
-        }
+        run(_bluetooth.activate(device));
       case null:
         sfx(SoundEffect.boundary);
         say('No controllers detected.');
@@ -471,12 +440,7 @@ class ControllersInput extends ShellInput {
     };
     if (forgetAddress != null && busy != forgetAddress) {
       sfx(SoundEffect.select);
-      run(
-        _btAction(
-          () => _bluetooth.remove(forgetAddress),
-          successKey: 'Controller forgotten',
-        ),
-      );
+      run(_bluetooth.forget(forgetAddress));
       return;
     }
     sfx(SoundEffect.select);
@@ -484,24 +448,6 @@ class ControllersInput extends ShellInput {
       input.rescan();
     } catch (exception) {
       ref.read(controllersErrorProvider.notifier).report(exception);
-    }
-  }
-
-  Future<void> _toggleScan(BluetoothReady state) => _btAction(
-    state.scanning ? _bluetooth.stopDiscovery : _bluetooth.startDiscovery,
-  );
-
-  Future<void> _btAction(
-    Future<void> Function() action, {
-    String? successKey,
-  }) async {
-    try {
-      await action();
-      if (successKey != null) say(successKey);
-    } on BluetoothException catch (e) {
-      error(strings.text(e.messageKey));
-    } catch (_) {
-      error(strings.text('Bluetooth error'));
     }
   }
 }

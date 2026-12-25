@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class _FakeBluetoothPort implements BluetoothPort {
@@ -317,6 +318,12 @@ void main() {
     await tester.pump();
     expect(bt.calls, contains('pairAndConnect:AA:BB:CC:DD:EE:FF'));
     expect(find.text('72 %'), findsOneWidget);
+    expect(
+      container.read(toastProvider)?.message,
+      'Device paired and connected',
+    );
+    // Past the life of the toast.
+    await tester.pump(const Duration(seconds: 5));
   });
 
   test(

@@ -444,10 +444,10 @@ const _fr = <String, String>{
   'Disconnect': 'Déconnecter',
   'Forget': 'Oublier',
   'Bluetooth turned on': 'Bluetooth activé',
-  'Controller connected': 'Manette connectée',
-  'Controller disconnected': 'Manette déconnectée',
-  'Controller paired and connected': 'Manette appairée et connectée',
-  'Controller forgotten': 'Manette oubliée',
+  'Device connected': 'Appareil connecté',
+  'Device disconnected': 'Appareil déconnecté',
+  'Device paired and connected': 'Appareil appairé et connecté',
+  'Device forgotten': 'Appareil oublié',
   'Bluetooth error': 'Erreur Bluetooth',
   'Bluetooth adapter unavailable': 'Adaptateur Bluetooth indisponible',
   'Bluetooth device not found': 'Appareil Bluetooth introuvable',
@@ -459,14 +459,75 @@ const _fr = <String, String>{
       'Impossible de lancer la recherche Bluetooth',
   'Could not stop Bluetooth scan':
       'Impossible d’arrêter la recherche Bluetooth',
-  'Could not pair Bluetooth controller':
-      'Impossible d’appairer la manette Bluetooth',
-  'Could not connect Bluetooth controller':
-      'Impossible de connecter la manette Bluetooth',
-  'Could not disconnect Bluetooth controller':
-      'Impossible de déconnecter la manette Bluetooth',
-  'Could not forget Bluetooth controller':
-      'Impossible d’oublier la manette Bluetooth',
+  'Could not pair Bluetooth device':
+      'Impossible d’appairer l’appareil Bluetooth',
+  'Could not connect Bluetooth device':
+      'Impossible de connecter l’appareil Bluetooth',
+  'Could not disconnect Bluetooth device':
+      'Impossible de déconnecter l’appareil Bluetooth',
+  'Could not forget Bluetooth device':
+      'Impossible d’oublier l’appareil Bluetooth',
+  'Connections': 'Connexions',
+  'VPN': 'VPN',
+  'WireGuard': 'WireGuard',
+  'Wi-Fi networks': 'Réseaux Wi-Fi',
+  'Bluetooth devices': 'Appareils Bluetooth',
+  'Not connected': 'Non connecté',
+  'Turn on Wi-Fi': 'Activer le Wi-Fi',
+  'Search for networks': 'Rechercher des réseaux',
+  'Search for devices': 'Rechercher des appareils',
+  'Import a configuration…': 'Importer une configuration…',
+  'Searching for networks…': 'Recherche de réseaux…',
+  'No network found': 'Aucun réseau trouvé',
+  'Networks in range appear here.': 'Les réseaux à portée apparaissent ici.',
+  'No device found': 'Aucun appareil trouvé',
+  'Put the device in pairing mode, then search for it.':
+      'Mettez l’appareil en mode appairage, puis lancez la recherche.',
+  'No tunnel': 'Aucun tunnel',
+  'Pick the .conf file given by your VPN: its name becomes the name of the tunnel.':
+      'Choisissez le fichier .conf fourni par votre VPN : son nom devient celui du tunnel.',
+  'No Wi-Fi adapter, or NetworkManager does not run here.':
+      'Aucun adaptateur Wi-Fi, ou NetworkManager n’est pas lancé.',
+  'No Bluetooth adapter, or BlueZ does not run here.':
+      'Aucun adaptateur Bluetooth, ou BlueZ n’est pas lancé.',
+  'NetworkManager does not run here.': 'NetworkManager n’est pas lancé.',
+  'Saved': 'Enregistré',
+  'Open network': 'Réseau ouvert',
+  'Secured network': 'Réseau protégé',
+  'Needs a login: not supported': 'Demande un identifiant : non pris en charge',
+  'In progress…': 'En cours…',
+  'Choose a WireGuard configuration': 'Choisir une configuration WireGuard',
+  'No .conf file': 'Aucun fichier .conf',
+  'A Wi-Fi password has 8 characters or more':
+      'Un mot de passe Wi-Fi fait au moins 8 caractères',
+  'Forget this network?': 'Oublier ce réseau ?',
+  'Forget this device?': 'Oublier cet appareil ?',
+  'Remove this tunnel?': 'Supprimer ce tunnel ?',
+  'Network forgotten': 'Réseau oublié',
+  'Tunnel imported': 'Tunnel importé',
+  'Tunnel removed': 'Tunnel supprimé',
+  'Wi-Fi networks cannot be managed on this machine':
+      'Les réseaux Wi-Fi ne peuvent pas être gérés sur cette machine',
+  'WireGuard cannot be managed on this machine':
+      'WireGuard ne peut pas être géré sur cette machine',
+  'Wi-Fi is not available': 'Le Wi-Fi n’est pas disponible',
+  'Could not search for networks': 'Impossible de rechercher les réseaux',
+  'Could not connect to this network': 'Impossible de se connecter à ce réseau',
+  'Could not connect: check the password':
+      'Connexion impossible : vérifiez le mot de passe',
+  'This network is out of range': 'Ce réseau est hors de portée',
+  'Could not disconnect from this network':
+      'Impossible de se déconnecter de ce réseau',
+  'Could not forget this network': 'Impossible d’oublier ce réseau',
+  'This tunnel no longer exists': 'Ce tunnel n’existe plus',
+  'Could not connect the tunnel': 'Impossible de connecter le tunnel',
+  'Could not disconnect the tunnel': 'Impossible de déconnecter le tunnel',
+  'Could not import this configuration':
+      'Impossible d’importer cette configuration',
+  'A tunnel already has this name': 'Un tunnel porte déjà ce nom',
+  'Rename the file: 15 characters at most, without spaces':
+      'Renommez le fichier : 15 caractères au plus, sans espace',
+  'Could not remove the tunnel': 'Impossible de supprimer le tunnel',
   'Test inputs': 'Tester les entrées',
   'Press the Guide button now.': 'Appuyez maintenant sur le bouton Guide.',
   'Reassign Guide button': 'Réassigner le bouton Guide',

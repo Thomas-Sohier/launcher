@@ -382,7 +382,7 @@ void main() {
         isA<BluetoothException>().having(
           (e) => e.messageKey,
           'messageKey',
-          'Could not connect Bluetooth controller',
+          'Could not connect Bluetooth device',
         ),
       ),
     );
