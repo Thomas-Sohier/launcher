@@ -1,0 +1,51 @@
+# Changelog
+
+## 0.1.0 — 2026-12-25
+
+Nouveautés :
+
+- mise à jour : n'accepter que les releases signées
+- release : publication locale avec montée de version automatique
+- mise à jour : versions côte à côte, rollback fiable et installateur dans l'archive
+- legion-go,qol : blindage session, diagnostic/secours, correctifs et QoL console
+- paramètres,menu rapide : Wi-Fi, Bluetooth et WireGuard
+- réseau : Wi-Fi et WireGuard par NetworkManager
+- embedder : pointeur, tactile, molette et curseur
+- embedder : envoyer flutter/lifecycle selon le focus clavier
+- embedder : clavier sous Wayland et X11
+- embedder : cadencer Wayland sur wl_surface_frame
+- embedder : répondre au vsync à la fréquence de l'écran
+- legion,quick-menu,embedder : batterie C++, alerte manette, refonte menu rapide et resize dynamique X11
+- … et 92 autres changements
+
+Corrections :
+
+- deploy : rallumer les écrans après la mort du launcher
+- veille,dock : écrire tous les écrans dès la création de l'arbitre
+- bluetooth : retirer le signal de l'état et du tri des appareils
+- bluetooth : ne plus publier un état égal au précédent
+- deploy : le service systemd est le seul lanceur sous Sway
+- bench : remettre la fenêtre du Guide au-dessus avant la capture X11
+- embedder : suivre l'échelle de l'écran de l'accueil
+- embedder : ouvrir le Guide sur l'écran de la vue principale
+- embedder : envoyer les langues du système au moteur
+- bench : couper aussi le bus système
+- manettes : garder le curseur sur le même appareil pendant une recherche
+- bench : partie home du banc de rebuilds
+- … et 62 autres changements
+
+Améliorations :
+
+- bluetooth : actions et décodage D-Bus partagés
+- guide : retirer SurfaceTrace et le dessin du Guide masqué
+- guide : retirer aboveApplicationsOnly
+- linux : supprimer le runner GTK
+- guide : ne plus reconstruire l'accueil à la première ouverture du Guide
+- deploy : deploy_legion.sh ne déploie plus que l'embedder
+- deploy : une seule session Bazzite, avec l'embedder
+- deploy : installer l'embedder sur le PC Debian / Sway
+- embedder : retirer les accesseurs sans appelant
+- embedder : un seul état par vue, partagé entre les deux threads
+- tool : le banc de la fenêtre Guide ne mesure que l'embedder
+- tool : le banc de reconstructions tourne sur l'embedder natif
+- … et 63 autres changements
