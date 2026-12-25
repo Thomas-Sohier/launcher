@@ -64,6 +64,9 @@ class _FakeLibrary implements GameLibraryPort {
   }
 
   @override
+  Future<List<String>> wireGuardConfigs(String folder) async => const [];
+
+  @override
   Future<List<String>> images(String folder) async {
     final children = _tree[folder];
     if (children == null) throw const GameLibraryException('Permission denied');

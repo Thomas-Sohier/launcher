@@ -13,6 +13,7 @@ import 'package:switch_launcher/src/features/controllers/application/controllers
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
@@ -100,6 +101,8 @@ class SettingsInput extends ShellInput {
                 _activateFolderRow(rowIndex);
               case GameConfigSubPage():
                 break;
+              case ConnectionsSubPage(:final list):
+                _activateConnection(list, rowIndex);
               case SubMenuSubPage():
                 _activateRow(nav.row);
               case null when nav.category.listsApplications:
@@ -109,11 +112,19 @@ class SettingsInput extends ShellInput {
             }
         }
       case NavKey.y:
-        if (nav.cursor case ContentCursor(
-          :final rowIndex,
-          subPage: ApplicationSubPage(:final id),
-        )) {
-          _clear(id, kApplicationRows[rowIndex]);
+        switch (nav.cursor) {
+          case ContentCursor(
+            :final rowIndex,
+            subPage: ApplicationSubPage(:final id),
+          ):
+            _clear(id, kApplicationRows[rowIndex]);
+          case ContentCursor(
+            :final rowIndex,
+            subPage: ConnectionsSubPage(:final list),
+          ):
+            _forgetConnection(list, rowIndex);
+          default:
+            break;
         }
       case NavKey.b:
         sfx(SoundEffect.back);
@@ -200,6 +211,45 @@ class SettingsInput extends ShellInput {
         RemoveConfirmState(RemoveTarget.gameFolder, folder, name: folder),
       );
     }
+  }
+
+  ConnectionEntry? _connection(ConnectionList list, int index) =>
+      ref.read(connectionEntriesProvider(list)).elementAtOrNull(index);
+
+  void _activateConnection(ConnectionList list, int index) {
+    final entry = _connection(list, index);
+    if (entry == null || connectionActionLabel(entry) == null) {
+      return sfx(SoundEffect.boundary);
+    }
+    sfx(SoundEffect.select);
+    run(ref.read(connectionActionsProvider).activate(entry));
+  }
+
+  /// Y asks before forgetting a saved network, device or tunnel.
+  void _forgetConnection(ConnectionList list, int index) {
+    final entry = _connection(list, index);
+    if (entry == null || !entry.canForget) return sfx(SoundEffect.boundary);
+    final prompt = switch (entry) {
+      WifiEntry(:final network) => RemoveConfirmState(
+        RemoveTarget.wifiNetwork,
+        network.ssid,
+        name: network.ssid,
+      ),
+      BluetoothEntry(:final device) => RemoveConfirmState(
+        RemoveTarget.bluetoothDevice,
+        device.address,
+        name: device.name,
+      ),
+      TunnelEntry(:final tunnel) => RemoveConfirmState(
+        RemoveTarget.wireGuardTunnel,
+        tunnel.id,
+        name: tunnel.name,
+      ),
+      CommandEntry() => null,
+    };
+    if (prompt == null) return;
+    sfx(SoundEffect.select);
+    modal.show(prompt);
   }
 
   void _activateApplicationRow(String id, ApplicationRowDef row) {
@@ -355,6 +405,8 @@ class FileBrowserInput extends ShellInput {
           panel.target!,
           (e) => e.copyWith(cwd: path),
         );
+      case FolderPicker.wireGuardConfig:
+        await ref.read(connectionActionsProvider).importTunnel(path);
       case FolderPicker.avatar:
         await actions.setAvatarPicture(path);
     }

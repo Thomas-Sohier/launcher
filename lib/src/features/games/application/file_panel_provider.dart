@@ -93,6 +93,9 @@ class FilePanelNotifier extends Notifier<FilePanel?> {
               FolderPicker.applicationImage => await library.images(folder),
               FolderPicker.application || FolderPicker.applicationFile =>
                 await library.applications(folder),
+              FolderPicker.wireGuardConfig => await library.wireGuardConfigs(
+                folder,
+              ),
             };
       if (!ref.mounted || request != _request) return;
       final index = focus == null ? -1 : folders.indexOf(focus);

@@ -144,6 +144,8 @@ their respective publishers; no game is provided with this project.</sub>
   1-line **Wi-Fi**, **Bluetooth** and **Airplane**
   pills (**A** toggles; enabling Airplane mode asks for a second **A** within
   4 s to avoid cutting Bluetooth by mistake; airplane = all radios off),
+  a **WireGuard** line once a tunnel exists (← / →: *Turned off* or one tunnel, only
+  one at a time),
   inline toggle switches for on/off options and, under *Advanced*,
   **Touchpad** / **Gyroscope** pills (only with InputPlumber; the choice is
   remembered and restored after sleep or a restart). On *Graphics*, an active pipeline micro-bar summarises
@@ -215,6 +217,22 @@ their respective publishers; no game is provided with this project.</sub>
   the built-in gamepad (hybrid input with synchronized isolation), special
   Legion buttons route exclusively to D-Bus without leaking inputs to games, and
   Guide button remapping is hidden when the backend does not support learning.
+
+- **Connections** (*Settings › Connections*, Linux):
+  - *Wi-Fi* and *Bluetooth* switches, the same as in the quick menu.
+  - *Wi-Fi networks*: the networks in range, the one in use then the saved ones
+    first. **A** connects or disconnects (the password is typed on the virtual
+    keyboard, a refused one is not kept), **Y** forgets. Hidden networks, WEP
+    and networks with a login (enterprise, eduroam) are not supported.
+  - *Bluetooth devices*: search, pair, connect, disconnect and forget any
+    device, headsets included; the same actions as in *Controllers*.
+  - *WireGuard*: *Import a configuration…* picks the `.conf` file of your VPN.
+    Its name becomes the name of the tunnel (15 characters at most, no spaces).
+    **A** connects or disconnects a tunnel, **Y** removes it. An imported tunnel
+    connects at once, and again when the machine starts.
+
+  Wi-Fi networks and tunnels are kept by NetworkManager, not by the launcher;
+  without it, the lists say so.
 
 ### Library & sources
 - **PC games (local folders)**: add your folders in *Settings › Library › Local
@@ -602,6 +620,8 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Missing game or cover | Folder in `game_folders`, depth ≤ 6, picture named `cover`/`poster`/`boxart`/`folder`/the game's name/`icon` (PNG/JPEG/WebP), then *Scan folders again* |
 | Power menu has no effect | Polkit rule `/etc/polkit-1/rules.d/50-switch-launcher.rules` installed by `./deploy/install.sh system` |
 | Controller battery missing | A driver exposing `/sys/class/power_supply/*` with the `Device` scope (e.g. `xpadneo` over Bluetooth) |
+| *Wi-Fi networks* or *WireGuard* shows "Unavailable" | NetworkManager must run and manage the adapter: `nmcli device` must not list it as `unmanaged` |
+| Connecting to a network or importing a tunnel is refused | The session needs NetworkManager's rights: `nmcli general permissions` (`settings.modify`, `network-control`), and `NetworkManager` in `launcher.log` |
 | Network / battery icon stuck | Falls back to polling (5 s network, 15 s controllers) when netlink events are unavailable |
 
 ---

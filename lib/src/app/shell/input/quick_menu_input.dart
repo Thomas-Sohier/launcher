@@ -10,6 +10,7 @@ import 'package:switch_launcher/src/features/audio/application/audio_route_port.
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/controllers/application/controller_profile_editor.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
+import 'package:switch_launcher/src/features/network/application/network_exception.dart';
 import 'package:switch_launcher/src/features/overlay/application/overlay_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
@@ -29,6 +30,7 @@ import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -437,6 +439,8 @@ class QuickMenuInput extends ShellInput {
       switch (row) {
         case QuickRow.audioOutput:
           await ref.read(audioRoutesProvider.notifier).step(direction);
+        case QuickRow.wireGuard:
+          await ref.read(wireGuardProvider.notifier).step(direction);
         case QuickRow.epp:
           await perf.serialize(() async {
             await perf.prepare();
@@ -489,6 +493,8 @@ class QuickMenuInput extends ShellInput {
     } on EnhancementException catch (error) {
       _failed(error.message);
     } on AudioRouteException catch (error) {
+      _failed(error.message);
+    } on NetworkException catch (error) {
       _failed(error.message);
     } on EppException catch (error) {
       _failed(error.message);

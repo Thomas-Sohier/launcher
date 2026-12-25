@@ -6,6 +6,7 @@
 // watch the derived providers. No I/O, no Sway, no FFI here.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -15,10 +16,12 @@ import 'package:switch_launcher/src/features/games/application/file_panel_provid
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
@@ -150,6 +153,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       (i) => i,
     ),
     GameConfigSubPage() => const [],
+    ConnectionsSubPage(:final list) => List.generate(
+      ref.read(connectionEntriesProvider(list)).length,
+      (i) => i,
+    ),
     ApplicationSubPage(:final id) => _applicationRows(_entry(id)),
   };
 
@@ -170,7 +177,9 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     final editable = switch (cursor.subPage) {
       null || SubMenuSubPage() => state.row?.editor != null,
       ApplicationSubPage() => kApplicationRows[cursor.rowIndex].editor != null,
-      GameFoldersSubPage() || GameConfigSubPage() => false,
+      GameFoldersSubPage() ||
+      GameConfigSubPage() ||
+      ConnectionsSubPage() => false,
     };
     if (!editable) return false;
     state = state.doing(EditingValue(value));
@@ -205,6 +214,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
               );
       case GameFoldersSubPage():
       case GameConfigSubPage():
+      case ConnectionsSubPage():
         next = null;
     }
     if (next == null || next == value) return false;
@@ -305,6 +315,29 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   /// Opens the global Game configuration sub-page inside the Settings tree.
   bool openGameConfig() => _open(GameConfigSubPage.new);
 
+  /// Opens one of the connection lists, from its row.
+  bool openConnections(ConnectionList list) =>
+      _open((row) => ConnectionsSubPage(list, row));
+
+  /// The rows of [list] changed: the cursor stays on the same network, device
+  /// or tunnel, so A never reaches another one. One that is gone leaves it in
+  /// place.
+  void followConnections(
+    ConnectionList list,
+    List<ConnectionEntry> previous,
+    List<ConnectionEntry> next,
+  ) {
+    final row = state.rowIndex;
+    final page = state.subPage;
+    if (row == null || page is! ConnectionsSubPage || page.list != list) return;
+    final key = previous.elementAtOrNull(row)?.key;
+    final moved = next.indexWhere((entry) => entry.key == key);
+    final target = moved >= 0
+        ? moved
+        : math.min(row, math.max(0, next.length - 1));
+    if (target != row) state = state.onRow(target);
+  }
+
   /// Opens the declarative sub-menu belonging to the focused row.
   bool openSubMenu() {
     final parent = state.row;
@@ -366,6 +399,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
         _clampRow(config.allEntries.length);
       case ApplicationSubPage():
       case GameConfigSubPage():
+      case ConnectionsSubPage():
       case SubMenuSubPage():
       case null:
         break;
@@ -436,6 +470,29 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
   }
 }
 
+/// The rows of a connection list, followed while something shows them.
+final connectionEntriesProvider = Provider.autoDispose
+    .family<List<ConnectionEntry>, ConnectionList>(
+      (ref, list) => switch (list) {
+        ConnectionList.wifi => wifiEntries(ref.watch(wifiStateProvider)),
+        ConnectionList.bluetooth => bluetoothEntries(
+          ref.watch(bluetoothStateProvider),
+        ),
+        ConnectionList.wireGuard => tunnelEntries(ref.watch(wireGuardProvider)),
+      },
+    );
+
+/// Keeps the cursor on its entry while the list is on screen.
+final connectionCursorProvider = Provider.autoDispose
+    .family<void, ConnectionList>((ref, list) {
+      ref.listen(
+        connectionEntriesProvider(list),
+        (previous, next) => ref
+            .read(settingsNavProvider.notifier)
+            .followConnections(list, previous ?? const [], next),
+      );
+    });
+
 /// Ce que la machine sait faire : décide des lignes présentes.
 final machineCapabilitiesProvider = Provider.autoDispose<MachineCapabilities>((
   ref,
@@ -484,6 +541,10 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     ),
   );
 
+  // Both follow the system while Settings is open.
+  ref.watch(connectivityFollowerProvider);
+  ref.watch(wireGuardFollowerProvider);
+
   return SettingsView(
     guideBinding: guideBinding,
     gamepadCount: gamepadCount,
@@ -504,5 +565,9 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     address: address,
     capabilities: ref.watch(machineCapabilitiesProvider),
     chargeLimit: ref.watch(chargeLimitProvider),
+    radios: ref.watch(connectivityProvider),
+    wifi: ref.watch(wifiStateProvider),
+    bluetooth: ref.watch(bluetoothStateProvider),
+    wireGuard: ref.watch(wireGuardProvider),
   );
 });

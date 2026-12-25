@@ -33,8 +33,11 @@ lib/src/
         home_screen.dart          composition de présentation
         widgets/                  dock, carrousel, indicateur, barre d'état
     network/
-      models/                     NetworkStatus (filaire, Wi-Fi, hors ligne, inconnu)
-      application/                network_port.dart, linux_network.dart
+      models/                     NetworkStatus (filaire, Wi-Fi, hors ligne, inconnu),
+                                  WifiState, WireGuardState
+      application/                network_port.dart, linux_network.dart ; wifi_port.dart,
+                                  wireguard_port.dart et leurs implémentations
+                                  NetworkManager
     overlay/
       models/                     OverlayChoice
       application/                overlay_provider.dart
@@ -154,6 +157,8 @@ catégorie dans le panneau de contenu ; la barre latérale reste.
   (`application_schema.dart`) et réutilisent `SettingRow` ; les valeurs à
   plusieurs choix passent par `RowEditor<MenuEntry>`.
 - `GameFoldersSubPage` : les dossiers de jeux.
+- `ConnectionsSubPage` : une liste de *Connexions* (Wi-Fi, Bluetooth ou
+  WireGuard).
 
 `returnRow` retient la ligne d'où la sous-page a été ouverte ; la position de
 défilement de la liste est rendue par son `PageStorageKey`. La catégorie
@@ -614,6 +619,7 @@ un backend attend un événement du noyau, il ne vérifie pas à intervalle fixe
 | Écran externe (*Smart dock mode*) | uevent `drm`, option activée seulement | 15 s |
 | Wi-Fi, Bluetooth, mode avion | uevent `rfkill`, menu ouvert seulement | 3 s |
 | Batterie de la machine | signal D-Bus UPower | — |
+| Réseaux Wi-Fi, tunnels WireGuard | signaux D-Bus NetworkManager, Paramètres ouverts (ou menu rapide, pour WireGuard) seulement | 5 s |
 | Retour de la manette (InputPlumber) | signaux D-Bus `PropertiesChanged`, `NameOwnerChanged`, `InterfacesAdded` / `InterfacesRemoved` | réessais bornés après un signal |
 
 Restent sondés, faute d'événement fiable : le signal Wi-Fi et la charge des manettes (30 s),
@@ -761,6 +767,22 @@ masque les tuiles. Sélection dans
 `providers/connectivity_providers.dart` ; état optimiste puis relu dans
 `ConnectivityNotifier`. Les trois tuiles (`QuickRow.wifi/bluetooth/airplane`)
 partagent une ligne du menu rapide.
+
+**Connexions.** `WifiPort` et `WireGuardPort` (`features/network/application/`)
+donnent un état scellé (`WifiState`, `WireGuardState`) par `watch()` et des
+intentions : `connect`, `disconnect`, `forget`, `scan`, `importConfig`.
+`LinuxWifi` et `LinuxWireGuard` passent par `NetworkManagerSource`, la frontière
+D-Bus que les tests remplacent ; seul l'import d'un `.conf` lance `nmcli`, qui est
+le seul à savoir le lire. Un profil créé par une première connexion qui échoue
+est supprimé. Une erreur arrive en `NetworkException`, dont le message est une
+clé de traduction. Le décodage D-Bus est partagé avec BlueZ
+(`shared/system/dbus_values.dart`). *Paramètres › Connexions* montre trois listes
+de `ConnectionEntry` (`connectionEntriesProvider`) ; `connectionCursorProvider`
+garde le curseur sur son réseau quand la liste bouge. A et Y passent par
+`ConnectionActions`, et par `BluetoothActions` pour le Bluetooth, commun avec la
+page *Manettes*. Dans le menu rapide, `WireGuardNotifier.step` montre tout de
+suite le choix, puis n'écrit qu'une bascule à la fois (`LatestWins`) en relisant
+l'état réel : jamais deux tunnels montés ensemble.
 
 **Menu rapide — capteurs de la manette.** `PadSensorsPort`
 (`quick_menu/application/pad_sensors_port.dart`) : `read()`, `set(PadSensor, on:)`,

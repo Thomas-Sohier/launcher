@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/power/models/power_confirm_state.da
 import 'package:switch_launcher/src/features/power/models/power_menu_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
+import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
@@ -173,7 +174,8 @@ class CloseGameInput extends ShellInput {
   }
 }
 
-/// Settings' "remove it?" prompt, for an application or a game folder.
+/// Settings' "remove it?" prompt, for an application, a game folder or a
+/// saved connection.
 class RemoveConfirmInput extends ShellInput {
   RemoveConfirmInput(super.ref);
 
@@ -190,9 +192,13 @@ class RemoveConfirmInput extends ShellInput {
         modal.hide();
         sfx(SoundEffect.select);
         final actions = ref.read(settingsActionsProvider);
+        final connections = ref.read(connectionActionsProvider);
         run(switch (prompt.target) {
           RemoveTarget.application => actions.removeApplication(prompt.id),
           RemoveTarget.gameFolder => actions.removeGameFolder(prompt.id),
+          RemoveTarget.wifiNetwork => connections.forgetNetwork(prompt.id),
+          RemoveTarget.bluetoothDevice => connections.forgetDevice(prompt.id),
+          RemoveTarget.wireGuardTunnel => connections.forgetTunnel(prompt.id),
         });
       case NavKey.b:
         closeModal(SoundEffect.back);

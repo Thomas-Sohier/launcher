@@ -41,6 +41,10 @@ abstract interface class GameLibraryPort {
   /// when this platform runs them.
   Future<List<String>> applications(String folder);
 
+  /// WireGuard configurations directly inside [folder], sorted by name: the
+  /// file picker of Settings › Connections.
+  Future<List<String>> wireGuardConfigs(String folder);
+
   /// Every game found under [folders], sorted by title. What counts as a
   /// game is the platform's business: an `.exe`, a native binary, an `.app`.
   Future<List<GameExecutable>> scan(List<String> folders);
@@ -81,6 +85,10 @@ class UnsupportedGameLibrary implements GameLibraryPort {
 
   @override
   Future<List<String>> applications(String folder) async => throw _unsupported;
+
+  @override
+  Future<List<String>> wireGuardConfigs(String folder) async =>
+      throw _unsupported;
 
   @override
   Future<List<GameExecutable>> scan(List<String> folders) async =>

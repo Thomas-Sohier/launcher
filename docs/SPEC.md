@@ -127,12 +127,17 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 - État focalisé visible (halo / agrandissement).
 
 **Paramètres** — catégories *Profil*, *Bibliothèque*, *Applications*,
-*Graphismes*, *Affichage*, *Accueil*, *Audio*, *Manettes* et *À propos*.
+*Graphismes*, *Affichage*, *Accueil*, *Audio*, *Manettes*, *Connexions* et
+*À propos*.
 - Un réglage à plusieurs valeurs s'édite partout de la même façon : **A** entre
   sur la ligne, **←/→** changent la valeur, **A** enregistre, **B** annule. Un
   oui/non bascule directement sur **A**.
 - *Applications* liste dans la page les applications ajoutées ; **A** ouvre un
   sous-écran avec toute la configuration de l'entrée, **B** revient à la liste.
+- *Connexions* règle le Wi-Fi, le Bluetooth et les tunnels WireGuard de la
+  machine : interrupteurs, puis une liste par sorte (**A** connecte ou
+  déconnecte, **Y** oublie après confirmation). NetworkManager et BlueZ gardent
+  tout ; rien n'est écrit dans la configuration du launcher.
 - Un champ texte ouvre le clavier virtuel (AZERTY en français, QWERTY sinon),
   utilisable aussi au toucher et au clavier physique.
 

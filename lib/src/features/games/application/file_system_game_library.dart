@@ -74,6 +74,12 @@ abstract class FileSystemGameLibrary implements GameLibraryPort {
   Future<List<String>> applications(String folder) =>
       _files(folder, isApplication);
 
+  @override
+  Future<List<String>> wireGuardConfigs(String folder) => _files(
+    folder,
+    (file) async => p.extension(file.path).toLowerCase() == '.conf',
+  );
+
   /// The visible files of [folder] that satisfy [keep], sorted by name.
   Future<List<String>> _files(
     String folder,

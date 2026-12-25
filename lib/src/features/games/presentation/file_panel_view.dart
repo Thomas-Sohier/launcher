@@ -35,6 +35,7 @@ class FilePanelView extends StatelessWidget {
       FolderPicker.applicationImage => 'Choose a picture',
       FolderPicker.application ||
       FolderPicker.applicationFile => 'Choose an application',
+      FolderPicker.wireGuardConfig => 'Choose a WireGuard configuration',
       FolderPicker.gameFolder ||
       FolderPicker.applicationFolder => 'Choose a folder',
     });
@@ -93,6 +94,7 @@ class FilePanelView extends StatelessWidget {
                               FolderPicker.applicationImage => 'No pictures',
                               FolderPicker.application ||
                               FolderPicker.applicationFile => 'No applications',
+                              FolderPicker.wireGuardConfig => 'No .conf file',
                               FolderPicker.gameFolder ||
                               FolderPicker.applicationFolder => 'No subfolders',
                             },
@@ -137,7 +139,11 @@ class FilePanelView extends StatelessWidget {
       // holding them.
       for (final file in panel.files)
         (
-          icon: panel.picker.picksImage ? Icons.image_outlined : Icons.apps,
+          icon: switch (panel.picker) {
+            FolderPicker.wireGuardConfig => Icons.vpn_key_rounded,
+            _ when panel.picker.picksImage => Icons.image_outlined,
+            _ => Icons.apps,
+          },
           label: p.basename(file),
         ),
       if (!panel.picksFile)

@@ -1,5 +1,6 @@
 export 'application_schema.dart';
 export 'arguments_text.dart';
+export 'connection_entry.dart';
 export 'machine_capabilities.dart';
 export 'remove_confirm_state.dart';
 export 'settings_nav_state.dart';

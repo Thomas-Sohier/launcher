@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/app/app_version.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/domain/home_order.dart';
 import 'package:switch_launcher/src/domain/led_mode.dart';
 import 'package:switch_launcher/src/domain/rumble_intensity.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/models/library_filter.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/profile/models/profile_avatar.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_row_action.dart';
@@ -107,6 +111,8 @@ class RowDef {
   bool? switchState(SettingsView view, Settings settings) => switch (action) {
     // The machine keeps this one, not the configuration.
     SettingsRowAction.toggleChargeLimit => view.chargeLimit == ChargeLimit.on,
+    SettingsRowAction.toggleWifi => view.radios.wifi,
+    SettingsRowAction.toggleBluetooth => view.radios.bluetooth,
     _ => toggle?.read(settings),
   };
 
@@ -499,6 +505,45 @@ String systemInfoSummary(SettingsView v, Settings s, AppStrings strings) {
   ];
   return parts.isEmpty ? strings.text('Unknown') : parts.join(' · ');
 }
+
+String wifiSummary(SettingsView v, Settings s, AppStrings strings) {
+  switch (v.wifi) {
+    case WifiUnavailable():
+      return strings.text('Unavailable');
+    case WifiOff():
+      return strings.text('Turned off');
+    case WifiReady(:final networks):
+      final inUse = networks
+          .where((n) => n.link != ConnectionLink.disconnected)
+          .firstOrNull;
+      return inUse?.ssid ?? strings.text('Not connected');
+  }
+}
+
+String bluetoothSummary(SettingsView v, Settings s, AppStrings strings) {
+  switch (v.bluetooth) {
+    case BluetoothUnavailable() || BluetoothError():
+      return strings.text('Unavailable');
+    case BluetoothPoweredOff():
+      return strings.text('Turned off');
+    case BluetoothReady(:final devices):
+      final names = devices.where((d) => d.connected).map((d) => d.name);
+      return names.isEmpty ? strings.text('Not connected') : names.join(', ');
+  }
+}
+
+String wireGuardSummary(SettingsView v, Settings s, AppStrings strings) {
+  switch (v.wireGuard) {
+    case WireGuardUnavailable():
+      return strings.text('Unavailable');
+    case WireGuardReady(:final tunnels):
+      final names = tunnels.where((t) => t.isUp).map((t) => t.name);
+      return names.isEmpty ? strings.text('Turned off') : names.join(', ');
+  }
+}
+
+String _unavailable(SettingsView v, Settings s, AppStrings strings) =>
+    strings.text('Unavailable');
 
 bool _blanking(MachineCapabilities m) => m.screenBlanking;
 bool _blankingOnBattery(MachineCapabilities m) =>
@@ -959,6 +1004,36 @@ final List<CatDef> kSettingsSchema = [
   ]),
 
   // --- Zone: System ----------------------------------------------------------
+  const CatDef('Connections', Icons.wifi_rounded, [
+    RowDef('Wireless', isSectionHeading: true),
+    // The machine keeps these, not the configuration. The value only shows
+    // without a radio to switch.
+    RowDef('Wi-Fi', value: _unavailable, action: SettingsRowAction.toggleWifi),
+    RowDef(
+      'Wi-Fi networks',
+      value: wifiSummary,
+      action: SettingsRowAction.openWifiNetworks,
+      navigates: true,
+    ),
+    RowDef(
+      'Bluetooth',
+      value: _unavailable,
+      action: SettingsRowAction.toggleBluetooth,
+    ),
+    RowDef(
+      'Bluetooth devices',
+      value: bluetoothSummary,
+      action: SettingsRowAction.openBluetoothDevices,
+      navigates: true,
+    ),
+    RowDef('VPN', isSectionHeading: true),
+    RowDef(
+      'WireGuard',
+      value: wireGuardSummary,
+      action: SettingsRowAction.openWireGuard,
+      navigates: true,
+    ),
+  ]),
   CatDef('System', Icons.settings_outlined, [
     const RowDef('General', isSectionHeading: true),
     RowDef('Language', editor: _languageEditor),

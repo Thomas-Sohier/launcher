@@ -1,5 +1,5 @@
-// "Remove it?", asked before Settings forgets an added application or a game
-// folder. Cancel is the default row.
+// "Remove it?", asked before Settings forgets an added application, a game
+// folder or a saved connection. Cancel is the default row.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -25,16 +25,23 @@ class RemoveConfirmDialog extends ConsumerWidget {
 
   Widget _panel(BuildContext context, RemoveTarget target, String name) {
     final strings = context.launcher.strings;
-    final application = target == RemoveTarget.application;
     return ModalConfirmDialog<RemoveChoice>(
       panelKey: const ValueKey('remove-confirm-dialog'),
-      title: strings.text(
-        application ? 'Remove this application?' : 'Remove this folder?',
-      ),
+      title: strings.text(switch (target) {
+        RemoveTarget.application => 'Remove this application?',
+        RemoveTarget.gameFolder => 'Remove this folder?',
+        RemoveTarget.wifiNetwork => 'Forget this network?',
+        RemoveTarget.bluetoothDevice => 'Forget this device?',
+        RemoveTarget.wireGuardTunnel => 'Remove this tunnel?',
+      }),
       titleColor: context.style.colors.danger,
-      message: application
-          ? strings.removedApplicationNote(name)
-          : strings.removedFolderNote(name),
+      message: switch (target) {
+        RemoveTarget.application => strings.removedApplicationNote(name),
+        RemoveTarget.gameFolder => strings.removedFolderNote(name),
+        RemoveTarget.wifiNetwork => strings.forgottenNetworkNote(name),
+        RemoveTarget.bluetoothDevice => strings.forgottenDeviceNote(name),
+        RemoveTarget.wireGuardTunnel => strings.removedTunnelNote(name),
+      },
       choices: RemoveChoice.values,
       iconOf: (choice) => choice == RemoveChoice.cancel
           ? Icons.undo_rounded

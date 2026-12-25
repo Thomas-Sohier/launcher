@@ -1,5 +1,6 @@
-// The two list pages of Settings: the added applications (a category) and the
-// game folders (a sub-page of Library). Rows are built lazily at a fixed
+// The list pages of Settings: the added applications (a category), the game
+// folders (a sub-page of Library), and the frame they share with the connection
+// lists. Rows are built lazily at a fixed
 // height, so a long list stays cheap and scrolling to the cursor is exact.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +31,7 @@ class ApplicationsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = context.launcher.strings;
     final size = context.style.settings.thumbnailSize;
-    return _ListPage(
+    return SettingsListPage(
       fixedNav: fixedNav,
       storageKey: 'settings-applications',
       heading: CategoryHeading(
@@ -81,7 +82,7 @@ class GameFoldersList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = context.launcher.strings;
-    return _ListPage(
+    return SettingsListPage(
       fixedNav: fixedNav,
       storageKey: 'settings-game-folders',
       heading: PageBreadcrumb(
@@ -123,8 +124,9 @@ class GameFoldersList extends StatelessWidget {
 }
 
 /// A heading that stays put over [count] rows scrolling with the cursor.
-class _ListPage extends ConsumerStatefulWidget {
-  const _ListPage({
+class SettingsListPage extends ConsumerStatefulWidget {
+  const SettingsListPage({
+    super.key,
     required this.fixedNav,
     required this.storageKey,
     required this.heading,
@@ -146,14 +148,14 @@ class _ListPage extends ConsumerStatefulWidget {
   })
   row;
 
-  /// Shown under the rows while there is nothing but "Add…".
+  /// Shown under the rows while there is nothing to list.
   final Widget? empty;
 
   @override
-  ConsumerState<_ListPage> createState() => _ListPageState();
+  ConsumerState<SettingsListPage> createState() => _SettingsListPageState();
 }
 
-class _ListPageState extends ConsumerState<_ListPage> {
+class _SettingsListPageState extends ConsumerState<SettingsListPage> {
   final ScrollController _scroll = ScrollController();
 
   @override

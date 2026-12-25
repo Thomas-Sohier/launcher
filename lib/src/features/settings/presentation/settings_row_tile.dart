@@ -50,8 +50,8 @@ class SettingRowTile extends StatelessWidget {
       enabled: enabled,
       showRule: showRule,
       navigates: def.navigates,
-      // A typed text or sub-menu summary can be long.
-      flexibleValue: def.opensKeyboard || def.isSubMenu,
+      // A typed text or the summary of a page can be long.
+      flexibleValue: def.opensKeyboard || def.navigates,
       value: _pinned(context, _value(context)),
     );
   }

@@ -9,6 +9,7 @@ import 'package:switch_launcher/src/features/enhancements/models/mako.dart'
 import 'package:switch_launcher/src/features/enhancements/models/optiscaler.dart'
     as opti_mod;
 import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
@@ -86,7 +87,7 @@ final class QuickSectionToggle implements QuickItem {
 }
 
 /// Every row, in display order. The three radios share one line, the two
-/// controller sensors the next; the rows from [performance] on form the profile
+/// controller sensors another; the rows from [performance] on form the profile
 /// section, [tdp] and after sit under [advanced].
 enum QuickRow implements QuickItem {
   brightness,
@@ -95,6 +96,7 @@ enum QuickRow implements QuickItem {
   wifi,
   bluetooth,
   airplane,
+  wireGuard,
   touchpad,
   gyroscope,
   performance,
@@ -191,6 +193,7 @@ class QuickMachine {
     this.audioRoutes = const [],
     this.epp = EppState.unavailable,
     this.controllerProfileSupported = false,
+    this.wireGuard = const WireGuardUnavailable(),
   });
 
   final QuickSettings settings;
@@ -200,6 +203,7 @@ class QuickMachine {
   final List<AudioRoute> audioRoutes;
   final EppState epp;
   final bool controllerProfileSupported;
+  final WireGuardState wireGuard;
 
   /// Whether the machine can offer [row] at all; a row it cannot is not drawn.
   bool available(QuickRow row) => switch (row) {
@@ -209,6 +213,7 @@ class QuickMachine {
     QuickRow.wifi => radios.wifi != null,
     QuickRow.bluetooth => radios.bluetooth != null,
     QuickRow.airplane => radios.airplane != null,
+    QuickRow.wireGuard => wireGuard.tunnels.isNotEmpty,
     QuickRow.touchpad => sensors.touchpad != null,
     QuickRow.gyroscope => sensors.gyroscope != null,
     QuickRow.performance => settings.profiles.isNotEmpty,

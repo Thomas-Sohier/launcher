@@ -23,7 +23,7 @@ import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 
 void main() {
-  test('sidebar defines 4 zones and 9 categories in the approved order', () {
+  test('sidebar defines 4 zones and 10 categories in the approved order', () {
     expect(
       [for (final cat in kSettingsSchema) (cat.zone, cat.title)],
       [
@@ -35,6 +35,7 @@ void main() {
         ('Games & apps', 'Applications'),
         ('Hardware & power', 'Controllers'),
         ('Hardware & power', 'Power & display'),
+        ('System', 'Connections'),
         ('System', 'System'),
       ],
     );
@@ -169,8 +170,8 @@ void main() {
     final controllersIndex = kSettingsSchema.indexWhere(
       (cat) => cat.title == 'Controllers',
     );
-    final systemIndex = kSettingsSchema.indexWhere(
-      (cat) => cat.title == 'System',
+    final connectionsIndex = kSettingsSchema.indexWhere(
+      (c) => c.title == 'Connections',
     );
 
     expect(kSettingsSchema[powerIndex].isShown(), isFalse);
@@ -200,12 +201,12 @@ void main() {
     expect(navigation.selectCategory(powerIndex), isFalse);
     expect(navigation.selectCategory(controllersIndex), isTrue);
     expect(navigation.down(), isTrue);
-    expect(container.read(settingsNavProvider).categoryIndex, systemIndex);
+    expect(container.read(settingsNavProvider).categoryIndex, connectionsIndex);
     expect(navigation.up(), isTrue);
     expect(container.read(settingsNavProvider).categoryIndex, controllersIndex);
 
     navigation.nextCategory();
-    expect(container.read(settingsNavProvider).categoryIndex, systemIndex);
+    expect(container.read(settingsNavProvider).categoryIndex, connectionsIndex);
     navigation.previousCategory();
     expect(container.read(settingsNavProvider).categoryIndex, controllersIndex);
   });
@@ -794,7 +795,14 @@ void main() {
       ],
     ];
     expect(headings, isNotEmpty);
-    const sameInFrench = {'Dock', 'Sources', 'FSR 4', 'MAKO', 'Interface'};
+    const sameInFrench = {
+      'Dock',
+      'Sources',
+      'FSR 4',
+      'MAKO',
+      'Interface',
+      'VPN',
+    };
     final untranslated = {
       for (final heading in headings)
         if (french.text(heading) == heading) heading,

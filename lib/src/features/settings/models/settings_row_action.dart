@@ -8,4 +8,9 @@ enum SettingsRowAction {
   rescanGameFolders,
   refreshAppSources,
   toggleChargeLimit,
+  toggleWifi,
+  toggleBluetooth,
+  openWifiNetworks,
+  openBluetoothDevices,
+  openWireGuard,
 }

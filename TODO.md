@@ -30,10 +30,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   `exec` (Firefox, Kodi… en ont une).
 - [ ] **Catégorie Affichage** : `overscan_safe_area_fraction` seulement en
   config ; écran de calibrage de l'overscan (repères aux coins).
-- [ ] **Catégorie Réseau** (*port*) : interface, IP, SSID. L'adresse est là
-  (`NetworkStatus.address`, lue dans `/proc/net/fib_trie` et priorisée sur le
-  réseau de la passerelle) et s'affiche dans *À propos* ; il reste le SSID, la
-  catégorie elle-même et le nom des interfaces.
+- [x] **Catégorie Réseau** : *Paramètres › Connexions* (Wi-Fi, Bluetooth,
+  WireGuard). L'adresse IP reste dans *Informations système*.
+- [ ] **Connexions, limites** : pas de réseau Wi-Fi masqué, WEP ou à identifiant
+  (802.1X) ; pas d'implémentation hors Linux ni sans NetworkManager.
 - [ ] **Fond d'écran** : couleur unie ou image en config seulement ; pas de
   choix dans l'interface, pas d'assombrissement ni de flou.
 - [ ] **Options sur les tuiles dossier** : `X` y sonne la butée. Les dossiers
@@ -311,7 +311,13 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [ ] **Adresse IP locale** : lue dans `/proc/net/fib_trie` (`/32 host LOCAL`),
   priorisée sur le réseau /24 de la passerelle : sur la cible, vérifier qu'elle
   est bien celle du câble (et non une adresse de pont Docker) et qu'elle suit un
-  passage filaire ↔ Wi-Fi. Le SSID reste à faire (catégorie *Réseau*).
+  passage filaire ↔ Wi-Fi.
+- [ ] **Connexions** : import, connexion et suppression d'un tunnel WireGuard
+  vérifiés sur un vrai NetworkManager 1.42 isolé ; le Wi-Fi seulement sur une
+  source factice. Sur la Legion Go : première connexion à un réseau protégé
+  (WPA2 et WPA3), mauvais mot de passe puis nouvel essai, oubli, droits polkit
+  depuis la session kiosque, tunnel qui laisse vraiment passer le trafic,
+  appairage d'un casque Bluetooth.
 - [ ] **À propos hors Linux** : `SystemInfoPort` n'a que son implémentation
   Linux et son repli ; Windows (`GetComputerNameEx`/`GetDiskFreeSpaceEx`) et
   macOS (`sw_vers`, `statfs`) sont à écrire, sinon la page n'y montre que la

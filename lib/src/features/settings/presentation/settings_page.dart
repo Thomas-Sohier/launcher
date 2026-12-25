@@ -12,6 +12,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_hints
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/application_page.dart';
+import 'package:switch_launcher/src/features/settings/presentation/connection_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_row_tile.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -23,6 +24,7 @@ typedef SettingsPreview = ({
   SettingsView view,
   Settings settings,
   FilePanel? browser,
+  List<ConnectionEntry>? connections,
 });
 
 class SettingsPage extends StatelessWidget {
@@ -138,6 +140,11 @@ class _SettingsContentHost extends ConsumerWidget {
                 fixedNav: fixed,
                 folders: settings.sources.gameFolders,
               ),
+              ConnectionsSubPage(:final list) => ConnectionsList(
+                fixedNav: fixed,
+                fixedEntries: preview?.connections,
+                list: list,
+              ),
               GameConfigSubPage() => GameConfigPage(
                 embedded: true,
                 parentTitle: context.launcher.strings.text(
@@ -192,6 +199,9 @@ class _SettingsHintHost extends ConsumerWidget {
           preview.view.structure,
           preview.settings,
           context.launcher.strings,
+          connection: preview.connections?.elementAtOrNull(
+            preview.nav.rowIndex ?? 0,
+          ),
         ),
         null => ref.watch(settingsHintsProvider),
       },

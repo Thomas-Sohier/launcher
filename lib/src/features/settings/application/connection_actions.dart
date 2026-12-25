@@ -1,0 +1,137 @@
+// What A and Y do in Settings › Connections. Failures become toasts.
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:switch_launcher/src/domain/connection_link.dart';
+import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_actions.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/network/application/network_exception.dart';
+import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+final connectionActionsProvider = Provider<ConnectionActions>(
+  ConnectionActions.new,
+);
+
+class ConnectionActions {
+  ConnectionActions(this._ref);
+
+  final Ref _ref;
+
+  // WPA: 8 to 63 characters, or the key itself in 64 hexadecimal digits.
+  static const _minPassword = 8;
+  static const _maxPassword = 64;
+
+  AppStrings get _strings => _ref.read(stringsProvider);
+  ToastNotifier get _toasts => _ref.read(toastProvider.notifier);
+  WifiPort get _wifi => _ref.read(wifiPortProvider);
+  WireGuardPort get _wireGuard => _ref.read(wireGuardPortProvider);
+  BluetoothActions get _bluetooth => _ref.read(bluetoothActionsProvider);
+
+  /// Flips the switch of the [radio] row, or sets it to [on].
+  Future<void> switchRadio(QuickRow radio, {bool? on}) async {
+    try {
+      await _ref.read(connectivityProvider.notifier).set(radio, on: on);
+    } on ConnectivityException catch (e) {
+      _toasts.error(_strings.text(e.message));
+    }
+  }
+
+  /// A on [entry].
+  Future<void> activate(ConnectionEntry entry) => switch (entry) {
+    CommandEntry(:final command) => _command(command),
+    WifiEntry(:final network) => _toggleWifi(network),
+    BluetoothEntry(:final device) => _bluetooth.activate(device),
+    TunnelEntry(:final tunnel) => _toggleTunnel(tunnel),
+  };
+
+  Future<void> _command(ConnectionCommand command) => switch (command) {
+    ConnectionCommand.turnOnWifi => switchRadio(QuickRow.wifi, on: true),
+    ConnectionCommand.scanWifi => _searchNetworks(),
+    ConnectionCommand.turnOnBluetooth => _bluetooth.powerOn(),
+    ConnectionCommand.scanBluetooth ||
+    ConnectionCommand.stopBluetoothScan => _bluetooth.toggleScan(),
+    ConnectionCommand.importTunnel =>
+      _ref.read(filePanelProvider.notifier).open(FolderPicker.wireGuardConfig),
+  };
+
+  Future<void> _searchNetworks() {
+    _toasts.show(_strings.text('Searching for networks…'));
+    return _run(_wifi.scan);
+  }
+
+  /// A search nobody asked for, when the list opens: silent.
+  Future<void> refreshNetworks() async {
+    if (_ref.read(wifiStateProvider) is WifiReady) await _run(_wifi.scan);
+  }
+
+  Future<void> _toggleWifi(WifiNetwork network) async {
+    final ssid = network.ssid;
+    if (network.link != ConnectionLink.disconnected) {
+      return _run(() => _wifi.disconnect(ssid));
+    }
+    String? password;
+    if (!network.saved && network.security == WifiSecurity.password) {
+      password = await _ref
+          .read(textEntryProvider.notifier)
+          .open(
+            TextEntryRequest(
+              title: _strings.wifiPassword(ssid),
+              maxLength: _maxPassword,
+            ),
+          );
+      if (password == null) return;
+      if (password.length < _minPassword) {
+        _toasts.error(
+          _strings.text('A Wi-Fi password has 8 characters or more'),
+        );
+        return;
+      }
+    }
+    await _run(
+      () => _wifi.connect(ssid, password: password),
+      done: _strings.connectedTo(ssid),
+    );
+  }
+
+  Future<void> _toggleTunnel(WireGuardTunnel tunnel) => tunnel.isUp
+      ? _run(() => _wireGuard.disconnect(tunnel.id))
+      : _run(
+          () => _wireGuard.connect(tunnel.id),
+          done: _strings.connectedTo(tunnel.name),
+        );
+
+  /// Adds the tunnel of the file picked in the browser.
+  Future<void> importTunnel(String path) => _run(
+    () => _wireGuard.importConfig(path),
+    done: _strings.text('Tunnel imported'),
+  );
+
+  Future<void> forgetNetwork(String ssid) =>
+      _run(() => _wifi.forget(ssid), done: _strings.text('Network forgotten'));
+
+  Future<void> forgetDevice(String address) => _bluetooth.forget(address);
+
+  Future<void> forgetTunnel(String id) =>
+      _run(() => _wireGuard.forget(id), done: _strings.text('Tunnel removed'));
+
+  Future<void> _run(Future<void> Function() action, {String? done}) async {
+    try {
+      await action();
+      if (done != null) _toasts.show(done);
+    } on NetworkException catch (e) {
+      _toasts.error(_strings.text(e.message));
+    }
+  }
+}

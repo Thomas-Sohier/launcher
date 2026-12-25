@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/features/audio/application/audio_route_port.
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
@@ -19,6 +20,7 @@ import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
 
 export 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart'
     show quickIcons, quickRowHelp, quickRowLabels;
@@ -94,6 +96,7 @@ final quickRowViewProvider = Provider.autoDispose
         ref.watch(audioRoutesProvider),
         ref.watch(eppStateProvider),
         effectiveGyro,
+        ref.watch(wireGuardProvider),
       );
       return (
         text: values.text(row),
@@ -144,6 +147,7 @@ class _Values {
     this.audioRoutes,
     this.epp,
     this.gyro,
+    this.wireGuard,
   );
 
   final AppStrings strings;
@@ -152,6 +156,7 @@ class _Values {
   final List<AudioRoute> audioRoutes;
   final EppState epp;
   final GyroConfig gyro;
+  final WireGuardState wireGuard;
 
   String text(QuickRow row) {
     final tdp = settings.tdp;
@@ -165,6 +170,9 @@ class _Values {
         audioRoutes.where((r) => r.isDefault).firstOrNull?.name ??
             audioRoutes.firstOrNull?.name ??
             '—',
+      QuickRow.wireGuard =>
+        wireGuard.tunnels.where((t) => t.isUp).firstOrNull?.name ??
+            strings.text('Turned off'),
       QuickRow.fpsLimit =>
         (display.fpsLimit ?? 0) == 0
             ? strings.text('No limit')

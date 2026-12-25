@@ -1,0 +1,176 @@
+// The lists of Settings › Connections: Wi-Fi networks, Bluetooth devices,
+// WireGuard tunnels.
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_ui/launcher_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/domain/connection_link.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/library_pages.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+
+class ConnectionsList extends ConsumerWidget {
+  const ConnectionsList({
+    super.key,
+    this.fixedNav,
+    this.fixedEntries,
+    required this.list,
+  });
+
+  /// Navigation and rows frozen for previews.
+  final SettingsNavState? fixedNav;
+  final List<ConnectionEntry>? fixedEntries;
+  final ConnectionList list;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = context.launcher.strings;
+    if (fixedEntries == null) ref.watch(connectionCursorProvider(list));
+    final List<ConnectionEntry> entries =
+        fixedEntries ?? ref.watch(connectionEntriesProvider(list));
+    return SettingsListPage(
+      fixedNav: fixedNav,
+      storageKey: 'settings-connections-${list.name}',
+      heading: PageBreadcrumb(
+        parent: strings.text('Connections'),
+        current: strings.text(list.title),
+      ),
+      count: entries.length,
+      empty: _empty(entries, strings),
+      row: (index, {required selected, required showRule}) {
+        final (:icon, :accent, :title, :subtitle) = _describe(
+          entries[index],
+          strings,
+        );
+        return LibraryRow(
+          leading: LibraryIcon(icon, accent: accent),
+          title: title,
+          subtitle: subtitle,
+          selected: selected,
+          showRule: showRule,
+        );
+      },
+    );
+  }
+
+  /// Shown under the rows while the list holds nothing but its command.
+  Widget? _empty(List<ConnectionEntry> entries, AppStrings strings) {
+    final icon = switch (list) {
+      ConnectionList.wifi => Icons.wifi_off,
+      ConnectionList.bluetooth => Icons.bluetooth_disabled_rounded,
+      ConnectionList.wireGuard => Icons.vpn_key_off_rounded,
+    };
+    if (entries.isEmpty) {
+      return EmptyState(
+        icon: icon,
+        title: strings.text('Unavailable'),
+        message: strings.text(switch (list) {
+          ConnectionList.wifi =>
+            'No Wi-Fi adapter, or NetworkManager does not run here.',
+          ConnectionList.bluetooth =>
+            'No Bluetooth adapter, or BlueZ does not run here.',
+          ConnectionList.wireGuard => 'NetworkManager does not run here.',
+        }),
+      );
+    }
+    return switch (entries) {
+      [CommandEntry(command: ConnectionCommand.scanWifi)] => EmptyState(
+        icon: icon,
+        title: strings.text('No network found'),
+        message: strings.text('Networks in range appear here.'),
+      ),
+      [
+        CommandEntry(
+          command: ConnectionCommand.scanBluetooth ||
+              ConnectionCommand.stopBluetoothScan,
+        ),
+      ] =>
+        EmptyState(
+          icon: icon,
+          title: strings.text('No device found'),
+          message: strings.text(
+            'Put the device in pairing mode, then search for it.',
+          ),
+        ),
+      [CommandEntry(command: ConnectionCommand.importTunnel)] => EmptyState(
+        icon: icon,
+        title: strings.text('No tunnel'),
+        message: strings.text(
+          'Pick the .conf file given by your VPN: its name becomes the name '
+          'of the tunnel.',
+        ),
+      ),
+      _ => null,
+    };
+  }
+}
+
+({IconData icon, bool accent, String title, String? subtitle}) _describe(
+  ConnectionEntry entry,
+  AppStrings strings,
+) => switch (entry) {
+  CommandEntry(:final command) => (
+    icon: switch (command) {
+      ConnectionCommand.turnOnWifi ||
+      ConnectionCommand.turnOnBluetooth => Icons.power_settings_new_rounded,
+      ConnectionCommand.scanWifi ||
+      ConnectionCommand.scanBluetooth => Icons.search_rounded,
+      ConnectionCommand.stopBluetoothScan => Icons.stop_rounded,
+      ConnectionCommand.importTunnel => Icons.add,
+    },
+    accent: true,
+    title: strings.text(command.label),
+    subtitle: null,
+  ),
+  WifiEntry(:final network) => (
+    icon: switch (network.bars) {
+      1 => Icons.wifi_1_bar,
+      2 => Icons.wifi_2_bar,
+      _ => Icons.wifi,
+    },
+    accent: network.link == ConnectionLink.connected,
+    title: network.ssid,
+    subtitle:
+        strings.connectionLink(network.link) ??
+        strings.text(
+          entry.isBlocked
+              ? 'Needs a login: not supported'
+              : network.saved
+              ? 'Saved'
+              : network.security == WifiSecurity.open
+              ? 'Open network'
+              : 'Secured network',
+        ),
+  ),
+  BluetoothEntry(:final device, :final busy) => (
+    icon: device.isGamepad
+        ? Icons.sports_esports
+        : device.connected
+        ? Icons.bluetooth_connected_rounded
+        : Icons.bluetooth_rounded,
+    accent: device.connected,
+    title: device.name.isEmpty ? device.address : device.name,
+    subtitle: busy
+        ? strings.text('In progress…')
+        : _bluetoothStatus(device, strings),
+  ),
+  TunnelEntry(:final tunnel) => (
+    icon: Icons.vpn_key_rounded,
+    accent: tunnel.link == ConnectionLink.connected,
+    title: tunnel.name,
+    subtitle: strings.connectionLink(tunnel.link) ?? strings.text('Turned off'),
+  ),
+};
+
+String _bluetoothStatus(BluetoothDevice device, AppStrings strings) {
+  if (!device.connected) {
+    return strings.text(device.paired ? 'Saved' : 'Available');
+  }
+  final connected = strings.connectionLink(ConnectionLink.connected)!;
+  final battery = device.batteryPercent;
+  return battery == null ? connected : '$connected · $battery %';
+}

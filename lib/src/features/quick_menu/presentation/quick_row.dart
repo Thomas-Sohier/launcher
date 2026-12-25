@@ -93,6 +93,7 @@ class QuickRowItem extends ConsumerWidget {
           ),
           QuickPin() ||
           QuickRow.audioOutput ||
+          QuickRow.wireGuard ||
           QuickRow.fpsLimit ||
           QuickRow.scalingFilter ||
           QuickRow.overlay ||

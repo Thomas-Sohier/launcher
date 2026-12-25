@@ -16,6 +16,8 @@ import 'package:switch_launcher/src/features/games/application/file_panel_provid
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
@@ -38,6 +40,8 @@ class SettingsActions {
 
   InputService get _input => ref.read(inputServiceProvider);
   AppStrings get _strings => ref.read(stringsProvider);
+  SettingsNavNotifier get _nav => ref.read(settingsNavProvider.notifier);
+  ConnectionActions get _connections => ref.read(connectionActionsProvider);
   void _toast(String text) => ref.read(toastProvider.notifier).show(text);
 
   /// A failure: the pill wears the danger colour instead of the accent.
@@ -65,6 +69,17 @@ class SettingsActions {
         // Leaving Settings is the shell's business: `SettingsInput` routes this
         // intent instead of running a side effect here.
         break;
+      case SettingsRowAction.toggleWifi:
+        await _connections.switchRadio(QuickRow.wifi);
+      case SettingsRowAction.toggleBluetooth:
+        await _connections.switchRadio(QuickRow.bluetooth);
+      case SettingsRowAction.openWifiNetworks:
+        _nav.openConnections(ConnectionList.wifi);
+        await _connections.refreshNetworks();
+      case SettingsRowAction.openBluetoothDevices:
+        _nav.openConnections(ConnectionList.bluetooth);
+      case SettingsRowAction.openWireGuard:
+        _nav.openConnections(ConnectionList.wireGuard);
       case SettingsRowAction.pickAvatarPicture:
         unawaited(
           ref.read(filePanelProvider.notifier).open(FolderPicker.avatar),

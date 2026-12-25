@@ -19,6 +19,7 @@ import 'package:switch_launcher/src/app/routes/route_containers.dart';
 import 'package:switch_launcher/src/app/toast_layer.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/models/battery_status.dart';
@@ -49,6 +50,8 @@ import 'package:switch_launcher/src/features/home/presentation/widgets/launch_no
 import 'package:switch_launcher/src/features/monitor/models/system_telemetry.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/options/application/options_menu_provider.dart';
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/features/options/presentation/options_menu.dart';
@@ -874,6 +877,11 @@ void main() {
     EnhancementGaps missingEnhancements = const {},
     Map<String, String> enhancements = const {},
     String language = 'en',
+    List<ConnectionEntry>? connections,
+    ConnectivityStatus radios = ConnectivityStatus.unavailable,
+    WifiState wifi = const WifiUnavailable(),
+    BluetoothState bluetooth = const BluetoothUnavailable(),
+    WireGuardState wireGuard = const WireGuardUnavailable(),
   }) {
     return scoped(
       uiScale: uiScale,
@@ -911,6 +919,10 @@ void main() {
               missingEnhancements: missingEnhancements,
             ),
             chargeLimit: chargeLimit,
+            radios: radios,
+            wifi: wifi,
+            bluetooth: bluetooth,
+            wireGuard: wireGuard,
           ),
           settings: config.settings.copyWith(
             sources: config.settings.sources.copyWith(gameFolders: gameFolders),
@@ -918,6 +930,7 @@ void main() {
             enhancements: enhancements,
           ),
           browser: browser,
+          connections: connections,
         ),
       ),
     );
@@ -1972,6 +1985,68 @@ void main() {
     ),
   );
 
+  Widget connections({
+    int rowIndex = 1,
+    ConnectionList? list,
+    List<ConnectionEntry>? entries,
+  }) => settings(
+    language: 'fr',
+    categoryIndex: catIndex('Connections'),
+    onContent: true,
+    rowIndex: rowIndex,
+    subPage: list == null
+        ? null
+        : ConnectionsSubPage(list, rowIndexOf('Connections', list.title)),
+    connections: entries,
+    radios: const ConnectivityStatus(wifi: true, bluetooth: true),
+    wifi: _wifi,
+    bluetooth: _bluetooth,
+    wireGuard: _tunnels,
+  );
+
+  testWidgets(
+    'Connections settings 1920x1080',
+    (t) =>
+        capture(t, 'settings_connections_1920x1080', 1920, 1080, connections()),
+  );
+  testWidgets(
+    'Wi-Fi networks 1920x1080',
+    (t) => capture(
+      t,
+      'settings_wifi_1920x1080',
+      1920,
+      1080,
+      connections(list: ConnectionList.wifi, entries: wifiEntries(_wifi)),
+    ),
+  );
+  testWidgets(
+    'Bluetooth devices 1920x1080',
+    (t) => capture(
+      t,
+      'settings_bluetooth_1920x1080',
+      1920,
+      1080,
+      connections(
+        list: ConnectionList.bluetooth,
+        entries: bluetoothEntries(_bluetooth),
+      ),
+    ),
+  );
+  testWidgets(
+    'WireGuard without a tunnel 1920x1080',
+    (t) => capture(
+      t,
+      'settings_wireguard_empty_1920x1080',
+      1920,
+      1080,
+      connections(
+        rowIndex: 0,
+        list: ConnectionList.wireGuard,
+        entries: tunnelEntries(const WireGuardReady([])),
+      ),
+    ),
+  );
+
   // Added applications: with and without artwork, long command included.
   final applications = <MenuEntry>[
     MenuEntry(
@@ -2453,6 +2528,47 @@ class _FixedConnectivity extends ConnectivityNotifier {
       const ConnectivityStatus(wifi: true, bluetooth: false);
 }
 
+class _FixedTunnels extends WireGuardNotifier {
+  @override
+  WireGuardState build() => _tunnels;
+}
+
+const _tunnels = WireGuardReady([
+  WireGuardTunnel(id: '1', name: 'maison', link: ConnectionLink.connected),
+  WireGuardTunnel(id: '2', name: 'bureau'),
+]);
+
+const _wifi = WifiReady([
+  WifiNetwork(
+    ssid: 'Freebox-4F2A',
+    saved: true,
+    link: ConnectionLink.connected,
+  ),
+  WifiNetwork(ssid: 'Maison 5 GHz', bars: 2, saved: true),
+  WifiNetwork(ssid: 'Bibliothèque', bars: 1, security: WifiSecurity.open),
+  WifiNetwork(ssid: 'eduroam', bars: 2, security: WifiSecurity.unsupported),
+  WifiNetwork(ssid: 'Livebox-A1C0', bars: 1),
+]);
+
+const _bluetooth = BluetoothReady(
+  scanning: false,
+  devices: [
+    BluetoothDevice(
+      address: 'AA:BB:CC:DD:EE:01',
+      name: 'WH-1000XM5',
+      paired: true,
+      connected: true,
+      batteryPercent: 80,
+    ),
+    BluetoothDevice(
+      address: 'AA:BB:CC:DD:EE:02',
+      name: 'Xbox Wireless Controller',
+      paired: true,
+      isGamepad: true,
+    ),
+  ],
+);
+
 class _FixedSensors extends PadSensorsNotifier {
   @override
   PadSensors build() => const PadSensors(touchpad: true, gyroscope: false);
@@ -2506,6 +2622,8 @@ class _QuickMenuHost extends StatelessWidget {
         ..._stripBatteries,
         quickSettingsProvider.overrideWith(_FixedQuickSettings.new),
         connectivityProvider.overrideWith(_FixedConnectivity.new),
+        wireGuardProvider.overrideWith(_FixedTunnels.new),
+        wireGuardFollowerProvider.overrideWithValue(null),
         padSensorsProvider.overrideWith(_FixedSensors.new),
         perfMenuProvider.overrideWith(
           () => _FixedPerfMenu(inGame: inGame, scalingFilter: scalingFilter),

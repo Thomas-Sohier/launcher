@@ -19,21 +19,47 @@ final settingsHintsProvider = Provider.autoDispose<ValueList<SettingsHint>>(
     ref.watch(settingsViewProvider.select((v) => v.structure)),
     ref.watch(settingsProvider),
     ref.watch(stringsProvider),
+    connection: switch (ref.watch(settingsNavProvider)) {
+      SettingsNavState(
+        subPage: ConnectionsSubPage(:final list),
+        :final rowIndex?,
+      ) =>
+        ref.watch(connectionEntriesProvider(list)).elementAtOrNull(rowIndex),
+      _ => null,
+    },
   ),
 );
+
+/// The hints under the cursor; [connection] is the row of a connection list.
 
 ValueList<SettingsHint> settingsHints(
   SettingsNavState nav,
   SettingsStructure structure,
   Settings settings,
-  AppStrings strings,
-) {
+  AppStrings strings, {
+  ConnectionEntry? connection,
+}) {
+  if (nav.subPage is ConnectionsSubPage) {
+    return _connectionHints(connection, strings);
+  }
   return switch (nav.activity) {
     EditingValue() => _editingHints(nav, settings, strings),
     // The learning card covers the page and words its own hint.
     Browsing() ||
     LearningButton() => _browsingHints(nav, structure, settings, strings),
   };
+}
+
+ValueList<SettingsHint> _connectionHints(
+  ConnectionEntry? entry,
+  AppStrings strings,
+) {
+  final action = entry == null ? null : connectionActionLabel(entry);
+  return ValueList([
+    if (action != null) (button: 'A', label: strings.text(action)),
+    if (entry?.canForget ?? false) (button: 'Y', label: strings.text('Forget')),
+    (button: 'B', label: strings.text('Back')),
+  ]);
 }
 
 ValueList<SettingsHint> _editingHints(
@@ -117,6 +143,7 @@ String? _actionLabel(
     case GameFoldersSubPage():
       return rowIndex == 0 ? 'Add' : 'Remove';
     case GameConfigSubPage():
+    case ConnectionsSubPage():
       return null;
     case SubMenuSubPage():
       break;

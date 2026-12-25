@@ -184,6 +184,9 @@ void main() {
             def.navigates ||
                 def.isCommand ||
                 def.opensKeyboard ||
+                // A switch; its value only says there is no radio.
+                def.action == SettingsRowAction.toggleWifi ||
+                def.action == SettingsRowAction.toggleBluetooth ||
                 def.action == SettingsRowAction.reassignGuide,
             isTrue,
             reason: def.label,

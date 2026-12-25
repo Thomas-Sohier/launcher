@@ -24,6 +24,7 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_tiles
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_usage.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -99,6 +100,7 @@ class QuickMenu extends ConsumerWidget {
       _structureProvider,
     );
     ref.watch(connectivityFollowerProvider);
+    ref.watch(wireGuardFollowerProvider);
     final valuesRead = ref.watch(quickValuesReadProvider);
     // Only its appearing: each reading rebuilds its own line.
     final usage = ref.watch(gameUsageProvider.select((u) => u != null));

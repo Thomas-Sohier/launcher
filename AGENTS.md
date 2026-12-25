@@ -100,7 +100,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `switch_game_1920x1080.png`, `close_game_confirm_1920x1080.png` | depuis le menu Guide : liste des 3 derniers jeux, confirmation « Fermer le jeu » |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `options_menu_1920x1080.png`, `options_details_1920x1080.png` | menu Options d'une tuile (X) : *Informations* sélectionnée, *Retirer de la liste*, *Fermer le logiciel* ; puis le panneau Informations (source, profil, commande, identifiant) |
-| `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, jauges 1 ligne pleine hauteur (luminosité, volume, TDP), pilules radio 1 ligne, profil de Prey « Modifié » et sa consommation, *Limite d'images par seconde* sélectionnée |
+| `quick_menu_2560x1600.png` | menu rapide en jeu, panneau à droite (français) : heure et batteries, jauges 1 ligne pleine hauteur (luminosité, volume, TDP), pilules radio 1 ligne, tunnel WireGuard, profil de Prey « Modifié » et sa consommation, *Limite d'images par seconde* sélectionnée |
 | `quick_menu_brightness_2560x1600.png` | même menu, *Luminosité* sélectionnée (marge haute dégagée sous l'en-tête) |
 | `quick_menu_graphics_mako_2560x1600.png`, `quick_menu_graphics_optiscaler_2560x1600.png` | onglet *Graphismes* : micro-barre pipeline actif (`OptiScaler → MAKO`), dépliants exclusifs pleine hauteur avec sous-titre de catégorie (MAKO ouvert / OptiScaler replié, puis inversement avec jauge *Netteté OptiScaler*) |
 | `quick_menu_advanced_2560x1600.png` | même menu, *Avancé* déplié (TDP sélectionné, pilules capteurs, GPU, Image, netteté), bloc du haut résumé en une pilule |
@@ -132,6 +132,8 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_ui_scale_1920x1080.png` | Paramètres › Apparence, « Taille de l'interface » en cours de réglage (125 %, rappels L/R ±25 %) |
 | `home_ui_scale_150_1280x720.png`, `settings_ui_scale_150_1280x720.png` | accueil (date à gauche) et Paramètres à 150 % sur un petit écran |
 | `settings_games_1920x1080.png`, `settings_game_folders_1920x1080.png`, `settings_game_folder_browser_1920x1080.png` | Paramètres › Bibliothèque : catégorie (sous-menu « Sources automatiques », dossiers locaux, configuration des jeux), sous-page des dossiers de jeux, navigateur |
+| `settings_connections_1920x1080.png` | Paramètres › Connexions (français) : interrupteurs Wi-Fi et Bluetooth, réseau et appareil en service, tunnel WireGuard |
+| `settings_wifi_1920x1080.png`, `settings_bluetooth_1920x1080.png`, `settings_wireguard_empty_1920x1080.png` | Paramètres › Connexions : liste des réseaux (en service, enregistré, ouvert, à identifiant, protégé), liste des appareils, WireGuard sans tunnel |
 | `settings_about_1920x1080.png` | Paramètres › Système › Informations système (sous-menu en lecture seule avec fil d'Ariane) : machine, système, noyau, démarré depuis, disque, affichage, adresse IP |
 
 Pour écouter les effets sonores (synthétisés, joués via ALSA) :

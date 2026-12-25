@@ -8,6 +8,7 @@ import 'package:switch_launcher/src/providers/audio_route_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
 import 'package:switch_launcher/src/providers/level_osd_provider.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -35,6 +36,7 @@ final quickMachineProvider = Provider.autoDispose(
     controllerProfileSupported: ref
         .watch(controllerProfilePortProvider)
         .isSupported,
+    wireGuard: ref.watch(wireGuardProvider),
   ),
 );
 
@@ -228,6 +230,9 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           return;
         case QuickRow.audioOutput:
           // Output route belongs to AudioRoutesNotifier.
+          return;
+        case QuickRow.wireGuard:
+          // Tunnels belong to WireGuardNotifier.
           return;
         case QuickRow.epp:
           // EPP preference belongs to EppNotifier.

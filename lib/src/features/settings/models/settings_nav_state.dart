@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:switch_launcher/src/features/settings/models/connection_entry.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_schema.dart';
 
 /// A page opened from a category, shown in the content pane in its place.
@@ -61,6 +62,22 @@ final class GameConfigSubPage extends SettingsSubPage {
 
   @override
   int get hashCode => returnRow;
+}
+
+/// Connections › Wi-Fi networks, Bluetooth devices or WireGuard.
+final class ConnectionsSubPage extends SettingsSubPage {
+  const ConnectionsSubPage(this.list, super.returnRow);
+
+  final ConnectionList list;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConnectionsSubPage &&
+      list == other.list &&
+      returnRow == other.returnRow;
+
+  @override
+  int get hashCode => Object.hash(list, returnRow);
 }
 
 /// What the selected row is busy with. Anything but [Browsing] holds the

@@ -3,6 +3,10 @@ import 'package:flutter/widgets.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/settings/models/machine_capabilities.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 
@@ -41,6 +45,10 @@ class SettingsView {
     this.screenSize,
     this.capabilities = const MachineCapabilities(),
     this.chargeLimit = ChargeLimit.unsupported,
+    this.radios = ConnectivityStatus.unavailable,
+    this.wifi = const WifiUnavailable(),
+    this.bluetooth = const BluetoothUnavailable(),
+    this.wireGuard = const WireGuardUnavailable(),
   });
 
   final Binding guideBinding;
@@ -71,6 +79,12 @@ class SettingsView {
   /// Where the charge stops; `capabilities` only says whether it can.
   final ChargeLimit chargeLimit;
 
+  /// The Connections category: its switches, then what its lists hold.
+  final ConnectivityStatus radios;
+  final WifiState wifi;
+  final BluetoothState bluetooth;
+  final WireGuardState wireGuard;
+
   SettingsStructure get structure =>
       SettingsStructure(applications: applications, capabilities: capabilities);
 
@@ -86,7 +100,11 @@ class SettingsView {
       address == other.address &&
       screenSize == other.screenSize &&
       capabilities == other.capabilities &&
-      chargeLimit == other.chargeLimit;
+      chargeLimit == other.chargeLimit &&
+      radios == other.radios &&
+      wifi == other.wifi &&
+      bluetooth == other.bluetooth &&
+      wireGuard == other.wireGuard;
 
   @override
   int get hashCode => Object.hash(
@@ -100,6 +118,10 @@ class SettingsView {
     screenSize,
     capabilities,
     chargeLimit,
+    radios,
+    wifi,
+    bluetooth,
+    wireGuard,
   );
 
   /// Same view, told the screen it is drawn on.
@@ -114,5 +136,9 @@ class SettingsView {
     screenSize: size,
     capabilities: capabilities,
     chargeLimit: chargeLimit,
+    radios: radios,
+    wifi: wifi,
+    bluetooth: bluetooth,
+    wireGuard: wireGuard,
   );
 }

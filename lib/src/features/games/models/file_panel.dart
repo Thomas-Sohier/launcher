@@ -2,15 +2,17 @@ import 'package:flutter/foundation.dart';
 
 /// What A picks in the browser: a folder to scan for games, a picture for the
 /// profile (Settings › Profile), an application to add (Settings ›
-/// Applications), or the new file, image or working folder of an added
-/// application (its sub-page).
+/// Applications), the new file, image or working folder of an added
+/// application (its sub-page), or a WireGuard configuration (Settings ›
+/// Connections).
 enum FolderPicker {
   gameFolder,
   avatar,
   application,
   applicationFile,
   applicationImage,
-  applicationFolder;
+  applicationFolder,
+  wireGuardConfig;
 
   /// Picks a file listed in the folder rather than the folder itself.
   bool get picksFile => this != gameFolder && this != applicationFolder;

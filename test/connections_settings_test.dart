@@ -1,0 +1,497 @@
+// Settings › Connections and the WireGuard row of the quick menu, driven by
+// the controller through the shell, on fake ports.
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:launcher_input/launcher_input.dart';
+import 'package:launcher_ui/launcher_ui.dart';
+import 'package:switch_launcher/src/app/shell/shell_controller.dart';
+import 'package:switch_launcher/src/app/shell/shell_mode.dart';
+import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/connection_link.dart';
+import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
+import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
+import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
+import 'package:switch_launcher/src/features/network/application/network_exception.dart';
+import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
+import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
+import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
+import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
+import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
+import 'package:switch_launcher/src/providers/compositor_providers.dart';
+import 'package:switch_launcher/src/providers/connectivity_providers.dart';
+import 'package:switch_launcher/src/providers/game_library_providers.dart';
+import 'package:switch_launcher/src/providers/input_providers.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
+import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+/// A port's stream: the current value, then each new one.
+class _Live<T> {
+  _Live(this._value) {
+    addTearDown(_changes.close);
+  }
+
+  final _changes = StreamController<T>.broadcast();
+  T _value;
+
+  T get value => _value;
+  set value(T next) {
+    _value = next;
+    _changes.add(next);
+  }
+
+  bool get isFollowed => _changes.hasListener;
+
+  Stream<T> watch() async* {
+    yield _value;
+    yield* _changes.stream;
+  }
+}
+
+class _Wifi implements WifiPort {
+  final live = _Live<WifiState>(const WifiReady([]));
+  final List<String> calls = [];
+  NetworkException? failure;
+
+  @override
+  Stream<WifiState> watch() => live.watch();
+
+  Future<void> _do(String call) async {
+    calls.add(call);
+    if (failure case final failure?) throw failure;
+  }
+
+  @override
+  Future<void> scan() => _do('scan');
+  @override
+  Future<void> connect(String ssid, {String? password}) =>
+      _do('connect $ssid $password');
+  @override
+  Future<void> disconnect(String ssid) => _do('disconnect $ssid');
+  @override
+  Future<void> forget(String ssid) => _do('forget $ssid');
+  @override
+  Future<void> dispose() async {}
+}
+
+class _WireGuard implements WireGuardPort {
+  final live = _Live<WireGuardState>(const WireGuardReady([]));
+  final List<String> calls = [];
+  NetworkException? failure;
+
+  void _link(String id, ConnectionLink link) => live.value = WireGuardReady([
+    for (final t in live.value.tunnels)
+      if (t.id == id) WireGuardTunnel(id: id, name: t.name, link: link) else t,
+  ]);
+
+  @override
+  Stream<WireGuardState> watch() => live.watch();
+  @override
+  Future<void> connect(String id) async {
+    calls.add('connect $id');
+    if (failure case final failure?) throw failure;
+    _link(id, ConnectionLink.connected);
+  }
+
+  @override
+  Future<void> disconnect(String id) async {
+    calls.add('disconnect $id');
+    _link(id, ConnectionLink.disconnected);
+  }
+
+  @override
+  Future<void> importConfig(String path) async => calls.add('import $path');
+  @override
+  Future<void> forget(String id) async => calls.add('forget $id');
+  @override
+  Future<void> dispose() async {}
+}
+
+class _Bluetooth extends UnsupportedBluetooth {
+  _Bluetooth();
+
+  final live = _Live<BluetoothState>(const BluetoothPoweredOff());
+  final List<String> calls = [];
+
+  @override
+  Stream<BluetoothState> watch() => live.watch();
+  @override
+  Future<void> setPowered({required bool powered}) async =>
+      calls.add('power $powered');
+  @override
+  Future<void> startDiscovery() async => calls.add('scan');
+  @override
+  Future<void> connect(String address) async => calls.add('connect $address');
+  @override
+  Future<void> remove(String address) async => calls.add('forget $address');
+}
+
+class _Radios extends UnsupportedConnectivity {
+  _Radios();
+
+  final live = _Live(const ConnectivityStatus(wifi: true, bluetooth: true));
+
+  @override
+  Future<ConnectivityStatus> read() async => live.value;
+  @override
+  Stream<ConnectivityStatus> watch() => live.watch();
+  @override
+  Future<void> setWifi({required bool on}) async =>
+      live.value = live.value.copyWith(wifi: on);
+  @override
+  Future<void> setBluetooth({required bool on}) async =>
+      live.value = live.value.copyWith(bluetooth: on);
+}
+
+class _Library extends LinuxGameLibrary {
+  _Library() : super(environment: const {});
+
+  @override
+  Future<List<String>> roots() async => ['/home'];
+  @override
+  Future<List<String>> subfolders(String folder, {bool hidden = false}) async =>
+      const [];
+  @override
+  Future<List<String>> wireGuardConfigs(String folder) async => [
+    '/home/wg.conf',
+  ];
+}
+
+const _home = WifiNetwork(ssid: 'Home', saved: true);
+const _cafe = WifiNetwork(ssid: 'Cafe', security: WifiSecurity.open);
+const _next = WifiNetwork(ssid: 'Next');
+const _uni = WifiNetwork(ssid: 'Uni', security: WifiSecurity.unsupported);
+
+class _Harness {
+  final wifi = _Wifi();
+  final wireGuard = _WireGuard();
+  final bluetooth = _Bluetooth();
+  final radios = _Radios();
+  late final ProviderContainer container;
+  late final ShellController shell;
+
+  Future<void> start() async {
+    final input = ManualInputService();
+    await input.start([]);
+    container = ProviderContainer(
+      overrides: [
+        inputServiceProvider.overrideWithValue(input),
+        appControllerProvider.overrideWithValue(null),
+        compositorWarningProvider.overrideWithValue(null),
+        wifiPortProvider.overrideWithValue(wifi),
+        wireGuardPortProvider.overrideWithValue(wireGuard),
+        bluetoothPortProvider.overrideWithValue(bluetooth),
+        connectivityPortProvider.overrideWithValue(radios),
+        gameLibraryPortProvider.overrideWithValue(_Library()),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await input.dispose();
+    });
+    shell = container.read(shellControllerProvider.notifier);
+  }
+
+  /// Settings on its Connections category, as the page keeps it.
+  Future<void> openSettings() async {
+    shell.openSettings();
+    expect(container.read(shellControllerProvider), ShellMode.settings);
+    container
+      ..listen(settingsViewProvider, (_, _) {})
+      ..listen(settingsHintsProvider, (_, _) {});
+    final category = kSettingsSchema.indexWhere(
+      (c) => c.title == 'Connections',
+    );
+    container.read(settingsNavProvider.notifier).selectCategory(category);
+    await press([NavKey.a]);
+  }
+
+  Future<void> openList(ConnectionList list) async {
+    await openSettings();
+    container
+        .read(settingsNavProvider.notifier)
+        .selectRow(nav.category.rows.indexWhere((r) => r.label == list.title));
+    container.listen(connectionCursorProvider(list), (_, _) {});
+    await press([NavKey.a]);
+    expect(nav.subPage, isA<ConnectionsSubPage>());
+  }
+
+  Future<void> press(List<NavKey> keys) async {
+    for (final key in keys) {
+      shell.navigate(key);
+      await pumpEventQueue();
+    }
+  }
+
+  SettingsNavState get nav => container.read(settingsNavProvider);
+  SettingsView get view => container.read(settingsViewProvider);
+  String? get toast => container.read(toastProvider)?.message;
+  List<String> get hints => [
+    for (final hint in container.read(settingsHintsProvider))
+      '${hint.button} ${hint.label}',
+  ];
+
+  Future<void> type(String text) async {
+    container
+        .read(textEntryProvider.notifier)
+        .edit((k) => TextKeyboardModel(text: text, maxLength: k.maxLength));
+    container.read(textEntryProvider.notifier).submit();
+    await pumpEventQueue();
+  }
+}
+
+const _en = AppStrings('en');
+
+void main() {
+  late _Harness h;
+  setUp(() async {
+    h = _Harness();
+    await h.start();
+  });
+
+  group('switches', () {
+    test('A flips the radio of the machine, seen again from there', () async {
+      await h.openSettings();
+      final wifi = h.nav.row!;
+      expect(wifi.label, 'Wi-Fi');
+      expect(wifi.switchState(h.view, const Settings()), isTrue);
+      await h.press([NavKey.a]);
+      expect(h.radios.live.value.wifi, isFalse);
+      expect(wifi.switchState(h.view, const Settings()), isFalse);
+    });
+
+    test('a machine without a radio says so instead of a switch', () async {
+      h.radios.live.value = ConnectivityStatus.unavailable;
+      await h.openSettings();
+      final row = h.nav.row!;
+      expect(row.switchState(h.view, const Settings()), isNull);
+      expect(row.value!(h.view, const Settings(), _en), 'Unavailable');
+    });
+
+    test('nothing is followed once Settings is closed', () async {
+      final view = h.container.listen(settingsViewProvider, (_, _) {});
+      await pumpEventQueue();
+      expect(h.wifi.live.isFollowed, isTrue);
+      expect(h.wireGuard.live.isFollowed, isTrue);
+      view.close();
+      await pumpEventQueue();
+      expect(h.wifi.live.isFollowed, isFalse);
+      expect(h.wireGuard.live.isFollowed, isFalse);
+      expect(h.radios.live.isFollowed, isFalse);
+    });
+  });
+
+  group('Wi-Fi networks', () {
+    setUp(
+      () => h.wifi.live.value = const WifiReady([_home, _cafe, _next, _uni]),
+    );
+
+    test('opening the list searches; a saved network needs nothing', () async {
+      await h.openList(ConnectionList.wifi);
+      expect(h.wifi.calls, ['scan']);
+      expect(h.nav.rowIndex, 0);
+      await h.press([NavKey.down]);
+      expect(h.hints, ['A Connect', 'Y Forget', 'B Back']);
+      await h.press([NavKey.a]);
+      expect(h.wifi.calls.last, 'connect Home null');
+      expect(h.toast, 'Connected to “Home”');
+    });
+
+    test('an open network asks nothing, a secured one its password', () async {
+      await h.openList(ConnectionList.wifi);
+      await h.press([NavKey.down, NavKey.down, NavKey.a]);
+      expect(h.wifi.calls.last, 'connect Cafe null');
+      await h.press([NavKey.down, NavKey.a]);
+      expect(h.container.read(textEntryProvider), isNotNull);
+      await h.type('hunter2hunter2');
+      expect(h.wifi.calls.last, 'connect Next hunter2hunter2');
+    });
+
+    test('a cancelled or too short password connects nothing', () async {
+      await h.openList(ConnectionList.wifi);
+      await h.press([NavKey.down, NavKey.down, NavKey.down, NavKey.a]);
+      h.container.read(textEntryProvider.notifier).cancel();
+      await pumpEventQueue();
+      await h.press([NavKey.a]);
+      await h.type('short');
+      expect(h.wifi.calls, ['scan']);
+      expect(h.toast, 'A Wi-Fi password has 8 characters or more');
+    });
+
+    test('a network with a login cannot be joined nor forgotten', () async {
+      await h.openList(ConnectionList.wifi);
+      await h.press([NavKey.down, NavKey.down, NavKey.down, NavKey.down]);
+      expect(h.hints, ['B Back']);
+      await h.press([NavKey.a, NavKey.y]);
+      expect(h.wifi.calls, ['scan']);
+      expect(h.container.read(modalProvider), isNull);
+    });
+
+    test('a failure is told', () async {
+      await h.openList(ConnectionList.wifi);
+      h.wifi.failure = const NetworkException(
+        'Could not connect to this network',
+      );
+      await h.press([NavKey.down, NavKey.a]);
+      expect(h.toast, 'Could not connect to this network');
+    });
+
+    test('Y asks, then forgets', () async {
+      await h.openList(ConnectionList.wifi);
+      await h.press([NavKey.down, NavKey.y, NavKey.a]);
+      expect(h.wifi.calls, ['scan'], reason: 'cancel comes first');
+      await h.press([NavKey.y, NavKey.down, NavKey.a]);
+      expect(h.wifi.calls.last, 'forget Home');
+    });
+
+    test('the cursor follows its network, not its place', () async {
+      await h.openList(ConnectionList.wifi);
+      await h.press([NavKey.down, NavKey.down, NavKey.down]);
+      h.wifi.live.value = const WifiReady([_home, _next]);
+      await pumpEventQueue();
+      expect(h.nav.rowIndex, 2);
+      h.wifi.live.value = const WifiReady([_home]);
+      await pumpEventQueue();
+      expect(h.nav.rowIndex, 1, reason: 'gone: the nearest row');
+      h.wifi.live.value = const WifiUnavailable();
+      await pumpEventQueue();
+      expect(h.nav.rowIndex, 0);
+      await h.press([NavKey.a, NavKey.b]);
+      expect(h.nav.subPage, isNull);
+      expect(h.nav.row!.label, 'Wi-Fi networks');
+    });
+
+    test('turned off, its only row turns it on', () async {
+      h.radios.live.value = const ConnectivityStatus(wifi: false);
+      h.wifi.live.value = const WifiOff();
+      await h.openList(ConnectionList.wifi);
+      expect(h.wifi.calls, isEmpty);
+      await h.press([NavKey.a]);
+      expect(h.radios.live.value.wifi, isTrue);
+    });
+  });
+
+  group('Bluetooth devices', () {
+    test('powers the adapter, or lifts the block that keeps it off', () async {
+      await h.openList(ConnectionList.bluetooth);
+      await h.press([NavKey.a]);
+      expect(h.bluetooth.calls, ['power true']);
+      h.radios.live.value = const ConnectivityStatus(bluetooth: false);
+      await h.press([NavKey.a]);
+      expect(h.bluetooth.calls, ['power true']);
+      expect(h.radios.live.value.bluetooth, isTrue);
+    });
+
+    test('searches, connects and forgets', () async {
+      h.bluetooth.live.value = const BluetoothReady(
+        scanning: false,
+        devices: [
+          BluetoothDevice(address: 'AA', name: 'Headset', paired: true),
+        ],
+      );
+      await h.openList(ConnectionList.bluetooth);
+      await h.press([NavKey.a, NavKey.down, NavKey.a]);
+      expect(h.bluetooth.calls, ['scan', 'connect AA']);
+      expect(h.toast, 'Device connected');
+      await h.press([NavKey.y, NavKey.down, NavKey.a]);
+      expect(h.bluetooth.calls.last, 'forget AA');
+    });
+  });
+
+  group('WireGuard', () {
+    const both = WireGuardReady([
+      WireGuardTunnel(id: 'a', name: 'home'),
+      WireGuardTunnel(id: 'b', name: 'work'),
+    ]);
+
+    test('imports the file picked in the browser', () async {
+      await h.openList(ConnectionList.wireGuard);
+      await h.press([NavKey.a, NavKey.a]);
+      expect(h.container.read(filePanelProvider)!.files, ['/home/wg.conf']);
+      await h.press([NavKey.a]);
+      expect(h.wireGuard.calls, ['import /home/wg.conf']);
+      expect(h.container.read(filePanelProvider), isNull);
+    });
+
+    test('A brings a tunnel up then down, Y removes it', () async {
+      h.wireGuard.live.value = both;
+      await h.openList(ConnectionList.wireGuard);
+      await h.press([NavKey.down, NavKey.a, NavKey.a]);
+      expect(h.wireGuard.calls, ['connect a', 'disconnect a']);
+      await h.press([NavKey.y, NavKey.down, NavKey.a]);
+      expect(h.wireGuard.calls.last, 'forget a');
+    });
+
+    Future<void> openQuickMenu() async {
+      h.container.listen(wireGuardFollowerProvider, (_, _) {});
+      await pumpEventQueue();
+      await h.press([NavKey.quickMenu]);
+      final menu = h.container.read(modalProvider)! as QuickMenuState;
+      h.container
+          .read(modalProvider.notifier)
+          .show(menu.at(QuickRow.wireGuard));
+    }
+
+    test('quick menu: off, then each tunnel, only one at a time', () async {
+      h.wireGuard.live.value = both;
+      await openQuickMenu();
+      await h.press([NavKey.right, NavKey.right, NavKey.right]);
+      expect(h.wireGuard.calls, [
+        'connect a',
+        'disconnect a',
+        'connect b',
+        'disconnect b',
+      ]);
+      await h.press([NavKey.left]);
+      expect(h.wireGuard.calls.last, 'connect b');
+    });
+
+    test('quick menu: hurried presses never leave two tunnels up', () async {
+      h.wireGuard.live.value = both;
+      await openQuickMenu();
+      h.shell
+        ..navigate(NavKey.right)
+        ..navigate(NavKey.right)
+        ..navigate(NavKey.left)
+        ..navigate(NavKey.right);
+      await pumpEventQueue();
+      final up = h.wireGuard.live.value.tunnels.where((t) => t.isUp);
+      expect(up.map((t) => t.name), ['work']);
+      expect(h.container.read(wireGuardProvider), h.wireGuard.live.value);
+    });
+
+    test('quick menu: a refusal is told', () async {
+      h.wireGuard
+        ..live.value = both
+        ..failure = const NetworkException('Could not connect the tunnel');
+      await openQuickMenu();
+      await h.press([NavKey.right]);
+      expect(h.toast, contains('Could not connect the tunnel'));
+      expect(
+        h.container.read(wireGuardProvider).tunnels.any((t) => t.isUp),
+        isFalse,
+      );
+    });
+
+    test('quick menu: no tunnel, no row', () async {
+      h.container.listen(quickMachineProvider, (_, _) {});
+      expect(
+        h.container.read(quickMachineProvider).available(QuickRow.wireGuard),
+        isFalse,
+      );
+    });
+  });
+}

@@ -155,7 +155,9 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   redémarrage), des pilules compactes 1 ligne
   **Wi-Fi**, **Bluetooth** et **Avion** (**A** bascule ; activer le mode avion
   demande un second appui sur **A** dans les 4 s pour éviter de couper le
-  Bluetooth par erreur ; avion = toutes les radios coupées), des interrupteurs
+  Bluetooth par erreur ; avion = toutes les radios coupées), une ligne
+  **WireGuard** dès qu'un tunnel existe (← / → : *Désactivé* ou un tunnel, un
+  seul à la fois), des interrupteurs
   compacts pour les options Oui/Non et, sous *Avancé*, **Pavé tactile** et
   **Gyroscope** (avec InputPlumber seulement ; choix mémorisé et remis après une
   veille ou un redémarrage). Sur *Graphismes*, une micro-barre « Pipeline » résume la
@@ -233,6 +235,23 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   hybrides avec isolation synchronisée), les boutons spéciaux Legion sont
   routés exclusivement vers D-Bus sans fuite vers les jeux, et le remapping du
   bouton Guide est masqué lorsque le backend ne supporte pas l'apprentissage.
+
+- **Connexions** (*Paramètres › Connexions*, Linux) :
+  - Interrupteurs *Wi-Fi* et *Bluetooth*, les mêmes que dans le menu rapide.
+  - *Réseaux Wi-Fi* : les réseaux à portée, celui en service puis les
+    enregistrés d'abord. **A** connecte ou déconnecte (le mot de passe se tape au
+    clavier virtuel, un mot de passe refusé n'est pas gardé), **Y** oublie. Les
+    réseaux masqués, WEP ou à identifiant (entreprise, eduroam) ne sont pas pris
+    en charge.
+  - *Appareils Bluetooth* : rechercher, appairer, connecter, déconnecter et
+    oublier tout appareil, casque compris ; mêmes actions que dans *Manettes*.
+  - *WireGuard* : *Importer une configuration…* choisit le fichier `.conf` de
+    votre VPN. Son nom devient celui du tunnel (15 caractères au plus, sans
+    espace). **A** connecte ou déconnecte un tunnel, **Y** le supprime. Un tunnel
+    importé se connecte aussitôt, puis à chaque démarrage de la machine.
+
+  Les réseaux Wi-Fi et les tunnels sont gardés par NetworkManager, pas par le
+  launcher ; sans lui, les listes l'indiquent.
 
 ### Bibliothèque & sources
 - **Jeux PC (dossiers locaux)** : ajoutez vos dossiers dans *Paramètres › Bibliothèque ›
@@ -631,6 +650,8 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Jeu ou jaquette absents | Dossier dans `game_folders`, profondeur ≤ 6, image nommée `cover`/`poster`/`boxart`/`folder`/nom du jeu/`icon` (PNG/JPEG/WebP), puis *Analyser à nouveau* |
 | Menu Alimentation sans effet | Règle polkit `/etc/polkit-1/rules.d/50-switch-launcher.rules` installée par `./deploy/install.sh system` |
 | Batterie de manette absente | Pilote exposant `/sys/class/power_supply/*` de portée `Device` (ex. `xpadneo` en Bluetooth) |
+| *Réseaux Wi-Fi* ou *WireGuard* indique « Indisponible » | NetworkManager doit être lancé et gérer l'adaptateur : `nmcli device` ne doit pas le donner `unmanaged` |
+| Connexion à un réseau ou import d'un tunnel refusé | La session a besoin des droits de NetworkManager : `nmcli general permissions` (`settings.modify`, `network-control`), et `NetworkManager` dans `launcher.log` |
 | Icône réseau / batterie figée | Repli sur sondage (5 s réseau, 15 s manettes) si les événements netlink sont indisponibles |
 
 ---

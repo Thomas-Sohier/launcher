@@ -60,6 +60,9 @@ class _FakeLibrary implements GameLibraryPort {
   Future<List<String>> applications(String folder) async => const [];
 
   @override
+  Future<List<String>> wireGuardConfigs(String folder) async => const [];
+
+  @override
   Future<List<GameExecutable>> scan(List<String> folders) async => const [];
 
   @override

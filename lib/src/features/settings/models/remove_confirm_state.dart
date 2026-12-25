@@ -1,6 +1,6 @@
-// The "remove it?" prompt of Settings, for an added application or a game
-// folder. It lives in the shared modal slot; only the configuration entry
-// goes, never a file.
+// The "remove it?" prompt of Settings, for an added application, a game folder
+// or a saved connection. It lives in the shared modal slot; only what the
+// launcher or the system remembers goes, never a file.
 
 import 'package:flutter/foundation.dart';
 
@@ -10,7 +10,13 @@ import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 enum RemoveChoice { cancel, remove }
 
 /// What the prompt is about to forget.
-enum RemoveTarget { application, gameFolder }
+enum RemoveTarget {
+  application,
+  gameFolder,
+  wifiNetwork,
+  bluetoothDevice,
+  wireGuardTunnel,
+}
 
 @immutable
 class RemoveConfirmState implements LauncherModal {
@@ -23,7 +29,8 @@ class RemoveConfirmState implements LauncherModal {
 
   final RemoveTarget target;
 
-  /// The application id, or the folder path.
+  /// The application or tunnel id, the folder path, the network name or the
+  /// device address.
   final String id;
 
   /// How the prompt names it.
