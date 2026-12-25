@@ -443,6 +443,8 @@ void main() {
       SettingsRowAction.checkOrInstallUpdate,
     );
     expect(navigation.down(), isTrue);
+    expect(container.read(settingsNavProvider).row!.label, 'Update channel');
+    expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).rowIndex, infoIndex);
     expect(
       container.read(settingsNavProvider).row!.label,

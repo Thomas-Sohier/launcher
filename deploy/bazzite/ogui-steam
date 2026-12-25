@@ -6,7 +6,7 @@
 # the client (OpenGamepadUI over Steam) with the launcher; Steam only starts
 # when a Steam game is launched.
 #
-# Installed by `deploy/install.sh bazzite` into
+# Installed by `install.sh --session bazzite` into
 # ~/.config/gamescope-session-plus/sessions.d/ogui-steam.
 # Remove that file (`deploy/install.sh bazzite-remove`) to get the stock game
 # mode back.

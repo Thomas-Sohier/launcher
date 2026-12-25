@@ -2,15 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// Run from the workspace root: dart run tool/check.dart [--goldens].
+/// Run from the workspace root: dart run tool/check.dart [--goldens]
+/// [--require-native] (fail instead of skipping the C++ steps).
 /// Requires flutter and dart on PATH on both Windows and Linux.
 /// Checks formatting (read-only), analysis, every package's Dart tests, the
 /// application's Flutter tests and the C++ tests of native/. Independent steps
 /// run in parallel. The C++ steps are skipped on Windows and on machines
 /// without cmake, ninja or a C++ compiler.
 Future<void> main(List<String> arguments) async {
-  if (arguments.any((argument) => argument != '--goldens')) {
-    stderr.writeln('Usage: dart run tool/check.dart [--goldens]');
+  const flags = {'--goldens', '--require-native'};
+  if (arguments.any((argument) => !flags.contains(argument))) {
+    stderr.writeln(
+      'Usage: dart run tool/check.dart [--goldens] [--require-native]',
+    );
     exitCode = 64;
     return;
   }
@@ -99,7 +103,8 @@ Future<void> main(List<String> arguments) async {
       '${noNative == null ? '' : ' (C++ tests skipped)'}.',
     );
   }
-  exitCode = failures.isEmpty ? 0 : 1;
+  final skipped = noNative != null && arguments.contains('--require-native');
+  exitCode = failures.isEmpty && !skipped ? 0 : 1;
 }
 
 /// One step of the check: commands run in order, up to the first failure.

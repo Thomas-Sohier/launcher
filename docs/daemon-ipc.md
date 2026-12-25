@@ -7,7 +7,7 @@
 luminosité, alerte batterie) par-dessus un jeu, sans réveiller Flutter. Le cycle
 de vie des applications reste dans `AppController` (Dart).
 
-`deploy/bazzite/start-embedder.sh` le lance avec
+`deploy/bundle/run-session.sh` le lance avec
 `--compositor none --socket $XDG_RUNTIME_DIR/switch-launcher/osd-<pid du script>.sock` et passe
 ce chemin au front par `SWITCH_LAUNCHER_OSD_SOCK`. Sans cette variable, ou hors
 Linux, le front garde son OSD Flutter (`UnsupportedNativeOsd`).

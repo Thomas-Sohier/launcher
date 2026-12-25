@@ -51,6 +51,7 @@ import 'package:switch_launcher/src/features/settings/application/settings_provi
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_controller_port.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/providers/audio_providers.dart';
@@ -84,6 +85,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late OptionsMenuInput _options;
   late SessionSwitchInput _sessionSwitch;
   late SessionExitConfirmInput _sessionExitConfirm;
+  late ReleaseNotesInput _releaseNotes;
   late QuickMenuInput _quickMenu;
   late SwitchGameInput _switchGame;
   late CloseGameInput _closeGame;
@@ -109,6 +111,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _options = OptionsMenuInput(ref, this);
     _sessionSwitch = SessionSwitchInput(ref);
     _sessionExitConfirm = SessionExitConfirmInput(ref);
+    _releaseNotes = ReleaseNotesInput(ref);
     _quickMenu = QuickMenuInput(ref);
     _overlay = OverlayInput(ref, _quickMenu);
     _switchGame = SwitchGameInput(ref);
@@ -416,6 +419,8 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         _closeGame.handle(key, prompt);
       case final RemoveConfirmState prompt:
         _removeConfirm.handle(key, prompt);
+      case final ReleaseNotesState notes:
+        _releaseNotes.handle(key, notes);
       case HelpBubbleState():
         // Read-only: either face button closes it.
         if (key == NavKey.a || key == NavKey.b) {

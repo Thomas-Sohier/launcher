@@ -16,6 +16,9 @@ show_date    = false                 # short date before the clock
 show_network = true                  # Ethernet / Wi-Fi bars / offline
 show_controller_battery = true       # wireless controllers' battery
 language     = "auto" # auto, fr or en
+# Self-update releases: "stable" or "beta" (prereleases too). Also in
+# Paramètres > Système > Canal de mise à jour.
+update_channel = "stable"
 
 # Visual identity (§5.4, §5.6)
 accent                 = "#00E5FF"   # focus/selection colour (cyan default)

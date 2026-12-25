@@ -118,6 +118,7 @@ final class AvailableUpdate {
     required this.notes,
     required this.downloadUrl,
     required this.sha256Url,
+    this.signatureUrl,
     this.sizeBytes,
   });
 
@@ -126,6 +127,9 @@ final class AvailableUpdate {
   final String notes;
   final String downloadUrl;
   final String sha256Url;
+
+  /// Signature of the checksum file; null for an unsigned release.
+  final String? signatureUrl;
   final int? sizeBytes;
 
   @override
@@ -136,11 +140,19 @@ final class AvailableUpdate {
       notes == other.notes &&
       downloadUrl == other.downloadUrl &&
       sha256Url == other.sha256Url &&
+      signatureUrl == other.signatureUrl &&
       sizeBytes == other.sizeBytes;
 
   @override
-  int get hashCode =>
-      Object.hash(version, tagName, notes, downloadUrl, sha256Url, sizeBytes);
+  int get hashCode => Object.hash(
+    version,
+    tagName,
+    notes,
+    downloadUrl,
+    sha256Url,
+    signatureUrl,
+    sizeBytes,
+  );
 
   @override
   String toString() => 'AvailableUpdate($tagName)';

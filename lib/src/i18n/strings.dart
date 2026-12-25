@@ -311,6 +311,8 @@ class AppStrings {
       isFrench ? 'Installer v$version' : 'Install v$version';
 
   /// Progress label on Settings › System › Software update during download.
+  String updateNotesTitle(String version) => 'Version $version';
+
   String downloadingProgress(int percent) =>
       isFrench ? 'Téléchargement… $percent %' : 'Downloading… $percent %';
 
@@ -621,6 +623,25 @@ const _fr = <String, String>{
   'About': 'À propos',
   'Version': 'Version',
   'Software update': 'Mise à jour',
+  'Update channel': 'Canal de mise à jour',
+  'Stable releases, or prereleases too':
+      'Versions stables, ou aussi les préversions',
+  'Stable': 'Stable',
+  'Beta': 'Bêta',
+  'Release notes': 'Notes de version',
+  'No release notes.': 'Aucune note de version.',
+  'Install': 'Installer',
+  'Scroll': 'Faire défiler',
+  'Run install.sh from a release once to enable updates':
+      'Lancez une fois install.sh d’une version publiée pour activer les mises à jour',
+  'The release is not signed': 'La version n’est pas signée',
+  'Invalid release signature': 'Signature de la version invalide',
+  'ssh-keygen is needed to verify the release signature':
+      'ssh-keygen est nécessaire pour vérifier la signature',
+  'Download stalled': 'Le téléchargement s’est interrompu',
+  'Download is too large': 'Téléchargement trop volumineux',
+  'Could not write the update marker':
+      'Impossible d’écrire le marqueur de mise à jour',
   'Check and install updates from GitHub Releases':
       'Vérifier et installer les mises à jour depuis GitHub',
   'Check for updates': 'Rechercher',

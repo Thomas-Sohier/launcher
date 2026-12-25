@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 const _usage = '''
@@ -16,6 +18,9 @@ Usage: dart run tool/fetch_flutter_engine.dart [options]
   --print-urls                        print only download URLs, one per line
   --no-download                       use local caches only, do not download
   --force                             re-copy or re-download existing files
+  --pin                               record the SHA-256 of the release
+                                      downloads of this revision in
+                                      tool/flutter_engine_pins.json
   -h, --help                          show this help''';
 
 /// Build mode for the Linux x64 Flutter embedder engine binary.
@@ -40,6 +45,40 @@ enum EngineMode {
   }
 }
 
+/// Release engine: Google publishes no release embedder, so it comes from
+/// ardera/flutter-ci, and its header from flutter/flutter. Both are checked
+/// against the SHA-256 recorded for the revision in [kEnginePinsPath].
+const kReleaseEngineArchive = 'engine-x64-generic-release.tar.xz';
+const kReleaseEngineHeader = 'embedder.h';
+const kEnginePinsPath = 'tool/flutter_engine_pins.json';
+
+/// Download URLs of the release archive and header, in that order.
+List<String> releaseEngineUrls(String revision) {
+  const ardera = 'https://github.com/ardera/flutter-ci/releases/download';
+  const flutter = 'https://raw.githubusercontent.com/flutter/flutter';
+  const embedder = 'engine/src/flutter/shell/platform/embedder';
+  return <String>[
+    '$ardera/engine/$revision/$kReleaseEngineArchive',
+    '$flutter/$revision/$embedder/$kReleaseEngineHeader',
+  ];
+}
+
+/// `{revision: {file name: SHA-256}}`; empty when there is no file.
+Map<String, Map<String, String>> readEnginePins(String path) {
+  final file = File(path);
+  if (!file.existsSync()) return <String, Map<String, String>>{};
+  try {
+    final decoded = jsonDecode(file.readAsStringSync());
+    return <String, Map<String, String>>{
+      for (final MapEntry(:key, :value)
+          in (decoded as Map<String, Object?>).entries)
+        key: (value! as Map<String, Object?>).cast<String, String>(),
+    };
+  } on Object catch (error) {
+    throw FetchEngineException('Unreadable pin file $path: $error');
+  }
+}
+
 /// Required embedder artifact filenames.
 const List<String> kRequiredEngineFiles = <String>[
   'flutter_embedder.h',
@@ -61,6 +100,8 @@ final class FetchEngineOptions {
     this.noDownload = false,
     this.force = false,
     this.showHelp = false,
+    this.pin = false,
+    this.pinsPath = kEnginePinsPath,
   });
 
   final List<EngineMode> modes;
@@ -72,6 +113,10 @@ final class FetchEngineOptions {
   final bool noDownload;
   final bool force;
   final bool showHelp;
+
+  /// Record the hashes of this revision's release downloads.
+  final bool pin;
+  final String pinsPath;
 }
 
 /// Status of fetching a single [EngineMode].
@@ -165,6 +210,7 @@ FetchEngineOptions parseFetchArgs(List<String> arguments) {
   var noDownload = false;
   var force = false;
   var showHelp = false;
+  var pin = false;
 
   String requireValue(int index, String flag) {
     if (index + 1 >= arguments.length) {
@@ -185,6 +231,8 @@ FetchEngineOptions parseFetchArgs(List<String> arguments) {
       noDownload = true;
     } else if (arg == '--force') {
       force = true;
+    } else if (arg == '--pin') {
+      pin = true;
     } else if (arg == '--mode' || arg.startsWith('--mode=')) {
       final value = arg.contains('=')
           ? arg.substring('--mode='.length)
@@ -218,6 +266,7 @@ FetchEngineOptions parseFetchArgs(List<String> arguments) {
     noDownload: noDownload,
     force: force,
     showHelp: showHelp,
+    pin: pin,
   );
 }
 
@@ -388,11 +437,14 @@ Future<List<FetchEngineModeResult>> fetchEngine({
       revision: revision,
       mode: mode,
     );
-    final urls = engineEmbedderUrls(
-      revision: revision,
-      mode: mode,
-      storageBaseUrl: storageBaseUrl,
-    );
+    final release = mode == EngineMode.release;
+    final urls = release
+        ? releaseEngineUrls(revision)
+        : engineEmbedderUrls(
+            revision: revision,
+            mode: mode,
+            storageBaseUrl: storageBaseUrl,
+          );
     final candidates = localEngineCandidates(
       flutterRoot: flutterRoot,
       mode: mode,
@@ -416,7 +468,9 @@ Future<List<FetchEngineModeResult>> fetchEngine({
       continue;
     }
 
-    if (!options.force && _missingFiles(destinationDir).isEmpty) {
+    // --pin downloads again: the hashes come from the network, not a cache.
+    final repin = release && options.pin;
+    if (!options.force && !repin && _missingFiles(destinationDir).isEmpty) {
       results.add(
         FetchEngineModeResult(
           mode: mode,
@@ -433,7 +487,7 @@ Future<List<FetchEngineModeResult>> fetchEngine({
     final dest = Directory(destinationDir)..createSync(recursive: true);
 
     // 1. Try copying from local caches first.
-    final localMatch = _findCompleteDir(candidates);
+    final localMatch = repin ? null : _findCompleteDir(candidates);
     if (localMatch != null) {
       _copyRequiredFiles(localMatch, dest.path);
       results.add(
@@ -450,7 +504,8 @@ Future<List<FetchEngineModeResult>> fetchEngine({
     }
 
     // Copy any partial matches (for example flutter_embedder.h if present).
-    for (final candidate in candidates) {
+    // Not for release: its header is downloaded and checked with the engine.
+    for (final candidate in release ? const <String>[] : candidates) {
       if (!Directory(candidate).existsSync()) continue;
       for (final filename in kRequiredEngineFiles) {
         final sourceFile = File(p.join(candidate, filename));
@@ -463,7 +518,7 @@ Future<List<FetchEngineModeResult>> fetchEngine({
     }
 
     final stillMissing = _missingFiles(dest.path);
-    if (stillMissing.isEmpty) {
+    if (stillMissing.isEmpty && !repin) {
       results.add(
         FetchEngineModeResult(
           mode: mode,
@@ -484,6 +539,27 @@ Future<List<FetchEngineModeResult>> fetchEngine({
         'Download manually from one of:\n  ${urls.join('\n  ')}\n'
         'and extract into ${dest.path}.',
       );
+    }
+
+    if (release) {
+      await _fetchReleaseEngine(
+        revision: revision,
+        destinationDir: dest.path,
+        options: options,
+        downloader: effectiveDownloader,
+        extractor: extractor ?? _extractTarXz,
+      );
+      results.add(
+        FetchEngineModeResult(
+          mode: mode,
+          revision: revision,
+          destinationDir: dest.path,
+          status: FetchEngineStatus.downloaded,
+          urls: urls,
+          source: urls.first,
+        ),
+      );
+      continue;
     }
 
     // 2. Download archive from Flutter infra release bucket.
@@ -545,6 +621,89 @@ Future<List<FetchEngineModeResult>> fetchEngine({
     }
   }
   return results;
+}
+
+Future<void> _fetchReleaseEngine({
+  required String revision,
+  required String destinationDir,
+  required FetchEngineOptions options,
+  required EngineDownloader downloader,
+  required EngineExtractor extractor,
+}) async {
+  final pins = readEnginePins(options.pinsPath);
+  final pinned = pins[revision];
+  if (pinned == null && !options.pin) {
+    throw FetchEngineException(
+      'Engine revision $revision is not pinned in ${options.pinsPath}. '
+      'After checking where it comes from, record its hashes with:\n'
+      '  dart run tool/fetch_flutter_engine.dart --pin',
+    );
+  }
+  final tempDir = await Directory.systemTemp.createTemp('flutter_embedder_');
+  try {
+    final files = <String, File>{};
+    final hashes = <String, String>{};
+    final names = <String>[kReleaseEngineArchive, kReleaseEngineHeader];
+    final urls = releaseEngineUrls(revision);
+    for (var i = 0; i < names.length; i++) {
+      final file = File(p.join(tempDir.path, names[i]));
+      bool found;
+      try {
+        found = await downloader(Uri.parse(urls[i]), file);
+      } on Object catch (error) {
+        throw FetchEngineException('Failed to download ${urls[i]}: $error');
+      }
+      if (!found) {
+        throw FetchEngineException('Not found: ${urls[i]}');
+      }
+      final hash = (await sha256.bind(file.openRead()).first).toString();
+      if (!options.pin && pinned?[names[i]] != hash) {
+        throw FetchEngineException(
+          'SHA-256 mismatch for ${urls[i]}: expected ${pinned?[names[i]]}, '
+          'got $hash.',
+        );
+      }
+      files[names[i]] = file;
+      hashes[names[i]] = hash;
+    }
+
+    final extractDir = Directory(p.join(tempDir.path, 'extract'))..createSync();
+    await extractor(files[kReleaseEngineArchive]!, extractDir);
+    files[kReleaseEngineHeader]!.copySync(
+      p.join(destinationDir, 'flutter_embedder.h'),
+    );
+    _collectExtractedFiles(extractDir, destinationDir);
+    final missing = _missingFiles(destinationDir);
+    if (missing.isNotEmpty) {
+      throw FetchEngineException(
+        'The release engine archive did not contain: ${missing.join(', ')}.',
+      );
+    }
+
+    if (options.pin) {
+      pins[revision] = hashes;
+      File(options.pinsPath).writeAsStringSync(
+        '${const JsonEncoder.withIndent('  ').convert(pins)}\n',
+      );
+      stdout.writeln('Pinned engine $revision in ${options.pinsPath}: $hashes');
+    }
+  } finally {
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  }
+}
+
+Future<void> _extractTarXz(File archiveFile, Directory destinationDir) async {
+  final result = await _tryRun('tar', <String>[
+    '-xJf',
+    archiveFile.path,
+    '-C',
+    destinationDir.path,
+  ]);
+  if (result != 0) {
+    throw const FetchEngineException(
+      'Unable to extract the release engine archive with `tar -xJf`.',
+    );
+  }
 }
 
 List<String> _missingFiles(String dirPath) {

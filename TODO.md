@@ -168,7 +168,7 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   `17ef:61eb` / `17ef:61ed` (désactiver `autosuspend`, tester `wakeup=enabled`).
 - [ ] **Mini-OSD après retrait du mode daemon complet** : sur la Legion Go,
   volume, luminosité et alerte batterie en jeu avec le nouveau
-  `switch-launcherd` (`./deploy/install.sh bazzite-daemon`), et suppression de
+  `switch-launcherd` (livré dans le bundle), et suppression de
   l'ancienne unité systemd.
 
 - [ ] **Couches de performance, à valider sur la cible** : transitions secteur /
@@ -238,9 +238,8 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   Bureau (et le redémarrage post-update) demande désormais confirmation et ferme
   proprement une session *En pause* avant de quitter.
 - [ ] **Blindage session & diagnostic (25/12/2026), à valider sur la Legion Go** :
-  - Rollback automatique `.prev` dans `start-embedder.sh` après 2 crashs sous
-    `update_pending`, marquage `boot_ok` après 15 s de boot sain, et fallback
-    KDE (`SwitchToDesktopMode`) au 3ᵉ crash sans `.prev`.
+  - Retour automatique à `previous` par `start-embedder.sh` (2 échecs ou 60 s
+    sans `boot_ok`), et fallback KDE au 3ᵉ échec sans retour possible.
   - Restauration `InterceptMode = 1` d'InputPlumber dans `cleanup()` après un
     arrêt brutal ou une sortie de session.
   - Surveillance des montages amovibles (`LinuxMountWatcher` sur `/run/media`) :
@@ -572,3 +571,18 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   panneau latéral (`sidePanel`) et la fenêtre plein écran de `guide_window.cc`
   pour un panneau qui n'occupe que le bord droit (le menu Guide et les modales
   centrées ont besoin du plein écran).
+- [ ] **Packaging et mise à jour côte à côte, à valider sur la Legion Go** :
+  migration de l'installation à plat par `install.sh --session bazzite` (et
+  depuis un dossier mis à jour par l'ancien launcher), mise à jour réelle entre
+  deux releases, redémarrage après mise à jour, watchdog sur une version
+  bloquée, retour arrière, `--battery`, `deploy_legion.sh`.
+- [ ] **Même chose sur le PC Debian (Sway)** : `install.sh binary`/`user`,
+  service avec `KillMode=mixed` (jeux lancés par le launcher, portée cgroup),
+  mise à jour et retour arrière sous `systemctl --user`, suppression de
+  `/opt/switch_launcher`.
+- [ ] **Releases** : `tool/release.dart` n'a **encore jamais publié** de vraie
+  release (testé avec un dépôt jetable et un faux `gh`) ; commencer par
+  `--dry-run`.
+- [ ] **Clé de signature à créer** (README §*Publier une release*) puis à
+  coller dans `release_signing.dart` ; tant qu'elle est vide, les mises à jour
+  ne sont pas authentifiées.

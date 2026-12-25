@@ -262,4 +262,99 @@ void main() {
       expect(Directory(outRoot).existsSync(), isFalse);
     });
   });
+
+  group('release engine', () {
+    // Not a real revision: no local cache can stand in for the download.
+    const revision = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    late Directory temp;
+    late Map<String, String> environment;
+    late FetchEngineOptions Function({bool pin}) options;
+    var served = 'engine';
+
+    setUp(() async {
+      served = 'engine';
+      temp = await Directory.systemTemp.createTemp('engine_pins_test_');
+      final sdk = p.join(temp.path, 'sdk');
+      File(p.join(sdk, 'bin', 'internal', 'engine.version'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('$revision\n');
+      environment = {'FLUTTER_ROOT': sdk};
+      options = ({bool pin = false}) => FetchEngineOptions(
+        modes: const [EngineMode.release],
+        outputRoot: p.join(temp.path, 'out'),
+        pinsPath: p.join(temp.path, 'pins.json'),
+        pin: pin,
+        force: true,
+      );
+    });
+
+    tearDown(() async => temp.delete(recursive: true));
+
+    Future<List<FetchEngineModeResult>> fetch({bool pin = false}) =>
+        fetchEngine(
+          options: options(pin: pin),
+          environment: environment,
+          downloader: (url, dest) async {
+            dest.writeAsStringSync(served);
+            return true;
+          },
+          extractor: (_, dir) async => File(
+            p.join(dir.path, 'libflutter_engine.so'),
+          ).writeAsStringSync('so'),
+        );
+
+    test('refuses a revision that is not pinned', () async {
+      await expectLater(
+        fetch(),
+        throwsA(
+          isA<FetchEngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('--pin'),
+          ),
+        ),
+      );
+    });
+
+    test('pins, then accepts the same files only', () async {
+      await fetch(pin: true);
+      expect(readEnginePins(options().pinsPath)[revision]!.keys, [
+        kReleaseEngineArchive,
+        kReleaseEngineHeader,
+      ]);
+
+      // The destination counts as a local cache: start from nothing.
+      final out = Directory(p.join(temp.path, 'out'))
+        ..deleteSync(recursive: true);
+      final results = await fetch();
+      expect(results.single.status, FetchEngineStatus.downloaded);
+      expect(results.single.urls, releaseEngineUrls(revision));
+      expect(
+        File(
+          p.join(results.single.destinationDir, 'flutter_embedder.h'),
+        ).existsSync(),
+        isTrue,
+      );
+
+      served = 'tampered';
+      out.deleteSync(recursive: true);
+      await expectLater(
+        fetch(),
+        throwsA(
+          isA<FetchEngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('SHA-256 mismatch'),
+          ),
+        ),
+      );
+    });
+
+    test('the local Flutter revision of the repository is pinned', () {
+      expect(
+        readEnginePins(kEnginePinsPath),
+        contains('06a2e2a110089dff50fe635cffd2a61e1b24fbcd'),
+      );
+    });
+  });
 }

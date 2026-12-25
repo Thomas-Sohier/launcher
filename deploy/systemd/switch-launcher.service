@@ -1,14 +1,16 @@
 # switch_launcher — systemd --user supervisor (§9, §6.13)
 #
-# Install to: ~/.config/systemd/user/switch-launcher.service (user `kiosk`)
+# Install to: ~/.config/systemd/user/switch-launcher.service (user `kiosk`);
+# `install.sh --session sway` does it.
 #
 # The only thing that starts the launcher. Not to be enabled: the Sway config
 # (deploy/sway/config) gives the user manager the session environment, then
 # (re)starts this unit, and stops it when Sway ends.
 #
-# The service restarts the launcher on crash. The running application ends with
-# it: its scope is bound to this unit (app_cgroups.dart), so that a paused one
-# never stays frozen. One that escaped is resumed by the launcher at startup
+# start-embedder.sh rolls back a broken update; the service restarts the
+# launcher on crash. The running application ends with it: its scope is bound
+# to this unit (app_cgroups.dart), so that a paused one never stays frozen. One
+# that escaped is resumed by the launcher at startup
 # (AppController.recoverOrphans, §6.13).
 
 [Unit]
@@ -18,17 +20,20 @@ ConditionEnvironment=WAYLAND_DISPLAY
 
 [Service]
 Type=simple
-ExecStart=/opt/switch_launcher/switch_launcher_embedder --backend wayland
+Environment=SWITCH_LAUNCHER_BACKEND=wayland
+ExecStart=%h/.local/lib/switch-launcher-embedder/start-embedder.sh
 Restart=on-failure
 RestartSec=1
 # A natural app exit/crash must NOT restart the launcher (§9): the launcher
 # stays alive and regains control, so only restart when the launcher itself
-# fails.
-SuccessExitStatus=0
+# fails. 130/143: how the supervisor reports a requested stop.
+SuccessExitStatus=0 130 143
+# Only the supervisor gets SIGTERM; it forwards it and waits.
+KillMode=mixed
 # The orderly shutdown (controller and screens given back) is bounded to about
-# 9 s by the launcher itself; do not hold the session for systemd's 90 s if it
-# hangs.
-TimeoutStopSec=15
+# 9 s by the launcher itself, 18 s by the supervisor; do not hold the session
+# for systemd's 90 s if it hangs.
+TimeoutStopSec=25
 # A crashed or killed launcher cleans nothing up, and a gamepad does not end
 # swayidle's blanking: switch the outputs back on. Nothing on a clean stop, nor
 # without a Sway socket (SWAYSOCK must be in the user manager's environment).

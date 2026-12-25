@@ -91,6 +91,9 @@ import 'package:switch_launcher/src/features/settings/presentation/settings_page
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/features/text_entry/presentation/text_entry_layer.dart';
+import 'package:switch_launcher/src/features/update/models/app_update.dart';
+import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
+import 'package:switch_launcher/src/features/update/presentation/release_notes_dialog.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
@@ -710,6 +713,21 @@ void main() {
     );
   }
 
+  /// The notes shown before an update is installed.
+  Widget releaseNotes() {
+    return Stack(
+      children: [
+        _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(sections: sections),
+          assetsRoot: '/nonexistent',
+        ),
+        const Positioned.fill(child: _ReleaseNotesHost()),
+      ],
+    );
+  }
+
   Widget tileOptions({bool details = false}) {
     return Stack(
       children: [
@@ -1048,6 +1066,10 @@ void main() {
   testWidgets(
     'power confirm 1920x1080',
     (t) => capture(t, 'power_confirm_1920x1080', 1920, 1080, powerConfirm()),
+  );
+  testWidgets(
+    'release notes 1920x1080',
+    (t) => capture(t, 'release_notes_1920x1080', 1920, 1080, releaseNotes()),
   );
   testWidgets(
     'home dock focused 1920x1080',
@@ -2734,6 +2756,36 @@ class _PowerConfirmHost extends StatelessWidget {
         ),
       ],
       child: const LauncherScopeHost(child: PowerConfirmDialog()),
+    );
+  }
+}
+
+class _ReleaseNotesHost extends StatelessWidget {
+  const _ReleaseNotesHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      overrides: [
+        themeProvider.overrideWithValue(
+          LauncherTheme(accent: const Color(0xFF00E5FF)),
+        ),
+        releaseNotesProvider.overrideWithValue(
+          const ReleaseNotesState(
+            AvailableUpdate(
+              version: '0.2.0',
+              tagName: 'v0.2.0',
+              notes:
+                  'Nouveautés :\n\n- réseau : Wi-Fi et WireGuard\n'
+                  '- menu rapide : limite d’images par seconde\n\n'
+                  'Corrections :\n\n- écran rallumé après un plantage',
+              downloadUrl: 'https://example.invalid/a',
+              sha256Url: 'https://example.invalid/a.sha256',
+            ),
+          ),
+        ),
+      ],
+      child: const LauncherScopeHost(child: ReleaseNotesDialog()),
     );
   }
 }

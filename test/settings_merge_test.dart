@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/domain/home_order.dart';
 import 'package:switch_launcher/src/domain/led_mode.dart';
 import 'package:switch_launcher/src/domain/rumble_intensity.dart';
+import 'package:switch_launcher/src/domain/update_channel.dart';
 import 'package:toml/toml.dart';
 
 /// Every setting (`group.field` for those in a group), with a value that differs
@@ -20,6 +21,10 @@ final _fields =
       String,
       ({Settings Function(Settings) set, Object? Function(Settings) get})
     >{
+      'updateChannel': (
+        set: (s) => s.copyWith(updateChannel: UpdateChannel.beta),
+        get: (s) => s.updateChannel,
+      ),
       'user.name': (
         set: (s) => s.copyWith(user: s.user.copyWith(name: 'bob')),
         get: (s) => s.user.name,

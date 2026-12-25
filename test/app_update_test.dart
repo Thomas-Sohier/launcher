@@ -3,23 +3,32 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/app/shell/input/modal_input.dart';
 import 'package:switch_launcher/src/app/shell/input/page_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/domain/update_channel.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/update/application/app_update_port.dart';
 import 'package:switch_launcher/src/features/update/application/linux_app_update.dart';
+import 'package:switch_launcher/src/features/update/application/update_check_store.dart';
 import 'package:switch_launcher/src/features/update/models/app_update.dart';
+import 'package:switch_launcher/src/features/update/models/bundle_layout.dart';
+import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
+import 'package:switch_launcher/src/features/update/models/release_signing.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+import 'package:switch_launcher/src/shared/time/clock_provider.dart';
 
 AvailableUpdate _sampleUpdate({
   String version = '0.2.0',
@@ -66,26 +75,20 @@ String _releaseJson({
 
 Future<void> _writeBundle(
   String dir, {
+  String version = '0.2.0',
   String binaryContent = 'new-binary',
   bool includeAssets = true,
-  bool includeDaemon = false,
-  bool includeStartScript = false,
-  String startScriptContent = '#!/bin/sh\necho new\n',
 }) async {
-  final root = Directory(dir);
-  await root.create(recursive: true);
-  final files = <String, String>{
-    'switch_launcher_embedder': binaryContent,
-    'lib/libflutter_engine.so': 'engine',
-    'lib/libapp.so': 'app',
-    'data/icudtl.dat': 'icu',
-    if (includeDaemon) 'bin/switch-launcherd': 'new-daemon',
-    if (includeStartScript) 'start-embedder.sh': startScriptContent,
-  };
-  for (final entry in files.entries) {
-    final file = File(p.join(dir, entry.key));
+  await Directory(dir).create(recursive: true);
+  for (final entry in kRequiredBundleEntries) {
+    if (entry.isDirectory) continue;
+    final file = File(p.join(dir, entry.path));
     await file.parent.create(recursive: true);
-    await file.writeAsString(entry.value);
+    await file.writeAsString(switch (entry.path) {
+      kEmbedderBinary => binaryContent,
+      'VERSION' => '$version\n',
+      _ => entry.path,
+    });
   }
   if (includeAssets) {
     final assetsDir = Directory(p.join(dir, 'data', 'flutter_assets'));
@@ -122,6 +125,8 @@ final class _FakeAppUpdatePort implements AppUpdatePort {
 
   @override
   bool get isSupported => true;
+  @override
+  String get unsupportedMessage => 'unsupported';
   final AvailableUpdate? checkResult;
   final AppUpdateException? checkError;
   final Future<AvailableUpdate?> Function()? onCheck;
@@ -136,9 +141,19 @@ final class _FakeAppUpdatePort implements AppUpdatePort {
   int restartCalls = 0;
   int confirmBootHealthyCalls = 0;
 
+  String? rolledBack;
+  final channels = <UpdateChannel>[];
+
   @override
-  Future<AvailableUpdate?> checkLatest(String currentVersion) async {
+  Future<String?> rolledBackVersion() async => rolledBack;
+
+  @override
+  Future<AvailableUpdate?> checkLatest(
+    String currentVersion, {
+    UpdateChannel channel = UpdateChannel.stable,
+  }) async {
     checkCalls++;
+    channels.add(channel);
     if (onCheck != null) return onCheck!();
     if (checkError != null) throw checkError!;
     return checkResult;
@@ -236,7 +251,7 @@ void main() {
         Uri? seenUri;
         Map<String, String>? seenHeaders;
         final port = LinuxAppUpdate(
-          installDir: null,
+          executablePath: null,
           httpGet: (uri, {headers = const {}}) async {
             seenUri = uri;
             seenHeaders = headers;
@@ -272,14 +287,14 @@ void main() {
 
     test('returns null when latest is same or older', () async {
       final same = LinuxAppUpdate(
-        installDir: null,
+        executablePath: null,
         httpGet: (_, {headers = const {}}) async =>
             _releaseJson(tagName: 'v0.1.0'),
       );
       expect(await same.checkLatest('0.1.0'), isNull);
 
       final older = LinuxAppUpdate(
-        installDir: null,
+        executablePath: null,
         httpGet: (_, {headers = const {}}) async =>
             _releaseJson(tagName: 'v0.0.9'),
       );
@@ -288,7 +303,7 @@ void main() {
 
     test('throws AppUpdateException when required asset is missing', () async {
       final port = LinuxAppUpdate(
-        installDir: null,
+        executablePath: null,
         httpGet: (_, {headers = const {}}) async => _releaseJson(
           tagName: 'v0.2.0',
           assets: [
@@ -309,7 +324,7 @@ void main() {
 
     test('propagates HTTP errors as AppUpdateException', () async {
       final port = LinuxAppUpdate(
-        installDir: null,
+        executablePath: null,
         httpGet: (_, {headers = const {}}) async =>
             throw const AppUpdateException('HTTP 503'),
       );
@@ -329,85 +344,115 @@ void main() {
 
   group('LinuxAppUpdate.install', () {
     late Directory tempRoot;
+    late String root;
+    late String stateDir;
+    late String executable;
+    final commands = <List<String>>[];
 
     setUp(() async {
       tempRoot = await Directory.systemTemp.createTemp('app_update_test_');
+      root = p.join(tempRoot.path, 'install');
+      stateDir = p.join(tempRoot.path, 'state');
+      commands.clear();
+      await _writeBundle(
+        p.join(root, 'versions', '0.1.0'),
+        version: '0.1.0',
+        binaryContent: 'old-binary',
+      );
+      await Link(p.join(root, 'current')).create('versions/0.1.0');
+      executable = p.join(root, 'versions', '0.1.0', kEmbedderBinary);
     });
 
     tearDown(() async {
-      if (tempRoot.existsSync()) {
-        await tempRoot.delete(recursive: true);
-      }
+      if (tempRoot.existsSync()) await tempRoot.delete(recursive: true);
     });
 
-    test(
-      'installs bundle, verifies SHA-256, preserves start-embedder.sh, keeps .prev, writes update_pending, and updates daemon',
-      () async {
-        final installDir = p.join(tempRoot.path, 'install');
-        final stateDir = p.join(tempRoot.path, 'state');
-        final daemonPath = p.join(tempRoot.path, 'bin', 'switch-launcherd');
-        final bundleSrc = p.join(tempRoot.path, 'src_bundle');
-        final archiveFile = p.join(tempRoot.path, 'release.tar.gz');
+    /// A backend serving [source] as the release archive.
+    Future<LinuxAppUpdate> serving(
+      String source, {
+      String? checksum,
+      String publicKey = '',
+      String? signature,
+      String? state,
+      LinkSwitcher? switchLink,
+      StdinCommandRunner? stdinRunner,
+    }) async {
+      final tar = await _createTarGz(
+        source,
+        p.join(tempRoot.path, 'release.tar.gz'),
+      );
+      return LinuxAppUpdate(
+        executablePath: executable,
+        stateDir: state ?? stateDir,
+        publicKey: publicKey,
+        environment: {'HOME': tempRoot.path},
+        httpGet: (uri, {headers = const {}}) async => uri.path.endsWith('.sig')
+            ? signature!
+            : checksum ?? '${tar.sha256Hex}  $kReleaseArchiveName\n',
+        httpDownload: (_, dest, {headers = const {}, onProgress}) async {
+          await File(tar.archivePath).copy(dest);
+          onProgress?.call(50, 100);
+        },
+        processRunner: (exe, args) async {
+          commands.add([exe, ...args]);
+          return Process.run(exe, args);
+        },
+        stdinRunner: stdinRunner,
+        switchLink: switchLink,
+      );
+    }
 
-        await _writeBundle('$installDir.prev', binaryContent: 'ancient-binary');
-        await _writeBundle(
-          installDir,
-          binaryContent: 'old-binary',
-          includeStartScript: true,
-          startScriptContent: '#!/bin/sh\necho preserved\n',
-        );
+    Future<String> newBundle({String version = '0.2.0'}) async {
+      final source = p.join(tempRoot.path, 'src_$version');
+      await _writeBundle(source, version: version);
+      return source;
+    }
+
+    String link(String name) => Link(p.join(root, name)).targetSync();
+
+    List<String> versions() => Directory(
+      p.join(root, 'versions'),
+    ).listSync().map((entry) => p.basename(entry.path)).toList()..sort();
+
+    void expectUntouched() {
+      expect(link('current'), 'versions/0.1.0');
+      expect(Link(p.join(root, 'previous')).existsSync(), isFalse);
+      expect(versions(), ['0.1.0']);
+      expect(
+        File(p.join(stateDir, kUpdatePendingMarker)).existsSync(),
+        isFalse,
+      );
+      expect(
+        Directory(root).listSync().map((e) => p.basename(e.path)).toSet(),
+        {'current', 'versions'},
+      );
+    }
+
+    test(
+      'installs beside the running version and switches the links',
+      () async {
+        await _writeBundle(p.join(root, 'versions', '0.0.9'), version: '0.0.9');
+        await Directory(
+          p.join(root, 'versions', '.staging-old'),
+        ).create(recursive: true);
         await Directory(stateDir).create(recursive: true);
         await File(p.join(stateDir, kBootFailuresMarker)).writeAsString('2\n');
-        await File(daemonPath).parent.create(recursive: true);
-        await File(daemonPath).writeAsString('old-daemon');
-
-        await _writeBundle(bundleSrc, includeDaemon: true);
-        final tar = await _createTarGz(bundleSrc, archiveFile);
-
-        final stages = <(UpdateInstallStage, double?)>[];
-        final commands = <List<String>>[];
-        final port = LinuxAppUpdate(
-          installDir: installDir,
-          daemonBinPath: daemonPath,
-          stateDir: stateDir,
-          httpGet: (_, {headers = const {}}) async =>
-              '${tar.sha256Hex}  $kReleaseArchiveName\n',
-          httpDownload: (_, dest, {headers = const {}, onProgress}) async {
-            await File(tar.archivePath).copy(dest);
-            onProgress?.call(50, 100);
-            onProgress?.call(100, 100);
-          },
-          processRunner: (exe, args) async {
-            commands.add([exe, ...args]);
-            return Process.run(exe, args);
-          },
-        );
-
+        await File(
+          p.join(stateDir, kUpdateRolledBackMarker),
+        ).writeAsString('0.1.9\n');
+        final port = await serving(await newBundle());
         expect(port.isSupported, isTrue);
+
+        final stages = <UpdateInstallStage>[];
         await port.install(
           _sampleUpdate(),
-          onProgress: (stage, progress) => stages.add((stage, progress)),
+          onProgress: (stage, _) => stages.add(stage),
         );
 
-        expect(
-          File(
-            p.join(installDir, 'switch_launcher_embedder'),
-          ).readAsStringSync(),
-          'new-binary',
-        );
-        expect(
-          File(p.join(installDir, 'start-embedder.sh')).readAsStringSync(),
-          '#!/bin/sh\necho preserved\n',
-        );
-        expect(File(daemonPath).readAsStringSync(), 'new-daemon');
-        expect(Directory('$installDir.prev').existsSync(), isTrue);
-        expect(
-          File(
-            p.join('$installDir.prev', 'switch_launcher_embedder'),
-          ).readAsStringSync(),
-          'old-binary',
-        );
-        expect(Directory('$installDir.new').existsSync(), isFalse);
+        expect(link('current'), 'versions/0.2.0');
+        expect(link('previous'), 'versions/0.1.0');
+        expect(versions(), ['0.1.0', '0.2.0']);
+        expect(File(executable).readAsStringSync(), 'old-binary');
         expect(
           File(
             p.join(stateDir, kUpdatePendingMarker),
@@ -418,163 +463,331 @@ void main() {
           File(p.join(stateDir, kBootFailuresMarker)).existsSync(),
           isFalse,
         );
-
-        // Verify executable bit on preserved script.
-        final scriptStat = File(
-          p.join(installDir, 'start-embedder.sh'),
-        ).statSync();
-        expect(scriptStat.mode & 0x49, isNonZero);
-
         expect(
-          stages.map((s) => s.$1),
+          File(p.join(stateDir, kUpdateRolledBackMarker)).existsSync(),
+          isFalse,
+        );
+        expect(commands.where((c) => c.first == 'sync'), isNotEmpty);
+        expect(
+          stages,
           containsAllInOrder([
             UpdateInstallStage.downloading,
             UpdateInstallStage.verifying,
             UpdateInstallStage.installing,
           ]),
         );
-        expect(commands.any((c) => c.first == 'tar'), isTrue);
-      },
-    );
 
-    test(
-      'rejects checksum mismatch and leaves existing install untouched',
-      () async {
-        final installDir = p.join(tempRoot.path, 'install');
-        final stateDir = p.join(tempRoot.path, 'state');
-        final bundleSrc = p.join(tempRoot.path, 'src_bundle');
-        final archiveFile = p.join(tempRoot.path, 'release.tar.gz');
-
-        await _writeBundle(installDir, binaryContent: 'old-binary');
-        await _writeBundle(bundleSrc);
-        await _createTarGz(bundleSrc, archiveFile);
-
-        final port = LinuxAppUpdate(
-          installDir: installDir,
-          stateDir: stateDir,
-          httpGet: (_, {headers = const {}}) async =>
-              '${'0' * 64}  $kReleaseArchiveName\n',
-          httpDownload: (_, dest, {headers = const {}, onProgress}) async {
-            await File(archiveFile).copy(dest);
-          },
-        );
-
-        await expectLater(
-          port.install(_sampleUpdate()),
-          throwsA(
-            isA<AppUpdateException>().having(
-              (e) => e.message,
-              'message',
-              'Checksum mismatch',
-            ),
-          ),
-        );
-        expect(
-          File(
-            p.join(installDir, 'switch_launcher_embedder'),
-          ).readAsStringSync(),
-          'old-binary',
-        );
-        expect(Directory('$installDir.new').existsSync(), isFalse);
+        // The old process must not confirm the version it just installed.
+        await port.confirmBootHealthy();
         expect(
           File(p.join(stateDir, kUpdatePendingMarker)).existsSync(),
-          isFalse,
+          isTrue,
         );
       },
     );
 
-    test(
-      'rejects incomplete bundle and leaves existing install untouched',
-      () async {
-        final installDir = p.join(tempRoot.path, 'install');
-        final stateDir = p.join(tempRoot.path, 'state');
-        final bundleSrc = p.join(tempRoot.path, 'src_bundle');
-        final archiveFile = p.join(tempRoot.path, 'release.tar.gz');
-
-        await _writeBundle(installDir, binaryContent: 'old-binary');
-        await _writeBundle(bundleSrc, includeAssets: false);
-        final tar = await _createTarGz(bundleSrc, archiveFile);
-
-        final port = LinuxAppUpdate(
-          installDir: installDir,
-          stateDir: stateDir,
-          httpGet: (_, {headers = const {}}) async =>
-              '${tar.sha256Hex}  $kReleaseArchiveName\n',
-          httpDownload: (_, dest, {headers = const {}, onProgress}) async {
-            await File(tar.archivePath).copy(dest);
-          },
-        );
-
-        await expectLater(
-          port.install(_sampleUpdate()),
-          throwsA(
-            isA<AppUpdateException>().having(
-              (e) => e.message,
-              'message',
-              contains('data/flutter_assets'),
-            ),
-          ),
-        );
-        expect(
-          File(
-            p.join(installDir, 'switch_launcher_embedder'),
-          ).readAsStringSync(),
-          'old-binary',
-        );
-        expect(Directory('$installDir.new').existsSync(), isFalse);
-        expect(
-          File(p.join(stateDir, kUpdatePendingMarker)).existsSync(),
-          isFalse,
-        );
-      },
-    );
-
-    test('rolls back to previous install when second rename fails', () async {
-      final installDir = p.join(tempRoot.path, 'install');
-      final stateDir = p.join(tempRoot.path, 'state');
-      final bundleSrc = p.join(tempRoot.path, 'src_bundle');
-      final archiveFile = p.join(tempRoot.path, 'release.tar.gz');
-
-      await _writeBundle(installDir, binaryContent: 'old-binary');
-      await _writeBundle(bundleSrc);
-      final tar = await _createTarGz(bundleSrc, archiveFile);
-
-      var renameCalls = 0;
-      final port = LinuxAppUpdate(
-        installDir: installDir,
-        stateDir: stateDir,
-        httpGet: (_, {headers = const {}}) async =>
-            '${tar.sha256Hex}  $kReleaseArchiveName\n',
-        httpDownload: (_, dest, {headers = const {}, onProgress}) async {
-          await File(tar.archivePath).copy(dest);
-        },
-        renameDirectory: (from, to) async {
-          renameCalls++;
-          if (renameCalls == 2) {
-            throw const FileSystemException('Simulated rename failure');
-          }
-          await Directory(from).rename(to);
-        },
+    test('rejects a checksum mismatch', () async {
+      final port = await serving(
+        await newBundle(),
+        checksum: '${'0' * 64}  x\n',
       );
+      await expectLater(
+        port.install(_sampleUpdate()),
+        throwsA(
+          isA<AppUpdateException>().having(
+            (e) => e.message,
+            'message',
+            'Checksum mismatch',
+          ),
+        ),
+      );
+      expectUntouched();
+    });
 
+    test('rejects an incomplete bundle', () async {
+      final source = p.join(tempRoot.path, 'src');
+      await _writeBundle(source, includeAssets: false);
+      final port = await serving(source);
+      await expectLater(
+        port.install(_sampleUpdate()),
+        throwsA(
+          isA<AppUpdateException>().having(
+            (e) => e.message,
+            'message',
+            contains('data/flutter_assets'),
+          ),
+        ),
+      );
+      expectUntouched();
+    });
+
+    test('rejects an archive of another version', () async {
+      final port = await serving(await newBundle(version: '0.1.5'));
       await expectLater(
         port.install(_sampleUpdate()),
         throwsA(isA<AppUpdateException>()),
       );
-      expect(
-        renameCalls,
-        3,
-      ); // move to .prev, fail new, rollback .prev -> installDir
-      expect(
-        File(p.join(installDir, 'switch_launcher_embedder')).readAsStringSync(),
-        'old-binary',
+      expectUntouched();
+    });
+
+    test('undoes the switch when a link cannot be moved', () async {
+      final port = await serving(
+        await newBundle(),
+        switchLink: (path, target) async {
+          if (p.basename(path) == 'current' && target.endsWith('0.2.0')) {
+            throw const FileSystemException('Simulated failure');
+          }
+          await LinuxAppUpdate.switchLinkAtomically(path, target);
+        },
       );
-      expect(Directory('$installDir.prev').existsSync(), isFalse);
-      expect(Directory('$installDir.new').existsSync(), isFalse);
-      expect(
-        File(p.join(stateDir, kUpdatePendingMarker)).existsSync(),
-        isFalse,
+      await expectLater(
+        port.install(_sampleUpdate()),
+        throwsA(isA<AppUpdateException>()),
       );
+      expectUntouched();
+    });
+
+    test('aborts when the pending marker cannot be written', () async {
+      final blocked = p.join(tempRoot.path, 'not_a_dir');
+      await File(blocked).writeAsString('blocker');
+      final port = await serving(await newBundle(), state: blocked);
+      await expectLater(
+        port.install(_sampleUpdate()),
+        throwsA(isA<AppUpdateException>()),
+      );
+      expectUntouched();
+    });
+
+    test('a flat install or a development build is unsupported', () async {
+      await _writeBundle(p.join(tempRoot.path, 'flat'));
+      final port = LinuxAppUpdate(
+        executablePath: p.join(tempRoot.path, 'flat', kEmbedderBinary),
+        stateDir: stateDir,
+      );
+      expect(port.isSupported, isFalse);
+      expect(port.unsupportedMessage, contains('install.sh'));
+      await expectLater(
+        port.install(_sampleUpdate()),
+        throwsA(isA<AppUpdateException>()),
+      );
+      expect(LinuxAppUpdate.installRootOf('/usr/bin/dart'), isNull);
+    });
+
+    group('signature', () {
+      late String publicKey;
+      late String privateKey;
+
+      setUp(() async {
+        // A throwaway key, gone with the temp folder.
+        privateKey = p.join(tempRoot.path, 'key');
+        final made = await Process.run('ssh-keygen', [
+          '-q',
+          '-t',
+          'ed25519',
+          '-N',
+          '',
+          '-f',
+          privateKey,
+        ]);
+        expect(made.exitCode, 0, reason: '${made.stderr}');
+        publicKey = File('$privateKey.pub').readAsStringSync().trim();
+      });
+
+      Future<({String source, String checksum, String signature})> signed(
+        String namespaceVersion,
+      ) async {
+        final source = await newBundle();
+        final tar = await _createTarGz(
+          source,
+          p.join(tempRoot.path, 'release.tar.gz'),
+        );
+        final checksum = '${tar.sha256Hex}  $kReleaseArchiveName\n';
+        final file = File(p.join(tempRoot.path, 'sums'))
+          ..writeAsStringSync(checksum);
+        await Process.run('ssh-keygen', [
+          '-Y',
+          'sign',
+          '-f',
+          privateKey,
+          '-n',
+          releaseSignatureNamespace(namespaceVersion),
+          file.path,
+        ]);
+        return (
+          source: source,
+          checksum: checksum,
+          signature: File('${file.path}.sig').readAsStringSync(),
+        );
+      }
+
+      AvailableUpdate update({bool withSignature = true}) => AvailableUpdate(
+        version: '0.2.0',
+        tagName: 'v0.2.0',
+        notes: '',
+        downloadUrl: 'https://example.invalid/a',
+        sha256Url: 'https://example.invalid/a.sha256',
+        signatureUrl: withSignature
+            ? 'https://example.invalid/a.sha256.sig'
+            : null,
+      );
+
+      Future<LinuxAppUpdate> port(
+        ({String source, String checksum, String signature}) release, {
+        StdinCommandRunner? stdinRunner,
+      }) => serving(
+        release.source,
+        checksum: release.checksum,
+        signature: release.signature,
+        publicKey: publicKey,
+        stdinRunner: stdinRunner,
+      );
+
+      Matcher refused(String message) => throwsA(
+        isA<AppUpdateException>().having((e) => e.message, 'message', message),
+      );
+
+      test('a valid one installs', () async {
+        await (await port(await signed('0.2.0'))).install(update());
+        expect(link('current'), 'versions/0.2.0');
+      });
+
+      test('a missing one is refused', () async {
+        await expectLater(
+          (await port(
+            await signed('0.2.0'),
+          )).install(update(withSignature: false)),
+          refused('The release is not signed'),
+        );
+        expectUntouched();
+      });
+
+      test('one of another version is refused', () async {
+        await expectLater(
+          (await port(await signed('0.1.0'))).install(update()),
+          refused('Invalid release signature'),
+        );
+        expectUntouched();
+      });
+
+      test('without ssh-keygen the update is refused', () async {
+        await expectLater(
+          (await port(
+            await signed('0.2.0'),
+            stdinRunner: (_, _, _) async =>
+                throw const ProcessException('ssh-keygen', []),
+          )).install(update()),
+          refused('ssh-keygen is needed to verify the release signature'),
+        );
+        expectUntouched();
+      });
+    });
+  });
+
+  group('LinuxAppUpdate network limits', () {
+    test('abandons a stalled download', () {
+      fakeAsync((async) {
+        // A cancel future made in this zone: fake time never flushes others.
+        final chunks = StreamController<List<int>>(
+          onCancel: Future<void>.value,
+        );
+        Object? failure;
+        receiveBounded(
+          chunks.stream,
+          (_) {},
+          maxBytes: 100,
+        ).catchError((Object e) => failure = e);
+        chunks.add([1, 2, 3]);
+        async.elapse(const Duration(seconds: 29));
+        expect(failure, isNull);
+        async.elapse(const Duration(seconds: 2));
+        expect(
+          failure,
+          isA<AppUpdateException>().having(
+            (e) => e.message,
+            'message',
+            'Download stalled',
+          ),
+        );
+        unawaited(chunks.close());
+      });
+    });
+
+    test('refuses more than the maximum, announced or not', () async {
+      await expectLater(
+        receiveBounded(
+          Stream.fromIterable([List<int>.filled(60, 0), List.filled(60, 0)]),
+          (_) {},
+          maxBytes: 100,
+        ),
+        throwsA(isA<AppUpdateException>()),
+      );
+      await expectLater(
+        receiveBounded(
+          const Stream.empty(),
+          (_) {},
+          maxBytes: 100,
+          totalBytes: 101,
+        ),
+        throwsA(isA<AppUpdateException>()),
+      );
+    });
+  });
+
+  group('LinuxAppUpdate releases', () {
+    Map<String, Object?> release(String tag, {bool draft = false}) =>
+        (jsonDecode(_releaseJson(tagName: tag)) as Map<String, Object?>)
+          ..['draft'] = draft;
+
+    test('no published release means up to date', () async {
+      final port = LinuxAppUpdate(
+        executablePath: null,
+        httpGet: (_, {headers = const {}}) async =>
+            throw const AppUpdateHttpException('HTTP 404', 404),
+      );
+      expect(await port.checkLatest('0.1.0'), isNull);
+      expect(
+        await port.checkLatest('0.1.0', channel: UpdateChannel.beta),
+        isNull,
+      );
+    });
+
+    test('beta takes the highest version that is not a draft', () async {
+      Uri? seen;
+      final port = LinuxAppUpdate(
+        executablePath: null,
+        httpGet: (uri, {headers = const {}}) async {
+          seen = uri;
+          return jsonEncode([
+            release('v0.2.0'),
+            release('v0.3.0-beta.2'),
+            release('v0.3.0-beta.10'),
+            release('v0.9.0', draft: true),
+          ]);
+        },
+      );
+      final update = await port.checkLatest(
+        '0.1.0',
+        channel: UpdateChannel.beta,
+      );
+      expect(update?.version, '0.3.0-beta.10');
+      expect(seen?.path, '/repos/$kDefaultUpdateRepo/releases');
+    });
+
+    test('cuts long notes and finds the signature', () async {
+      final json =
+          jsonDecode(_releaseJson(tagName: 'v0.2.0', body: 'x' * 9000))
+              as Map<String, Object?>;
+      (json['assets']! as List<Object?>).add({
+        'name': kReleaseSignatureName,
+        'browser_download_url': 'https://example.invalid/sig',
+      });
+      final port = LinuxAppUpdate(
+        executablePath: null,
+        httpGet: (_, {headers = const {}}) async => jsonEncode(json),
+      );
+      final update = await port.checkLatest('0.1.0');
+      expect(update!.notes.length, kMaxReleaseNotesLength + 1);
+      expect(update.signatureUrl, 'https://example.invalid/sig');
     });
   });
 
@@ -586,9 +799,7 @@ void main() {
     });
 
     tearDown(() async {
-      if (tempRoot.existsSync()) {
-        await tempRoot.delete(recursive: true);
-      }
+      if (tempRoot.existsSync()) await tempRoot.delete(recursive: true);
     });
 
     test(
@@ -602,48 +813,134 @@ void main() {
         await pendingFile.writeAsString('0.2.0\n');
         await failuresFile.writeAsString('1\n');
 
-        final port = LinuxAppUpdate(installDir: null, stateDir: stateDir);
+        final port = LinuxAppUpdate(executablePath: null, stateDir: stateDir);
         await port.confirmBootHealthy();
 
         expect(pendingFile.existsSync(), isFalse);
         expect(failuresFile.existsSync(), isFalse);
-        expect(bootOkFile.existsSync(), isTrue);
         expect(bootOkFile.readAsStringSync().trim(), isNotEmpty);
       },
     );
 
-    test(
-      'creates missing state directory and is best-effort on write errors',
-      () async {
-        final missingStateDir = p.join(tempRoot.path, 'nested', 'state');
-        final port = LinuxAppUpdate(
-          installDir: null,
-          stateDir: missingStateDir,
-        );
-        await port.confirmBootHealthy();
-        expect(
-          File(p.join(missingStateDir, kBootOkMarker)).existsSync(),
-          isTrue,
-        );
+    test('refreshes only the integration files already there', () async {
+      final home = tempRoot.path;
+      final root = p.join(home, 'root');
+      final share = p.join(root, 'versions', '0.2.0', 'share');
+      File(p.join(share, 'ogui-steam'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('new session');
+      File(
+        p.join(share, 'switch-launcher.desktop'),
+      ).writeAsStringSync('new entry');
+      final icon = File(p.join(home, 'Desktop', 'switch-launcher.desktop'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('old entry');
+      await Process.run('chmod', ['755', icon.path]);
+      final stateDir = p.join(home, 'state');
+      File(p.join(stateDir, kUpdatePendingMarker))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('0.2.0\n');
 
-        // A regular file at stateDir causes directory creation to fail;
-        // confirmBootHealthy must swallow and log without throwing.
-        final blockedPath = p.join(tempRoot.path, 'not_a_dir');
-        await File(blockedPath).writeAsString('blocker');
-        final blockedPort = LinuxAppUpdate(
-          installDir: null,
-          stateDir: blockedPath,
-        );
-        await blockedPort.confirmBootHealthy();
-      },
-    );
+      final port = LinuxAppUpdate(
+        executablePath: p.join(root, 'versions', '0.2.0', kEmbedderBinary),
+        stateDir: stateDir,
+        environment: {'HOME': home},
+        processRunner: (exe, args) async => exe == 'xdg-user-dir'
+            ? ProcessResult(0, 1, '', '')
+            : await Process.run(exe, args),
+      );
+      await port.confirmBootHealthy();
+
+      expect(icon.readAsStringSync(), 'new entry');
+      expect(icon.statSync().mode & 0x49, isNonZero);
+      expect(
+        Directory(p.join(home, '.config')).existsSync(),
+        isFalse,
+        reason: 'no session file was there',
+      );
+    });
+
+    test('is best-effort on write errors', () async {
+      final blocked = p.join(tempRoot.path, 'not_a_dir');
+      await File(blocked).writeAsString('blocker');
+      await LinuxAppUpdate(
+        executablePath: null,
+        stateDir: blocked,
+      ).confirmBootHealthy();
+    });
+  });
+
+  group('passive badge', () {
+    Future<bool> badge({
+      required String cached,
+      String? rolledBack,
+      UpdateChannel channel = UpdateChannel.stable,
+    }) async {
+      final now = DateTime.utc(2026, 12, 25);
+      final port = _FakeAppUpdatePort()..rolledBack = rolledBack;
+      final container = ProviderContainer(
+        overrides: [
+          appUpdatePortProvider.overrideWithValue(port),
+          clockProvider.overrideWithValue(() => now),
+          updateCheckStoreProvider.overrideWithValue(
+            MemoryUpdateCheckStore(
+              UpdateCheckState(
+                lastCheckedAt: now,
+                availableVersion: cached,
+                channel: channel,
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(appUpdateProvider.notifier).checkIfDue();
+      return container.read(hasUpdateAvailableProvider);
+    }
+
+    test('lights only for a newer, not rolled back, cached version', () async {
+      expect(await badge(cached: '99.0.0'), isTrue);
+      expect(await badge(cached: '0.0.1'), isFalse);
+      expect(await badge(cached: '99.0.0', rolledBack: '99.0.0'), isFalse);
+      // Checked on another channel: ignored, and checked again.
+      expect(
+        await badge(cached: '99.0.0', channel: UpdateChannel.beta),
+        isFalse,
+      );
+    });
+
+    test('a manual check asks the chosen channel', () async {
+      final port = _FakeAppUpdatePort();
+      final container = ProviderContainer(
+        overrides: [
+          appUpdatePortProvider.overrideWithValue(port),
+          settingsProvider.overrideWithValue(
+            const Settings(updateChannel: UpdateChannel.beta),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(appUpdateProvider.notifier).checkForUpdate();
+      expect(port.channels, [UpdateChannel.beta]);
+    });
+
+    test('update_channel is read with a safe default', () {
+      expect(Settings.fromMap(const {}).updateChannel, UpdateChannel.stable);
+      expect(
+        Settings.fromMap(const {'update_channel': 'nightly'}).updateChannel,
+        UpdateChannel.stable,
+      );
+      final beta = Settings.fromMap(const {'update_channel': 'beta'});
+      expect(beta.updateChannel, UpdateChannel.beta);
+      expect(beta.toMap()['update_channel'], 'beta');
+    });
   });
 
   group('LinuxAppUpdate.restart', () {
     test('restarts gamescope service when active', () async {
       final calls = <List<String>>[];
       final port = LinuxAppUpdate(
-        installDir: null,
+        executablePath: null,
         processRunner: (exe, args) async {
           calls.add([exe, ...args]);
           if (args.contains('is-active') &&
@@ -677,7 +974,7 @@ void main() {
       () async {
         final calls = <List<String>>[];
         final port = LinuxAppUpdate(
-          installDir: null,
+          executablePath: null,
           processRunner: (exe, args) async {
             calls.add([exe, ...args]);
             if (args.contains('is-active') &&
@@ -703,7 +1000,7 @@ void main() {
 
     test('throws AppUpdateException when neither service is active', () async {
       final port = LinuxAppUpdate(
-        installDir: null,
+        executablePath: null,
         processRunner: (_, __) async => ProcessResult(0, 3, '', ''),
       );
 
@@ -712,7 +1009,7 @@ void main() {
 
     test('throws AppUpdateException when systemctl restart fails', () async {
       final port = LinuxAppUpdate(
-        installDir: null,
+        executablePath: null,
         processRunner: (_, args) async {
           if (args.contains('is-active')) return ProcessResult(0, 0, '', '');
           return ProcessResult(0, 1, '', 'permission denied');
@@ -1042,8 +1339,13 @@ void main() {
         await pumpEventQueue();
         expect(currentLabel(), 'Install v0.2.0');
 
-        // Second A starts downloading and installing.
+        // Second A shows the notes; A there starts the installation.
         input.handle(NavKey.a);
+        await pumpEventQueue();
+        expect(fake.installCalls, 0);
+        final notes = container.read(modalProvider)! as ReleaseNotesState;
+        ReleaseNotesInput(ref).handle(NavKey.a, notes);
+        expect(container.read(modalProvider), isNull);
         await pumpEventQueue();
         expect(currentLabel(), 'Downloading… 42 %');
 

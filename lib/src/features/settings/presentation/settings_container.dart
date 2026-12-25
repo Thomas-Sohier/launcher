@@ -6,6 +6,7 @@ import 'package:switch_launcher/src/features/help/help_bubble.dart';
 import 'package:switch_launcher/src/features/session_switch/presentation/session_exit_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
+import 'package:switch_launcher/src/features/update/presentation/release_notes_dialog.dart';
 import 'package:switch_launcher/src/shared/diagnostics/build_counter.dart';
 
 /// Switch-style System Settings route (`/settings`).
@@ -27,6 +28,7 @@ class SettingsContainer extends StatelessWidget {
           SettingsPage(),
           RemoveConfirmDialog(),
           SessionExitConfirmDialog(),
+          ReleaseNotesDialog(),
           HelpBubble(),
         ],
       ),

@@ -1,14 +1,12 @@
+// The session supervisor (deploy/bundle/start-embedder.sh) and the session
+// runner it starts, with fake launchers and fake system tools.
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-final _scriptPath = p.join(
-  Directory.current.path,
-  'deploy',
-  'bazzite',
-  'start-embedder.sh',
-);
+import 'support/fake_bundle.dart';
 
 const _kInterceptModeArgs =
     '--system set-property org.shadowblip.InputPlumber '
@@ -20,302 +18,314 @@ const _kSwitchToDesktopArgs =
     '/com/steampowered/SteamOSManager1 '
     'com.steampowered.SteamOSManager1.SessionManagement1 SwitchToDesktopMode';
 
-Future<void> _writeExecutable(String filePath, String contents) async {
-  final file = File(filePath);
-  await file.parent.create(recursive: true);
-  await file.writeAsString(contents);
-  final chmod = await Process.run('chmod', ['+x', filePath]);
-  if (chmod.exitCode != 0) {
-    fail('chmod +x $filePath failed: ${chmod.stderr}');
-  }
-}
-
-final class _ScriptHarness {
-  _ScriptHarness._({
-    required this.root,
-    required this.fakeBinDir,
-    required this.embedderDir,
-    required this.stateDir,
-    required this.runtimeDir,
-    required this.busctlLog,
-    required this.gamescopectlLog,
-    required this.runsLog,
-  });
+final class _Harness {
+  _Harness._(this.root);
 
   final Directory root;
-  final String fakeBinDir;
-  final String embedderDir;
-  final String stateDir;
-  final String runtimeDir;
-  final File busctlLog;
-  final File gamescopectlLog;
-  final File runsLog;
 
-  String get prevEmbedderDir => '$embedderDir.prev';
-  String get failedEmbedderDir => '$embedderDir.failed';
-  File get updatePendingFile => File(p.join(stateDir, 'update_pending'));
-  File get bootFailuresFile => File(p.join(stateDir, 'boot_failures'));
-  File get bootOkFile => File(p.join(stateDir, 'boot_ok'));
+  String get _path => root.path;
+  String get install => p.join(_path, 'install');
+  String get state => p.join(_path, 'state');
+  String version(String id) => p.join(install, 'versions', id);
 
-  static Future<_ScriptHarness> create() async {
-    final root = await Directory.systemTemp.createTemp(
-      'start_embedder_script_test_',
+  File get pending => File(p.join(state, 'update_pending'));
+  File get failures => File(p.join(state, 'boot_failures'));
+  File get bootOk => File(p.join(state, 'boot_ok'));
+  File get rolledBack => File(p.join(state, 'update_rolled_back'));
+  File get runs => File(p.join(_path, 'runs.log'));
+  File get busctl => File(p.join(_path, 'busctl.log'));
+  File get gamescopectl => File(p.join(_path, 'gamescopectl.log'));
+
+  static Future<_Harness> create() async {
+    final harness = _Harness._(
+      await Directory.systemTemp.createTemp('start_embedder_test_'),
     );
-    final fakeBinDir = p.join(root.path, 'bin');
-    final embedderDir = p.join(root.path, 'embedder');
-    final stateDir = p.join(root.path, 'state');
-    final runtimeDir = p.join(root.path, 'runtime');
-    final busctlLog = File(p.join(root.path, 'busctl.log'));
-    final gamescopectlLog = File(p.join(root.path, 'gamescopectl.log'));
-    final runsLog = File(p.join(root.path, 'runs.log'));
-
-    await Directory(fakeBinDir).create(recursive: true);
-    await Directory(embedderDir).create(recursive: true);
-    await Directory(stateDir).create(recursive: true);
-    await Directory(runtimeDir).create(recursive: true);
-
-    await _writeExecutable(
-      p.join(fakeBinDir, 'busctl'),
-      '#!/usr/bin/env bash\n'
-      'printf \'%s\\n\' "\$*" >> "${busctlLog.path}"\n',
-    );
-    await _writeExecutable(
-      p.join(fakeBinDir, 'gamescopectl'),
-      '#!/usr/bin/env bash\n'
-      'printf \'%s\\n\' "\$*" >> "${gamescopectlLog.path}"\n',
-    );
-
-    return _ScriptHarness._(
-      root: root,
-      fakeBinDir: fakeBinDir,
-      embedderDir: embedderDir,
-      stateDir: stateDir,
-      runtimeDir: runtimeDir,
-      busctlLog: busctlLog,
-      gamescopectlLog: gamescopectlLog,
-      runsLog: runsLog,
-    );
-  }
-
-  Future<void> writeEmbedder(String scriptBody, {bool prev = false}) async {
-    final dir = prev ? prevEmbedderDir : embedderDir;
-    await _writeExecutable(
-      p.join(dir, 'switch_launcher_embedder'),
-      '#!/usr/bin/env bash\n$scriptBody\n',
-    );
-  }
-
-  Future<ProcessResult> run({int minHealthySeconds = 10}) {
-    final basePath = Platform.environment['PATH'] ?? '/usr/bin:/bin';
-    return Process.run(
-      'bash',
-      [_scriptPath],
-      environment: {
-        'HOME': root.path,
-        'PATH': '$fakeBinDir:$basePath',
-        'XDG_RUNTIME_DIR': runtimeDir,
-        'SWITCH_LAUNCHER_EMBEDDER_DIR': embedderDir,
-        'SWITCH_LAUNCHER_DAEMON_BIN': p.join(root.path, 'missing-daemon'),
-        'SWITCH_LAUNCHER_STATE_DIR': stateDir,
-        'SWITCH_LAUNCHER_MIN_HEALTHY_SECONDS': '$minHealthySeconds',
-      },
-    );
-  }
-
-  List<String> readLines(File file) {
-    if (!file.existsSync()) return const [];
-    return file
-        .readAsLinesSync()
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .toList();
-  }
-
-  Future<void> dispose() async {
-    if (root.existsSync()) {
-      await root.delete(recursive: true);
+    await Directory(harness.state).create();
+    await Directory(p.join(harness._path, 'runtime')).create();
+    for (final (tool, log) in [
+      ('busctl', harness.busctl),
+      ('gamescopectl', harness.gamescopectl),
+    ]) {
+      await writeExecutable(
+        p.join(harness._path, 'bin', tool),
+        '#!/usr/bin/env bash\nprintf \'%s\\n\' "\$*" >> "${log.path}"\n',
+      );
     }
+    await writeExecutable(
+      p.join(harness.install, 'start-embedder.sh'),
+      repoFile('deploy/bundle/start-embedder.sh'),
+    );
+    return harness;
   }
+
+  /// A version whose launcher logs [name] and its arguments, then runs [body].
+  Future<void> writeVersion(String name, String body) => writeFakeBundle(
+    version(name),
+    embedder: 'echo "$name \$*" >> "${runs.path}"\n$body',
+  );
+
+  Future<void> link(String name, String id) =>
+      Link(p.join(install, name)).create('versions/$id');
+
+  /// `new` current and pending, `old` previous.
+  Future<void> updated(String newBody, {String oldBody = 'exit 0'}) async {
+    await writeVersion('new', newBody);
+    await writeVersion('old', oldBody);
+    await link('current', 'new');
+    await link('previous', 'old');
+    await pending.writeAsString('0.2.0\n');
+  }
+
+  Map<String, String> environment({
+    String backend = 'gamescope',
+    int minHealthy = 10,
+    int watchdog = 60,
+  }) => {
+    'HOME': _path,
+    'PATH':
+        '${p.join(_path, 'bin')}:'
+        '${Platform.environment['PATH'] ?? '/usr/bin:/bin'}',
+    'XDG_RUNTIME_DIR': p.join(_path, 'runtime'),
+    'SWITCH_LAUNCHER_STATE_DIR': state,
+    'SWITCH_LAUNCHER_BACKEND': backend,
+    'SWITCH_LAUNCHER_MIN_HEALTHY_SECONDS': '$minHealthy',
+    'SWITCH_LAUNCHER_WATCHDOG_SECONDS': '$watchdog',
+    'SWITCH_LAUNCHER_STOP_SECONDS': '1',
+    'SWITCH_LAUNCHER_SUPERVISOR_STOP_SECONDS': '5',
+  };
+
+  Future<ProcessResult> run({
+    String backend = 'gamescope',
+    int minHealthy = 10,
+    int watchdog = 60,
+  }) => Process.run(
+    'bash',
+    [p.join(install, 'start-embedder.sh')],
+    environment: environment(
+      backend: backend,
+      minHealthy: minHealthy,
+      watchdog: watchdog,
+    ),
+  );
+
+  List<String> lines(File file) => file.existsSync()
+      ? file.readAsLinesSync().where((line) => line.isNotEmpty).toList()
+      : const [];
+
+  List<String> get launched => [
+    for (final line in lines(runs)) line.split(' ').first,
+  ];
+
+  String get current => Link(p.join(install, 'current')).targetSync();
 }
 
 void main() {
   group(
-    'deploy/bazzite/start-embedder.sh',
+    'deploy/bundle/start-embedder.sh',
     skip: Platform.isLinux ? false : 'Linux-only shell script',
     () {
-      late _ScriptHarness harness;
+      late _Harness h;
 
-      setUp(() async {
-        harness = await _ScriptHarness.create();
-      });
+      setUp(() async => h = await _Harness.create());
+      tearDown(() async => h.root.delete(recursive: true));
 
-      tearDown(() async {
-        await harness.dispose();
-      });
+      void expectRolledBack(ProcessResult result) {
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect('${result.stderr}', contains('rolled back'));
+        expect(h.current, 'versions/old');
+        expect(h.launched.last, 'old');
+        expect(h.rolledBack.readAsStringSync().trim(), '0.2.0');
+        expect(h.pending.existsSync(), isFalse);
+        expect(h.failures.existsSync(), isFalse);
+        expect(Link(p.join(h.install, 'previous')).existsSync(), isFalse);
+        expect(h.lines(h.busctl), isNot(contains(_kSwitchToDesktopArgs)));
+      }
 
-      test(
-        'normal exit 0 restores InputPlumber and screens without rollback or desktop fallback',
-        () async {
-          await harness.writeEmbedder(
-            'printf "ok\\n" >> "${harness.runsLog.path}"\nexit 0',
-          );
-          await harness.writeEmbedder('exit 0', prev: true);
-          await harness.updatePendingFile.writeAsString('0.2.0\n');
-          await harness.bootFailuresFile.writeAsString('1\n');
+      test('a normal exit restores the hardware and changes nothing', () async {
+        await h.updated('exit 0');
+        await h.failures.writeAsString('1\n');
 
-          final result = await harness.run();
+        final result = await h.run();
 
-          expect(result.exitCode, 0, reason: '${result.stderr}');
-          expect(harness.readLines(harness.runsLog), ['ok']);
-          final busctlCalls = harness.readLines(harness.busctlLog);
-          expect(busctlCalls, contains(_kInterceptModeArgs));
-          expect(busctlCalls, isNot(contains(_kSwitchToDesktopArgs)));
-
-          final gamescopeCalls = harness.readLines(harness.gamescopectlLog);
-          expect(
-            gamescopeCalls,
-            containsAll([
-              'drm_sleep_internal_screen 0',
-              'drm_sleep_external_screen 0',
-            ]),
-          );
-          expect(Directory(harness.prevEmbedderDir).existsSync(), isTrue);
-          expect(Directory(harness.failedEmbedderDir).existsSync(), isFalse);
-          expect(harness.bootFailuresFile.existsSync(), isFalse);
-        },
-      );
-
-      test(
-        '2 fast crashes with update_pending and .prev roll back and relaunch healthy bundle',
-        () async {
-          await harness.writeEmbedder(
-            'printf "broken\\n" >> "${harness.runsLog.path}"\nexit 1',
-          );
-          await harness.writeEmbedder(
-            'printf "healthy\\n" >> "${harness.runsLog.path}"\nexit 0',
-            prev: true,
-          );
-          await harness.updatePendingFile.writeAsString('0.2.0\n');
-
-          // First fast crash: records failure 1 and exits for systemd retry.
-          final first = await harness.run();
-          expect(first.exitCode, 1);
-          expect(harness.readLines(harness.runsLog), ['broken']);
-          expect(harness.bootFailuresFile.readAsStringSync().trim(), '1');
-          expect(Directory(harness.prevEmbedderDir).existsSync(), isTrue);
-          expect(
-            harness.readLines(harness.busctlLog),
-            isNot(contains(_kSwitchToDesktopArgs)),
-          );
-
-          // Second fast crash: triggers rollback from .prev and relaunches once.
-          final second = await harness.run();
-          expect(second.exitCode, 0, reason: '${second.stderr}');
-          expect('${second.stderr}', contains('rolled back'));
-          expect(harness.readLines(harness.runsLog), [
-            'broken',
-            'broken',
-            'healthy',
-          ]);
-          expect(Directory(harness.prevEmbedderDir).existsSync(), isFalse);
-          expect(Directory(harness.failedEmbedderDir).existsSync(), isTrue);
-          expect(
-            File(
-              p.join(harness.embedderDir, 'switch_launcher_embedder'),
-            ).readAsStringSync(),
-            contains('healthy'),
-          );
-          expect(
-            File(
-              p.join(harness.failedEmbedderDir, 'switch_launcher_embedder'),
-            ).readAsStringSync(),
-            contains('broken'),
-          );
-          expect(harness.updatePendingFile.existsSync(), isFalse);
-          expect(harness.bootFailuresFile.existsSync(), isFalse);
-
-          final busctlCalls = harness.readLines(harness.busctlLog);
-          expect(busctlCalls, contains(_kInterceptModeArgs));
-          expect(busctlCalls, isNot(contains(_kSwitchToDesktopArgs)));
-        },
-      );
-
-      test(
-        '3 fast crashes without .prev trigger SwitchToDesktopMode fallback',
-        () async {
-          await harness.writeEmbedder(
-            'printf "crash\\n" >> "${harness.runsLog.path}"\nexit 1',
-          );
-
-          final run1 = await harness.run();
-          expect(run1.exitCode, 1);
-          expect(harness.bootFailuresFile.readAsStringSync().trim(), '1');
-          expect(
-            harness.readLines(harness.busctlLog),
-            isNot(contains(_kSwitchToDesktopArgs)),
-          );
-
-          final run2 = await harness.run();
-          expect(run2.exitCode, 1);
-          expect(harness.bootFailuresFile.readAsStringSync().trim(), '2');
-          expect(
-            harness.readLines(harness.busctlLog),
-            isNot(contains(_kSwitchToDesktopArgs)),
-          );
-
-          final run3 = await harness.run();
-          expect(run3.exitCode, 1);
-          expect(harness.bootFailuresFile.existsSync(), isFalse);
-
-          final busctlCalls = harness.readLines(harness.busctlLog);
-          expect(busctlCalls, contains(_kInterceptModeArgs));
-          expect(busctlCalls, contains(_kSwitchToDesktopArgs));
-        },
-      );
-
-      test(
-        'exit 143 (SIGTERM) does not increment boot_failures or roll back',
-        () async {
-          await harness.writeEmbedder(
-            'printf "sigterm\\n" >> "${harness.runsLog.path}"\nexit 143',
-          );
-          await harness.writeEmbedder('exit 0', prev: true);
-          await harness.updatePendingFile.writeAsString('0.2.0\n');
-
-          final run1 = await harness.run();
-          final run2 = await harness.run();
-
-          expect(run1.exitCode, 143);
-          expect(run2.exitCode, 143);
-          expect(harness.bootFailuresFile.existsSync(), isFalse);
-          expect(harness.updatePendingFile.existsSync(), isTrue);
-          expect(Directory(harness.prevEmbedderDir).existsSync(), isTrue);
-          expect(Directory(harness.failedEmbedderDir).existsSync(), isFalse);
-
-          final busctlCalls = harness.readLines(harness.busctlLog);
-          expect(busctlCalls, contains(_kInterceptModeArgs));
-          expect(busctlCalls, isNot(contains(_kSwitchToDesktopArgs)));
-        },
-      );
-
-      test('crash after fresh boot_ok does not count as boot failure', () async {
-        await harness.bootOkFile.writeAsString('2026-01-01T00:00:00Z\n');
-        await harness.writeEmbedder(
-          'printf "2026-12-25T10:00:00Z\\n" > "${harness.bootOkFile.path}.part"\n'
-          'mv "${harness.bootOkFile.path}.part" "${harness.bootOkFile.path}"\n'
-          'exit 1',
-        );
-        await harness.writeEmbedder('exit 0', prev: true);
-        await harness.updatePendingFile.writeAsString('0.2.0\n');
-
-        final result = await harness.run();
-        expect(result.exitCode, 1);
-        expect(harness.bootFailuresFile.existsSync(), isFalse);
-        expect(Directory(harness.prevEmbedderDir).existsSync(), isTrue);
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(h.lines(h.runs), ['new --backend gamescope']);
+        expect(h.current, 'versions/new');
+        expect(h.failures.existsSync(), isFalse);
+        expect(h.lines(h.busctl), contains(_kInterceptModeArgs));
         expect(
-          harness.readLines(harness.busctlLog),
-          isNot(contains(_kSwitchToDesktopArgs)),
+          h.lines(h.gamescopectl),
+          containsAll([
+            'drm_sleep_internal_screen 0',
+            'drm_sleep_external_screen 0',
+          ]),
         );
+      });
+
+      test('two crashes of an update roll back and relaunch', () async {
+        await h.updated('exit 1');
+
+        final first = await h.run();
+        expect(first.exitCode, 1);
+        expect(h.failures.readAsStringSync().trim(), '1');
+        expect(h.current, 'versions/new');
+
+        expectRolledBack(await h.run());
+        expect(h.launched, ['new', 'new', 'old']);
+      });
+
+      test(
+        'a crash long after the start still counts while unconfirmed',
+        () async {
+          await h.updated('sleep 2\nexit 1');
+          await h.run(minHealthy: 1);
+          expect(h.failures.readAsStringSync().trim(), '1');
+          expectRolledBack(await h.run(minHealthy: 1));
+        },
+      );
+
+      test('a hung update is killed and rolled back at once', () async {
+        await h.updated('trap "" TERM\nsleep 30');
+
+        expectRolledBack(await h.run(watchdog: 1));
+        expect(h.launched, ['new', 'old']);
+      });
+
+      test('a confirmed boot stops the watchdog', () async {
+        await h.updated('echo now > "${h.bootOk.path}"\nsleep 2\nexit 0');
+
+        final result = await h.run(watchdog: 1);
+
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(h.current, 'versions/new');
+      });
+
+      test('a broken run-session.sh rolls back', () async {
+        await h.updated('exit 0');
+        await writeExecutable(
+          p.join(h.version('new'), 'run-session.sh'),
+          '#!/usr/bin/env bash\nif then\n',
+        );
+
+        await h.run();
+        expect(h.lines(h.gamescopectl), isNotEmpty);
+        expectRolledBack(await h.run());
+      });
+
+      test('a missing version rolls back', () async {
+        await h.updated('exit 0');
+        await Directory(h.version('new')).delete(recursive: true);
+
+        await h.run();
+        expectRolledBack(await h.run());
+      });
+
+      test('no rollback to a missing or incomplete version', () async {
+        await h.updated('exit 1');
+        await File(p.join(h.version('old'), 'lib', 'libapp.so')).delete();
+
+        await h.run();
+        final second = await h.run();
+
+        expect(second.exitCode, 1);
+        expect(h.current, 'versions/new');
+        expect(h.launched, ['new', 'new']);
+
+        await Link(p.join(h.install, 'previous')).delete();
+        await h.run();
+        expect(h.current, 'versions/new');
+        expect(h.lines(h.busctl), contains(_kSwitchToDesktopArgs));
+      });
+
+      test('a clean exit of an unconfirmed update is not a failure', () async {
+        await h.updated('exit 143');
+
+        final first = await h.run();
+        final second = await h.run();
+
+        expect([first.exitCode, second.exitCode], [143, 143]);
+        expect(h.failures.existsSync(), isFalse);
+        expect(h.pending.existsSync(), isTrue);
+        expect(h.current, 'versions/new');
+      });
+
+      test('a crash after a fresh boot_ok is not a boot failure', () async {
+        await h.bootOk.writeAsString('2026-01-01T00:00:00Z\n');
+        await h.updated('echo later > "${h.bootOk.path}"\nexit 1');
+
+        final result = await h.run();
+
+        expect(result.exitCode, 1);
+        expect(h.failures.existsSync(), isFalse);
+        expect(h.current, 'versions/new');
+      });
+
+      test('outside an update, a late crash is not counted', () async {
+        await h.writeVersion('new', 'sleep 2\nexit 1');
+        await h.link('current', 'new');
+
+        await h.run(minHealthy: 1);
+
+        expect(h.failures.existsSync(), isFalse);
+      });
+
+      test('three fast crashes fall back to the desktop', () async {
+        await h.writeVersion('new', 'exit 1');
+        await h.link('current', 'new');
+
+        await h.run();
+        await h.run();
+        expect(h.lines(h.busctl), isNot(contains(_kSwitchToDesktopArgs)));
+        final third = await h.run();
+
+        expect(third.exitCode, 1);
+        expect(h.failures.existsSync(), isFalse);
+        expect(h.lines(h.busctl), contains(_kSwitchToDesktopArgs));
+      });
+
+      test('wayland: no gamescope tool, daemon nor desktop fallback', () async {
+        await h.writeVersion('new', 'exit 1');
+        await h.link('current', 'new');
+        final daemon = File(p.join(h.root.path, 'daemon.log'));
+        await writeExecutable(
+          p.join(h.version('new'), 'bin', 'switch-launcherd'),
+          '#!/usr/bin/env bash\necho "\$*" >> "${daemon.path}"\n',
+        );
+
+        for (var i = 0; i < 3; i++) {
+          await h.run(backend: 'wayland');
+        }
+
+        expect(h.lines(h.runs).first, 'new --backend wayland');
+        expect(daemon.existsSync(), isFalse);
+        expect(h.gamescopectl.existsSync(), isFalse);
+        expect(h.lines(h.busctl), isNot(contains(_kSwitchToDesktopArgs)));
+
+        await h.run();
+        expect(h.lines(daemon).single, contains('--compositor none'));
+      });
+
+      test('SIGTERM stops the launcher and restores the hardware', () async {
+        await h.writeVersion(
+          'new',
+          'trap "echo stopped >> ${h.runs.path}; exit 0" TERM\n'
+              'while true; do sleep 0.05; done',
+        );
+        await h.link('current', 'new');
+
+        final process = await Process.start('bash', [
+          p.join(h.install, 'start-embedder.sh'),
+        ], environment: h.environment());
+        process.stdout.drain<void>().ignore();
+        process.stderr.drain<void>().ignore();
+        for (var i = 0; i < 200 && !h.runs.existsSync(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+        process.kill();
+        await process.exitCode;
+
+        expect(h.lines(h.runs).last, 'stopped');
+        expect(h.lines(h.busctl), contains(_kInterceptModeArgs));
+        expect(h.failures.existsSync(), isFalse);
       });
     },
   );

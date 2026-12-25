@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/features/update/models/bundle_layout.dart';
 
 import 'fetch_flutter_engine.dart';
 
@@ -12,8 +13,10 @@ Steps:
      tool/fetch_flutter_engine.dart (unless --engine-dir is passed).
   2. Run `flutter build bundle` (debug) or `flutter assemble` (profile/release)
      to produce flutter_assets (and lib/libapp.so for AOT modes).
-  3. Configure and build native/embedder with CMake + Ninja.
-  4. Assemble a relocatable bundle in build/embedder/<mode>/bundle/.
+  3. Configure and build native/embedder (and, for profile and release,
+     native/daemon) with CMake + Ninja.
+  4. Assemble a relocatable bundle in build/embedder/<mode>/bundle/, with its
+     install.sh.
 
 Usage: dart run tool/build_embedder.dart [options]
 
@@ -91,6 +94,7 @@ Future<void> main(List<String> arguments) async {
           flutterRootOverride: options.flutterRootOverride,
           noDownload: options.noDownload,
           dryRun: options.dryRun,
+          pinsPath: p.join(projectRoot, kEnginePinsPath),
         ),
         environment: Platform.environment,
       );
@@ -148,12 +152,38 @@ Future<void> main(List<String> arguments) async {
     return;
   }
 
+  final daemonBuildDir = p.join(projectRoot, 'build', 'daemon', 'release');
+  if (options.mode != EngineMode.debug) {
+    final ok =
+        await _runCommand('cmake', <String>[
+          '-S',
+          p.join(projectRoot, 'native', 'daemon'),
+          '-B',
+          daemonBuildDir,
+          '-G',
+          'Ninja',
+          '-DCMAKE_BUILD_TYPE=Release',
+          '-DSWITCH_DAEMON_REQUIRE_OSD=ON',
+        ], dryRun: options.dryRun) &&
+        await _runCommand('cmake', <String>[
+          '--build',
+          daemonBuildDir,
+          '--target',
+          'switch-launcherd',
+          'switch-launcher-legion-battery',
+        ], dryRun: options.dryRun);
+    if (!ok) {
+      exitCode = 1;
+      return;
+    }
+  }
+
   // 4. Assemble relocatable bundle.
   final icuSource = _resolveIcuDataFile(flutterRoot);
   if (options.dryRun) {
     stdout.writeln('[dry-run] assemble bundle into $bundleDir');
     stdout.writeln('  binary:  switch_launcher_embedder');
-    stdout.writeln('  script:  start-embedder.sh');
+    stdout.writeln('  scripts: install.sh, run-session.sh, share/');
     stdout.writeln('  lib:     libflutter_engine.so');
     if (options.mode != EngineMode.debug) {
       stdout.writeln('  lib:     libapp.so');
@@ -177,6 +207,7 @@ Future<void> main(List<String> arguments) async {
     flutterOutDir: flutterOutDir,
     icuSource: icuSource,
     mode: options.mode,
+    daemonBuildDir: daemonBuildDir,
   );
   stdout.writeln('Bundle ready: $bundleDir');
 }
@@ -344,6 +375,7 @@ Future<void> _assembleBundle({
   required String flutterOutDir,
   required String icuSource,
   required EngineMode mode,
+  required String daemonBuildDir,
 }) async {
   final bundle = Directory(bundleDir);
   if (bundle.existsSync()) bundle.deleteSync(recursive: true);
@@ -362,15 +394,18 @@ Future<void> _assembleBundle({
   binary.copySync(targetBinary.path);
   await _makeExecutable(targetBinary.path);
 
-  // Copy launcher wrapper so replacing the bundle directory never removes it.
-  final startScript = File(
-    p.join(projectRoot, 'deploy', 'bazzite', 'start-embedder.sh'),
-  );
-  if (startScript.existsSync()) {
-    final targetScript = File(p.join(bundleDir, 'start-embedder.sh'));
-    startScript.copySync(targetScript.path);
-    await _makeExecutable(targetScript.path);
+  // Installer, session runner and the files they install.
+  for (final (source, target, executable) in _scriptFiles) {
+    final file = File(p.join(projectRoot, source));
+    if (!file.existsSync()) throw StateError('Missing $source.');
+    final copy = File(p.join(bundleDir, target));
+    copy.parent.createSync(recursive: true);
+    file.copySync(copy.path);
+    if (executable) await _makeExecutable(copy.path);
   }
+  File(
+    p.join(bundleDir, 'VERSION'),
+  ).writeAsStringSync('${_pubspecVersion(projectRoot)}\n');
 
   // Copy libflutter_engine.so.
   final engineLib = File(p.join(engineDir, 'libflutter_engine.so'));
@@ -403,6 +438,59 @@ Future<void> _assembleBundle({
     assetsSource,
     Directory(p.join(dataDir.path, 'flutter_assets')),
   );
+
+  if (mode == EngineMode.debug) return;
+  for (final name in ['switch-launcherd', 'switch-launcher-legion-battery']) {
+    final built = File(p.join(daemonBuildDir, name));
+    if (!built.existsSync()) {
+      throw StateError('Built binary not found at ${built.path}.');
+    }
+    final target = File(p.join(bundleDir, 'bin', name));
+    target.parent.createSync(recursive: true);
+    built.copySync(target.path);
+    await _makeExecutable(target.path);
+  }
+  for (final entry in kRequiredBundleEntries) {
+    final type = FileSystemEntity.typeSync(p.join(bundleDir, entry.path));
+    if (type == FileSystemEntityType.notFound) {
+      throw StateError('Incomplete bundle: missing ${entry.path}.');
+    }
+  }
+}
+
+/// (source in the repository, path in the bundle, executable).
+const _scriptFiles = <(String, String, bool)>[
+  ('deploy/bundle/install.sh', 'install.sh', true),
+  ('deploy/bundle/run-session.sh', 'run-session.sh', true),
+  ('deploy/bundle/start-embedder.sh', 'share/start-embedder.sh', true),
+  ('deploy/bazzite/ogui-steam', 'share/ogui-steam', false),
+  (
+    'deploy/bazzite/switch-launcher.desktop',
+    'share/switch-launcher.desktop',
+    false,
+  ),
+  (
+    'deploy/bazzite/switch-launcher-legion-battery.service',
+    'share/switch-launcher-legion-battery.service',
+    false,
+  ),
+  (
+    'deploy/systemd/switch-launcher.service',
+    'share/switch-launcher.service',
+    false,
+  ),
+  ('deploy/sway/config', 'share/sway/config', false),
+  ('config/config.example.toml', 'share/config.example.toml', false),
+];
+
+String _pubspecVersion(String projectRoot) {
+  final pubspec = File(p.join(projectRoot, 'pubspec.yaml')).readAsStringSync();
+  final version = RegExp(
+    r'^version:\s*([^\s+]+)',
+    multiLine: true,
+  ).firstMatch(pubspec)?.group(1);
+  if (version == null) throw StateError('No version: in pubspec.yaml.');
+  return version;
 }
 
 void _copyDirectory(Directory source, Directory destination) {

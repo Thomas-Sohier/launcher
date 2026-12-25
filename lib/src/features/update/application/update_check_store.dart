@@ -3,6 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:switch_launcher/src/domain/update_channel.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/storage/json_state_store.dart';
 import 'package:switch_launcher/src/shared/system/store_exception.dart';
@@ -14,6 +15,7 @@ final class UpdateCheckState {
     this.lastCheckedAt,
     this.availableVersion,
     this.availableTag,
+    this.channel = UpdateChannel.stable,
   });
 
   static const empty = UpdateCheckState();
@@ -24,6 +26,9 @@ final class UpdateCheckState {
   final DateTime? lastCheckedAt;
   final String? availableVersion;
   final String? availableTag;
+
+  /// Channel the check was made on: a result of another one says nothing.
+  final UpdateChannel channel;
 
   /// Returns true when no check has ever completed or at least [interval] has
   /// elapsed since [lastCheckedAt].
@@ -38,16 +43,18 @@ final class UpdateCheckState {
       other is UpdateCheckState &&
       other.lastCheckedAt == lastCheckedAt &&
       other.availableVersion == availableVersion &&
-      other.availableTag == availableTag;
+      other.availableTag == availableTag &&
+      other.channel == channel;
 
   @override
   int get hashCode =>
-      Object.hash(lastCheckedAt, availableVersion, availableTag);
+      Object.hash(lastCheckedAt, availableVersion, availableTag, channel);
 
   @override
   String toString() =>
       'UpdateCheckState(lastCheckedAt: $lastCheckedAt, '
-      'availableVersion: $availableVersion, availableTag: $availableTag)';
+      'availableVersion: $availableVersion, availableTag: $availableTag, '
+      'channel: ${channel.name})';
 }
 
 /// Where passive update-check metadata is stored. A missing or damaged file
@@ -112,11 +119,15 @@ class FileUpdateCheckStore implements UpdateCheckStore {
       lastCheckedAt: lastCheckedAt,
       availableVersion: availableVersion,
       availableTag: availableTag,
+      channel:
+          UpdateChannel.values.asNameMap()[raw['channel']] ??
+          UpdateChannel.stable,
     );
   }
 
   static Object _encode(UpdateCheckState state) => {
     'version': 1,
+    if (state.channel != UpdateChannel.stable) 'channel': state.channel.name,
     if (state.lastCheckedAt case final at?)
       'lastCheckedAt': at.toUtc().toIso8601String(),
     if (state.availableVersion case final version?) 'availableVersion': version,

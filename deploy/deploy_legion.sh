@@ -4,8 +4,8 @@
 # Usage:
 #   ./deploy/deploy_legion.sh [options]
 #
-# By default, builds the native EGL embedder in release mode, deploys it
-# atomically to thomas@10.0.0.76, updates the session script if needed,
+# By default, builds the native EGL embedder in release mode, installs it beside
+# the running version on thomas@10.0.0.76, updates the session file,
 # restarts gamescope-session-plus@ogui-steam.service, and prints startup logs.
 set -euo pipefail
 
@@ -29,7 +29,7 @@ Options:
   --build-only       Only compile locally, do not deploy
   --skip-build       Only deploy the existing release bundle
   --no-restart       Deploy without restarting gamescope-session-plus
-  --no-session       Do not overwrite sessions.d/ogui-steam on the console
+  --no-session       Do not touch sessions.d/ogui-steam nor the desktop entries
   -h, --help         Show this help message
 EOF
 }
@@ -63,39 +63,23 @@ build_embedder() {
   (cd "$REPO_DIR" && dart run tool/build_embedder.dart --mode=release "${engine_flag[@]}")
 }
 
-deploy_bundle() {
-  local src="$1"
-  local rel_dest="$2"
-  [ -d "$src" ] || die "Bundle directory not found: $src"
-
-  log "Deploying $src -> $LEGION_HOST:~/$rel_dest…"
-  tar -C "$src" -czf - . \
-    | ssh "$LEGION_HOST" "rm -rf \"\$HOME/${rel_dest}.new\" && mkdir -p \"\$HOME/${rel_dest}.new\" \
-        && tar -C \"\$HOME/${rel_dest}.new\" -xzf - \
-        && rm -rf \"\$HOME/${rel_dest}\" && mv \"\$HOME/${rel_dest}.new\" \"\$HOME/${rel_dest}\""
-}
-
+# The bundle is streamed to a temporary folder of the console, where its own
+# install.sh lays it out beside the running version.
 deploy_embedder() {
   local src="$REPO_DIR/build/embedder/release/bundle"
-  local rel_dest=".local/lib/switch-launcher-embedder"
-  local file
-  # A partial bundle must never replace a working installation.
-  for file in switch_launcher_embedder lib/libflutter_engine.so lib/libapp.so \
-    data/icudtl.dat data/flutter_assets; do
-    [ -e "$src/$file" ] || die "Missing $src/$file (run without --skip-build)."
-  done
+  [ -f "$src/install.sh" ] || die "No bundle in $src (run without --skip-build)."
 
-  deploy_bundle "$src" "$rel_dest"
+  local version sha id session=none
+  version="$(head -n 1 "$src/VERSION")"
+  sha="$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo local)"
+  id="$version-$sha-$(date +%Y%m%d%H%M%S)"
+  [[ "$id" =~ ^[A-Za-z0-9._+-]+$ ]] || die "Invalid version name: $id"
+  [ "$UPDATE_SESSION" -eq 0 ] || session=bazzite
 
-  log "Installing start-embedder.sh…"
-  ssh "$LEGION_HOST" "install -Dm755 /dev/stdin \"\$HOME/$rel_dest/start-embedder.sh\"" \
-    < "$REPO_DIR/deploy/bazzite/start-embedder.sh"
-
-  if [ "$UPDATE_SESSION" -eq 1 ]; then
-    log "Updating sessions.d/ogui-steam…"
-    ssh "$LEGION_HOST" "install -Dm644 /dev/stdin \"\$HOME/.config/gamescope-session-plus/sessions.d/ogui-steam\"" \
-      < "$REPO_DIR/deploy/bazzite/ogui-steam"
-  fi
+  local remote
+  remote='set -e; dir=$(mktemp -d); trap '\''rm -rf "$dir"'\'' EXIT; tar -C "$dir" -xzf -; bash "$dir/install.sh"'
+  log "Deploying $src -> $LEGION_HOST (version $id)…"
+  tar -C "$src" -czf - . | ssh "$LEGION_HOST" "$remote --session $session --id '$id'"
 
   ssh "$LEGION_HOST" "[ ! -e \"\$HOME/.local/lib/switch-launcher\" ] \
     || echo '~/.local/lib/switch-launcher (old GTK runner) is no longer used; delete it when you want.'"

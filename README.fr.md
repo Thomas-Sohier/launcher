@@ -328,17 +328,14 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   noyau, l'uptime, le disque interne, le *Stockage externe* (carte microSD / USB,
   dédupliqué sous Bazzite/ostree, avec rescan automatique du catalogue et du
   stockage au branchement/retrait), la résolution et l'adresse IP. *Paramètres ›
-  Système › Mise à jour* vérifie GitHub Releases (plus une vérification passive
-  silencieuse au plus toutes les 24 h qui affiche une pastille discrète sur le
-  bouton *Paramètres* du dock et sur la catégorie *Système* dès qu'une version
-  est prête), télécharge et contrôle la somme SHA-256, conserve le bundle
-  précédent (`.prev`) et pose un marqueur `update_pending` nettoyé après 15 s
-  de fonctionnement sain (`boot_ok`), puis redémarre le service du launcher
-  (avec confirmation préalable si un jeu est en pause, comme pour la pastille
-  *Bureau*). Sous Bazzite (`start-embedder.sh`), deux crashs rapides sur une
-  mise à jour en cours déclenchent un rollback automatique vers `.prev`, trois
-  crashs rapides basculent vers le Bureau KDE, et toute sortie restaure
-  InputPlumber (`InterceptMode = 1`) et rallume les écrans. *Paramètres ›
+  Système › Mise à jour* cherche une version plus récente sur GitHub Releases,
+  sur le canal de la ligne *Canal de mise à jour* (*Stable* ou *Bêta*), montre
+  ses notes (**↑/↓** défilent, **A** installe, **B** annule), puis redémarre le
+  launcher (avec confirmation préalable si un jeu est en pause, comme pour la
+  pastille *Bureau*). Une vérification passive silencieuse, au plus toutes les
+  24 h, affiche une pastille discrète sur le bouton *Paramètres* du dock et sur
+  la catégorie *Système*. Fonctionnement et retour arrière : §*Mises à jour*.
+  *Paramètres ›
   Système › Diagnostic et secours* propose un lecteur de *Journal*
   (`launcher.log`, filtrable par niveau et domaine), un bilan *État du système*
   (InputPlumber, compositeur, NetworkManager, UPower, `umu-run`, MAKO, cgroup
@@ -477,22 +474,29 @@ quitter les Paramètres ferme le clavier sans valider.
    sudo usermod -aG render kiosk
    ```
 
-2. **Récupérer le moteur release** (Google n'en publie pas) : voir
-   [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §2.
-
-3. **Compiler et déployer** :
+2. **Compiler et déployer** :
    ```bash
    # Tout en une fois :
    ./deploy/install.sh all
 
    # Ou étape par étape :
    ./deploy/install.sh build         # build_embedder.dart --mode=release
-   sudo ./deploy/install.sh binary   # installe dans /opt/switch_launcher/
+   ./deploy/install.sh binary        # installe pour l'utilisateur kiosk (sudo -u)
    sudo ./deploy/install.sh system   # autologin, xpadneo, udev, polkit
    ./deploy/install.sh user          # config Sway, service systemd, config.toml
    ```
+   Le build télécharge le moteur Flutter *release* et vérifie sa somme
+   SHA-256 (`tool/flutter_engine_pins.json`). Le launcher est installé dans
+   `~/.local/lib/switch-launcher-embedder` de l'utilisateur `kiosk`
+   (`KIOSK_USER`), ce qui lui permet de se mettre à jour. `config.toml` n'est
+   écrit que s'il n'existe pas. L'ancien `/opt/switch_launcher` ne sert plus et
+   se supprime à la main.
 
-4. **Manette Xbox One (Bluetooth)** : installer `xpadneo` (`xone` pour le dongle
+   Sans cloner le dépôt : extraire l'archive d'une release et lancer
+   `bash install.sh --session sway` en tant que `kiosk` (l'étape `system`
+   demande toujours le clone).
+
+3. **Manette Xbox One (Bluetooth)** : installer `xpadneo` (`xone` pour le dongle
    2.4 GHz) :
    ```bash
    git clone https://github.com/atar-axis/xpadneo && cd xpadneo && sudo ./install.sh
@@ -508,16 +512,48 @@ Rien n'est installé au niveau système : tout vit dans le dossier personnel. La
 procédure complète (build distant, copie du bundle, restauration) est dans
 [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md).
 
+Depuis une release, sur la console (mode Bureau) :
+
 ```bash
-# Une fois le bundle copié dans ~/.local/lib/switch-launcher-embedder/ (ou construit dans ce clone) :
-./deploy/install.sh bazzite         # active la session dédiée + entrée « Switch Launcher » du bureau
-steamosctl switch-to-game-mode      # ouvre le launcher
-./deploy/install.sh bazzite-remove  # rétablit le mode jeu d'origine
+mkdir switch-launcher && tar -xzf switch-launcher-linux-x86_64.tar.gz -C switch-launcher
+bash switch-launcher/install.sh --session bazzite   # --battery : batteries Legion (sudo)
+steamosctl switch-to-game-mode                      # ouvre le launcher
 ```
+
+Depuis un clone : `./deploy/install.sh bazzite` (après `build`), et
+`./deploy/install.sh bazzite-remove` rétablit le mode jeu d'origine.
 
 Prérequis Bazzite : autologin SDDM sur `gamescope-session-ogui-steam.desktop`,
 mode de démarrage `game` (`steamosctl set-default-login-mode game`) et Steam
 connecté une première fois depuis le Bureau.
+
+---
+
+### Mises à jour
+
+```
+~/.local/lib/switch-launcher-embedder/
+  start-embedder.sh   superviseur, écrit par install.sh seulement
+  versions/<id>/      un bundle complet par version
+  current, previous   liens vers la version active et la précédente
+```
+
+Une mise à jour vérifie la somme SHA-256 de l'archive (et sa signature quand
+les releases sont signées), l'installe **à côté** de la version en cours, puis
+bascule `current`. Seules les versions courante et précédente sont gardées.
+
+Le nouveau bundle doit confirmer son démarrage (15 s après la première image
+affichée). Sinon le superviseur revient à `previous` : après deux sorties en
+erreur, ou immédiatement s'il ne confirme rien en 60 s (écran noir, blocage).
+La version écartée n'est plus signalée par la pastille, mais reste installable
+à la main. Sous gamescope, trois échecs de démarrage sans retour possible
+basculent vers le Bureau KDE.
+
+**Installation antérieure à ce découpage** : elle ne sait pas se mettre à jour
+(*Mise à jour* le dit). Lancer une fois l'`install.sh` d'une release ; après
+une mise à jour faite par l'ancien launcher, il est déjà dans le dossier :
+`~/.local/lib/switch-launcher-embedder/install.sh --session bazzite`, puis
+relancer la session.
 
 ---
 
@@ -595,6 +631,7 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `sound_effects` / `sound_volume` / `sound_device` | `true` / — / `"default"` | Sons synthétisés, volume (`0.0`–`1.0`), sortie ALSA |
 | `show_clock` / `clock_format` / `show_date` | `true` / `"24h"` / `false` | Horloge et date de la barre d'état |
 | `show_network` / `show_battery` / `show_controller_battery` | `true` | Indicateurs réseau et batteries |
+| `update_channel` | `"stable"` | Canal de mise à jour : `stable` ou `beta` (préversions comprises) |
 | `show_desktop_button` | `true` | Pastille *Bureau* sur Bazzite |
 
 `[settings.enhancements]` garde les choix de *Paramètres › Graphismes* ; une clé
@@ -679,6 +716,8 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | « Steam n'a pas gardé l'option de lancement » | L'option a été remplacée (synchronisation Steam, autre outil) : regarder *Propriétés › Options de lancement* du jeu, puis `launch options` dans `launcher.log` |
 | Un jeu Steam ne démarre plus après suppression du launcher | Retirer `…/switch-launcher/steam-run <appid>` de ses options de lancement. Copies du fichier de Steam (les 5 dernières) : `~/.local/state/switch-launcher/steam/copies/` |
 | Jeu ou jaquette absents | Dossier dans `game_folders`, profondeur ≤ 6, image nommée `cover`/`poster`/`boxart`/`folder`/nom du jeu/`icon` (PNG/JPEG/WebP), puis *Analyser à nouveau* |
+| *Mise à jour* demande de lancer `install.sh` | Installation à plat ou lancée hors de `versions/<id>/` : voir §*Mises à jour* |
+| La version précédente est revenue après une mise à jour | Retour automatique : `journalctl --user -b \| grep start-embedder`, version écartée dans `~/.local/state/switch-launcher/update_rolled_back` |
 | Menu Alimentation sans effet | Règle polkit `/etc/polkit-1/rules.d/50-switch-launcher.rules` installée par `./deploy/install.sh system` |
 | Batterie de manette absente | Pilote exposant `/sys/class/power_supply/*` de portée `Device` (ex. `xpadneo` en Bluetooth) |
 | *Réseaux Wi-Fi* ou *WireGuard* indique « Indisponible » | NetworkManager doit être lancé et gérer l'adaptateur : `nmcli device` ne doit pas le donner `unmanaged` |
@@ -696,8 +735,38 @@ dart run tool/check.dart                        # format + analyze + tests paque
 flutter test --update-goldens test/screenshot_test.dart  # aperçus UI dans test/goldens/
 dart run tool/rebuild_bench/run.dart            # widgets reconstruits par action (Sway sans écran)
 dart run tool/play_sounds.dart                  # écouter les sons synthétisés (--wav <dossier>)
-dart run tool/publish_release.dart              # empaqueter et publier une release GitHub Linux x86_64
+dart run tool/release.dart --dry-run            # répétition d'une release (rien n'est publié)
 ```
+
+### Publier une release
+
+```bash
+dart run tool/release.dart                 # auto : feat → mineure ; fix, perf, refactor → correctif
+dart run tool/release.dart patch           # ou minor, ou beta (préversion)
+dart run tool/release.dart major --confirm-major=1.0.0
+dart run tool/release.dart --resume v1.2.3 # terminer une release interrompue
+```
+
+Tout se fait depuis ce poste, sur un `main` propre, avec `gh` connecté : la
+version est déduite des commits conventionnels, `pubspec.yaml`, `kAppVersion`
+et `CHANGELOG.md` sont écrits, puis `tool/check.dart`, le build release,
+l'archive et un essai d'installation de celle-ci. Ce n'est qu'ensuite que
+viennent le commit `chore(release)`, le tag, le push atomique et la release
+GitHub. Un échec avant le commit restaure les fichiers. `--dry-run` s'arrête
+avant le commit. Règles de version : [`AGENTS.md`](AGENTS.md) § *Versions et
+releases*.
+
+**Signature** (facultative, inactive tant qu'aucune clé n'est posée) :
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/switch_launcher_release -C release@switch-launcher
+```
+
+Coller le contenu du `.pub` dans `kReleaseSigningPublicKey`
+(`lib/src/features/update/models/release_signing.dart`), puis définir
+`SWITCH_LAUNCHER_SIGNING_KEY=~/.ssh/switch_launcher_release` (ou
+`--signing-key`). Les launchers construits avec la clé refusent alors toute
+mise à jour non signée.
 
 Les tests C++ de `native/daemon` et `native/embedder` (sans le moteur Flutter)
 sont construits dans `build/check/`. Ils sont sautés, et le résumé le dit, sous

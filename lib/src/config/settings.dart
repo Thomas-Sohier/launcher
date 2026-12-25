@@ -19,6 +19,8 @@ import 'package:switch_launcher/src/config/user_settings.dart';
 import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/domain/led_mode.dart';
 import 'package:switch_launcher/src/domain/rumble_intensity.dart';
+import 'package:switch_launcher/src/domain/update_channel.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Parses "#RRGGBB" / "#AARRGGBB" into a [Color], defaulting to [fallback].
 Color parseColor(String? hex, Color fallback) {
@@ -55,6 +57,7 @@ class Settings extends ConfigValue {
     this.ledMode = LedMode.accent,
     this.rumbleIntensity = RumbleIntensity.high,
     this.targetGamepad = GamepadTarget.xb360,
+    this.updateChannel = UpdateChannel.stable,
   }) : _fallbackBindings = fallbackBindings,
        _enhancements = enhancements,
        _quickPins = quickPins;
@@ -111,6 +114,18 @@ class Settings extends ConfigValue {
   /// Global default virtual gamepad target (`target_gamepad`: `xb360` | `ds5`).
   final GamepadTarget targetGamepad;
 
+  /// Releases the self-update offers (`update_channel`: `stable` | `beta`).
+  final UpdateChannel updateChannel;
+
+  static UpdateChannel _parseChannel(Object? raw) {
+    if (raw == null) return UpdateChannel.stable;
+    final channel = UpdateChannel.values.asNameMap()[raw];
+    if (channel == null) {
+      Log.app.warning('config: unknown update_channel "$raw", using stable');
+    }
+    return channel ?? UpdateChannel.stable;
+  }
+
   factory Settings.fromMap(Map<String, dynamic> m) {
     final rawFallbacks = m['fallback_bindings'] as List?;
     final fallbacks = rawFallbacks != null
@@ -162,6 +177,7 @@ class Settings extends ConfigValue {
       targetGamepad:
           GamepadTarget.values.asNameMap()[m['target_gamepad']] ??
           GamepadTarget.xb360,
+      updateChannel: _parseChannel(m['update_channel']),
     );
   }
 
@@ -187,6 +203,7 @@ class Settings extends ConfigValue {
     LedMode? ledMode,
     RumbleIntensity? rumbleIntensity,
     GamepadTarget? targetGamepad,
+    UpdateChannel? updateChannel,
   }) => Settings(
     user: user ?? this.user,
     home: home ?? this.home,
@@ -209,6 +226,7 @@ class Settings extends ConfigValue {
     ledMode: ledMode ?? this.ledMode,
     rumbleIntensity: rumbleIntensity ?? this.rumbleIntensity,
     targetGamepad: targetGamepad ?? this.targetGamepad,
+    updateChannel: updateChannel ?? this.updateChannel,
   );
 
   /// Three-way merge: a key of the file that [next] changed relative to [base]
@@ -313,6 +331,9 @@ class Settings extends ConfigValue {
       'target_gamepad': targetGamepad.name,
       'smart_dock_enabled': energy.smartDock,
       'quick_menu_complete': quickMenuComplete,
+      // Written only when chosen.
+      if (updateChannel != UpdateChannel.stable)
+        'update_channel': updateChannel.name,
     };
   }
 
@@ -344,5 +365,6 @@ class Settings extends ConfigValue {
     ledMode,
     rumbleIntensity,
     targetGamepad,
+    updateChannel,
   ];
 }

@@ -6,6 +6,7 @@ import 'package:switch_launcher/src/domain/gamepad_target.dart';
 import 'package:switch_launcher/src/domain/home_order.dart';
 import 'package:switch_launcher/src/domain/led_mode.dart';
 import 'package:switch_launcher/src/domain/rumble_intensity.dart';
+import 'package:switch_launcher/src/domain/update_channel.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
@@ -277,6 +278,16 @@ final _languageEditor = ChoiceEditor<Settings, String>(
   isCurrent: (s, language) => s.language == language,
   apply: (s, language) => s.copyWith(language: language),
   optionLabel: (language, strings) => strings.text(_languageLabels[language]!),
+);
+
+final _updateChannelEditor = ChoiceEditor<Settings, UpdateChannel>(
+  options: UpdateChannel.values,
+  isCurrent: (s, channel) => s.updateChannel == channel,
+  apply: (s, channel) => s.copyWith(updateChannel: channel),
+  optionLabel: (channel, strings) => strings.text(switch (channel) {
+    UpdateChannel.stable => 'Stable',
+    UpdateChannel.beta => 'Beta',
+  }),
 );
 
 final _accentEditor = ChoiceEditor<Settings, ({String label, Color color})>(
@@ -1082,6 +1093,7 @@ final List<CatDef> kSettingsSchema = [
       isCommand: true,
       description: 'Check and install updates from GitHub Releases',
     ),
+    RowDef('Update channel', editor: _updateChannelEditor),
     RowDef(
       'System information',
       value: systemInfoSummary,

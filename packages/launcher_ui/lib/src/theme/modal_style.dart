@@ -48,6 +48,11 @@ class ModalStyle {
   double get headerIconGap => 34 * unit * .6;
   double get titleGap => 6 * unit;
 
+  /// Scrolling text of a dialog (release notes): its height, short enough for
+  /// a 720p screen, and what one press of the d-pad moves.
+  double get notesMaxHeight => 420 * unit;
+  double get notesScrollStep => 120 * unit;
+
   // --- Items ----------------------------------------------------------------
 
   double get itemHeight => 84 * unit;

@@ -307,16 +307,13 @@ their respective publishers; no game is provided with this project.</sub>
   disk, external/removable storage volumes (microSD / USB, deduplicated on
   Bazzite/ostree, with automatic library and disk refresh when media are
   mounted or removed), resolution and IP address. *Settings › System › Software
-  update* checks GitHub Releases (plus a silent passive check at most once
-  every 24 h that shows a subtle accent badge on the dock *Settings* button and
-  *System* sidebar category when a release is ready), downloads and verifies
-  the SHA-256 checksum, preserves the previous bundle (`.prev`) and marks the
-  update pending until the new build stays healthy for 15 s (`boot_ok`), and
-  restarts the launcher service (asking confirmation first if a game is paused).
-  On Bazzite (`start-embedder.sh`), two rapid crashes under a pending update
-  roll back automatically to `.prev`, three rapid crashes fall back to KDE
-  Desktop, and exiting always restores InputPlumber (`InterceptMode = 1`) and
-  relights the screens. *Settings › System › Diagnostics & rescue* provides an
+  update* looks for a newer version on GitHub Releases, on the channel of the
+  *Update channel* row (*Stable* or *Beta*), shows its notes (**↑/↓** scroll,
+  **A** installs, **B** cancels), then restarts the launcher (asking
+  confirmation first if a game is paused, like the *Desktop* button). A silent
+  passive check, at most once every 24 h, shows a subtle accent badge on the
+  dock *Settings* button and the *System* category. How it works and rolls
+  back: §*Updates*. *Settings › System › Diagnostics & rescue* provides an
   in-app *Logs* viewer (`launcher.log`, filterable by level and domain),
   *System health* checks (InputPlumber, compositor, NetworkManager, UPower,
   `umu-run`, MAKO, memory cgroup, storage), and controller-driven rescue
@@ -450,22 +447,29 @@ leaving Settings closes the keyboard without confirming.
    sudo usermod -aG render kiosk
    ```
 
-2. **Get the release engine** (Google does not publish one): see
-   [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md) §2.
-
-3. **Build and deploy**:
+2. **Build and deploy**:
    ```bash
    # All at once:
    ./deploy/install.sh all
 
    # Or step by step:
    ./deploy/install.sh build         # build_embedder.dart --mode=release
-   sudo ./deploy/install.sh binary   # installs to /opt/switch_launcher/
+   ./deploy/install.sh binary        # installs for the kiosk user (sudo -u)
    sudo ./deploy/install.sh system   # autologin, xpadneo, udev, polkit
    ./deploy/install.sh user          # Sway config, systemd service, config.toml
    ```
+   The build downloads the Flutter *release* engine and checks its SHA-256
+   (`tool/flutter_engine_pins.json`). The launcher is installed in
+   `~/.local/lib/switch-launcher-embedder` of the `kiosk` user (`KIOSK_USER`),
+   so that it can update itself. `config.toml` is only written when there is
+   none. The former `/opt/switch_launcher` is no longer used and can be deleted
+   by hand.
 
-4. **Xbox One controller (Bluetooth)**: install `xpadneo` (`xone` for the 2.4 GHz
+   Without cloning the repository: extract a release archive and run
+   `bash install.sh --session sway` as `kiosk` (the `system` step still needs
+   the clone).
+
+3. **Xbox One controller (Bluetooth)**: install `xpadneo` (`xone` for the 2.4 GHz
    dongle):
    ```bash
    git clone https://github.com/atar-axis/xpadneo && cd xpadneo && sudo ./install.sh
@@ -481,16 +485,47 @@ Nothing is installed system-wide: everything lives in the home folder. The full
 procedure (remote build, copying the bundle, restoring) is in
 [`docs/legion_go_runbook.md`](docs/legion_go_runbook.md).
 
+From a release, on the console (Desktop mode):
+
 ```bash
-# Once the bundle is copied to ~/.local/lib/switch-launcher-embedder/ (or built in this clone):
-./deploy/install.sh bazzite         # enables the dedicated session + "Switch Launcher" desktop entry
-steamosctl switch-to-game-mode      # opens the launcher
-./deploy/install.sh bazzite-remove  # restores the original game mode
+mkdir switch-launcher && tar -xzf switch-launcher-linux-x86_64.tar.gz -C switch-launcher
+bash switch-launcher/install.sh --session bazzite   # --battery: Legion batteries (sudo)
+steamosctl switch-to-game-mode                      # opens the launcher
 ```
+
+From a clone: `./deploy/install.sh bazzite` (after `build`), and
+`./deploy/install.sh bazzite-remove` restores the original game mode.
 
 Bazzite requirements: SDDM autologin on `gamescope-session-ogui-steam.desktop`,
 `game` startup mode (`steamosctl set-default-login-mode game`) and Steam signed in
 once from the Desktop.
+
+---
+
+### Updates
+
+```
+~/.local/lib/switch-launcher-embedder/
+  start-embedder.sh   supervisor, written by install.sh only
+  versions/<id>/      one complete bundle per version
+  current, previous   links to the active version and the one before
+```
+
+An update checks the archive's SHA-256 (and its signature once releases are
+signed), installs it **beside** the running version, then switches `current`.
+Only the current and previous versions are kept.
+
+The new bundle must confirm its boot (15 s after the first frame on screen).
+Otherwise the supervisor goes back to `previous`: after two failed exits, or at
+once if nothing is confirmed within 60 s (black screen, hang). The rejected
+version no longer lights the badge, but can still be installed by hand. Under
+gamescope, three failed boots with no way back fall back to KDE Desktop.
+
+**Installation older than this layout**: it cannot update itself (*Software
+update* says so). Run a release's `install.sh` once; after an update made by
+the old launcher it is already in the folder:
+`~/.local/lib/switch-launcher-embedder/install.sh --session bazzite`, then
+restart the session.
 
 ---
 
@@ -564,6 +599,7 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 | `sound_effects` / `sound_volume` / `sound_device` | `true` / — / `"default"` | Synthesized sounds, volume (`0.0`–`1.0`), ALSA output |
 | `show_clock` / `clock_format` / `show_date` | `true` / `"24h"` / `false` | Clock and date of the status bar |
 | `show_network` / `show_battery` / `show_controller_battery` | `true` | Network and battery indicators |
+| `update_channel` | `"stable"` | Update channel: `stable` or `beta` (prereleases included) |
 | `show_desktop_button` | `true` | *Desktop* button on Bazzite |
 
 `[settings.enhancements]` keeps the choices of *Settings › Graphics*; a missing or
@@ -647,6 +683,8 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | "Steam did not keep the launch option" | The option was replaced (Steam sync, another tool): check *Properties › Launch Options* of the game, then `launch options` in `launcher.log` |
 | A Steam game no longer starts after removing the launcher | Remove `…/switch-launcher/steam-run <appid>` from its launch options. Copies of Steam's file (the last 5): `~/.local/state/switch-launcher/steam/copies/` |
 | Missing game or cover | Folder in `game_folders`, depth ≤ 6, picture named `cover`/`poster`/`boxart`/`folder`/the game's name/`icon` (PNG/JPEG/WebP), then *Scan folders again* |
+| *Software update* asks to run `install.sh` | Flat installation, or started outside `versions/<id>/`: see §*Updates* |
+| The previous version came back after an update | Automatic rollback: `journalctl --user -b \| grep start-embedder`, rejected version in `~/.local/state/switch-launcher/update_rolled_back` |
 | Power menu has no effect | Polkit rule `/etc/polkit-1/rules.d/50-switch-launcher.rules` installed by `./deploy/install.sh system` |
 | Controller battery missing | A driver exposing `/sys/class/power_supply/*` with the `Device` scope (e.g. `xpadneo` over Bluetooth) |
 | *Wi-Fi networks* or *WireGuard* shows "Unavailable" | NetworkManager must run and manage the adapter: `nmcli device` must not list it as `unmanaged` |
@@ -664,8 +702,36 @@ dart run tool/check.dart                        # format + analyze + package, ap
 flutter test --update-goldens test/screenshot_test.dart  # UI previews in test/goldens/
 dart run tool/rebuild_bench/run.dart            # widgets rebuilt per action (headless Sway)
 dart run tool/play_sounds.dart                  # listen to the synthesized sounds (--wav <folder>)
-dart run tool/publish_release.dart              # package and publish a Linux x86_64 GitHub Release
+dart run tool/release.dart --dry-run            # rehearse a release (nothing is published)
 ```
+
+### Publishing a release
+
+```bash
+dart run tool/release.dart                 # auto: feat → minor; fix, perf, refactor → patch
+dart run tool/release.dart patch           # or minor, or beta (prerelease)
+dart run tool/release.dart major --confirm-major=1.0.0
+dart run tool/release.dart --resume v1.2.3 # finish an interrupted release
+```
+
+Everything runs on this machine, on a clean `main`, with `gh` signed in: the
+version is deduced from the conventional commits, `pubspec.yaml`, `kAppVersion`
+and `CHANGELOG.md` are written, then `tool/check.dart`, the release build, the
+archive and a trial installation of it. Only then come the `chore(release)`
+commit, the tag, the atomic push and the GitHub release. A failure before the
+commit restores the files. `--dry-run` stops before the commit. Version rules:
+[`AGENTS.md`](AGENTS.md) § *Versions et releases*.
+
+**Signature** (optional, off while no key is set):
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/switch_launcher_release -C release@switch-launcher
+```
+
+Paste the `.pub` content into `kReleaseSigningPublicKey`
+(`lib/src/features/update/models/release_signing.dart`), then set
+`SWITCH_LAUNCHER_SIGNING_KEY=~/.ssh/switch_launcher_release` (or
+`--signing-key`). Launchers built with the key then refuse any unsigned update.
 
 The C++ tests of `native/daemon` and `native/embedder` (without the Flutter
 engine) are built into `build/check/`. They are skipped, and the summary says so,

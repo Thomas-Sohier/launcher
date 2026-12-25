@@ -17,22 +17,26 @@ class ControllerButtonGlyph extends StatelessWidget {
   /// arrow characters are missing from the UI font.
   static const leftRight = '←→';
 
+  /// The D-pad's up and down, drawn the same way for the same reason.
+  static const upDown = '↕';
+
   @override
   Widget build(BuildContext context) {
     final style = context.style;
     final size = style.settings.hintButtonSize;
-    final shoulder = _shoulders.contains(label) || label == leftRight;
+    final icon = switch (label) {
+      leftRight => Icons.code_rounded,
+      upDown => Icons.unfold_more_rounded,
+      _ => null,
+    };
+    final shoulder = _shoulders.contains(label) || icon != null;
     return Container(
       width: shoulder ? size * 1.45 : size,
       height: size,
       alignment: Alignment.center,
       decoration: style.surfaces.hintGlyph(size: size, wide: shoulder),
-      child: label == leftRight
-          ? Icon(
-              Icons.code_rounded,
-              size: size * .8,
-              color: style.colors.background,
-            )
+      child: icon != null
+          ? Icon(icon, size: size * .8, color: style.colors.background)
           : Text(
               label,
               textAlign: TextAlign.center,

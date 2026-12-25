@@ -19,16 +19,15 @@ import 'package:switch_launcher/src/features/games/application/game_library_port
 import 'package:switch_launcher/src/features/games/application/games_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
-import 'package:switch_launcher/src/features/session_switch/models/session_exit_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/features/update/models/app_update.dart';
+import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
-import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
@@ -116,27 +115,16 @@ class SettingsActions {
     }
   }
 
+  /// An available update shows its notes first; installing is done there.
   Future<void> _checkOrInstallUpdate() async {
-    final updateState = ref.read(appUpdateProvider);
-    final willInstall =
-        updateState is AppUpdateAvailable ||
-        (updateState is AppUpdateError && updateState.update != null);
-    if (willInstall) {
-      final ctrl = ref.read(appControllerProvider);
-      if (ctrl != null && ctrl.hasActive) {
-        final running = ctrl.active?.entry;
-        if (running != null) {
-          ref
-              .read(modalProvider.notifier)
-              .show(
-                SessionExitConfirmState(
-                  runningTitle: running.title,
-                  reason: SessionExitReason.updateRestart,
-                ),
-              );
-          return;
-        }
-      }
+    final update = switch (ref.read(appUpdateProvider)) {
+      AppUpdateAvailable(:final update) => update,
+      AppUpdateError(:final update) => update,
+      _ => null,
+    };
+    if (update != null) {
+      ref.read(modalProvider.notifier).show(ReleaseNotesState(update));
+      return;
     }
     await ref.read(appUpdateProvider.notifier).checkOrInstall();
   }

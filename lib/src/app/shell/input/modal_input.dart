@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/session_switch/models/switch_game_s
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
+import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
 import 'package:switch_launcher/src/providers/power_providers.dart';
 import 'package:switch_launcher/src/providers/update_providers.dart';
@@ -313,6 +314,42 @@ class SessionExitConfirmInput extends ShellInput {
         }
       case SessionExitReason.updateRestart:
         await ref.read(appUpdateProvider.notifier).installUpdate();
+    }
+  }
+}
+
+/// The notes of an update: A installs it, B leaves it for later.
+class ReleaseNotesInput extends ShellInput {
+  ReleaseNotesInput(super.ref);
+
+  void handle(NavKey key, ReleaseNotesState notes) {
+    switch (key) {
+      case NavKey.up:
+      case NavKey.down:
+        final next = notes.scrolled(key == NavKey.down ? 1 : -1);
+        cursor(moved: next.step != notes.step);
+        modal.show(next);
+      case NavKey.a:
+        sfx(SoundEffect.select);
+        // Installing restarts the session, which ends a running software.
+        final running = lifecycle?.hasActive ?? false
+            ? lifecycle?.active?.entry
+            : null;
+        if (running != null) {
+          modal.show(
+            SessionExitConfirmState(
+              runningTitle: running.title,
+              reason: SessionExitReason.updateRestart,
+            ),
+          );
+          return;
+        }
+        modal.hide();
+        run(ref.read(appUpdateProvider.notifier).installUpdate());
+      case NavKey.b:
+        closeModal(SoundEffect.back);
+      default:
+        break;
     }
   }
 }

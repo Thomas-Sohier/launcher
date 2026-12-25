@@ -45,22 +45,13 @@ le déploiement (§3), lancer le `tar` du serveur sans le préfixe
 
 Le Flutter du serveur (3.47.3) réécrit `pubspec.lock` au build. Si le `git pull` refuse à cause de ce fichier, lancer d'abord `git checkout -- pubspec.lock` (vu le 21/12/2026).
 
-**Récupération de `libflutter_engine.so` en mode `release`** (vu le 23/12/2026) :
-Google ne publie `linux-x64-embedder.zip` sur `flutter_infra_release` qu'en mode
-**debug** (`linux-x64-release/` ne contient que `linux-x64-flutter-gtk.zip`, dont
-`libflutter_linux_gtk.so` masque les symboles C `FlutterEngine*`). Pour un build
-**release AOT**, récupérer le binaire release correspondant au SHA exact de
-`~/flutter/bin/internal/engine.version` depuis `ardera/flutter-ci` et le header
-officiel depuis `flutter/flutter` :
+**Moteur release** : le build le télécharge (Google n'en publie pas : binaire
+d'`ardera/flutter-ci`, header de `flutter/flutter`) et vérifie les sommes
+SHA-256 de `tool/flutter_engine_pins.json`. Après un changement de version de
+Flutter, le build s'arrête tant que la révision n'est pas épinglée :
 
 ```bash
-REV=$(cat ~/flutter/bin/internal/engine.version)   # ex. 06a2e2a110089dff50fe635cffd2a61e1b24fbcd (Flutter 3.47.3)
-OUT="build/flutter_engine/$REV/release"
-mkdir -p "$OUT"
-curl -fL "https://github.com/ardera/flutter-ci/releases/download/engine/$REV/engine-x64-generic-release.tar.xz" \
-  | tar -xJ -C "$OUT"
-curl -fL "https://raw.githubusercontent.com/flutter/flutter/$REV/engine/src/flutter/shell/platform/embedder/embedder.h" \
-  -o "$OUT/flutter_embedder.h"
+dart run tool/fetch_flutter_engine.dart --pin   # puis commiter le fichier de pins
 ```
 
 Le bundle tourne tel quel sur Bazzite. Pour vérifier les bibliothèques :
@@ -73,16 +64,22 @@ la console, `./deploy/deploy_legion.sh` construit, déploie, met à jour le
 fichier de session, relance la session et affiche le journal (`--help` :
 `--skip-build`, `--build-only`, `--no-restart`, `--no-session`, `--host`).
 
-À la main, le bundle passe du serveur à la console par un tube SSH :
+À la main, le bundle passe du serveur à la console par un tube SSH, dans un
+dossier temporaire d'où son `install.sh` l'installe (jamais par-dessus la
+version en cours) :
 
 ```bash
 ssh thomas@10.0.0.3 'tar -C ~/projets/switch_launcher-legion/build/embedder/release/bundle -czf - .' \
- | ssh thomas@10.0.0.76 'rm -rf ~/.local/lib/switch-launcher-embedder.new && mkdir -p ~/.local/lib/switch-launcher-embedder.new \
-   && tar -C ~/.local/lib/switch-launcher-embedder.new -xzf - \
-   && rm -rf ~/.local/lib/switch-launcher-embedder && mv ~/.local/lib/switch-launcher-embedder.new ~/.local/lib/switch-launcher-embedder'
+ | ssh thomas@10.0.0.76 'set -e; d=$(mktemp -d); trap "rm -rf $d" EXIT; tar -C "$d" -xzf -
+     bash "$d/install.sh" --session bazzite --id "dev-$(date +%Y%m%d%H%M%S)"'
 ```
 
-Le bundle contient `start-embedder.sh`, que la session lance.
+Disposition sur la console : `start-embedder.sh` (superviseur, écrit par
+`install.sh` seul), `versions/<id>/` (bundle complet, avec `run-session.sh` et
+`bin/switch-launcherd`), liens `current` et `previous`. Une ancienne
+installation à plat est migrée par le premier `install.sh` (gardée comme
+`previous`, `~/.local/bin/switch-launcherd` retiré) ; relancer la session
+ensuite. **Cette migration n'a pas encore été faite sur la console.**
 
 Au premier lancement, la config par défaut est créée dans
 `~/.config/switch-launcher/config.toml`.
@@ -92,24 +89,22 @@ recharge seul et affiche *Configuration rechargée* (README §Configuration).
 ## 3 bis. Session de jeu dédiée
 
 Le mode jeu de Bazzite démarre le launcher à la place d'OpenGamepadUI et de
-Steam :
+Steam. `install.sh --session bazzite` (§3) pose le fichier de session et
+l'entrée *Switch Launcher* du bureau ; ensuite :
 
 ```bash
-ssh thomas@10.0.0.76 'install -Dm644 /dev/stdin ~/.config/gamescope-session-plus/sessions.d/ogui-steam' < deploy/bazzite/ogui-steam
 ssh thomas@10.0.0.76 'steamosctl switch-to-game-mode'   # ferme la session en cours (Bureau)
 ```
 
-Le fichier de session lance `start-embedder.sh` (backend `gamescope`), qui
-démarre aussi le mini-OSD quand `~/.local/bin/switch-launcherd` est là. Un
-dossier `~/.local/lib/switch-launcher` (ancien runner GTK) ne sert plus et peut
-être supprimé à la main.
+Le fichier de session lance `start-embedder.sh` (superviseur), qui lance
+`current/run-session.sh` (backend `gamescope`) : mini-OSD `bin/switch-launcherd`
+de la même version, puis l'embedder. Un dossier `~/.local/lib/switch-launcher`
+(ancien runner GTK) ne sert plus et peut être supprimé à la main.
 
-Sur la console, `deploy/install.sh bazzite` fait la même chose ; pour revenir
-au mode jeu d'origine, supprimer ce fichier (`deploy/install.sh
-bazzite-remove`). Pour basculer vers le Bureau : bouton *Bureau* du dock, ou
+Pour revenir au mode jeu d'origine : `deploy/install.sh bazzite-remove`. Pour
+basculer vers le Bureau : bouton *Bureau* du dock, ou
 `steamosctl switch-to-desktop-mode`. Pour revenir au jeu depuis le Bureau :
-entrée *Switch Launcher* (menu et icône du bureau, installée par
-`deploy/install.sh bazzite`) ou *Return to Gaming Mode*.
+entrée *Switch Launcher* (menu et icône du bureau) ou *Return to Gaming Mode*.
 
 À la sortie de la session (bascule vers le Bureau), systemd tue tout le
 service `gamescope-session-plus@ogui-steam` d'un coup par SIGKILL : le
@@ -147,19 +142,14 @@ Le journal du launcher dans la session dédiée :
     et la libération sécurisée des FBO dans `destroyBackingStore`).
   - `FocusFrame` ne relance plus sa pulsation après repos lors d'une mise à jour
     d'ancêtre (0 FPS au repos).
-  - `switch-launcherd` (C++20, mini-OSD seul, `docs/daemon-ipc.md`) s'installe via
-    `./deploy/install.sh bazzite-daemon` (`~/.local/bin/switch-launcherd`). La
-    cible désactive et supprime l'ancienne unité
-    `~/.config/systemd/user/switch-launcherd.service` si elle est encore là ;
-    `bazzite-remove` retire aussi le binaire.
-  - **Mini-OSD SHM natif via `start-embedder.sh`** : quand `~/.local/bin/switch-launcherd`
-    est présent, `deploy/bazzite/start-embedder.sh` (lancé par la session `ogui-steam`)
-    démarre automatiquement `switch-launcherd --compositor none --socket $XDG_RUNTIME_DIR/switch-launcher/osd-<pid du script>.sock`
+  - **Mini-OSD SHM natif** (`switch-launcherd`, C++20, `docs/daemon-ipc.md`),
+    livré dans le bundle : `run-session.sh` le démarre avec
+    `--compositor none --socket $XDG_RUNTIME_DIR/switch-launcher/osd-<pid>.sock`
     (~8 Mo RSS, 0 % CPU) et exporte `SWITCH_LAUNCHER_OSD_SOCK`. Les indicateurs
     volume/luminosité (`LevelOsdNotifier`) et les alertes batterie faible en jeu
-    (`lowBatteryAlertsProvider`) passent alors par `NativeOsdPort` → `switch-launcherd`
-    sans réveiller Flutter, avec repli automatique sur l'OSD Flutter si le daemon
-    est absent.
+    (`lowBatteryAlertsProvider`) passent alors par `NativeOsdPort` →
+    `switch-launcherd` sans réveiller Flutter, avec repli automatique sur l'OSD
+    Flutter si le daemon est absent.
   - Garder `--compositor none` dans le script : un binaire resté à l'ancienne
     version prendrait sinon la main sur le compositeur et la manette.
 
@@ -235,9 +225,9 @@ superpose pas.
 
 ```bash
 systemd-run --user --unit=sl-test --collect -E WAYLAND_DISPLAY=wayland-1 \
-  -p WorkingDirectory=$HOME/.local/lib/switch-launcher-embedder \
+  -p WorkingDirectory=$HOME/.local/lib/switch-launcher-embedder/current \
   /usr/bin/gamescope -f -W 2560 -H 1600 -w 2560 -h 1600 -- \
-  $HOME/.local/lib/switch-launcher-embedder/switch_launcher_embedder
+  $HOME/.local/lib/switch-launcher-embedder/current/switch_launcher_embedder
 ```
 
 gamescope transmet `GAMESCOPE_WAYLAND_DISPLAY` au launcher, qui passe donc en
@@ -249,8 +239,8 @@ ne voit donc rien. Cette session ne sert qu'à contrôler les propriétés X11 :
 
 ```bash
 systemd-run --user --unit=sl-test --collect -E DISPLAY=:0 -E GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 \
-  -p WorkingDirectory=$HOME/.local/lib/switch-launcher-embedder \
-  $HOME/.local/lib/switch-launcher-embedder/switch_launcher_embedder
+  -p WorkingDirectory=$HOME/.local/lib/switch-launcher-embedder/current \
+  $HOME/.local/lib/switch-launcher-embedder/current/switch_launcher_embedder
 ```
 
 Les journaux s'affichent avec `journalctl --user -u sl-test`. Le nom de
@@ -488,23 +478,24 @@ bouton (`BounceFilter`, `packages/launcher_input_inputplumber`).
 
 ## 9. Rollback post-mise à jour & secours session (`start-embedder.sh`)
 
-Lors d'une mise à jour en place (`Paramètres › Système › Mise à jour`),
-`LinuxAppUpdate` conserve l'ancien bundle dans
-`~/.local/lib/switch-launcher-embedder.prev` et écrit le marqueur plat
-`~/.local/state/switch-launcher/update_pending`. Après 15 s de fonctionnement
-sain, le launcher appelle `confirmBootHealthy()`, qui supprime `update_pending`
-et `boot_failures` puis écrit `boot_ok`.
+Une mise à jour (`Paramètres › Système › Mise à jour`) installe la version à
+côté dans `versions/<version>`, écrit
+`~/.local/state/switch-launcher/update_pending`, puis pointe `previous` sur la
+version en cours et `current` sur la nouvelle. 15 s après la première image,
+`confirmBootHealthy()` supprime `update_pending` et `boot_failures`, écrit
+`boot_ok` et rafraîchit les fichiers de session déjà présents.
 
-- **Rollback automatique** : si le nouveau bundle quitte en erreur en moins de
-  10 s deux fois de suite alors que `update_pending` et `.prev` existent,
-  `start-embedder.sh` déplace le bundle défaillant vers `.failed`, restaure
-  `.prev` et relance immédiatement la version précédente.
-- **Fallback Bureau KDE** : après 3 crashs rapides consécutifs sans rollback
-  disponible, `start-embedder.sh` rallume les écrans, remet InputPlumber en
-  `InterceptMode = 1` et bascule vers KDE via
-  `com.steampowered.SteamOSManager1.SessionManagement1.SwitchToDesktopMode`.
+- **Retour automatique** tant que `update_pending` existe et sans `boot_ok`
+  frais : après 2 sorties en erreur (quelle que soit leur durée), ou tout de
+  suite si rien n'est confirmé en 60 s (`SWITCH_LAUNCHER_WATCHDOG_SECONDS`, la
+  session est tuée). `current` revient à `previous`, la version écartée est
+  notée dans `update_rolled_back`. Jamais si `previous` manque ou est
+  incomplet. Un arrêt propre (0, 130, 143) n'est pas un échec.
+- **Bureau KDE** (gamescope seulement) : 3 échecs de démarrage sans retour
+  possible.
 - **Vérification manuelle** :
   ```bash
-  ls -la ~/.local/lib/switch-launcher-embedder* ~/.local/state/switch-launcher/{update_pending,boot_ok,boot_failures} 2>/dev/null
+  ls -l ~/.local/lib/switch-launcher-embedder ~/.local/lib/switch-launcher-embedder/versions
+  ls ~/.local/state/switch-launcher/{update_pending,update_rolled_back,boot_ok,boot_failures} 2>/dev/null
+  journalctl --user -b | grep start-embedder
   ```
-

@@ -12,6 +12,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Profile" "Release")
 endif()
 
+# Release bundles set it: without it, missing libraries silently build a
+# daemon that draws nothing.
+option(SWITCH_DAEMON_REQUIRE_OSD "Fail when the Wayland OSD cannot be built" OFF)
+
 find_package(PkgConfig QUIET)
 
 add_library(switch_launcher_legion_battery STATIC src/legion_go_battery.cc)
@@ -98,6 +102,10 @@ if(PkgConfig_FOUND)
     list(APPEND DAEMON_OPTIONAL_LIBS switch_launcher_daemon_protocols PkgConfig::DAEMON_WL)
     list(APPEND DAEMON_OPTIONAL_DEFS SWITCH_DAEMON_HAVE_OSD_WAYLAND=1)
   endif()
+endif()
+if(SWITCH_DAEMON_REQUIRE_OSD AND NOT DAEMON_OPTIONAL_DEFS)
+  message(FATAL_ERROR
+    "The Wayland OSD needs wayland-client, cairo, wayland-protocols and wayland-scanner")
 endif()
 
 add_library(switch_launcher_daemon_core STATIC

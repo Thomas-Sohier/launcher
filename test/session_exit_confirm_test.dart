@@ -8,6 +8,7 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/domain/update_channel.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
@@ -24,6 +25,7 @@ import 'package:switch_launcher/src/features/text_entry/application/text_entry_p
 import 'package:switch_launcher/src/features/update/application/app_update_port.dart';
 import 'package:switch_launcher/src/features/update/application/update_check_store.dart';
 import 'package:switch_launcher/src/features/update/models/app_update.dart';
+import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
 import 'package:switch_launcher/src/lifecycle/app_instance.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
@@ -144,7 +146,16 @@ class _FakeUpdatePort implements AppUpdatePort {
   bool get isSupported => true;
 
   @override
-  Future<AvailableUpdate?> checkLatest(String currentVersion) async {
+  String get unsupportedMessage => 'unsupported';
+
+  @override
+  Future<String?> rolledBackVersion() async => null;
+
+  @override
+  Future<AvailableUpdate?> checkLatest(
+    String currentVersion, {
+    UpdateChannel channel = UpdateChannel.stable,
+  }) async {
     checkCalls++;
     if (failCheck) throw const AppUpdateException('Network unreachable');
     return latest;
@@ -348,6 +359,9 @@ void main() {
         await container
             .read(settingsActionsProvider)
             .execute(SettingsRowAction.checkOrInstallUpdate);
+        // The release notes come first; A installs.
+        expect(container.read(modalProvider), isA<ReleaseNotesState>());
+        shell.navigate(NavKey.a);
         expect(updatePort.installCalls, 0);
         expect(
           container.read(modalProvider),
@@ -454,17 +468,47 @@ void main() {
       fakeAsync((async) {
         final port = _FakeUpdatePort();
         final container = ProviderContainer(
-          overrides: [appUpdatePortProvider.overrideWithValue(port)],
+          overrides: [
+            appUpdatePortProvider.overrideWithValue(port),
+            firstFrameRasterizedProvider.overrideWithValue(Future<void>.value),
+          ],
         );
         addTearDown(container.dispose);
 
         container.read(bootHealthMonitorProvider);
+        async.flushMicrotasks();
         async.elapse(const Duration(seconds: 14));
         expect(port.healthyCalls, 0);
 
         async.elapse(const Duration(seconds: 1));
         expect(port.healthyCalls, 1);
       });
+    });
+  });
+
+  test('a screen that never renders is never confirmed', () {
+    fakeAsync((async) {
+      final port = _FakeUpdatePort();
+      final frame = Completer<void>();
+      final container = ProviderContainer(
+        overrides: [
+          appUpdatePortProvider.overrideWithValue(port),
+          firstFrameRasterizedProvider.overrideWithValue(() => frame.future),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(bootHealthMonitorProvider);
+      async.elapse(const Duration(minutes: 5));
+      expect(port.healthyCalls, 0);
+
+      // The delay starts with the frame.
+      frame.complete();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 14));
+      expect(port.healthyCalls, 0);
+      async.elapse(const Duration(seconds: 1));
+      expect(port.healthyCalls, 1);
     });
   });
 
