@@ -7,6 +7,7 @@
 
 import 'package:launcher_ui/src/theme/launcher_motion.dart';
 import 'package:launcher_ui/src/theme/launcher_style.dart';
+import 'package:launcher_ui/src/theme/modal_style.dart';
 import 'package:launcher_ui/src/touch/touch_input.dart';
 import 'package:launcher_ui/src/widgets/controller_hints.dart';
 import 'package:launcher_ui/src/widgets/focus_frame.dart';
@@ -16,13 +17,29 @@ import 'package:material_ui/material_ui.dart';
 /// Mounts [LauncherStyleScope.modal] and hands the scoped context to [builder]
 /// (the scope is only readable below itself).
 class ModalScope extends StatelessWidget {
-  const ModalScope({super.key, required this.builder});
+  const ModalScope({super.key, this.designHeight, required this.builder});
 
+  /// Height of a tall panel at the reference unit: the unit is lowered when it
+  /// would not fit the screen (large interface size on a small one).
+  final double? designHeight;
   final WidgetBuilder builder;
 
   @override
-  Widget build(BuildContext context) =>
-      LauncherStyleScope.modal(child: Builder(builder: builder));
+  Widget build(BuildContext context) => LauncherStyleScope.modal(
+    child: Builder(
+      builder: switch (designHeight) {
+        null => builder,
+        final designHeight => (context) => LauncherStyleScope(
+          unit: ModalStyle.fitting(
+            context.style.unit,
+            MediaQuery.sizeOf(context).height,
+            designHeight,
+          ),
+          child: Builder(builder: builder),
+        ),
+      },
+    ),
+  );
 }
 
 /// Veil over the screen with [child] aligned on it.
@@ -387,19 +404,21 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
   const ModalConfirmDialog({
     super.key,
     required this.panelKey,
+    this.icon = Icons.warning_amber_rounded,
     required this.title,
     this.titleColor,
     required this.message,
     required this.choices,
     required this.iconOf,
     required this.labelOf,
-    required this.destructive,
+    this.destructive,
     required this.cancelLabel,
     required this.confirmLabel,
     required this.choiceBuilder,
   });
 
   final Key panelKey;
+  final IconData icon;
   final String title;
 
   /// Header glyph colour (accent when null).
@@ -408,7 +427,9 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
   final List<T> choices;
   final IconData Function(T choice) iconOf;
   final String Function(T choice) labelOf;
-  final T destructive;
+
+  /// The choice drawn in the danger colour, if any.
+  final T? destructive;
 
   /// Labels of the B and A hints.
   final String cancelLabel;
@@ -425,11 +446,7 @@ class ModalConfirmDialog<T extends Object> extends StatelessWidget {
     final style = context.style;
     return ModalPanel(
       panelKey: panelKey,
-      header: ModalHeader(
-        icon: Icons.warning_amber_rounded,
-        iconColor: titleColor,
-        title: title,
-      ),
+      header: ModalHeader(icon: icon, iconColor: titleColor, title: title),
       body: [
         Padding(
           padding: style.modal.messagePadding,

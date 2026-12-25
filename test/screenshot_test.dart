@@ -49,6 +49,7 @@ import 'package:switch_launcher/src/features/home/models/focus_state.dart';
 import 'package:switch_launcher/src/features/home/presentation/widgets/launch_notice.dart';
 import 'package:switch_launcher/src/features/monitor/models/system_telemetry.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
@@ -85,7 +86,10 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_menu.
 import 'package:switch_launcher/src/features/session_switch/application/session_switch_provider.dart';
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
+import 'package:switch_launcher/src/features/settings/application/phone_import_provider.dart';
+import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/phone_import_dialogs.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
 import 'package:switch_launcher/src/features/system/models/system_info.dart';
@@ -115,6 +119,8 @@ import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
+
+import 'support/wireguard_samples.dart';
 
 /// Where generated test art is written; entries point their `icon` here.
 final String _artDir = '${Directory.current.path}/test/fixtures/art';
@@ -728,6 +734,21 @@ void main() {
     );
   }
 
+  /// Settings › Connections › WireGuard, import from a phone.
+  Widget phoneImport(Widget dialog, {double uiScale = 1}) {
+    return Stack(
+      children: [
+        _homePreview(
+          settings: config.settings,
+          theme: theme,
+          focus: FocusState(sections: sections),
+          assetsRoot: '/nonexistent',
+        ),
+        Positioned.fill(child: _PhoneImportHost(dialog, uiScale: uiScale)),
+      ],
+    );
+  }
+
   Widget tileOptions({bool details = false}) {
     return Stack(
       children: [
@@ -1070,6 +1091,36 @@ void main() {
   testWidgets(
     'release notes 1920x1080',
     (t) => capture(t, 'release_notes_1920x1080', 1920, 1080, releaseNotes()),
+  );
+  testWidgets(
+    'phone import 1920x1080',
+    (t) => capture(
+      t,
+      'phone_import_1920x1080',
+      1920,
+      1080,
+      phoneImport(const PhoneImportDialog()),
+    ),
+  );
+  testWidgets(
+    'phone import, 150 % 1280x720',
+    (t) => capture(
+      t,
+      'phone_import_ui_scale_150_1280x720',
+      1280,
+      720,
+      phoneImport(const PhoneImportDialog(), uiScale: 1.5),
+    ),
+  );
+  testWidgets(
+    'received tunnel 1920x1080',
+    (t) => capture(
+      t,
+      'tunnel_confirm_1920x1080',
+      1920,
+      1080,
+      phoneImport(const TunnelConfirmDialog()),
+    ),
   );
   testWidgets(
     'home dock focused 1920x1080',
@@ -2756,6 +2807,39 @@ class _PowerConfirmHost extends StatelessWidget {
         ),
       ],
       child: const LauncherScopeHost(child: PowerConfirmDialog()),
+    );
+  }
+}
+
+class _FixedPhoneLink extends PhoneImportLink {
+  @override
+  String? build() => 'http://192.168.1.50:43210/k7m2p9qrst';
+}
+
+class _PhoneImportHost extends StatelessWidget {
+  const _PhoneImportHost(this.dialog, {required this.uiScale});
+
+  final Widget dialog;
+  final double uiScale;
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      overrides: [
+        themeProvider.overrideWithValue(
+          LauncherTheme(accent: const Color(0xFF00E5FF)),
+        ),
+        stringsProvider.overrideWithValue(const AppStrings('fr')),
+        settingsProvider.overrideWithValue(Settings(uiScale: uiScale)),
+        phoneImportProvider.overrideWithValue(const PhoneImportState()),
+        phoneImportLinkProvider.overrideWith(_FixedPhoneLink.new),
+        tunnelConfirmProvider.overrideWithValue(
+          TunnelConfirmState(
+            WireGuardConfig.parse(name: 'maison', text: wireGuardSample),
+          ),
+        ),
+      ],
+      child: LauncherScopeHost(child: dialog),
     );
   }
 }

@@ -10,12 +10,14 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/domain/connection_link.dart';
+import 'package:switch_launcher/src/features/network/application/http_phone_import.dart';
 import 'package:switch_launcher/src/features/network/application/linux_network.dart';
 import 'package:switch_launcher/src/features/network/application/linux_wifi.dart';
 import 'package:switch_launcher/src/features/network/application/linux_wireguard.dart';
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
 import 'package:switch_launcher/src/features/network/application/network_manager.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
+import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
 import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
 import 'package:switch_launcher/src/features/network/models/network_status.dart';
@@ -92,6 +94,27 @@ final wireGuardPortProvider = Provider<WireGuardPort>((ref) {
   ref.onDispose(() => unawaited(port.dispose()));
   return port;
 });
+
+PhoneImportPort platformPhoneImport(NetworkPort network) {
+  if (Platform.isLinux) {
+    return HttpPhoneImport(
+      localAddress: () async => switch (await network.watch().first) {
+        NetworkWired(:final address) ||
+        NetworkWireless(:final address) => address,
+        NetworkOffline() || NetworkUnknown() => null,
+      },
+    );
+  }
+  return const UnsupportedPhoneImport();
+}
+
+/// Factory of the default backend, swapped by `test/flutter_test_config.dart`.
+PhoneImportPort Function(NetworkPort network) createPhoneImportPort =
+    platformPhoneImport;
+
+final phoneImportPortProvider = Provider<PhoneImportPort>(
+  (ref) => createPhoneImportPort(ref.watch(networkPortProvider)),
+);
 
 /// The tunnels as last seen: the quick menu opens on them, then
 /// [wireGuardFollowerProvider] keeps them up to date.

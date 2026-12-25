@@ -48,6 +48,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
@@ -86,6 +87,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
   late SessionSwitchInput _sessionSwitch;
   late SessionExitConfirmInput _sessionExitConfirm;
   late ReleaseNotesInput _releaseNotes;
+  late PhoneImportInput _phoneImport;
   late QuickMenuInput _quickMenu;
   late SwitchGameInput _switchGame;
   late CloseGameInput _closeGame;
@@ -112,6 +114,7 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
     _sessionSwitch = SessionSwitchInput(ref);
     _sessionExitConfirm = SessionExitConfirmInput(ref);
     _releaseNotes = ReleaseNotesInput(ref);
+    _phoneImport = PhoneImportInput(ref);
     _quickMenu = QuickMenuInput(ref);
     _overlay = OverlayInput(ref, _quickMenu);
     _switchGame = SwitchGameInput(ref);
@@ -421,6 +424,10 @@ class ShellController extends Notifier<ShellMode> implements ShellRoutes {
         _removeConfirm.handle(key, prompt);
       case final ReleaseNotesState notes:
         _releaseNotes.handle(key, notes);
+      case PhoneImportState():
+        _phoneImport.handle(key);
+      case final TunnelConfirmState prompt:
+        _phoneImport.handleConfirm(key, prompt);
       case HelpBubbleState():
         // Read-only: either face button closes it.
         if (key == NavKey.a || key == NavKey.b) {

@@ -56,6 +56,10 @@ class LauncherSurfaces {
     ],
   );
 
+  /// Light square a QR code is printed on.
+  BoxDecoration get qrCode =>
+      BoxDecoration(color: colors.codePaper, borderRadius: _radii.borderSmall);
+
   // --- Rows -----------------------------------------------------------------
 
   /// Row of a modal menu: lit when it holds the focus.

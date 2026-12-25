@@ -5,6 +5,7 @@
 // `providers/network_providers.dart`.
 
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 
 /// Every action throws [NetworkException].
@@ -19,6 +20,9 @@ abstract interface class WireGuardPort {
   /// Adds the tunnel described by the WireGuard configuration at [path],
   /// named after the file.
   Future<void> importConfig(String path);
+
+  /// Adds the tunnel described by [config], which leaves no file behind.
+  Future<void> addTunnel(WireGuardConfig config);
 
   /// Drops the tunnel and its keys; the imported file is left alone.
   Future<void> forget(String id);
@@ -45,6 +49,9 @@ class UnsupportedWireGuard implements WireGuardPort {
 
   @override
   Future<void> importConfig(String path) async => throw _unavailable;
+
+  @override
+  Future<void> addTunnel(WireGuardConfig config) async => throw _unavailable;
 
   @override
   Future<void> forget(String id) async => throw _unavailable;

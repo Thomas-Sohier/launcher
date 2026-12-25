@@ -231,6 +231,11 @@ their respective publishers; no game is provided with this project.</sub>
     Its name becomes the name of the tunnel (15 characters at most, no spaces).
     **A** connects or disconnects a tunnel, **Y** removes it. An imported tunnel
     connects at once, and again when the machine starts.
+    *Import from a phone…* shows a QR code: scan it with a phone on the same
+    network, then choose the `.conf` file or paste its content on the page that
+    opens. The console shows the server and asks before adding the tunnel. The link works
+    once, for 2 minutes. The configuration, private key included, crosses the
+    local network unencrypted (HTTP): avoid public Wi-Fi.
 
   Wi-Fi networks and tunnels are kept by NetworkManager, not by the launcher;
   without it, the lists say so.
@@ -689,6 +694,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Controller battery missing | A driver exposing `/sys/class/power_supply/*` with the `Device` scope (e.g. `xpadneo` over Bluetooth) |
 | *Wi-Fi networks* or *WireGuard* shows "Unavailable" | NetworkManager must run and manage the adapter: `nmcli device` must not list it as `unmanaged` |
 | Connecting to a network or importing a tunnel is refused | The session needs NetworkManager's rights: `nmcli general permissions` (`settings.modify`, `network-control`), and `NetworkManager` in `launcher.log` |
+| The phone does not open the import page | Phone and console on the same network (no guest Wi-Fi, no client isolation, mobile data off). With a firewall, incoming TCP on ports 32768–60999 must be allowed from the local network: `firewall-cmd --list-all` |
 | Network / battery icon stuck | Falls back to polling (5 s network, 15 s controllers) when netlink events are unavailable |
 
 ---

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
 import 'package:switch_launcher/src/features/network/application/network_manager.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/shared/async/state_watch.dart';
@@ -13,11 +14,16 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/system/command_runner.dart';
 
 class LinuxWireGuard implements WireGuardPort {
-  LinuxWireGuard(this._source, {CommandRunner? runner})
-    : _run = runner ?? Process.run;
+  LinuxWireGuard(
+    this._source, {
+    CommandRunner? runner,
+    Map<String, String>? environment,
+  }) : _run = runner ?? Process.run,
+       _environment = environment ?? Platform.environment;
 
   final NetworkManagerSource _source;
   final CommandRunner _run;
+  final Map<String, String> _environment;
 
   /// Reading a `.conf` is a feature of `nmcli`, not of the D-Bus interface.
   /// The keys stay in the file, out of the command line.
@@ -94,7 +100,7 @@ class LinuxWireGuard implements WireGuardPort {
           throw const NetworkException('A tunnel already has this name');
         }
         // The file name becomes the name of a network interface.
-        if (!_interfaceName.hasMatch(name)) {
+        if (!isWireGuardName(name)) {
           throw const NetworkException(
             'Rename the file: 15 characters at most, without spaces',
           );
@@ -102,7 +108,26 @@ class LinuxWireGuard implements WireGuardPort {
         await _run.checked(importArgv(path));
       });
 
-  static final _interfaceName = RegExp(r'^[A-Za-z0-9_.=+-]{1,15}$');
+  /// `nmcli` only reads files: this one lives in the session's own folder, in
+  /// memory, for the time of the command.
+  @override
+  Future<void> addTunnel(WireGuardConfig config) =>
+      nmGuard('Could not import this configuration', () async {
+        final runtime = _environment['XDG_RUNTIME_DIR'];
+        final parent = runtime == null || runtime.isEmpty
+            ? Directory.systemTemp
+            : Directory(runtime);
+        final folder = await parent.createTemp('switch-launcher-wireguard-');
+        try {
+          // Dart creates it readable by all: closed before the keys go in.
+          await _run.checked(['chmod', '700', folder.path]);
+          final file = File(p.join(folder.path, '${config.name}.conf'));
+          await file.writeAsString(config.text);
+          await importConfig(file.path);
+        } finally {
+          await folder.delete(recursive: true);
+        }
+      });
 
   @override
   Future<void> forget(String id) => nmGuard(

@@ -340,6 +340,13 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   (WPA2 et WPA3), mauvais mot de passe puis nouvel essai, oubli, droits polkit
   depuis la session kiosque, tunnel qui laisse vraiment passer le trafic,
   appairage d'un casque Bluetooth.
+- [ ] **Import WireGuard depuis un téléphone** : vérifié avec Chromium sur la
+  machine de développement, jamais avec un vrai téléphone ni avec `nmcli`. Sur
+  la Legion Go : lecture du QR code à l'écran, page sous iOS et Android, choix
+  d'un `.conf` et texte collé, port joignable à travers `firewalld`, adresse
+  affichée quand un tunnel ou un pont Docker est monté.
+- [ ] **QR code WireGuard existant** : décoder la photo d'un QR code quand le VPN
+  ne donne ni fichier ni texte.
 - [ ] **À propos hors Linux** : `SystemInfoPort` n'a que son implémentation
   Linux et son repli ; Windows (`GetComputerNameEx`/`GetDiskFreeSpaceEx`) et
   macOS (`sw_vers`, `statfs`) sont à écrire, sinon la page n'y montre que la

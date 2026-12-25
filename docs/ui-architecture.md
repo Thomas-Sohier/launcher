@@ -37,7 +37,9 @@ lib/src/
                                   WifiState, WireGuardState
       application/                network_port.dart, linux_network.dart ; wifi_port.dart,
                                   wireguard_port.dart et leurs implémentations
-                                  NetworkManager
+                                  NetworkManager ; phone_import_port.dart,
+                                  http_phone_import.dart, phone_import_page.dart,
+                                  wireguard_config.dart
     overlay/
       models/                     OverlayChoice
       application/                overlay_provider.dart
@@ -783,6 +785,22 @@ garde le curseur sur son réseau quand la liste bouge. A et Y passent par
 page *Manettes*. Dans le menu rapide, `WireGuardNotifier.step` montre tout de
 suite le choix, puis n'écrit qu'une bascule à la fois (`LatestWins`) en relisant
 l'état réel : jamais deux tunnels montés ensemble.
+
+**Import WireGuard depuis un téléphone.** `PhoneImportPort.open` rend le lien
+d'une page tant qu'on l'écoute, et confie ce que le téléphone envoie à
+l'application, qui accepte ou refuse avec un message déjà traduit.
+`HttpPhoneImport` n'écoute que sur l'adresse IPv4 du réseau local (celle de
+`NetworkPort`), sur un port libre ; `PhoneImportPage` décide de chaque réponse,
+sans serveur : chemin aléatoire (50 bits), 64 Kio au plus, plus rien après un
+envoi accepté. `phoneImportLinkProvider` ouvre la page quand `PhoneImportDialog`
+apparaît et la ferme avec lui, ou au bout de 2 minutes.
+`WireGuardConfig.parse` vérifie le texte et en tire ce que montre
+`TunnelConfirmDialog` ; rien n'est ajouté sans confirmation.
+`LinuxWireGuard.addTunnel` écrit le fichier dans un dossier `0700` de
+`XDG_RUNTIME_DIR`, le temps de la commande `nmcli`. Le QR code est dessiné par
+`QrCodeView` (`launcher_ui`, encodeur `QrCode` : octets, correction M, versions
+1 à 6). Une fenêtre plus haute qu'un petit écran baisse son unité
+(`ModalScope.designHeight`).
 
 **Menu rapide — capteurs de la manette.** `PadSensorsPort`
 (`quick_menu/application/pad_sensors_port.dart`) : `read()`, `set(PadSensor, on:)`,

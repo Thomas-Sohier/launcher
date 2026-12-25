@@ -3,6 +3,7 @@ library;
 
 export 'src/keyboard/keyboard_layout.dart';
 export 'src/keyboard/text_keyboard_model.dart';
+export 'src/qr/qr_code.dart';
 export 'src/theme/controllers_style.dart';
 export 'src/theme/home_style.dart';
 export 'src/theme/keyboard_style.dart';
@@ -31,6 +32,7 @@ export 'src/widgets/library_rows.dart';
 export 'src/widgets/modal_panel.dart';
 export 'src/widgets/modal_presence.dart';
 export 'src/widgets/page_header_bar.dart';
+export 'src/widgets/qr_code_view.dart';
 export 'src/widgets/rule.dart';
 export 'src/widgets/segmented_choice.dart';
 export 'src/widgets/setting_row.dart';

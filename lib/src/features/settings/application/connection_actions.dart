@@ -7,17 +7,20 @@ import 'package:switch_launcher/src/features/games/application/file_panel_provid
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
 import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
 final connectionActionsProvider = Provider<ConnectionActions>(
@@ -64,7 +67,11 @@ class ConnectionActions {
     ConnectionCommand.stopBluetoothScan => _bluetooth.toggleScan(),
     ConnectionCommand.importTunnel =>
       _ref.read(filePanelProvider.notifier).open(FolderPicker.wireGuardConfig),
+    ConnectionCommand.importFromPhone => _showPhoneCode(),
   };
+
+  Future<void> _showPhoneCode() async =>
+      _ref.read(modalProvider.notifier).show(const PhoneImportState());
 
   Future<void> _searchNetworks() {
     _toasts.show(_strings.text('Searching for networks…'));
@@ -115,6 +122,12 @@ class ConnectionActions {
   /// Adds the tunnel of the file picked in the browser.
   Future<void> importTunnel(String path) => _run(
     () => _wireGuard.importConfig(path),
+    done: _strings.text('Tunnel imported'),
+  );
+
+  /// Adds the tunnel received from a phone.
+  Future<void> addTunnel(WireGuardConfig config) => _run(
+    () => _wireGuard.addTunnel(config),
     done: _strings.text('Tunnel imported'),
   );
 

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:launcher_input/launcher_input.dart';
@@ -17,16 +18,21 @@ import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.da
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
+import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
 import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/settings/application/phone_import_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_hints.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
+import 'package:switch_launcher/src/features/settings/presentation/phone_import_dialogs.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/bluetooth_providers.dart';
@@ -37,6 +43,8 @@ import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
+
+import 'support/wireguard_samples.dart';
 
 /// A port's stream: the current value, then each new one.
 class _Live<T> {
@@ -115,9 +123,41 @@ class _WireGuard implements WireGuardPort {
   @override
   Future<void> importConfig(String path) async => calls.add('import $path');
   @override
+  Future<void> addTunnel(WireGuardConfig config) async {
+    calls.add('add ${config.name}');
+    if (failure case final failure?) throw failure;
+  }
+
+  @override
   Future<void> forget(String id) async => calls.add('forget $id');
   @override
   Future<void> dispose() async {}
+}
+
+class _Phone implements PhoneImportPort {
+  /// Answers as long as the page is up.
+  PhoneSubmit? submit;
+  NetworkException? failure;
+
+  @override
+  Stream<String> open({
+    required PhoneImportTexts texts,
+    required PhoneSubmit submit,
+  }) {
+    late final StreamController<String> links;
+    links = StreamController(
+      onListen: () {
+        if (failure case final failure?) return links.addError(failure);
+        this.submit = submit;
+        links.add('http://192.0.2.1:4000/code');
+      },
+      onCancel: () {
+        this.submit = null;
+        unawaited(links.close());
+      },
+    );
+    return links.stream;
+  }
 }
 
 class _Bluetooth extends UnsupportedBluetooth {
@@ -178,6 +218,7 @@ const _uni = WifiNetwork(ssid: 'Uni', security: WifiSecurity.unsupported);
 class _Harness {
   final wifi = _Wifi();
   final wireGuard = _WireGuard();
+  final phone = _Phone();
   final bluetooth = _Bluetooth();
   final radios = _Radios();
   late final ProviderContainer container;
@@ -193,6 +234,7 @@ class _Harness {
         compositorWarningProvider.overrideWithValue(null),
         wifiPortProvider.overrideWithValue(wifi),
         wireGuardPortProvider.overrideWithValue(wireGuard),
+        phoneImportPortProvider.overrideWithValue(phone),
         bluetoothPortProvider.overrideWithValue(bluetooth),
         connectivityPortProvider.overrideWithValue(radios),
         gameLibraryPortProvider.overrideWithValue(_Library()),
@@ -429,10 +471,111 @@ void main() {
     test('A brings a tunnel up then down, Y removes it', () async {
       h.wireGuard.live.value = both;
       await h.openList(ConnectionList.wireGuard);
-      await h.press([NavKey.down, NavKey.a, NavKey.a]);
+      await h.press([NavKey.down, NavKey.down, NavKey.a, NavKey.a]);
       expect(h.wireGuard.calls, ['connect a', 'disconnect a']);
       await h.press([NavKey.y, NavKey.down, NavKey.a]);
       expect(h.wireGuard.calls.last, 'forget a');
+    });
+
+    group('from a phone', () {
+      /// The dialog watches the link while it is on screen; so does this.
+      Future<void> showCode() async {
+        await h.openList(ConnectionList.wireGuard);
+        await h.press([NavKey.down, NavKey.a]);
+        expect(h.container.read(modalProvider), const PhoneImportState());
+        final link = h.container.listen(phoneImportLinkProvider, (_, _) {});
+        h.container.listen(phoneImportProvider, (_, shown) {
+          if (shown == null) link.close();
+        });
+        await pumpEventQueue();
+      }
+
+      test('shows a link, asks, then adds the tunnel', () async {
+        await showCode();
+        expect(
+          h.container.read(phoneImportLinkProvider),
+          'http://192.0.2.1:4000/code',
+        );
+        final reply = h.phone.submit!(name: 'home', config: wireGuardSample);
+        expect(reply.accepted, isTrue);
+        await pumpEventQueue();
+        expect(h.phone.submit, isNull, reason: 'the page is gone');
+        expect(h.container.read(modalProvider), isA<TunnelConfirmState>());
+        expect(h.wireGuard.calls, isEmpty);
+        await h.press([NavKey.down, NavKey.a]);
+        expect(h.wireGuard.calls, ['add home']);
+        expect(h.toast, 'Tunnel imported');
+        expect(h.container.read(modalProvider), isNull);
+      });
+
+      test('nothing is added unless the player says so', () async {
+        for (final key in [NavKey.a, NavKey.b]) {
+          h.container
+              .read(modalProvider.notifier)
+              .show(
+                TunnelConfirmState(
+                  WireGuardConfig.parse(name: 'home', text: wireGuardSample),
+                ),
+              );
+          await h.press([key]);
+          expect(h.container.read(modalProvider), isNull);
+        }
+        expect(h.wireGuard.calls, isEmpty);
+      });
+
+      test('a refusal is told on the phone, the code stays', () async {
+        h.wireGuard.live.value = both;
+        await showCode();
+        final submit = h.phone.submit!;
+        expect(submit(name: 'home', config: 'x').accepted, isFalse);
+        expect(submit(name: 'a b', config: wireGuardSample).accepted, isFalse);
+        expect(
+          submit(name: 'home', config: wireGuardSample).message,
+          'A tunnel already has this name',
+        );
+        await pumpEventQueue();
+        expect(h.container.read(modalProvider), const PhoneImportState());
+      });
+
+      test('B closes the page; what comes late is refused', () async {
+        await showCode();
+        final submit = h.phone.submit!;
+        await h.press([NavKey.b]);
+        expect(h.phone.submit, isNull);
+        expect(submit(name: 'home', config: wireGuardSample).accepted, isFalse);
+        expect(h.container.read(modalProvider), isNull);
+      });
+
+      test('a page that cannot open says why', () async {
+        h.phone.failure = const NetworkException(
+          'Connect this machine to your network first',
+        );
+        await showCode();
+        expect(h.container.read(modalProvider), isNull);
+        expect(h.toast, 'Connect this machine to your network first');
+      });
+
+      test('the link expires', () {
+        fakeAsync((async) {
+          final phone = _Phone();
+          final container = ProviderContainer(
+            overrides: [phoneImportPortProvider.overrideWithValue(phone)],
+          );
+          container.read(modalProvider.notifier).show(const PhoneImportState());
+          container.listen(phoneImportLinkProvider, (_, _) {});
+          async.elapse(phoneImportLifetime - const Duration(seconds: 1));
+          expect(container.read(modalProvider), isNotNull);
+          async.elapse(const Duration(seconds: 1));
+          expect(container.read(modalProvider), isNull);
+          expect(
+            container.read(toastProvider)?.message,
+            'The link has expired',
+          );
+          container.dispose();
+          async.flushTimers();
+          expect(phone.submit, isNull);
+        });
+      });
     });
 
     Future<void> openQuickMenu() async {

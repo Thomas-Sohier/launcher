@@ -6,15 +6,19 @@ import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/domain/connection_link.dart';
 import 'package:switch_launcher/src/features/network/application/linux_wifi.dart';
 import 'package:switch_launcher/src/features/network/application/linux_wireguard.dart';
 import 'package:switch_launcher/src/features/network/application/network_exception.dart';
 import 'package:switch_launcher/src/features/network/application/network_manager.dart';
+import 'package:switch_launcher/src/features/network/application/wireguard_config.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/shared/system/dbus_values.dart';
+
+import 'support/wireguard_samples.dart';
 
 const _wlan = '$nmPath/Devices/3';
 const _activating = 1;
@@ -407,6 +411,42 @@ void main() {
       ]);
     });
 
+    test('a received tunnel leaves no file behind', () async {
+      final runtime = await Directory.systemTemp.createTemp('runtime');
+      addTearDown(() => runtime.delete(recursive: true));
+      late File seen;
+      late String content;
+      final chmodded = <String>[];
+      var exit = 0;
+      final tunnels = LinuxWireGuard(
+        source,
+        environment: {'XDG_RUNTIME_DIR': runtime.path},
+        runner: (exe, args) async {
+          if (exe == 'chmod') {
+            expect(args.first, '700');
+            expect(Directory(args.last).listSync(), isEmpty);
+            chmodded.add(args.last);
+            return ProcessResult(0, 0, '', '');
+          }
+          seen = File(args.last);
+          content = seen.readAsStringSync();
+          return ProcessResult(0, exit, '', 'refused');
+        },
+      );
+      final config = WireGuardConfig.parse(name: 'home', text: wireGuardSample);
+      await tunnels.addTunnel(config);
+      expect(p.basename(seen.path), 'home.conf');
+      expect(p.isWithin(runtime.path, seen.path), isTrue);
+      expect(content, config.text);
+      expect(chmodded, [seen.parent.path], reason: 'closed while empty');
+      exit = 1;
+      await expectLater(
+        tunnels.addTunnel(config),
+        _says('Could not import this configuration'),
+      );
+      expect(runtime.listSync(), isEmpty);
+    });
+
     test('refuses a bad or a taken name before running anything', () async {
       source.profile('home', 'wireguard');
       await expectLater(
@@ -439,6 +479,9 @@ void main() {
       'linux_wireguard',
       'wifi_port',
       'wireguard_port',
+      'wireguard_config',
+      'phone_import_port',
+      'http_phone_import',
     ]) {
       final code = File(
         'lib/src/features/network/application/$name.dart',

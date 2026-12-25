@@ -23,6 +23,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_exit_
 import 'package:switch_launcher/src/features/session_switch/models/session_switch_state.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
+import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_nav_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
@@ -119,6 +120,7 @@ class TouchRouter extends ShellInput {
         choice,
       ),
       (final RemoveConfirmState s, final RemoveChoice choice) => s.at(choice),
+      (final TunnelConfirmState s, final TunnelChoice choice) => s.at(choice),
       _ => null,
     };
     if (next == null) return _TouchAction.ignore;

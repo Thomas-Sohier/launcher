@@ -96,14 +96,18 @@ class ConnectionsList extends ConsumerWidget {
             'Put the device in pairing mode, then search for it.',
           ),
         ),
-      [CommandEntry(command: ConnectionCommand.importTunnel)] => EmptyState(
-        icon: icon,
-        title: strings.text('No tunnel'),
-        message: strings.text(
-          'Pick the .conf file given by your VPN: its name becomes the name '
-          'of the tunnel.',
+      [
+        CommandEntry(command: ConnectionCommand.importTunnel),
+        CommandEntry(command: ConnectionCommand.importFromPhone),
+      ] =>
+        EmptyState(
+          icon: icon,
+          title: strings.text('No tunnel'),
+          message: strings.text(
+            'Pick the .conf file given by your VPN, on this machine or on your '
+            'phone: its name becomes the name of the tunnel.',
+          ),
         ),
-      ),
       _ => null,
     };
   }
@@ -121,6 +125,7 @@ class ConnectionsList extends ConsumerWidget {
       ConnectionCommand.scanBluetooth => Icons.search_rounded,
       ConnectionCommand.stopBluetoothScan => Icons.stop_rounded,
       ConnectionCommand.importTunnel => Icons.add,
+      ConnectionCommand.importFromPhone => Icons.qr_code_2_rounded,
     },
     accent: true,
     title: strings.text(command.label),

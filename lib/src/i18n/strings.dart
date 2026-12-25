@@ -160,6 +160,29 @@ class AppStrings {
       : 'The keys of “$name” are erased from the machine. The imported file '
             'is not deleted.';
 
+  /// The first two of [values], and how many more.
+  static String _few(List<String> values) => [
+    values.take(2).join(', '),
+    if (values.length > 2) '(+${values.length - 2})',
+  ].join(' ');
+
+  /// What a phone just sent, for the player to recognise.
+  String receivedTunnelNote({
+    required String name,
+    required List<String> servers,
+    required List<String> addresses,
+    required bool routesEverything,
+  }) => [
+    quoted(name),
+    if (servers.isNotEmpty) labelled(text('Server'), _few(servers)),
+    if (addresses.isNotEmpty) labelled(text('Address'), _few(addresses)),
+    text(
+      routesEverything
+          ? 'All the traffic of this machine will go through it.'
+          : 'Only part of the traffic will go through it.',
+    ),
+  ].join('\n');
+
   String wifiPassword(String ssid) =>
       isFrench ? 'Mot de passe de « $ssid »' : 'Password of “$ssid”';
 
@@ -536,8 +559,45 @@ const _fr = <String, String>{
   'Put the device in pairing mode, then search for it.':
       'Mettez l’appareil en mode appairage, puis lancez la recherche.',
   'No tunnel': 'Aucun tunnel',
-  'Pick the .conf file given by your VPN: its name becomes the name of the tunnel.':
-      'Choisissez le fichier .conf fourni par votre VPN : son nom devient celui du tunnel.',
+  'Pick the .conf file given by your VPN, on this machine or on your phone: its name becomes the name of the tunnel.':
+      'Choisissez le fichier .conf fourni par votre VPN, sur cette machine ou sur votre téléphone : son nom devient celui du tunnel.',
+  'Import from a phone…': 'Importer depuis un téléphone…',
+  'Import from a phone': 'Importer depuis un téléphone',
+  'Scan this code with a phone on the same network, then choose the .conf file or paste its content. The link works once, for 2 minutes.':
+      'Scannez ce code avec un téléphone connecté au même réseau, puis choisissez le fichier .conf ou collez son contenu. Le lien sert une seule fois, pendant 2 minutes.',
+  'Your private key crosses this network unencrypted: avoid public Wi-Fi.':
+      'Votre clé privée traverse ce réseau sans chiffrement : évitez un Wi-Fi public.',
+  'QR code to scan': 'QR code à scanner',
+  'The link has expired': 'Le lien a expiré',
+  'Connect this machine to your network first':
+      'Connectez d’abord cette machine à votre réseau',
+  'Could not open the page for the phone':
+      'Impossible d’ouvrir la page pour le téléphone',
+  'Add this tunnel?': 'Ajouter ce tunnel ?',
+  'Yes, add and connect': 'Oui, ajouter et connecter',
+  'Server': 'Serveur',
+  'Address': 'Adresse',
+  'All the traffic of this machine will go through it.':
+      'Tout le trafic de cette machine y passera.',
+  'Only part of the traffic will go through it.':
+      'Seule une partie du trafic y passera.',
+  'Import a WireGuard tunnel': 'Importer un tunnel WireGuard',
+  'Choose the .conf file of your VPN, or paste its content.':
+      'Choisissez le fichier .conf de votre VPN, ou collez son contenu.',
+  '.conf file': 'Fichier .conf',
+  'Content': 'Contenu',
+  'Name of the tunnel': 'Nom du tunnel',
+  '15 characters at most, without spaces or accents':
+      '15 caractères au plus, sans espace ni accent',
+  'Send to the console': 'Envoyer à la console',
+  'The console no longer answers. Show a new code and scan it again.':
+      'La console ne répond plus. Affichez un nouveau code et scannez-le.',
+  'Sent. Confirm on the console screen.':
+      'Envoyé. Confirmez sur l’écran de la console.',
+  'Tunnel name: 15 characters at most, without spaces or accents':
+      'Nom du tunnel : 15 caractères au plus, sans espace ni accent',
+  'This is not a complete WireGuard configuration':
+      'Ce n’est pas une configuration WireGuard complète',
   'No Wi-Fi adapter, or NetworkManager does not run here.':
       'Aucun adaptateur Wi-Fi, ou NetworkManager n’est pas lancé.',
   'No Bluetooth adapter, or BlueZ does not run here.':

@@ -23,6 +23,7 @@ import 'package:switch_launcher/src/features/idle/application/screen_power_port.
 import 'package:switch_launcher/src/features/led/application/led_port.dart';
 import 'package:switch_launcher/src/features/monitor/application/system_monitor_port.dart';
 import 'package:switch_launcher/src/features/network/application/network_port.dart';
+import 'package:switch_launcher/src/features/network/application/phone_import_port.dart';
 import 'package:switch_launcher/src/features/network/application/wifi_port.dart';
 import 'package:switch_launcher/src/features/network/application/wireguard_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_port.dart';
@@ -82,6 +83,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   createNetworkPort = () => const UnsupportedNetwork();
   createWifiPort = () => const UnsupportedWifi();
   createWireGuardPort = () => const UnsupportedWireGuard();
+  // ...nor opens a page on the developer's network.
+  createPhoneImportPort = (_) => const UnsupportedPhoneImport();
   createControllerBatteryPort = () => const UnsupportedControllerBattery();
   // ...nor reads its `/proc` or runs `df` for the About page.
   createSystemInfoPort = () => const UnsupportedSystemInfo();

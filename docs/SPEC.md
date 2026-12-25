@@ -137,7 +137,10 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
 - *Connexions* règle le Wi-Fi, le Bluetooth et les tunnels WireGuard de la
   machine : interrupteurs, puis une liste par sorte (**A** connecte ou
   déconnecte, **Y** oublie après confirmation). NetworkManager et BlueZ gardent
-  tout ; rien n'est écrit dans la configuration du launcher.
+  tout ; rien n'est écrit dans la configuration du launcher. Un tunnel
+  WireGuard s'importe d'un fichier de la machine, ou d'un téléphone : QR code,
+  page à usage unique pendant 2 minutes, confirmation sur la console (*Annuler*
+  par défaut).
 - Un champ texte ouvre le clavier virtuel (AZERTY en français, QWERTY sinon),
   utilisable aussi au toucher et au clavier physique.
 

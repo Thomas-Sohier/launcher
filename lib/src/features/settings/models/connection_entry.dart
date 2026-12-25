@@ -26,7 +26,8 @@ enum ConnectionCommand {
   turnOnBluetooth('Turn on Bluetooth'),
   scanBluetooth('Search for devices'),
   stopBluetoothScan('Stop searching'),
-  importTunnel('Import a configuration…');
+  importTunnel('Import a configuration…'),
+  importFromPhone('Import from a phone…');
 
   const ConnectionCommand(this.label);
 
@@ -156,6 +157,7 @@ List<ConnectionEntry> tunnelEntries(WireGuardState state) => switch (state) {
   WireGuardUnavailable() => const [],
   WireGuardReady(:final tunnels) => [
     const CommandEntry(ConnectionCommand.importTunnel),
+    const CommandEntry(ConnectionCommand.importFromPhone),
     for (final tunnel in tunnels) TunnelEntry(tunnel),
   ],
 };

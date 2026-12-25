@@ -250,6 +250,12 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
     votre VPN. Son nom devient celui du tunnel (15 caractères au plus, sans
     espace). **A** connecte ou déconnecte un tunnel, **Y** le supprime. Un tunnel
     importé se connecte aussitôt, puis à chaque démarrage de la machine.
+    *Importer depuis un téléphone…* affiche un QR code : scannez-le avec un
+    téléphone connecté au même réseau, puis choisissez le fichier `.conf` ou
+    collez son contenu sur la page qui s'ouvre. La console affiche le serveur et
+    demande confirmation avant d'ajouter le tunnel. Le lien sert une seule fois,
+    pendant 2 minutes. La configuration, clé privée comprise, traverse le réseau
+    local sans chiffrement (HTTP) : évitez un Wi-Fi public.
 
   Les réseaux Wi-Fi et les tunnels sont gardés par NetworkManager, pas par le
   launcher ; sans lui, les listes l'indiquent.
@@ -722,6 +728,7 @@ busctl --system set-property org.shadowblip.InputPlumber \
 | Batterie de manette absente | Pilote exposant `/sys/class/power_supply/*` de portée `Device` (ex. `xpadneo` en Bluetooth) |
 | *Réseaux Wi-Fi* ou *WireGuard* indique « Indisponible » | NetworkManager doit être lancé et gérer l'adaptateur : `nmcli device` ne doit pas le donner `unmanaged` |
 | Connexion à un réseau ou import d'un tunnel refusé | La session a besoin des droits de NetworkManager : `nmcli general permissions` (`settings.modify`, `network-control`), et `NetworkManager` dans `launcher.log` |
+| Le téléphone n'ouvre pas la page d'import | Téléphone et console sur le même réseau (pas de Wi-Fi invité ni d'isolation des clients, données mobiles coupées). Avec un pare-feu, autoriser les connexions TCP entrantes du réseau local sur les ports 32768 à 60999 : `firewall-cmd --list-all` |
 | Icône réseau / batterie figée | Repli sur sondage (5 s réseau, 15 s manettes) si les événements netlink sont indisponibles |
 
 ---

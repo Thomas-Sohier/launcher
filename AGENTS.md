@@ -113,6 +113,8 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `help_bubble_1920x1080.png`, `help_bubble_ui_scale_150_1280x720.png` | bulle d'aide de *Génération d'images*, puis la même à 150 % sur petit écran |
 | `system_status_strip_1920x1080.png` | bandeau heure, deux manettes et batterie « 64 % · 2 h 10 » seul sur un panneau |
 | `release_notes_1920x1080.png` | notes de version avant d'installer une mise à jour : *Scroll*, *Cancel*, *Install* |
+| `phone_import_1920x1080.png`, `phone_import_ui_scale_150_1280x720.png` | import WireGuard depuis un téléphone (français) : QR code, lien en clair, mise en garde ; puis à 150 % sur petit écran, fenêtre réduite pour tenir |
+| `tunnel_confirm_1920x1080.png` | tunnel reçu du téléphone : nom, serveur, adresses, « Tout le trafic… », *Annuler* sélectionné |
 | `power_confirm_1920x1080.png` | confirmation « Confirmer : Éteindre » (*Annuler* / *Oui, éteindre*) |
 | `home_retained_local_1920x1080.png` | session locale conservée, en première tuile « En pause » |
 | `session_switch_1920x1080.png` | confirmation « Fermer le logiciel ? » (A sur une autre tuile pendant une session) |

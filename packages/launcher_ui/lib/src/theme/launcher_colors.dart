@@ -83,6 +83,12 @@ class LauncherColors extends ThemeExtension<LauncherColors> {
   /// Toast pill: graphite at 95 % opacity.
   final Color toastFill = const Color(0xF23A3A3A);
 
+  // --- QR code ----------------------------------------------------------------
+
+  /// Dark on light whatever the theme: readers expect it.
+  final Color codeInk = const Color(0xFF000000);
+  final Color codePaper = const Color(0xFFFFFFFF);
+
   // --- Dock -----------------------------------------------------------------
 
   final Color dockFill = const Color(0xFF4A4A4A);

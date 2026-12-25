@@ -21,6 +21,16 @@ class ModalStyle {
   static double unitFor(double height, double uiScale) =>
       (height / referenceHeight).clamp(.7, 1.6) * uiScale;
 
+  /// [unit], or less so that a panel of [designHeight] fits the screen
+  /// [height].
+  static double fitting(double unit, double height, double designHeight) {
+    final fit = height / designHeight;
+    return fit < unit ? fit : unit;
+  }
+
+  /// A dialog around a QR code, its texts on two more lines than usual.
+  static const double qrDialogHeight = 900;
+
   // --- Panel ----------------------------------------------------------------
 
   double get panelWidth => 620 * unit;
@@ -52,6 +62,10 @@ class ModalStyle {
   /// a 720p screen, and what one press of the d-pad moves.
   double get notesMaxHeight => 420 * unit;
   double get notesScrollStep => 120 * unit;
+
+  /// Side of a QR code, margin included: read at arm's length on a console
+  /// screen, and short enough for a 720p one.
+  double get qrCodeSize => 320 * unit;
 
   // --- Items ----------------------------------------------------------------
 

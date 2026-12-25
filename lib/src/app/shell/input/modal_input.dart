@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/session_switch/models/session_switc
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
+import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/remove_confirm_state.dart';
 import 'package:switch_launcher/src/features/update/models/release_notes_state.dart';
 import 'package:switch_launcher/src/providers/desktop_mode_providers.dart';
@@ -346,6 +347,36 @@ class ReleaseNotesInput extends ShellInput {
         }
         modal.hide();
         run(ref.read(appUpdateProvider.notifier).installUpdate());
+      case NavKey.b:
+        closeModal(SoundEffect.back);
+      default:
+        break;
+    }
+  }
+}
+
+/// WireGuard import from a phone: B puts the code away; then "Add this
+/// tunnel?", where A adds it only on the row that says so.
+class PhoneImportInput extends ShellInput {
+  PhoneImportInput(super.ref);
+
+  void handle(NavKey key) {
+    if (key == NavKey.b) closeModal(SoundEffect.back);
+  }
+
+  void handleConfirm(NavKey key, TunnelConfirmState prompt) {
+    switch (key) {
+      case NavKey.up:
+        moveModal(prompt.moved(-1));
+      case NavKey.down:
+        moveModal(prompt.moved(1));
+      case NavKey.a:
+        if (prompt.selected == TunnelChoice.cancel) {
+          return closeModal(SoundEffect.back);
+        }
+        modal.hide();
+        sfx(SoundEffect.select);
+        run(ref.read(connectionActionsProvider).addTunnel(prompt.config));
       case NavKey.b:
         closeModal(SoundEffect.back);
       default:
