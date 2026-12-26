@@ -11,11 +11,16 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_ui_prefs_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/shared/collections/value_collections.dart';
+import 'package:switch_launcher/src/shared/logging/log.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -47,9 +52,9 @@ class PowerDisplayHubSection extends ConsumerStatefulWidget {
 
 class _PowerDisplayHubSectionState
     extends ConsumerState<PowerDisplayHubSection> {
-  // Local UI state for panel resolution, native refresh rate and fan curve —
-  // no dedicated OS/hardware control ports exist for these yet. HDR syncs
-  // with `quickUiPrefsProvider` outside isolated previews.
+  // Local UI state for panel resolution and fan curve — no dedicated
+  // OS/hardware control ports exist for these yet. HDR and native refresh rate
+  // sync with live/session providers outside isolated previews.
   String _panelResolution = '1920x1200';
   int _panelRefreshHz = 144;
   bool _hdrFallback = false;
@@ -91,6 +96,20 @@ class _PowerDisplayHubSectionState
     }
   }
 
+  Future<void> _setNativeRefreshHz(int hz) async {
+    try {
+      await ref
+          .read(perfProfilesProvider.notifier)
+          .setGlobalField(PerfField.refreshRate, hz);
+      await ref
+          .read(perfProfileApplierProvider)
+          .applyHomeField(PerfField.refreshRate, hz);
+      await ref.read(perfMenuProvider.notifier).refreshLive();
+    } on Object catch (error) {
+      Log.perf.warning('failed to apply refreshRate = $hz', error);
+    }
+  }
+
   T _cycle<T>(List<T> options, T current, int delta) {
     final idx = options.indexOf(current);
     final safeIdx = idx < 0 ? 0 : idx;
@@ -121,6 +140,36 @@ class _PowerDisplayHubSectionState
     final bool hdrEnabled = fixedView != null
         ? _hdrFallback
         : ref.watch(quickUiPrefsProvider.select((p) => p.hdr));
+    final int? liveRefresh = fixedView != null
+        ? null
+        : ref.watch(perfMenuProvider.select((p) => p.display.refreshRate));
+    final Iterable<int> screenRates = fixedView != null
+        ? const <int>[]
+        : ref.watch(
+            perfMenuProvider.select((p) => ValueList(p.display.screenRates)),
+          );
+    final int? profileRefresh = fixedView != null
+        ? null
+        : ref.watch(
+            perfProfilesProvider.select(
+              (p) => p.value?.activeGlobal.refreshRate,
+            ),
+          );
+    final int fallbackRefresh = fixedView != null
+        ? _panelRefreshHz
+        : ref.watch(quickUiPrefsProvider.select((p) => p.refreshHz));
+    final bool hasLiveRefresh = fixedView == null && liveRefresh != null;
+    final int refreshHz = fixedView != null
+        ? _panelRefreshHz
+        : hasLiveRefresh
+        ? (profileRefresh ?? liveRefresh)
+        : fallbackRefresh;
+    final List<int> refreshOptions = () {
+      if (fixedView != null) return const [60, 144];
+      if (!hasLiveRefresh) return quickRefreshRateOptions;
+      final sorted = screenRates.where((hz) => hz > 0).toSet().toList()..sort();
+      return sorted.isEmpty ? quickRefreshRateOptions : sorted;
+    }();
 
     final screenOffIdx = _rowIndex('Screen off');
     final autoSleepIdx = _rowIndex('Auto sleep');
@@ -207,12 +256,21 @@ class _PowerDisplayHubSectionState
         SizedBox(height: surfaces.consoleRowGap),
         ConsoleSegmentedControl<int>(
           label: strings.text('Native refresh rate'),
-          value: _panelRefreshHz,
-          options: const [
-            ConsoleSegmentedOption(value: 60, label: '60 Hz'),
-            ConsoleSegmentedOption(value: 144, label: '144 Hz'),
+          value: refreshHz,
+          options: [
+            for (final hz in refreshOptions)
+              ConsoleSegmentedOption(value: hz, label: '$hz Hz'),
           ],
-          onChanged: (v) => setState(() => _panelRefreshHz = v),
+          onChanged: (hz) {
+            if (_isPreview) {
+              setState(() => _panelRefreshHz = hz);
+            } else if (hasLiveRefresh) {
+              if (hz == refreshHz) return;
+              unawaited(_setNativeRefreshHz(hz));
+            } else {
+              ref.read(quickUiPrefsProvider.notifier).setRefreshHz(hz);
+            }
+          },
         ),
         SizedBox(height: surfaces.consoleRowGap),
         ConsoleToggleRow(

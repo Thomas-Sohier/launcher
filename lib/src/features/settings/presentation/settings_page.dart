@@ -7,7 +7,6 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/health_page.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/log_viewer_page.dart';
-import 'package:switch_launcher/src/features/game_config/presentation/game_config_page.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
 import 'package:switch_launcher/src/features/games/presentation/file_panel_view.dart';
@@ -172,11 +171,34 @@ class _SettingsContentHost extends ConsumerWidget {
                 fixedPage: preview?.wifiPage,
                 ssid: ssid,
               ),
-              GameConfigSubPage() => GameConfigPage(
-                embedded: true,
-                parentTitle: context.launcher.strings.text(
-                  kSettingsSchema[category].title,
-                ),
+              GameConfigSubPage() => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: context.style.settings.contentPadding.left,
+                      right: context.style.settings.contentPadding.right,
+                      top: context.style.settings.contentPadding.top,
+                    ),
+                    child: ConsoleCategoryHeading(
+                      icon: kSettingsSchema[category].icon,
+                      title: context.launcher.strings.text(
+                        kSettingsSchema[category].title,
+                      ),
+                      subtitle: settingsCategorySubtitle(
+                        kSettingsSchema[category].title,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GameConfigView(
+                      games: [
+                        for (final app in structure.applications)
+                          GameConfigScopeEntry(id: app.id, label: app.title),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               ActivityStatsSubPage() => ActivityStatsPage(
                 parentTitle: context.launcher.strings.text(

@@ -21,7 +21,7 @@ Options ajoutées dans l'interface pour être iso à la maquette (`bazzite-ui-ha
 - [x] **Manettes (`controllers_hub_section.dart`)** : carte des manettes branchée sur `controllersDevicesProvider` / batteries + bascules *Pavé tactile* et *Gyroscope* branchées sur `padSensorsProvider` (synchronisées avec `quickUiPrefsProvider` si `PadSensors.unavailable`).
 - [x] **Énergie & écran (`power_display_hub_section.dart`)** : `smartDock`, `screenOff`, `autoSleep`, alertes batterie, `powerProfile`, `eco` et `chargeLimit` persistés et durcis ; bascule `HDR` synchronisée avec `quickUiPrefsProvider`. *(Reste : ports d'affichage pour résolution/fréquence native, HDR global et courbe de ventilation Z1 Extreme.)*
 - [x] **Système & appareil (`system_hub_section.dart`)** : *Santé des services* branchée sur `systemHealthProvider` + confirmation inline de réinitialisation (`configProvider.notifier.saveSettings(const Settings())`).
-- [ ] **Remplacer `GameConfigPage` par `GameConfigView`** une fois le dispatch `NavKey`, `TouchRouter`, les bulles d'aide `+` et l'épinglage au menu rapide `Y` câblés dans `GameConfigView`.
+- [x] **Remplacer `GameConfigPage` par `GameConfigView`** : route plein écran `/game-config` (`game_config_container.dart`), catégorie *Performance & game profiles* et sous-page `GameConfigSubPage` (`settings_page.dart`) montent désormais tous `GameConfigView` ; `game_config_page.dart` supprimé.
 
 ## Fonctionnalités manquantes
 

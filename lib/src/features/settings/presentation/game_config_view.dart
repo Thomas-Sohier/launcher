@@ -336,6 +336,9 @@ class GameConfigView extends StatefulWidget {
     this.onBack,
     this.onOpenFullscreen,
     this.onScopeChanged,
+    this.onTabChanged,
+    this.onHelp,
+    this.onToggleQuickPin,
   });
 
   final bool embedded;
@@ -345,6 +348,13 @@ class GameConfigView extends StatefulWidget {
   final VoidCallback? onBack;
   final ValueChanged<String>? onOpenFullscreen;
   final ValueChanged<String>? onScopeChanged;
+  final ValueChanged<GameConfigTab>? onTabChanged;
+
+  /// Optional callback invoked when the user asks for help (`+` button/key).
+  final VoidCallback? onHelp;
+
+  /// Optional callback invoked when the user toggles quick-menu pinning (`Y`).
+  final VoidCallback? onToggleQuickPin;
 
   @override
   State<GameConfigView> createState() => _GameConfigViewState();
@@ -414,6 +424,18 @@ class _GameConfigViewState extends State<GameConfigView> {
   int _indexForScope(String id) {
     final idx = _scopeIds.indexOf(id);
     return idx < 0 ? 0 : idx;
+  }
+
+  @override
+  void didUpdateWidget(covariant GameConfigView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialScopeId != oldWidget.initialScopeId) {
+      _scopeId = widget.initialScopeId;
+      _scopeFocusIndex = _indexForScope(_scopeId);
+    }
+    if (widget.initialTab != oldWidget.initialTab) {
+      _tab = widget.initialTab;
+    }
   }
 
   @override
@@ -1106,12 +1128,14 @@ class _GameConfigViewState extends State<GameConfigView> {
       _tab = tab;
       if (focusIndex != null) _focusedIndex = focusIndex;
     });
+    widget.onTabChanged?.call(tab);
   }
 
   void _stepTab(int delta) {
     const tabs = GameConfigTab.values;
     final next = tabs[(_tab.index + delta + tabs.length) % tabs.length];
     setState(() => _tab = next);
+    widget.onTabChanged?.call(next);
   }
 
   void _moveFocus(int delta, int count) {
@@ -1501,6 +1525,18 @@ class _GameConfigViewState extends State<GameConfigView> {
       _resetAllOverrides(ref);
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.keyY && widget.onToggleQuickPin != null) {
+      widget.onToggleQuickPin!();
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.add ||
+            key == LogicalKeyboardKey.numpadAdd ||
+            key == LogicalKeyboardKey.equal ||
+            event.character == '+') &&
+        widget.onHelp != null) {
+      widget.onHelp!();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.escape ||
         key == LogicalKeyboardKey.backspace) {
       final onBack = widget.onBack;
@@ -1673,6 +1709,42 @@ class _GameConfigViewState extends State<GameConfigView> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          if (widget.onHelp != null) ...[
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onHelp,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ConsoleGlyph(label: '+'),
+                  SizedBox(width: surfaces.consoleSmallGap * 1.5),
+                  Text(
+                    strings.text('Help'),
+                    style: style.text.consoleRowDescription,
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: surfaces.consoleSectionGap),
+          ],
+          if (widget.onToggleQuickPin != null) ...[
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onToggleQuickPin,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ConsoleGlyph(label: 'Y'),
+                  SizedBox(width: surfaces.consoleSmallGap * 1.5),
+                  Text(
+                    strings.text('Quick menu'),
+                    style: style.text.consoleRowDescription,
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: surfaces.consoleSectionGap),
+          ],
           if (!_isGlobal) ...[
             GestureDetector(
               behavior: HitTestBehavior.opaque,
