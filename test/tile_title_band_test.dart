@@ -56,12 +56,19 @@ void main() {
         return tester.getRect(find.byType(SelectedTitle));
       }
 
-      testWidgets('short title centred on the first tile', (tester) async {
+      testWidgets('short title left-aligned to the visible row edge', (
+        tester,
+      ) async {
         final entries = [for (var i = 0; i < 3; i++) _app('$i', 'Kodi')];
         final rect = await titleRect(tester, entries, 0);
+        final rowWidth = 3 * metrics.tileSize + 2 * metrics.tileGap;
+        final available = screen.width - 2 * metrics.safeInset;
+        final originX = metrics.safeInset + (available - rowWidth) / 2;
+        expect(rect.left, closeTo(originX, 1));
+        expect(rect.left, greaterThanOrEqualTo(metrics.safeInset - .5));
         expect(
-          rect.center.dx,
-          closeTo(metrics.rowStart + metrics.tileSize / 2, 1),
+          rect.right,
+          lessThanOrEqualTo(screen.width - metrics.safeInset + .5),
         );
       });
 
@@ -73,26 +80,38 @@ void main() {
           for (var i = 0; i < n; i++) _app('$i', 'Application $i'),
         ];
         final rect = await titleRect(tester, entries, n - 1);
-        expect(rect.right, lessThanOrEqualTo(screen.width - metrics.safeInset));
-        expect(rect.left, greaterThanOrEqualTo(metrics.safeInset));
+        expect(rect.left, closeTo(metrics.safeInset, 1));
+        expect(rect.right, closeTo(screen.width - metrics.safeInset, 1));
       });
 
       testWidgets('very long title is ellipsised without overflow', (
         tester,
       ) async {
-        final short = await titleRect(tester, [_app('0', 'Kodi')], 0);
-        final entries = [_app('0', 'Very long title ' * 20)];
+        final n = metrics.visibleTiles + 2;
+        final short = await titleRect(tester, [
+          for (var i = 0; i < n; i++) _app('$i', 'Kodi'),
+        ], 0);
+        final entries = [
+          for (var i = 0; i < n; i++) _app('$i', 'Very long title ' * 20),
+        ];
         final rect = await titleRect(tester, entries, 0);
-        // Never wider than its tile, two lines at most.
-        expect(rect.width, lessThanOrEqualTo(metrics.tileSize + .5));
-        expect(rect.left, greaterThanOrEqualTo(metrics.safeInset));
-        expect(rect.height, closeTo(2 * short.height, 1));
+        // Full-width band inside the safe area, left-aligned, two lines at most.
+        expect(rect.left, closeTo(metrics.safeInset, 1));
+        expect(rect.right, closeTo(screen.width - metrics.safeInset, 1));
+        expect(rect.width, closeTo(screen.width - 2 * metrics.safeInset, 1));
+        expect(rect.height, greaterThan(short.height));
+        expect(rect.height, lessThanOrEqualTo(2 * short.height + 1));
+        expect(
+          rect.height,
+          lessThanOrEqualTo(metrics.titleBandHeight - metrics.titleGap + .5),
+        );
         final text = tester.widget<Text>(
           find.descendant(
             of: find.byType(SelectedTitle),
             matching: find.byType(Text),
           ),
         );
+        expect(text.textAlign, TextAlign.left);
         expect(text.maxLines, 2);
         expect(text.overflow, TextOverflow.ellipsis);
       });

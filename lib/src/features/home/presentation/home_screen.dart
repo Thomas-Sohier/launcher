@@ -5,6 +5,8 @@
 // Pure presentation — all input handling and lifecycle live in the shell
 // (main.dart) and AppController.
 
+import 'dart:math' as math;
+
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_nodes.dart';
@@ -62,44 +64,52 @@ class HomeScreen extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: metrics.safeInset),
+                  SizedBox(height: metrics.safeInset * 0.5),
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: metrics.safeInset,
                     ),
                     child: statusBuilder(metrics),
                   ),
-                  // The row spans the full width so tiles bleed off the edge. An
-                  // open folder is a grid instead: it fills the centre band.
+                  // The home stage centers the title band, tile row, optional
+                  // last-launch caption, and dock between the top bar and the
+                  // footer. An open folder is a grid instead: it fills the
+                  // centre band and hides the dock.
                   if (folder == null)
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          // The row keeps its place at the top; what is left
-                          // under it is the band, on a screen tall enough for a
-                          // caption.
                           final statusSize = context.style.home.statusSize;
                           final rowHeight =
                               metrics.titleBandHeight + metrics.tileHeight;
-                          final room = constraints.maxHeight - rowHeight;
+                          final room =
+                              constraints.maxHeight -
+                              rowHeight -
+                              metrics.dockHeight;
+                          final showBand = room >= statusSize * 3;
+                          final dockGap = math.min(
+                            math.max(0.0, room),
+                            metrics.dockGap * 1.8,
+                          );
                           return Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Align(
-                                alignment: Alignment.topLeft,
-                                child: SizedBox(
-                                  height: rowHeight,
-                                  child: tilesBuilder(metrics),
-                                ),
+                              SizedBox(
+                                height: rowHeight,
+                                child: tilesBuilder(metrics),
                               ),
-                              if (room >= statusSize * 3)
+                              if (showBand)
                                 Padding(
-                                  padding: EdgeInsets.only(
-                                    left: metrics.safeInset,
-                                    top: statusSize * 1.4,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: metrics.safeInset,
+                                    vertical: statusSize * 0.85,
                                   ),
-                                  child: bandBuilder(metrics),
-                                ),
+                                  child: Center(child: bandBuilder(metrics)),
+                                )
+                              else if (dockGap > 0)
+                                SizedBox(height: dockGap),
+                              dockBuilder(metrics),
                             ],
                           );
                         },
@@ -107,8 +117,6 @@ class HomeScreen extends StatelessWidget {
                     )
                   else
                     Expanded(child: tilesBuilder(metrics)),
-                  // An open folder is all grid: its tiles take the dock's place.
-                  if (folder == null) dockBuilder(metrics),
                   footerBuilder(metrics),
                 ],
               ),
@@ -122,12 +130,29 @@ class HomeScreen extends StatelessWidget {
   Widget _background(LauncherScope scope) {
     final colors = scope.theme.colors;
     final bg = layout.background;
-    if (bg != null && bg.isNotEmpty) {
-      return AppArtwork.path(
-        path: bg,
-        fallback: ColoredBox(color: colors.background),
-      );
-    }
-    return ColoredBox(color: colors.background);
+    final base = bg != null && bg.isNotEmpty
+        ? AppArtwork.path(
+            path: bg,
+            fallback: ColoredBox(color: colors.background),
+          )
+        : ColoredBox(color: colors.background);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        base,
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: const RoundedRectangleBorder(),
+              gradient: RadialGradient(
+                center: Alignment.topCenter,
+                radius: 0.9,
+                colors: [colors.accentSoft, Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

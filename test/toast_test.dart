@@ -63,7 +63,7 @@ void main() {
   });
 
   group('ToastPill', () {
-    final theme = LauncherTheme(accent: const Color(0xFF00E5FF));
+    final theme = LauncherTheme(accent: const Color(0xFF38BDF8));
 
     Future<void> pump(WidgetTester tester, Toast toast) => tester.pumpWidget(
       MaterialApp(

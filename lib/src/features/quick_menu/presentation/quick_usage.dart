@@ -36,7 +36,7 @@ class QuickGameUsage extends ConsumerWidget {
     ];
     return Padding(
       padding: style.modal.usagePadding,
-      child: Text(figures.join(' · '), style: style.text.caption),
+      child: Text(figures.join(' · '), style: style.text.consoleSubtitleMono),
     );
   }
 }

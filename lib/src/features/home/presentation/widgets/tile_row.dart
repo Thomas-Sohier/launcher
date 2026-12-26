@@ -80,7 +80,19 @@ class _TileRowState extends State<TileRow> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final target = m.rowStart - first * step;
+        final available = math.max(0.0, constraints.maxWidth - 2 * m.safeInset);
+        final rowWidth =
+            entries.length * m.tileSize +
+            math.max(0, entries.length - 1) * m.tileGap;
+        final fitsRow = rowWidth <= available + 1e-3;
+        final originX = fitsRow
+            ? m.safeInset + (available - rowWidth) / 2
+            : m.rowStart;
+        final target = originX - first * step;
+        final bandLeft = fitsRow ? originX : m.safeInset;
+        final bandRight = fitsRow
+            ? math.max(m.safeInset, constraints.maxWidth - (originX + rowWidth))
+            : m.safeInset;
 
         final row = ClipRect(
           clipper: const _HorizontalRowClip(),
@@ -118,7 +130,8 @@ class _TileRowState extends State<TileRow> {
               clipBehavior: Clip.none,
               children: [
                 row,
-                // Outside the scroll transform: the title stays put.
+                // Outside the scroll transform: the title stays aligned with
+                // the visible row edges.
                 Positioned(
                   left: 0,
                   right: 0,
@@ -126,12 +139,15 @@ class _TileRowState extends State<TileRow> {
                   child: TileTitleBand(
                     node: entries[selected],
                     anchorX:
-                        m.rowStart + (selected - first) * step + m.tileSize / 2,
+                        originX + (selected - first) * step + m.tileSize / 2,
                     tileWidth: m.tileSize,
                     safeInset: m.safeInset,
+                    leftInset: bandLeft,
+                    rightInset: bandRight,
                     height: m.titleBandHeight,
                     gap: m.titleGap,
                     visible: widget.focused,
+                    isFavorite: widget.favorites.contains(entries[selected].id),
                   ),
                 ),
               ],

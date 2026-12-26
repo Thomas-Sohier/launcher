@@ -15,6 +15,7 @@ import 'package:switch_launcher/src/features/options/application/options_menu_pr
 import 'package:switch_launcher/src/features/options/models/options_menu_state.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/widgets/application_cover.dart';
 
 class OptionsMenu extends ConsumerWidget {
   const OptionsMenu({super.key});
@@ -28,7 +29,7 @@ class OptionsMenu extends ConsumerWidget {
 
   static const _labels = <OptionsRow, String>{
     OptionsRow.configure: 'Configure',
-    OptionsRow.details: 'Informations',
+    OptionsRow.details: 'Information',
     OptionsRow.remove: 'Remove from the list',
     OptionsRow.close: 'Close software',
   };
@@ -66,15 +67,21 @@ class OptionsMenu extends ConsumerWidget {
     final strings = context.launcher.strings;
     final style = context.style;
     final modal = style.modal;
+    final surfaces = style.surfaces;
 
     return ModalPanel(
       header: ModalHeader(
-        icon: details ? Icons.info_outline_rounded : Icons.tune_rounded,
+        leading: ApplicationCover(
+          title: node.title,
+          artwork: node.artwork,
+          size: modal.coverRowSize,
+          borderRadius: style.radii.borderMd,
+        ),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              strings.text(details ? 'Informations' : 'Options'),
+              strings.text(details ? 'Information' : 'Options'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: style.text.dialogTitle,
@@ -114,15 +121,26 @@ class OptionsMenu extends ConsumerWidget {
           ModalDetailLine(strings.text('Identifier'), node.id),
           PowerDrawLines(node.id),
         ] else
-          for (final row in rows)
-            Touchable(
-              target: TouchItem(TouchArea.choice, row),
-              child: _OptionsItem(
-                row: row,
-                icon: _icons[row] ?? Icons.circle_outlined,
-                label: strings.text(_labels[row] ?? ''),
-              ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: modal.itemInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (index, row) in rows.indexed) ...[
+                  if (index > 0) SizedBox(height: surfaces.consoleRowGap),
+                  Touchable(
+                    target: TouchItem(TouchArea.choice, row),
+                    child: _OptionsItem(
+                      row: row,
+                      icon: _icons[row] ?? Icons.circle_outlined,
+                      label: strings.text(_labels[row] ?? ''),
+                    ),
+                  ),
+                ],
+              ],
             ),
+          ),
+        SizedBox(height: modal.itemInset),
       ],
       hints: [
         ControllerHint(button: 'B', label: strings.text('Back')),
@@ -148,10 +166,10 @@ class _OptionsItem extends ConsumerWidget {
     final highlighted = ref.watch(
       optionsMenuProvider.select((state) => state?.selected == row),
     );
-    return ModalMenuItem(
+    return ConsoleActionRow(
       icon: icon,
       label: label,
-      highlighted: highlighted,
+      focused: highlighted,
       destructive: row == OptionsRow.close,
     );
   }

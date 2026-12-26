@@ -196,7 +196,7 @@ class _GameConfigPageState extends ConsumerState<GameConfigPage> {
                   SizedBox(
                     width: sidebarWidth,
                     child: ColoredBox(
-                      color: style.colors.background,
+                      color: style.colors.chrome,
                       child: SingleChildScrollView(
                         padding: style.settings.sidebarPadding,
                         child: Column(

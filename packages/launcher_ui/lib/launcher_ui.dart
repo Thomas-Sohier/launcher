@@ -22,6 +22,7 @@ export 'src/theme/settings_style.dart';
 export 'src/touch/touch_input.dart';
 export 'src/widgets/app_placeholder_cover.dart';
 export 'src/widgets/artwork_image.dart';
+export 'src/widgets/console_controls.dart';
 export 'src/widgets/content_switcher.dart';
 export 'src/widgets/controller_hints.dart';
 export 'src/widgets/filled_level_bar.dart';

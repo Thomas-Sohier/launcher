@@ -1,5 +1,5 @@
-// Compact 1-line toggle pills of the quick menu (radios, controller sensors),
-// and the folded one-line summary pill while Advanced settings are open.
+// Quick-toggle tile rows (radios 3-col, controller sensors 2-col) rendered
+// with the shared Phase 1 ConsoleQuickTile widget, plus the folded summary bar.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -12,7 +12,8 @@ import 'package:switch_launcher/src/features/quick_menu/presentation/quick_revea
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
-/// The rows of one line as compact 1-line toggle pills.
+/// A horizontal row of [ConsoleQuickTile] widgets (e.g. Wi-Fi / Bluetooth /
+/// Airplane mode in 3 columns, or Touchpad / Gyroscope in 2 columns).
 class QuickToggleTiles extends StatelessWidget {
   const QuickToggleTiles({super.key, required this.rows, required this.layout});
 
@@ -23,13 +24,13 @@ class QuickToggleTiles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final modal = context.style.modal;
+    final gap = context.style.surfaces.consoleRowGap;
     return Padding(
-      padding: modal.quickRowMargin,
+      padding: EdgeInsets.only(bottom: gap),
       child: Row(
         children: [
           for (final (index, row) in rows.indexed) ...[
-            if (index > 0) SizedBox(width: modal.tileGap),
+            if (index > 0) SizedBox(width: gap),
             Expanded(
               child: _Tile(row: row, layout: layout),
             ),
@@ -52,7 +53,9 @@ class _Tile extends ConsumerWidget {
       quickMenuProvider.select((current) => current == row),
     );
     final sensor = row.sensor;
-    final on =
+    final airplane =
+        ref.watch(connectivityProvider.select((r) => r.airplane)) ?? false;
+    final rawOn =
         (sensor != null
             ? ref.watch(padSensorsProvider.select((all) => all[sensor]))
             : ref.watch(
@@ -65,42 +68,32 @@ class _Tile extends ConsumerWidget {
                 ),
               )) ??
         false;
-    final style = context.style;
-    final modal = style.modal;
+    final cutByAirplane =
+        (row == QuickRow.wifi || row == QuickRow.bluetooth) && airplane;
+    final isActive = rawOn && !cutByAirplane;
+    final isDanger = row == QuickRow.airplane && rawOn;
     final strings = context.launcher.strings;
-    final tile = FocusFrame(
-      active: highlighted,
-      radius: style.radii.small,
-      child: AnimatedContainer(
-        duration: context.motion.fast,
-        height: modal.tileHeight,
-        padding: modal.tilePadding,
-        decoration: style.surfaces.quickTile(on: on),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              quickIcons[row],
-              color: on ? style.colors.accent : style.colors.muted,
-              size: modal.tileIconSize,
-            ),
-            SizedBox(width: modal.tileLabelGap),
-            Flexible(
-              child: Text(
-                strings.text(quickRowLabels[row]!),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style.text.chipLabel.copyWith(
-                  color: on ? style.colors.onSurface : style.colors.muted,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final statusLabel = cutByAirplane
+        ? strings.text('Cut')
+        : isActive || isDanger
+        ? strings.text('Active')
+        : strings.text('Inactive');
+    final iconData = switch (row) {
+      QuickRow.wifi when !isActive => Icons.wifi_off_rounded,
+      _ => quickIcons[row]!,
+    };
+
+    final tile = ConsoleQuickTile(
+      icon: iconData,
+      label: strings.text(quickRowLabels[row]!),
+      statusLabel: statusLabel,
+      active: isActive && !isDanger,
+      danger: isDanger,
+      focused: highlighted,
     );
+
     final semantics = Semantics(
-      toggled: on,
+      toggled: isActive || isDanger,
       child: Touchable(target: TouchItem(TouchArea.choice, row), child: tile),
     );
     return QuickReveal(
@@ -163,10 +156,8 @@ class QuickSummary extends ConsumerWidget {
         brightness != null ? QuickRow.brightness : QuickRow.volume,
       ),
       child: Padding(
-        padding: modal.summaryPadding,
-        child: Container(
-          padding: modal.summaryPillPadding,
-          decoration: style.surfaces.quickSummaryPill,
+        padding: EdgeInsets.only(bottom: style.surfaces.consoleRowGap),
+        child: ConsoleCard(
           child: Row(
             children: [
               for (final (index, child) in children.indexed) ...[

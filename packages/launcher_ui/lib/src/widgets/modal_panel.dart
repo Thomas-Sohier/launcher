@@ -86,6 +86,7 @@ class ModalPanel extends StatefulWidget {
     this.panelKey,
     this.placement = ModalPlacement.center,
     this.statusStrip,
+    this.sideRail,
     required this.header,
     this.subHeader,
     required this.body,
@@ -104,6 +105,10 @@ class ModalPanel extends StatefulWidget {
 
   /// Slot above the header of a side panel, for a status strip.
   final Widget? statusStrip;
+
+  /// Optional vertical rail on the left edge of a side panel (below
+  /// [statusStrip]), used by the quick menu's L/R icon tabs.
+  final Widget? sideRail;
   final Widget header;
 
   /// Fixed slot rendered below [header] and above the body rule (e.g. tabs).
@@ -188,6 +193,7 @@ class _ModalPanelState extends State<ModalPanel>
       :panelKey,
       :placement,
       :statusStrip,
+      :sideRail,
       :header,
       :subHeader,
       :body,
@@ -219,40 +225,85 @@ class _ModalPanelState extends State<ModalPanel>
           width: side ? modal.sidePanelWidth : modal.panelWidth,
           height: side ? double.infinity : null,
           decoration: side ? style.surfaces.sidePanel : style.surfaces.panel,
-          child: Column(
-            mainAxisSize: side ? MainAxisSize.max : MainAxisSize.min,
-            crossAxisAlignment: side
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.stretch,
-            children: [
-              ?statusStrip,
-              header,
-              ?subHeader,
-              const Rule(),
-              if (side && fillBody)
-                Expanded(
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: paddedBody,
+          child: side && sideRail != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ?statusStrip,
+                    if (statusStrip != null) const Rule(),
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          sideRail,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                header,
+                                ?subHeader,
+                                const Rule(),
+                                if (fillBody)
+                                  Expanded(
+                                    child: CustomScrollView(
+                                      slivers: [
+                                        SliverFillRemaining(
+                                          hasScrollBody: false,
+                                          child: paddedBody,
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                else
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      child: paddedBody,
+                                    ),
+                                  ),
+                                footer,
+                                SizedBox(height: modal.itemInset),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 )
-              else if (side)
-                Expanded(child: SingleChildScrollView(child: paddedBody))
-              else
-                ...body,
-              if (side) ...[
-                footer,
-                SizedBox(height: modal.itemInset),
-              ] else ...[
-                SizedBox(height: modal.itemInset),
-                footer,
-              ],
-            ],
-          ),
+              : Column(
+                  mainAxisSize: side ? MainAxisSize.max : MainAxisSize.min,
+                  crossAxisAlignment: side
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.stretch,
+                  children: [
+                    ?statusStrip,
+                    header,
+                    ?subHeader,
+                    const Rule(),
+                    if (side && fillBody)
+                      Expanded(
+                        child: CustomScrollView(
+                          slivers: [
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: paddedBody,
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (side)
+                      Expanded(child: SingleChildScrollView(child: paddedBody))
+                    else
+                      ...body,
+                    if (side) ...[
+                      footer,
+                      SizedBox(height: modal.itemInset),
+                    ] else ...[
+                      SizedBox(height: modal.itemInset),
+                      footer,
+                    ],
+                  ],
+                ),
         ),
       ),
     );

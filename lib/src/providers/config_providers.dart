@@ -29,7 +29,7 @@ export 'package:switch_launcher/src/features/catalog/application/catalog_provide
 const String kDefaultConfig = '''
 [settings]
 user_name = "Kiosk"
-accent = "#00E5FF"
+accent = "#38BDF8"
 guide_binding = "GAMEPAD_BTN_MODE"
 launcher_app_id = "fl_launcher"
 

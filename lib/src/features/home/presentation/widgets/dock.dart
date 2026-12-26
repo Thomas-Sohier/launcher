@@ -115,7 +115,9 @@ class _DockButton extends ConsumerWidget {
                   child: Icon(
                     icon,
                     size: size * home.dockIconFraction,
-                    color: style.colors.dockIcon,
+                    color: isHighlighted
+                        ? style.colors.onSurface
+                        : style.colors.textSecondary,
                   ),
                 ),
               ),

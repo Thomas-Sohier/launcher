@@ -9,6 +9,7 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/power/application/power_menu_provider.dart';
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
+import 'package:switch_launcher/src/providers/system_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 class PowerMenu extends ConsumerWidget {
@@ -34,24 +35,48 @@ class PowerMenu extends ConsumerWidget {
 
   Widget _panel(BuildContext context) {
     final strings = context.launcher.strings;
-    final modal = context.style.modal;
+    final style = context.style;
+    final modal = style.modal;
+    final surfaces = style.surfaces;
 
     return ModalPanel(
       header: ModalHeader(
         icon: Icons.power_settings_new_rounded,
-        title: strings.text('Power options'),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              strings.text('Power options'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.dialogTitle,
+            ),
+            const _HardwareSubtitle(),
+          ],
+        ),
       ),
       body: [
         SizedBox(height: modal.itemInset),
-        for (final action in PowerAction.values)
-          Touchable(
-            target: TouchItem(TouchArea.choice, action),
-            child: _PowerItem(
-              action: action,
-              icon: _icons[action] ?? Icons.circle_outlined,
-              label: strings.text(_labels[action] ?? ''),
-            ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: modal.itemInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (index, action) in PowerAction.values.indexed) ...[
+                if (index > 0) SizedBox(height: surfaces.consoleRowGap),
+                Touchable(
+                  target: TouchItem(TouchArea.choice, action),
+                  child: _PowerItem(
+                    action: action,
+                    icon: _icons[action] ?? Icons.circle_outlined,
+                    label: strings.text(_labels[action] ?? ''),
+                  ),
+                ),
+              ],
+            ],
           ),
+        ),
+        SizedBox(height: modal.itemInset),
       ],
       hints: [
         ControllerHint(button: 'B', label: strings.text('Back')),
@@ -77,11 +102,37 @@ class _PowerItem extends ConsumerWidget {
     final highlighted = ref.watch(
       powerMenuProvider.select((current) => current == action),
     );
-    return ModalMenuItem(
+    return ConsoleActionRow(
       icon: icon,
       label: label,
-      highlighted: highlighted,
+      focused: highlighted,
       destructive: action == PowerAction.powerOff,
+    );
+  }
+}
+
+class _HardwareSubtitle extends ConsumerWidget {
+  const _HardwareSubtitle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final info = ref.watch(systemInfoProvider).value;
+    final parts = [
+      if (info?.machine case final machine? when machine.trim().isNotEmpty)
+        machine.trim(),
+      if (info?.operatingSystem case final os? when os.trim().isNotEmpty)
+        os.trim(),
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    final style = context.style;
+    return Padding(
+      padding: EdgeInsets.only(top: style.modal.titleGap),
+      child: Text(
+        parts.join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style.text.consoleRowDescription,
+      ),
     );
   }
 }

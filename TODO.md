@@ -6,6 +6,23 @@ qui est fait est dans git ; les décisions à retenir sont dans
 [`docs/archive/todo-termine.md`](docs/archive/todo-termine.md). Les bugs
 constatés sont dans [`BUGS.md`](BUGS.md).
 
+## Refonte UI iso-maquette Bazzite (options sans backend à brancher)
+
+Options ajoutées dans l'interface pour être iso à la maquette (`bazzite-ui-handoff.zip`). La majorité est désormais branchée sur les vrais stores/ports ; il ne reste que ce qui dépend d'un port OS/matériel absent :
+
+- [x] **Brancher `GameConfigView` sur les vrais stores/ports** (`lib/src/features/settings/presentation/game_config_view.dart`) : `perfProfilesProvider`, `perfProfileApplierProvider`, `enhancementSessionProvider`, `controllerProfilesProvider` / `controllerProfileEditorProvider` / `globalTargetGamepadProvider`, réinitialisation par champ et globale. Seuls `HDR`, `Éclat des couleurs` et `Zone morte des sticks` restent locaux (pas de port OS/InputPlumber).
+- [x] **Localiser les libellés de `GameConfigView`** et des hubs Paramètres dans `lib/src/i18n/strings.dart` (tous passés via `AppStrings` EN/FR).
+- [x] **Menu rapide — état synchronisé de session** : `quick_ui_prefs_provider.dart` synchronise `Mode nuit`, `Micro`, `HDR`, `Color vibrance`, `Sortie audio`, `Rafraîchissement`, `Half-Rate Shading` et horloge GPU manuelle. `QuickWireGuardRow` lit le statut/IP réels et `FSR sharpness` apparaît directement sous `Filtre d'image` en mode `FSR`. *(Reste : ports Linux réels pour mode nuit, coupure micro, HDR, color vibrance.)*
+- [x] **Finitions Accueil / Modales / Guide** :
+  - Sous-titre matériel dynamique (`SystemInfo`) dans `PowerMenu`.
+  - Indicateur tunnel `WireGuard` actif dans la capsule de `StatusBar`.
+  - Pastille `healthy` en direct à côté du statut de session dans `OverlayMenu`.
+- [x] **Bibliothèque (`library_hub_section.dart`)** : `exeRunner` persisté via `SourcesSettings.exeRunner` + horodatage réel du rescan manuel (`_lastLibraryScanProvider`). *(Reste : compteurs dynamiques par source sans forcer le scan à l'ouverture des Paramètres.)*
+- [x] **Manettes (`controllers_hub_section.dart`)** : carte des manettes branchée sur `controllersDevicesProvider` / batteries + bascules *Pavé tactile* et *Gyroscope* branchées sur `padSensorsProvider` (synchronisées avec `quickUiPrefsProvider` si `PadSensors.unavailable`).
+- [x] **Énergie & écran (`power_display_hub_section.dart`)** : `smartDock`, `screenOff`, `autoSleep`, alertes batterie, `powerProfile`, `eco` et `chargeLimit` persistés et durcis ; bascule `HDR` synchronisée avec `quickUiPrefsProvider`. *(Reste : ports d'affichage pour résolution/fréquence native, HDR global et courbe de ventilation Z1 Extreme.)*
+- [x] **Système & appareil (`system_hub_section.dart`)** : *Santé des services* branchée sur `systemHealthProvider` + confirmation inline de réinitialisation (`configProvider.notifier.saveSettings(const Settings())`).
+- [ ] **Remplacer `GameConfigPage` par `GameConfigView`** une fois le dispatch `NavKey`, `TouchRouter`, les bulles d'aide `+` et l'épinglage au menu rapide `Y` câblés dans `GameConfigView`.
+
 ## Fonctionnalités manquantes
 
 - [ ] **Échelle d'écran par jeu / appli** : changer l'échelle (scale /

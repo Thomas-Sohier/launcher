@@ -8,7 +8,7 @@ import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/session_switch/models/switch_game_state.dart';
 import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
-import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
+import 'package:switch_launcher/src/shared/widgets/application_cover.dart';
 
 final switchGameProvider = modalSliceProvider<SwitchGameState>();
 
@@ -68,19 +68,11 @@ class _CandidateRow extends ConsumerWidget {
     final style = context.style;
     final modal = style.modal;
     return ModalMenuItem(
-      leading: AppArtwork(
+      leading: ApplicationCover(
+        title: application.title,
         artwork: application.artwork,
-        width: modal.coverRowSize,
-        height: modal.coverRowSize,
+        size: modal.coverRowSize,
         borderRadius: style.radii.borderSmall,
-        fallback: SizedBox.square(
-          dimension: modal.coverRowSize,
-          child: Icon(
-            Icons.videogame_asset_rounded,
-            color: style.colors.accent,
-            size: modal.itemIconSize,
-          ),
-        ),
       ),
       label: application.title,
       height: modal.coverRowHeight,

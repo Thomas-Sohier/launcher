@@ -98,9 +98,12 @@ class _TileGridState extends State<TileGrid> {
           anchorX: m.gridStart + column * stepX + tileWidth / 2,
           tileWidth: tileWidth,
           safeInset: m.safeInset,
+          leftInset: m.gridStart,
+          rightInset: m.gridStart,
           height: m.titleBandHeight,
           gap: m.titleGap,
           visible: widget.focused,
+          isFavorite: widget.favorites.contains(entries[selected].id),
         ),
         Expanded(
           // Whole rows only: the viewport stops below the last visible one,

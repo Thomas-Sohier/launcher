@@ -121,7 +121,7 @@ input, textarea, button { display: block; width: 100%; margin-top: .4rem;
   padding: .75rem; border: 1px solid #6a6a6a; border-radius: .4rem;
   background: #3a3a3a; color: inherit; font: inherit; }
 textarea { min-height: 11rem; font: .85rem/1.45 ui-monospace, monospace; }
-button { border: 0; background: #00e5ff; color: #1e1e1e; font-weight: 700; }
+button { border: 0; background: #38bdf8; color: #06131d; font-weight: 700; }
 button:disabled { opacity: .5; }
 #answer { margin: 1.25rem 0 0; color: #ff8a96; font-weight: 600; }
 #answer.done { margin: 0; color: #8ff0c3; font-size: 1.1rem; }

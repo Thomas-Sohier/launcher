@@ -1,13 +1,14 @@
 // Layer 5 — responsive, localised in-game pause menu.
 //
-// A console-style panel docked on the left edge, mirror of the quick menu on
-// the right: the cover, title and durations of the paused application in the
-// header, then the list whose focused row wears the shared pulsing focus
-// frame, and the button hints at the bottom.
+// A console-style drawer docked on the left edge, mirror of the quick menu on
+// the right: top system status strip, cover + title + paused duration header,
+// scrollable action list with crisp white focus outline, and unified bottom
+// controller hints bar.
 
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
@@ -18,7 +19,7 @@ import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 import 'package:switch_launcher/src/shared/time/clock_provider.dart';
-import 'package:switch_launcher/src/shared/widgets/app_artwork.dart';
+import 'package:switch_launcher/src/shared/widgets/application_cover.dart';
 
 class OverlayMenu extends ConsumerStatefulWidget {
   const OverlayMenu({
@@ -31,7 +32,7 @@ class OverlayMenu extends ConsumerStatefulWidget {
   final String appTitle;
 
   /// Cover of the paused application, shown in the header; null leaves the
-  /// state icon instead of a broken thumbnail.
+  /// monogram cover instead of a broken thumbnail.
   final Uri? artwork;
 
   /// When the session was paused. The overlay opens on the pause, so it
@@ -42,9 +43,37 @@ class OverlayMenu extends ConsumerStatefulWidget {
   ConsumerState<OverlayMenu> createState() => _OverlayMenuState();
 }
 
-class _OverlayMenuState extends ConsumerState<OverlayMenu> {
+class _OverlayMenuState extends ConsumerState<OverlayMenu>
+    with SingleTickerProviderStateMixin {
   late final DateTime _pausedSince =
       widget.pausedSince ?? ref.read(clockProvider)();
+  late final AnimationController _controller = AnimationController(vsync: this);
+  late final CurvedAnimation _entrance = CurvedAnimation(
+    parent: _controller,
+    curve: const LauncherMotion().standard,
+  );
+  var _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final motion = context.motion;
+    if (!motion.enabled) {
+      _controller.value = 1;
+    } else if (!_started) {
+      _controller
+        ..duration = motion.slow
+        ..forward();
+    }
+    _started = true;
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ModalScope(builder: _panel);
@@ -59,40 +88,88 @@ class _OverlayMenuState extends ConsumerState<OverlayMenu> {
     final keptPaused =
         ref.read(appControllerProvider)?.active?.isPausable ?? true;
 
-    return ModalPanel(
-      placement: ModalPlacement.left,
-      statusStrip: const SystemStatusStrip(),
-      panelKey: const ValueKey('overlay-panel'),
-      header: ModalHeader(
-        padding: modal.guideHeaderPadding,
-        leading: _OverlayThumbnail(artwork: widget.artwork),
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.appTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.text.dialogTitle,
-            ),
-            SizedBox(height: modal.titleGap),
-            _PausedStatus(pausedSince: _pausedSince),
-          ],
+    return ModalScrim(
+      alignment: Alignment.centerLeft,
+      entrance: _entrance,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(-1, 0),
+          end: Offset.zero,
+        ).animate(_entrance),
+        child: Container(
+          key: const ValueKey('overlay-panel'),
+          width: modal.guidePanelWidth,
+          height: double.infinity,
+          decoration: modal.guideDrawer,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SystemStatusStrip(),
+              const Rule(),
+              Padding(
+                padding: modal.guideHeaderPadding,
+                child: Row(
+                  children: [
+                    Container(
+                      foregroundDecoration: modal.guideCoverFrame,
+                      child: ApplicationCover(
+                        title: widget.appTitle,
+                        artwork: widget.artwork,
+                        size: modal.coverSize,
+                        borderRadius: style.radii.borderMd,
+                      ),
+                    ),
+                    SizedBox(width: modal.guideHeaderGap),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.appTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style.text.consoleTopBarTitle,
+                          ),
+                          SizedBox(height: modal.titleGap),
+                          _PausedStatus(pausedSince: _pausedSince),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Rule(),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: modal.guideBodyPadding,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, choice) in choices.indexed) ...[
+                        if (choice == OverlayChoice.sleep && index > 0) ...[
+                          SizedBox(height: modal.guideDividerGap),
+                          const Rule(),
+                          SizedBox(height: modal.guideDividerGap),
+                        ] else if (index > 0)
+                          SizedBox(height: modal.guideRowGap),
+                        Touchable(
+                          target: TouchItem(TouchArea.choice, choice),
+                          child: _OverlayItem(
+                            choice: choice,
+                            keptPaused: keptPaused,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              _GuideFooter(strings: strings),
+            ],
+          ),
         ),
       ),
-      body: [
-        SizedBox(height: modal.itemInset),
-        for (final choice in choices)
-          Touchable(
-            target: TouchItem(TouchArea.choice, choice),
-            child: _OverlayItem(choice: choice, keptPaused: keptPaused),
-          ),
-      ],
-      hints: [
-        ControllerHint(button: 'B', label: strings.text('Back')),
-        ControllerHint(button: 'Y', label: strings.text('Game profile')),
-        ControllerHint(button: 'A', label: strings.text('OK')),
-      ],
     );
   }
 }
@@ -138,11 +215,27 @@ class _PausedStatusState extends ConsumerState<_PausedStatus> {
             ?.at,
       ),
     );
-    return Text(
-      _status(context.launcher.strings, startedAt),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: context.style.text.bodyMuted,
+    final style = context.style;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
+    return Row(
+      children: [
+        ClipOval(
+          child: ColoredBox(
+            color: colors.healthy,
+            child: SizedBox.square(dimension: surfaces.consoleSmallGap * 1.4),
+          ),
+        ),
+        SizedBox(width: surfaces.consoleSmallGap * 1.25),
+        Expanded(
+          child: Text(
+            _status(context.launcher.strings, startedAt),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: style.text.consoleSubtitleMono,
+          ),
+        ),
+      ],
     );
   }
 
@@ -169,36 +262,6 @@ class _PausedStatusState extends ConsumerState<_PausedStatus> {
         ? '${span.inHours} h'
         : '${span.inHours} h ${'$minutes'.padLeft(2, '0')}';
   }
-}
-
-/// Cover of the paused application, or the state icon when it has none (or
-/// the file went away): the header never shows a broken image.
-class _OverlayThumbnail extends StatelessWidget {
-  const _OverlayThumbnail({required this.artwork});
-
-  final Uri? artwork;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final size = style.modal.coverSize;
-    return SizedBox.square(
-      dimension: size,
-      child: AppArtwork(
-        artwork: artwork,
-        width: size,
-        height: size,
-        borderRadius: style.radii.borderSmall,
-        fallback: _icon(style),
-      ),
-    );
-  }
-
-  Widget _icon(LauncherStyle style) => Icon(
-    Icons.pause_circle_filled_rounded,
-    color: style.colors.accent,
-    size: style.modal.coverIconSize,
-  );
 }
 
 class _OverlayItem extends ConsumerWidget {
@@ -237,15 +300,140 @@ class _OverlayItem extends ConsumerWidget {
       });
     }
     final strings = context.launcher.strings;
-    return ModalMenuItem(
-      icon: _icons[choice],
-      label: _label(strings),
-      detail: choice == OverlayChoice.home && keptPaused
-          ? strings.text('Game kept paused')
-          : null,
-      height: context.style.modal.guideItemHeight,
-      highlighted: highlighted,
-      destructive: choice == OverlayChoice.quit,
+    final style = context.style;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
+    final modal = style.modal;
+    final destructive = choice == OverlayChoice.quit;
+    final trailing = choice == OverlayChoice.home && keptPaused
+        ? strings.text('Game kept paused')
+        : null;
+
+    return FocusFrame(
+      active: highlighted,
+      radius: style.radii.md,
+      child: AnimatedContainer(
+        duration: context.motion.fast,
+        curve: context.motion.standard,
+        padding: modal.guideRowPadding,
+        decoration: modal.guideRow(focused: highlighted),
+        child: Row(
+          children: [
+            Icon(
+              _icons[choice],
+              size: surfaces.consoleIconSize,
+              color: destructive
+                  ? colors.danger
+                  : highlighted
+                  ? colors.onSurface
+                  : colors.muted,
+            ),
+            SizedBox(width: surfaces.consoleInlineGap * 1.2),
+            Expanded(
+              child: Text(
+                _label(strings),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleRowLabel.copyWith(
+                  color: destructive ? colors.dangerText : colors.rowLabel,
+                ),
+              ),
+            ),
+            if (trailing != null) ...[
+              SizedBox(width: surfaces.consoleInlineGap),
+              Text(
+                trailing,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: style.text.consoleRowDescription,
+              ),
+            ],
+            SizedBox(width: surfaces.consoleSmallGap),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: surfaces.consoleChevronSize,
+              color: colors.textSubtle,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GuideFooter extends StatelessWidget {
+  const _GuideFooter({required this.strings});
+
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final modal = style.modal;
+    final surfaces = style.surfaces;
+    return Container(
+      height: modal.guideFooterHeight,
+      padding: modal.guideFooterPadding,
+      decoration: style.surfaces.footerBar,
+      child: LayoutBuilder(
+        builder: (context, constraints) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _GuideFooterHint(
+                  button: 'B',
+                  label: strings.text('Back'),
+                  keyTarget: NavKey.b,
+                ),
+                SizedBox(width: surfaces.consoleInlineGap),
+                _GuideFooterHint(
+                  button: 'Y',
+                  label: strings.text('Game profile'),
+                  keyTarget: NavKey.y,
+                ),
+                SizedBox(width: surfaces.consoleInlineGap),
+                _GuideFooterHint(
+                  button: 'A',
+                  label: strings.text('OK'),
+                  keyTarget: NavKey.a,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GuideFooterHint extends StatelessWidget {
+  const _GuideFooterHint({
+    required this.button,
+    required this.label,
+    required this.keyTarget,
+  });
+
+  final String button;
+  final String label;
+  final NavKey keyTarget;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    return Touchable(
+      target: TouchKey(keyTarget),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConsoleGlyph(label: button),
+          SizedBox(width: style.surfaces.consoleSmallGap * 1.4),
+          Text(label, style: style.text.consoleRowDescription),
+        ],
+      ),
     );
   }
 }

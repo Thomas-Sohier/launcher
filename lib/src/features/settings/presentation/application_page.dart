@@ -1,5 +1,5 @@
 // The sub-page of an added application: its cover, name and command, then its
-// whole configuration as the same rows as the rest of Settings.
+// whole configuration as rounded console cards matching the rest of Settings.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
@@ -7,8 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
-import 'package:switch_launcher/src/features/settings/presentation/application_cover.dart';
+import 'package:switch_launcher/src/features/settings/presentation/settings_sections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
+import 'package:switch_launcher/src/shared/widgets/application_cover.dart';
 
 class ApplicationPage extends ConsumerStatefulWidget {
   const ApplicationPage({super.key, this.fixedNav, required this.entry});
@@ -72,32 +73,102 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final style = context.style;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
     final strings = context.launcher.strings;
     final entry = widget.entry;
+    final coverSize = style.settings.thumbnailSize;
     return Scrollbar(
       controller: _scroll,
       child: SingleChildScrollView(
         controller: _scroll,
-        padding: context.style.settings.contentPadding,
+        padding: style.settings.contentPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PageBreadcrumb(
+            ConsoleCategoryHeading(
+              icon: Icons.apps_rounded,
               parent: strings.text('Applications'),
-              current: entry.title,
-            ),
-            SubPageHeader(
-              cover: ApplicationCover(
-                title: entry.title,
-                picture: entry.icon,
-                size: context.style.settings.headerCoverSize,
-              ),
               title: entry.title,
-              detail: commandLine(entry),
+            ),
+            ConsoleCard(
+              padding: EdgeInsets.all(surfaces.consoleSectionGap * .85),
+              child: Row(
+                children: [
+                  ApplicationCover(
+                    title: entry.title,
+                    picture: entry.icon,
+                    size: coverSize,
+                  ),
+                  SizedBox(width: surfaces.consoleInlineGap * 1.5),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                entry.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style.text.consoleTopBarTitle,
+                              ),
+                            ),
+                            if (entry.badge case final badge?
+                                when badge.isNotEmpty) ...[
+                              SizedBox(width: surfaces.consoleInlineGap),
+                              Text(
+                                badge,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style.text.consoleTileStatus.copyWith(
+                                  color: colors.textSubtle,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (entry.subtitle case final sub?
+                            when sub.isNotEmpty) ...[
+                          SizedBox(height: surfaces.consoleSmallGap * .35),
+                          Text(
+                            sub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style.text.consoleRowDescription,
+                          ),
+                        ],
+                        SizedBox(height: surfaces.consoleSmallGap * .8),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: surfaces.consoleInlineGap,
+                            vertical: surfaces.consoleSmallGap * .6,
+                          ),
+                          decoration: surfaces.consoleSegmentedTrack,
+                          child: Text(
+                            commandLine(entry),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style.text.consoleSubtitleMono.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             for (var i = 0; i < kApplicationRows.length; i++) ...[
-              if (kApplicationRows[i].section case final section?)
-                SectionHeading(label: strings.text(section)),
+              if (kApplicationRows[i].section case final section?) ...[
+                SizedBox(height: surfaces.consoleSectionGap * .8),
+                ConsoleSectionLabel(strings.text(section)),
+                SizedBox(height: surfaces.consoleRowGap),
+              ],
               KeyedSubtree(
                 key: _keys[i],
                 child: _ApplicationRowHost(
@@ -157,7 +228,7 @@ class _ApplicationRowHost extends ConsumerWidget {
   }
 }
 
-/// Adapts a row of the application schema to [SettingRow].
+/// Adapts a row of the application schema to rounded console cards.
 class ApplicationRowTile extends StatelessWidget {
   const ApplicationRowTile({
     super.key,
@@ -178,48 +249,118 @@ class ApplicationRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = context.style;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
     final strings = context.launcher.strings;
     final description = def.description;
+    final enabled = def.isEnabled(entry);
     final browses = def.kind == ApplicationRowKind.browse;
-    return SettingRow(
-      label: strings.text(def.label),
-      description: selected && description != null
-          ? strings.text(description)
-          : null,
-      selected: selected,
-      enabled: def.isEnabled(entry),
-      showRule: showRule,
-      navigates: browses,
-      flexibleValue: def.kind == ApplicationRowKind.text || browses,
-      value: _value(context),
-    );
-  }
 
-  Widget _value(BuildContext context) {
-    final strings = context.launcher.strings;
-    final editor = def.editor;
-    if (def.kind == ApplicationRowKind.toggle) {
-      return ToggleSwitch(on: entry.fullscreen);
-    }
-    if (editor != null) {
-      final position = editor.position(entry);
-      if (editValue case final edited?) {
-        return ValueStepper(
-          text: editor.label(entry, edited, strings),
-          widestTexts: editor.labels(entry, strings),
-          canDecrease: edited > editor.min(entry),
-          canIncrease: edited < editor.max(entry),
-        );
-      }
-      return SettingValue(
-        text: editor.label(entry, position, strings),
-        chevrons: true,
-        selected: selected,
+    if (def.field == ApplicationField.remove) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
+        child: ConsoleActionRow(
+          icon: Icons.delete_outline_rounded,
+          label: strings.text(def.label),
+          description: description == null ? null : strings.text(description),
+          destructive: true,
+          focused: selected,
+        ),
       );
     }
-    return SettingValue(
-      text: def.value?.call(entry, strings) ?? '',
-      selected: selected,
+
+    if (def.kind == ApplicationRowKind.toggle) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
+        child: Opacity(
+          opacity: enabled ? 1 : style.settings.disabledRowOpacity,
+          child: ConsoleToggleRow(
+            label: strings.text(def.label),
+            description: description == null ? null : strings.text(description),
+            checked: entry.fullscreen,
+            focused: selected,
+          ),
+        ),
+      );
+    }
+
+    if (def.editor case final editor?) {
+      final pos = editValue ?? editor.position(entry);
+      return Padding(
+        padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
+        child: Opacity(
+          opacity: enabled ? 1 : style.settings.disabledRowOpacity,
+          child: ConsoleStepperRow(
+            label: strings.text(def.label),
+            description: selected && description != null
+                ? strings.text(description)
+                : null,
+            valueText: editor.label(entry, pos, strings),
+            focused: selected,
+          ),
+        ),
+      );
+    }
+
+    final valueText = def.value?.call(entry, strings) ?? '';
+    return Padding(
+      padding: EdgeInsets.only(bottom: surfaces.consoleRowGap),
+      child: Opacity(
+        opacity: enabled ? 1 : style.settings.disabledRowOpacity,
+        child: ConsoleCard(
+          focused: selected,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      strings.text(def.label),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.text.consoleRowLabel,
+                    ),
+                    if (selected && description != null) ...[
+                      SizedBox(height: surfaces.consoleSmallGap * .4),
+                      Text(
+                        strings.text(description),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: style.text.consoleRowDescription,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              SizedBox(width: surfaces.consoleInlineGap),
+              Flexible(
+                child: Text(
+                  valueText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: style.text.consoleValue.copyWith(
+                    color: selected || valueText.isNotEmpty
+                        ? colors.accent
+                        : colors.muted,
+                  ),
+                ),
+              ),
+              if (browses) ...[
+                SizedBox(width: surfaces.consoleSmallGap),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: surfaces.consoleChevronSize,
+                  color: selected ? colors.onSurface : colors.muted,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

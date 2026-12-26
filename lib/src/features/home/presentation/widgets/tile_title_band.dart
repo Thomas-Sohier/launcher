@@ -1,9 +1,10 @@
-// Layer 5 — the selected tile's title, shared by the row and the folder grid.
+// Layer 5 — the selected tile's title & quiet metadata band, shared by the
+// row and the folder grid.
 //
-// The band is fixed (it never rides the scroll transform): the title is
-// centred on its tile, never wider than it (two lines at most, then an
-// ellipsis), sits [TileTitleBand.gap] above it, and is only shifted as far as
-// needed to stay inside the safe area.
+// Google AI Studio layout: full-width band anchored inside [safeInset],
+// bottom-aligned [gap] above the tile row. Left: crisp white title + muted
+// metadata (`source · detail`). Right: accent favorite star + label when the
+// selected entry is pinned.
 
 import 'dart:math' as math;
 
@@ -20,91 +21,87 @@ class TileTitleBand extends StatelessWidget {
     required this.anchorX,
     required this.tileWidth,
     required this.safeInset,
+    this.leftInset,
+    this.rightInset,
     required this.height,
     required this.gap,
     required this.visible,
+    this.isFavorite = false,
   });
 
   final CatalogNode node;
 
-  /// Centre X of the selected tile, in the band's coordinates.
+  /// Centre X of the selected tile, kept for API compatibility.
   final double anchorX;
   final double tileWidth;
   final double safeInset;
+  final double? leftInset;
+  final double? rightInset;
   final double height;
 
   /// Space between the title's last line and the tile.
   final double gap;
   final bool visible;
 
+  /// Shows the right-aligned accent favorite indicator when true.
+  final bool isFavorite;
+
   @override
   Widget build(BuildContext context) {
+    final style = context.style;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
+    final strings = context.launcher.strings;
     return SizedBox(
       height: height,
       child: AnimatedOpacity(
         opacity: visible ? 1 : 0,
         duration: context.motion.fast,
-        child: CustomSingleChildLayout(
-          delegate: _TitleLayout(
-            anchorX: anchorX,
-            tileWidth: tileWidth,
-            safeInset: safeInset,
-            gap: gap,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: leftInset ?? safeInset,
+            right: rightInset ?? safeInset,
+            bottom: math.max(0.0, gap),
           ),
-          // The new name fades in under the cursor, already in place.
-          child: ContentSwitcher(
-            value: node.id,
-            direction: 0,
-            from: .2,
-            child: SelectedTitle(node: node),
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: ContentSwitcher(
+              value: node.id,
+              direction: 0,
+              from: .2,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(child: SelectedTitle(node: node)),
+                  if (isFavorite) ...[
+                    SizedBox(width: surfaces.consoleSectionGap),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.star_rounded,
+                          size: surfaces.consoleIconSize,
+                          color: colors.accent,
+                        ),
+                        SizedBox(width: surfaces.consoleSmallGap),
+                        Text(
+                          strings.text('Favorite'),
+                          style: style.text.consoleSegmentLabel.copyWith(
+                            color: colors.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-class _TitleLayout extends SingleChildLayoutDelegate {
-  const _TitleLayout({
-    required this.anchorX,
-    required this.tileWidth,
-    required this.safeInset,
-    required this.gap,
-  });
-
-  final double anchorX;
-  final double tileWidth;
-  final double safeInset;
-  final double gap;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final max = math.max(
-      0.0,
-      math.min(tileWidth, constraints.maxWidth - 2 * safeInset),
-    );
-    return BoxConstraints(
-      maxWidth: max,
-      maxHeight: math.max(0.0, constraints.maxHeight - gap),
-    );
-  }
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final lo = safeInset;
-    final hi = math.max(lo, size.width - safeInset - childSize.width);
-    final x = (anchorX - childSize.width / 2).clamp(lo, hi).toDouble();
-    // Bottom-anchored: one line or two, the title ends [gap] above the tile.
-    final y = math.max(0.0, size.height - gap - childSize.height);
-    return Offset(x, y);
-  }
-
-  @override
-  bool shouldRelayout(covariant _TitleLayout old) =>
-      old.anchorX != anchorX ||
-      old.tileWidth != tileWidth ||
-      old.safeInset != safeInset ||
-      old.gap != gap;
 }
 
 class SelectedTitle extends StatelessWidget {
@@ -114,24 +111,45 @@ class SelectedTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = context.launcher;
-    final home = context.style.home;
+    final style = context.style;
+    final colors = style.colors;
+    final home = style.home;
+    final strings = context.launcher.strings;
     final node = this.node;
     final detail = node is CatalogFolder
-        ? scope.strings.applicationCount(node.children.length)
+        ? strings.applicationCount(node.children.length)
         : node.subtitle;
+    final badge = node is CatalogFolder ? null : node.badge;
+    final metaParts = [
+      if (badge != null && badge.isNotEmpty) badge,
+      if (detail != null && detail.isNotEmpty) detail,
+    ];
     return Text.rich(
       TextSpan(
         text: node.title,
         children: [
-          if (detail != null && detail.isNotEmpty)
-            TextSpan(text: '  $detail', style: home.selectedSubtitle),
+          if (metaParts.isNotEmpty) ...[
+            TextSpan(text: '   ', style: home.selectedSubtitle),
+            for (final (i, part) in metaParts.indexed) ...[
+              if (i > 0)
+                TextSpan(
+                  text: ' · ',
+                  style: home.selectedSubtitle.copyWith(
+                    color: colors.textSubtle,
+                  ),
+                ),
+              TextSpan(
+                text: part,
+                style: home.selectedSubtitle.copyWith(color: colors.muted),
+              ),
+            ],
+          ],
         ],
       ),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
-      style: home.selectedTitle,
+      textAlign: TextAlign.left,
+      style: home.selectedTitle.copyWith(color: colors.onSurface),
     );
   }
 }

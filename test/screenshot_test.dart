@@ -95,6 +95,7 @@ import 'package:switch_launcher/src/features/settings/application/phone_import_p
 import 'package:switch_launcher/src/features/settings/models/phone_import_state.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/models/wifi_band_state.dart';
+import 'package:switch_launcher/src/features/settings/presentation/game_config_view.dart';
 import 'package:switch_launcher/src/features/settings/presentation/phone_import_dialogs.dart';
 import 'package:switch_launcher/src/features/settings/presentation/remove_confirm_dialog.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_page.dart';
@@ -1230,35 +1231,51 @@ void main() {
     String? obstacle,
     Map<String, String> enhancements = const {},
     ScalingFilter scalingFilter = ScalingFilter.fsr,
-  }) => Stack(
-    children: [
-      _homePreview(
-        settings: config.settings,
-        theme: theme,
-        focus: FocusState(sections: sections, tileIndex: 1),
-        assetsRoot: '/nonexistent',
-      ),
-      Positioned.fill(
-        child: _QuickMenuHost(
-          menu: QuickMenuState(
-            selected: selected,
-            advancedOpen: advancedOpen,
-            expandedGraphics: expandedGraphics,
-            graphicsExpertsOpen: graphicsExpertsOpen,
-            tab: tab,
-          ),
-          inGame: inGame,
-          pins: pins,
-          obstacle: obstacle,
-          enhancements: enhancements,
-          scalingFilter: scalingFilter,
+    Color accent = const Color(0xFF38BDF8),
+  }) {
+    final quickTheme = LauncherTheme(accent: accent);
+    return Stack(
+      children: [
+        _homePreview(
+          settings: config.settings.copyWith(accent: accent),
+          theme: quickTheme,
+          focus: FocusState(sections: sections, tileIndex: 1),
+          assetsRoot: '/nonexistent',
         ),
-      ),
-    ],
-  );
+        Positioned.fill(
+          child: _QuickMenuHost(
+            menu: QuickMenuState(
+              selected: selected,
+              advancedOpen: advancedOpen,
+              expandedGraphics: expandedGraphics,
+              graphicsExpertsOpen: graphicsExpertsOpen,
+              tab: tab,
+            ),
+            inGame: inGame,
+            pins: pins,
+            obstacle: obstacle,
+            enhancements: enhancements,
+            scalingFilter: scalingFilter,
+            accent: accent,
+          ),
+        ),
+      ],
+    );
+  }
+
   testWidgets(
     'quick menu 2560x1600',
     (t) => capture(t, 'quick_menu_2560x1600', 2560, 1600, quickMenu()),
+  );
+  testWidgets(
+    'quick menu Deck Violet accent 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_accent_violet_2560x1600',
+      2560,
+      1600,
+      quickMenu(accent: const Color(0xFFA78BFA)),
+    ),
   );
   testWidgets(
     'quick menu brightness focused 2560x1600',
@@ -1352,6 +1369,23 @@ void main() {
       ),
     ),
   );
+  final gameConfigCategoryIndex = kSettingsSchema.indexWhere(
+    (c) => c.embedsGameConfig,
+  );
+  assert(gameConfigCategoryIndex >= 0);
+  testWidgets(
+    'game config embedded 1920x1080',
+    (t) => capture(
+      t,
+      'game_config_embedded_1920x1080',
+      1920,
+      1080,
+      scoped(
+        const LauncherStyleScope.settings(child: GameConfigView()),
+        language: 'fr',
+      ),
+    ),
+  );
   for (final (name, missing, enhancements, row) in [
     (
       'settings_graphics_1920x1080',
@@ -1377,7 +1411,7 @@ void main() {
         1920,
         1080,
         settings(
-          categoryIndex: 3,
+          categoryIndex: gameConfigCategoryIndex,
           rowIndex: row,
           onContent: true,
           language: 'fr',
@@ -1408,7 +1442,7 @@ void main() {
             fit: StackFit.expand,
             children: [
               settings(
-                categoryIndex: 3,
+                categoryIndex: gameConfigCategoryIndex,
                 rowIndex: 8,
                 onContent: true,
                 language: 'fr',
@@ -2583,7 +2617,7 @@ class _OverlayHost extends StatelessWidget {
     return ProviderScope(
       overrides: [
         themeProvider.overrideWithValue(
-          LauncherTheme(accent: const Color(0xFF00E5FF)),
+          LauncherTheme(accent: const Color(0xFF38BDF8)),
         ),
         overlayProvider.overrideWith(_PreviewOverlay.new),
         ..._stripBatteries,
@@ -2873,12 +2907,14 @@ class _QuickMenuHost extends StatelessWidget {
     this.obstacle,
     this.enhancements = const {},
     this.scalingFilter = ScalingFilter.fsr,
+    this.accent = const Color(0xFF38BDF8),
   });
 
   final List<QuickPin> pins;
   final String? obstacle;
   final Map<String, String> enhancements;
   final ScalingFilter scalingFilter;
+  final Color accent;
 
   final QuickMenuState menu;
   final bool inGame;
@@ -2887,9 +2923,7 @@ class _QuickMenuHost extends StatelessWidget {
   Widget build(BuildContext context) {
     return ProviderScope(
       overrides: [
-        themeProvider.overrideWithValue(
-          LauncherTheme(accent: const Color(0xFF00E5FF)),
-        ),
+        themeProvider.overrideWithValue(LauncherTheme(accent: accent)),
         stringsProvider.overrideWithValue(const AppStrings('fr')),
         quickMenuStateProvider.overrideWithValue(menu),
         quickPinsProvider.overrideWithValue(ValueList(pins)),
@@ -2976,7 +3010,7 @@ class _PowerHost extends StatelessWidget {
     return ProviderScope(
       overrides: [
         themeProvider.overrideWithValue(
-          LauncherTheme(accent: const Color(0xFF00E5FF)),
+          LauncherTheme(accent: const Color(0xFF38BDF8)),
         ),
         powerMenuProvider.overrideWithValue(PowerAction.sleep),
       ],
@@ -2993,7 +3027,7 @@ class _PowerConfirmHost extends StatelessWidget {
     return ProviderScope(
       overrides: [
         themeProvider.overrideWithValue(
-          LauncherTheme(accent: const Color(0xFF00E5FF)),
+          LauncherTheme(accent: const Color(0xFF38BDF8)),
         ),
         powerConfirmProvider.overrideWithValue(
           const PowerConfirmState(
@@ -3023,7 +3057,7 @@ class _PhoneImportHost extends StatelessWidget {
     return ProviderScope(
       overrides: [
         themeProvider.overrideWithValue(
-          LauncherTheme(accent: const Color(0xFF00E5FF)),
+          LauncherTheme(accent: const Color(0xFF38BDF8)),
         ),
         stringsProvider.overrideWithValue(const AppStrings('fr')),
         settingsProvider.overrideWithValue(Settings(uiScale: uiScale)),
@@ -3048,7 +3082,7 @@ class _ReleaseNotesHost extends StatelessWidget {
     return ProviderScope(
       overrides: [
         themeProvider.overrideWithValue(
-          LauncherTheme(accent: const Color(0xFF00E5FF)),
+          LauncherTheme(accent: const Color(0xFF38BDF8)),
         ),
         releaseNotesProvider.overrideWithValue(
           const ReleaseNotesState(
@@ -3081,7 +3115,7 @@ class _OptionsHost extends StatelessWidget {
     return ProviderScope(
       overrides: [
         themeProvider.overrideWithValue(
-          LauncherTheme(accent: const Color(0xFF00E5FF)),
+          LauncherTheme(accent: const Color(0xFF38BDF8)),
         ),
         if (energy) ...[
           batteryPortProvider.overrideWithValue(

@@ -1,17 +1,16 @@
 import 'package:launcher_ui/src/theme/launcher_style.dart';
 import 'package:launcher_ui/src/touch/touch_input.dart';
+import 'package:launcher_ui/src/widgets/console_controls.dart';
 import 'package:launcher_ui/src/widgets/content_switcher.dart';
 import 'package:launcher_ui/src/widgets/rule.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A controller glyph used by the footer and modal hints: a filled disc with
-/// the button letter cut out, or a rounded pill for shoulder buttons.
+/// A controller glyph used by the footer and modal hints, unified on the
+/// subtle pill/circle [ConsoleGlyph] design.
 class ControllerButtonGlyph extends StatelessWidget {
   const ControllerButtonGlyph({super.key, required this.label});
 
   final String label;
-
-  static const _shoulders = {'L', 'R', 'ZL', 'ZR'};
 
   /// Label of the D-pad's left and right, drawn as a pair of chevrons: the
   /// arrow characters are missing from the UI font.
@@ -21,31 +20,7 @@ class ControllerButtonGlyph extends StatelessWidget {
   static const upDown = '↕';
 
   @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final size = style.settings.hintButtonSize;
-    final icon = switch (label) {
-      leftRight => Icons.code_rounded,
-      upDown => Icons.unfold_more_rounded,
-      _ => null,
-    };
-    final shoulder = _shoulders.contains(label) || icon != null;
-    return Container(
-      width: shoulder ? size * 1.45 : size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: style.surfaces.hintGlyph(size: size, wide: shoulder),
-      child: icon != null
-          ? Icon(icon, size: size * .8, color: style.colors.background)
-          : Text(
-              label,
-              textAlign: TextAlign.center,
-              style: label.length > 1
-                  ? style.text.hintGlyphWide
-                  : style.text.hintGlyph,
-            ),
-    );
-  }
+  Widget build(BuildContext context) => ConsoleGlyph(label: label);
 }
 
 /// A label pairing a controller glyph with its translated action.
@@ -62,13 +37,13 @@ class ControllerHint extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ControllerButtonGlyph(label: button),
-        SizedBox(width: style.settings.hintGap),
+        SizedBox(width: style.surfaces.consoleSmallGap * 1.5),
         // A hint whose action changes says so with a short fade.
         ContentSwitcher(
           value: label,
           direction: 0,
           from: .25,
-          child: Text(label, style: style.text.body),
+          child: Text(label, style: style.text.consoleRowDescription),
         ),
       ],
     );

@@ -16,7 +16,9 @@ class ResponsiveMetrics {
   static const double _defaultOverscan =
       0.05; // 5% de safe area TV (54px en 1080p)
   static const double _defaultTileAspectRatio = 1; // Jaquettes carrées
-  static const double _defaultCornerRadius = 0.012; // Coins presque vifs
+  static const double _defaultCornerRadius = 0.012;
+  // Minimum rounded-xl corner radius matching the console cover aesthetic.
+  static const double _consoleCornerRadius = 0.042;
 
   const ResponsiveMetrics._({
     required this.screen,
@@ -118,16 +120,16 @@ class ResponsiveMetrics {
 
   // --- Constantes de référence 1080p -----------------------------------------
   static const double _refUsableH = 1080 - 2 * 54; // 972
-  static const double _refStatusBar = 96;
-  static const double _refAvatar = 64;
-  // Two lines of the selected title (36 px × 1.1) plus [_refTitleGap].
-  static const double _refTitleBand = 100;
-  static const double _refTitleGap = 20;
-  static const double _refTile = 320;
-  static const double _refDock = 176;
-  static const double _refDockButton = 112;
-  static const double _refDockGap = 28;
-  static const double _refFooter = 104;
+  static const double _refStatusBar = 72;
+  static const double _refAvatar = 48;
+  // Two lines of the selected title plus [_refTitleGap].
+  static const double _refTitleBand = 76;
+  static const double _refTitleGap = 16;
+  static const double _refTile = 340;
+  static const double _refDock = 128;
+  static const double _refDockButton = 74;
+  static const double _refDockGap = 20;
+  static const double _refFooter = 64;
   // Below the row, so the focus frame never touches the dock when a large
   // interface size leaves the tiles no slack.
   static const double _refRowClearance = 28;
@@ -238,7 +240,8 @@ class ResponsiveMetrics {
       tileSize: tileWidth,
       tileHeight: tileHeight,
       tileGap: tileHeight * _tileGapFraction,
-      tileRadius: tileHeight * cornerRadiusFraction,
+      tileRadius:
+          tileHeight * math.max(cornerRadiusFraction, _consoleCornerRadius),
       rowStart: rowStart,
       gridColumns: columns,
       gridTileWidth: gridTileWidth,

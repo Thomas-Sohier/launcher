@@ -47,7 +47,7 @@ class Settings extends ConfigValue {
     this.session = const SessionSettings(),
     this.guideBinding = 'GAMEPAD_BTN_MODE',
     List<String> fallbackBindings = const [],
-    this.accent = const Color(0xFF00E5FF),
+    this.accent = const Color(0xFF38BDF8),
     this.uiScale = 1.0,
     this.animations = true,
     this.language = 'auto',
@@ -144,7 +144,7 @@ class Settings extends ConfigValue {
       session: SessionSettings.fromMap(m),
       guideBinding: (m['guide_binding'] as String?) ?? 'GAMEPAD_BTN_MODE',
       fallbackBindings: fallbacks,
-      accent: parseColor(m['accent'] as String?, const Color(0xFF00E5FF)),
+      accent: parseColor(m['accent'] as String?, const Color(0xFF38BDF8)),
       uiScale: ((m['ui_scale'] as num?)?.toDouble() ?? 1.0)
           .clamp(minUiScale, maxUiScale)
           .toDouble(),

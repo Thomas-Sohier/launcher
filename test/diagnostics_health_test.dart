@@ -247,7 +247,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: LauncherScope(
-          theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
+          theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
           strings: const AppStrings('en'),
           assetsRoot: '',
           child: const LauncherStyleScope.settings(

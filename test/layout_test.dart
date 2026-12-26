@@ -9,7 +9,7 @@ ResponsiveMetrics metricsFor(double w, double h) =>
     ResponsiveMetrics.of(Size(w, h), cornerRadiusFraction: 0.14);
 
 LauncherStyle styleFor(ResponsiveMetrics m) =>
-    LauncherTheme(accent: const Color(0xFF00E5FF)).at(m.scale);
+    LauncherTheme(accent: const Color(0xFF38BDF8)).at(m.scale);
 
 void main() {
   group('ResponsiveMetrics', () {

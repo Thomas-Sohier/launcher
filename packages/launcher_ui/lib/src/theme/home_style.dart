@@ -20,17 +20,17 @@ class HomeStyle {
   // --- Sizes (also the unit of the icons laid out next to the text) --------
 
   /// Selected tile's name.
-  double get titleSize => math.max(18, 36 * unit);
+  double get titleSize => math.max(18, 32 * unit);
 
   /// Detail after the selected tile's name.
-  double get subtitleSize => math.max(15, 26 * unit);
+  double get subtitleSize => math.max(14, 20 * unit);
 
   /// Status bar, footer and last-launch line.
-  double get statusSize => math.max(16, 33 * unit);
+  double get statusSize => math.max(16, 24 * unit);
 
   /// Pills on the tiles.
-  double get badgeSize => math.max(12, 20 * unit);
-  double get dockLabelSize => math.max(15, 28 * unit);
+  double get badgeSize => math.max(12, 18 * unit);
+  double get dockLabelSize => math.max(15, 22 * unit);
 
   // --- Text -----------------------------------------------------------------
 
@@ -39,14 +39,15 @@ class HomeStyle {
     color: colors.accent,
     fontSize: titleSize,
     fontWeight: FontWeight.w700,
-    height: 1.1,
+    letterSpacing: -0.4 * unit,
+    height: 1.15,
   );
 
   /// Detail (subtitle, application count) after [selectedTitle].
   TextStyle get selectedSubtitle => TextStyle(
     color: colors.muted,
     fontSize: subtitleSize,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w500,
   );
 
   /// "No apps configured".
@@ -112,6 +113,15 @@ class HomeStyle {
   /// Rounded clip of a tile of corner [radius] (layout: from the tile size).
   BorderRadius tileBorder(double radius) => BorderRadius.circular(radius);
 
+  /// Subtle hairline border framing every tile cover against the dark canvas.
+  BoxDecoration tileOutline(double radius) => BoxDecoration(
+    borderRadius: tileBorder(radius),
+    border: Border.all(
+      color: colors.borderHairline,
+      width: unit.clamp(1.0, 2.0),
+    ),
+  );
+
   /// Rounded clip of a thumbnail inside a folder tile.
   BorderRadius folderCellBorder(double tileHeight) =>
       BorderRadius.circular(tileHeight * .02);
@@ -151,17 +161,17 @@ class HomeStyle {
   );
 
   /// Round profile picture on the colour [base], [size] wide: light gradient
-  /// and a white ring.
+  /// and a subtle crisp ring.
   BoxDecoration avatar(Color base, double size) => BoxDecoration(
     shape: BoxShape.circle,
     gradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color.lerp(base, colors.onArtwork, .18)!, base],
+      colors: [Color.lerp(base, colors.onArtwork, .14)!, base],
     ),
     border: Border.all(
-      color: colors.onArtwork.withValues(alpha: .9),
-      width: size * .045,
+      color: colors.onArtwork.withValues(alpha: .28),
+      width: (size * .035).clamp(1.0, 2.5),
     ),
   );
 
@@ -207,28 +217,32 @@ class HomeStyle {
   double coverCaptionBottom(double height) =>
       tileInset(height) + badgeSize * 1.5 + height * .03;
 
-  /// Placeholder cover: deterministic gradient derived from [title].
-  BoxDecoration placeholderCoverFor(String title) {
-    final hash = title.codeUnits.fold<int>(0, (a, c) => a + c);
-    final hue = ((hash * 37) % 360).toDouble();
-    return placeholderCover(
-      HSVColor.fromAHSV(1, hue, .55, .62).toColor(),
-      HSVColor.fromAHSV(1, (hue + 24) % 360, .7, .36).toColor(),
-    );
-  }
+  /// Placeholder cover: neutral dark slate gradient with subtle hairline border
+  /// (handoff: replaces bright rainbow HSV gradients).
+  BoxDecoration placeholderCoverFor(String title) => BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [colors.coverFallbackTop, colors.coverFallbackBottom],
+    ),
+    border: Border.all(color: colors.borderSubtle, width: unit.clamp(1.0, 2.0)),
+  );
 
   // --- Dock -----------------------------------------------------------------
 
-  final double dockIconFraction = .46;
-  double get dockLabelGap => 16 * unit;
+  final double dockIconFraction = .44;
+  double get dockLabelGap => 14 * unit;
 
   /// Small notification dot on a dock button (e.g. update available).
   double get dockBadgeSize => (12 * unit).clamp(8.0, 18.0);
   double get dockBadgeInset => (4 * unit).clamp(2.0, 8.0);
 
   /// Round dock button.
-  BoxDecoration get dockDisc =>
-      BoxDecoration(shape: BoxShape.circle, color: colors.dockFill);
+  BoxDecoration get dockDisc => BoxDecoration(
+    shape: BoxShape.circle,
+    color: colors.surface,
+    border: Border.all(color: colors.borderSubtle, width: unit.clamp(1.0, 2.0)),
+  );
 
   /// Accent notification badge over a dock disc.
   BoxDecoration get dockBadge => BoxDecoration(

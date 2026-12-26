@@ -100,7 +100,7 @@ class LauncherText {
     textTheme.titleLarge,
     colors.accent,
     weight: FontWeight.w700,
-  );
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
   /// Compact value beside a level (volume / brightness indicator).
   late final TextStyle menuItemValue = role(
@@ -153,7 +153,7 @@ class LauncherText {
     textTheme.bodyLarge,
     colors.accent,
     weight: FontWeight.w600,
-  );
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
   late final TextStyle valueReadOnly = value.copyWith(color: colors.muted);
 
   /// Section label of a Settings list (upper-case).
@@ -255,5 +255,99 @@ class LauncherText {
   late final TextStyle toast = bodyStrong.copyWith(
     fontFamily: LauncherTheme.fontFamily,
     decoration: TextDecoration.none,
+  );
+
+  // --- Console design-system roles (aligned to 1080p reference scale) -------
+
+  /// Screen title (`33 px` at 1080p, w700, tight tracking).
+  late final TextStyle consoleScreenTitle = role(
+    textTheme.headlineSmall,
+    colors.onSurface,
+    weight: FontWeight.w700,
+    letterSpacing: -0.3 * unit,
+  );
+
+  /// Top bar title (`25 px` at 1080p, w700).
+  late final TextStyle consoleTopBarTitle = role(
+    textTheme.bodyLarge,
+    colors.onSurface,
+    weight: FontWeight.w700,
+    scale: 1.14,
+  );
+
+  /// Interactive row label (`22 px` at 1080p, w600 — matches `listItem`).
+  late final TextStyle consoleRowLabel = role(
+    textTheme.bodyLarge,
+    colors.rowLabel,
+    weight: FontWeight.w600,
+  );
+
+  /// Interactive row description (`17 px` at 1080p, w500).
+  late final TextStyle consoleRowDescription = role(
+    textTheme.bodyMedium,
+    colors.muted,
+    weight: FontWeight.w500,
+    scale: 0.85,
+  );
+
+  /// Sentence-case muted section header (`17.5 px` at 1080p, w700).
+  late final TextStyle consoleSectionLabel = role(
+    textTheme.bodyMedium,
+    colors.muted,
+    weight: FontWeight.w700,
+    letterSpacing: 0.3 * unit,
+    scale: 0.88,
+  );
+
+  /// Numeric or active status value (`20 px` at 1080p, w700, tabular).
+  late final TextStyle consoleValue = role(
+    textTheme.bodyMedium,
+    colors.accent,
+    weight: FontWeight.w700,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+  /// Quick tile label (`19 px` at 1080p, w600).
+  late final TextStyle consoleTileLabel = role(
+    textTheme.bodyMedium,
+    colors.rowLabel,
+    weight: FontWeight.w600,
+    scale: 0.95,
+  );
+
+  /// Quick tile status (`15 px` at 1080p, w600).
+  late final TextStyle consoleTileStatus = role(
+    textTheme.bodyMedium,
+    colors.textSubtle,
+    weight: FontWeight.w600,
+    scale: 0.75,
+  );
+
+  /// Segmented control option label (`17.5 px` at 1080p, w600).
+  late final TextStyle consoleSegmentLabel = role(
+    textTheme.bodyMedium,
+    colors.segmentInactiveText,
+    weight: FontWeight.w600,
+    scale: 0.88,
+  );
+
+  /// Secondary mono-style subtitle (tabular, e.g. WireGuard `tunnel · ip`).
+  late final TextStyle consoleSubtitleMono = role(
+    textTheme.bodyMedium,
+    colors.muted,
+    weight: FontWeight.w500,
+    scale: 0.8,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+  /// Controller glyph label (`16 px` at 1080p, w800).
+  late final TextStyle consoleGlyphLabel = role(
+    textTheme.bodyMedium,
+    colors.onSurface,
+    weight: FontWeight.w800,
+    scale: 0.8,
+  ).copyWith(height: 1);
+
+  /// Compact shoulder glyph label (`13.5 px` at 1080p, w800).
+  late final TextStyle consoleGlyphWideLabel = consoleGlyphLabel.copyWith(
+    fontSize: (textTheme.bodyMedium!.fontSize ?? 20) * unit * 0.68,
   );
 }

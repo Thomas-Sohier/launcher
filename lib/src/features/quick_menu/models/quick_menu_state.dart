@@ -294,6 +294,61 @@ List<List<QuickItem>> quickGraphicsLines(
   return result;
 }
 
+/// Visible rows of Tab 1 (`QuickMenuTab.controls`), matching `quick_menu.dart`.
+List<List<QuickItem>> quickControlsLines(QuickMachine machine) {
+  final radioTiles = QuickRow.values
+      .where((row) => row.isRadio && machine.available(row))
+      .toList();
+  final sensorTiles = QuickRow.values
+      .where((row) => row.sensor != null && machine.available(row))
+      .toList();
+  return [
+    if (machine.available(QuickRow.brightness)) [QuickRow.brightness],
+    if (machine.available(QuickRow.volume)) [QuickRow.volume],
+    if (machine.available(QuickRow.audioOutput)) [QuickRow.audioOutput],
+    if (radioTiles.isNotEmpty) radioTiles,
+    if (machine.available(QuickRow.wireGuard)) [QuickRow.wireGuard],
+    if (sensorTiles.isNotEmpty) sensorTiles,
+  ];
+}
+
+/// Visible rows of Tab 3 (`QuickMenuTab.performance`), matching
+/// `quick_menu.dart`.
+List<List<QuickItem>> quickPerformanceLines(QuickMachine machine) => [
+  for (final row in const [
+    QuickRow.performance,
+    QuickRow.tdp,
+    QuickRow.fpsLimit,
+    QuickRow.gpuClock,
+    QuickRow.cpuBoost,
+    QuickRow.smt,
+    QuickRow.cpuCores,
+    QuickRow.epp,
+    QuickRow.gyroMode,
+  ])
+    if (machine.available(row)) [row],
+];
+
+/// Visible lines for the active tab of [menu].
+List<List<QuickItem>> quickTabLines(
+  QuickMenuState menu,
+  QuickMachine machine, {
+  required Set<QuickSubMenu> subMenus,
+}) => switch (menu.tab) {
+  QuickMenuTab.controls => quickControlsLines(machine),
+  QuickMenuTab.graphics => [
+    ...quickGraphicsLines(
+      subMenus,
+      expanded: menu.expandedGraphics,
+      expertsOpen: menu.graphicsExpertsOpen,
+    ),
+    if (machine.available(QuickRow.scalingFilter)) [QuickRow.scalingFilter],
+    if (machine.available(QuickRow.sharpness)) [QuickRow.sharpness],
+    if (machine.available(QuickRow.overlay)) [QuickRow.overlay],
+  ],
+  QuickMenuTab.performance => quickPerformanceLines(machine),
+};
+
 /// The lines on screen, top to bottom; only the tile lines have several rows.
 List<List<QuickItem>> quickLines(
   QuickMachine machine, {
@@ -403,6 +458,13 @@ class QuickMenuState implements LauncherModal {
   );
 
   QuickMenuState at(QuickItem row) => copyWith(selected: row, clearHelp: true);
+
+  /// Returns [selected] if it appears in [lines], otherwise the first visible
+  /// item in [lines] (or [selected] when [lines] is empty).
+  QuickItem clampedTo(List<List<QuickItem>> lines) {
+    if (lines.any((line) => line.contains(selected))) return selected;
+    return lines.isEmpty ? selected : lines.first.first;
+  }
 
   /// One line up or down, wrapping; keeps the current column clamped to the
   /// target line's length.

@@ -39,6 +39,7 @@ class CatalogTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = context.style;
+    final colors = style.colors;
     final home = style.home;
     final inset = home.tileInset(height);
     final entry = this.entry;
@@ -47,7 +48,7 @@ class CatalogTile extends StatelessWidget {
     return ClipRRect(
       borderRadius: home.tileBorder(radius),
       child: ColoredBox(
-        color: style.colors.tilePlaceholder,
+        color: colors.tilePlaceholder,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -62,23 +63,8 @@ class CatalogTile extends StatelessWidget {
                   height: height,
                 ),
               ),
-            // Folder tiles count their children inside the preview grid: a
-            // pill laid over the artwork would hide the fourth thumbnail.
-            if (entry.badge != null && !isFolder)
-              Positioned(
-                right: inset,
-                bottom: inset,
-                child: TileBadge(text: entry.badge!, size: home.badgeSize),
-              ),
-            // Y pins a tile into the favourites row; the star is the only
-            // trace on the tile itself.
-            if (favorite && !isFolder)
-              Positioned(
-                right: inset,
-                top: inset,
-                child: FavoriteStar(size: home.favoriteStarSize(height)),
-              ),
-            if (session && entry is CatalogApplication)
+            // Retained session indicator at top-left when the app is paused.
+            if (!isFolder && session && entry is CatalogApplication)
               Positioned(
                 left: inset,
                 top: inset,
@@ -87,6 +73,17 @@ class CatalogTile extends StatelessWidget {
                   size: home.badgeSize,
                 ),
               ),
+            // Favourite star at top-right when pinned.
+            if (!isFolder && favorite)
+              Positioned(
+                right: inset,
+                top: inset,
+                child: FavoriteStar(size: home.favoriteStarSize(height)),
+              ),
+            // Subtle crisp hairline frame separating cover art from the canvas.
+            IgnorePointer(
+              child: DecoratedBox(decoration: home.tileOutline(radius)),
+            ),
           ],
         ),
       ),

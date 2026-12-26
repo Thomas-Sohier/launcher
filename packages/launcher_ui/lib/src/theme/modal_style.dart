@@ -35,8 +35,8 @@ class ModalStyle {
 
   double get panelWidth => 620 * unit;
 
-  /// The quick menu's side panel, a touch wider than a dialog.
-  double get sidePanelWidth => 620 * 1.15 * unit;
+  /// The quick menu's side panel, wide enough for the left tab rail and rows.
+  double get sidePanelWidth => 620 * 1.24 * unit;
 
   /// Header of a panel: icon, title (and subtitle).
   EdgeInsets get headerPadding =>
@@ -95,9 +95,10 @@ class ModalStyle {
       EdgeInsets.fromLTRB(26 * unit, 10 * unit, 26 * unit, 10 * unit);
   double get quickHeaderIconSize => 34 * unit;
 
-  /// Top clearance inside the scrollable body so the focus frame on the first
-  /// row (Brightness, pipeline, cards) never clips against the header rule.
-  EdgeInsets get quickBodyPadding => EdgeInsets.only(top: 16 * unit);
+  /// Matches [quickHeaderPadding] horizontally so cards align cleanly with the
+  /// header, while keeping vertical clearance below the header rule.
+  EdgeInsets get quickBodyPadding =>
+      EdgeInsets.fromLTRB(26 * unit, 16 * unit, 26 * unit, 12 * unit);
 
   /// Around a focus-framed quick row: leaves room for the outer focus halo.
   EdgeInsets get quickRowMargin =>
@@ -195,25 +196,77 @@ class ModalStyle {
 
   // --- Guide panel ----------------------------------------------------------
 
+  /// Sleek left-docked Guide drawer width (~31–35 % of 16:9 / 16:10 screens).
+  double get guidePanelWidth => 600 * unit;
+
   /// Tighter than a dialog: six rows and the header fit a 720-unit screen
   /// (interface at 150 % on the Legion Go).
   EdgeInsets get guideHeaderPadding =>
-      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 24 * unit);
+      EdgeInsets.symmetric(horizontal: 28 * unit, vertical: 20 * unit);
+  EdgeInsets get guideBodyPadding =>
+      EdgeInsets.symmetric(horizontal: 28 * unit, vertical: 20 * unit);
+  EdgeInsets get guideFooterPadding =>
+      EdgeInsets.symmetric(horizontal: 28 * unit);
+  double get guideFooterHeight => 58 * unit;
+  double get guideHeaderGap => 18 * unit;
+  double get guideRowGap => 10 * unit;
+  double get guideDividerGap => 12 * unit;
+  EdgeInsets get guideRowPadding =>
+      EdgeInsets.symmetric(horizontal: 18 * unit, vertical: 14 * unit);
   double get guideItemHeight => 72 * unit;
 
   /// Cover of the paused application in the header, and its icon fallback.
-  double get coverSize => 96 * unit;
-  double get coverIconSize => 56 * unit;
+  double get coverSize => 76 * unit;
+  double get coverIconSize => 46 * unit;
+
+  /// Translucent left drawer surface with crisp right hairline divider and
+  /// soft elevation shadow.
+  BoxDecoration get guideDrawer => BoxDecoration(
+    color: colors.bgDrawer,
+    border: Border(
+      right: BorderSide(
+        color: colors.borderHairline,
+        width: unit.clamp(1.0, 2.0),
+      ),
+    ),
+    boxShadow: [
+      BoxShadow(
+        color: colors.shadow.withValues(alpha: .55),
+        blurRadius: 48 * unit,
+        offset: Offset(16 * unit, 0),
+      ),
+    ],
+  );
+
+  /// Subtle hairline border framing the paused cover thumbnail.
+  BoxDecoration get guideCoverFrame => BoxDecoration(
+    borderRadius: BorderRadius.circular(10 * unit),
+    border: Border.all(
+      color: colors.borderHairline,
+      width: unit.clamp(1.0, 2.0),
+    ),
+  );
+
+  /// Action row inside the Guide drawer: dark translucent card without an
+  /// interior box-shadow bleed (focus outline is painted cleanly outside by
+  /// [FocusFrame]).
+  BoxDecoration guideRow({required bool focused}) => BoxDecoration(
+    color: focused ? colors.cardHover : colors.cardIdle,
+    borderRadius: BorderRadius.circular(10 * unit),
+    border: focused
+        ? null
+        : Border.all(color: colors.borderSubtle, width: unit.clamp(1.0, 2.0)),
+  );
 
   // --- In-game status strip -------------------------------------------------
 
   EdgeInsets get stripPadding =>
-      EdgeInsets.symmetric(horizontal: 40 * unit, vertical: 14 * unit);
-  double get stripGap => 24 * unit;
-  double get stripGlyphSize => 22 * unit;
+      EdgeInsets.symmetric(horizontal: 28 * unit, vertical: 13 * unit);
+  double get stripGap => 20 * unit;
+  double get stripGlyphSize => 20 * unit;
 
   /// Clock and battery figures: [base] at the strip's size.
-  TextStyle stripText(TextStyle base) => base.copyWith(fontSize: 22 * unit);
+  TextStyle stripText(TextStyle base) => base.copyWith(fontSize: 20 * unit);
 
   /// Rows of the "switch game" list, led by a cover.
   double get coverRowHeight => 104 * unit;
@@ -239,6 +292,13 @@ class ModalStyle {
 
   // --- Quick menu tabs & performance monitor --------------------------------
 
+  double get quickRailWidth => 62 * unit;
+  double get quickRailButtonSize => 44 * unit;
+  double get quickRailIconSize => 22 * unit;
+  double get quickRailGap => 12 * unit;
+  EdgeInsets get quickRailPadding => EdgeInsets.symmetric(vertical: 14 * unit);
+  EdgeInsets get quickRailShoulderPadding =>
+      EdgeInsets.symmetric(horizontal: 8 * unit, vertical: 4 * unit);
   EdgeInsets get quickTabsMargin =>
       EdgeInsets.fromLTRB(22 * unit, 0, 22 * unit, 12 * unit);
   double get quickTabHeight => 34 * unit;

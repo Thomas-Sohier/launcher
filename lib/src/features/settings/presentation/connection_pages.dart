@@ -42,16 +42,50 @@ class ConnectionsList extends ConsumerWidget {
       count: entries.length,
       empty: _empty(entries, strings),
       row: (index, {required selected, required showRule}) {
-        final (:icon, :accent, :title, :subtitle) = _describe(
-          entries[index],
-          strings,
-        );
-        return LibraryRow(
-          leading: LibraryIcon(icon, accent: accent),
+        final entry = entries[index];
+        final (:icon, :accent, :title, :subtitle) = _describe(entry, strings);
+        if (entry case TunnelEntry(:final tunnel)) {
+          final isActive = tunnel.link == ConnectionLink.connected;
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: context.style.surfaces.consoleRowGap,
+            ),
+            child: ConsoleWireGuardRow(
+              icon: Icons.shield_outlined,
+              title: tunnel.name,
+              statusLabel:
+                  strings.connectionLink(tunnel.link) ??
+                  strings.text('Turned off'),
+              subtitle: subtitle ?? tunnel.name,
+              tunnelLabel: tunnel.name,
+              active: isActive,
+              focused: selected,
+            ),
+          );
+        }
+        final isWifiActive =
+            entry is WifiEntry &&
+            entry.network.link == ConnectionLink.connected;
+        final isBtActive = entry is BluetoothEntry && entry.device.connected;
+        final isSecuredWifi =
+            entry is WifiEntry && entry.network.security != WifiSecurity.open;
+        return ConsoleListCardRow(
+          leading: _ConnectionIconBadge(icon: icon, active: accent),
           title: title,
           subtitle: subtitle,
+          badgeText: isWifiActive || isBtActive
+              ? strings.connectionLink(ConnectionLink.connected)
+              : null,
+          trailing: isSecuredWifi
+              ? Icon(
+                  Icons.lock_outline_rounded,
+                  size: context.style.surfaces.consoleIconSize * .78,
+                  color: context.style.colors.textSubtle,
+                )
+              : null,
+          active: isWifiActive || isBtActive,
           selected: selected,
-          showRule: showRule,
+          navigates: entry is WifiEntry && entry.hasPage,
         );
       },
     );
@@ -151,6 +185,7 @@ class ConnectionsList extends ConsumerWidget {
                 : 'Secured network',
           ),
       if (network.band != WifiBand.automatic) strings.text(network.band.label),
+      if (network.stays) 'Borne figée',
     ].join(' · '),
   ),
   BluetoothEntry(:final device, :final busy) => (
@@ -180,4 +215,36 @@ String _bluetoothStatus(BluetoothDevice device, AppStrings strings) {
   final connected = strings.connectionLink(ConnectionLink.connected)!;
   final battery = device.batteryPercent;
   return battery == null ? connected : '$connected · $battery %';
+}
+
+class _ConnectionIconBadge extends StatelessWidget {
+  const _ConnectionIconBadge({required this.icon, required this.active});
+
+  final IconData icon;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
+    final size = style.settings.thumbnailSize * .72;
+    return Container(
+      width: size,
+      height: size,
+      decoration: active
+          ? surfaces.consoleCardActive(
+              focused: false,
+              borderRadius: style.radii.borderSm,
+            )
+          : surfaces.consoleCoverFallback.copyWith(
+              borderRadius: style.radii.borderSm,
+            ),
+      child: Icon(
+        icon,
+        size: surfaces.consoleIconSize,
+        color: active ? colors.accent : colors.muted,
+      ),
+    );
+  }
 }

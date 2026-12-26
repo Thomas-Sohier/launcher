@@ -1,15 +1,22 @@
-// One line of the quick menu: full-height 1-line slider bar, compact toggle
-// switch, pill picker, or segmented performance mode selector.
+// One line of the quick menu rendered with the shared Phase 1 console
+// controls: ConsoleSliderCard, ConsoleSegmentedControl, ConsoleStepperRow,
+// ConsoleToggleRow, ConsoleWireGuardRow, and ConsoleCard.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_labels.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_reveal.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_values.dart';
+import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/shared/collections/value_collections.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -53,198 +60,237 @@ class QuickRowItem extends ConsumerWidget {
     final detail = hideNextLaunchNote && !blocked ? null : view.detail;
     final labelText = strings.text(quickLabel(row));
     final iconData = volumeMuted ? Icons.volume_off_rounded : quickIcon(row);
+    final onTouch = TouchInput.maybeOf(context);
 
-    final Widget framedChild;
-    if (fraction != null) {
-      framedChild = FilledLevelBar(
-        fraction: fraction,
-        icon: iconData,
-        label: labelText,
-        valueText: view.text,
-        focused: highlighted,
-        blocked: blocked,
-        detail: detail,
-      );
-    } else {
-      final color = blocked
-          ? style.colors.onSurfaceDisabled
-          : style.colors.onSurface;
-      final label = Text(
-        labelText,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: style.text.quickRowLabel.copyWith(color: color),
-      );
-      final icon = Icon(
-        quickIcon(row),
-        color: color,
-        size: modal.quickRowIconSize,
-      );
+    VoidCallback? selectOrStep(NavKey key) {
+      if (onTouch == null) return null;
+      return () {
+        if (!highlighted) {
+          onTouch(TouchItem(TouchArea.choice, row));
+          return;
+        }
+        onTouch(TouchKey(key));
+      };
+    }
 
-      final Widget trailing;
-      if (toggle != null) {
-        trailing = Semantics(
-          toggled: toggle,
-          child: ToggleSwitch(on: toggle, compact: true, disabled: blocked),
-        );
-      } else {
-        trailing = switch (row) {
-          QuickRow.performance => const SizedBox.shrink(),
-          QuickRow.advanced || QuickSectionToggle() => Icon(
-            open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
-            color: highlighted ? style.colors.accent : style.colors.muted,
-            size: modal.quickRowIconSize,
-          ),
-          QuickPin() ||
-          QuickRow.audioOutput ||
-          QuickRow.wireGuard ||
-          QuickRow.fpsLimit ||
-          QuickRow.scalingFilter ||
-          QuickRow.overlay ||
-          QuickRow.cpuCores ||
-          QuickRow.epp ||
-          QuickRow.gyroMode => _Picker(
-            value: view.text,
-            color: color,
-            highlighted: highlighted && !blocked,
-          ),
-          _ => Text(
-            view.text,
-            style: style.text.quickValue.copyWith(color: color),
-          ),
+    VoidCallback? tapToggle() {
+      if (onTouch == null) return null;
+      return () {
+        if (!highlighted) {
+          onTouch(TouchItem(TouchArea.choice, row));
+          return;
+        }
+        onTouch(const TouchKey(NavKey.a));
+      };
+    }
+
+    Widget buildBody() {
+      // 1. WireGuard full-width row (uses dynamic accentSoft/accentBorder).
+      if (row == QuickRow.wireGuard) {
+        final airplane =
+            ref.watch(connectivityProvider.select((r) => r.airplane)) ?? false;
+        final wg = ref.watch(wireGuardProvider);
+        final activeTunnel = wg.tunnels.where((t) => t.isUp).firstOrNull;
+        final isActive = !airplane && activeTunnel != null;
+        final displayTunnel = activeTunnel ?? wg.tunnels.firstOrNull;
+        final tunnelName = displayTunnel?.name ?? strings.text('Off');
+        final statusLabel = airplane
+            ? strings.text('Cut')
+            : isActive
+            ? strings.text('Active')
+            : strings.text('Inactive');
+        final subtitle = switch (displayTunnel) {
+          final t? when isActive => t.name,
+          final t? => t.name,
+          null => strings.text('Turned off'),
         };
+        return ConsoleWireGuardRow(
+          icon: isActive ? Icons.verified_user_rounded : quickIcon(row),
+          title: labelText,
+          statusLabel: statusLabel,
+          subtitle: subtitle,
+          tunnelLabel: tunnelName,
+          active: isActive,
+          disabled: airplane,
+          focused: highlighted,
+          onTap: tapToggle(),
+          onPrev: selectOrStep(NavKey.left),
+          onNext: selectOrStep(NavKey.right),
+        );
       }
 
-      final content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: row == QuickRow.performance
-                ? modal.segmentHeight + modal.segmentTrackPadding.vertical
-                : modal.quickLineHeight,
-            child: Row(
-              children: [
-                icon,
-                SizedBox(width: modal.quickRowIconGap),
-                if (row == QuickRow.performance) ...[
-                  SizedBox(width: modal.modeLabelWidth, child: label),
-                  const Expanded(child: _Segments()),
-                ] else ...[
-                  Expanded(child: label),
-                  SizedBox(width: modal.quickRowIconGap),
-                  trailing,
-                ],
-              ],
+      // 2. Two-line slider card (brightness, volume, TDP, GPU clock, etc.).
+      if (fraction != null) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConsoleSliderCard(
+              icon: iconData,
+              label: labelText,
+              value: fraction,
+              max: 1,
+              displayValue: view.text,
+              focused: highlighted,
+              onTap: onTouch == null
+                  ? null
+                  : () => onTouch(TouchItem(TouchArea.choice, row)),
+              onChanged: onTouch == null || blocked
+                  ? null
+                  : (next) {
+                      if (!highlighted) {
+                        onTouch(TouchItem(TouchArea.choice, row));
+                      }
+                      final delta = next - fraction;
+                      if (delta.abs() < 0.01) return;
+                      onTouch(TouchKey(delta < 0 ? NavKey.left : NavKey.right));
+                    },
             ),
-          ),
-          if (detail != null) ...[
-            SizedBox(height: modal.quickBarDetailGap),
-            Text(detail, style: style.text.itemDetail),
+            if (detail != null) ...[
+              SizedBox(height: modal.quickBarDetailGap),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: style.surfaces.consoleSmallGap,
+                ),
+                child: Text(detail, style: style.text.itemDetail),
+              ),
+            ],
           ],
-        ],
-      );
+        );
+      }
 
-      framedChild = AnimatedContainer(
-        duration: context.motion.fast,
-        curve: context.motion.standard,
-        padding: modal.quickRowPadding,
-        decoration: style.surfaces.menuRow(focused: highlighted),
-        child: content,
+      // 3. Binary toggle switch row (CPU Boost, SMT, binary QuickPin).
+      if (toggle != null) {
+        return Semantics(
+          toggled: toggle,
+          child: ConsoleToggleRow(
+            label: labelText,
+            checked: toggle,
+            description: detail,
+            focused: highlighted,
+            onTap: tapToggle(),
+          ),
+        );
+      }
+
+      // 4. Performance mode segmented control (Éco | Équilibré | Perf | Perso).
+      if (row == QuickRow.performance) {
+        return _PerformanceSegments(
+          focused: highlighted,
+          description: detail,
+          onTap: onTouch == null
+              ? null
+              : () => onTouch(TouchItem(TouchArea.choice, row)),
+        );
+      }
+
+      // 5. Scaling filter segmented control (Linéaire | Net | Entier | FSR).
+      if (row == QuickRow.scalingFilter) {
+        return _ScalingFilterSegments(
+          focused: highlighted,
+          onTap: onTouch == null
+              ? null
+              : () => onTouch(TouchItem(TouchArea.choice, row)),
+          onTouch: onTouch,
+        );
+      }
+
+      // 6. Overlay / MangoHud stats segmented control.
+      if (row == QuickRow.overlay) {
+        return _OverlaySegments(
+          focused: highlighted,
+          onTap: onTouch == null
+              ? null
+              : () => onTouch(TouchItem(TouchArea.choice, row)),
+          onTouch: onTouch,
+        );
+      }
+
+      // 7. Graphics enhancement choice pins with 2..5 choices render as
+      //    ConsoleSegmentedControl for iso-mockup parity with screenshot 06.
+      if (row case QuickPin(:final option)) {
+        if (option.choices.length >= 2 && option.choices.length <= 5) {
+          return _PinSegments(
+            option: option,
+            label: labelText,
+            valueLabel: view.text,
+            focused: highlighted,
+            onTap: onTouch == null
+                ? null
+                : () => onTouch(TouchItem(TouchArea.choice, row)),
+            onTouch: onTouch,
+          );
+        }
+      }
+
+      // 8. Expandable section header (Advanced / Graphics experts).
+      if (row == QuickRow.advanced || row is QuickSectionToggle) {
+        return ConsoleCard(
+          focused: highlighted,
+          onTap: onTouch == null
+              ? null
+              : () => onTouch(TouchItem(TouchArea.choice, row)),
+          child: Row(
+            children: [
+              Icon(
+                quickIcon(row),
+                size: style.surfaces.consoleIconSize,
+                color: highlighted ? style.colors.accent : style.colors.muted,
+              ),
+              SizedBox(width: style.surfaces.consoleInlineGap),
+              Expanded(
+                child: Text(
+                  labelText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.text.consoleRowLabel,
+                ),
+              ),
+              Icon(
+                open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+                size: style.surfaces.consoleChevronSize,
+                color: highlighted ? style.colors.accent : style.colors.muted,
+              ),
+            ],
+          ),
+        );
+      }
+
+      // 9. Stepper row (audioOutput, fpsLimit, cpuCores, epp, gyroMode, etc.).
+      return ConsoleStepperRow(
+        label: labelText,
+        valueText: view.text,
+        description: detail,
+        focused: highlighted,
+        onTap: onTouch == null
+            ? null
+            : () => onTouch(TouchItem(TouchArea.choice, row)),
+        onPrev: selectOrStep(NavKey.left),
+        onNext: selectOrStep(NavKey.right),
       );
     }
 
     final item = Padding(
-      padding: modal.quickRowMargin,
-      child: FocusFrame(
-        active: highlighted,
-        radius: style.radii.small,
-        child: framedChild,
-      ),
+      padding: EdgeInsets.only(bottom: style.surfaces.consoleRowGap),
+      child: buildBody(),
     );
-    // Touch: a first tap selects the row; on the selected row a toggle flips
-    // on tap anywhere, while value/slider rows map left half to ← and right
-    // half to →, like the D-pad.
-    final onTouch = TouchInput.maybeOf(context);
-    if (onTouch == null) return _revealed(highlighted, item);
-    final tappable = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (details) {
-        if (!highlighted ||
-            row == QuickRow.advanced ||
-            row is QuickSectionToggle) {
-          onTouch(TouchItem(TouchArea.choice, row));
-          return;
-        }
-        if (toggle != null) {
-          onTouch(const TouchKey(NavKey.a));
-          return;
-        }
-        final width = context.size?.width ?? 0;
-        onTouch(
-          TouchKey(
-            details.localPosition.dx < width / 2 ? NavKey.left : NavKey.right,
-          ),
-        );
-      },
-      child: item,
-    );
-    return _revealed(highlighted, tappable);
-  }
 
-  Widget _revealed(bool highlighted, Widget child) =>
-      QuickReveal(active: highlighted, layout: (row, layout), child: child);
+    return QuickReveal(active: highlighted, layout: (row, layout), child: item);
+  }
 }
 
-/// Compact pill holding `‹ value ›`; chevrons stay muted at rest and light up
-/// in the accent while focused.
-class _Picker extends StatelessWidget {
-  const _Picker({
-    required this.value,
-    required this.color,
-    required this.highlighted,
+/// Performance modes (`Éco | Équilibré | Perf | Perso`) as a solid-accent
+/// segmented control.
+class _PerformanceSegments extends ConsumerWidget {
+  const _PerformanceSegments({
+    required this.focused,
+    this.description,
+    this.onTap,
   });
 
-  final String value;
-  final Color color;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.style;
-    final modal = style.modal;
-    final chevronColor = style.settings.valueChevron(lit: highlighted);
-    Widget chevron(IconData icon) =>
-        Icon(icon, color: chevronColor, size: modal.pickerChevronSize);
-    return Container(
-      padding: modal.pickerPillPadding,
-      decoration: style.surfaces.quickPickerPill(focused: highlighted),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          chevron(Icons.chevron_left_rounded),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: modal.pickerValueWidth,
-              maxWidth: modal.pickerValueMaxWidth,
-            ),
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: style.text.quickValue.copyWith(color: color),
-            ),
-          ),
-          chevron(Icons.chevron_right_rounded),
-        ],
-      ),
-    );
-  }
-}
-
-/// The modes the machine reports, the current one filled.
-class _Segments extends ConsumerWidget {
-  const _Segments();
+  final bool focused;
+  final String? description;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -254,11 +300,193 @@ class _Segments extends ConsumerWidget {
       ),
     );
     final strings = context.launcher.strings;
-    return SegmentedChoice<String>(
-      items: profiles,
-      selected: current,
-      labelBuilder: (id) => quickModeLabel(strings, id),
-      targetBuilder: (id) => TouchItem(TouchArea.choice, QuickSegment(id)),
+    final onTouch = TouchInput.maybeOf(context);
+    final options = [
+      for (final id in profiles)
+        ConsoleSegmentedOption<String>(
+          value: id,
+          label: quickModeLabel(strings, id),
+        ),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConsoleSegmentedControl<String>(
+          options: options,
+          value: current ?? (profiles.isNotEmpty ? profiles.first : ''),
+          focused: focused,
+          onTap: onTap,
+          onChanged: onTouch == null
+              ? null
+              : (id) => onTouch(TouchItem(TouchArea.choice, QuickSegment(id))),
+        ),
+        if (description != null) ...[
+          SizedBox(height: context.style.modal.quickBarDetailGap),
+          Text(description!, style: context.style.text.itemDetail),
+        ],
+      ],
+    );
+  }
+}
+
+/// Gamescope image filter segmented control using the dynamic accent.
+class _ScalingFilterSegments extends ConsumerWidget {
+  const _ScalingFilterSegments({
+    required this.focused,
+    this.onTap,
+    this.onTouch,
+  });
+
+  final bool focused;
+  final VoidCallback? onTap;
+  final ValueChanged<TouchTarget>? onTouch;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(
+      perfMenuProvider.select((p) => p.display.scalingFilter),
+    );
+    final strings = context.launcher.strings;
+    const filters = [
+      ScalingFilter.linear,
+      ScalingFilter.nearest,
+      ScalingFilter.fsr,
+      ScalingFilter.nis,
+    ];
+    final options = [
+      for (final f in filters)
+        ConsoleSegmentedOption<ScalingFilter>(
+          value: f,
+          label: strings.text(quickFilterLabels[f] ?? f.name),
+        ),
+    ];
+    final selected = current ?? ScalingFilter.linear;
+    return ConsoleSegmentedControl<ScalingFilter>(
+      label: strings.text(quickRowLabels[QuickRow.scalingFilter]!),
+      options: options,
+      value: selected,
+      focused: focused,
+      onTap: onTap,
+      onChanged: onTouch == null
+          ? null
+          : (target) {
+              if (!focused) {
+                onTouch!(
+                  const TouchItem(TouchArea.choice, QuickRow.scalingFilter),
+                );
+              }
+              final from = filters.indexOf(selected);
+              final to = filters.indexOf(target);
+              if (from < 0 || to < 0 || from == to) return;
+              final key = to > from ? NavKey.right : NavKey.left;
+              for (var i = 0; i < (to - from).abs(); i++) {
+                onTouch!(TouchKey(key));
+              }
+            },
+    );
+  }
+}
+
+/// MangoHud overlay level segmented control using the dynamic accent.
+class _OverlaySegments extends ConsumerWidget {
+  const _OverlaySegments({required this.focused, this.onTap, this.onTouch});
+
+  final bool focused;
+  final VoidCallback? onTap;
+  final ValueChanged<TouchTarget>? onTouch;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(perfMenuProvider.select((p) => p.overlay));
+    final strings = context.launcher.strings;
+    const levels = PerfOverlayLevel.values;
+    final options = [
+      for (final level in levels)
+        ConsoleSegmentedOption<PerfOverlayLevel>(
+          value: level,
+          label: strings.text(quickStatsLabels[level] ?? level.name),
+        ),
+    ];
+    final selected = current ?? PerfOverlayLevel.off;
+    return ConsoleSegmentedControl<PerfOverlayLevel>(
+      label: strings.text(quickRowLabels[QuickRow.overlay]!),
+      options: options,
+      value: selected,
+      focused: focused,
+      onTap: onTap,
+      onChanged: onTouch == null
+          ? null
+          : (target) {
+              if (!focused) {
+                onTouch!(const TouchItem(TouchArea.choice, QuickRow.overlay));
+              }
+              final from = levels.indexOf(selected);
+              final to = levels.indexOf(target);
+              if (from < 0 || to < 0 || from == to) return;
+              final key = to > from ? NavKey.right : NavKey.left;
+              for (var i = 0; i < (to - from).abs(); i++) {
+                onTouch!(TouchKey(key));
+              }
+            },
+    );
+  }
+}
+
+/// Enhancement option segmented control (e.g. OptiScaler Upscaler / Ratio,
+/// MAKO Frame Gen multiplier).
+class _PinSegments extends ConsumerWidget {
+  const _PinSegments({
+    required this.option,
+    required this.label,
+    required this.valueLabel,
+    required this.focused,
+    this.onTap,
+    this.onTouch,
+  });
+
+  final EnhancementOption option;
+  final String label;
+  final String valueLabel;
+  final bool focused;
+  final VoidCallback? onTap;
+  final ValueChanged<TouchTarget>? onTouch;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(
+      quickEnhancementsProvider.select((v) => v[option]),
+    );
+    final strings = context.launcher.strings;
+    final choices = option.choices;
+    final options = [
+      for (final c in choices)
+        ConsoleSegmentedOption<String>(
+          value: c.id,
+          label: strings.text(c.label),
+        ),
+    ];
+    return ConsoleSegmentedControl<String>(
+      label: label,
+      valueLabel: valueLabel,
+      options: options,
+      value: current,
+      focused: focused,
+      onTap: onTap,
+      onChanged: onTouch == null
+          ? null
+          : (target) {
+              if (!focused) {
+                onTouch!(TouchItem(TouchArea.choice, QuickPin(option)));
+              }
+              final from = choices.indexWhere((c) => c.id == current);
+              final to = choices.indexWhere((c) => c.id == target);
+              if (from < 0 || to < 0 || from == to) return;
+              final key = to > from ? NavKey.right : NavKey.left;
+              for (var i = 0; i < (to - from).abs(); i++) {
+                onTouch!(TouchKey(key));
+              }
+            },
     );
   }
 }

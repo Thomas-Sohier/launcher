@@ -283,7 +283,7 @@ const _invalidLoaded = <String, dynamic>{
   r'''settings''': {
     r'''guide_binding''': r'''GAMEPAD_BTN_MODE''',
     r'''fallback_bindings''': <String>[],
-    r'''accent''': r'''#00E5FF''',
+    r'''accent''': r'''#38BDF8''',
     r'''corner_radius_fraction''': 0.012,
     r'''tile_aspect_ratio''': 1.0,
     r'''launch_timeout_ms''': 8000,
@@ -349,7 +349,7 @@ menu = []
 [settings]
 guide_binding = 'GAMEPAD_BTN_MODE'
 fallback_bindings = []
-accent = '#00E5FF'
+accent = '#38BDF8'
 corner_radius_fraction = 0.012
 tile_aspect_ratio = 1.0
 launch_timeout_ms = 8000
@@ -410,7 +410,7 @@ const _emptyLoaded = <String, dynamic>{
   r'''settings''': {
     r'''guide_binding''': r'''GAMEPAD_BTN_MODE''',
     r'''fallback_bindings''': <String>[],
-    r'''accent''': r'''#00E5FF''',
+    r'''accent''': r'''#38BDF8''',
     r'''corner_radius_fraction''': 0.012,
     r'''tile_aspect_ratio''': 1.0,
     r'''launch_timeout_ms''': 8000,
@@ -476,7 +476,7 @@ menu = []
 [settings]
 guide_binding = 'GAMEPAD_BTN_MODE'
 fallback_bindings = []
-accent = '#00E5FF'
+accent = '#38BDF8'
 corner_radius_fraction = 0.012
 tile_aspect_ratio = 1.0
 launch_timeout_ms = 8000
@@ -541,7 +541,7 @@ const _badValueOutcomes = <String, String>{
   r'''fallback_bindings''':
       r'''throws | throws | throws | throws | throws | throws | [a, a, 1]''',
   r'''accent''':
-      r'''#00E5FF | throws | throws | throws | throws | throws | throws''',
+      r'''#38BDF8 | throws | throws | throws | throws | throws | throws''',
   r'''corner_radius_fraction''':
       r'''throws | throws | -5.0 | 13.0 | 999999.0 | 2.6 | throws''',
   r'''tile_aspect_ratio''':

@@ -51,7 +51,7 @@ void main() {
               ]),
             ),
             themeProvider.overrideWithValue(
-              LauncherTheme(accent: const Color(0xFF00E5FF)),
+              LauncherTheme(accent: const Color(0xFF38BDF8)),
             ),
             clockProvider.overrideWithValue(() => now),
             stringsProvider.overrideWithValue(AppStrings(language)),
@@ -174,12 +174,12 @@ void main() {
       expect(find.text('Reprendre'), findsOneWidget);
     });
 
-    testWidgets('the header shows the cover, or the state icon', (
+    testWidgets('the header shows the cover, or the generated cover', (
       tester,
     ) async {
-      // No cover at all: the state icon, never an empty box.
+      // No cover at all: the generated cover, never an empty box.
       await pump(tester);
-      expect(find.byIcon(Icons.pause_circle_filled_rounded), findsOneWidget);
+      expect(find.byType(AppPlaceholderCover), findsOneWidget);
       expect(find.byType(Image), findsNothing);
 
       // A cover is drawn from the file; an unreadable one falls back to the

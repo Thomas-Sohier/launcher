@@ -3,10 +3,10 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('the focus pulse rests, so an idle screen schedules no frame', (
+  testWidgets('a focused frame rests with no idle animation frames', (
     tester,
   ) async {
-    final theme = LauncherTheme(accent: const Color(0xFF00C3E3));
+    final theme = LauncherTheme(accent: const Color(0xFF38BDF8));
     await tester.pumpWidget(
       MaterialApp(
         home: LauncherUiScope(
@@ -24,14 +24,13 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'pulsing');
+    expect(
+      tester.binding.hasScheduledFrame,
+      isFalse,
+      reason: 'static crisp focus frame schedules no pulse at rest',
+    );
 
-    final focus = theme.at(1).focus;
-    await tester.pump(focus.pulse * focus.pulsePasses);
-    await tester.pump();
-    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
-
-    // A dependency update while still focused must not restart the pulse.
+    // A dependency update while still focused must stay at rest.
     await tester.pumpWidget(
       MaterialApp(
         home: LauncherUiScope(
@@ -56,8 +55,10 @@ void main() {
     );
   });
 
-  testWidgets('disabling pulse mid-breath stops it cleanly', (tester) async {
-    final theme = LauncherTheme(accent: const Color(0xFF00C3E3));
+  testWidgets('disabling pulse leaves the focus frame at rest cleanly', (
+    tester,
+  ) async {
+    final theme = LauncherTheme(accent: const Color(0xFF38BDF8));
     Future<void> pump({required bool pulseOff}) => tester.pumpWidget(
       MaterialApp(
         home: LauncherUiScope(
@@ -85,7 +86,7 @@ void main() {
     );
     await pump(pulseOff: false);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'pulsing');
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
 
     await pump(pulseOff: true);
     await tester.pump(theme.at(1).focus.pop);
@@ -183,14 +184,14 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
   });
 
-  testWidgets('the pulse redraws the outline, never the element inside', (
+  testWidgets('the focus frame never repaints the element inside', (
     tester,
   ) async {
     final artwork = _CountingPainter();
     await tester.pumpWidget(
       MaterialApp(
         home: LauncherUiScope(
-          theme: LauncherTheme(accent: const Color(0xFF00C3E3)),
+          theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
           child: LauncherStyleScope(
             unit: 1,
             child: Center(
@@ -207,9 +208,9 @@ void main() {
       ),
     );
     expect(artwork.paints, 1);
-    for (var i = 0; i < 20; i++) {
+    for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
-      expect(tester.binding.hasScheduledFrame, isTrue, reason: 'pulsing');
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
     }
     expect(artwork.paints, 1);
     await tester.pumpAndSettle();

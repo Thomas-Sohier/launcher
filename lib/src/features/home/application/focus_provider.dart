@@ -355,6 +355,19 @@ class FocusNotifier extends Notifier<FocusState> {
     return true;
   }
 
+  bool selectSection(int index) {
+    if (index < 0 || index >= state.sections.length) return false;
+    if (index == state.sectionIndex && state.region == FocusRegion.tiles) {
+      return false;
+    }
+    state = state.copyWith(
+      sectionIndex: index,
+      tileIndex: 0,
+      region: FocusRegion.tiles,
+    );
+    return true;
+  }
+
   bool nextSection() {
     if (state.sections.length < 2) return false;
     state = state.copyWith(

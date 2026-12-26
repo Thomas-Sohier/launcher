@@ -61,15 +61,71 @@ class _Perf extends PerfMenuNotifier {
 void main() {
   for (final size in const [Size(1280, 720), Size(2560, 1600)]) {
     for (final scale in const [1.0, 1.25, 1.5]) {
-      for (final open in const [false, true]) {
-        testWidgets('$size x$scale advanced=$open', (tester) async {
+      testWidgets('$size x$scale controls tab', (tester) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        addTearDown(tester.view.reset);
+        const menu = QuickMenuState();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              quickMenuStateProvider.overrideWithValue(menu),
+              quickSettingsProvider.overrideWith(_Settings.new),
+              connectivityProvider.overrideWith(_Radios.new),
+              padSensorsProvider.overrideWith(_Sensors.new),
+              perfMenuProvider.overrideWith(_Perf.new),
+            ],
+            child: MaterialApp(
+              home: LauncherScope(
+                theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
+                strings: const AppStrings('fr'),
+                assetsRoot: '',
+                uiScale: scale,
+                child: const Scaffold(body: QuickMenu()),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final label in const [
+          'Luminosité',
+          'Volume',
+          'Wi-Fi',
+          'WireGuard',
+          'Mode nuit',
+          'Microphone',
+        ]) {
+          expect(find.text(label), findsOneWidget);
+        }
+        final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+        if (scale == 1) {
+          expect(scroll.position.maxScrollExtent, 0);
+        } else {
+          // The focused row is on screen.
+          final view = tester.getRect(find.byType(Scrollable));
+          expect(
+            view.contains(tester.getCenter(find.text('Luminosité'))),
+            isTrue,
+          );
+        }
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      for (final (tab, selected, expectedLabel) in const [
+        (QuickMenuTab.graphics, QuickRow.sharpness, 'Netteté'),
+        (QuickMenuTab.performance, QuickRow.tdp, 'Avancé (CPU & GPU)'),
+      ]) {
+        testWidgets('$size x$scale ${tab.name} tab', (tester) async {
           tester.view
             ..devicePixelRatio = 1
             ..physicalSize = size;
           addTearDown(tester.view.reset);
           final menu = QuickMenuState(
-            selected: open ? QuickRow.sharpness : QuickRow.advanced,
-            advancedOpen: open,
+            tab: tab,
+            selected: selected,
+            advancedOpen: tab == QuickMenuTab.performance,
           );
           await tester.pumpWidget(
             ProviderScope(
@@ -82,7 +138,7 @@ void main() {
               ],
               child: MaterialApp(
                 home: LauncherScope(
-                  theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
+                  theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
                   strings: const AppStrings('fr'),
                   assetsRoot: '',
                   uiScale: scale,
@@ -93,15 +149,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
-          if (scale == 1) {
-            expect(scroll.position.maxScrollExtent, 0);
-          } else {
-            // The focused row is on screen.
-            final row = find.text(open ? 'Netteté' : 'Avancé');
-            final view = tester.getRect(find.byType(Scrollable));
-            expect(view.contains(tester.getCenter(row)), isTrue);
-          }
+          expect(find.text(expectedLabel), findsOneWidget);
           await tester.pumpWidget(const SizedBox());
         });
       }
@@ -126,7 +174,7 @@ void main() {
         ],
         child: MaterialApp(
           home: LauncherScope(
-            theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
+            theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
             strings: const AppStrings('fr'),
             assetsRoot: '',
             child: const Scaffold(body: QuickMenu()),
@@ -136,7 +184,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final scrollRect = tester.getRect(find.byType(Scrollable));
-    final barRect = tester.getRect(find.byType(FilledLevelBar).first);
+    final barRect = tester.getRect(find.byType(ConsoleSliderCard).first);
     final unit = ModalStyle.unitFor(1600, 1);
     // FocusFrame draws ~12.5 * unit outside its child: keep clear of header.
     expect(barRect.top - scrollRect.top, greaterThanOrEqualTo(16 * unit));
@@ -166,7 +214,7 @@ void main() {
         ],
         child: MaterialApp(
           home: LauncherScope(
-            theme: LauncherTheme(accent: const Color(0xFF00E5FF)),
+            theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
             strings: strings,
             assetsRoot: '',
             child: const Scaffold(body: QuickMenu()),

@@ -854,3 +854,33 @@ tuiles (`QuickRow.touchpad/gyroscope`) ont leur propre ligne ; sans
 InputPlumber, `UnsupportedPadSensors` les masque. Le filtre agit après la
 lecture du capteur : il ne réduit pas le travail d'InputPlumber au repos.
 Sélection dans `providers/pad_sensors_providers.dart`.
+
+## Design system — slate froid & séparation Focus ≠ État actif
+
+Toutes les surfaces, états actifs et cadres de focus consomment les tokens
+uniques de `packages/launcher_ui/lib/src/theme/` :
+
+- **Surfaces** (`LauncherColors`) :
+  - `background` (`#0B0E14`) : fond principal des pages.
+  - `surface` (`#12161F`) : tiroirs (`QuickMenu`, `OverlayMenu`), modales.
+  - `chrome` (`#0D1118`) : barre haute, rail vertical `L`/`R` du menu rapide,
+    sidebar (`SettingsPage`, `GameConfigPage`) et pied de page des glyphes.
+  - `tile` (blanc 4,5 %), `focusedFill` (blanc 8 %), `divider` (blanc 7,5 %).
+  - `onSurface` (`#F4F7FB`), `muted` (`#8D9EB2`).
+- **Focus manette ≠ État actif** (`LauncherFocusStyle` & `LauncherColors`) :
+  - **Focus** : contour fixe **blanc net 2 px** (`focusOutline`, `#F4F7FB`)
+    avec halo discret `accentHalo` (28 % de `accent`). Aucune pulsation
+    continue.
+  - **État actif** : `accent` plein avec `onAccent` contrasté selon la
+    luminance (`SegmentedChoice`, interrupteurs), ou `accentSoft` (18 %) +
+    bordure 1 px `accentBorder` (42 %) + icône `accent` (tuiles radio,
+    `WireGuard` actif, bouton d'onglet actif du rail `QuickMenu`, élément
+    actif de sidebar).
+- **Accent par défaut** : Cyan Bazzite (`#38BDF8`), White (`#F4F7FB`).
+- **Points d'entrée mutualisés** :
+  - `ApplicationCover` (`lib/src/shared/widgets/application_cover.dart`) :
+    jaquette carrée unique (URI `artwork` ou chemin `picture`) avec repli
+    propre vers `AppPlaceholderCover`, partagée par `Applications`,
+    `ApplicationPage`, `OptionsMenu`, `OverlayMenu` et `SwitchGameDialog`.
+  - `ModalPanel.sideRail` (`packages/launcher_ui/lib/src/widgets/modal_panel.dart`) :
+    rail vertical `L`/onglets/`R` du menu rapide.

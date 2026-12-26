@@ -1,4 +1,8 @@
-// The pulsing selection frame, expressed at the screen's unit.
+// The controller focus frame, strictly distinct from active accent states.
+//
+// Focus is always a crisp pure white 2 px outline (`colors.focusOutline`) with
+// a subtle white halo (`colors.focusHalo`). Active states (toggles, selected
+// segments, active tiles) use `accent` / `accentSoft` / `accentBorder` instead.
 
 import 'package:launcher_ui/src/theme/launcher_colors.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,19 +15,17 @@ class LauncherFocusStyle {
   final LauncherColors colors;
 
   // Geometry.
-  double get gap => 4 * unit;
-  double get thickness => 5 * unit;
-  double get popOutset => 7 * unit;
+  double get gap => 2 * unit;
+  double get thickness => (2 * unit).clamp(1.5, 3.5);
+  double get haloWidth => thickness + 6 * unit;
+  double get popOutset => 4 * unit;
 
-  /// Concentric glow strokes drawn around the main outline instead of a
-  /// blurred stroke, which stays off Impeller's fast path. Each pass gives its
-  /// stroke width and opacity weight relative to [glow].
+  /// Concentric accent halo drawn around the crisp white focus outline instead
+  /// of a blurred stroke, which stays off Impeller's fast path.
   List<({double width, double weight})> get glowPasses => [
-    (width: thickness + 12 * unit, weight: .16),
-    (width: thickness + 7 * unit, weight: .28),
-    (width: thickness + 3 * unit, weight: .45),
+    (width: thickness + 6 * unit, weight: 1.0),
   ];
-  double get coreWidth => (thickness * .28).clamp(1.0, 3.0);
+  double get coreWidth => 0;
 
   // Focus feedback: how much a focused element lifts, how far it goes down
   // when activated and how far it nudges against an edge.
@@ -35,29 +37,24 @@ class LauncherFocusStyle {
   // Motion.
   final Duration pulse = const Duration(milliseconds: 900);
 
-  /// Half-breaths (accent → glow or back) before the pulse rests on the
-  /// accent. Even, so it ends where it started. Bounded: an endless pulse
-  /// keeps the engine drawing every frame at idle (~57 % of a core).
-  final int pulsePasses = 6;
-  final Duration pop = const Duration(milliseconds: 160);
+  /// No endless pulsing focus outline: focus is static and crisp so it is
+  /// never confused with an active accent control.
+  final int pulsePasses = 0;
+  final Duration pop = const Duration(milliseconds: 140);
 
-  // Colour at pulse position [t] (0 accent … 1 glow) and entry opacity
-  // [opacity] (0 … 1).
-  Color pulseColor(double t) =>
-      Color.lerp(colors.accent, colors.accentGlow, t)!;
+  // Colour at pulse position [t] (kept for compatibility; focus stays white).
+  Color pulseColor(double t) => colors.focusOutline;
 
   Color glow(double t, double opacity) =>
-      pulseColor(t).withValues(alpha: .45 * (.55 + .45 * t) * opacity);
+      colors.focusHalo.withValues(alpha: colors.focusHalo.a * opacity);
 
   Color glowPass(double t, double opacity, double weight) =>
-      glow(t, opacity * weight);
+      colors.focusHalo.withValues(alpha: colors.focusHalo.a * opacity * weight);
 
   Color line(double t, double opacity) =>
-      pulseColor(t).withValues(alpha: opacity);
+      colors.focusOutline.withValues(alpha: opacity);
 
-  /// A thin bright core gives the frame its lit, two-tone look.
-  Color core(double t, double opacity) =>
-      colors.onSurface.withValues(alpha: .55 * (.4 + .6 * t) * opacity);
+  Color core(double t, double opacity) => Colors.transparent;
 
   @override
   bool operator ==(Object other) =>

@@ -27,18 +27,25 @@ class StatusBar extends StatelessWidget {
     required this.prefs,
     required this.metrics,
     this.network = const NetworkUnknown(),
+    this.wireGuardTunnel,
     this.batteries = const [],
     this.battery,
     this.avatar,
+    this.deviceLabel,
     this.now = DateTime.now,
     this.controllerBatteriesSlot,
     this.networkSlot,
     this.batterySlot,
+    this.centerSlot,
   });
 
   final StatusBarPrefs prefs;
   final ResponsiveMetrics metrics;
   final NetworkStatus network;
+
+  /// Active WireGuard tunnel name; null or empty hides the indicator.
+  final String? wireGuardTunnel;
+
   final List<ControllerBattery> batteries;
 
   /// The machine's own battery; null hides the indicator.
@@ -46,6 +53,10 @@ class StatusBar extends StatelessWidget {
 
   /// Profile picture; [StatusBarPrefs.avatar] when null.
   final ProfileAvatar? avatar;
+
+  /// Optional real device label shown next to the user name when the date is
+  /// hidden. Omitted when null or blank.
+  final String? deviceLabel;
 
   /// Source of the clock, injected so captures show a fixed time.
   final DateTime Function() now;
@@ -58,13 +69,180 @@ class StatusBar extends StatelessWidget {
   final Widget? networkSlot;
   final Widget? batterySlot;
 
+  /// Optional centered filter pill bar shown between the profile and status
+  /// capsule when multiple sections are available.
+  final Widget? centerSlot;
+
   @override
   Widget build(BuildContext context) {
     final m = metrics;
     final s = prefs;
-    final home = context.style.home;
+    final style = context.style;
+    final home = style.home;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
     final statusSize = home.statusSize;
     final gap = SizedBox(width: m.safeInset * .45);
+    final userName = s.userName.trim();
+    final trimmedDeviceLabel = deviceLabel?.trim();
+    final hasDeviceLabel =
+        trimmedDeviceLabel != null && trimmedDeviceLabel.isNotEmpty;
+
+    final trimmedTunnel = wireGuardTunnel?.trim();
+    final hasWireGuard = trimmedTunnel != null && trimmedTunnel.isNotEmpty;
+    final showNetworkIcon =
+        s.showNetwork && (networkSlot != null || network is! NetworkUnknown);
+
+    final hasRightItems =
+        controllerBatteriesSlot != null ||
+        (s.showControllerBattery && batteries.isNotEmpty) ||
+        s.showClock ||
+        networkSlot != null ||
+        (s.showNetwork && network is! NetworkUnknown) ||
+        hasWireGuard ||
+        batterySlot != null ||
+        (s.showBattery && battery != null);
+
+    final leftGroup = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _UserAvatar(
+          userName: s.userName,
+          avatar: avatar ?? parseProfileAvatar(s.avatar),
+          size: m.avatarSize,
+        ),
+        if (userName.isNotEmpty) ...[
+          SizedBox(width: surfaces.consoleInlineGap),
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    userName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.text.consoleRowLabel.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                if (s.showDate || hasDeviceLabel) ...[
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: surfaces.consoleSmallGap * 1.25,
+                    ),
+                    child: Text(
+                      '·',
+                      style: style.text.consoleRowDescription.copyWith(
+                        color: colors.textSubtle,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: s.showDate
+                        ? MinuteTicker(
+                            now: now,
+                            builder: (time) => Text(
+                              context.launcher.strings.shortDate(time),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: style.text.consoleRowDescription.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
+                          )
+                        : Text(
+                            trimmedDeviceLabel!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style.text.consoleRowDescription.copyWith(
+                              color: colors.muted,
+                            ),
+                          ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ] else if (s.showDate) ...[
+          SizedBox(width: m.safeInset * .4),
+          Flexible(
+            child: MinuteTicker(
+              now: now,
+              builder: (time) => Text(
+                context.launcher.strings.shortDate(time),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.text.consoleRowDescription.copyWith(
+                  color: colors.muted,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    final rightCapsule = hasRightItems
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: surfaces.consoleSectionGap * .75,
+                vertical: surfaces.consoleSmallGap * 1.25,
+              ),
+              decoration: surfaces.consoleCard(
+                focused: false,
+                fill: colors.surface,
+                idleBorder: colors.borderSubtle,
+                borderRadius: style.radii.borderMd,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (controllerBatteriesSlot != null)
+                    controllerBatteriesSlot!
+                  else if (s.showControllerBattery && batteries.isNotEmpty) ...[
+                    ControllerBatteriesRow(
+                      batteries: batteries,
+                      size: statusSize,
+                    ),
+                    gap,
+                  ],
+                  if (s.showClock) ...[
+                    MinuteTicker(
+                      now: now,
+                      builder: (time) => Text(
+                        formatClock(time, s.clockFormat),
+                        style: home.status,
+                      ),
+                    ),
+                    gap,
+                  ],
+                  if (networkSlot != null)
+                    networkSlot!
+                  else if (s.showNetwork)
+                    NetworkStatusIcon(status: network, size: statusSize * 1.1),
+                  if (hasWireGuard) ...[
+                    if (showNetworkIcon) gap,
+                    _WireGuardIndicator(
+                      tunnel: trimmedTunnel,
+                      size: statusSize,
+                    ),
+                  ],
+                  if (batterySlot != null)
+                    batterySlot!
+                  else if (s.showBattery && battery != null) ...[
+                    gap,
+                    OwnBatteryIndicator(status: battery!, size: statusSize),
+                  ],
+                ],
+              ),
+            ),
+          )
+        : null;
 
     // RepaintBoundary isole le raster de la barre d'état
     // des animations du carrousel/grille de jeux situées sous elle.
@@ -73,48 +251,22 @@ class StatusBar extends StatelessWidget {
         height: m.statusBarHeight,
         child: Row(
           children: [
-            // --- Section Gauche: Avatar & date ---
-            _UserAvatar(
-              userName: s.userName,
-              avatar: avatar ?? parseProfileAvatar(s.avatar),
-              size: m.avatarSize,
+            Expanded(
+              child: Align(alignment: Alignment.centerLeft, child: leftGroup),
             ),
-            SizedBox(width: m.safeInset * .5),
-            if (s.showDate) ...[
-              MinuteTicker(
-                now: now,
-                builder: (time) => Text(
-                  context.launcher.strings.shortDate(time),
-                  style: home.status,
+            if (centerSlot != null) ...[
+              SizedBox(width: surfaces.consoleInlineGap),
+              centerSlot!,
+              SizedBox(width: surfaces.consoleInlineGap),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: rightCapsule ?? const SizedBox.shrink(),
                 ),
               ),
-              SizedBox(width: m.safeInset * .5),
-            ],
-            const Spacer(),
-            // --- Section Droite: Batteries, Horloge & Réseau ---
-            if (controllerBatteriesSlot != null)
-              controllerBatteriesSlot!
-            else if (s.showControllerBattery && batteries.isNotEmpty) ...[
-              ControllerBatteriesRow(batteries: batteries, size: statusSize),
-              gap,
-            ],
-            if (s.showClock) ...[
-              MinuteTicker(
-                now: now,
-                builder: (time) =>
-                    Text(formatClock(time, s.clockFormat), style: home.status),
-              ),
-              gap,
-            ],
-            if (networkSlot != null)
-              networkSlot!
-            else if (s.showNetwork)
-              NetworkStatusIcon(status: network, size: statusSize * 1.15),
-            if (batterySlot != null)
-              batterySlot!
-            else if (s.showBattery && battery != null) ...[
-              gap,
-              OwnBatteryIndicator(status: battery!, size: statusSize),
+            ] else if (rightCapsule != null) ...[
+              SizedBox(width: surfaces.consoleInlineGap),
+              rightCapsule,
             ],
           ],
         ),
@@ -252,6 +404,36 @@ class NetworkStatusIcon extends StatelessWidget {
               ],
             )
           : glyph,
+    );
+  }
+}
+
+class _WireGuardIndicator extends StatelessWidget {
+  const _WireGuardIndicator({required this.tunnel, required this.size});
+
+  final String tunnel;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
+    return Semantics(
+      label: tunnel,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.shield_outlined, size: size * .95, color: colors.accent),
+          SizedBox(width: surfaces.consoleSmallGap * .75),
+          Text(
+            tunnel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style.text.consoleValue,
+          ),
+        ],
+      ),
     );
   }
 }

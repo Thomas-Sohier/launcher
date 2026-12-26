@@ -25,7 +25,7 @@ import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 
 void main() {
-  test('sidebar defines 4 zones and 10 categories in the approved order', () {
+  test('sidebar defines 4 zones and 11 categories in the approved order', () {
     expect(
       [for (final cat in kSettingsSchema) (cat.zone, cat.title)],
       [
@@ -33,6 +33,7 @@ void main() {
         ('Interface', 'Appearance'),
         ('Interface', 'Home'),
         ('Interface', 'Audio'),
+        ('Games & apps', 'Performance & game profiles'),
         ('Games & apps', 'Library'),
         ('Games & apps', 'Applications'),
         ('Hardware & power', 'Controllers'),

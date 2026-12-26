@@ -113,15 +113,24 @@ class QuickMenuInput extends ShellInput {
     }
     final complete = ref.read(settingsProvider).quickMenuComplete;
     final target = overGuide || onProfile;
+    final machine = ref.read(quickMachineProvider);
+    final controlLines = quickControlsLines(machine);
+    final lastSelected = _last?.selected;
+    final initialControl =
+        (lastSelected != null &&
+            controlLines.any((line) => line.contains(lastSelected)))
+        ? lastSelected
+        : initialControlRow(machine);
     final initial = target
         ? QuickMenuState(
+            tab: QuickMenuTab.performance,
             selected: QuickRow.performance,
             advancedOpen: complete,
             expandedGraphics: _last?.expandedGraphics ?? QuickSubMenu.mako,
             graphicsExpertsOpen: complete,
           )
         : QuickMenuState(
-            selected: _last?.selected ?? QuickRow.brightness,
+            selected: initialControl,
             advancedOpen: _last?.advancedOpen ?? complete,
             expandedGraphics: _last?.expandedGraphics ?? QuickSubMenu.mako,
             graphicsExpertsOpen: _last?.graphicsExpertsOpen ?? complete,
@@ -168,20 +177,11 @@ class QuickMenuInput extends ShellInput {
     };
   }
 
-  List<List<QuickItem>> _lines(QuickMenuState menu) {
-    if (menu.tab == QuickMenuTab.graphics) {
-      return quickGraphicsLines(
-        _subMenus(),
-        expanded: menu.expandedGraphics,
-        expertsOpen: menu.graphicsExpertsOpen,
-      );
-    }
-    return quickLines(
-      ref.read(quickMachineProvider),
-      pins: ref.read(quickPinsProvider),
-      advancedOpen: menu.advancedOpen,
-    );
-  }
+  List<List<QuickItem>> _lines(QuickMenuState menu) => quickTabLines(
+    menu,
+    ref.read(quickMachineProvider),
+    subMenus: _subMenus(),
+  );
 
   QuickMenuTab _stepTab(QuickMenuTab tab, int delta) {
     const tabs = QuickMenuTab.values;
@@ -195,13 +195,19 @@ class QuickMenuInput extends ShellInput {
     _switchTab(menu, nextTab);
   }
 
-  void _switchTab(QuickMenuState menu, QuickMenuTab nextTab) {
-    final nextMenu = menu.copyWith(tab: nextTab);
-    final nextLines = _lines(nextMenu);
-    final target = nextLines.any((l) => l.contains(nextMenu.selected))
-        ? nextMenu.selected
-        : (nextLines.isEmpty ? nextMenu.selected : nextLines.first.first);
-    modal.show(nextMenu.at(target));
+  void _switchTab(
+    QuickMenuState menu,
+    QuickMenuTab nextTab, {
+    bool preferProfile = false,
+  }) {
+    final next = resolveTabSelection(
+      menu,
+      nextTab,
+      ref.read(quickMachineProvider),
+      subMenus: _subMenus(),
+      preferProfile: preferProfile,
+    );
+    modal.show(next);
     sfx(SoundEffect.section);
   }
 
@@ -237,12 +243,11 @@ class QuickMenuInput extends ShellInput {
       case NavKey.r:
         _switchTab(menu, _stepTab(menu.tab, 1));
       default:
-        // The performance tab is only read.
-        if (menu.tab != QuickMenuTab.performance) _handleRows(key, menu);
+        _handleRows(key, menu);
     }
   }
 
-  /// Keys of the tabs made of rows: controls and graphics.
+  /// Keys of all three quick menu tabs: controls, graphics, and performance.
   void _handleRows(NavKey key, QuickMenuState menu) {
     final graphics = menu.tab == QuickMenuTab.graphics;
     switch (key) {
@@ -261,9 +266,13 @@ class QuickMenuInput extends ShellInput {
         _showHelp(menu);
       case NavKey.x:
         run(_reset());
-      case NavKey.y when !graphics:
-        final profile = _firstProfileRow(_lines(menu));
-        _move(menu, menu.at(profile ?? menu.selected));
+      case NavKey.y:
+        if (menu.tab == QuickMenuTab.performance) {
+          final profile = _firstProfileRow(_lines(menu));
+          _move(menu, menu.at(profile ?? menu.selected));
+        } else {
+          _switchTab(menu, QuickMenuTab.performance, preferProfile: true);
+        }
       case NavKey.a:
         graphics ? _actOnGraphics(menu) : _press(menu);
       case NavKey.left || NavKey.right:
@@ -393,7 +402,9 @@ class QuickMenuInput extends ShellInput {
     final menu = ref.read(modalProvider);
     if (menu is! QuickMenuState) return;
     final current = ref.read(quickSettingsProvider).profile;
-    modal.show(menu.at(QuickRow.performance));
+    modal.show(
+      menu.copyWith(tab: QuickMenuTab.performance).at(QuickRow.performance),
+    );
     if (current == null || current == id) return;
     sfx(SoundEffect.move);
     run(

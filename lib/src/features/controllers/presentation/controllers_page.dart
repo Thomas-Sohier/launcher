@@ -91,24 +91,26 @@ class ControllersPage extends StatelessWidget {
             child: SafeArea(
               child: Column(
                 children: [
-                  PageHeaderBar(
-                    icon: Icons.sports_esports_outlined,
+                  _ControllersTopBar(
                     title: strings.text('Controllers & Bluetooth'),
                   ),
                   Expanded(
-                    child: SingleChildScrollView(
-                      padding: controllers.pagePadding,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: controllers.contentMaxWidth,
-                        ),
-                        child: Column(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final twoColumns =
+                            showBluetooth && constraints.maxWidth >= 1100;
+                        final connectedColumn = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _SectionHeader(
                               icon: Icons.sports_esports_outlined,
                               title: strings.text('Connected controllers'),
                               subtitle: strings.controllerHelp,
+                              countBadge: connectedItems.isEmpty
+                                  ? null
+                                  : strings.isFrench
+                                      ? '${connectedItems.length} active${connectedItems.length > 1 ? 's' : ''}'
+                                      : '${connectedItems.length} active',
                             ),
                             if (errorMessage != null) ...[
                               SizedBox(height: controllers.bannerGap),
@@ -153,104 +155,160 @@ class ControllersPage extends StatelessWidget {
                                     battery: battery,
                                   ),
                                 ),
-                            if (showBluetooth) ...[
-                              SizedBox(height: controllers.sectionTopGap),
-                              _SectionHeader(
-                                icon: Icons.bluetooth,
-                                title: strings.text('Bluetooth'),
-                                subtitle: strings.text(
-                                  'Pair wireless controllers and manage saved devices.',
-                                ),
-                              ),
-                              SizedBox(height: controllers.sectionTitleGap),
-                              switch (bluetoothState) {
-                                BluetoothPoweredOff() => _BluetoothActionCard(
-                                  key: const Key('bluetooth-action-card'),
-                                  icon: Icons.bluetooth_disabled,
-                                  title: strings.text('Turn on Bluetooth'),
-                                  subtitle: strings.text(
-                                    'Bluetooth is currently turned off.',
+                          ],
+                        );
+
+                        final bluetoothColumn = !showBluetooth
+                            ? null
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _SectionHeader(
+                                    icon: Icons.bluetooth,
+                                    title: strings.text('Bluetooth'),
+                                    subtitle: strings.text(
+                                      'Pair wireless controllers and manage saved devices.',
+                                    ),
                                   ),
-                                  active: false,
-                                  scanning: false,
-                                  selected: actionIndex == selectedIndex,
-                                  onTap: actionIndex == null
-                                      ? null
-                                      : () {
-                                          onSelect?.call(actionIndex!);
-                                          onPowerOnBluetooth?.call();
-                                        },
-                                ),
-                                BluetoothReady(
-                                  :final scanning,
-                                  :final busyAddress,
-                                ) =>
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
+                                  SizedBox(height: controllers.sectionTitleGap),
+                                  switch (bluetoothState) {
+                                    BluetoothPoweredOff() =>
                                       _BluetoothActionCard(
                                         key: const Key('bluetooth-action-card'),
-                                        icon: scanning
-                                            ? Icons.bluetooth_searching
-                                            : Icons.search,
+                                        icon: Icons.bluetooth_disabled,
                                         title: strings.text(
-                                          scanning
-                                              ? 'Stop searching'
-                                              : 'Search for controllers',
+                                          'Turn on Bluetooth',
                                         ),
                                         subtitle: strings.text(
-                                          scanning
-                                              ? 'Searching for nearby controllers…'
-                                              : 'Put your controller in pairing mode to find it.',
+                                          'Bluetooth is currently turned off.',
                                         ),
-                                        active: scanning,
-                                        scanning: scanning,
+                                        active: false,
+                                        scanning: false,
                                         selected: actionIndex == selectedIndex,
                                         onTap: actionIndex == null
                                             ? null
                                             : () {
                                                 onSelect?.call(actionIndex!);
-                                                onToggleScan?.call();
+                                                onPowerOnBluetooth?.call();
                                               },
                                       ),
-                                      if (bluetoothItems.isNotEmpty) ...[
-                                        SizedBox(height: controllers.cardGap),
-                                        for (final entry in bluetoothItems)
-                                          Padding(
-                                            padding: EdgeInsets.only(
-                                              bottom: controllers.cardGap,
+                                    BluetoothReady(
+                                      :final scanning,
+                                      :final busyAddress,
+                                    ) =>
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          _BluetoothActionCard(
+                                            key: const Key(
+                                              'bluetooth-action-card',
                                             ),
-                                            child: _BluetoothDeviceCard(
-                                              device: entry.item.device,
-                                              busy:
-                                                  busyAddress ==
-                                                  entry.item.device.address,
-                                              selected:
-                                                  entry.index == selectedIndex,
-                                              onTap: onSelect == null
-                                                  ? null
-                                                  : () {
-                                                      onSelect!(entry.index);
-                                                      _activateBluetoothDevice(
-                                                        entry.item.device,
-                                                      );
-                                                    },
+                                            icon: scanning
+                                                ? Icons.bluetooth_searching
+                                                : Icons.search,
+                                            title: strings.text(
+                                              scanning
+                                                  ? 'Stop searching'
+                                                  : 'Search for controllers',
                                             ),
+                                            subtitle: strings.text(
+                                              scanning
+                                                  ? 'Searching for nearby controllers…'
+                                                  : 'Put your controller in pairing mode to find it.',
+                                            ),
+                                            active: scanning,
+                                            scanning: scanning,
+                                            selected:
+                                                actionIndex == selectedIndex,
+                                            onTap: actionIndex == null
+                                                ? null
+                                                : () {
+                                                    onSelect?.call(
+                                                      actionIndex!,
+                                                    );
+                                                    onToggleScan?.call();
+                                                  },
                                           ),
+                                          if (bluetoothItems.isNotEmpty) ...[
+                                            SizedBox(
+                                              height: controllers.cardGap,
+                                            ),
+                                            for (final entry in bluetoothItems)
+                                              Padding(
+                                                padding: EdgeInsets.only(
+                                                  bottom: controllers.cardGap,
+                                                ),
+                                                child: _BluetoothDeviceCard(
+                                                  device: entry.item.device,
+                                                  busy:
+                                                      busyAddress ==
+                                                      entry.item.device.address,
+                                                  selected:
+                                                      entry.index ==
+                                                      selectedIndex,
+                                                  onTap: onSelect == null
+                                                      ? null
+                                                      : () {
+                                                          onSelect!(
+                                                            entry.index,
+                                                          );
+                                                          _activateBluetoothDevice(
+                                                            entry.item.device,
+                                                          );
+                                                        },
+                                                ),
+                                              ),
+                                          ],
+                                        ],
+                                      ),
+                                    BluetoothError(:final message) =>
+                                      _ErrorBanner(
+                                        message: strings.text(message),
+                                      ),
+                                    BluetoothUnavailable() =>
+                                      const SizedBox.shrink(),
+                                  },
+                                ],
+                              );
+
+                        return SingleChildScrollView(
+                          padding: controllers.pagePadding,
+                          child: twoColumns
+                              ? Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: connectedColumn),
+                                    SizedBox(
+                                      width:
+                                          style.surfaces.consoleSectionGap *
+                                          1.6,
+                                    ),
+                                    Expanded(child: bluetoothColumn!),
+                                  ],
+                                )
+                              : Center(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: controllers.contentMaxWidth,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        connectedColumn,
+                                        if (bluetoothColumn != null) ...[
+                                          SizedBox(
+                                            height: controllers.sectionTopGap,
+                                          ),
+                                          bluetoothColumn,
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
-                                BluetoothError(:final message) => _ErrorBanner(
-                                  message: strings.text(message),
                                 ),
-                                BluetoothUnavailable() =>
-                                  const SizedBox.shrink(),
-                              },
-                            ],
-                          ],
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ),
                   _Footer(focused: focusedItem, bluetoothState: bluetoothState),
@@ -279,31 +337,82 @@ class _SectionHeader extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.countBadge,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
+  final String? countBadge;
 
   @override
   Widget build(BuildContext context) {
     final style = context.style;
-    final controllers = style.controllers;
+    final surfaces = style.surfaces;
     return Row(
       children: [
-        Icon(icon, color: style.colors.accent, size: controllers.introIconSize),
-        SizedBox(width: controllers.introIconGap),
+        Icon(icon, color: style.colors.accent, size: surfaces.consoleIconSize),
+        SizedBox(width: surfaces.consoleInlineGap),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: style.text.dialogTitle),
-              SizedBox(height: controllers.introTitleGap),
-              Text(subtitle, style: style.text.bodyMuted),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  ConsoleSectionLabel(title),
+                  if (countBadge != null)
+                    Text(
+                      countBadge!,
+                      style: style.text.consoleSubtitleMono.copyWith(
+                        color: style.colors.textSubtle,
+                      ),
+                    ),
+                ],
+              ),
+              SizedBox(height: surfaces.consoleSmallGap * .5),
+              Text(subtitle, style: style.text.consoleRowDescription),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ControllersTopBar extends StatelessWidget {
+  const _ControllersTopBar({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final surfaces = style.surfaces;
+    return Container(
+      height: style.settings.headerHeight * .56,
+      padding: EdgeInsets.symmetric(
+        horizontal: style.settings.headerHorizontalPadding * .5,
+      ),
+      decoration: surfaces.headerBar,
+      child: Row(
+        children: [
+          Icon(
+            Icons.sports_esports_outlined,
+            size: surfaces.consoleIconSize,
+            color: style.colors.accent,
+          ),
+          SizedBox(width: surfaces.consoleInlineGap),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.consoleTopBarTitle,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -340,128 +449,115 @@ class _DeviceCard extends StatelessWidget {
     final strings = context.launcher.strings;
     final isBluetooth = bluetooth != null;
     final isBuiltin = device.origin == InputDeviceOrigin.builtin;
-    final card = FocusFrame(
-      active: selected,
-      radius: controllers.cardRadius,
-      child: Material(
-        color: style.colors.tile,
-        borderRadius: controllers.cardBorderRadius,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: controllers.cardPadding,
-            child: Row(
+    final card = ConsoleCard(
+      focused: selected,
+      active: device.isConnected && !selected,
+      onTap: onTap,
+      padding: controllers.cardPadding,
+      child: Row(
+        children: [
+          Container(
+            width: controllers.cardIconBox,
+            height: controllers.cardIconBox,
+            decoration: style.surfaces.consoleCardActive(
+              focused: false,
+              borderRadius: style.radii.borderSm,
+            ),
+            child: Icon(
+              Icons.sports_esports_outlined,
+              color: style.colors.accent,
+              size: controllers.cardIconSize,
+            ),
+          ),
+          SizedBox(width: controllers.cardIconGap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: controllers.cardIconBox,
-                  height: controllers.cardIconBox,
-                  decoration: controllers.cardIconBackground,
-                  child: Icon(
-                    Icons.sports_esports_outlined,
-                    color: style.colors.accent,
-                    size: controllers.cardIconSize,
-                  ),
-                ),
-                SizedBox(width: controllers.cardIconGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              device.name,
-                              overflow: TextOverflow.ellipsis,
-                              style: style.text.menuItem,
-                            ),
-                          ),
-                          if (isBuiltin && device.virtualTarget != null) ...[
-                            SizedBox(width: controllers.cardMetaGap * 2),
-                            DecoratedBox(
-                              decoration: controllers.statusChip(
-                                style.colors.accent,
-                              ),
-                              child: Padding(
-                                padding: controllers.statusPadding,
-                                child: Text(
-                                  '${strings.text('Emulating')}: ${_virtualTargetLabel(device.virtualTarget!)}',
-                                  style: style.text.chipLabel.copyWith(
-                                    color: style.colors.accent,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        device.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: style.text.consoleRowLabel,
                       ),
-                      SizedBox(height: controllers.cardTextGap),
-                      Row(
-                        children: [
-                          if (isBluetooth) ...[
-                            Icon(
-                              Icons.bluetooth_connected,
+                    ),
+                    if (isBuiltin && device.virtualTarget != null) ...[
+                      SizedBox(width: controllers.cardMetaGap * 2),
+                      DecoratedBox(
+                        decoration: style.surfaces.consoleCardActive(
+                          focused: false,
+                          borderRadius: style.radii.borderSm,
+                        ),
+                        child: Padding(
+                          padding: controllers.statusPadding,
+                          child: Text(
+                            '${strings.text('Emulating')}: ${_virtualTargetLabel(device.virtualTarget!)}',
+                            style: style.text.consoleTileStatus.copyWith(
                               color: style.colors.accent,
-                              size: controllers.chipIconSize,
                             ),
-                            SizedBox(width: controllers.cardMetaGap),
-                          ],
-                          Expanded(
-                            child: Text(
-                              isBluetooth
-                                  ? bluetooth!.address
-                                  : isBuiltin
-                                  ? strings.text('Built-in')
-                                  : device.eventPath,
-                              overflow: TextOverflow.ellipsis,
-                              style: style.text.captionMono,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (device.error != null)
-                        Text(
-                          device.error!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: style.text.caption.copyWith(
-                            color: style.colors.dangerSoft,
                           ),
                         ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                if (battery != null) ...[
-                  ControllerBatteryBadge(battery: battery),
-                  SizedBox(width: controllers.cardBatteryGap),
-                ] else if (bluetooth?.batteryPercent case final percent?) ...[
-                  ControllerBatteryBadge(
-                    battery: ControllerBattery(
-                      name: device.name,
-                      percent: percent,
+                SizedBox(height: controllers.cardTextGap),
+                Row(
+                  children: [
+                    if (isBluetooth) ...[
+                      Icon(
+                        Icons.bluetooth_connected,
+                        color: style.colors.accent,
+                        size: controllers.chipIconSize,
+                      ),
+                      SizedBox(width: controllers.cardMetaGap),
+                    ],
+                    Expanded(
+                      child: Text(
+                        isBluetooth
+                            ? bluetooth!.address
+                            : isBuiltin
+                            ? strings.text('Built-in')
+                            : device.eventPath,
+                        overflow: TextOverflow.ellipsis,
+                        style: style.text.consoleSubtitleMono,
+                      ),
                     ),
-                  ),
-                  SizedBox(width: controllers.cardBatteryGap),
-                ],
-                _StatusChip(
-                  label: switch (device.status) {
-                    InputDeviceStatus.connected => strings.text('Connected'),
-                    InputDeviceStatus.disconnected => strings.text(
-                      'Disconnected',
-                    ),
-                    InputDeviceStatus.unavailable => strings.text(
-                      'Unavailable',
-                    ),
-                  },
-                  tone: controllers.statusTone(connected: device.isConnected),
-                  labelColor: controllers.statusLabel(
-                    connected: device.isConnected,
-                  ),
+                  ],
                 ),
+                if (device.error != null)
+                  Text(
+                    device.error!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.text.caption.copyWith(
+                      color: style.colors.dangerSoft,
+                    ),
+                  ),
               ],
             ),
           ),
-        ),
+          if (battery != null) ...[
+            ControllerBatteryBadge(battery: battery),
+            SizedBox(width: controllers.cardBatteryGap),
+          ] else if (bluetooth?.batteryPercent case final percent?) ...[
+            ControllerBatteryBadge(
+              battery: ControllerBattery(name: device.name, percent: percent),
+            ),
+            SizedBox(width: controllers.cardBatteryGap),
+          ],
+          _StatusChip(
+            label: switch (device.status) {
+              InputDeviceStatus.connected => strings.text('Connected'),
+              InputDeviceStatus.disconnected => strings.text('Disconnected'),
+              InputDeviceStatus.unavailable => strings.text('Unavailable'),
+            },
+            tone: controllers.statusTone(connected: device.isConnected),
+            labelColor: controllers.statusLabel(connected: device.isConnected),
+          ),
+        ],
       ),
     );
     final totalRows = detachableBatteries.length + children.length;
@@ -492,36 +588,61 @@ class _DetachableBatteryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final controllers = style.controllers;
+    final surfaces = style.surfaces;
     final strings = context.launcher.strings;
     final linkLabel = strings.text(battery.docked ? 'Attached' : 'Wireless');
+    final percent = battery.percent;
+    final fraction = percent == null ? null : (percent.clamp(0, 100)) / 100.0;
     return Padding(
       padding: EdgeInsets.only(
         left: controllers.cardIconBox * .55,
-        top: controllers.cardTextGap,
+        top: controllers.cardTextGap * 1.4,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            isLast ? '└─' : '├─',
-            style: style.text.captionMono.copyWith(color: style.colors.muted),
+          Row(
+            children: [
+              Text(
+                isLast ? '└─' : '├─',
+                style: style.text.consoleSubtitleMono.copyWith(
+                  color: style.colors.muted,
+                ),
+              ),
+              SizedBox(width: controllers.cardMetaGap * 2),
+              Icon(
+                battery.docked
+                    ? Icons.dock_outlined
+                    : Icons.sports_esports_outlined,
+                color: style.colors.muted,
+                size: controllers.chipIconSize * 1.2,
+              ),
+              SizedBox(width: controllers.cardMetaGap * 1.5),
+              Expanded(
+                child: Text(
+                  '${battery.name} · $linkLabel',
+                  overflow: TextOverflow.ellipsis,
+                  style: style.text.consoleRowDescription,
+                ),
+              ),
+              ControllerBatteryBadge(battery: battery),
+            ],
           ),
-          SizedBox(width: controllers.cardMetaGap * 2),
-          Icon(
-            battery.docked
-                ? Icons.dock_outlined
-                : Icons.sports_esports_outlined,
-            color: style.colors.muted,
-            size: controllers.chipIconSize * 1.2,
-          ),
-          SizedBox(width: controllers.cardMetaGap * 1.5),
-          Expanded(
-            child: Text(
-              '${battery.name} · $linkLabel',
-              overflow: TextOverflow.ellipsis,
-              style: style.text.caption.copyWith(color: style.colors.muted),
+          if (fraction != null) ...[
+            SizedBox(height: surfaces.consoleSmallGap * .6),
+            Container(
+              height: surfaces.consoleSliderTrackHeight,
+              decoration: surfaces.consoleSliderTrack,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: fraction,
+                child: Container(
+                  height: surfaces.consoleSliderTrackHeight,
+                  decoration: surfaces.consoleSliderFill,
+                ),
+              ),
             ),
-          ),
-          ControllerBatteryBadge(battery: battery),
+          ],
         ],
       ),
     );
@@ -555,7 +676,9 @@ class _ChildDeviceRow extends StatelessWidget {
         children: [
           Text(
             isLast ? '└─' : '├─',
-            style: style.text.captionMono.copyWith(color: style.colors.muted),
+            style: style.text.consoleSubtitleMono.copyWith(
+              color: style.colors.muted,
+            ),
           ),
           SizedBox(width: controllers.cardMetaGap * 2),
           Icon(
@@ -568,12 +691,14 @@ class _ChildDeviceRow extends StatelessWidget {
             child: Text(
               strings.text(child.label),
               overflow: TextOverflow.ellipsis,
-              style: style.text.caption.copyWith(color: style.colors.muted),
+              style: style.text.consoleRowDescription,
             ),
           ),
           Text(
             child.device.eventPath,
-            style: style.text.captionMono.copyWith(color: style.colors.muted),
+            style: style.text.consoleSubtitleMono.copyWith(
+              color: style.colors.muted,
+            ),
           ),
         ],
       ),
@@ -590,34 +715,30 @@ class _UnmatchedBatteryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final controllers = style.controllers;
-    return Material(
-      color: style.colors.tile,
-      borderRadius: controllers.cardBorderRadius,
-      child: Container(
-        padding: controllers.cardPadding,
-        child: Row(
-          children: [
-            Container(
-              width: controllers.cardIconBox,
-              height: controllers.cardIconBox,
-              decoration: controllers.cardIconBackground,
-              child: Icon(
-                Icons.battery_std_rounded,
-                color: style.colors.accent,
-                size: controllers.cardIconSize,
-              ),
+    return ConsoleCard(
+      padding: controllers.cardPadding,
+      child: Row(
+        children: [
+          Container(
+            width: controllers.cardIconBox,
+            height: controllers.cardIconBox,
+            decoration: controllers.cardIconBackground,
+            child: Icon(
+              Icons.battery_std_rounded,
+              color: style.colors.accent,
+              size: controllers.cardIconSize,
             ),
-            SizedBox(width: controllers.cardIconGap),
-            Expanded(
-              child: Text(
-                battery.name,
-                overflow: TextOverflow.ellipsis,
-                style: style.text.menuItem,
-              ),
+          ),
+          SizedBox(width: controllers.cardIconGap),
+          Expanded(
+            child: Text(
+              battery.name,
+              overflow: TextOverflow.ellipsis,
+              style: style.text.consoleRowLabel,
             ),
-            ControllerBatteryBadge(battery: battery),
-          ],
-        ),
+          ),
+          ControllerBatteryBadge(battery: battery),
+        ],
       ),
     );
   }
@@ -647,63 +768,55 @@ class _BluetoothActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.style;
     final controllers = style.controllers;
-    return FocusFrame(
-      active: selected,
-      radius: controllers.cardRadius,
-      child: Material(
-        color: style.colors.tile,
-        borderRadius: controllers.cardBorderRadius,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: controllers.cardPadding,
-            child: Row(
+    return ConsoleCard(
+      focused: selected,
+      active: active && !selected,
+      onTap: onTap,
+      padding: controllers.cardPadding,
+      child: Row(
+        children: [
+          Container(
+            width: controllers.cardIconBox,
+            height: controllers.cardIconBox,
+            decoration: controllers.bluetoothIconBackground(
+              active: active || selected,
+            ),
+            child: scanning
+                ? Center(
+                    child: SizedBox(
+                      width: controllers.spinnerSize,
+                      height: controllers.spinnerSize,
+                      child: CircularProgressIndicator(
+                        strokeWidth: controllers.spinnerStroke,
+                        color: style.colors.accent,
+                      ),
+                    ),
+                  )
+                : Icon(
+                    icon,
+                    color: active || selected
+                        ? style.colors.accent
+                        : style.colors.muted,
+                    size: controllers.cardIconSize,
+                  ),
+          ),
+          SizedBox(width: controllers.cardIconGap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: controllers.cardIconBox,
-                  height: controllers.cardIconBox,
-                  decoration: controllers.bluetoothIconBackground(
-                    active: active || selected,
-                  ),
-                  child: scanning
-                      ? Center(
-                          child: SizedBox(
-                            width: controllers.spinnerSize,
-                            height: controllers.spinnerSize,
-                            child: CircularProgressIndicator(
-                              strokeWidth: controllers.spinnerStroke,
-                              color: style.colors.accent,
-                            ),
-                          ),
-                        )
-                      : Icon(
-                          icon,
-                          color: active || selected
-                              ? style.colors.accent
-                              : style.colors.muted,
-                          size: controllers.cardIconSize,
-                        ),
-                ),
-                SizedBox(width: controllers.cardIconGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: style.text.menuItem),
-                      SizedBox(height: controllers.cardTextGap),
-                      Text(subtitle, style: style.text.bodyMuted),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right,
-                  color: selected ? style.colors.accent : style.colors.muted,
-                  size: controllers.cardChevronSize,
-                ),
+                Text(title, style: style.text.consoleRowLabel),
+                SizedBox(height: controllers.cardTextGap),
+                Text(subtitle, style: style.text.consoleRowDescription),
               ],
             ),
           ),
-        ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: selected ? style.colors.onSurface : style.colors.muted,
+            size: controllers.cardChevronSize,
+          ),
+        ],
       ),
     );
   }
@@ -749,72 +862,66 @@ class _BluetoothDeviceCard extends StatelessWidget {
       labelColor = controllers.availableLabel;
     }
 
-    return FocusFrame(
-      active: selected,
-      radius: controllers.cardRadius,
-      child: Material(
-        color: style.colors.tile,
-        borderRadius: controllers.cardBorderRadius,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: controllers.cardPadding,
-            child: Row(
+    return ConsoleCard(
+      focused: selected,
+      active: device.connected && !selected,
+      onTap: onTap,
+      padding: controllers.cardPadding,
+      child: Row(
+        children: [
+          Container(
+            width: controllers.cardIconBox,
+            height: controllers.cardIconBox,
+            decoration: device.isGamepad || device.paired
+                ? style.surfaces.consoleCardActive(
+                    focused: false,
+                    borderRadius: style.radii.borderSm,
+                  )
+                : style.surfaces.consoleCoverFallback.copyWith(
+                    borderRadius: style.radii.borderSm,
+                  ),
+            child: Icon(
+              device.isGamepad
+                  ? Icons.sports_esports_outlined
+                  : Icons.bluetooth,
+              color: device.isGamepad || device.paired
+                  ? style.colors.accent
+                  : style.colors.muted,
+              size: controllers.cardIconSize,
+            ),
+          ),
+          SizedBox(width: controllers.cardIconGap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: controllers.cardIconBox,
-                  height: controllers.cardIconBox,
-                  decoration: controllers.bluetoothIconBackground(
-                    active: device.isGamepad || device.paired,
-                  ),
-                  child: Icon(
-                    device.isGamepad
-                        ? Icons.sports_esports_outlined
-                        : Icons.bluetooth,
-                    color: device.isGamepad || device.paired
-                        ? style.colors.accent
-                        : style.colors.muted,
-                    size: controllers.cardIconSize,
-                  ),
+                Text(
+                  device.name.isEmpty ? device.address : device.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.text.consoleRowLabel,
                 ),
-                SizedBox(width: controllers.cardIconGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        device.name.isEmpty ? device.address : device.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.text.menuItem,
-                      ),
-                      SizedBox(height: controllers.cardTextGap),
-                      Text(
-                        device.address,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.text.captionMono,
-                      ),
-                    ],
-                  ),
-                ),
-                if (device.batteryPercent case final percent?) ...[
-                  ControllerBatteryBadge(
-                    battery: ControllerBattery(
-                      name: device.name,
-                      percent: percent,
-                    ),
-                  ),
-                  SizedBox(width: controllers.cardBatteryGap),
-                ],
-                _StatusChip(
-                  label: statusLabel,
-                  tone: tone,
-                  labelColor: labelColor,
-                  spinning: busy,
+                SizedBox(height: controllers.cardTextGap),
+                Text(
+                  device.address,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.text.consoleSubtitleMono,
                 ),
               ],
             ),
           ),
-        ),
+          if (device.batteryPercent case final percent?) ...[
+            ControllerBatteryBadge(
+              battery: ControllerBattery(name: device.name, percent: percent),
+            ),
+            SizedBox(width: controllers.cardBatteryGap),
+          ],
+          _StatusChip(
+            label: statusLabel,
+            tone: tone,
+            labelColor: labelColor,
+            spinning: busy,
+          ),
+        ],
       ),
     );
   }
@@ -875,9 +982,8 @@ class _EmptyState extends StatelessWidget {
     final style = context.style;
     final controllers = style.controllers;
     final strings = context.launcher.strings;
-    return Container(
+    return ConsoleCard(
       padding: controllers.emptyPadding,
-      decoration: controllers.emptyPanel,
       child: Column(
         children: [
           Icon(
@@ -888,13 +994,13 @@ class _EmptyState extends StatelessWidget {
           SizedBox(height: controllers.emptyIconGap),
           Text(
             strings.text('No controllers detected'),
-            style: style.text.menuItem,
+            style: style.text.consoleRowLabel,
           ),
           SizedBox(height: controllers.emptyTextGap),
           Text(
             strings.text('Connect a controller and refresh the list.'),
             textAlign: TextAlign.center,
-            style: style.text.bodyMuted,
+            style: style.text.consoleRowDescription,
           ),
         ],
       ),
@@ -933,7 +1039,6 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = context.launcher.strings;
-    final gap = SizedBox(width: context.style.settings.footerHintGap);
     final ready = bluetoothState is BluetoothReady
         ? bluetoothState as BluetoothReady
         : null;
@@ -971,23 +1076,56 @@ class _Footer extends StatelessWidget {
         break;
     }
 
-    return ControllerHintBar(
+    final style = context.style;
+    final surfaces = style.surfaces;
+    return Container(
+      height: style.settings.footerHeight * .56,
+      padding: EdgeInsets.symmetric(
+        horizontal: style.settings.footerHorizontalPadding * .5,
+      ),
+      decoration: surfaces.footerBar,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (ready != null) ...[
+            _ControllersHintItem(
+              button: 'Y',
+              label: strings.text(scanning ? 'Stop searching' : 'Search'),
+            ),
+            SizedBox(width: surfaces.consoleSectionGap),
+          ],
+          _ControllersHintItem(button: 'X', label: strings.text(xLabel)),
+          if (aLabel != null) ...[
+            SizedBox(width: surfaces.consoleSectionGap),
+            _ControllersHintItem(button: 'A', label: strings.text(aLabel)),
+          ],
+          SizedBox(width: surfaces.consoleSectionGap),
+          _ControllersHintItem(button: 'B', label: strings.text('Back')),
+        ],
+      ),
+    );
+  }
+}
+
+class _ControllersHintItem extends StatelessWidget {
+  const _ControllersHintItem({required this.button, required this.label});
+
+  final String button;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.style;
+    final item = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (ready != null) ...[
-          ControllerHint(
-            button: 'Y',
-            label: strings.text(scanning ? 'Stop searching' : 'Search'),
-          ),
-          gap,
-        ],
-        ControllerHint(button: 'X', label: strings.text(xLabel)),
-        if (aLabel != null) ...[
-          gap,
-          ControllerHint(button: 'A', label: strings.text(aLabel)),
-        ],
-        gap,
-        ControllerHint(button: 'B', label: strings.text('Back')),
+        ConsoleGlyph(label: button),
+        SizedBox(width: style.surfaces.consoleSmallGap * 1.5),
+        Text(label, style: style.text.consoleRowDescription),
       ],
     );
+    final key = navKeyForHint(button);
+    if (key == null) return item;
+    return Touchable(target: TouchKey(key), child: item);
   }
 }

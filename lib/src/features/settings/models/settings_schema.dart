@@ -168,6 +168,7 @@ class CatDef {
     this.zone = 'System',
     this.browsable = false,
     this.listsApplications = false,
+    this.embedsGameConfig = false,
   });
 
   /// Sidebar zone label (AppStrings key).
@@ -179,6 +180,9 @@ class CatDef {
   /// The content is the list of the added applications instead of [rows].
   final bool listsApplications;
 
+  /// The content mounts the unified `GameConfigView(embedded: true)`.
+  final bool embedsGameConfig;
+
   /// Read-only category: every row (but headings) takes the focus even
   /// without an action, so the controller can scroll a page longer than the
   /// screen. A on such a row only plays the boundary sound.
@@ -186,6 +190,7 @@ class CatDef {
 
   /// Whether at least one row of this category is shown on [machine].
   bool isShown([MachineCapabilities machine = const MachineCapabilities()]) =>
+      embedsGameConfig ||
       listsApplications ||
       rows.any((row) => !row.isSectionHeading && row.isShown(machine));
 
@@ -198,13 +203,12 @@ class CatDef {
 }
 
 const settingsAccentChoices = <({String label, Color color})>[
-  (label: 'Cyan', color: Color(0xFF00E5FF)),
-  (label: 'Blue', color: Color(0xFF448AFF)),
-  (label: 'Purple', color: Color(0xFFB06CFF)),
-  (label: 'Green', color: Color(0xFF35D49A)),
-  (label: 'Orange', color: Color(0xFFFF7849)),
-  (label: 'Red', color: Color(0xFFFF4D67)),
-  (label: 'White', color: Color(0xFFF5F5F5)),
+  (label: 'Cyan Bazzite', color: Color(0xFF38BDF8)),
+  (label: 'Glacier Blue', color: Color(0xFF60A5FA)),
+  (label: 'Emerald', color: Color(0xFF34D399)),
+  (label: 'Amber', color: Color(0xFFFBBF24)),
+  (label: 'Coral', color: Color(0xFFFB7185)),
+  (label: 'Deck Violet', color: Color(0xFFA78BFA)),
 ];
 
 const settingsTileRatioChoices = <({String label, double ratio})>[
@@ -777,6 +781,13 @@ final List<CatDef> kSettingsSchema = [
   ]),
 
   // --- Zone: Games & apps ----------------------------------------------------
+  const CatDef(
+    'Performance & game profiles',
+    Icons.speed_rounded,
+    [],
+    zone: 'Games & apps',
+    embedsGameConfig: true,
+  ),
   CatDef('Library', Icons.videogame_asset_outlined, zone: 'Games & apps', [
     const RowDef('Sources', isSectionHeading: true),
     RowDef(

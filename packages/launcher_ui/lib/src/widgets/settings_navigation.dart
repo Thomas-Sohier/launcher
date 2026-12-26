@@ -84,17 +84,12 @@ class SidebarItem extends StatelessWidget {
           duration: context.motion.fast,
           height: settings.sidebarItemHeight,
           padding: settings.sidebarItemPadding,
-          decoration: style.surfaces.listRow(focused: focused),
+          decoration: style.surfaces.listRow(
+            focused: focused,
+            active: isCurrent,
+          ),
           child: Row(
             children: [
-              // Console marker for the open category.
-              AnimatedContainer(
-                duration: context.motion.fast,
-                width: settings.currentMarkerWidth,
-                height: settings.currentMarkerHeight,
-                decoration: settings.currentMarker(current: isCurrent),
-              ),
-              SizedBox(width: settings.sidebarMarkerGap),
               Icon(
                 icon,
                 size: settings.sidebarIconSize,
@@ -107,7 +102,7 @@ class SidebarItem extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: style.text.listItem.copyWith(
-                    color: isCurrent ? colors.accent : colors.onSurface,
+                    color: isCurrent ? colors.onSurface : colors.muted,
                   ),
                 ),
               ),

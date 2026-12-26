@@ -987,6 +987,10 @@ const _fr = <String, String>{
   'Blue': 'Bleu',
   'Purple': 'Violet',
   'White': 'Blanc',
+  'Cyan Bazzite': 'Cyan Bazzite',
+  'Glacier Blue': 'Bleu Glacier',
+  'Emerald': 'Émeraude',
+  'Deck Violet': 'Violet Deck',
   'Grid columns': 'Colonnes de la grille',
   'Tiles per row in a folder and in All software':
       'Tuiles par rangée dans un dossier et dans Tous les logiciels',
@@ -1082,7 +1086,7 @@ const _fr = <String, String>{
   'My additions': 'Mes ajouts',
   'Added to favourites': 'Ajoutée aux favoris',
   'Removed from favourites': 'Retirée des favoris',
-  'Informations': 'Informations',
+  'Information': 'Informations',
   'Remove from the list': 'Retirer de la liste',
   'Removed from the list': 'Retirée de la liste',
   'Close software': 'Fermer le logiciel',
@@ -1590,4 +1594,303 @@ const _fr = <String, String>{
   'Recently launched': 'Récemment lancés',
   'External storage': 'Stockage externe',
   'Internal': 'Interne',
+  // Bazzite UI iso-mockup quick menu headings & statuses.
+  'Screen & audio': 'Écran et audio',
+  'Cut': 'Coupé',
+  'Graphics engines': 'Moteurs graphiques',
+  'Live telemetry': 'Télémétrie en direct',
+  // Settings hub subtitles & sections.
+  'Unified Global and Per-game screen · same view as Game profile':
+      'Écran unifié Global et Par jeu · même vue que Profil du jeu',
+  'Automatic sources (Steam, Flatpak, emulation) and scanned game folders':
+      'Sources automatiques (Steam, Flatpak, émulation) et dossiers de jeux scannés',
+  'Visual list of applications, artwork and individual launch settings':
+      'Liste visuelle des applications, jaquettes et réglages de lancement individuels',
+  'Wi-Fi networks, band selection, access point pinning (BSSID), WireGuard and Bluetooth':
+      'Réseaux Wi-Fi, choix de bande, verrouillage de borne (BSSID), WireGuard et Bluetooth',
+  'Language, updates, service health, hardware info and Bazzite troubleshooting':
+      'Langue, mises à jour, santé des services, informations matérielles et dépannage Bazzite',
+  '8.8″ 60/144 Hz panel, smart dock, 80 % limit, AC/Battery profile and Auto Eco mode':
+      'Dalle 8,8″ 60/144 Hz, dock intelligent, limite 80 %, profil Secteur/Batterie et mode Éco auto',
+  'TrueStrike controllers, InputPlumber, Guide button, vibration and joystick LED rings':
+      'Manettes TrueStrike, InputPlumber, bouton Guide, vibrations et anneaux LED joysticks',
+  'System accent colour': 'Couleur d’accent du système',
+  'Applies uniformly to active tiles, segments, sliders, icons and Legion Go LED rings.':
+      'S’applique de manière uniforme aux tuiles actives, segments, jauges, icônes et anneaux LED Legion Go.',
+  'Night light': 'Mode nuit',
+  'Reduces blue light in the evening': 'Réduit la lumière bleue en soirée',
+  'User session': 'Session utilisateur',
+  'Local playtime tracking': 'Suivi du temps de jeu local',
+  'Records session duration for each application':
+      'Enregistre la durée des sessions pour chaque application',
+  'Automatic login at startup': 'Connexion automatique au démarrage',
+  'Opens the launcher directly without a login screen':
+      'Ouvre directement le launcher sans écran de session',
+  'Output and Legion Go speakers': 'Sortie et haut-parleurs Legion Go',
+  'Output device': 'Périphérique de sortie',
+  'Speakers': 'Haut-parleurs',
+  'Headphones': 'Casque',
+  'Master volume': 'Volume principal',
+  'Built-in speaker equalizer': 'Égaliseur haut-parleurs intégrés',
+  'Games & Voice': 'Jeux & Voix',
+  'Bass +': 'Basses +',
+  'Input and interface effects': 'Entrée et effets d’interface',
+  'Mute microphone': 'Couper le microphone',
+  'Synced with the quick menu': 'Synchronisé avec le menu rapide',
+  'Status bar and shortcuts': 'Barre d’état et raccourcis',
+  'Clock in the status bar': 'Horloge dans la barre d’état',
+  'Show date': 'Afficher la date',
+  'Show console battery': 'Afficher la batterie console',
+  'Show TrueStrike controller battery':
+      'Afficher la batterie des manettes TrueStrike',
+  'Shows left / right level (82/76 %) in the top bar':
+      'Affiche le niveau gauche / droite (82/76 %) dans la barre haute',
+  'Desktop mode button in the dock': 'Bouton Mode Bureau dans le dock',
+  'Adds quick access to the KDE Plasma desktop':
+      'Ajoute un accès rapide vers le bureau KDE Plasma',
+  'Airplane mode is turned on. Turn it off to show Wi-Fi networks.':
+      'Le mode avion est activé. Désactivez-le pour afficher les réseaux Wi-Fi.',
+  'No Wi-Fi adapter detected or NetworkManager inactive.':
+      'Aucun adaptateur Wi-Fi détecté ou NetworkManager inactif.',
+  'Wi-Fi is turned off. Turn it on above to list networks in range.':
+      'Le Wi-Fi est désactivé. Activez-le ci-dessus pour lister les réseaux à portée.',
+  'No Wi-Fi networks in range.': 'Aucun réseau Wi-Fi à portée.',
+  'WireGuard VPN': 'VPN WireGuard',
+  'Import a .conf configuration': 'Importez une configuration .conf',
+  'Import a .conf': 'Importer un .conf',
+  'From local storage': 'Depuis le stockage local',
+  'Import from phone': 'Importer via téléphone',
+  'Local transfer via QR code': 'Transfert local par QR code',
+  'Airplane mode is turned on. Turn it off to use Bluetooth.':
+      'Le mode avion est activé. Désactivez-le pour utiliser le Bluetooth.',
+  'Turn on Bluetooth above to manage your controllers and headsets.':
+      'Activez le Bluetooth ci-dessus pour gérer vos manettes et casques.',
+  'No saved Bluetooth devices.': 'Aucun périphérique Bluetooth enregistré.',
+  'Fixed': 'Fixe',
+  'Pinned AP': 'Borne figée',
+  'Auto AP': 'Borne auto',
+  'Details & AP': 'Détails & borne',
+  'Login required': 'Identifiant requis',
+  'In range': 'À portée',
+  'Auto roaming': 'Roaming auto',
+  // Settings row tiles & Library pages.
+  'Portrait': 'Portrait',
+  'Wide': 'Large',
+  'Media': 'Média',
+  'Apps': 'Apps',
+  'Configured applications': 'Applications configurées',
+  'No application in this category': 'Aucune application dans cette catégorie',
+  'Show all applications': 'Afficher toutes les applications',
+  'Local application': 'Application locale',
+  // Library hub.
+  'No automatic sources': 'Aucune source auto',
+  'Last scan': 'Dernier scan',
+  'At startup': 'Au démarrage',
+  'Just now': 'À l’instant',
+  'Steam library': 'Bibliothèque Steam',
+  'Automatic detection · ~/.local/share/Steam':
+      'Détection automatique · ~/.local/share/Steam',
+  'Applications and launchers installed via Flatpak':
+      'Applications et lanceurs installés via Flatpak',
+  'Emulation & ROMs': 'Émulation & ROMs',
+  'Configured emulators and system folders':
+      'Émulateurs et dossiers systèmes configurés',
+  'Desktop entries (.desktop)': 'Entrées bureau (.desktop)',
+  'Disabled by default · includes Linux system tools':
+      'Désactivé par défaut · inclut les outils système Linux',
+  'Local game folders': 'Dossiers de jeux locaux',
+  'No local folder configured. Add a directory containing your PC games or ROMs.':
+      'Aucun dossier local configuré. Ajoutez un répertoire contenant vos jeux PC ou ROMs.',
+  'Internal storage': 'Stockage interne',
+  'Add a game folder…': 'Ajouter un dossier de jeux…',
+  'Automatically scans Linux executables, AppImages and .exe files':
+      'Scanne automatiquement les exécutables Linux, AppImage et .exe',
+  'Windows & Steam execution': 'Exécution Windows & Steam',
+  'Windows executable runner (.exe)': 'Lanceur d’exécutables Windows (.exe)',
+  'Used to launch games from local folders on Bazzite':
+      'Utilisé pour lancer les jeux des dossiers locaux sous Bazzite',
+  'Close Steam after exiting a game': 'Fermer Steam après la sortie du jeu',
+  'Frees RAM as soon as a Steam title closes':
+      'Libère la RAM dès qu’un titre Steam est quitté',
+  'Maintenance': 'Maintenance',
+  'Rescan library now': 'Rescanner la bibliothèque maintenant',
+  'Re-indexes Steam, Flatpak, emulation and local folders':
+      'Réindexe Steam, Flatpak, l’émulation et vos dossiers locaux',
+  'Performance & game profiles': 'Perfs & profils jeux',
+  'TDP, frequency, OptiScaler, MAKO and per-game profiles':
+      'TDP, fréquence, OptiScaler, MAKO et profils par titre',
+  'By default': 'Par défaut',
+  // Controllers hub.
+  'Rings off': 'Anneaux éteints',
+  'White rings': 'Anneaux blancs',
+  'Synced to accent': 'Synchronisés à l’accent',
+  'Detected devices': 'Périphériques détectés',
+  'Open dedicated Controllers screen': 'Ouvrir l’écran dédié Manettes',
+  'Player order, Bluetooth pairing, button tester and calibration':
+      'Ordre des joueurs, appairage Bluetooth, testeur de touches et calibrage',
+  'Emulation and buttons': 'Émulation et boutons',
+  'Default virtual controller (InputPlumber)':
+      'Manette virtuelle par défaut (InputPlumber)',
+  'DualSense (Gyro + touchpad)': 'DualSense (Gyro + pavé)',
+  'DualSense mode exposes the Legion Go native gyroscope and right touchpad to supported games.':
+      'Le mode DualSense expose le gyroscope natif et le pavé tactile droit de la Legion Go aux jeux compatibles.',
+  'Launcher Guide button': 'Bouton Guide du launcher',
+  'Short press to open the in-game overlay':
+      'Appui court pour ouvrir l’overlay en jeu',
+  'Right touchpad active in launcher':
+      'Pavé tactile droit actif dans le launcher',
+  'Moves the cursor in menus and desktop windows':
+      'Déplace le curseur dans les menus et fenêtres bureau',
+  'Gyroscope enabled by default': 'Gyroscope actif par défaut',
+  'Haptics and Legion Go LED rings': 'Retour haptique et anneaux LED Legion Go',
+  'Vibration intensity': 'Intensité des vibrations',
+  'Strong': 'Fort',
+  'Joystick LEDs (RGB rings)': 'LEDs des joysticks (anneaux RGB)',
+  'Accent color': 'Couleur d’accent',
+  'Built-in · Detachable L/R controllers':
+      'Intégré · Contrôleurs détachables L/R',
+  'Bluetooth wireless controller': 'Manette sans fil Bluetooth',
+  'Docked': 'Sur rails',
+  // Power & display hub.
+  'Legion Go display (8.8″) and dock': 'Écran Legion Go (8,8″) et dock',
+  'Default resolution': 'Résolution par défaut',
+  'Native refresh rate': 'Fréquence d’écran native',
+  'Turns off the internal display and routes audio to HDMI when an external display is detected':
+      'Éteint l’écran interne et bascule l’audio sur HDMI dès qu’un écran externe est détecté',
+  'Idle on the home screen · the console stays awake':
+      'Inactivité sur l’accueil · la console reste allumée',
+  'Automatic sleep': 'Mise en veille automatique',
+  'On battery after the screen turns off':
+      'Sur batterie après extinction de l’écran',
+  'Battery and fan': 'Batterie et ventilation',
+  'Limit charge to 80 %': 'Limiter la charge à 80 %',
+  'Preserves battery health while the Legion Go stays plugged in or docked':
+      'Préserve la batterie lorsque la Legion Go reste branchée ou sur dock',
+  'Not supported on this machine': 'Non pris en charge sur cette machine',
+  'Fan curve (Z1 Extreme)': 'Courbe de ventilation (Z1 Extreme)',
+  'Quiet': 'Silencieux',
+  'Low battery warning (console)': 'Alerte batterie faible (console)',
+  'Low battery warning (TrueStrike controllers)':
+      'Alerte batterie faible (manettes TrueStrike)',
+  'Monitors the left and right controllers separately':
+      'Surveille séparément les contrôleurs gauche et droit',
+  'Automatic AC / Battery switching': 'Bascule automatique Secteur / Batterie',
+  'Adjusts TDP and refresh rate based on power source (per-game profiles take priority)':
+      'Ajuste TDP et fréquence d’écran selon l’alimentation (les profils par jeu gardent la priorité)',
+  'TDP on AC': 'TDP sur secteur',
+  'Refresh rate on AC': 'Fréquence sur secteur',
+  'TDP on battery': 'TDP sur batterie',
+  'Refresh rate on battery': 'Fréquence sur batterie',
+  'Automatic Eco mode': 'Mode Éco automatique',
+  'Enable Eco mode below a battery threshold':
+      'Activer le mode Éco sous un seuil de batterie',
+  'Automatically caps power and frame rate to finish your session':
+      'Plafonne automatiquement la puissance et les IPS pour finir sa session',
+  'Trigger threshold': 'Seuil de déclenchement',
+  'TDP cap in Eco mode': 'Plafond TDP en mode Éco',
+  'Frame rate limit in Eco mode': 'Limite d’images en mode Éco',
+  'Open performance & game profiles': 'Ouvrir Perfs & profils jeux',
+  'Manual TDP settings, GPU clock, OptiScaler, MAKO and per-game profiles':
+      'Réglages TDP manuels, horloge GPU, OptiScaler, MAKO et profils par titre',
+  // System hub.
+  'Launcher settings reset': 'Paramètres du launcher réinitialisés',
+  'Language and updates': 'Langue et mises à jour',
+  'Interface language': 'Langue de l’interface',
+  'Service health': 'Santé des services',
+  'Bazzite troubleshooting': 'Dépannage Bazzite',
+  'Restart Wi-Fi driver': 'Redémarrer le pilote Wi-Fi',
+  'Reloads the MT7922 card if no network responds':
+      'Recharge la carte MT7922 si aucun réseau ne répond plus',
+  'Reset controller (InputPlumber)': 'Réinitialiser la manette (InputPlumber)',
+  'Reconnects virtual controllers and restores profiles':
+      'Reconnecte les contrôleurs virtuels et restaure les profils',
+  'Terminates a stuck Steam client in the background':
+      'Termine un client Steam bloqué en arrière-plan',
+  'Export configuration backup': 'Exporter une sauvegarde de la configuration',
+  'Copies settings, per-game profiles and history to ~/Backups':
+      'Copie réglages, profils par jeu et historique vers ~/Backups',
+  'View system logs': 'Consulter les journaux système',
+  'Shows recent launcher and Gamescope events':
+      'Affiche les derniers événements du launcher et de Gamescope',
+  'Confirm settings reset?': 'Confirmer la réinitialisation des paramètres ?',
+  'All launcher settings will return to factory defaults. Your games, profiles and saves are kept.':
+      'Tous les réglages du launcher reviendront aux valeurs d’usine. Vos jeux, profils et sauvegardes sont conservés.',
+  'Reset launcher settings': 'Réinitialiser les paramètres du launcher',
+  'Restores factory defaults without touching installed games':
+      'Restaure les réglages d’usine sans toucher aux jeux installés',
+  // Wi-Fi network page.
+  'Gaming stability and radio band': 'Stabilité en jeu et bande radio',
+  'Forcing a band avoids drops when the access point automatically switches between 2.4 GHz, 5 GHz and 6 GHz.':
+      'Forcer une bande évite les coupures lorsque la borne bascule automatiquement entre 2,4 GHz, 5 GHz et 6 GHz.',
+  'Stay on this access point (pin BSSID)':
+      'Rester sur cette borne (figer le BSSID)',
+  'Pinned access point · no roaming to other access points':
+      'Borne figée · aucune recherche d’autre borne',
+  'May automatically switch to another access point':
+      'Peut basculer automatiquement vers un autre point d’accès',
+  'Hide access point pinning explanation':
+      'Masquer l’explication sur le verrouillage de borne',
+  'Why pin the access point on Legion Go / MT7922?':
+      'Pourquoi figer la borne sur Legion Go / MT7922 ?',
+  'A network often has several access points (one per band or repeater). While gaming or streaming with Moonlight, searching for a better access point causes stutters — and can even hang some Wi-Fi chips (MT7922) until a reboot.':
+      'Un réseau possède souvent plusieurs bornes (une par bande ou par répéteur). En jeu ou en streaming Moonlight, la recherche d’une meilleure borne provoque des saccades — et peut même bloquer certaines puces Wi-Fi (MT7922) jusqu’au redémarrage.',
+  'Turn this option off if you move to another room or change routers.':
+      'Désactivez cette option si vous changez de pièce ou de routeur.',
+  'Link information': 'Informations de liaison',
+  'Band & channel': 'Bande & canal',
+  'IPv4 address': 'Adresse IPv4',
+  'Access point (BSSID)': 'Borne (BSSID)',
+  'Pinned': 'Figée',
+  'Auto-connect': 'Connexion automatique',
+  'Automatically reconnects whenever this network is in range':
+      'Se reconnecte automatiquement dès que ce réseau est à portée',
+  'Reassociate on selected band': 'Réassocier sur la bande choisie',
+  'Forces a new radio association on the selected band':
+      'Force une nouvelle association radio sur la bande sélectionnée',
+  'Forget this network': 'Oublier ce réseau',
+  'Deletes the password, preferred band and pinned access point':
+      'Supprime le mot de passe, la bande préférée et la borne figée',
+  // GameConfigView.
+  'Power mode': 'Mode d’énergie',
+  'Manual GPU clock': 'Horloge GPU manuelle',
+  'SMT (logical threads)': 'SMT (Threads logiques)',
+  'Image filter': 'Filtre d’image',
+  'FSR sharpness': 'Netteté FSR',
+  'Stats (MangoHud)': 'Statistiques (MangoHud)',
+  'Colour vibrance': 'Éclat des couleurs',
+  'Stick deadzone': 'Zone morte des sticks',
+  'Right paddle R4': 'Palette droite R4',
+  'Unlimited': 'Illimité',
+  'Sharp': 'Net',
+  'Integer': 'Entier',
+  'Screen': 'Écran',
+  'Paddle': 'Palette',
+  'Controller': 'Manette',
+  'Restore': 'Rétablir',
+  'Modified for this game': 'Modifié pour ce jeu',
+  'Inherited from global profile': 'Hérité du profil global',
+  'Power and pacing': 'Alimentation et cadence',
+  'CPU and GPU': 'Processeur et GPU',
+  'Locks the GPU clock to avoid fluctuations':
+      'Verrouille la fréquence GPU pour éviter les variations',
+  'Active pipeline': 'Chaîne active',
+  'OptiScaler (on launch)': 'OptiScaler (au lancement)',
+  'Resolution ratio': 'Ratio de résolution',
+  'MAKO (frame generation)': 'MAKO (génération d’images)',
+  'Enable MAKO': 'Activer MAKO',
+  'Frame generation controlled live from the quick menu':
+      'Génération d’images pilotable en direct depuis le menu rapide',
+  'Multiplier': 'Multiplicateur',
+  'Overlay and colour': 'Superposition et couleurs',
+  'Type exposed to the game': 'Type exposé au jeu',
+  'Activation': 'Activation',
+  'Sensitivity': 'Sensibilité',
+  'Back paddles (Legion Go / Deck)': 'Palettes arrière (Legion Go / Deck)',
+  'Select a game above to compare its overrides against the global profile.':
+      'Sélectionnez un jeu ci-dessus pour comparer ses surcharges au profil global.',
+  'This game fully inherits the global profile.':
+      'Ce jeu utilise intégralement le profil global.',
+  'Reset all to global profile': 'Tout réinitialiser au profil global',
+  'Global (default)': 'Global (défaut)',
+  'Full-screen view': 'Vue plein écran',
 };

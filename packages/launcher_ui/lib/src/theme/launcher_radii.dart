@@ -24,9 +24,28 @@ class LauncherRadii {
   /// Toast pill.
   double get toast => 14 * unit;
 
+  // --- Console design-system radii (handoff) --------------------------------
+
+  /// Internal segmented pills, small buttons and compact badges.
+  double get sm => 6 * unit;
+
+  /// Settings rows, sliders, steppers, toggles, quick tiles and sidebar items.
+  double get md => 10 * unit;
+
+  /// Card containers (profile, active network, groups) and home covers.
+  double get lg => 12 * unit;
+
+  /// Centered modal panels (Options, Power).
+  double get xl => 16 * unit;
+
   BorderRadius get borderSmall => BorderRadius.circular(small);
   BorderRadius get borderRow => BorderRadius.circular(row);
   BorderRadius get borderPanel => BorderRadius.circular(panel);
+
+  BorderRadius get borderSm => BorderRadius.circular(sm);
+  BorderRadius get borderMd => BorderRadius.circular(md);
+  BorderRadius get borderLg => BorderRadius.circular(lg);
+  BorderRadius get borderXl => BorderRadius.circular(xl);
 
   /// Fully rounded ends for an element [height] tall.
   BorderRadius pill(double height) => BorderRadius.circular(height / 2);

@@ -1,9 +1,9 @@
-// The console selection frame: a cyan outline drawn just outside the focused
-// element, with a slow colour pulse and a short "pop" when focus arrives.
+// The controller focus frame: a crisp white outline drawn just outside the
+// focused element with a subtle accent halo and a short "pop" when focus
+// arrives. Strictly distinct from active accent states.
 // The frame and its child can also lift while focused, go down when
 // activated and nudge against an edge ([FocusFeedback]); those are paint
 // transforms: nothing is rebuilt or laid out again.
-// The pulse breathes a few times then rests, so an idle screen draws nothing.
 // Shared by the home tiles, the dock, the Guide menu and the settings lists so
 // every screen speaks the same focus language.
 
@@ -175,7 +175,7 @@ class _FocusFrameState extends State<FocusFrame> with TickerProviderStateMixin {
       _pulseDone = false;
       return;
     }
-    if (!_pulses) {
+    if (!_pulses || _pulsePasses <= 0) {
       _pulse
         ..stop()
         ..value = 0;
@@ -264,10 +264,12 @@ class _FramePainter extends CustomPainter {
       ..strokeWidth = focus.thickness
       ..color = focus.line(t, opacity);
     canvas.drawRRect(rrect, paint);
-    paint
-      ..strokeWidth = focus.coreWidth
-      ..color = focus.core(t, opacity);
-    canvas.drawRRect(rrect, paint);
+    if (focus.coreWidth > 0) {
+      paint
+        ..strokeWidth = focus.coreWidth
+        ..color = focus.core(t, opacity);
+      canvas.drawRRect(rrect, paint);
+    }
   }
 
   @override

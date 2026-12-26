@@ -104,15 +104,91 @@ class _StatusBarHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(statusBarPrefsProvider);
+    if (prefs.showNetwork) {
+      ref.watch(wireGuardFollowerProvider);
+    }
+    final wireGuardTunnel = prefs.showNetwork
+        ? ref.watch(
+            wireGuardProvider.select(
+              (state) => state.tunnels
+                  .where((tunnel) => tunnel.isUp)
+                  .firstOrNull
+                  ?.name,
+            ),
+          )
+        : null;
+    final showFilters = ref.watch(
+      focusProvider.select((s) => !s.isFolderOpen && s.sections.length > 1),
+    );
     return StatusBar(
       prefs: prefs,
       metrics: metrics,
+      wireGuardTunnel: wireGuardTunnel,
+      centerSlot: showFilters ? const _SectionFilterBar() : null,
       // Each item subscribes on its own: a battery tick rebuilds only it, and
       // a hidden item does not keep its poller running.
       controllerBatteriesSlot: _ControllerBatteriesSlot(metrics: metrics),
       networkSlot: const _NetworkSlot(),
       batterySlot: _OwnBatterySlot(metrics: metrics),
       now: ref.watch(clockProvider),
+    );
+  }
+}
+
+class _SectionFilterBar extends ConsumerWidget {
+  const _SectionFilterBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sections = ref.watch(focusProvider.select((s) => s.sections));
+    final activeIndex = ref.watch(focusProvider.select((s) => s.sectionIndex));
+    if (sections.length <= 1) return const SizedBox.shrink();
+    final style = context.style;
+    final colors = style.colors;
+    final surfaces = style.surfaces;
+    return DecoratedBox(
+      decoration: surfaces.consoleCard(
+        focused: false,
+        fill: colors.surface,
+        idleBorder: colors.borderSubtle,
+        borderRadius: style.radii.borderMd,
+      ),
+      child: Padding(
+        padding: surfaces.consoleTrackPadding,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (index, section) in sections.indexed) ...[
+              if (index > 0) SizedBox(width: surfaces.consoleSmallGap),
+              GestureDetector(
+                onTap: () =>
+                    ref.read(focusProvider.notifier).selectSection(index),
+                child: DecoratedBox(
+                  decoration: surfaces.consoleSegment(
+                    selected: index == activeIndex,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: surfaces.consoleInlineGap * 1.5,
+                      vertical: surfaces.consoleSmallGap * 1.1,
+                    ),
+                    child: Text(
+                      section.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.text.consoleSegmentLabel.copyWith(
+                        color: index == activeIndex
+                            ? colors.accentOn
+                            : colors.segmentInactiveText,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

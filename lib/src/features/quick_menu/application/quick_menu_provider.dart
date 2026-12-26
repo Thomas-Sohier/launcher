@@ -19,6 +19,31 @@ import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 /// The menu, or null while it is closed.
 final quickMenuStateProvider = modalSliceProvider<QuickMenuState>();
 
+/// Initial visible row when opening on Tab 1 (`QuickMenuTab.controls`),
+/// falling back to [QuickRow.brightness] before hardware values load.
+QuickItem initialControlRow(QuickMachine machine) {
+  final lines = quickControlsLines(machine);
+  return lines.isEmpty ? QuickRow.brightness : lines.first.first;
+}
+
+/// Switches [menu] to [nextTab] and clamps selection to a visible row of the
+/// destination tab so focus is never left on a hidden row.
+QuickMenuState resolveTabSelection(
+  QuickMenuState menu,
+  QuickMenuTab nextTab,
+  QuickMachine machine, {
+  required Set<QuickSubMenu> subMenus,
+  bool preferProfile = false,
+}) {
+  final nextMenu = menu.copyWith(tab: nextTab);
+  final nextLines = quickTabLines(nextMenu, machine, subMenus: subMenus);
+  final target = preferProfile
+      ? (nextLines.where((line) => line.first.inProfile).firstOrNull?.first ??
+            nextMenu.clampedTo(nextLines))
+      : nextMenu.clampedTo(nextLines);
+  return nextMenu.at(target);
+}
+
 /// Highlighted row, or null while the menu is closed.
 final quickMenuProvider = Provider<QuickItem?>(
   (ref) => ref.watch(quickMenuStateProvider)?.selected,
