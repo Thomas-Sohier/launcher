@@ -21,6 +21,11 @@ abstract interface class GameLibraryPort {
   /// game is the platform's business: an `.exe`, a native binary, an `.app`.
   Future<List<GameExecutable>> scan(List<String> folders);
 
+  /// Programs lying in the usual places of this platform (games, downloads,
+  /// desktop), whatever the folders picked: what Settings › Applications
+  /// offers to add. Sorted by title; empty rather than an error.
+  Future<List<GameExecutable>> suggestions();
+
   /// How [game] is started on this platform.
   ApplicationLaunchSpec launchSpec(GameExecutable game);
 
@@ -45,6 +50,9 @@ class UnsupportedGameLibrary implements GameLibraryPort {
   @override
   Future<List<GameExecutable>> scan(List<String> folders) async =>
       throw _unsupported;
+
+  @override
+  Future<List<GameExecutable>> suggestions() async => const [];
 
   @override
   ApplicationLaunchSpec launchSpec(GameExecutable game) => throw _unsupported;

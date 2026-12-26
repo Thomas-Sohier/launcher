@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/i18n/strings.dart';
@@ -33,11 +34,20 @@ final settingsHintsProvider = Provider.autoDispose<ValueList<SettingsHint>>(
       ),
       _ => null,
     },
+    installed: switch (ref.watch(settingsNavProvider)) {
+      SettingsNavState(subPage: AddApplicationSubPage(), :final rowIndex?) =>
+        ref
+            .watch(installedApplicationsProvider)
+            .value
+            ?.elementAtOrNull(rowIndex),
+      _ => null,
+    },
   ),
 );
 
 /// The hints under the cursor; [connection] is the row of a connection list,
-/// [wifiPage] the network whose page is open.
+/// [wifiPage] the network whose page is open, [installed] the application of
+/// the list one is added from (null on "Choose a file…").
 ValueList<SettingsHint> settingsHints(
   SettingsNavState nav,
   SettingsStructure structure,
@@ -45,7 +55,19 @@ ValueList<SettingsHint> settingsHints(
   AppStrings strings, {
   ConnectionEntry? connection,
   WifiPage? wifiPage,
+  InstalledApplication? installed,
 }) {
+  if (nav.subPage is AddApplicationSubPage) {
+    return ValueList([
+      if (installed == null)
+        (button: 'A', label: strings.text('Choose'))
+      else if (installed.status == InstalledStatus.available)
+        (button: 'A', label: strings.text('Add')),
+      if (installed != null)
+        (button: 'Y', label: strings.text('Choose a file…')),
+      (button: 'B', label: strings.text('Back')),
+    ]);
+  }
   if (nav.subPage is WifiNetworkSubPage) {
     final item = wifiPage?.items.elementAtOrNull(nav.rowIndex ?? 0);
     final action = wifiPage?.actionLabel(item);
@@ -161,6 +183,7 @@ String? _actionLabel(
       };
     case GameFoldersSubPage():
       return rowIndex == 0 ? 'Add' : 'Remove';
+    case AddApplicationSubPage():
     case GameConfigSubPage():
     case ConnectionsSubPage():
     case WifiNetworkSubPage():

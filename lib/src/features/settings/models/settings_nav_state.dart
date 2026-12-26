@@ -27,6 +27,19 @@ final class ApplicationSubPage extends SettingsSubPage {
   int get hashCode => Object.hash(id, returnRow);
 }
 
+/// Applications › Add an application: the installed applications, then
+/// "Choose a file…".
+final class AddApplicationSubPage extends SettingsSubPage {
+  const AddApplicationSubPage(super.returnRow);
+
+  @override
+  bool operator ==(Object other) =>
+      other is AddApplicationSubPage && returnRow == other.returnRow;
+
+  @override
+  int get hashCode => returnRow;
+}
+
 /// Library › Game folders: "Add a folder…", then the folders.
 final class GameFoldersSubPage extends SettingsSubPage {
   const GameFoldersSubPage(super.returnRow);

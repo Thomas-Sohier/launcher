@@ -88,7 +88,8 @@ class _ApplicationPageState extends ConsumerState<ApplicationPage> {
             ),
             SubPageHeader(
               cover: ApplicationCover(
-                entry: entry,
+                title: entry.title,
+                picture: entry.icon,
                 size: context.style.settings.headerCoverSize,
               ),
               title: entry.title,

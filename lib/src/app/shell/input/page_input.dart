@@ -7,6 +7,7 @@ import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/models/sound_effect.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_actions.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_diagnostics_provider.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
@@ -107,6 +108,8 @@ class SettingsInput extends ShellInput {
             switch (subPage) {
               case ApplicationSubPage(:final id):
                 _activateApplicationRow(id, kApplicationRows[rowIndex]);
+              case AddApplicationSubPage():
+                _addApplication(rowIndex);
               case GameFoldersSubPage():
                 _activateFolderRow(rowIndex);
               case GameConfigSubPage():
@@ -145,6 +148,8 @@ class SettingsInput extends ShellInput {
             subPage: ConnectionsSubPage(:final list),
           ):
             _forgetConnection(list, rowIndex);
+          case ContentCursor(subPage: AddApplicationSubPage()):
+            _browseApplication();
           case ContentCursor(subPage: HealthSubPage()):
             sfx(SoundEffect.select);
             run(ref.read(systemHealthProvider.notifier).refresh());
@@ -252,11 +257,29 @@ class SettingsInput extends ShellInput {
     }
   }
 
+  /// An installed application is added and the list stays, to add another; the
+  /// row after the last one opens the file browser.
+  void _addApplication(int index) {
+    final installed = ref.read(installedApplicationsProvider).value;
+    final application = installed?.elementAtOrNull(index);
+    if (application == null) return _browseApplication();
+    if (application.status != InstalledStatus.available) {
+      return sfx(SoundEffect.boundary);
+    }
+    sfx(SoundEffect.select);
+    run(ref.read(settingsActionsProvider).addInstalledApplication(application));
+  }
+
+  void _browseApplication() {
+    sfx(SoundEffect.select);
+    run(ref.read(filePanelProvider.notifier).open(FolderPicker.application));
+  }
+
   /// Row 0 adds an application, the others open theirs.
   void _activateApplicationList(int index) {
     sfx(SoundEffect.select);
     if (index == 0) {
-      run(ref.read(filePanelProvider.notifier).open(FolderPicker.application));
+      ref.read(settingsNavProvider.notifier).openAddApplication();
       return;
     }
     final entry = ref
@@ -506,6 +529,9 @@ class FileBrowserInput extends ShellInput {
         }
       case FolderPicker.application:
         await actions.addApplication(path);
+        if (ref.read(settingsNavProvider).subPage is AddApplicationSubPage) {
+          nav.closeSubPage();
+        }
         final state = ref.read(settingsNavProvider);
         final entries = ref.read(configProvider).value?.allEntries ?? const [];
         final at = entries.indexWhere((e) => e.id == manualEntryId(path));

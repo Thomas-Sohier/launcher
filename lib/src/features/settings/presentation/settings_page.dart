@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/health_page.dart';
 import 'package:switch_launcher/src/features/diagnostics/presentation/log_viewer_page.dart';
 import 'package:switch_launcher/src/features/game_config/presentation/game_config_page.dart';
@@ -32,6 +33,7 @@ typedef SettingsPreview = ({
   FilePanel? browser,
   List<ConnectionEntry>? connections,
   WifiPage? wifiPage,
+  List<InstalledApplication>? installed,
 });
 
 class SettingsPage extends StatelessWidget {
@@ -147,6 +149,10 @@ class _SettingsContentHost extends ConsumerWidget {
                 fixedNav: fixed,
                 entry: entry,
               ),
+              AddApplicationSubPage() => AddApplicationList(
+                fixedNav: fixed,
+                fixedInstalled: preview?.installed,
+              ),
               GameFoldersSubPage() => GameFoldersList(
                 fixedNav: fixed,
                 folders: settings.sources.gameFolders,
@@ -241,6 +247,9 @@ class _SettingsHintHost extends ConsumerWidget {
             preview.nav.rowIndex ?? 0,
           ),
           wifiPage: preview.wifiPage,
+          installed: preview.installed?.elementAtOrNull(
+            preview.nav.rowIndex ?? 0,
+          ),
         ),
         null => ref.watch(settingsHintsProvider),
       },

@@ -134,6 +134,8 @@ Le rendu est une **inspiration fonctionnelle et visuelle de type réplica**, san
   oui/non bascule directement sur **A**.
 - *Applications* liste dans la page les applications ajoutées ; **A** ouvre un
   sous-écran avec toute la configuration de l'entrée, **B** revient à la liste.
+  *Ajouter une application…* ouvre la liste de ce qui est installé (Flatpak,
+  `.desktop`, programmes), puis le navigateur de fichiers en dernier recours.
 - *Connexions* règle le Wi-Fi, le Bluetooth et les tunnels WireGuard de la
   machine : interrupteurs, puis une liste par sorte (**A** connecte ou
   déconnecte, **Y** oublie après confirmation). Un réseau Wi-Fi enregistré a sa

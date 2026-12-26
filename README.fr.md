@@ -287,8 +287,13 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   macOS) et des jaquettes locales (`cover`, `poster`, `boxart`, `folder`, nom du
   jeu, `icon`).
 - **Applications ajoutées à la main** : *Paramètres › Applications* liste vos
-  applications (vignette, nom, commande). *Ajouter une application…* choisit un
-  fichier exécutable ou `.desktop`. **A** sur une application ouvre sa page :
+  applications (vignette, nom, commande). *Ajouter une application…* propose
+  dans une seule liste les Flatpak, les entrées du bureau (`.desktop`) et les
+  programmes (`.exe` si `exe_runner` est réglé, `.AppImage`) trouvés dans
+  `~/Games`, `~/Applications`, vos téléchargements et votre bureau. **A** ajoute
+  sans quitter la liste ; ce qui a déjà sa tuile est signalé. Pour le reste,
+  *Choisir un fichier…* (**Y**, ou dernière ligne) ouvre le navigateur : fichier
+  exécutable ou `.desktop`. **A** sur une application ouvre sa page :
   - *Identité* : nom, sous-titre, badge (au clavier virtuel), image
     (**Y** la retire) ;
   - *Lancement* : fichier (le remplacer change aussi nom, commande et dossier),

@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
@@ -150,6 +151,10 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       ref.read(settingsProvider).sources.gameFolders.length + 1,
       (i) => i,
     ),
+    AddApplicationSubPage() => List.generate(
+      (ref.read(installedApplicationsProvider).value?.length ?? 0) + 1,
+      (i) => i,
+    ),
     GameConfigSubPage() => const [],
     LogViewerSubPage() => const [],
     HealthSubPage() => List.generate(
@@ -188,6 +193,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     final editable = switch (cursor.subPage) {
       null || SubMenuSubPage() => state.row?.editor != null,
       ApplicationSubPage() => kApplicationRows[cursor.rowIndex].editor != null,
+      AddApplicationSubPage() ||
       GameFoldersSubPage() ||
       GameConfigSubPage() ||
       ConnectionsSubPage() ||
@@ -227,6 +233,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
                 direction,
                 large: large,
               );
+      case AddApplicationSubPage():
       case GameFoldersSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():
@@ -327,6 +334,9 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
     if (_entry(id) == null) return false;
     return _open((row) => ApplicationSubPage(id, row));
   }
+
+  /// Opens the list an application is added from.
+  bool openAddApplication() => _open(AddApplicationSubPage.new);
 
   /// Opens the list of game folders, from its row.
   bool openGameFolders() => _open(GameFoldersSubPage.new);
@@ -465,6 +475,7 @@ class SettingsNavNotifier extends Notifier<SettingsNavState> {
       case null when state.category.listsApplications:
         _clampRow(config.allEntries.length);
       case ApplicationSubPage():
+      case AddApplicationSubPage():
       case GameConfigSubPage():
       case ConnectionsSubPage():
       case WifiNetworkSubPage():

@@ -158,6 +158,10 @@ catégorie dans le panneau de contenu ; la barre latérale reste.
   (`ApplicationPage`). Ses lignes viennent de `kApplicationRows`
   (`application_schema.dart`) et réutilisent `SettingRow` ; les valeurs à
   plusieurs choix passent par `RowEditor<MenuEntry>`.
+- `AddApplicationSubPage` : ce qui est installé (`AddApplicationList`), puis
+  « Choisir un fichier… ». `installedApplicationsProvider` réunit les sources
+  Flatpak et `.desktop` (`AppSourcePort`, même désactivées) et
+  `GameLibraryPort.suggestions`, relues à chaque ouverture de la page.
 - `GameFoldersSubPage` : les dossiers de jeux.
 - `ConnectionsSubPage` : une liste de *Connexions* (Wi-Fi, Bluetooth ou
   WireGuard).

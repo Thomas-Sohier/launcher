@@ -27,9 +27,11 @@ import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/battery/presentation/system_status_strip.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_device.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_order.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_organizer.dart';
 import 'package:switch_launcher/src/features/catalog/application/catalog_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/catalog/models/catalog_folder_node.dart';
@@ -936,6 +938,7 @@ void main() {
     String language = 'en',
     List<ConnectionEntry>? connections,
     WifiPage? wifiPage,
+    List<InstalledApplication>? installed,
     ConnectivityStatus radios = ConnectivityStatus.unavailable,
     WifiState wifi = const WifiUnavailable(),
     BluetoothState bluetooth = const BluetoothUnavailable(),
@@ -992,6 +995,7 @@ void main() {
           browser: browser,
           connections: connections,
           wifiPage: wifiPage,
+          installed: installed,
         ),
       ),
     );
@@ -2304,6 +2308,80 @@ void main() {
     screenSize: screenSize,
   );
   const nightjar = ApplicationSubPage('manual-nightjar', 1);
+
+  // The list an application is added from.
+  InstalledApplication found(
+    CatalogSourceKind kind,
+    String title, {
+    String? art,
+    String? path,
+    InstalledStatus status = InstalledStatus.available,
+  }) => InstalledApplication(
+    kind: kind,
+    application: SourceApplication(
+      sourceId: path ?? title,
+      title: title,
+      launchSpec: const ApplicationLaunchSpec(executable: 'x'),
+    ),
+    artwork: art == null ? null : '$_artDir/$art.png',
+    status: status,
+  );
+  final installed = [
+    found(CatalogSourceKind.flatpak, 'Dolphin', art: 'dolphin'),
+    found(CatalogSourceKind.desktop, 'Firefox', art: 'firefox'),
+    found(
+      CatalogSourceKind.pcGame,
+      'Hollow Knight',
+      path: '/home/thomas/Games/Hollow Knight/hollow_knight.exe',
+    ),
+    found(
+      CatalogSourceKind.flatpak,
+      'Kodi',
+      art: 'kodi',
+      status: InstalledStatus.added,
+    ),
+    found(CatalogSourceKind.desktop, 'Longshot Launcher'),
+    found(
+      CatalogSourceKind.flatpak,
+      'RetroArch',
+      art: 'retroarch',
+      status: InstalledStatus.automatic,
+    ),
+    found(CatalogSourceKind.flatpak, 'VacuumTube'),
+  ];
+  for (final (name, title, rowIndex, list) in [
+    ('settings_add_application', 'add an application', 2, installed),
+    (
+      'settings_add_application_file',
+      'add an application, file browser row',
+      installed.length,
+      installed,
+    ),
+    (
+      'settings_add_application_empty',
+      'add an application, nothing installed',
+      0,
+      const <InstalledApplication>[],
+    ),
+  ]) {
+    testWidgets(
+      '$title 1920x1080',
+      (t) => capture(
+        t,
+        '${name}_1920x1080',
+        1920,
+        1080,
+        settings(
+          categoryIndex: catIndex('Applications'),
+          onContent: true,
+          rowIndex: rowIndex,
+          subPage: const AddApplicationSubPage(0),
+          installed: list,
+          language: 'fr',
+        ),
+      ),
+    );
+  }
 
   for (final (name, title, page) in [
     ('settings_applications', 'applications list', applicationsPage()),

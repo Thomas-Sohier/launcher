@@ -29,6 +29,9 @@ import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 /// In-memory file system: each folder maps to its subfolders.
 class _FakeLibrary implements GameLibraryPort, FileBrowserPort {
   @override
+  Future<List<GameExecutable>> suggestions() async => const [];
+
+  @override
   Future<List<String>> applicationRoots() async => const [];
 
   _FakeLibrary({

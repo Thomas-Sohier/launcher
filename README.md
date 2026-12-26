@@ -267,8 +267,13 @@ their respective publishers; no game is provided with this project.</sub>
   `wine`/`umu-run`, `.app` on macOS), and so are local covers (`cover`,
   `poster`, `boxart`, `folder`, the game's name, `icon`).
 - **Applications added by hand**: *Settings › Applications* lists your
-  applications (thumbnail, name, command). *Add an application…* picks an
-  executable or `.desktop` file. **A** on an application opens its page:
+  applications (thumbnail, name, command). *Add an application…* offers in
+  a single list the Flatpaks, the desktop entries (`.desktop`) and the programs
+  (`.exe` when `exe_runner` is set, `.AppImage`) found in `~/Games`,
+  `~/Applications`, your downloads and your desktop. **A** adds one without
+  leaving the list; what already has a tile is marked. For anything else, *Choose
+  a file…* (**Y**, or the last row) opens the browser: an executable or
+  `.desktop` file. **A** on an application opens its page:
   - *Identity*: name, subtitle, badge (with the virtual keyboard), picture
     (**Y** removes it);
   - *Launch*: file (replacing it also changes the name, command and folder),

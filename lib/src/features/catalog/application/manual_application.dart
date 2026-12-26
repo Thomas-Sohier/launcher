@@ -14,13 +14,16 @@ import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Stable id of the entry added for [path]: its readable name, then the
 /// FNV-1a hash of the whole path so two files with the same name stay apart.
-String manualEntryId(String path) {
+String manualEntryId(String path) =>
+    entryIdFor(p.basenameWithoutExtension(path), path);
+
+/// The same for anything called [title] and told apart by [key].
+String entryIdFor(String title, String key) {
   var hash = 0x811c9dc5;
-  for (final byte in utf8.encode(path)) {
+  for (final byte in utf8.encode(key)) {
     hash = ((hash ^ byte) * 0x01000193) & 0xffffffff;
   }
-  final name = p
-      .basenameWithoutExtension(path)
+  final name = title
       .toLowerCase()
       .replaceAll(RegExp('[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');

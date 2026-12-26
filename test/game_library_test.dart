@@ -409,6 +409,38 @@ void main() {
       skip: _posix,
     );
 
+    test('suggestions: .exe and AppImages of the usual places', () async {
+      final home = Directory.systemTemp.createTempSync('suggestions');
+      addTearDown(() => home.deleteSync(recursive: true));
+      Directory('${home.path}/.config').createSync();
+      File(
+        '${home.path}/.config/user-dirs.dirs',
+      ).writeAsStringSync('XDG_DOWNLOAD_DIR="\$HOME/Téléchargements"\n');
+      _touch(home, 'Games/Prey/Binaries/Prey.exe');
+      _touch(home, 'Games/Prey/Setup.exe');
+      _touch(home, 'Games/umu/Prey/drive_c/windows/notepad.exe');
+      _executable(home, 'Games/Celeste/Celeste', _elf);
+      _executable(home, 'Téléchargements/Tool.AppImage', _elf);
+      _touch(home, 'Téléchargements/NotRunnable.AppImage', _elf);
+      _executable(home, 'Desktop/Other.AppImage', _elf);
+      _touch(home, 'Documents/Hidden.exe');
+
+      Future<List<String>> titles(String runner) async => [
+        for (final game in await LinuxGameLibrary(
+          windowsRunner: runner,
+          environment: {'HOME': home.path},
+        ).suggestions())
+          game.title,
+      ];
+
+      expect(await titles('wine'), ['Other', 'Prey', 'Tool']);
+      expect(await titles(''), ['Other', 'Tool']);
+      expect(
+        await LinuxGameLibrary(environment: const {}).suggestions(),
+        isEmpty,
+      );
+    }, skip: Platform.isWindows);
+
     test('a native game runs itself, from its folder', () {
       final spec = LinuxGameLibrary(environment: const {}).launchSpec(
         const GameExecutable(path: '/games/Celeste/Celeste', title: 'C'),

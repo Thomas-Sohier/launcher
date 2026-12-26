@@ -406,6 +406,22 @@ systemctl --user unmask gamemode-news-hook.service kunifiedpush-distributor.serv
 système ; pour le remettre : `sudo systemctl enable --now ModemManager`. `sudo`
 demande le mot de passe : c'est à Thomas de lancer ces commandes.
 
+Coupés le 25/12/2026, à la demande de Thomas :
+
+- à l'ouverture de KDE, par un fichier `Hidden=true` du même nom dans
+  `~/.config/autostart/` (le supprimer pour revenir en arrière) : Steam
+  (`steam.desktop`, son Steam Input prenait la manette à VacuumTube), IBus
+  (`ibus.desktop`) et KDE Connect (`org.kde.kdeconnect.daemon.desktop`) ;
+- *Bazzite Portal* : `~/.config/autostart/bazzite-portal.desktop` supprimé, son
+  interrupteur *Launch at startup* le recrée ;
+- l'indexation des fichiers : `balooctl6 disable` (`balooctl6 enable`).
+
+**Ne jamais couper `cardwired`**, même avec un seul GPU : la session de jeu lance
+son client par `cardwire launch`, qui échoue sans lui. Gamescope s'arrête alors
+aussitôt et, après 5 échecs, Bazzite revient sous KDE (vu le 26/12/2026, journal :
+`Cannot communicate with cardwired`). Pour réparer :
+`sudo systemctl enable --now cardwired`.
+
 InputPlumber journalise en `debug` d'origine (7 400 lignes en 32 min). Pour
 passer à `warn`, au prochain démarrage de la console :
 
@@ -518,7 +534,10 @@ grep '\[network\] Wi-Fi' ~/.local/state/switch-launcher/launcher.log
 
 **Validé le 25/12/2026** : le choix de la bande (profil modifié, mot de passe
 gardé, réseau rejoint en 12 s) et la détection de la coupure (28 s après le
-premier échec). **Pas encore validé** : *Rester sur cette borne*, et la relance,
+premier échec) ; *Rester sur cette borne* : `bgscan` n'est plus demandé, et aucun
+changement de borne en 18 min de stream (essai arrêté à la main). Le même soir,
+sans l'option, la console en avait changé 5 à 31 min après chaque connexion.
+**Pas encore validé** : un stream de plus de 30 min avec l'option, et la relance,
 son service n'étant pas installé ce jour-là. Un essai de relance coupe SSH et le
 VPN : rester devant la console. Désinstaller :
 

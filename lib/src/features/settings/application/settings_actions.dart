@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/diagnostics/application/rescue_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
@@ -366,9 +367,7 @@ class SettingsActions {
     );
   }
 
-  /// Adds the file picked in the browser as an application of the first menu
-  /// section (created when the configuration has none). Its tile appears at
-  /// once: the catalogue follows the configuration.
+  /// Adds the file picked in the browser.
   Future<void> addApplication(String path) async {
     final MenuEntry entry;
     try {
@@ -381,6 +380,21 @@ class SettingsActions {
       _fail(_strings.labelled('Could not add the application', _detail(error)));
       return;
     }
+    await _addEntry(entry);
+  }
+
+  /// Adds an application picked in the list of those installed.
+  Future<void> addInstalledApplication(InstalledApplication installed) async {
+    final configPath = ref.read(configLoaderProvider).configPath;
+    await _addEntry(
+      await installedEntry(installed, configDir: p.dirname(configPath)),
+    );
+  }
+
+  /// Puts [entry] at the end of the first menu section (created when the
+  /// configuration has none). Its tile appears at once: the catalogue follows
+  /// the configuration.
+  Future<void> _addEntry(MenuEntry entry) async {
     if (ref.read(configProvider).value?.entryById(entry.id) != null) {
       _fail(_strings.labelled('Application already added', entry.title));
       return;

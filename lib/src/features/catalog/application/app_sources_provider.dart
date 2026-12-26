@@ -52,36 +52,52 @@ final appSourceTilesProvider =
       final enabled = ref.watch(
         settingsProvider.select((settings) => appSourceEnabled(settings, kind)),
       );
-      if (!enabled) return const [];
-      final ports = ref.watch(appSourcePortsProvider);
-      final port = ports.where((port) => port.kind == kind).firstOrNull;
-      if (port == null) return const [];
-      final cache = p.join(ref.read(appSourceCacheRootProvider), kind.name);
-      final List<SourceApplication> applications;
-      final scanning = Stopwatch()..start();
-      try {
-        applications = await port.scan();
-      } on AppSourceException catch (e) {
-        Log.catalog.warning('source ${kind.name}: scan failed', e);
-        return const [];
-      } on Exception catch (e) {
-        Log.catalog.warning('source ${kind.name}: scan failed', e);
-        return const [];
-      }
-      Log.catalog.info(
-        'source ${kind.name}: ${applications.length} applications '
-        '(${scanning.elapsedMilliseconds} ms)',
-      );
-      final cached = await cacheAndPruneArtwork(
-        cache,
-        applications,
-        (application) async => (await port.artwork(application))?.bytes,
-      );
-      return [
-        for (final (application, artwork) in cached)
-          (application: application, artwork: artwork),
-      ];
+      return enabled ? _scan(ref, kind) : const [];
     });
+
+/// What one source holds even when Settings turns it off, for the list an
+/// application is added from. A source that is on is not scanned twice: its
+/// port and its cache are shared.
+final installedTilesProvider = FutureProvider.autoDispose
+    .family<List<SourceTile>, CatalogSourceKind>((ref, kind) {
+      final enabled = ref.watch(
+        settingsProvider.select((settings) => appSourceEnabled(settings, kind)),
+      );
+      return enabled
+          ? ref.watch(appSourceTilesProvider(kind).future)
+          : _scan(ref, kind);
+    });
+
+Future<List<SourceTile>> _scan(Ref ref, CatalogSourceKind kind) async {
+  final ports = ref.watch(appSourcePortsProvider);
+  final port = ports.where((port) => port.kind == kind).firstOrNull;
+  if (port == null) return const [];
+  final cache = p.join(ref.read(appSourceCacheRootProvider), kind.name);
+  final List<SourceApplication> applications;
+  final scanning = Stopwatch()..start();
+  try {
+    applications = await port.scan();
+  } on AppSourceException catch (e) {
+    Log.catalog.warning('source ${kind.name}: scan failed', e);
+    return const [];
+  } on Exception catch (e) {
+    Log.catalog.warning('source ${kind.name}: scan failed', e);
+    return const [];
+  }
+  Log.catalog.info(
+    'source ${kind.name}: ${applications.length} applications '
+    '(${scanning.elapsedMilliseconds} ms)',
+  );
+  final cached = await cacheAndPruneArtwork(
+    cache,
+    applications,
+    (application) async => (await port.artwork(application))?.bytes,
+  );
+  return [
+    for (final (application, artwork) in cached)
+      (application: application, artwork: artwork),
+  ];
+}
 
 /// The tiles of every enabled source, in catalogue order: Steam, Flatpak,
 /// `.desktop`, then emulation. Ids are `steam:<appid>`, `flatpak:<appid>`,

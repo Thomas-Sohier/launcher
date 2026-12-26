@@ -86,6 +86,58 @@ class LinuxGameLibrary extends FileSystemGameLibrary {
     }
   }
 
+  /// `.exe` files (with a runner) and AppImages of `~/Games`,
+  /// `~/Applications`, the downloads and the desktop. Scripts and bare
+  /// binaries are left to the file browser: a game folder is full of them.
+  @override
+  Future<List<GameExecutable>> suggestions() async {
+    final home = _environment['HOME'];
+    if (home == null || home.isEmpty) return const [];
+    final folders = {
+      p.join(home, 'Games'),
+      p.join(home, 'Applications'),
+      ...await _userFolders(home),
+    }..remove(home);
+    return findGames(
+      folders.toList(growable: false),
+      (file) async =>
+          (isWindowsExecutable(file.path) ||
+              p.extension(file.path).toLowerCase() == '.appimage') &&
+          await isGame(file),
+    );
+  }
+
+  /// Downloads and desktop, named in the user's language by
+  /// `user-dirs.dirs` (`XDG_DOWNLOAD_DIR="$HOME/Téléchargements"`).
+  Future<List<String>> _userFolders(String home) async {
+    final config = _environment['XDG_CONFIG_HOME'];
+    final file = File(
+      p.join(
+        config == null || config.isEmpty ? p.join(home, '.config') : config,
+        'user-dirs.dirs',
+      ),
+    );
+    var text = '';
+    try {
+      text = await file.readAsString();
+    } on FileSystemException {
+      // No xdg-user-dirs: the default names.
+    }
+    return [
+      for (final (key, fallback) in const [
+        ('XDG_DOWNLOAD_DIR', 'Downloads'),
+        ('XDG_DESKTOP_DIR', 'Desktop'),
+      ])
+        switch (RegExp(
+          '^$key="([^"]+)"',
+          multiLine: true,
+        ).firstMatch(text)?.group(1)) {
+          final folder? => p.normalize(folder.replaceFirst(r'$HOME', home)),
+          null => p.join(home, fallback),
+        },
+    ];
+  }
+
   /// A `.desktop` launcher is an application on top of the games: its `Exec`
   /// is run, whatever the file's mode.
   @override

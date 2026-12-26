@@ -2,6 +2,7 @@
 // folders sub-page, driven by the controller through the shell.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,15 +13,21 @@ import 'package:switch_launcher/src/app/shell/shell_controller.dart';
 import 'package:switch_launcher/src/app/shell/shell_mode.dart';
 import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
+import 'package:switch_launcher/src/features/catalog/application/app_source_port.dart';
+import 'package:switch_launcher/src/features/catalog/application/app_sources_provider.dart';
+import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/catalog/application/manual_application.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/linux_game_library.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/games/models/game_executable.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_container.dart';
 import 'package:switch_launcher/src/features/text_entry/application/text_entry_provider.dart';
+import 'package:switch_launcher/src/providers/app_source_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/game_library_providers.dart';
@@ -47,7 +54,49 @@ class _Library extends LinuxGameLibrary {
 
   @override
   Future<List<String>> applications(String folder) async => ['/apps/new.sh'];
+
+  @override
+  Future<List<GameExecutable>> suggestions() async => suggested;
+
+  List<GameExecutable> suggested = const [];
 }
+
+/// One installed-application source, its pictures named after the source id.
+class _Source implements AppSourcePort {
+  _Source(this.kind, this.applications, {this.pictures = const {}});
+
+  @override
+  final CatalogSourceKind kind;
+  final List<SourceApplication> applications;
+  final Map<String, List<int>> pictures;
+
+  @override
+  Future<List<SourceApplication>> scan() async => applications;
+
+  @override
+  Future<GameArtwork?> artwork(SourceApplication application) async =>
+      switch (pictures[application.sourceId]) {
+        final bytes? => GameArtwork(Uint8List.fromList(bytes)),
+        null => null,
+      };
+}
+
+const _png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4];
+
+SourceApplication _flatpak(String id, String title) => SourceApplication(
+  sourceId: id,
+  title: title,
+  launchSpec: ApplicationLaunchSpec(
+    executable: 'flatpak',
+    arguments: ['run', id],
+  ),
+);
+
+SourceApplication _desktop(String title, String program) => SourceApplication(
+  sourceId: '$program.desktop',
+  title: title,
+  launchSpec: ApplicationLaunchSpec(executable: program),
+);
 
 const _config = '''
 [settings]
@@ -68,6 +117,13 @@ id = "two"
 title = "Two"
 exec = "two"
 ''';
+
+/// The same with Flatpaks off the home screen, as on a console where only
+/// chosen applications get a tile.
+final _quiet = _config.replaceFirst(
+  'language = "en"',
+  'language = "en"\nsource_flatpak = false',
+);
 
 /// The application list, the sub-page of "one", and the shell's keys.
 class _Harness {
@@ -127,10 +183,14 @@ class _Harness {
   }
 }
 
-Future<_Harness> _harness() async {
+Future<_Harness> _harness({
+  String config = _config,
+  List<AppSourcePort> sources = const [],
+  List<GameExecutable> programs = const [],
+}) async {
   final dir = Directory.systemTemp.createTempSync('settings_apps');
   addTearDown(() => dir.deleteSync(recursive: true));
-  final file = File('${dir.path}/config.toml')..writeAsStringSync(_config);
+  final file = File('${dir.path}/config.toml')..writeAsStringSync(config);
   final input = ManualInputService();
   await input.start([]);
   addTearDown(input.dispose);
@@ -139,7 +199,11 @@ Future<_Harness> _harness() async {
       configLoaderProvider.overrideWithValue(
         ConfigLoader(explicitPath: file.path),
       ),
-      gameLibraryPortProvider.overrideWithValue(_Library()),
+      gameLibraryPortProvider.overrideWithValue(
+        _Library()..suggested = programs,
+      ),
+      appSourcePortsProvider.overrideWithValue(sources),
+      appSourceCacheRootProvider.overrideWithValue('${dir.path}/cache'),
       inputServiceProvider.overrideWithValue(input),
       appControllerProvider.overrideWithValue(null),
       compositorWarningProvider.overrideWithValue(null),
@@ -198,13 +262,148 @@ void main() {
   test('adding an application lands the cursor on its row', () async {
     final h = await _harness();
     await h.press([...List.filled(5, NavKey.down), NavKey.right, NavKey.a]);
+    expect(h.nav.subPage, const AddApplicationSubPage(0));
+    // Nothing installed: the only row opens the browser.
+    await h.press([NavKey.down, NavKey.a]);
     expect(h.browser!.picker, FolderPicker.application);
+    // B in the browser goes back to the page.
+    await h.press([NavKey.b]);
+    expect(h.browser, isNull);
+    expect(h.nav.subPage, const AddApplicationSubPage(0));
 
-    await h.press([NavKey.a, NavKey.a]);
+    await h.press([NavKey.a, NavKey.a, NavKey.a]);
     await h.until(() => h.entries.length == 3);
     expect(h.browser, isNull);
     expect(h.entries.last.id, manualEntryId('/apps/new.sh'));
-    await h.until(() => h.nav.rowIndex == 3);
+    await h.until(() => h.nav.subPage == null && h.nav.rowIndex == 3);
+  });
+
+  group('installed applications', () {
+    Future<_Harness> open({
+      String? config,
+      List<GameExecutable> programs = const [],
+    }) async {
+      final h = await _harness(
+        config: config ?? _quiet,
+        sources: [
+          _Source(
+            CatalogSourceKind.flatpak,
+            [_flatpak('org.x.Tube', 'Tube'), _flatpak('org.x.Kodi', 'Kodi')],
+            pictures: const {'org.x.Tube': _png},
+          ),
+          _Source(CatalogSourceKind.desktop, [
+            _desktop('Longshot', '/opt/Longshot.AppImage'),
+            _desktop('Another Two', '/usr/bin/two'),
+          ]),
+        ],
+        programs: programs,
+      );
+      final subscription = h.container.listen(
+        installedApplicationsProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await h.press([...List.filled(5, NavKey.down), NavKey.right, NavKey.a]);
+      await h.until(
+        () => h.container.read(installedApplicationsProvider).hasValue,
+      );
+      return h;
+    }
+
+    List<(String, InstalledStatus)> listed(_Harness h) => [
+      for (final application
+          in h.container.read(installedApplicationsProvider).value!)
+        (application.title, application.status),
+    ];
+
+    test('every kind in one list, the file browser after it', () async {
+      final h = await open(
+        programs: const [
+          GameExecutable(path: '/games/Prey/Prey.exe', title: 'Prey'),
+          // The same application as its desktop entry: listed once.
+          GameExecutable(path: '/opt/Longshot.AppImage', title: 'Longshot'),
+        ],
+      );
+      expect(listed(h), const [
+        // Started by the entry "two", with a full path.
+        ('Another Two', InstalledStatus.added),
+        ('Kodi', InstalledStatus.available),
+        ('Longshot', InstalledStatus.available),
+        ('Prey', InstalledStatus.available),
+        ('Tube', InstalledStatus.available),
+      ]);
+
+      await h.press([NavKey.a]);
+      expect(h.entries, hasLength(2));
+      expect(h.browser, isNull);
+
+      await h.press(List.filled(5, NavKey.down));
+      expect(h.nav.rowIndex, 5);
+      await h.press([NavKey.a]);
+      expect(h.browser!.picker, FolderPicker.application);
+    });
+
+    test('A adds with its picture and stays; Y opens the browser', () async {
+      final h = await open();
+      h.notifier.moveTo(3);
+      await h.press([NavKey.a]);
+      await h.until(() => h.entries.length == 3);
+
+      final tube = h.entries.last;
+      expect((tube.title, tube.exec), ('Tube', 'flatpak'));
+      expect(tube.args, ['run', 'org.x.Tube']);
+      // Copied beside the configuration: the cache can be emptied.
+      expect(tube.icon, 'icons/${tube.id}.png');
+      expect(
+        File('${h.file.parent.path}/${tube.icon}').readAsBytesSync(),
+        _png,
+      );
+      expect(h.nav.subPage, const AddApplicationSubPage(0));
+      expect(h.nav.rowIndex, 3);
+      expect(listed(h).last, const ('Tube', InstalledStatus.added));
+
+      await h.press([NavKey.a]);
+      expect(h.entries, hasLength(3));
+      await h.press([NavKey.y]);
+      expect(h.browser!.picker, FolderPicker.application);
+    });
+
+    test('a program keeps the id the file browser gives it', () async {
+      const path = '/games/Tool/Tool.AppImage';
+      final h = await open(
+        programs: const [GameExecutable(path: path, title: 'A Tool')],
+      );
+      await h.press([NavKey.a]);
+      await h.until(() => h.entries.length == 3);
+      expect(h.entries.last.id, manualEntryId(path));
+      expect(h.entries.last.title, 'A Tool');
+      expect(h.entries.last.icon, isNull);
+    });
+
+    test('a source shown on the home screen is not offered twice', () async {
+      final h = await open(
+        config: _config.replaceFirst(
+          'language = "en"',
+          'language = "en"\nsource_flatpak = true\nsource_desktop = false\n'
+              'hidden_entries = ["flatpak:org.x.Kodi"]',
+        ),
+      );
+      await h.until(
+        () => listed(h).contains(const ('Tube', InstalledStatus.automatic)),
+      );
+      // Taken off the home screen by hand: it can be added back.
+      expect(listed(h), contains(('Kodi', InstalledStatus.available)));
+    });
+
+    test('an entry written by hand with other options is recognised', () async {
+      final h = await open(
+        config:
+            '$_quiet\n[[menu.entry]]\nid = "tube"\ntitle = "My tube"\n'
+            'exec = "/usr/bin/flatpak"\n'
+            'args = ["run", "--branch=stable", "org.x.Tube"]\n',
+      );
+      expect(listed(h).last, const ('Tube', InstalledStatus.added));
+    });
   });
 
   test('every text field is typed with the keyboard', () async {

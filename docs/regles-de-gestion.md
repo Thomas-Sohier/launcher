@@ -145,6 +145,9 @@ les profils de performance, jamais l'`id` nu de `config.toml`.
 | RG-APP-03 | Les arguments s'écrivent sur une ligne : les espaces séparent, `"…"` ou `'…'` groupent, `\` prend le caractère suivant tel quel. Un guillemet non fermé est refusé et rien n'est enregistré. Aucun shell n'intervient. |
 | RG-APP-04 | Remplacer le fichier change aussi le nom, la commande et le dossier de travail. |
 | RG-APP-05 | Si l'application ouverte disparaît de la configuration, la page revient à la liste sans rien écrire. |
+| RG-APP-06 | *Ajouter une application* liste ensemble, par ordre alphabétique, les Flatpak, les `.desktop` et les programmes (`.exe`, `.AppImage`) des dossiers habituels, même si leur source est désactivée. Steam et l'émulation n'y sont pas. Le navigateur de fichiers vient après. |
+| RG-APP-07 | Une application déjà lancée par une entrée de la configuration est *Déjà ajoutée*, une application dont la source a mis la tuile est *Déjà à l'accueil* : **A** n'y fait rien. Une tuile masquée peut être ajoutée. |
+| RG-APP-08 | L'image d'une application ajoutée depuis la liste est copiée dans `icons/`, à côté de `config.toml`. |
 
 ## 4. Entrées — `RG-ENT`
 

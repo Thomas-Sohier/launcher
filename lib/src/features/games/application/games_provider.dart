@@ -12,7 +12,7 @@ import 'package:switch_launcher/src/shared/assets/cache_root.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
 
 /// Stable id namespace of games scanned from configured local game folders.
-const _pcGamesNamespace = 'games';
+const pcGamesNamespace = 'games';
 
 /// Scan of the configured game folders. It reruns when the list of folders
 /// changes, or when Settings → Games asks for a new scan (invalidation).
@@ -61,7 +61,7 @@ final gamesCatalogProvider = Provider<List<CatalogApplication>>((ref) {
   return [
     for (final game in games)
       CatalogApplicationAdapter(
-        namespace: _pcGamesNamespace,
+        namespace: pcGamesNamespace,
         sourceId: game.path,
         source: const CatalogSource(kind: CatalogSourceKind.pcGame),
         title: game.title,

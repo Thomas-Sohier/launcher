@@ -1,5 +1,5 @@
-// The list pages of Settings: the added applications (a category), the game
-// folders (a sub-page of Library), and the frame they share with the connection
+// The list pages of Settings: the added applications (a category), the
+// installed ones to add from, the game folders (a sub-page of Library), and the frame they share with the connection
 // lists. Rows are built lazily at a fixed
 // height, so a long list stays cheap and scrolling to the cursor is exact.
 
@@ -8,6 +8,8 @@ import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/config/config_model.dart';
+import 'package:switch_launcher/src/domain/catalog_application.dart';
+import 'package:switch_launcher/src/features/catalog/application/installed_applications.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/application_cover.dart';
@@ -60,7 +62,11 @@ class ApplicationsList extends StatelessWidget {
         }
         final entry = applications[index - 1];
         return LibraryRow(
-          leading: ApplicationCover(entry: entry, size: size),
+          leading: ApplicationCover(
+            title: entry.title,
+            picture: entry.icon,
+            size: size,
+          ),
           title: entry.title,
           subtitle: commandLine(entry),
           selected: selected,
@@ -71,6 +77,85 @@ class ApplicationsList extends StatelessWidget {
     );
   }
 }
+
+/// Applications › Add an application: the installed ones, then "Choose a
+/// file…" for a program that is not among them.
+class AddApplicationList extends ConsumerWidget {
+  const AddApplicationList({super.key, this.fixedNav, this.fixedInstalled});
+
+  /// Navigation and applications frozen for previews.
+  final SettingsNavState? fixedNav;
+  final List<InstalledApplication>? fixedInstalled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = context.launcher.strings;
+    final size = context.style.settings.thumbnailSize;
+    final List<InstalledApplication>? installed =
+        fixedInstalled ?? ref.watch(installedApplicationsProvider).value;
+    final applications = installed ?? const <InstalledApplication>[];
+    return SettingsListPage(
+      fixedNav: fixedNav,
+      storageKey: 'settings-add-application',
+      heading: PageBreadcrumb(
+        parent: strings.text('Applications'),
+        current: strings.text('Add an application'),
+      ),
+      count: applications.length + 1,
+      empty: applications.isEmpty
+          ? EmptyState(
+              icon: Icons.search_rounded,
+              title: strings.text(
+                installed == null ? 'Scanning…' : 'No applications',
+              ),
+              message: strings.text(
+                'The applications installed on this machine appear here.',
+              ),
+            )
+          : null,
+      row: (index, {required selected, required showRule}) {
+        if (index == applications.length) {
+          return LibraryRow(
+            leading: const LibraryIcon(Icons.folder_open, accent: true),
+            title: strings.text('Choose a file…'),
+            subtitle: strings.text('A program or a .desktop file'),
+            selected: selected,
+            showRule: showRule,
+          );
+        }
+        final application = applications[index];
+        return LibraryRow(
+          leading: ApplicationCover(
+            title: application.title,
+            picture: application.artwork,
+            size: size,
+          ),
+          title: application.title,
+          subtitle: [
+            strings.text(switch (application.kind) {
+              CatalogSourceKind.desktop => 'Desktop',
+              CatalogSourceKind.pcGame => 'Program',
+              final kind => kind.label,
+            }),
+            if (_statusLabel(application.status) case final status?)
+              strings.text(status),
+            // Two programs often share a name: their folder tells them apart.
+            if (application.kind == CatalogSourceKind.pcGame)
+              p.dirname(application.application.sourceId),
+          ].join(' · '),
+          selected: selected,
+          showRule: showRule,
+        );
+      },
+    );
+  }
+}
+
+String? _statusLabel(InstalledStatus status) => switch (status) {
+  InstalledStatus.available => null,
+  InstalledStatus.added => 'Already added',
+  InstalledStatus.automatic => 'Already on the home screen',
+};
 
 /// Library › Game folders: "Add a folder…", then the folders.
 class GameFoldersList extends StatelessWidget {

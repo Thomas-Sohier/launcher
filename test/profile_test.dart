@@ -35,6 +35,9 @@ class _FixedBatteries implements ControllerBatteryPort {
 /// In-memory file system: folders and the pictures they hold.
 class _FakeLibrary implements GameLibraryPort, FileBrowserPort {
   @override
+  Future<List<GameExecutable>> suggestions() async => const [];
+
+  @override
   Future<List<String>> applicationRoots() async => const [];
 
   _FakeLibrary({this.pictures = const {}});

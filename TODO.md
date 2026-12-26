@@ -95,6 +95,10 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 
 ## À valider sur la cible (*roadmap*)
 
+- [ ] **Ajouter une application** : sur la Legion Go, durée de l'analyse
+  (`programs: … ms` dans `launcher.log`), programmes inutiles à écarter, et
+  part des applications sans image parce que leur icône n'existe qu'en SVG
+  (VacuumTube par exemple).
 - [ ] **Smart dock par événements du noyau (`drm`)** : sur la Legion Go, option
   activée, brancher puis débrancher un écran externe : l'écran interne s'éteint
   puis se rallume et la sortie audio suit, sans avertissement
@@ -350,9 +354,9 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   depuis la session kiosque, tunnel qui laisse vraiment passer le trafic,
   appairage d'un casque Bluetooth.
 - [ ] **Borne et relance du Wi-Fi** : sur la Legion Go, le choix de la bande
-  marche mais n'évite pas la panne (25/12/2026). Vérifier que *Rester sur cette
-  borne* tient plus de 30 min de stream sans changement de borne ni `bgscan`
-  dans le journal, et que recharger le pilote ranime la puce MT7922 bloquée
+  marche mais n'évite pas la panne (25/12/2026). *Rester sur cette borne* a tenu
+  18 min de stream sans changement de borne ni `bgscan` : vérifier au-delà de
+  30 min, et que recharger le pilote ranime la puce MT7922 bloquée
   (`docs/legion_go_runbook.md` § 5 quater) : rapporté par d'autres, pas observé
   ici. Vérifier aussi que détacher un pilote bloqué rend la main, et que la page
   du réseau affiche les vraies valeurs (IP, DNS, vitesse).

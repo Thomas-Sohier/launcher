@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show protected;
 import 'package:path/path.dart' as p;
 import 'package:switch_launcher/src/features/games/application/file_browser_port.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
@@ -100,12 +101,24 @@ abstract class FileSystemGameLibrary
   }
 
   @override
-  Future<List<GameExecutable>> scan(List<String> folders) async {
+  Future<List<GameExecutable>> scan(List<String> folders) =>
+      findGames(folders, isGame);
+
+  /// Nothing by default: the usual places differ on each platform.
+  @override
+  Future<List<GameExecutable>> suggestions() async => const [];
+
+  /// The files under [folders] that satisfy [keep], as games.
+  @protected
+  Future<List<GameExecutable>> findGames(
+    List<String> folders,
+    Future<bool> Function(File file) keep,
+  ) async {
     final games = <GameExecutable>[];
     final seen = <String>{};
     for (final folder in folders) {
       final found = <String>[];
-      await _collect(Directory(folder), 0, found);
+      await _collect(Directory(folder), 0, found, keep);
       games.addAll(
         gamesIn(folder, found.where(seen.add).toList(growable: false)),
       );
@@ -169,6 +182,7 @@ abstract class FileSystemGameLibrary
     Directory directory,
     int depth,
     List<String> found,
+    Future<bool> Function(File file) keep,
   ) async {
     final List<FileSystemEntity> entities;
     try {
@@ -179,12 +193,12 @@ abstract class FileSystemGameLibrary
     for (final entity in entities) {
       if (isHidden(entity.path)) continue;
       switch (entity) {
-        case File() when !isHelper(entity.path) && await isGame(entity):
+        case File() when !isHelper(entity.path) && await keep(entity):
           found.add(entity.path);
         case Directory() when isGameDirectory(entity):
           if (!isHelper(entity.path)) found.add(entity.path);
         case Directory() when depth < maxDepth && !isSkippedFolder(entity.path):
-          await _collect(entity, depth + 1, found);
+          await _collect(entity, depth + 1, found, keep);
       }
     }
   }
