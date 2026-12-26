@@ -35,6 +35,7 @@ void main() {
     });
 
     test('setColor scales RGB and brightness and enables LEDs', () async {
+      final log = <(String, String)>[];
       final writes = <String, String>{};
       final files = <String, String>{
         '$base/multi_max_intensity': '100 100 100\n',
@@ -43,17 +44,64 @@ void main() {
       final led = LinuxLed(
         exists: (_) => true,
         readFile: (path) async => files[path] ?? '',
-        writeFile: (path, value) async => writes[path] = value,
+        writeFile: (path, value) async {
+          log.add((path, value));
+          writes[path] = value;
+        },
       );
       await led.setColor(
         const LedColor(red: 0, green: 229, blue: 255),
         brightnessPercent: 25,
       );
+      expect(log.take(3).toList(), [
+        ('$base/profile', '1'),
+        ('$base/mode', 'dynamic'),
+        ('$base/mode', 'custom'),
+      ]);
       expect(writes['$base/mode'], 'custom');
       expect(writes['$base/effect'], 'monocolor');
       expect(writes['$base/multi_intensity'], '0 90 100');
       expect(writes['$base/brightness'], '25');
       expect(writes['$base/enabled'], 'true');
+
+      // Subsequent updates skip profile/dynamic resync while healthy.
+      log.clear();
+      await led.setColor(LedColor.white);
+      expect(log.where((e) => e.$1 == '$base/profile'), isEmpty);
+      expect(log.where((e) => e.$2 == 'dynamic'), isEmpty);
+    });
+
+    test('resyncs profile/mode again after a transient disconnect', () async {
+      final log = <(String, String)>[];
+      var fail = false;
+      final led = LinuxLed(
+        exists: (_) => true,
+        readFile: (_) async => '100',
+        writeFile: (path, value) async {
+          if (fail) {
+            throw FileSystemException(
+              'writeFrom failed',
+              path,
+              const OSError('gone', 19),
+            );
+          }
+          log.add((path, value));
+        },
+      );
+      await led.setColor(LedColor.white);
+      fail = true;
+      await expectLater(
+        led.setColor(LedColor.white),
+        throwsA(isA<LedException>()),
+      );
+      fail = false;
+      log.clear();
+      await led.setColor(LedColor.white);
+      expect(log.take(3).toList(), [
+        ('$base/profile', '1'),
+        ('$base/mode', 'dynamic'),
+        ('$base/mode', 'custom'),
+      ]);
     });
 
     test('wraps write failures in LedException', () async {

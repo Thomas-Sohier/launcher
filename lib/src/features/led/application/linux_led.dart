@@ -37,11 +37,17 @@ class LinuxLed implements LedPort {
 
   String get _enabledPath => p.join(basePath, 'enabled');
   String get _modePath => p.join(basePath, 'mode');
+  String get _profilePath => p.join(basePath, 'profile');
   String get _effectPath => p.join(basePath, 'effect');
   String get _brightnessPath => p.join(basePath, 'brightness');
   String get _maxBrightnessPath => p.join(basePath, 'max_brightness');
   String get _multiIntensityPath => p.join(basePath, 'multi_intensity');
   String get _multiMaxIntensityPath => p.join(basePath, 'multi_max_intensity');
+
+  /// After startup or a USB disconnect/timeout, `hid-lenovo-go` can keep
+  /// `mode=custom`/`effect=monocolor` cached in sysfs while the hardware is
+  /// stuck in firmware-default rainbow. Force a profile/mode resync once.
+  bool _needsResync = true;
 
   @override
   bool get isSupported => _exists(_enabledPath) && _exists(_multiIntensityPath);
@@ -52,10 +58,9 @@ class LinuxLed implements LedPort {
     try {
       await _write(_enabledPath, 'false');
     } on Object catch (e) {
-      throw LedException(
-        'Could not turn LEDs off: $e',
-        deviceUnavailable: _isDeviceGone(e),
-      );
+      final gone = _isDeviceGone(e);
+      if (gone) _needsResync = true;
+      throw LedException('Could not turn LEDs off: $e', deviceUnavailable: gone);
     }
   }
 
@@ -71,6 +76,14 @@ class LinuxLed implements LedPort {
       final brightness = (brightnessPercent.clamp(0, 100) * maxBrightness / 100)
           .round()
           .clamp(0, maxBrightness);
+      if (_needsResync) {
+        if (_exists(_profilePath)) {
+          await _write(_profilePath, '1');
+        }
+        if (_exists(_modePath)) {
+          await _write(_modePath, 'dynamic');
+        }
+      }
       if (_exists(_modePath)) {
         await _write(_modePath, 'custom');
       }
@@ -82,12 +95,15 @@ class LinuxLed implements LedPort {
         await _write(_brightnessPath, '$brightness');
       }
       await _write(_enabledPath, 'true');
+      _needsResync = false;
     } on LedException {
       rethrow;
     } on Object catch (e) {
+      final gone = _isDeviceGone(e);
+      if (gone) _needsResync = true;
       throw LedException(
         'Could not set LED colour: $e',
-        deviceUnavailable: _isDeviceGone(e),
+        deviceUnavailable: gone,
       );
     }
   }
