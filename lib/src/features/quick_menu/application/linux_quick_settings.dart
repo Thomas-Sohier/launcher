@@ -49,6 +49,12 @@ class LinuxQuickSettings implements QuickSettingsPort {
     sink,
     v.clamp(0.0, 1.0).toStringAsFixed(2),
   ];
+  static List<String> volumeMuteArgv({required bool muted}) => [
+    'wpctl',
+    'set-mute',
+    sink,
+    if (muted) '1' else '0',
+  ];
 
   @override
   Future<QuickSettings> read() async {
@@ -75,9 +81,11 @@ class LinuxQuickSettings implements QuickSettingsPort {
     final cpuBoost = results[i++] as bool?;
     final smtEnabled = results[i++] as bool?;
     final cores = results[i] as ({int count, int enabled})?;
+    final volumeState = results[0] as ({double volume, bool muted})?;
     return QuickSettings(
       brightness: results[1] as double?,
-      volume: results[0] as double?,
+      volume: volumeState?.volume,
+      volumeMuted: volumeState?.muted ?? false,
       profiles: profiles.profiles,
       profile: profiles.profile,
       tdp: _range(tdp),
@@ -144,9 +152,9 @@ class LinuxQuickSettings implements QuickSettingsPort {
     }
   }
 
-  Future<double?> _readVolume() async {
+  Future<({double volume, bool muted})?> _readVolume() async {
     try {
-      return parseWpctlVolume(await _run.checked(volumeGetArgv()));
+      return parseWpctlVolumeState(await _run.checked(volumeGetArgv()));
     } on Object {
       return null;
     }
@@ -253,6 +261,17 @@ class LinuxQuickSettings implements QuickSettingsPort {
 
   @override
   Future<void> setVolume(double value) => _volumeWrites(value);
+
+  @override
+  Future<void> setVolumeMuted({required bool muted}) async {
+    final argv = volumeMuteArgv(muted: muted);
+    try {
+      await _run.checked(argv);
+    } on CommandException catch (e) {
+      Log.quickMenu.warning('volume mute: ${argv.join(' ')} failed', e);
+      throw QuickSettingsException(QuickSetting.volume, e.message);
+    }
+  }
 
   Future<void> _writeVolume(double value) async {
     final argv = volumeSetArgv(value);
@@ -429,9 +448,13 @@ class LinuxQuickSettings implements QuickSettingsPort {
   }
 }
 
-/// `Volume: 0.45` ou `Volume: 0.45 [MUTED]` → 0.45 ; null si illisible.
-double? parseWpctlVolume(String out) {
+/// `Volume: 0.45` ou `Volume: 0.45 [MUTED]` → (volume: 0.45, muted: ...).
+({double volume, bool muted})? parseWpctlVolumeState(String out) {
   final m = RegExp(r'Volume:\s*([0-9]+(?:\.[0-9]+)?)').firstMatch(out);
   final v = m == null ? null : double.tryParse(m.group(1)!);
-  return v?.clamp(0.0, 1.0);
+  if (v == null) return null;
+  return (volume: v.clamp(0.0, 1.0), muted: out.contains('[MUTED]'));
 }
+
+/// `Volume: 0.45` ou `Volume: 0.45 [MUTED]` → 0.45 ; null si illisible.
+double? parseWpctlVolume(String out) => parseWpctlVolumeState(out)?.volume;

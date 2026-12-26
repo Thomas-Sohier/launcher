@@ -32,9 +32,13 @@ class LedColor {
 
 /// Failure when reading or writing the LED hardware state.
 class LedException implements Exception {
-  const LedException(this.message);
+  const LedException(this.message, {this.deviceUnavailable = false});
 
   final String message;
+
+  /// True when the LED device disappeared mid-write (e.g. USB reconnect after
+  /// suspend). Callers may treat this as transient instead of alerting the user.
+  final bool deviceUnavailable;
 
   @override
   String toString() => message;

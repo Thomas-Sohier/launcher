@@ -119,6 +119,14 @@ class _Port implements QuickSettingsPort {
   }
 
   @override
+  Future<void> setVolumeMuted({required bool muted}) async {
+    if (failVolume) {
+      throw const QuickSettingsException(QuickSetting.volume, 'no sink');
+    }
+    calls.add('mute:$muted');
+  }
+
+  @override
   Future<void> setPerformanceProfile(String id) async {
     profile = id;
     calls.add('p:$id');

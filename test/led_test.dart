@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +67,40 @@ void main() {
         led.setColor(LedColor.white),
         throwsA(isA<LedException>()),
       );
+    });
+
+    test('marks ENODEV, ENOENT and ETIMEDOUT as deviceUnavailable', () async {
+      for (final code in [2, 19, 110]) {
+        final led = LinuxLed(
+          exists: (_) => true,
+          readFile: (_) async => '100',
+          writeFile: (path, _) async => throw FileSystemException(
+            'writeFrom failed',
+            path,
+            OSError('gone', code),
+          ),
+        );
+        await expectLater(
+          led.setColor(LedColor.white),
+          throwsA(
+            isA<LedException>().having(
+              (e) => e.deviceUnavailable,
+              'deviceUnavailable',
+              isTrue,
+            ),
+          ),
+        );
+        await expectLater(
+          led.setOff(),
+          throwsA(
+            isA<LedException>().having(
+              (e) => e.deviceUnavailable,
+              'deviceUnavailable',
+              isTrue,
+            ),
+          ),
+        );
+      }
     });
   });
 

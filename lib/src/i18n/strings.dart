@@ -1126,6 +1126,7 @@ const _fr = <String, String>{
       'Le prochain geste deviendra votre bouton Guide.',
   'Cancel': 'Annuler',
   'Volume': 'Volume',
+  'Muted': 'Sourdine',
   'Effect volume': 'Volume des effets',
   'Orange': 'Orange',
   'Cyan': 'Cyan',

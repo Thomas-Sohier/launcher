@@ -52,7 +52,10 @@ class LinuxLed implements LedPort {
     try {
       await _write(_enabledPath, 'false');
     } on Object catch (e) {
-      throw LedException('Could not turn LEDs off: $e');
+      throw LedException(
+        'Could not turn LEDs off: $e',
+        deviceUnavailable: _isDeviceGone(e),
+      );
     }
   }
 
@@ -82,8 +85,19 @@ class LinuxLed implements LedPort {
     } on LedException {
       rethrow;
     } on Object catch (e) {
-      throw LedException('Could not set LED colour: $e');
+      throw LedException(
+        'Could not set LED colour: $e',
+        deviceUnavailable: _isDeviceGone(e),
+      );
     }
+  }
+
+  /// Linux `ENOENT` (2), `ENODEV` (19), and `ETIMEDOUT` (110): device
+  /// unplugged, re-enumerating, or briefly unresponsive over USB HID.
+  static bool _isDeviceGone(Object error) {
+    if (error is! FileSystemException) return false;
+    final code = error.osError?.errorCode;
+    return code == 2 || code == 19 || code == 110;
   }
 
   static int _scale(int channel, int max) =>

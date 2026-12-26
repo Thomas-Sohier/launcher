@@ -75,7 +75,33 @@ final ledPortProvider = Provider<LedPort>((ref) {
 final ledSyncProvider = Provider<void>((ref) {
   final port = ref.watch(ledPortProvider);
   if (!port.isSupported) return;
+  Timer? retryTimer;
+  var generation = 0;
+
+  void scheduleRetry(LedColor? color, int attempt, int gen) {
+    const delays = [
+      Duration(seconds: 3),
+      Duration(seconds: 5),
+      Duration(seconds: 10),
+    ];
+    if (attempt >= delays.length) return;
+    retryTimer?.cancel();
+    retryTimer = Timer(delays[attempt], () {
+      if (!ref.mounted || gen != generation) return;
+      unawaited(
+        _applyLed(
+          ref,
+          port,
+          color,
+          onTransientFailure: () => scheduleRetry(color, attempt + 1, gen),
+        ),
+      );
+    });
+  }
+
   void sync() {
+    retryTimer?.cancel();
+    final gen = ++generation;
     final s = ref.read(settingsProvider);
     final color = resolveLedColor(
       mode: s.ledMode,
@@ -84,9 +110,20 @@ final ledSyncProvider = Provider<void>((ref) {
       ecoState: ref.read(batteryEcoStateProvider),
       lowBatteryWarningPercent: s.energy.lowBatteryWarningPercent,
     );
-    unawaited(_applyLed(ref, port, color));
+    unawaited(
+      _applyLed(
+        ref,
+        port,
+        color,
+        onTransientFailure: () => scheduleRetry(color, 0, gen),
+      ),
+    );
   }
 
+  ref.onDispose(() {
+    generation++;
+    retryTimer?.cancel();
+  });
   ref.listen(
     settingsProvider.select(
       (s) => (
@@ -102,12 +139,30 @@ final ledSyncProvider = Provider<void>((ref) {
   sync();
 });
 
-Future<void> _applyLed(Ref ref, LedPort port, LedColor? color) async {
+Future<void> _applyLed(
+  Ref ref,
+  LedPort port,
+  LedColor? color, {
+  void Function()? onTransientFailure,
+}) async {
   try {
     if (color == null) {
       await port.setOff();
     } else {
       await port.setColor(color);
+    }
+  } on LedException catch (e) {
+    if (e.deviceUnavailable) {
+      Log.app.info('led: device unavailable during update (will retry)', e);
+      onTransientFailure?.call();
+      return;
+    }
+    Log.app.warning('led: update failed', e);
+    if (ref.mounted) {
+      final strings = ref.read(stringsProvider);
+      ref
+          .read(toastProvider.notifier)
+          .error(strings.labelled('Could not change the setting', e));
     }
   } on Object catch (e) {
     Log.app.warning('led: update failed', e);

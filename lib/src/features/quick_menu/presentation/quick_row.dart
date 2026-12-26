@@ -44,17 +44,21 @@ class QuickRowItem extends ConsumerWidget {
     final modal = style.modal;
     final strings = context.launcher.strings;
     final view = ref.watch(quickRowViewProvider((row, strings)));
+    final volumeMuted =
+        row == QuickRow.volume &&
+        ref.watch(quickSettingsProvider.select((s) => s.volumeMuted));
     final blocked = view.blocked;
     final fraction = view.fraction;
     final toggle = view.toggle;
     final detail = hideNextLaunchNote && !blocked ? null : view.detail;
     final labelText = strings.text(quickLabel(row));
+    final iconData = volumeMuted ? Icons.volume_off_rounded : quickIcon(row);
 
     final Widget framedChild;
     if (fraction != null) {
       framedChild = FilledLevelBar(
         fraction: fraction,
-        icon: quickIcon(row),
+        icon: iconData,
         label: labelText,
         valueText: view.text,
         focused: highlighted,

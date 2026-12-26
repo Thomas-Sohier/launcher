@@ -53,6 +53,11 @@ class _FakeQuickPort implements QuickSettingsPort {
   }
 
   @override
+  Future<void> setVolumeMuted({required bool muted}) async {
+    calls.add('mute:$muted');
+  }
+
+  @override
   Future<void> setPerformanceProfile(String id) async {}
   @override
   Future<void> setTdp(int watts) async {}

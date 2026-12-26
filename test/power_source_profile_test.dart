@@ -177,6 +177,8 @@ class _FakeQuick implements QuickSettingsPort {
   @override
   Future<void> setVolume(double v) async {}
   @override
+  Future<void> setVolumeMuted({required bool muted}) async {}
+  @override
   Future<void> setGpuClock(int? mhz) async {}
   @override
   Future<void> setCpuBoost({required bool enabled}) async {}

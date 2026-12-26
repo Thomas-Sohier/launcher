@@ -117,30 +117,40 @@ class QuickSummary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (:brightness, :volume) = ref.watch(
+    final (:brightness, :volume, :volumeMuted) = ref.watch(
       quickSettingsProvider.select(
-        (s) => (brightness: s.brightness, volume: s.volume),
+        (s) => (
+          brightness: s.brightness,
+          volume: s.volume,
+          volumeMuted: s.volumeMuted,
+        ),
       ),
     );
     final radios = ref.watch(connectivityProvider);
     final style = context.style;
     final modal = style.modal;
+    final strings = context.launcher.strings;
     Widget icon(IconData data, {bool on = false}) => Icon(
       data,
       color: on ? style.colors.accent : style.colors.muted,
       size: modal.summaryIconSize,
     );
-    Widget level(IconData data, double value) => Row(
+    Widget level(IconData data, String text) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         icon(data),
         SizedBox(width: modal.tileLabelGap),
-        Text(quickPercent(value), style: style.text.bodyMuted),
+        Text(text, style: style.text.bodyMuted),
       ],
     );
     final children = [
-      if (brightness case final v?) level(quickIcons[QuickRow.brightness]!, v),
-      if (volume case final v?) level(quickIcons[QuickRow.volume]!, v),
+      if (brightness case final v?)
+        level(quickIcons[QuickRow.brightness]!, quickPercent(v)),
+      if (volume case final v?)
+        level(
+          volumeMuted ? Icons.volume_off_rounded : quickIcons[QuickRow.volume]!,
+          volumeMuted ? strings.text('Muted') : quickPercent(v),
+        ),
       if (radios.wifi case final on?) icon(quickIcons[QuickRow.wifi]!, on: on),
       if (radios.bluetooth case final on?)
         icon(quickIcons[QuickRow.bluetooth]!, on: on),

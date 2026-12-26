@@ -107,6 +107,8 @@ class _Quick implements QuickSettingsPort {
   @override
   Future<void> setVolume(double v) async {}
   @override
+  Future<void> setVolumeMuted({required bool muted}) async {}
+  @override
   Future<void> setPerformanceProfile(String id) async {
     profile = id;
     log.add('prof:$id');
@@ -635,25 +637,54 @@ void main() {
         expect(log, ['hz:60', 'fps:60', 'prof:custom', 'tdp:8']);
         expect(home.isHomePowerSave, isTrue);
 
-        // Launching a game with override restores home baseline then applies.
+        // Launching a game with override restores non-overridden home fields
+        // and writes the game's refresh rate / FPS directly (no 144 Hz bounce).
         log.clear();
         await home.apply('g');
-        expect(log, ['prof:balanced', 'fps:0', 'hz:144', 'fps:40', 'hz:120']);
+        expect(log, ['prof:balanced', 'fps:40', 'hz:120']);
         expect(home.appliedId, 'g');
 
-        // Returning to Home from game restores game then applies power-save.
+        // Returning to Home from game applies home power-save directly without
+        // bouncing back through 0 FPS / 144 Hz first.
         log.clear();
         await home.enterHome();
-        expect(log, [
-          'fps:0',
-          'hz:144',
-          'hz:60',
-          'fps:60',
-          'prof:custom',
-          'tdp:8',
-        ]);
+        expect(log, ['hz:60', 'fps:60', 'prof:custom', 'tdp:8']);
         expect(home.isHomePowerSave, isTrue);
         expect(home.appliedId, isNull);
+      });
+
+      test('returning to Home from a 60 Hz game skips 144 Hz bounce and still '
+          'restores 144 Hz for a subsequent game', () async {
+        final d = _Display(log, refreshRate: 144, screenRates: [60, 144]);
+        final q = _Quick(log);
+        const currentProfiles = PerfProfiles(
+          apps: {'g60': GamePerfProfile(fpsLimit: 60, refreshRate: 60)},
+        );
+        final home = PerfProfileApplier(
+          profiles: () async => currentProfiles,
+          display: d,
+          quick: q,
+          overlay: _Overlay(log),
+          delay: (_) async {},
+        );
+
+        await home.enterHome();
+        log.clear();
+        await home.apply('g60');
+        expect(log, ['prof:balanced', 'fps:60', 'hz:60']);
+
+        // Simulate gamescope reflecting the 60 Hz / 60 FPS state.
+        d
+          ..refreshRate = 60
+          ..fpsLimit = 60;
+        log.clear();
+        await home.enterHome();
+        expect(log, ['prof:custom', 'tdp:8']);
+
+        // Launching a game with no refresh override still restores 144 Hz.
+        log.clear();
+        await home.apply('plain_game');
+        expect(log, ['prof:balanced', 'fps:0', 'hz:144']);
       });
 
       test('manual tweak on Home prevents fighting the user until next Home '

@@ -199,7 +199,8 @@ class PerfProfileApplier {
       _serialMutate(() => _applyHomeField(field, value));
 
   /// Remet le global (ou l'état initial pour les champs qu'il ne fixe pas).
-  Future<List<PerfField>> restore() => _serialMutate(_release);
+  Future<List<PerfField>> restore() =>
+      _serialMutate(() async => (await _release()).failed);
 
   /// Applies the saved global profile on startup (CPU boost, SMT, CPU cores,
   /// EPP, GPU clock, scaling/overlay…) so kernel-reset settings survive reboot.
@@ -347,10 +348,16 @@ class PerfProfileApplier {
     if (appliedId == appId) return const [];
     final saved = (await profiles()).effectiveFor(appId);
     // Un autre jeu ou l'économie d'énergie d'accueil en place : repartir
-    // d'abord du global / de l'état d'avant.
-    await _release();
+    // d'abord du global / de l'état d'avant, sans réécrire les champs que
+    // [saved] va aussitôt écraser (évite un aller-retour 60 → 144 → 60 Hz).
+    final previousBaseline = _baseline;
+    final skipped = (await _release(skip: saved.fields)).skipped;
     _context = _Game(appId);
-    _baseline = await _writer.readBaseline();
+    _baseline = _mergeBaseline(
+      await _writer.readBaseline(),
+      previousBaseline,
+      skipped,
+    );
     _mutated = true;
     Log.perf.info(
       'applying profile for "$appId": '
@@ -540,19 +547,30 @@ class PerfProfileApplier {
   }
 
   /// Revient au neutre : chaque champ écrit reprend le global, sinon l'état
-  /// d'avant.
-  Future<List<PerfField>> _release() async {
+  /// d'avant. Les champs dans [skip] ne sont pas réécrits (l'appelant va les
+  /// écraser ou les plafonner aussitôt), ce qui évite un aller-retour inutile
+  /// (ex. 60 → 144 → 60 Hz qui provoque un flash noir DRM).
+  Future<({List<PerfField> failed, Set<PerfField> skipped})> _release({
+    Set<PerfField> skip = const {},
+  }) async {
     final from = _context;
-    if (from is _Neutral) return const [];
+    if (from is _Neutral) {
+      return (failed: const <PerfField>[], skipped: const <PerfField>{});
+    }
     final fields = {..._dirty};
     _context = const _Neutral();
     _dirty.clear();
     _held.clear();
-    if (fields.isEmpty) return const [];
+    if (fields.isEmpty) {
+      return (failed: const <PerfField>[], skipped: const <PerfField>{});
+    }
+    final skipped = fields.intersection(skip);
+    final toWrite = fields.difference(skipped);
+    if (toWrite.isEmpty) return (failed: const <PerfField>[], skipped: skipped);
     _mutated = true;
     Log.perf.info(
       'restoring global profile '
-      '(touched: ${fields.map((f) => f.name).join(', ')})',
+      '(touched: ${toWrite.map((f) => f.name).join(', ')})',
     );
     var target = (await profiles()).activeGlobal.over(_baseline);
     // Under gamescope 3.17, writing 0 to GAMESCOPE_DYNAMIC_REFRESH does not
@@ -561,7 +579,7 @@ class PerfProfileApplier {
     // a dynamic/unset baseline.
     final fps = target.fpsLimit;
     if (from is _Home &&
-        fields.contains(PerfField.refreshRate) &&
+        toWrite.contains(PerfField.refreshRate) &&
         (target.refreshRate ?? 0) == 0 &&
         (fps == null || fps == 0 || fps > homeMaxRefreshRate)) {
       final rates = (await _writer.readDisplay()).screenRates;
@@ -572,13 +590,39 @@ class PerfProfileApplier {
         );
       }
     }
-    return _writer.write(target, fields);
+    return (failed: await _writer.write(target, toWrite), skipped: skipped);
+  }
+
+  static GamePerfProfile _mergeBaseline(
+    GamePerfProfile fresh,
+    GamePerfProfile previous,
+    Set<PerfField> keep,
+  ) {
+    var result = fresh;
+    for (final field in keep) {
+      result = result.withField(field, previous.valueOf(field));
+    }
+    return result;
   }
 
   Future<List<PerfField>> _enterHome() async {
     if (_context is _Home) return const [];
-    await _release();
-    _baseline = await _writer.readBaseline();
+    final global = (await profiles()).activeGlobal;
+    final skip = <PerfField>{
+      if ((global.refreshRate ?? 0) == 0 ||
+          global.refreshRate! > homeMaxRefreshRate)
+        PerfField.refreshRate,
+      if ((global.fpsLimit ?? 0) == 0 || global.fpsLimit! > homeMaxRefreshRate)
+        PerfField.fpsLimit,
+    };
+    final previousBaseline = _baseline;
+    final skipped = (await _release(skip: skip)).skipped;
+    _baseline = _mergeBaseline(
+      await _writer.readBaseline(),
+      previousBaseline,
+      skipped,
+    );
+    _dirty.addAll(skipped);
     final failed = await _reconcile(cap: _homeCap);
     // Rien d'abaissé : on réessaiera au prochain retour.
     if (_dirty.isNotEmpty) {

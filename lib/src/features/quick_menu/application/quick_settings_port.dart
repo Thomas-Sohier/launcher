@@ -128,6 +128,7 @@ class QuickSettings {
   const QuickSettings({
     this.brightness,
     this.volume,
+    this.volumeMuted = false,
     this.profiles = const [],
     this.profile,
     this.tdp,
@@ -144,6 +145,9 @@ class QuickSettings {
 
   /// 0..1.
   final double? volume;
+
+  /// Whether the default audio output is muted.
+  final bool volumeMuted;
 
   /// Identifiants (`low-power`, `balanced`, `performance`, `custom`…).
   final List<String> profiles;
@@ -169,6 +173,7 @@ class QuickSettings {
   QuickSettings copyWith({
     double? brightness,
     double? volume,
+    bool? volumeMuted,
     String? profile,
     TdpRange? tdp,
     GpuClockRange? gpuClock,
@@ -178,6 +183,7 @@ class QuickSettings {
   }) => QuickSettings(
     brightness: brightness ?? this.brightness,
     volume: volume ?? this.volume,
+    volumeMuted: volumeMuted ?? this.volumeMuted,
     profiles: profiles,
     profile: profile ?? this.profile,
     tdp: tdp ?? this.tdp,
@@ -192,6 +198,7 @@ class QuickSettings {
       other is QuickSettings &&
       other.brightness == brightness &&
       other.volume == volume &&
+      other.volumeMuted == volumeMuted &&
       listEquals(other.profiles, profiles) &&
       other.profile == profile &&
       other.tdp == tdp &&
@@ -204,6 +211,7 @@ class QuickSettings {
   int get hashCode => Object.hash(
     brightness,
     volume,
+    volumeMuted,
     Object.hashAll(profiles),
     profile,
     tdp,
@@ -261,6 +269,7 @@ abstract interface class QuickSettingsPort {
   Future<double?> readBrightness();
   Future<void> setBrightness(double value);
   Future<void> setVolume(double value);
+  Future<void> setVolumeMuted({required bool muted});
   Future<void> setPerformanceProfile(String id);
   Future<void> setTdp(int watts);
 
@@ -305,6 +314,9 @@ class UnsupportedQuickSettings implements QuickSettingsPort {
       throw const QuickSettingsException(QuickSetting.brightness, reason);
   @override
   Future<void> setVolume(double value) async =>
+      throw const QuickSettingsException(QuickSetting.volume, reason);
+  @override
+  Future<void> setVolumeMuted({required bool muted}) async =>
       throw const QuickSettingsException(QuickSetting.volume, reason);
   @override
   Future<void> setPerformanceProfile(String id) async =>

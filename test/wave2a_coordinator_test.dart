@@ -216,6 +216,14 @@ class _FakeQuick implements QuickSettingsPort {
   }
 
   @override
+  Future<void> setVolumeMuted({required bool muted}) async {
+    if (failVolume) {
+      throw const QuickSettingsException(QuickSetting.volume, 'no sink');
+    }
+    log.add('mute:$muted');
+  }
+
+  @override
   Future<void> setPerformanceProfile(String id) async {
     profile = id;
     log.add('profile:$id');

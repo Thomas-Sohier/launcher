@@ -140,6 +140,26 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
     }
   }
 
+  /// Toggles the mute state of the default audio output. Throws
+  /// [QuickSettingsException].
+  Future<void> toggleVolumeMute() async {
+    final s = state;
+    if (s.volume == null) return;
+    final next = !s.volumeMuted;
+    state = s.copyWith(volumeMuted: next);
+    try {
+      await _port.setVolumeMuted(muted: next);
+      _showLevel(LevelKind.volume, next ? 0 : s.volume!);
+    } on QuickSettingsException catch (e) {
+      Log.quickMenu.warning('toggleVolumeMute ($next) failed', e);
+      await load();
+      if (ref.mounted && state.volume != null) {
+        _showLevel(LevelKind.volume, state.volumeMuted ? 0 : state.volume!);
+      }
+      rethrow;
+    }
+  }
+
   /// Moves [row] by [direction] (-1 / +1). Throws [QuickSettingsException].
   Future<void> adjust(QuickRow row, int direction) async {
     // The idle restoration must not overwrite this change.
@@ -163,11 +183,16 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
           await keeper.rememberBrightness(v);
         case QuickRow.volume:
           final v = _step(s.volume, direction);
+          final unmute = s.volumeMuted && direction > 0;
+          final muted = unmute ? false : s.volumeMuted;
           final keeper = ref.read(quickLevelsKeeperProvider)
             ..markVolumeTouched();
-          state = s.copyWith(volume: v);
+          state = s.copyWith(volume: v, volumeMuted: muted);
+          if (unmute) {
+            await port.setVolumeMuted(muted: false);
+          }
           await port.setVolume(v);
-          _showLevel(LevelKind.volume, v);
+          _showLevel(LevelKind.volume, muted ? 0 : v);
           await keeper.rememberVolume(v);
         case QuickRow.performance:
           if (!s.hasProfiles) return;
@@ -257,7 +282,7 @@ class QuickSettingsNotifier extends Notifier<QuickSettings> {
         if (row == QuickRow.brightness && state.brightness != null) {
           _showLevel(LevelKind.brightness, state.brightness!);
         } else if (row == QuickRow.volume && state.volume != null) {
-          _showLevel(LevelKind.volume, state.volume!);
+          _showLevel(LevelKind.volume, state.volumeMuted ? 0 : state.volume!);
         }
       }
       rethrow;

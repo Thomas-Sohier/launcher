@@ -165,7 +165,10 @@ class _Values {
     final display = perf.display;
     return switch (row) {
       QuickRow.brightness => quickPercent(settings.brightness),
-      QuickRow.volume => quickPercent(settings.volume),
+      QuickRow.volume =>
+        settings.volumeMuted
+            ? strings.text('Muted')
+            : quickPercent(settings.volume),
       QuickRow.audioOutput =>
         audioRoutes.where((r) => r.isDefault).firstOrNull?.name ??
             audioRoutes.firstOrNull?.name ??
@@ -228,7 +231,7 @@ class _Values {
     final cores = settings.cpuCores;
     return switch (row) {
       QuickRow.brightness => settings.brightness,
-      QuickRow.volume => settings.volume,
+      QuickRow.volume => settings.volumeMuted ? 0.0 : settings.volume,
       QuickRow.tdp =>
         tdp == null ? 0 : _fraction(tdp.current, tdp.min, tdp.max),
       QuickRow.gpuClock =>

@@ -294,6 +294,17 @@ class QuickMenuInput extends ShellInput {
         run(_toggle(row));
       case final item when isQuickToggleItem(item):
         run(_adjust(menu, 1));
+      case QuickRow.volume:
+        if (ref.read(quickSettingsProvider).volume == null) {
+          sfx(SoundEffect.boundary);
+        } else {
+          sfx(SoundEffect.move);
+          run(
+            _write(
+              () => ref.read(quickSettingsProvider.notifier).toggleVolumeMute(),
+            ),
+          );
+        }
       case QuickRow.advanced:
         _advanced(menu, !menu.advancedOpen);
       default:
