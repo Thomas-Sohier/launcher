@@ -17,6 +17,7 @@ import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/models/file_panel.dart';
+import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/settings/application/connection_actions.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_actions.dart';
@@ -104,6 +105,8 @@ class SettingsInput extends ShellInput {
         cursor(moved: notifier.pageDown());
       case NavKey.plus || NavKey.minus when nav.subPage is WifiNetworkSubPage:
         _showWifiHelp(nav);
+      case NavKey.plus || NavKey.minus when nav.row?.help.isNotEmpty ?? false:
+        _showRowHelp(nav.row!);
       case NavKey.l:
       case NavKey.minus:
         _section(moved: notifier.previousCategory());
@@ -417,6 +420,11 @@ class SettingsInput extends ShellInput {
       case WifiPageItem.hardwareAddress:
         break;
     }
+  }
+
+  void _showRowHelp(RowDef row) {
+    sfx(SoundEffect.menuOpen);
+    modal.show(HelpBubbleState(row.displayLabel, row.help));
   }
 
   void _showWifiHelp(SettingsNavState nav) {

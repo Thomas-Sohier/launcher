@@ -1,5 +1,6 @@
 // Blanks the screen of an idle launcher: dims [dimLead] before the deadline,
-// then switches the screens off. The machine never sleeps.
+// then switches the screens off. On battery, the machine can be put to sleep
+// some time later.
 //
 // One timer, rearmed from the last activity: an event (a stick sends many)
 // only writes a timestamp. Whatever goes wrong, the screen ends up on and the
@@ -135,7 +136,17 @@ class ScreenBlanker {
     if (_stage is _Off) _arm();
   }
 
-  /// False while an application is in the foreground or starting.
+  /// The machine has just left the mains. With the screen off, the sleep delay
+  /// starts over from here: it could not end while plugged in.
+  void unplugged() {
+    if (_disposal != null) return;
+    if (_stage case _Off(sleepAsked: false)) {
+      _stage = _Off(since: _now());
+      _arm();
+    }
+  }
+
+  /// False while an application is running on screen or starting.
   void setAtHome({required bool atHome}) {
     if (atHome == _atHome) return;
     _atHome = atHome;
@@ -218,7 +229,7 @@ class ScreenBlanker {
       case _Awake() || _Dimmed():
         break;
       case _Off(:final since, :final sleepAsked):
-        // Nothing rearms from here: one look at the sleep delay.
+        // One look at the sleep delay; [unplugged] arms another one.
         if (!sleepAsked &&
             _sleepDelay != null &&
             _onSleep != null &&

@@ -4,14 +4,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:material_ui/material_ui.dart' show IconData;
+import 'package:switch_launcher/src/app/game_tuner.dart';
 import 'package:switch_launcher/src/features/audio/models/audio_route_label.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
+import 'package:switch_launcher/src/features/energy/models/game_tuning.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_loaded.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_overlay_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_settings.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_energy.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
@@ -77,9 +81,12 @@ String quickFilterLabel(AppStrings strings, ScalingFilter filter) =>
       ScalingFilter.pixel => strings.text('Pixel'),
     };
 
-/// `60 FPS`, or `Unlimited`.
-String quickFps(AppStrings strings, int fps) =>
-    fps == 0 ? strings.text('Unlimited') : '$fps ${strings.frameUnit}';
+/// `60 FPS`, or `Unlimited`; `48 FPS · 144 Hz` with the rate it costs ([hz],
+/// see [costlyRefreshRate]).
+String quickFps(AppStrings strings, int fps, {int? hz}) => [
+  if (fps == 0) strings.text('Unlimited') else '$fps ${strings.frameUnit}',
+  if (hz != null) '$hz Hz',
+].join(' · ');
 
 String quickPercent(double? v) => '${((v ?? 0) * 100).round()} %';
 
@@ -124,13 +131,28 @@ final quickRowViewProvider = Provider.autoDispose
         ),
       );
       return (
-        text: values.text(row),
+        text: switch (row) {
+          QuickRow.optimize => switch (ref.watch(gameTunerProvider)) {
+            TuningRunning(:final watts?) => strings.tuningTrying(watts),
+            TuningRunning() => strings.text('Reading…'),
+            _ => '',
+          },
+          _ => values.text(row),
+        },
         fraction: values.fraction(row),
         toggle: values.toggle(row),
         detail: switch (row) {
           QuickRow.tdp when machine.settings.tdp == null => strings.text(
             'Adjusting switches to the custom mode',
           ),
+          QuickRow.tdp => ref.watch(quickForecastProvider(strings)),
+          QuickRow.optimize => switch (ref.watch(gameTunerProvider)) {
+            TuningRunning() => strings.text('A: stop'),
+            TuningDone(:final gameId, :final watts)
+                when gameId == machine.perf.appId =>
+              strings.tuningKept(watts),
+            _ => strings.text('Finds the lowest power that keeps the pace'),
+          },
           QuickRow.audioOutput => switch (machine.audioRoute) {
             null => null,
             final route => audioRouteDetail(route),
@@ -197,7 +219,11 @@ class _Values {
       },
       QuickRow.fpsLimit => switch (display.fpsLimit) {
         null => _none,
-        final fps => quickFps(strings, fps),
+        final fps => quickFps(
+          strings,
+          fps,
+          hz: costlyRefreshRate(display.refreshRate, display.screenRates),
+        ),
       },
       QuickRow.refreshRate => switch (display.refreshRate) {
         null => _none,

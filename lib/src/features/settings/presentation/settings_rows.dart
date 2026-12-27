@@ -279,6 +279,7 @@ class _Reading {
     required this.max,
     required this.reason,
     required this.labels,
+    this.forecast = '',
   });
 
   factory _Reading.of(
@@ -302,6 +303,7 @@ class _Reading {
         labels: def.look == RowLook.segments
             ? [for (var i = 0; i <= max; i++) editor.label(source, i, strings)]
             : const [],
+        forecast: def.forecast?.call(view, settings, position, strings) ?? '',
       );
     }
 
@@ -325,6 +327,7 @@ class _Reading {
   final int max;
   final String? reason;
   final List<String> labels;
+  final String forecast;
 
   @override
   bool operator ==(Object other) =>
@@ -335,11 +338,20 @@ class _Reading {
       other.min == min &&
       other.max == max &&
       other.reason == reason &&
+      other.forecast == forecast &&
       listEquals(other.labels, labels);
 
   @override
-  int get hashCode =>
-      Object.hash(value, on, position, min, max, reason, labels.length);
+  int get hashCode => Object.hash(
+    value,
+    on,
+    position,
+    min,
+    max,
+    reason,
+    forecast,
+    labels.length,
+  );
 }
 
 /// A row as a builder draws it: texts translated, values current.
@@ -361,6 +373,7 @@ class SettingsRowState {
     required this.max,
     required this.options,
     required this.onChanged,
+    this.forecast = '',
   });
 
   final RowDef def;
@@ -391,6 +404,9 @@ class SettingsRowState {
 
   /// Texts of the choices of a [RowLook.segments] row, by position.
   final List<String> options;
+
+  /// What the value leads to ([RowDef.forecast]); empty when unknown.
+  final String forecast;
 
   /// Sets a position with the finger; null when nothing can be set.
   final ValueChanged<int>? onChanged;
@@ -493,6 +509,7 @@ class SettingsRow extends ConsumerWidget {
       min: reading.min,
       max: reading.max,
       options: reading.labels,
+      forecast: reading.forecast,
       onChanged:
           preview != null ||
               !enabled ||

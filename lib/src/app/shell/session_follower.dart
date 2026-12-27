@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:switch_launcher/src/app/game_tuner.dart';
 import 'package:switch_launcher/src/app/shell/input/quick_menu_input.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/domain/launch_spec.dart';
@@ -14,6 +15,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 /// Fed by the controller's own `onState` stream, never through a provider
@@ -23,12 +25,14 @@ class SessionFollower extends ShellInput {
   SessionFollower(super.ref, this.quickMenu)
     : _history = ref.read(launchHistoryProvider.notifier),
       _playTime = ref.read(playTimeProvider.notifier),
-      _energy = ref.read(energyLogProvider.notifier);
+      _energy = ref.read(energyLogProvider.notifier),
+      _tuner = ref.read(gameTunerProvider.notifier);
 
   final QuickMenuInput quickMenu;
   final LaunchHistoryNotifier _history;
   final PlayTimeNotifier _playTime;
   final EnergyLogNotifier _energy;
+  final GameTuner _tuner;
 
   /// The subscriptions to cancel with the shell's.
   List<StreamSubscription<dynamic>> follow(LifecycleControllerPort ctrl) => [
@@ -46,21 +50,32 @@ class SessionFollower extends ShellInput {
     _energy.observe(snapshot, menuOverApplication: menuOverApplication);
     // 3. Applies the game's performance profile while it runs.
     _applyPerfProfile(snapshot);
+    _tuner.observe(snapshot, menuOverApplication: menuOverApplication);
     // 4. Applies the game's controller profile while it runs.
     _applyControllerProfile(snapshot);
-    // 5. Clears enhancement session tracking once the session ends.
-    _clearEnhancementsIfEnded(snapshot);
+    // 5. Holds the render resolution against the Steam client, then clears
+    // enhancement session tracking and gives the screen's back at the end.
+    _holdResolution(snapshot);
+    _clearIfEnded(snapshot);
     // 6. Opens the game profile asked for during the launch.
     _followProfileLatch(snapshot);
   }
 
-  void _clearEnhancementsIfEnded(LifecycleSnapshot snapshot) {
+  void _holdResolution(LifecycleSnapshot snapshot) {
+    if (snapshot case FollowedSession(state: LifecycleState.starting)) {
+      unawaited(ref.read(gameResolutionSessionProvider).gameStarted());
+    }
+  }
+
+  void _clearIfEnded(LifecycleSnapshot snapshot) {
     final ended = switch (snapshot) {
       NoSession() => true,
       PendingLaunch() => false,
       FollowedSession(:final state) => state.isTerminal,
     };
-    if (ended) ref.read(enhancementSessionProvider).clear();
+    if (!ended) return;
+    ref.read(enhancementSessionProvider).clear();
+    unawaited(ref.read(gameResolutionSessionProvider).end());
   }
 
   /// `running`/`resuming` apply the game's profile; the end of the session
@@ -70,9 +85,9 @@ class SessionFollower extends ShellInput {
     switch (snapshot) {
       // A launch still waiting for its process keeps the home's profile.
       case NoSession() || PendingLaunch():
-        unawaited(applier.enterHome());
+        unawaited(applier.enterHome(gameEnded: true));
       case FollowedSession(:final state) when state.isTerminal:
-        unawaited(applier.enterHome());
+        unawaited(applier.enterHome(gameEnded: true));
       case FollowedSession(:final state, :final applicationId):
         if (lifecycle?.guideState != GuideSessionState.retained &&
             (state == LifecycleState.running ||

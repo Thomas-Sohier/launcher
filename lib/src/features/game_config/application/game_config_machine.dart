@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
+import 'package:switch_launcher/src/features/game_resolution/game_resolution_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/machine_readings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
@@ -13,6 +14,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/quick_settin
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 /// What the game configuration shows of the machine.
@@ -38,6 +40,9 @@ final gameConfigMachineProvider = Provider<GameConfigMachine>(
       cpuTopologyProvider.select((t) => t.value?.physicalCoreCount ?? 0),
     ),
     eppOptions: ref.watch(eppStateProvider.select((epp) => epp.options)),
+    screen: ref.watch(gameResolutionPortProvider).isSupported
+        ? ref.watch(screenPixelsProvider)()
+        : null,
   ),
 );
 
@@ -52,6 +57,7 @@ class GameConfigMachine {
     this.overlayAvailable = false,
     this.physicalCores = 0,
     this.eppOptions = const [],
+    this.screen,
   });
 
   final bool read;
@@ -62,6 +68,9 @@ class GameConfigMachine {
   /// 0 = unknown.
   final int physicalCores;
   final List<String> eppOptions;
+
+  /// Size of the screen in pixels, where games can draw smaller; else null.
+  final PixelSize? screen;
 
   bool get hasCustomMode => quick.profiles.contains(customProfile);
 
@@ -92,6 +101,7 @@ class GameConfigMachine {
       PerfField.sharpness => display.sharpness != null,
       PerfField.allowTearing => display.allowTearing != null,
       PerfField.vrs => display.vrs != null,
+      PerfField.renderScalePercent => screen != null,
       PerfField.perfOverlayLevel => overlayAvailable,
       // Applied by the launcher itself when the game starts.
       PerfField.cpuAffinityCores || PerfField.displayScalePercent => true,
@@ -107,6 +117,7 @@ class GameConfigMachine {
       other.display == display &&
       other.overlayAvailable == overlayAvailable &&
       other.physicalCores == physicalCores &&
+      other.screen == screen &&
       listEquals(other.eppOptions, eppOptions);
 
   @override
@@ -117,6 +128,7 @@ class GameConfigMachine {
     overlayAvailable,
     physicalCores,
     Object.hashAll(eppOptions),
+    screen,
   );
 }
 
@@ -179,6 +191,8 @@ List<Object?> perfFieldChoices(
       choices = ScalingFilter.values;
     case PerfField.sharpness:
       choices = [for (var s = 0; s <= DisplayPerfPort.maxSharpness; s++) s];
+    case PerfField.renderScalePercent:
+      choices = gameRenderScales;
     case PerfField.displayScalePercent:
       choices = const [100, 125, 150, 175, 200, 225, 250];
     case PerfField.vrs:

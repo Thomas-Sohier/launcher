@@ -6,6 +6,7 @@ import 'package:switch_launcher/src/config/config_loader.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
 import 'package:switch_launcher/src/features/battery/application/battery_port.dart';
 import 'package:switch_launcher/src/features/battery/application/charge_limit_port.dart';
+import 'package:switch_launcher/src/features/battery/application/panel_saving_port.dart';
 import 'package:switch_launcher/src/features/big_picture/application/big_picture_port.dart';
 import 'package:switch_launcher/src/features/bluetooth/application/bluetooth_port.dart';
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
@@ -18,8 +19,10 @@ import 'package:switch_launcher/src/features/diagnostics/application/rescue_port
 import 'package:switch_launcher/src/features/diagnostics/application/system_health_port.dart';
 import 'package:switch_launcher/src/features/dock/application/external_display_port.dart';
 import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
+import 'package:switch_launcher/src/features/energy/application/frame_rate_port.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_port.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement_catalog.dart';
+import 'package:switch_launcher/src/features/game_resolution/game_resolution_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_idle_port.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/led/application/led_port.dart';
@@ -58,9 +61,12 @@ import 'package:switch_launcher/src/providers/diagnostics_providers.dart';
 import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/frame_rate_providers.dart';
+import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
+import 'package:switch_launcher/src/providers/panel_saving_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
@@ -86,6 +92,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // The status bar never reads the developer's network or controllers.
   createBatteryPort = () => const UnsupportedBattery();
   createChargeLimitPort = () => const UnsupportedChargeLimit();
+  createPanelSavingPort = () => const UnsupportedPanelSaving();
   createBluetoothPort = () => const UnsupportedBluetooth();
   createNetworkPort = () => const UnsupportedNetwork();
   createWifiPort = () => const UnsupportedWifi();
@@ -113,6 +120,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // ...nor opens an X11 session or writes the mangoapp file.
   createDisplayPerfPort = () => const UnsupportedDisplayPerf();
   createPerfOverlayPort = () => const UnsupportedPerfOverlay();
+  // ...nor resizes the display of the games.
+  createGameResolutionPort = () => const UnsupportedGameResolution();
+  // ...nor reads the frame rate pipe of gamescope.
+  createFrameRatePort = () => const UnsupportedFrameRate();
   // ...nor reads the developer's perf_profiles.json.
   PerfProfileStore.createDefault = MemoryPerfProfileStore.new;
   // ...nor reads the developer's controller_profiles.json.

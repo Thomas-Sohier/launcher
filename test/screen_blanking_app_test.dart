@@ -129,8 +129,8 @@ void main() {
     int read(Object? value) =>
         Settings.fromMap({'screen_off_minutes': value}).energy.screenOffMinutes;
 
-    test('defaults to 5, keeps the offered values, snaps the others', () {
-      expect(const Settings().energy.screenOffMinutes, 5);
+    test('defaults to 2, keeps the offered values, snaps the others', () {
+      expect(const Settings().energy.screenOffMinutes, 2);
       for (final minutes in EnergySettings.screenOffChoices) {
         expect(read(minutes), minutes);
         expect(
@@ -143,8 +143,8 @@ void main() {
       expect(read(7), 5);
       expect(read(1), 2);
       expect(read(600), 30);
-      expect(read(-3), 5);
-      expect(read('never'), 5);
+      expect(read(-3), 2);
+      expect(read('never'), 2);
     });
 
     test('the row exists only where the launcher blanks', () {
@@ -196,9 +196,17 @@ void main() {
     test('an application on screen or starting keeps it on', () {
       check(_snapshot(LifecycleState.running), blanks: false);
       check(_snapshot(LifecycleState.stopped, launching: true), blanks: false);
+      // Realtime stream: the menu leaves it running.
+      check(
+        _snapshot(LifecycleState.running, guide: GuideSessionState.open),
+        blanks: false,
+      );
+    });
+
+    test('the Guide menu over a frozen game blanks', () {
       check(
         _snapshot(LifecycleState.paused, guide: GuideSessionState.open),
-        blanks: false,
+        blanks: true,
       );
     });
 

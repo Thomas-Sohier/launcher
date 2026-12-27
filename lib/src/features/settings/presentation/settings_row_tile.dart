@@ -30,7 +30,7 @@ class SettingRowTile extends StatelessWidget {
     if (position != null) {
       return switch (def.look) {
         RowLook.swatches => AccentSwatchGrid(row: row),
-        RowLook.slider => _slider(position),
+        RowLook.slider => _withForecast(context, _slider(position)),
         RowLook.segments
             when row.options.isNotEmpty &&
                 row.options.length <= RowLook.maxSegments =>
@@ -51,6 +51,20 @@ class SettingRowTile extends StatelessWidget {
       trailingText: row.value,
       focused: row.focused,
       disabledReason: row.disabledReason,
+    );
+  }
+
+  Widget _withForecast(BuildContext context, Widget slider) {
+    if (row.forecast.isEmpty) return slider;
+    final style = context.style;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        slider,
+        SizedBox(height: style.surfaces.consoleSmallGap),
+        Text(row.forecast, style: style.text.consoleRowDescription),
+      ],
     );
   }
 

@@ -253,10 +253,7 @@ void main() {
     expect(navigation.down(), isTrue);
     expect(container.read(settingsNavProvider).categoryIndex, powerIndex);
     expect(navigation.intoContent(), isTrue);
-    expect(
-      container.read(settingsNavProvider).row!.label,
-      'Native refresh rate',
-    );
+    expect(container.read(settingsNavProvider).row!.label, 'Energy preset');
   });
 
   group('the cursor leaves a row that goes away', () {
@@ -554,21 +551,20 @@ void main() {
     );
     const en = AppStrings('en');
 
-    expect(autoEcoSummary(view, const Settings(), en), 'Turned off');
     expect(
       autoEcoSummary(
         view,
-        const Settings(eco: BatteryEcoSettings(enabled: true)),
+        const Settings(eco: BatteryEcoSettings(enabled: false)),
         en,
       ),
-      '≤ 15 % → 10 W · 30 FPS',
+      'Turned off',
     );
+    expect(autoEcoSummary(view, const Settings(), en), '≤ 30 % → 8 W · 30 FPS');
     expect(
       autoEcoSummary(
         view,
         const Settings(
           eco: BatteryEcoSettings(
-            enabled: true,
             thresholdPercent: 20,
             tdpWatts: 12,
             fpsLimit: 40,
@@ -664,31 +660,28 @@ void main() {
       ),
       [...screen, 'Charge limit', ...everywhere],
     );
+    const eco = [
+      'Auto eco mode',
+      'Eco threshold',
+      'Eco TDP',
+      'Eco FPS limit',
+      'Eco brightness',
+    ];
     expect(selectable(console), [
+      'Energy preset',
       ...screen,
       ...battery,
       ...sourceDetails,
-      'Auto eco mode',
+      ...eco,
       'Performance profiles',
     ]);
     // The details of a switch come and go with it.
     expect(
       selectable(
         console,
-        const Settings(
-          eco: BatteryEcoSettings(enabled: true),
-          powerProfile: PowerProfileSettings(enabled: false),
-        ),
+        const Settings(powerProfile: PowerProfileSettings(enabled: false)),
       ),
-      [
-        ...screen,
-        ...battery,
-        'Auto eco mode',
-        'Eco threshold',
-        'Eco TDP',
-        'Eco FPS limit',
-        'Performance profiles',
-      ],
+      ['Energy preset', ...screen, ...battery, ...eco, 'Performance profiles'],
     );
   });
 

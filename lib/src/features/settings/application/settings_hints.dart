@@ -203,6 +203,8 @@ ValueList<SettingsHint> _browsingHints(
       if (nav.rowIndex != 0) (button: 'Y', label: strings.text('Profile')),
     ],
     if (clear != null) (button: 'Y', label: strings.text(clear)),
+    if (nav.row?.help.isNotEmpty ?? false)
+      (button: '+', label: strings.text('Help')),
     (button: 'B', label: strings.text(nav.onContent ? 'Back' : 'Close')),
   ]);
 }

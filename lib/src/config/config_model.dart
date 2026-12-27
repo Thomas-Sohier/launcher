@@ -7,6 +7,7 @@
 //
 // The single import of the model: one file per group of settings behind it.
 
+export 'energy_preset.dart';
 export 'energy_settings.dart';
 export 'home_settings.dart';
 export 'launcher_config.dart';

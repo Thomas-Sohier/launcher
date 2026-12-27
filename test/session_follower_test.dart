@@ -10,6 +10,8 @@ import 'package:switch_launcher/src/features/controllers/application/controller_
 import 'package:switch_launcher/src/features/controllers/models/controller_profile.dart';
 import 'package:switch_launcher/src/features/enhancements/application/enhancement_session.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
+import 'package:switch_launcher/src/features/game_resolution/game_resolution_port.dart';
+import 'package:switch_launcher/src/features/game_resolution/game_resolution_session.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_applier.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/lifecycle/app_controller.dart';
@@ -18,6 +20,7 @@ import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/controller_profile_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 
 import 'support/lifecycle_fakes.dart';
@@ -41,7 +44,7 @@ class _Applier implements PerfProfileApplier {
   }
 
   @override
-  Future<List<PerfField>> enterHome() async {
+  Future<List<PerfField>> enterHome({bool gameEnded = false}) async {
     calls.add('enterHome');
     return const [];
   }
@@ -143,7 +146,61 @@ class _CountingEnhancementSession extends EnhancementSession {
   }
 }
 
+class _ResolutionPort implements GameResolutionPort {
+  final sizes = <PixelSize?>[];
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> setSize(PixelSize? size) async => sizes.add(size);
+
+  @override
+  Future<void> dispose() async {}
+}
+
 void main() {
+  test('the render resolution lasts as long as the session', () async {
+    final ctrl = _Controller();
+    final port = _ResolutionPort();
+    final resolution = GameResolutionSession(
+      port,
+      screen: () => (width: 2560, height: 1600),
+    );
+    final follower = Provider(
+      (ref) => SessionFollower(ref, QuickMenuInput(ref)),
+    );
+    final c = ProviderContainer(
+      overrides: [
+        appControllerProvider.overrideWithValue(ctrl),
+        perfProfileApplierProvider.overrideWithValue(_Applier()),
+        gameResolutionSessionProvider.overrideWithValue(resolution),
+        launchHistoryProvider.overrideWith(_History.new),
+      ],
+    );
+    addTearDown(c.dispose);
+    addTearDown(ctrl.dispose);
+    final subs = c.read(follower).follow(ctrl);
+    addTearDown(() {
+      for (final s in subs) {
+        s.cancel();
+      }
+    });
+
+    await resolution.begin(50);
+    ctrl.to(LifecycleState.starting);
+    ctrl.to(LifecycleState.running);
+    ctrl.to(LifecycleState.paused, guideState: GuideSessionState.open);
+    await pumpEventQueue();
+    // The second one answers the Steam client, which writes its own size.
+    const half = (width: 1280, height: 800);
+    expect(port.sizes, [half, half]);
+
+    ctrl.to(LifecycleState.stopped, guideState: GuideSessionState.closed);
+    await pumpEventQueue();
+    expect(port.sizes, [half, half, null]);
+  });
+
   test('follow registers a single onState listener and clears enhancements '
       'only on terminal states', () {
     final ctrl = _Controller();

@@ -16,6 +16,7 @@ import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.da
 import 'package:switch_launcher/src/features/controllers/application/legion_go_battery_parser.dart';
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/features/help/help_bubble_state.dart';
 import 'package:switch_launcher/src/features/idle/application/screen_power_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/display_perf_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_port.dart';
@@ -23,6 +24,7 @@ import 'package:switch_launcher/src/features/quick_menu/application/pad_sensors_
 import 'package:switch_launcher/src/features/quick_menu/application/perf_profile_store.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_providers.dart';
 import 'package:switch_launcher/src/features/settings/application/settings_row_draft.dart';
+import 'package:switch_launcher/src/features/settings/models/energy_help.dart';
 import 'package:switch_launcher/src/features/settings/models/settings_model.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_container.dart';
 import 'package:switch_launcher/src/features/settings/presentation/settings_preview.dart';
@@ -38,18 +40,13 @@ import 'package:switch_launcher/src/providers/pad_sensors_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
 import 'package:switch_launcher/src/providers/system_toggles_providers.dart';
+import 'package:switch_launcher/src/shared/modal/modal_provider.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
 void main() {
   testWidgets('every row is drawn, in the cursor order', (tester) async {
-    final world = await _World.open(
-      tester,
-      settings: const Settings(
-        energy: _screenStaysOn,
-        eco: BatteryEcoSettings(enabled: true),
-      ),
-    );
+    final world = await _World.open(tester);
     for (final title in ['Controllers', 'Power & display']) {
       world.select(title);
       await tester.pumpAndSettle();
@@ -161,7 +158,13 @@ void main() {
   testWidgets('a tap and A flip the eco mode, whose details come and go', (
     tester,
   ) async {
-    final world = await _World.open(tester);
+    final world = await _World.open(
+      tester,
+      settings: const Settings(
+        energy: _screenStaysOn,
+        eco: BatteryEcoSettings(enabled: false),
+      ),
+    );
     world.select('Power & display', 'Auto eco mode');
     await tester.pumpAndSettle();
     expect(find.text('Trigger threshold'), findsNothing);
@@ -187,6 +190,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(world.settings.eco.enabled, isFalse);
     expect(find.text('Trigger threshold'), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('+ explains the row, and changes category elsewhere', (
+    tester,
+  ) async {
+    final world = await _World.open(tester);
+    world.select('Power & display', 'Battery TDP');
+    await tester.pumpAndSettle();
+    world.press(NavKey.plus);
+    final help = world.container.read(modalProvider);
+    expect(help, const HelpBubbleState('TDP on battery', batteryTdpHelp));
+    world.press(NavKey.b);
+    expect(world.container.read(modalProvider), isNull);
+    expect(world.nav.row?.label, 'Battery TDP');
+
+    world.select('Power & display', 'Low battery warning');
+    world.press(NavKey.plus);
+    expect(world.container.read(modalProvider), isNull);
+    expect(world.nav.category.title, isNot('Power & display'));
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('one choice sets everything that costs battery life', (
+    tester,
+  ) async {
+    final world = await _World.open(tester);
+    world.select('Power & display', 'Energy preset');
+    await tester.pumpAndSettle();
+    expect(find.text('Longest battery life'), findsWidgets);
+    world.press(NavKey.a);
+    while (world.nav.editValue! > 0) {
+      world.press(NavKey.left);
+    }
+    if (world.nav.editValue! < 0) world.press(NavKey.right);
+    world.press(NavKey.a);
+    await tester.pumpAndSettle();
+    expect(EnergyPreset.longest.matches(world.settings), isTrue);
+    expect(world.settings.powerProfile.batteryTdpWatts, 8);
+    expect(world.settings.powerProfile.acTdpWatts, 25);
+    // No screen-off timer left behind.
+    await world.config.saveSettings(
+      world.settings.copyWith(energy: _screenStaysOn),
+    );
     await tester.pump(const Duration(seconds: 10));
   });
 

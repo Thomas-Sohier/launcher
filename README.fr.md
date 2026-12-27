@@ -77,10 +77,14 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   ni la veille. Stocké dans `$XDG_STATE_HOME/switch-launcher/play_time.json`,
   enregistré à chaque pause et fin, et toutes les 5 min en jeu.
 - **Consommation par jeu** : sur batterie, un relevé par minute avec le jeu à
-  l'écran, moyenné par TDP. Après 5 min, *Options › Informations* affiche la
-  consommation de toute la machine, l'autonomie d'une batterie **pleine** à ce
-  rythme et la charge GPU (« TDP 10 W : 14 W · environ 3 h 37 · GPU 99 % »),
-  pour les trois TDP les plus joués. Une moyenne porte sur 5 h de jeu environ.
+  l'écran, moyenné par TDP (ou mode) et limite d'images. Après 5 min, *Options ›
+  Informations* affiche la consommation de toute la machine, l'autonomie d'une
+  batterie **pleine** à ce rythme, la charge GPU et la luminosité moyenne
+  (« TDP 10 W · 40 FPS : 14 W · environ 3 h 37 · GPU 99 % · écran 50 % »), pour
+  les trois réglages les plus joués. Une moyenne porte sur 5 h de jeu environ.
+  Ces mesures donnent aussi l'**estimation** affichée sous les curseurs de
+  puissance (« ≈ 14 W · 2 h 10 restantes »), dans le menu rapide et dans
+  *Paramètres › Énergie & écran* ; rien ne s'affiche avant une première mesure.
   Stocké dans `$XDG_STATE_HOME/switch-launcher/energy_log.json`.
 - **Dossiers** : regroupez vos applications par source (*Steam*, *Émulation*,
   *Jeux PC*, *Applications*, *Mes ajouts*) depuis *Paramètres › Accueil*. La
@@ -128,8 +132,10 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
 - **Extinction de l'écran (session de jeu gamescope)** : à l'accueil, sans
   application au premier plan, l'écran s'atténue puis s'éteint après le délai de
   *Paramètres › Énergie & écran › Extinction de l'écran* (atténuation 30 s avant). La
-  console n'est pas mise en veille sauf si *Veille automatique* (`15` ou
-  `30` min sur batterie) est activée. L'appui qui rallume un écran éteint ne fait
+  console se met en veille après *Veille automatique* (*Jamais*, `15` min par
+  défaut ou `30` min, sur batterie seulement), y compris si on la débranche une
+  fois l'écran éteint. Le menu Guide ouvert sur un jeu en pause n'empêche pas
+  l'extinction. L'appui qui rallume un écran éteint ne fait
   rien d'autre ; pendant l'atténuation, les commandes agissent normalement. Une
   session conservée *En pause* n'empêche pas l'extinction. Ailleurs (Sway, KDE,
   gamescope imbriqué, Windows, macOS), le système gère son écran et le réglage
@@ -198,9 +204,24 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
     (30, 48, 60, 72 et 144 sur la Legion Go). La fréquence d'écran suit la
     limite : la plus basse fréquence de l'écran qui en est un multiple, sinon
     la plus basse qui suffit, la plus haute sans limite ; sur la Legion Go, 60
-    Hz pour 30 et 60, 144 Hz pour 48, 72, 144 et *Illimité*. Remettre la limite
+    Hz pour 30 et 60, 144 Hz pour 48, 72, 144 et *Illimité*. Quand la limite
+    demande une fréquence plus coûteuse que la plus basse, elle est écrite à
+    côté (« 48 IPS · 144 Hz »). Remettre la limite
     à la valeur héritée retire aussi la fréquence qu'elle avait amenée. Même
     règle dans la configuration de jeu et les *Paramètres*.
+  - ***Optimiser ce jeu*** (en jeu) cherche la puissance la plus basse qui tient
+    la limite d'images : choisir la limite, appuyer sur **A**, fermer le menu et
+    jouer quelques minutes une scène exigeante. Le launcher baisse le TDP de 2 W
+    en 2 W (environ 40 s par essai), garde le plus bas qui tient 95 % de la
+    cadence et l'enregistre dans le profil du jeu. **A** de nouveau arrête et
+    rétablit les réglages d'avant ; ouvrir un menu recommence l'essai en cours.
+    Sans limite d'images, la cadence de départ sert de référence. Demande une
+    session gamescope qui publie ses images par seconde (`$GAMESCOPE_STATS`),
+    sinon la ligne est grisée.
+  - ***Pour tenir plus longtemps*** : sur batterie et en jeu, deux conseils au
+    plus d'après les réglages et les mesures (pas de limite d'images, écran à
+    144 Hz, processeur graphique peu occupé, luminosité haute). Rien n'est
+    changé tout seul.
   - Toujours sur *Performance*, sous *Avancé (CPU & GPU)* : horloge GPU
     manuelle (conserve la borne haute observée et remonte silencieusement au
     plancher matériel si `amdgpu` refuse une valeur manuelle plus basse), boost
@@ -250,11 +271,30 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   également disponible sur un PC sans batterie machine) lorsqu'une manette
   devient faible — visible par-dessus le jeu sans le mettre en pause ni lui
   prendre les commandes. *Paramètres › Énergie & écran › Mode éco automatique*
-  (désactivé par défaut) peut aussi plafonner le TDP (10 W par défaut), la
-  limite d'images/s (30 FPS par défaut) et la fréquence (60 Hz) en jeu sous le
-  seuil choisi (15 % par défaut), sans modifier les profils enregistrés ;
-  brancher la console ou ajuster manuellement le TDP/FPS dans le menu rapide
-  rend la main.
+  (activé par défaut) plafonne aussi le TDP (8 W par défaut), la limite
+  d'images/s (30 FPS par défaut) et la fréquence (60 Hz) en jeu sous le seuil
+  choisi (30 % par défaut), coupe le boost CPU et baisse la luminosité (50 % au
+  plus par défaut), sans modifier les profils enregistrés ; brancher la console
+  rend la main. Un réglage changé à la main dans le menu rapide l'emporte, dans
+  ce jeu seulement.
+- **Choix d'autonomie** : *Paramètres › Énergie & écran › Ce qui compte le plus*
+  règle d'un coup les plafonds sur batterie, le mode éco, l'extinction, la
+  veille et les LEDs : *Autonomie max* (8 W, 60 Hz, éco à 6 W), *Équilibré* (les
+  valeurs par défaut) ou *Performance* (20 W, 144 Hz). *Personnalisé* s'affiche
+  dès qu'une valeur s'en écarte. **+** explique chaque ligne de cette page.
+- **Dalle économe** : *Économie de rétroéclairage* (0 à 4) baisse le rétroéclairage
+  de la dalle interne sur batterie en compensant l'image (`panel_power_savings`
+  d'amdgpu) ; les couleurs perdent en fidélité aux niveaux hauts. Rien n'est
+  écrit tant qu'on n'y a pas touché ; la ligne est masquée sans ce matériel, ou
+  sans la règle udev qui en donne l'écriture
+  (`deploy/udev/99-switch-launcher-legion-go.rules`, à copier dans
+  `/etc/udev/rules.d/`). Après un passage par le Bureau KDE, le noyau peut
+  refuser le réglage jusqu'au redémarrage : le launcher le signale.
+- **Résolution de rendu** (*Configuration de jeu › Affichage et graphismes*) :
+  un jeu Steam dessine en 100, 75 ou 50 % de l'écran (2560 × 1600, 1920 × 1200
+  ou 1280 × 800 sur la Legion Go) et gamescope agrandit l'image, de préférence
+  avec le filtre FSR. Pris en compte au prochain lancement, rendu à l'écran à la
+  fin du jeu. Les autres jeux gardent la taille de l'écran.
 - **Centre Manettes & Bluetooth** : la page *Manettes* (depuis le dock ou
   *Paramètres › Manettes*) liste les manettes connectées (intégrée, Bluetooth et
   USB, avec pastille de batterie) et gère l'appairage **Bluetooth** via BlueZ
@@ -409,7 +449,8 @@ appartiennent à leurs éditeurs respectifs ; aucun jeu n'est fourni avec le pro
   disponible) et *Profil secteur / batterie* sont dans *Paramètres › Énergie &
   écran* (catégorie masquée automatiquement si la machine n'expose aucune de
   ces capacités). Le profil secteur / batterie fixe le TDP et la fréquence sur
-  secteur ; sur batterie, ce sont des **plafonds** : un jeu réglé plus bas (ou
+  secteur (25 W, 144 Hz) ; sur batterie, ce sont des **plafonds** (10 W, 60 Hz
+  par défaut) : un jeu réglé plus bas (ou
   en mode *Éco*) garde sa valeur. *Paramètres › Manettes* permet aussi de
   choisir la *Manette virtuelle* (`Xbox 360` ou `DualSense` sous InputPlumber,
   sans doublon de périphérique virtuel ; le choix s'enregistre dans
@@ -694,9 +735,16 @@ ssh <cible> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log"
 | `accent` | `"#38BDF8"` | Couleur d'accentuation / focus (prédéfinies dans *Paramètres › Apparence* : Cyan Bazzite, Bleu Steam, Émeraude, Ambre, Corail, Violet) |
 | `ui_scale` | `1.0` | Échelle globale (`0.75` à `1.5`) |
 | `animations` | `true` | Micro-animations de l'interface (*Paramètres › Apparence › Animations de l'interface*) ; `false` : tout est instantané |
-| `screen_off_minutes` | `5` | Extinction de l'écran au repos à l'accueil, en session de jeu gamescope : `0` (jamais), `2`, `5`, `10`, `15` ou `30` ; une autre valeur est ramenée à la plus proche |
-| `auto_sleep_minutes` | `0` | Mise en veille (`s2idle`) optionnelle après extinction de l'écran sur batterie : `0` (jamais), `15` ou `30` (*Paramètres › Énergie & écran › Veille automatique*) |
-| `led_mode` | `"accent"` | Mode des LEDs des joysticks sur le matériel compatible (`"off"`, `"accent"`, `"white"`) (*Paramètres › Manettes › LEDs des joysticks*) |
+| `screen_off_minutes` | `2` | Extinction de l'écran au repos à l'accueil, en session de jeu gamescope : `0` (jamais), `2`, `5`, `10`, `15` ou `30` ; une autre valeur est ramenée à la plus proche |
+| `auto_sleep_minutes` | `15` | Mise en veille (`s2idle`) après extinction de l'écran sur batterie : `0` (jamais), `15` ou `30` (*Paramètres › Énergie & écran › Veille automatique*) |
+| `led_mode` | `"off"` | Mode des LEDs des joysticks sur le matériel compatible (`"off"`, `"accent"`, `"white"`) (*Paramètres › Manettes › LEDs des joysticks*) |
+| `ac_battery_profile_enabled` | `true` | *Profil secteur / batterie* |
+| `ac_tdp_watts` / `ac_refresh_rate` | `25` / `144` | Puissance et fréquence sur secteur |
+| `battery_tdp_watts` / `battery_refresh_rate` | `10` / `60` | Plafonds sur batterie |
+| `battery_eco_enabled` / `battery_eco_threshold_percent` | `true` / `30` | *Mode éco automatique* et son seuil |
+| `battery_eco_tdp_watts` / `battery_eco_fps_limit` | `8` / `30` | Plafonds du mode éco |
+| `battery_eco_brightness_percent` | `50` | Luminosité la plus haute en mode éco (`20` à `100`, `100` : inchangée) |
+| `panel_saving_level` | `0` | Économie de rétroéclairage sur batterie (`0` à `4`) ; `0` : le launcher ne touche pas à la dalle |
 | `rumble_intensity` | `"high"` | Intensité de vibration des manettes intégrées sur le matériel compatible (`"off"`, `"low"`, `"medium"`, `"high"`) (*Paramètres › Manettes › Vibration*) |
 | `home_order` | `"recent"` | Ordre des tuiles : `"recent"` ou `"config"` |
 | `home_row_limit` | `12` | Tuiles avant *Tous les logiciels* (`6` à `100`) |

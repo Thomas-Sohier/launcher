@@ -119,6 +119,7 @@ List<Override> gameConfigPreview({
   machineReadingsProvider.overrideWith(() => _Readings(onRefresh)),
   gameConfigMachineProvider.overrideWithValue(
     const GameConfigMachine(
+      screen: (width: 2560, height: 1600),
       read: true,
       quick: QuickSettings(
         profiles: ['low-power', 'balanced', 'performance', 'custom'],

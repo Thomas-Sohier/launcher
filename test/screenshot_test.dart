@@ -48,6 +48,7 @@ import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/log_entry.dart';
 import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
+import 'package:switch_launcher/src/features/energy/application/linux_frame_rate.dart';
 import 'package:switch_launcher/src/features/energy/models/game_energy.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
 import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
@@ -129,6 +130,7 @@ import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/controller_battery_providers.dart';
 import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/frame_rate_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
@@ -1787,6 +1789,7 @@ void main() {
     ScalingFilter scalingFilter = ScalingFilter.fsr,
     Color accent = const Color(0xFF38BDF8),
     bool externalScreen = false,
+    bool saving = false,
   }) {
     final quickTheme = LauncherTheme(accent: accent);
     return Stack(
@@ -1813,6 +1816,7 @@ void main() {
             scalingFilter: scalingFilter,
             accent: accent,
             externalScreen: externalScreen,
+            saving: saving,
           ),
         ),
       ],
@@ -1957,6 +1961,20 @@ void main() {
       2560,
       1600,
       quickMenu(tab: QuickMenuTab.performance),
+    ),
+  );
+  testWidgets(
+    'quick menu, saving battery in a game 2560x1600',
+    (t) => capture(
+      t,
+      'quick_menu_saving_2560x1600',
+      2560,
+      1600,
+      quickMenu(
+        tab: QuickMenuTab.performance,
+        selected: QuickRow.gpuManual,
+        saving: true,
+      ),
     ),
   );
   testWidgets(
@@ -2763,11 +2781,7 @@ void main() {
           language: 'fr',
           change: (s) => s.copyWith(
             energy: s.energy.copyWith(smartDock: true),
-            eco: const BatteryEcoSettings(
-              enabled: true,
-              thresholdPercent: 20,
-              fpsLimit: 40,
-            ),
+            eco: const BatteryEcoSettings(thresholdPercent: 20, fpsLimit: 40),
           ),
         ),
       ),
@@ -4376,7 +4390,11 @@ class _QuickMenuHost extends StatelessWidget {
     this.scalingFilter = ScalingFilter.fsr,
     this.accent = const Color(0xFF38BDF8),
     this.externalScreen = false,
+    this.saving = false,
   });
+
+  /// A measured game, at a limit that keeps the screen at 144 Hz.
+  final bool saving;
 
   final List<QuickPin> pins;
   final String? obstacle;
@@ -4417,8 +4435,28 @@ class _QuickMenuHost extends StatelessWidget {
         wireGuardFollowerProvider.overrideWithValue(null),
         padSensorsProvider.overrideWith(_FixedSensors.new),
         perfMenuProvider.overrideWith(
-          () => _FixedPerfMenu(inGame: inGame, scalingFilter: scalingFilter),
+          () => _FixedPerfMenu(
+            inGame: inGame,
+            scalingFilter: scalingFilter,
+            fastScreen: saving,
+          ),
         ),
+        if (saving) ...[
+          frameRatePortProvider.overrideWithValue(
+            const LinuxFrameRate(path: '/nonexistent'),
+          ),
+          energyLogStoreProvider.overrideWithValue(
+            MemoryEnergyLogStore({
+              'steam:480490': GameEnergy({
+                const EnergyKey(tdpWatts: 15, fpsLimit: 48): const PowerAverage(
+                  minutes: 40,
+                  watts: 19.2,
+                  gpuPercent: 52,
+                ),
+              }),
+            }),
+          ),
+        ],
         gameUsageProvider.overrideWith(() => _FixedUsage(inGame: inGame)),
         systemMonitorProvider.overrideWith(_FixedSystemMonitor.new),
       ],
@@ -4589,14 +4627,18 @@ class _FixedPerfMenu extends PerfMenuNotifier {
   _FixedPerfMenu({
     required this.inGame,
     this.scalingFilter = ScalingFilter.fsr,
+    this.fastScreen = false,
   });
+  final bool fastScreen;
   final bool inGame;
   final ScalingFilter scalingFilter;
 
   @override
   PerfMenuState build() => PerfMenuState(
     display: DisplayPerfState(
-      fpsLimit: 60,
+      fpsLimit: fastScreen ? 48 : 60,
+      refreshRate: fastScreen ? 144 : null,
+      screenRates: fastScreen ? const [60, 144] : const [],
       scalingFilter: scalingFilter,
       sharpness: 14,
     ),
@@ -4740,9 +4782,19 @@ class _OptionsHost extends StatelessWidget {
           ),
           energyLogStoreProvider.overrideWithValue(
             MemoryEnergyLogStore({
-              'local:retroarch': GameEnergy(const {
-                15: PowerAverage(minutes: 90, watts: 19.2, gpuPercent: 97),
-                10: PowerAverage(minutes: 40, watts: 13.6, gpuPercent: 99),
+              'local:retroarch': GameEnergy({
+                const EnergyKey(tdpWatts: 15): const PowerAverage(
+                  minutes: 90,
+                  watts: 19.2,
+                  gpuPercent: 97,
+                  brightnessPercent: 70,
+                ),
+                const EnergyKey(tdpWatts: 10, fpsLimit: 40): const PowerAverage(
+                  minutes: 40,
+                  watts: 13.6,
+                  gpuPercent: 99,
+                  brightnessPercent: 50,
+                ),
               }),
             }),
           ),
@@ -4773,7 +4825,11 @@ class _OptionsHost extends StatelessWidget {
 final _stripBatteries = [
   batteryPortProvider.overrideWithValue(
     const _FixedBattery(
-      BatteryStatus(percent: 64, remaining: Duration(hours: 2, minutes: 10)),
+      BatteryStatus(
+        percent: 64,
+        remaining: Duration(hours: 2, minutes: 10),
+        fullWattHours: 49.2,
+      ),
     ),
   ),
   controllerBatteryPortProvider.overrideWithValue(

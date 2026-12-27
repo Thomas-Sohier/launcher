@@ -3,7 +3,7 @@
 # Installe dans : /etc/udev/rules.d/99-switch-launcher-legion-go.rules
 # Rechargement :
 #   sudo udevadm control --reload-rules
-#   sudo udevadm trigger --subsystem-match=hid --subsystem-match=cpu
+#   sudo udevadm trigger --subsystem-match=hid --subsystem-match=cpu --subsystem-match=drm
 #
 # Note : MODE=/GROUP= d'udev ne s'applique qu'aux nœuds /dev, pas aux
 # attributs sysfs ; RUN+= est donc utilisé pour ajuster les fichiers sysfs.
@@ -17,3 +17,7 @@ ACTION=="add|change|bind", SUBSYSTEM=="hid", DRIVER=="hid-lenovo-go", \
 # 2. AMD P-State EPP (energy_performance_preference)
 ACTION=="add|change", SUBSYSTEM=="cpu", \
   RUN+="/bin/sh -c 'test -f /sys%p/cpufreq/energy_performance_preference && chgrp wheel /sys%p/cpufreq/energy_performance_preference && chmod 0664 /sys%p/cpufreq/energy_performance_preference || true'"
+
+# 3. Rétroéclairage économe de la dalle interne (amdgpu, panel_power_savings)
+ACTION=="add|change", SUBSYSTEM=="drm", KERNEL=="card*-eDP-*", \
+  RUN+="/bin/sh -c 'test -f /sys%p/amdgpu/panel_power_savings && chgrp wheel /sys%p/amdgpu/panel_power_savings && chmod 0664 /sys%p/amdgpu/panel_power_savings || true'"

@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_input/launcher_input.dart';
+import 'package:switch_launcher/src/app/game_tuner.dart';
 import 'package:switch_launcher/src/app/shell/input/press_again.dart';
 import 'package:switch_launcher/src/app/shell/input/shell_input.dart';
 import 'package:switch_launcher/src/features/audio/application/audio_route_port.dart';
@@ -311,6 +312,8 @@ class QuickMenuInput extends ShellInput {
         run(_switchScope());
       case QuickRow.wireGuard:
         run(_toggleTunnel());
+      case QuickRow.optimize:
+        _optimize();
       case final QuickRow row when row.isTile || row.systemToggle != null:
         run(_toggle(row));
       case QuickRow.volume:
@@ -356,6 +359,8 @@ class QuickMenuInput extends ShellInput {
         }
       case QuickRow.hdr:
         run(_toggle(QuickRow.hdr));
+      case QuickRow.optimize:
+        sfx(SoundEffect.boundary);
       case QuickRow.gpuClock
           when direction < 0 && _gpuAtMinimum(ref.read(quickSettingsProvider)):
         // The switch above is what gives the clock back to the driver.
@@ -421,6 +426,17 @@ class QuickMenuInput extends ShellInput {
       }
       await Future.wait([quick.load(), epp.refresh()]);
     });
+  }
+
+  /// Starts the assistant on the game behind the menu, or stops it.
+  void _optimize() {
+    final id = ref.read(perfMenuProvider).appId;
+    if (id == null) {
+      sfx(SoundEffect.boundary);
+      return;
+    }
+    sfx(SoundEffect.move);
+    run(ref.read(gameTunerProvider.notifier).toggle(id));
   }
 
   /// A on WireGuard: cuts the tunnel that is up, else brings the first one up.
@@ -680,6 +696,7 @@ class QuickMenuInput extends ShellInput {
             QuickRow.gyroscope ||
             QuickRow.hdr ||
             QuickRow.scope ||
+            QuickRow.optimize ||
             QuickRow.advanced:
           break; // never adjusted
         case QuickRow.brightness || QuickRow.volume:

@@ -76,10 +76,14 @@ their respective publishers; no game is provided with this project.</sub>
   `$XDG_STATE_HOME/switch-launcher/play_time.json`, saved at every pause and
   exit, and every 5 min in game.
 - **Power draw per game**: on battery, one reading a minute with the game on
-  screen, averaged per TDP. After 5 min, *Options › Informations* shows what the
-  whole machine draws, how long a **full** battery lasts at that rate and the
-  GPU load ("TDP 10 W: 14 W · about 3 h 37 · GPU 99 %"), for the three TDPs
-  played the most. An average covers about 5 h of play. Stored in
+  screen, averaged per TDP (or mode) and frame limit. After 5 min, *Options ›
+  Informations* shows what the whole machine draws, how long a **full** battery
+  lasts at that rate, the GPU load and the average brightness ("TDP 10 W · 40
+  FPS: 14 W · about 3 h 37 · GPU 99 % · screen 50 %"), for the three settings
+  played the most. An average covers about 5 h of play. These readings also give
+  the **estimate** under the power sliders ("≈ 14 W · 2 h 10 remaining"), in the
+  quick menu and in *Settings › Power & display*; nothing shows before a first
+  reading. Stored in
   `$XDG_STATE_HOME/switch-launcher/energy_log.json`.
 - **Folders**: group your applications by source (*Steam*, *Emulation*,
   *PC games*, *Applications*, *My additions*) from *Settings › Home*.
@@ -122,7 +126,9 @@ their respective publishers; no game is provided with this project.</sub>
 - **Screen off (gamescope game session)**: at the home screen, with no
   application in the foreground, the screen dims then turns off after the delay
   set in *Settings › Power & display › Screen off* (dimmed 30 s before). The console is
-  not put to sleep unless *Auto sleep* (`15` or `30` min on battery) is set.
+  put to sleep after *Auto sleep* (*Never*, `15` min by default or `30` min, on
+  battery only), also when it is unplugged once the screen is off. The Guide
+  menu open over a paused game does not keep the screen on.
   The press that turns a dark screen back on does nothing
   else; while dimmed, controls act normally. A kept *Paused* session does not
   prevent it. Elsewhere (Sway, KDE, nested gamescope, Windows, macOS), the
@@ -186,9 +192,23 @@ their respective publishers; no game is provided with this project.</sub>
     144 on the Legion Go). The refresh rate follows the limit: the lowest rate
     of the screen that is a multiple of it, otherwise the lowest one fast
     enough, the highest with no limit; on the Legion Go, 60 Hz for 30 and 60,
-    144 Hz for 48, 72, 144 and *No limit*. Setting the limit back to the
+    144 Hz for 48, 72, 144 and *No limit*. When the limit needs a rate that
+    draws more than the lowest one, it is written next to it ("48 FPS · 144
+    Hz"). Setting the limit back to the
     inherited value also removes the rate it had brought. Same rule in game
     configuration and *Settings*.
+  - ***Optimise this game*** (in game) looks for the lowest power that holds the
+    frame limit: choose the limit, press **A**, close the menu and play a
+    demanding scene for a few minutes. The launcher lowers the TDP 2 W at a time
+    (about 40 s per try), keeps the lowest one holding 95% of the pace and saves
+    it in the game's profile. **A** again stops and restores the former
+    settings; opening a menu starts the current try again. Without a frame
+    limit, the pace of the start is the reference. Needs a gamescope session
+    that publishes its frame rate (`$GAMESCOPE_STATS`), otherwise the row is
+    dimmed.
+  - ***To last longer***: on battery and in game, two pieces of advice at most
+    from the settings and the readings (no frame limit, screen at 144 Hz, GPU
+    far from busy, high brightness). Nothing changes by itself.
   - Still on *Performance*, under *Advanced (CPU & GPU)*: manual GPU clock
     (automatically preserves the observed upper bound and silently raises to
     the hardware minimum when `amdgpu` rejects a lower manual clock), CPU
@@ -235,11 +255,30 @@ their respective publishers; no game is provided with this project.</sub>
   steps, 25% by default, also available on desktops without a host battery)
   when a controller gets low — visible over the game
   without pausing it or taking its controls. *Settings › Power & display › Auto
-  eco mode* (off by default) can also cap power (TDP, 10 W by default), frame
-  rate (30 FPS by default) and refresh rate (60 Hz) once the battery drops
-  below the chosen threshold (15% by default) in game, without touching saved
-  game profiles; plugging in or manually adjusting power/FPS in the quick menu
-  restores normal settings.
+  eco mode* (on by default) also caps power (TDP, 8 W by default), frame rate
+  (30 FPS by default) and refresh rate (60 Hz) once the battery drops below the
+  chosen threshold (30% by default) in game, turns the CPU boost off and lowers
+  the brightness (50% at most by default), without touching saved game profiles;
+  plugging in restores normal settings. A setting changed by hand in the quick
+  menu wins, in that game only.
+- **Battery life choice**: *Settings › Power & display › What matters most* sets
+  the battery ceilings, eco mode, screen off, sleep and LEDs at once: *Longest
+  battery* (8 W, 60 Hz, eco at 6 W), *Balanced* (the defaults) or *Performance*
+  (20 W, 144 Hz). *Custom* shows as soon as one value differs. **+** explains
+  every row of that page.
+- **Panel saving**: *Panel backlight saving* (0 to 4) lowers the backlight of the
+  built-in panel on battery while compensating the picture (amdgpu's
+  `panel_power_savings`); colours lose accuracy at the higher levels. Nothing is
+  written until you touch it; the row is hidden without this hardware, or
+  without the udev rule that grants write access
+  (`deploy/udev/99-switch-launcher-legion-go.rules`, to copy into
+  `/etc/udev/rules.d/`). After a visit to the KDE desktop, the kernel may refuse
+  the setting until a restart: the launcher says so.
+- **Render resolution** (*Game configuration › Display & Graphics*): a Steam game
+  draws at 100, 75 or 50% of the screen (2560 × 1600, 1920 × 1200 or 1280 × 800
+  on the Legion Go) and gamescope enlarges the picture, preferably with the FSR
+  filter. Taken into account at the next start, the screen's size being restored
+  when the game ends. Other games keep the size of the screen.
 - **Controllers & Bluetooth hub**: *Controllers* (from the dock or *Settings ›
   Controllers*) lists connected controllers (built-in, Bluetooth and USB, with
   battery badges) and manages **Bluetooth** pairing directly via BlueZ (turn
@@ -386,7 +425,8 @@ their respective publishers; no game is provided with this project.</sub>
   when available) and *AC / Battery profile* live in
   *Settings › Power & display* (hidden automatically when none of those
   capabilities exist on the machine). The AC / Battery profile sets the TDP and
-  refresh rate on mains power; on battery they are **ceilings**: a game set
+  refresh rate on mains power (25 W, 144 Hz); on battery they are **ceilings**
+  (10 W, 60 Hz by default): a game set
   lower (or in *Eco* mode) keeps its own value. *Settings › Controllers* also lets you
   pick the *Virtual controller* target (`Xbox 360` or `DualSense` on
   InputPlumber without creating duplicate virtual devices; the choice is saved
@@ -662,9 +702,16 @@ ssh <target> "grep 'config reloaded' ~/.local/state/switch-launcher/launcher.log
 | `accent` | `"#38BDF8"` | Accent / focus color (presets in *Settings › Appearance*: Cyan Bazzite, Steam Blue, Emerald, Amber, Coral, Violet) |
 | `ui_scale` | `1.0` | Global scale (`0.75` to `1.5`) |
 | `animations` | `true` | Interface micro-animations (*Settings › Appearance › Interface animations*); `false`: everything is instant |
-| `screen_off_minutes` | `5` | Turns the screen off when idle at the home screen, in a gamescope game session: `0` (never), `2`, `5`, `10`, `15` or `30`; any other value is brought to the nearest one |
-| `auto_sleep_minutes` | `0` | Optional suspend (`s2idle`) delay after screen-off on battery: `0` (never), `15` or `30` (*Settings › Power & display › Auto sleep*) |
-| `led_mode` | `"accent"` | Joystick ring LED mode on supported hardware (`"off"`, `"accent"`, `"white"`) (*Settings › Controllers › Joystick LEDs*) |
+| `screen_off_minutes` | `2` | Turns the screen off when idle at the home screen, in a gamescope game session: `0` (never), `2`, `5`, `10`, `15` or `30`; any other value is brought to the nearest one |
+| `auto_sleep_minutes` | `15` | Suspend (`s2idle`) delay after screen-off on battery: `0` (never), `15` or `30` (*Settings › Power & display › Auto sleep*) |
+| `led_mode` | `"off"` | Joystick ring LED mode on supported hardware (`"off"`, `"accent"`, `"white"`) (*Settings › Controllers › Joystick LEDs*) |
+| `ac_battery_profile_enabled` | `true` | *AC / Battery profile* |
+| `ac_tdp_watts` / `ac_refresh_rate` | `25` / `144` | Power and refresh rate on mains |
+| `battery_tdp_watts` / `battery_refresh_rate` | `10` / `60` | Ceilings on battery |
+| `battery_eco_enabled` / `battery_eco_threshold_percent` | `true` / `30` | *Auto eco mode* and its threshold |
+| `battery_eco_tdp_watts` / `battery_eco_fps_limit` | `8` / `30` | Eco mode ceilings |
+| `battery_eco_brightness_percent` | `50` | Highest brightness in eco mode (`20` to `100`, `100`: unchanged) |
+| `panel_saving_level` | `0` | Panel backlight saving on battery (`0` to `4`); `0`: the launcher leaves the panel alone |
 | `rumble_intensity` | `"high"` | Built-in controller vibration intensity on supported hardware (`"off"`, `"low"`, `"medium"`, `"high"`) (*Settings › Controllers › Vibration*) |
 | `home_order` | `"recent"` | Tile order: `"recent"` or `"config"` |
 | `home_row_limit` | `12` | Tiles before *All software* (`6` to `100`) |

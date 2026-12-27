@@ -375,12 +375,69 @@ class AppStrings {
 
   /// Measured power draw: "19 W · environ 2 h 35 · GPU 97 %". [fullCharge] is
   /// what a full battery would last at that rate.
-  String powerDraw(double watts, {Duration? fullCharge, int? gpuPercent}) => [
+  /// [brightnessPercent]: how bright the screen was meanwhile.
+  String powerDraw(
+    double watts, {
+    Duration? fullCharge,
+    int? gpuPercent,
+    int? brightnessPercent,
+  }) => [
     '${watts.round()} W',
     if (fullCharge != null)
       '${isFrench ? 'environ' : 'about'} ${batteryTime(fullCharge)}',
     if (gpuPercent != null) 'GPU $gpuPercent %',
+    if (brightnessPercent != null)
+      '${isFrench ? 'écran' : 'screen'} $brightnessPercent %',
   ].join(' · ');
+
+  /// What the battery holds, from what was measured in the game: "≈ 14 W ·
+  /// 2 h 10 restantes" from [left], else "≈ 14 W · 3 h 30 sur une charge" from
+  /// [fullCharge].
+  String batteryForecast(
+    double watts, {
+    Duration? left,
+    Duration? fullCharge,
+  }) => [
+    '≈ ${watts.round()} W',
+    if (left != null)
+      batteryTimeSpoken(batteryTime(left), charging: false)
+    else if (fullCharge != null)
+      '${batteryTime(fullCharge)} ${isFrench ? 'sur une charge' : 'on a full charge'}',
+  ].join(' · ');
+
+  /// `1920 × 1200`, the same in both languages.
+  String pixelSize(({int width, int height}) size) =>
+      '${size.width} × ${size.height}';
+
+  /// Advice of the quick menu.
+  String adviceSlowerScreen(int hz, int lowest) => isFrench
+      ? 'L’écran tourne à $hz Hz : avec ${lowest ~/ 2} ou $lowest $frameUnit, il reste à $lowest Hz.'
+      : 'The screen runs at $hz Hz: at ${lowest ~/ 2} or $lowest $frameUnit it stays at $lowest Hz.';
+
+  String adviceLowerTdp(int gpuPercent, int watts) => isFrench
+      ? 'Processeur graphique occupé à $gpuPercent % en moyenne : essayez $watts W.'
+      : 'Graphics busy at $gpuPercent % on average: try $watts W.';
+
+  String adviceDimScreen(int percent) => isFrench
+      ? 'Luminosité à $percent % : la baisser prolonge chaque partie.'
+      : 'Brightness at $percent %: lowering it makes every game last longer.';
+
+  /// The "Optimise this game" assistant.
+  String tuningTrying(int watts) =>
+      isFrench ? 'Essai à $watts W' : 'Trying $watts W';
+
+  String tuningKept(int watts) => isFrench
+      ? '$watts W suffisent, enregistré pour ce jeu'
+      : '$watts W are enough, saved for this game';
+
+  String tuningDone(int watts, {required int from, required int fps}) =>
+      isFrench
+      ? '$watts W suffisent pour $fps $frameUnit (réglé à $from W avant)'
+      : '$watts W are enough for $fps $frameUnit (was $from W)';
+
+  String tuningTooSlow(int fps, int limit, int watts) => isFrench
+      ? 'Le jeu tient $fps $frameUnit sur $limit à $watts W : baissez la limite d’images ou montez la puissance'
+      : 'The game holds $fps of $limit $frameUnit at $watts W: lower the frame limit or raise the power';
 
   String batteryTimeSpoken(String time, {required bool charging}) => charging
       ? (isFrench ? 'pleine dans $time' : '$time until full')
@@ -1351,9 +1408,12 @@ const _fr = <String, String>{
       'Une limite plus basse économise la batterie, chauffe moins et stabilise le frame pacing. Quand MAKO est actif, cette limite compte aussi les images générées.',
   'Sets the physical refresh rate of the screen in Hz (for example 60 Hz or 144 Hz).':
       'Règle le taux de rafraîchissement physique de la dalle en Hz (ex. 60 Hz ou 144 Hz).',
-  'This is separate from the FPS limit: choose a multiple of your FPS limit (e.g. 60 Hz for 30 or 60 FPS, 120 Hz for 40 or 60 FPS) for the smoothest motion.':
-      'Distinct de la limite de FPS : choisissez un multiple de votre limite (ex. 60 Hz pour 30 ou 60 FPS, 120 Hz pour 40 ou 60 FPS) pour une fluidité optimale.',
-  // OptiScaler enhancement.
+  'This is separate from the FPS limit: motion is smoothest at a multiple of it, for example 60 Hz for 30 or 60 FPS, 144 Hz for 48 or 72 FPS.':
+      'Elle est distincte de la limite d’images : le mouvement est le plus fluide à un multiple de celle-ci, par exemple 60 Hz pour 30 ou 60 FPS, 144 Hz pour 48 ou 72 FPS.',
+  'On battery, prefer 60 Hz: the screen draws less.':
+      'Sur batterie, préférez 60 Hz : l’écran consomme moins.',
+  'The screen follows the limit. Where a faster rate is needed it is shown next to the limit, for example 48 FPS · 144 Hz: on battery, 30 or 60 FPS cost less.':
+      'L’écran suit la limite. Quand elle demande une fréquence plus rapide, celle-ci s’affiche à côté, par exemple 48 FPS · 144 Hz : sur batterie, 30 ou 60 FPS coûtent moins.',
   'Upscaler': 'Mise à l’échelle',
   'Temporal upscaler used by OptiScaler':
       'Upscaler temporel utilisé par OptiScaler',
@@ -1762,8 +1822,8 @@ const _fr = <String, String>{
   'Monitors the left and right controllers separately':
       'Surveille séparément les contrôleurs gauche et droit',
   'Automatic AC / Battery switching': 'Bascule automatique Secteur / Batterie',
-  'Adjusts TDP and refresh rate based on power source (per-game profiles take priority)':
-      'Ajuste TDP et fréquence d’écran selon l’alimentation (les profils par jeu gardent la priorité)',
+  'Adjusts TDP and refresh rate to the power source; on battery, the lower of this and the game profile applies':
+      'TDP et écran suivent l’alimentation ; sur batterie, le plus bas avec le profil du jeu l’emporte',
   'TDP on AC': 'TDP sur secteur',
   'Refresh rate on AC': 'Fréquence sur secteur',
   'TDP on battery': 'TDP sur batterie',
@@ -1773,6 +1833,82 @@ const _fr = <String, String>{
       'Activer le mode Éco sous un seuil de batterie',
   'Automatically caps power and frame rate to finish your session':
       'Plafonne automatiquement la puissance et les IPS pour finir sa session',
+  'Battery life': 'Autonomie',
+  'What matters most': 'Ce qui compte le plus',
+  'Longest battery life': 'Autonomie max',
+  'Light': 'Léger',
+  'Maximum': 'Maximum',
+  'Unchanged': 'Inchangée',
+  'Panel backlight saving': 'Économie de rétroéclairage',
+  'On battery · lowers the backlight, colours shift a little':
+      'Sur batterie · baisse le rétroéclairage, les couleurs changent un peu',
+  'Panel saving is held by the desktop: restart the console':
+      'Rétroéclairage pris par le Bureau : redémarrez la console',
+  'Could not change the panel saving':
+      'Impossible de changer l’économie de rétroéclairage',
+  'Brightness in Eco mode': 'Luminosité en mode Éco',
+  'Sets at once everything that decides how long the battery lasts: power, screen, sleep, eco mode and joystick LEDs.':
+      'Règle d’un coup tout ce qui décide de l’autonomie : puissance, écran, veille, mode Éco et LED des joysticks.',
+  'Longest battery life: 8 W and 60 Hz, then 6 W and 30 FPS once in eco mode. Made for 2D and older games; a heavy game will slow down.':
+      'Autonomie max : 8 W et 60 Hz, puis 6 W et 30 FPS en mode Éco. Pour les jeux 2D et les jeux anciens ; un jeu lourd ralentira.',
+  'Balanced: 10 W and 60 Hz, then 8 W and 30 FPS. Performance: 20 W and 144 Hz, the battery empties much faster.':
+      'Équilibré : 10 W et 60 Hz, puis 8 W et 30 FPS. Performance : 20 W et 144 Hz, la batterie se vide bien plus vite.',
+  'On mains power nothing changes. Each value can still be changed below; the choice then reads Custom.':
+      'Sur secteur, rien ne change. Chaque valeur reste réglable plus bas ; le choix affiche alors Personnalisé.',
+  'How many times per second the screen draws itself. 60 Hz draws less power than 144 Hz.':
+      'Nombre de fois par seconde où l’écran se redessine. 60 Hz consomme moins que 144 Hz.',
+  '144 Hz only helps in games that go past 60 frames per second.':
+      '144 Hz ne sert qu’aux jeux qui dépassent 60 images par seconde.',
+  'With a TV or a monitor plugged in, the built-in screen goes dark and the sound goes to HDMI. Both come back when it is unplugged.':
+      'Quand un téléviseur ou un moniteur est branché, l’écran intégré s’éteint et le son passe en HDMI. Tout revient quand on le débranche.',
+  'The screen is one of the largest draws of the console. It goes dark after this long without a key, on the home screen or with a paused game behind the Guide menu.':
+      'L’écran est l’un des plus gros consommateurs de la console. Il s’éteint après ce délai sans appui, sur l’accueil ou avec un jeu en pause derrière le menu Guide.',
+  'It never goes dark while you play. Any key lights it again.':
+      'Il ne s’éteint jamais pendant que vous jouez. N’importe quelle touche le rallume.',
+  'Once the screen is dark, the console goes to sleep after this long, on battery only. A sleeping console draws very little; an idle one empties its battery in a few hours.':
+      'Une fois l’écran éteint, la console se met en veille après ce délai, sur batterie seulement. En veille elle consomme très peu ; allumée sans rien faire, elle vide sa batterie en quelques heures.',
+  'Your game stays where it was. The delay starts again if you unplug the console meanwhile.':
+      'Votre jeu reste où il en était. Le délai repart si vous débranchez la console entre-temps.',
+  'The screen lowers its backlight and brightens the picture to make up for it, on battery only.':
+      'L’écran baisse son rétroéclairage et éclaircit l’image pour compenser, sur batterie seulement.',
+  'The stronger the level, the more it saves and the less faithful the colours are. Light is hard to notice; try Strong for text and 2D games.':
+      'Plus le niveau est fort, plus il économise et moins les couleurs sont fidèles. Léger se remarque à peine ; essayez Fort pour le texte et les jeux 2D.',
+  'A battery ages faster when it stays full. The limit suits a console that is mostly plugged in or docked.':
+      'Une batterie vieillit plus vite quand elle reste pleine. La limite convient à une console le plus souvent branchée ou sur son dock.',
+  'Turn it off before a day away: it gives back a fifth of the battery.':
+      'Désactivez-la avant une journée dehors : vous retrouvez un cinquième de la batterie.',
+  'Uses one power limit and screen rate when plugged in, another on battery, and switches as soon as you plug or unplug.':
+      'Utilise une limite de puissance et une fréquence d’écran sur secteur, d’autres sur batterie, et bascule dès qu’on branche ou débranche.',
+  'On battery, the lower of this limit and the game’s own profile applies. A value you change while playing wins in that game, until you plug or unplug.':
+      'Sur batterie, le plus bas entre cette limite et le profil du jeu s’applique. Une valeur changée en jouant l’emporte dans ce jeu, jusqu’à ce qu’on branche ou débranche.',
+  'Plugged in, power costs no battery life: only heat and fan noise limit it.':
+      'Branchée, la puissance ne coûte pas d’autonomie : seuls la chaleur et le bruit du ventilateur la limitent.',
+  'The setting that matters most for battery life: it bounds what the processor and the graphics chip may draw.':
+      'Le réglage qui compte le plus pour l’autonomie : il borne ce que le processeur et la puce graphique peuvent consommer.',
+  '6 to 8 W: 2D and older games. 10 to 12 W: most games at 30 or 40 FPS. 15 W and more: heavy, recent games.':
+      '6 à 8 W : jeux 2D et anciens. 10 à 12 W : la plupart des jeux à 30 ou 40 FPS. 15 W et plus : jeux récents et lourds.',
+  'The screen and the rest of the console add a few watts. The estimate comes from what was measured in your games.':
+      'L’écran et le reste de la console ajoutent quelques watts. L’estimation vient de ce qui a été mesuré dans vos jeux.',
+  '60 Hz draws less than 144 Hz and shows 30 and 60 FPS evenly.':
+      '60 Hz consomme moins que 144 Hz et affiche 30 et 60 FPS sans à-coups.',
+  'A 48 or 72 FPS limit needs 144 Hz, which costs battery life: prefer 30, 40 or 60 FPS on battery.':
+      'Une limite à 48 ou 72 FPS demande 144 Hz, ce qui coûte de l’autonomie : préférez 30, 40 ou 60 FPS sur batterie.',
+  'Below the threshold, the console limits power and frame rate, lowers the screen and turns off the CPU boost, to keep what is left for your game.':
+      'Sous le seuil, la console limite la puissance et les images par seconde, baisse l’écran et coupe le boost du processeur, pour garder ce qui reste à votre jeu.',
+  'Everything goes back to its place once you plug in. A value you change while playing wins in that game.':
+      'Tout revient en place dès qu’on branche. Une valeur changée en jouant l’emporte dans ce jeu.',
+  'The battery level at which eco mode starts. The earlier it starts, the more you gain: at 30 %, almost a third of the battery is used sparingly.':
+      'Le niveau de batterie où le mode Éco démarre. Plus il démarre tôt, plus on y gagne : à 30 %, près d’un tiers de la batterie s’use au ralenti.',
+  'The most the processor and the graphics chip may draw once in eco mode. A game already set lower keeps its own limit.':
+      'Le maximum que le processeur et la puce graphique peuvent consommer en mode Éco. Un jeu déjà réglé plus bas garde sa limite.',
+  '30 FPS asks for about half the work of 60 FPS. It is the limit that saves the most in a game that would otherwise run fast.':
+      '30 FPS demande environ deux fois moins de travail que 60 FPS. C’est la limite qui économise le plus dans un jeu qui tournerait vite sans elle.',
+  'The screen comes down to this brightness when eco mode starts, never up. Your own level comes back when you plug in.':
+      'L’écran descend à cette luminosité quand le mode Éco démarre, il ne monte jamais. Votre niveau revient quand vous branchez.',
+  'Raise it by hand at any time: eco mode leaves it alone after that.':
+      'Remontez-la à la main quand vous voulez : le mode Éco n’y touche plus ensuite.',
+  'The rings around the joysticks draw power as long as they are lit, in games too. Turned off, they cost nothing.':
+      'Les anneaux autour des joysticks consomment tant qu’ils sont allumés, en jeu aussi. Éteints, ils ne coûtent rien.',
   'Trigger threshold': 'Seuil de déclenchement',
   'TDP cap in Eco mode': 'Plafond TDP en mode Éco',
   'Frame rate limit in Eco mode': 'Limite d’images en mode Éco',
@@ -1913,6 +2049,47 @@ const _fr = <String, String>{
   'L2 aim': 'Visée L2',
   'L1 aim': 'Visée L1',
   'Frame limit': 'Limite d’images',
+  'Optimise this game': 'Optimiser ce jeu',
+  'Finds the lowest power that keeps the pace':
+      'Cherche la puissance la plus basse qui tient la cadence',
+  'A: stop': 'A : arrêter',
+  'The power of this machine cannot be set':
+      'La puissance de cette machine ne se règle pas',
+  'This session gives no frame rate':
+      'Cette session ne donne pas les images par seconde',
+  'Looks for the lowest power limit that keeps the game at its frame limit, two watts at a time.':
+      'Cherche la limite de puissance la plus basse qui garde le jeu à sa limite d’images, de deux watts en deux watts.',
+  'Choose the frame limit first, press A, close the menu and play a demanding scene for a few minutes. Opening a menu starts the current step again.':
+      'Choisissez d’abord la limite d’images, appuyez sur A, fermez le menu et jouez quelques minutes une scène exigeante. Ouvrir un menu recommence l’étape en cours.',
+  'Press A again to stop: the former settings come back.':
+      'Appuyez de nouveau sur A pour arrêter : les réglages d’avant reviennent.',
+  'The result is saved in the profile of the game. In a heavier scene, one or two more watts may be needed.':
+      'Le résultat est enregistré dans le profil du jeu. Dans une scène plus lourde, un ou deux watts de plus peuvent être nécessaires.',
+  'Optimisation stopped, former settings restored':
+      'Optimisation arrêtée, réglages d’avant rétablis',
+  'Optimisation started: close the menu and play a demanding scene':
+      'Optimisation lancée : fermez le menu et jouez une scène exigeante',
+  'Optimisation impossible: the power cannot be set':
+      'Optimisation impossible : la puissance ne se règle pas',
+  'Optimisation stopped: no frame rate was measured':
+      'Optimisation arrêtée : aucune cadence mesurée',
+  'Optimisation stopped: the power was changed meanwhile':
+      'Optimisation arrêtée : la puissance a été changée entre-temps',
+  'Render resolution': 'Résolution de rendu',
+  'Only for Steam games': 'Seulement pour les jeux Steam',
+  'Fewer pixels, fewer watts: best with the FSR image filter. Steam games, at the next start':
+      'Moins de pixels, moins de watts : à associer au filtre d’image FSR. Jeux Steam, au prochain lancement',
+  'The size a Steam game draws in; gamescope enlarges the picture to the screen.':
+      'La taille dans laquelle un jeu Steam dessine ; gamescope agrandit l’image à l’écran.',
+  'Fewer pixels ask less of the graphics processor: the same frame rate holds with fewer watts.':
+      'Moins de pixels demandent moins au processeur graphique : la même cadence tient avec moins de watts.',
+  'Choose FSR as image filter to keep the picture sharp. The game may also need the new size in its own settings.':
+      'Choisissez FSR comme filtre d’image pour garder une image nette. Le jeu peut aussi demander la nouvelle taille dans ses propres réglages.',
+  'Applies the next time the game starts. Games started without Steam keep the size of the screen.':
+      'S’applique au prochain lancement du jeu. Les jeux lancés sans Steam gardent la taille de l’écran.',
+  'To last longer': 'Pour tenir plus longtemps',
+  'No frame limit: 30 or 60 FPS would let the console rest.':
+      'Aucune limite d’images : 30 ou 60 IPS laisseraient souffler la console.',
   'MangoHud stats': 'Stats MangoHud',
   'Turning it off saves battery in light games':
       'Désactiver économise la batterie sur les jeux légers',

@@ -46,21 +46,6 @@ class _RecordingApplier extends PerfProfileApplier {
       );
 
   final calls = <String>[];
-  final _psListeners = <void Function()>{};
-
-  @override
-  void Function() addPowerSourceManualOverrideListener(
-    void Function() listener,
-  ) {
-    _psListeners.add(listener);
-    return () => _psListeners.remove(listener);
-  }
-
-  void triggerPowerSourceManualOverride() {
-    for (final listener in List.of(_psListeners)) {
-      listener();
-    }
-  }
 
   @override
   Future<List<PerfField>> applyPowerSourceProfile({
@@ -272,14 +257,6 @@ void main() {
           ),
         ),
       );
-      expect(
-        const PowerSourceProfileOverriddenUntilChange(pluggedIn: false),
-        const PowerSourceProfileOverriddenUntilChange(pluggedIn: false),
-      );
-      expect(
-        const PowerSourceProfileOverriddenUntilChange(pluggedIn: false),
-        isNot(const PowerSourceProfileOverriddenUntilChange(pluggedIn: true)),
-      );
     });
   });
 
@@ -330,48 +307,11 @@ void main() {
         container.read(powerSourceProfileStateProvider),
         const PowerSourceProfileActive(
           pluggedIn: false,
-          tdpWatts: 15,
+          tdpWatts: 10,
           refreshRate: 60,
         ),
       );
-      expect(applier.calls, ['apply:25:144', 'apply:15:60']);
-    });
-
-    test('manual override persists until next plug/unplug transition', () {
-      final (container, battery, applier) = setUpController();
-
-      battery.events.add(_battery(60));
-      expect(
-        container.read(powerSourceProfileStateProvider),
-        isA<PowerSourceProfileActive>(),
-      );
-
-      applier.triggerPowerSourceManualOverride();
-      expect(
-        container.read(powerSourceProfileStateProvider),
-        const PowerSourceProfileOverriddenUntilChange(pluggedIn: false),
-      );
-
-      // Still on battery: stay overridden.
-      applier.calls.clear();
-      battery.events.add(_battery(50));
-      expect(
-        container.read(powerSourceProfileStateProvider),
-        const PowerSourceProfileOverriddenUntilChange(pluggedIn: false),
-      );
-      expect(applier.calls, isEmpty);
-
-      // Plugging in clears override and applies AC target.
-      battery.events.add(_ac(50));
-      expect(
-        container.read(powerSourceProfileStateProvider),
-        const PowerSourceProfileActive(
-          pluggedIn: true,
-          tdpWatts: 25,
-          refreshRate: 144,
-        ),
-      );
-      expect(applier.calls, ['apply:25:144']);
+      expect(applier.calls, ['apply:25:144', 'apply:10:60']);
     });
 
     test('does nothing when disabled and clears when disabled later', () {
@@ -554,50 +494,12 @@ void main() {
     );
 
     test(
-      'markTouched invokes onPowerSourceManualOverride for managed fields',
-      () async {
-        for (final field in const [
-          PerfField.tdpWatts,
-          PerfField.performanceProfile,
-          PerfField.refreshRate,
-          PerfField.fpsLimit,
-        ]) {
-          final log = <String>[];
-          final applier = PerfProfileApplier(
-            profiles: () async => PerfProfiles.empty,
-            display: _FakeDisplay(log),
-            quick: _FakeQuick(log),
-            overlay: const UnsupportedPerfOverlay(),
-            delay: (_) async {},
-          );
-          var called = 0;
-          applier.addPowerSourceManualOverrideListener(() => called++);
-
-          await applier.begin('game');
-          await applier.applyPowerSourceProfile(
-            pluggedIn: false,
-            tdpWatts: 15,
-            refreshRate: 60,
-          );
-          applier.markTouched(field);
-
-          expect(called, 1, reason: 'expected override for ${field.name}');
-          // La couche est retirée : un second réglage ne l'annule plus.
-          applier.markTouched(field);
-          expect(called, 1);
-        }
-      },
-    );
-
-    test(
       'priority: manual override > Eco Max (power) > saved game/global EPP',
       () async {
         final log = <String>[];
         final display = _FakeDisplay(log, refreshRate: 144);
         final quick = _FakeQuick(log, profile: customProfile, tdpWatts: 25);
         final epp = _FakeEpp(current: 'default');
-        var ecoOverridden = 0;
-        var psOverridden = 0;
         final applier = PerfProfileApplier(
           profiles: () async => const PerfProfiles(
             global: GamePerfProfile(epp: 'balance_performance'),
@@ -609,8 +511,6 @@ void main() {
           epp: epp,
           delay: (_) async {},
         );
-        applier.addEcoManualOverrideListener(() => ecoOverridden++);
-        applier.addPowerSourceManualOverrideListener(() => psOverridden++);
 
         // 1. Game profile applies saved EPP ('performance').
         await applier.apply('g');
@@ -624,8 +524,7 @@ void main() {
         await applier.clearEcoCap();
         expect(epp.current, 'performance');
 
-        // 4. Manual EPP tweak overrides Eco Max without reverting or firing
-        // power-source override.
+        // 4. Manual EPP tweak overrides Eco Max without reverting.
         await applier.applyPowerSourceProfile(
           pluggedIn: false,
           tdpWatts: 15,
@@ -635,9 +534,6 @@ void main() {
         expect(epp.current, 'power');
         epp.current = 'balance_power';
         applier.markTouched(PerfField.epp);
-        expect(ecoOverridden, 1);
-        expect(psOverridden, 0);
-        expect(applier.isEcoCapActive, isFalse);
 
         epp.log.clear();
         await applier.clearEcoCap();
@@ -723,7 +619,7 @@ void main() {
     });
 
     test(
-      'a cancelled Eco cap is not undone by a later source change',
+      'a hand-set field escapes Eco, a later source change does not raise it',
       () async {
         await applier.apply('g');
         await applier.applyPowerSourceProfile(
@@ -740,13 +636,102 @@ void main() {
           tdpWatts: 28,
           refreshRate: 144,
         );
-        expect(log, ['hz:144', 'tdp:28']);
+        // Eco still holds the fields the player left alone.
+        expect(log, isEmpty);
         expect(display.fpsLimit, 40);
+        expect(quick.tdpWatts, 8);
 
         await applier.restore();
         expect(display.fpsLimit, 0);
       },
     );
+
+    group('a field set by hand', () {
+      Future<void> onBattery() => applier.applyPowerSourceProfile(
+        pluggedIn: false,
+        tdpWatts: 15,
+        refreshRate: 60,
+      );
+      Future<void> touchTdp(int watts) async {
+        await quick.setTdp(watts);
+        applier.markTouched(PerfField.tdpWatts);
+      }
+
+      test('only frees that field, and only in that game', () async {
+        await onBattery();
+        await applier.apply('a');
+        await touchTdp(18);
+        // Another pass of the layers leaves it alone and keeps the rest.
+        await applier.applyEcoCap(tdpWatts: 20, fpsLimit: 40);
+        await applier.clearEcoCap();
+        expect(quick.tdpWatts, 18);
+        expect(display.refreshRate, 60);
+
+        await applier.enterHome(gameEnded: true);
+        await applier.apply('b');
+        expect(quick.tdpWatts, 15);
+        expect(display.refreshRate, 60);
+
+        await applier.enterHome(gameEnded: true);
+        await applier.apply('a');
+        expect(quick.tdpWatts, 15);
+      });
+
+      test('a frame limit leaves the battery TDP in place', () async {
+        await onBattery();
+        await applier.apply('a');
+        await display.setFpsLimit(30);
+        applier.markTouched(PerfField.fpsLimit);
+        await applier.enterHome(gameEnded: true);
+        await applier.apply('b');
+        expect(quick.tdpWatts, 15);
+        expect(display.refreshRate, 60);
+      });
+
+      test('stays free while the game waits behind the home', () async {
+        await onBattery();
+        await applier.apply('a');
+        applier.markTouched(PerfField.refreshRate);
+        display.refreshRate = 144;
+        await applier.enterHome();
+        await applier.apply('a');
+        expect(display.refreshRate, 144);
+        expect(quick.tdpWatts, 15);
+      });
+
+      test('on the home changes nothing for the next game', () async {
+        await onBattery();
+        await applier.enterHome();
+        await applier.applyHomeField(PerfField.tdpWatts, 22);
+        await applier.apply('a');
+        expect(quick.tdpWatts, 15);
+        expect(display.refreshRate, 60);
+      });
+
+      test('comes back under the layers at the next plug or unplug', () async {
+        await onBattery();
+        await applier.apply('a');
+        await touchTdp(18);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: true,
+          tdpWatts: 25,
+          refreshRate: 144,
+        );
+        expect(quick.tdpWatts, 25);
+      });
+
+      test('escapes a changed layer of the same source', () async {
+        await onBattery();
+        await applier.apply('a');
+        await touchTdp(18);
+        await applier.applyPowerSourceProfile(
+          pluggedIn: false,
+          tdpWatts: 10,
+          refreshRate: 60,
+        );
+        expect(quick.tdpWatts, 18);
+      });
+    });
 
     group('on battery', () {
       Future<void> play(

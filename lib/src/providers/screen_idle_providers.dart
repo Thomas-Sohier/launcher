@@ -14,6 +14,7 @@ import 'package:switch_launcher/src/features/idle/application/screen_power_port.
 import 'package:switch_launcher/src/features/power/models/power_action.dart';
 import 'package:switch_launcher/src/gamescope/gamescope_session.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
+import 'package:switch_launcher/src/lifecycle/lifecycle_state.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
@@ -60,14 +61,18 @@ final screenArbiterProvider = Provider<ScreenArbiter>((ref) {
 /// Monotonic clock of the blanking delay; null: the process stopwatch.
 final idleClockProvider = Provider<Duration Function()?>((_) => null);
 
-/// The launcher owns the screen: no application on it nor about to be. A
-/// session retained behind the home does not count.
+/// Nothing plays on the screen nor is about to: the home, with or without a
+/// session retained behind it, or the Guide menu over a frozen game. A game
+/// the menu leaves running (realtime stream) keeps the screen on.
 bool _atHome(LifecycleSnapshot? snapshot) => switch (snapshot) {
   null || NoSession() => true,
   PendingLaunch() => false,
   FollowedSession(:final launching, :final state, :final guideState) =>
     !launching &&
-        (state.isTerminal || guideState == GuideSessionState.retained),
+        (state.isTerminal ||
+            guideState == GuideSessionState.retained ||
+            (guideState == GuideSessionState.open &&
+                state == LifecycleState.paused)),
 };
 
 final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
@@ -102,5 +107,8 @@ final screenBlankerProvider = Provider<ScreenBlanker>((ref) {
   ) {
     blanker.setSleepDelay(minutes == 0 ? null : Duration(minutes: minutes));
   }, fireImmediately: true);
+  ref.listen(batteryStatusProvider.select((b) => b?.pluggedIn), (_, pluggedIn) {
+    if (pluggedIn == false) blanker.unplugged();
+  });
   return blanker;
 });

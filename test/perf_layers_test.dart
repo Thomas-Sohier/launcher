@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_layers.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 
 const _eco = EcoCap(tdpWatts: 10, fpsLimit: 30, refreshRate: 60);
 const _home = HomeCap(tdpWatts: 8, fpsLimit: 60, refreshRate: 60);
@@ -18,7 +19,13 @@ void main() {
 
   test('no layer says nothing', () {
     final plan = planLayers(under);
-    expect(plan, (refreshRate: null, fpsLimit: null, epp: null, tdp: null));
+    expect(plan, (
+      refreshRate: null,
+      fpsLimit: null,
+      epp: null,
+      cpuBoost: null,
+      tdp: null,
+    ));
   });
 
   test('mains power sets rate and TDP, up or down', () {
@@ -139,6 +146,23 @@ void main() {
     expect(plan(144).refreshRate, 60);
     expect(plan(null).refreshRate, 60);
     expect(plan(60).refreshRate, isNull);
+  });
+
+  test('eco turns the boost off, unless it is off, unknown or by hand', () {
+    LayerPlan plan({required bool? boost, Set<PerfField> byHand = const {}}) =>
+        planLayers(
+          LayerInput(cpuBoost: boost),
+          cap: _eco,
+          capOverrides: byHand,
+        );
+    expect(plan(boost: true).cpuBoost, isFalse);
+    expect(plan(boost: false).cpuBoost, isNull);
+    expect(plan(boost: null).cpuBoost, isNull);
+    expect(plan(boost: true, byHand: {PerfField.cpuBoost}).cpuBoost, isNull);
+    expect(
+      planLayers(const LayerInput(cpuBoost: true), cap: _home).cpuBoost,
+      isNull,
+    );
   });
 
   test('caps compare by kind and values', () {

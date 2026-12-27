@@ -74,26 +74,7 @@ class PerfProfileApplier {
     delay: delay,
   );
 
-  final _ecoOverrideListeners = <void Function()>{};
-  final _powerSourceOverrideListeners = <void Function()>{};
   final _mutatedListeners = <void Function()>{};
-
-  /// Registers a listener invoked when the user manually touches a capped field
-  /// while eco cap is active. Returns a disposer to unregister it.
-  void Function() addEcoManualOverrideListener(void Function() listener) {
-    _ecoOverrideListeners.add(listener);
-    return () => _ecoOverrideListeners.remove(listener);
-  }
-
-  /// Registers a listener invoked when the user manually touches a managed
-  /// field while an automatic AC/Battery power-source profile is active.
-  /// Returns a disposer to unregister it.
-  void Function() addPowerSourceManualOverrideListener(
-    void Function() listener,
-  ) {
-    _powerSourceOverrideListeners.add(listener);
-    return () => _powerSourceOverrideListeners.remove(listener);
-  }
 
   /// Registers a listener invoked after a background perf mutation finishes and
   /// releases the serial queue so open UI surfaces can re-read real hardware
@@ -103,8 +84,8 @@ class PerfProfileApplier {
     return () => _mutatedListeners.remove(listener);
   }
 
-  void _notify(Set<void Function()> listeners) {
-    for (final listener in List.of(listeners)) {
+  void _notifyMutated() {
+    for (final listener in List.of(_mutatedListeners)) {
       listener();
     }
   }
@@ -120,9 +101,16 @@ class PerfProfileApplier {
   final _dirty = <PerfField>{};
   final _held = <PerfField, _Held>{};
 
-  /// Avance quand une couche est annulée à la main : un passage en cours
-  /// s'arrête d'écrire.
-  int _cancellations = 0;
+  /// Champs réglés à la main pendant [_overridesOf], que chaque couche laisse
+  /// donc tranquilles : jusqu'à la fermeture de ce jeu, ou jusqu'à ce que la
+  /// couche change (branchement, fin du mode éco).
+  final _powerSourceOverrides = <PerfField>{};
+  final _ecoOverrides = <PerfField>{};
+  String? _overridesOf;
+
+  /// Champs touchés à la main pendant le passage en cours, qui ne les écrit
+  /// plus.
+  final _interrupted = <PerfField>{};
 
   /// Identifiant du jeu en cours dont l'état sera rétabli, nul sinon.
   String? get appliedId => switch (_context) {
@@ -184,7 +172,7 @@ class PerfProfileApplier {
       return job();
     });
     return run.then((failed) {
-      if (_mutated) _notify(_mutatedListeners);
+      if (_mutated) _notifyMutated();
       return failed;
     });
   }
@@ -197,8 +185,8 @@ class PerfProfileApplier {
   /// Re-applies the active profile for [appId] in a single pass without
   /// `restore()` + `apply()` flicker. When [fields] is provided, only those
   /// fields are written (falling back to [_apply] if [appId] is not active).
-  /// When [manualOverride] is true, successfully written fields cancel
-  /// conflicting automatic layers; otherwise held layers are reconciled.
+  /// When [manualOverride] is true, the automatic layers leave the written
+  /// fields alone; otherwise they take them back.
   Future<List<PerfField>> reapply(
     String appId, {
     Set<PerfField>? fields,
@@ -230,7 +218,21 @@ class PerfProfileApplier {
   /// without modifying the user's saved default profile.
   /// No-op while already in Home power-save so manual Home tweaks are never
   /// fought until the next Home return.
-  Future<List<PerfField>> enterHome() => _serialMutate(_enterHome);
+  ///
+  /// [gameEnded] false: the game waits behind the home, and finds its manual
+  /// overrides again when the player returns to it.
+  Future<List<PerfField>> enterHome({bool gameEnded = false}) =>
+      _serialMutate(() {
+        if (gameEnded) _keepOverridesOf(null);
+        return _enterHome();
+      });
+
+  void _keepOverridesOf(String? appId) {
+    if (appId == _overridesOf) return;
+    _overridesOf = appId;
+    _powerSourceOverrides.clear();
+    _ecoOverrides.clear();
+  }
 
   /// Le menu rapide va modifier des réglages pendant [appId] : retient l'état
   /// d'avant pour que la fermeture du jeu le rétablisse. Sans effet si un jeu
@@ -238,6 +240,7 @@ class PerfProfileApplier {
   Future<void> begin(String appId) => serialize(() async {
     if (_context is _Game) return;
     await _release();
+    _keepOverridesOf(appId);
     _context = _Game(appId);
     _baseline = await _writer.readBaseline();
     Log.perf.info('quick menu opened over "$appId": baseline kept for restore');
@@ -261,6 +264,7 @@ class PerfProfileApplier {
     );
     if (cap == _eco) return const [];
     final replaced = _eco != null;
+    if (!replaced) _ecoOverrides.clear();
     _eco = cap;
     if (_context is! _Game) return const [];
     _mutated = true;
@@ -276,6 +280,7 @@ class PerfProfileApplier {
   Future<List<PerfField>> clearEcoCap() => _serialMutate(() async {
     if (_eco == null) return const [];
     _eco = null;
+    _ecoOverrides.clear();
     if (_context is! _Game) return const [];
     _mutated = true;
     return _reconcileGame();
@@ -296,6 +301,7 @@ class PerfProfileApplier {
       refreshRate: refreshRate,
     );
     if (target == _powerSource) return const [];
+    if (pluggedIn != _powerSource?.pluggedIn) _powerSourceOverrides.clear();
     _powerSource = target;
     if (_context is! _Game) return const [];
     _mutated = true;
@@ -307,55 +313,44 @@ class PerfProfileApplier {
   Future<List<PerfField>> clearPowerSourceProfile() => _serialMutate(() async {
     if (_powerSource == null) return const [];
     _powerSource = null;
+    _powerSourceOverrides.clear();
     if (_context is! _Game) return const [];
     _mutated = true;
     return _reconcileGame();
   });
 
   /// Un réglage de [field] vient d'être écrit à la main : en jeu il sera
-  /// rétabli à la fermeture ; sur l'accueil il empêche l'économie d'énergie de
-  /// reprendre la main sur ce réglage pendant cette visite. La couche
-  /// automatique qui gère ce champ est annulée.
+  /// rétabli à la fermeture, et les couches automatiques qui le gèrent le
+  /// laissent tranquille d'ici là, sans lâcher leurs autres champs ; sur
+  /// l'accueil il empêche l'économie d'énergie de reprendre la main sur ce
+  /// réglage pendant cette visite.
   void markTouched(PerfField field) {
+    // Un TDP n'existe que dans le mode `custom` : les deux vont ensemble.
+    const power = {PerfField.performanceProfile, PerfField.tdpWatts};
     var dropped = {field};
-    var overridesEco = false;
     switch (_context) {
       case _Neutral():
         return;
       case _Home():
-        if (field == PerfField.performanceProfile) {
-          dropped = {field, PerfField.tdpWatts};
-        }
+        if (field == PerfField.performanceProfile) dropped = power;
         _dirty.removeAll(dropped);
         Log.perf.info('home power-save: manual override on ${field.name}');
       case _Game():
-        if (field == PerfField.performanceProfile ||
-            field == PerfField.tdpWatts) {
-          dropped = {PerfField.performanceProfile, PerfField.tdpWatts};
-        }
+        if (power.contains(field)) dropped = power;
         _dirty.add(field);
-        overridesEco = _eco != null && ecoCapFields.contains(field);
+        if (_powerSource != null && powerSourceFields.contains(field)) {
+          _powerSourceOverrides.addAll(dropped);
+          Log.perf.info(
+            'power source profile: manual override on ${field.name}',
+          );
+        }
+        if (_eco != null && ecoCapFields.contains(field)) {
+          _ecoOverrides.addAll(dropped);
+          Log.perf.info('battery eco: manual override on ${field.name}');
+        }
     }
     _held.removeWhere((f, _) => dropped.contains(f));
-    final overridesPowerSource =
-        _powerSource != null && powerSourceFields.contains(field);
-    if (!overridesEco && !overridesPowerSource) return;
-
-    _cancellations++;
-    if (overridesEco) _eco = null;
-    if (overridesPowerSource) _powerSource = null;
-    // Le reste de la couche annulée garde sa valeur jusqu'à la fermeture.
-    _held.removeWhere(
-      (f, _) => _powerSource == null || !powerSourceFields.contains(f),
-    );
-    if (overridesEco) {
-      Log.perf.info('battery eco: manual override on ${field.name}');
-      _notify(_ecoOverrideListeners);
-    }
-    if (overridesPowerSource) {
-      Log.perf.info('power source profile: manual override on ${field.name}');
-      _notify(_powerSourceOverrideListeners);
-    }
+    _interrupted.addAll(dropped);
   }
 
   Future<List<PerfField>> _apply(String appId) async {
@@ -366,6 +361,7 @@ class PerfProfileApplier {
     // [saved] va aussitôt écraser (évite un aller-retour 60 → 144 → 60 Hz).
     final previousBaseline = _baseline;
     final skipped = (await _release(skip: saved.fields)).skipped;
+    _keepOverridesOf(appId);
     _context = _Game(appId);
     _baseline = _mergeBaseline(
       await _writer.readBaseline(),
@@ -399,6 +395,8 @@ class PerfProfileApplier {
         ..clear()
         ..addAll(saved.fields);
       _held.clear();
+      _powerSourceOverrides.clear();
+      _ecoOverrides.clear();
       Log.perf.info(
         'reapplying profile for "$appId": '
         '${writeFields.map((f) => f.name).join(', ')}',
@@ -433,6 +431,8 @@ class PerfProfileApplier {
       }
     } else {
       _held.removeWhere((f, _) => fields.contains(f));
+      _powerSourceOverrides.removeAll(fields);
+      _ecoOverrides.removeAll(fields);
       failed.addAll(await _reconcileGame());
     }
     return failed;
@@ -466,8 +466,7 @@ class PerfProfileApplier {
     PerfCap? cap,
   }) async {
     if (powerSource == null && cap == null && _held.isEmpty) return const [];
-    final cancellations = _cancellations;
-    bool cancelled() => cancellations != _cancellations;
+    _interrupted.clear();
 
     final d = await _writer.readDisplay();
     final q = await _writer.readQuick();
@@ -492,13 +491,20 @@ class PerfProfileApplier {
       tdpWatts: under(PerfField.tdpWatts, q.tdp?.current),
       epp: under(PerfField.epp, currentEpp),
       eppOptions: needsEpp ? await _writer.readEppOptions() : const [],
+      cpuBoost: under(PerfField.cpuBoost, q.cpuBoost),
     );
-    if (cancelled()) return const [];
-    final plan = planLayers(input, powerSource: powerSource, cap: cap);
+    final plan = planLayers(
+      input,
+      powerSource: powerSource,
+      cap: cap,
+      powerSourceOverrides: _powerSourceOverrides,
+      capOverrides: cap is EcoCap ? _ecoOverrides : const {},
+    );
     final wanted = <PerfField, Object?>{
       PerfField.refreshRate: plan.refreshRate,
       PerfField.fpsLimit: plan.fpsLimit,
       PerfField.epp: plan.epp,
+      PerfField.cpuBoost: plan.cpuBoost,
     };
 
     final released = {
@@ -519,7 +525,7 @@ class PerfProfileApplier {
     Future<void> lower(PerfField f, Object? current) async {
       final value = wanted[f];
       final held = _held[f];
-      if (value == null || cancelled()) return;
+      if (value == null || _interrupted.contains(f)) return;
       if (value == (held == null ? current : held.written)) return;
       final errors = await _writer.write(
         GamePerfProfile.empty.withField(f, value),
@@ -530,19 +536,21 @@ class PerfProfileApplier {
         return;
       }
       _dirty.add(f);
+      if (_interrupted.contains(f)) return;
       _held[f] = (under: held == null ? current : held.under, written: value);
     }
 
     await lower(PerfField.refreshRate, d.refreshRate);
     await lower(PerfField.fpsLimit, d.fpsLimit);
     final goal = plan.tdp;
-    if (goal != null && !cancelled()) {
+    if (goal != null && !_interrupted.contains(PerfField.tdpWatts)) {
       final change = await _writer.applyTdp(q, goal, failed);
       if (change != null) {
         void hold(PerfField f, Object? previous, Object written) {
           final before = _held[f]?.under ?? previous;
           if (before == null) return;
           _dirty.add(f);
+          if (_interrupted.contains(f)) return;
           _held[f] = (under: before, written: written);
         }
 
@@ -555,8 +563,13 @@ class PerfProfileApplier {
       }
     }
     await lower(PerfField.epp, currentEpp);
+    await lower(PerfField.cpuBoost, q.cpuBoost);
     // Le plafond CPU est un bonus : son échec ne concerne pas le joueur.
-    if (cap != null) failed.remove(PerfField.epp);
+    if (cap != null) {
+      failed
+        ..remove(PerfField.epp)
+        ..remove(PerfField.cpuBoost);
+    }
     return failed;
   }
 

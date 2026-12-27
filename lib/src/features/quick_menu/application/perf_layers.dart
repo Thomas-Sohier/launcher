@@ -1,7 +1,7 @@
 // Couches transitoires au-dessus du profil d'un jeu (AC/batterie, mode éco,
 // économie d'énergie d'accueil), sans effet de bord : ce qu'elles veulent à
 // partir de ce qu'il y a dessous. Priorité : état d'avant < profil enregistré <
-// AC/batterie < plafond. Un réglage fait à la main annule la couche.
+// AC/batterie < plafond. Un champ réglé à la main échappe à la couche.
 
 import 'dart:math';
 
@@ -48,7 +48,8 @@ final class HomeCap extends PerfCap {
   });
 }
 
-/// Mode éco sur batterie faible : abaisse aussi la préférence d'énergie CPU.
+/// Mode éco sur batterie faible : abaisse aussi la préférence d'énergie CPU et
+/// coupe le turbo.
 final class EcoCap extends PerfCap {
   const EcoCap({
     required super.tdpWatts,
@@ -57,14 +58,19 @@ final class EcoCap extends PerfCap {
   });
 }
 
-/// Champs qu'une couche gère : y toucher à la main l'annule.
+/// Champs que chaque couche gère : elle laisse tranquille celui que le joueur
+/// règle à la main.
 const powerSourceFields = {
   PerfField.tdpWatts,
   PerfField.performanceProfile,
-  PerfField.fpsLimit,
   PerfField.refreshRate,
 };
-const ecoCapFields = {...powerSourceFields, PerfField.epp};
+const ecoCapFields = {
+  ...powerSourceFields,
+  PerfField.fpsLimit,
+  PerfField.epp,
+  PerfField.cpuBoost,
+};
 
 /// Ce qu'il y a sous les couches, et ce que la machine sait faire.
 @immutable
@@ -78,6 +84,7 @@ class LayerInput {
     this.tdpWatts,
     this.epp,
     this.eppOptions = const [],
+    this.cpuBoost,
   });
 
   final int? fpsLimit;
@@ -90,6 +97,7 @@ class LayerInput {
   final int? tdpWatts;
   final String? epp;
   final List<String> eppOptions;
+  final bool? cpuBoost;
 }
 
 /// TDP voulu. [onlyLower] : la valeur dessous est inconnue (profil autre que
@@ -101,16 +109,22 @@ typedef LayerPlan = ({
   int? refreshRate,
   int? fpsLimit,
   String? epp,
+  bool? cpuBoost,
   TdpGoal? tdp,
 });
 
+/// Les couches ne disent rien des champs de [powerSourceOverrides] et
+/// [capOverrides], réglés à la main.
 LayerPlan planLayers(
   LayerInput under, {
   PowerTarget? powerSource,
   PerfCap? cap,
+  Set<PerfField> powerSourceOverrides = const {},
+  Set<PerfField> capOverrides = const {},
 }) {
   var rate = under.refreshRate;
   if (powerSource != null &&
+      !powerSourceOverrides.contains(PerfField.refreshRate) &&
       rate != null &&
       (under.screenRates.isEmpty ||
           under.screenRates.contains(powerSource.refreshRate)) &&
@@ -118,13 +132,16 @@ LayerPlan planLayers(
       (powerSource.pluggedIn || rate <= 0 || rate > powerSource.refreshRate)) {
     rate = powerSource.refreshRate;
   }
-  final capsRate = cap != null && _isAbove(rate, under, cap.refreshRate);
+  final capsRate =
+      cap != null &&
+      !capOverrides.contains(PerfField.refreshRate) &&
+      _isAbove(rate, under, cap.refreshRate);
   if (capsRate) rate = cap.refreshRate;
 
   var fps = under.fpsLimit;
   final capsFps = switch (cap) {
     HomeCap() => capsRate,
-    EcoCap() => true,
+    EcoCap() => !capOverrides.contains(PerfField.fpsLimit),
     null => false,
   };
   // 0 = pas de limite.
@@ -133,7 +150,10 @@ LayerPlan planLayers(
   }
 
   final epp =
-      cap is EcoCap && under.epp != null && under.eppOptions.contains('power')
+      cap is EcoCap &&
+          !capOverrides.contains(PerfField.epp) &&
+          under.epp != null &&
+          under.eppOptions.contains('power')
       ? 'power'
       : null;
 
@@ -141,7 +161,17 @@ LayerPlan planLayers(
     refreshRate: rate == under.refreshRate ? null : rate,
     fpsLimit: fps == under.fpsLimit ? null : fps,
     epp: epp == under.epp ? null : epp,
-    tdp: _tdpGoal(under, powerSource, cap),
+    cpuBoost:
+        cap is EcoCap &&
+            !capOverrides.contains(PerfField.cpuBoost) &&
+            (under.cpuBoost ?? false)
+        ? false
+        : null,
+    tdp: _tdpGoal(
+      under,
+      powerSourceOverrides.contains(PerfField.tdpWatts) ? null : powerSource,
+      capOverrides.contains(PerfField.tdpWatts) ? null : cap,
+    ),
   );
 }
 

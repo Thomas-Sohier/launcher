@@ -17,6 +17,8 @@ import 'package:switch_launcher/src/features/catalog/application/installed_appli
 import 'package:switch_launcher/src/features/catalog/application/launch_history.dart';
 import 'package:switch_launcher/src/features/catalog/application/play_time.dart';
 import 'package:switch_launcher/src/features/controllers/application/controllers_navigation_provider.dart';
+import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
+import 'package:switch_launcher/src/features/energy/models/energy_forecast.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/games/application/file_panel_provider.dart';
 import 'package:switch_launcher/src/features/games/application/game_library_port.dart';
@@ -46,6 +48,7 @@ import 'package:switch_launcher/src/providers/game_library_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/led_providers.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
+import 'package:switch_launcher/src/providers/panel_saving_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/rumble_providers.dart';
 import 'package:switch_launcher/src/providers/screen_idle_providers.dart';
@@ -940,6 +943,7 @@ final machineCapabilitiesProvider = Provider.autoDispose<MachineCapabilities>((
   return MachineCapabilities(
     screenBlanking: ref.watch(screenPowerPortProvider).isSupported,
     chargeLimit: ref.watch(chargeLimitProvider.select((c) => c.isSupported)),
+    panelSaving: ref.watch(panelSavingSupportedProvider).value ?? false,
     hasBattery: ref.watch(batteryStatusProvider.select((b) => b != null)),
     canLearnGuide: ref.watch(inputServiceProvider).canLearn,
     ledControl: ref.watch(ledPortProvider).isSupported,
@@ -1037,6 +1041,12 @@ final settingsViewProvider = Provider.autoDispose<SettingsView>((ref) {
     address: address,
     capabilities: ref.watch(machineCapabilitiesProvider),
     chargeLimit: ref.watch(chargeLimitProvider),
+    energyForecast: EnergyForecast.from(
+      ref.watch(energyLogProvider).value ?? const {},
+      fullWattHours: ref.watch(
+        batteryStatusProvider.select((battery) => battery?.fullWattHours),
+      ),
+    ),
     radios: ref.watch(connectivityProvider),
     wifi: ref.watch(wifiStateProvider),
     bluetooth: ref.watch(bluetoothStateProvider),

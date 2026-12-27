@@ -103,12 +103,13 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `switch_game_1920x1080.png`, `close_game_confirm_1920x1080.png` | depuis le menu Guide : liste des 3 derniers jeux, confirmation « Fermer le jeu » |
 | `power_menu_1920x1080.png` | menu Alimentation du dock |
 | `options_menu_1920x1080.png`, `options_details_1920x1080.png` | menu Options d'une tuile (X) : *Informations* sélectionnée, *Retirer de la liste*, *Fermer le logiciel* ; puis le panneau Informations (source, profil, commande, identifiant) |
-| `options_details_energy_1920x1080.png` | panneau Informations avec la consommation mesurée : moyenne, puis TDP 10 W et 15 W (watts, autonomie, charge GPU) |
+| `options_details_energy_1920x1080.png` | panneau Informations avec la consommation mesurée : moyenne, puis TDP 10 W à 40 FPS et TDP 15 W (watts, autonomie, charge GPU, luminosité) |
 | `quick_menu_2560x1600.png` | menu rapide, onglet *Réglages*, à droite (français) : heure et batteries, jauges de luminosité et volume, sortie audio, tuiles Wi-Fi / Bluetooth / Avion, tunnel WireGuard, tuiles Mode nuit, Microphone, Pavé tactile et Gyroscope |
 | `quick_menu_brightness_2560x1600.png` | même menu, *Luminosité* sélectionnée (marge haute dégagée sous l'en-tête) |
 | `quick_menu_external_screen_2560x1600.png` | même menu avec un écran externe branché : *Luminosité* grisée, avec la raison ; *Sortie audio* « HDMI / DisplayPort », icône écran et nom long du téléviseur coupé |
 | `quick_menu_graphics_mako_2560x1600.png`, `quick_menu_graphics_optiscaler_2560x1600.png` | onglet *Graphismes* : micro-barre pipeline actif (`OptiScaler → MAKO`), dépliants exclusifs pleine hauteur avec sous-titre de catégorie (MAKO ouvert / OptiScaler replié, puis inversement avec jauge *Netteté OptiScaler*) |
 | `quick_menu_perf_tab_2560x1600.png` | onglet *Performance* : profil (défaut / Prey), mesures en direct, ventilateur, consommation du jeu, puis mode, TDP, *Limite d'images* sélectionnée, rafraîchissement |
+| `quick_menu_saving_2560x1600.png` | onglet *Performance* sur batterie : estimation sous la puissance, « 48 IPS · 144 Hz », *Optimiser ce jeu*, carte *Pour tenir plus longtemps* |
 | `quick_menu_accent_violet_2560x1600.png` | menu rapide en jeu avec couleur d'accentuation *Violet* |
 | `quick_menu_advanced_2560x1600.png` | onglet *Performance*, *Plus de réglages* déplié et défilé : consommation du jeu, mode, TDP, limite d'images, rafraîchissement, GPU, boost, SMT, ombrage demi-taux, *Cœurs CPU* sélectionné |
 | `quick_menu_home_1280x720.png` | menu rapide depuis l'accueil, petit écran : *Profil par défaut*, pilule Wi-Fi sélectionnée |
@@ -133,7 +134,7 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_appearance_1280x720.png`, `settings_brightness_1280x720.png`, `settings_accent_custom_1280x720.png` | Paramètres › Apparence (720p) : palette d'accents, luminosité et mode nuit, puis accent personnalisé |
 | `settings_home_1280x720.png`, `settings_audio_1280x720.png`, `settings_audio_unavailable_1280x720.png` | Paramètres › Accueil (720p) et Audio (720p, sortie audio et volume principal, puis sorties indisponibles) |
 | `settings_controllers_1280x720.png`, `settings_controllers_bottom_1280x720.png`, `settings_controllers_none_1280x720.png` | Paramètres › Manettes (720p) : haut (manettes détectées, profil virtuel, capteurs), bas (vibration, LEDs RGB), et aucune manette |
-| `settings_power_display_1280x720.png`, `settings_power_battery_1280x720.png`, `settings_power_eco_1280x720.png` | Paramètres › Énergie & écran (720p) : écran/dock, batterie/profil secteur-batterie, et mode Éco automatique |
+| `settings_power_display_1280x720.png`, `settings_power_battery_1280x720.png`, `settings_power_eco_1280x720.png` | Paramètres › Énergie & écran (720p) : écran/dock, batterie/profil secteur-batterie, et mode Éco automatique ; *Ce qui compte le plus* en tête |
 | `game_config_global_1280x720.png`, `game_config_game_1280x720.png` | Paramètres › Perfs & profils jeux : vue globale et profil d'un jeu |
 | `game_config_page_global_1280x720.png`, `game_config_page_graphics_1280x720.png`, `game_config_page_controller_1280x720.png`, `game_config_page_summary_1280x720.png` | route dédiée `/game-config` : onglets Performances, Graphismes, Manette et Résumé |
 | `game_config_all_performance_1280x2600.png`, `game_config_all_graphics_1280x2600.png`, `game_config_all_graphics_game_1280x2600.png`, `game_config_all_controller_game_1280x2600.png` | captures longues (hauteur complète) de tous les réglages Performances, Graphismes (global et jeu) et Manette |

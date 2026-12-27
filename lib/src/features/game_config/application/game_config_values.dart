@@ -14,6 +14,8 @@ import 'package:switch_launcher/src/features/enhancements/models/mako.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_machine.dart';
 import 'package:switch_launcher/src/features/game_config/application/game_config_nav_provider.dart';
 import 'package:switch_launcher/src/features/game_config/models/game_config_schema.dart';
+import 'package:switch_launcher/src/features/game_resolution/game_resolution_port.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/perf_settings.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_settings_port.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/game_perf_profile.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
@@ -296,17 +298,37 @@ class GameConfigValues {
       isGlobal: isGlobal,
       current: shown,
     );
-    String text(Object? value) => formatGameConfigField(field, value, strings);
+    String text(Object? value) => switch ((field, value, machine.screen)) {
+      (PerfField.renderScalePercent, final int percent, final screen?) =>
+        strings.pixelSize(renderSize(screen, percent)),
+      _ => formatGameConfigField(field, value, strings),
+    };
     return GameConfigRow(
       value: shown,
       choices: choices,
       labels: [for (final choice in choices) text(choice)],
-      text: field == PerfField.tdpWatts ? _tdpText(saved) : text(shown),
+      text: switch (field) {
+        PerfField.tdpWatts => _tdpText(saved),
+        PerfField.fpsLimit => [
+          text(shown),
+          // The rate the limit brings with it, when it draws more.
+          if (costlyRefreshRate(
+                effectivePerf.refreshRate,
+                machine.display.screenRates,
+              )
+              case final hz? when shown != null)
+            '$hz Hz',
+        ].join(' · '),
+        _ => text(shown),
+      },
       globalText: text(perf.activeGlobal.valueOf(field)),
       overridden: ownPerf?.valueOf(field) != null,
       disabledReason: switch (field) {
         PerfField.cpuAffinityCores when game?.launchSpec.steamAppId != null =>
           strings.text('Not available for Steam games'),
+        PerfField.renderScalePercent
+            when game != null && game?.launchSpec.steamAppId == null =>
+          strings.text('Only for Steam games'),
         _ => switch (machine.missingReason(field)) {
           final reason? => strings.text(reason),
           null => null,
@@ -325,6 +347,7 @@ class GameConfigValues {
     PerfField.scalingMode => machine.display.scalingMode,
     PerfField.sharpness => machine.display.sharpness,
     PerfField.vrs => machine.display.vrs,
+    PerfField.renderScalePercent => 100,
     _ => null,
   };
 

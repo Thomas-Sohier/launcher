@@ -1,5 +1,5 @@
 // Power draw per game: once a minute, what the battery delivers while a game
-// is on screen, filed under the power limit in force. Nothing is read without a
+// is on screen, filed under the limits in force. Nothing is read without a
 // game in front of the player.
 
 import 'dart:async';
@@ -11,6 +11,7 @@ import 'package:switch_launcher/src/features/energy/models/game_energy.dart';
 import 'package:switch_launcher/src/lifecycle/lifecycle_ports.dart';
 import 'package:switch_launcher/src/lifecycle/on_screen_application.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
+import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/providers/system_monitor_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -53,32 +54,54 @@ class FileEnergyLogStore implements EnergyLogStore {
       for (final MapEntry(:key, :value) in (raw['games'] as Map).entries)
         if (key is String && key.isNotEmpty && value is Map)
           key: GameEnergy({
-            for (final MapEntry(key: tdp, value: average) in value.entries)
-              if ((_tdp(tdp), _average(average)) case (
-                final tdp?,
+            for (final MapEntry(key: raw, value: average) in value.entries)
+              if ((_key(raw), _average(average)) case (
+                final key?,
                 final average?,
               ))
-                tdp: average,
+                key: average,
           }),
     };
   }
 
-  static int? _tdp(Object? raw) {
-    final watts = raw is String ? int.tryParse(raw) : null;
-    return watts == null || watts < 0 || watts > 200 ? null : watts;
+  /// `10`, `10@40`, `low-power@30`; `0` when neither limit nor mode is known.
+  /// The numbers alone are what earlier versions wrote.
+  static final _keyPattern = RegExp(
+    r'^(?:(\d{1,3})|([a-z][a-z-]{0,31}))(?:@(\d{1,3}))?$',
+  );
+
+  static EnergyKey? _key(Object? raw) {
+    final match = raw is String ? _keyPattern.firstMatch(raw) : null;
+    if (match == null) return null;
+    final watts = int.tryParse(match[1] ?? '');
+    if (watts != null && watts > 200) return null;
+    final fps = int.tryParse(match[3] ?? '');
+    return EnergyKey(
+      tdpWatts: watts == 0 ? null : watts,
+      mode: match[2],
+      fpsLimit: fps == 0 ? null : fps,
+    );
   }
+
+  static String _keyText(EnergyKey key) =>
+      '${key.tdpWatts ?? key.mode ?? 0}'
+      '${key.fpsLimit == null ? '' : '@${key.fpsLimit}'}';
 
   static PowerAverage? _average(Object? raw) {
     if (raw is! Map) return null;
     final minutes = raw['minutes'];
     final watts = raw['watts'];
     final gpu = raw['gpu'];
+    final brightness = raw['brightness'];
     if (minutes is! int || minutes < 1 || watts is! num) return null;
     if (!isPlausibleDraw(watts.toDouble())) return null;
     return PowerAverage(
       minutes: minutes.clamp(1, PowerAverage.window),
       watts: watts.toDouble(),
       gpuPercent: gpu is num ? gpu.toDouble().clamp(0, 100) : null,
+      brightnessPercent: brightness is num
+          ? brightness.toDouble().clamp(0, 100)
+          : null,
     );
   }
 
@@ -87,11 +110,14 @@ class FileEnergyLogStore implements EnergyLogStore {
     'games': {
       for (final MapEntry(:key, :value) in games.entries)
         key: {
-          for (final MapEntry(key: tdp, value: average) in value.byTdp.entries)
-            '$tdp': {
+          for (final MapEntry(key: limits, value: average)
+              in value.samples.entries)
+            _keyText(limits): {
               'minutes': average.minutes,
               'watts': _round(average.watts),
               if (average.gpuPercent case final gpu?) 'gpu': _round(gpu),
+              if (average.brightnessPercent case final brightness?)
+                'brightness': _round(brightness),
             },
         },
     },
@@ -202,11 +228,16 @@ class EnergyLogNotifier extends AsyncNotifier<Map<String, GameEnergy>> {
     _sampling = true;
     final session = _session;
     try {
-      final (tdp, telemetry, _) = await (
-        ref.read(quickSettingsPortProvider).readTdp(),
+      final quick = ref.read(quickSettingsPortProvider);
+      final (tdp, brightness, telemetry, display, _) = await (
+        quick.readTdp(),
+        quick.readBrightness(),
         ref.read(systemMonitorPortProvider).read(),
+        ref.read(displayPerfPortProvider).read(),
         future,
       ).wait;
+      // The mode only matters where it decides on its own.
+      final mode = tdp == null ? (await quick.read()).profile : null;
       // Paused, closed or plugged in meanwhile: the minute is not the game's.
       if (!ref.mounted || session != _session || _onBattery() == null) return;
       final games = state.value ?? const <String, GameEnergy>{};
@@ -214,9 +245,17 @@ class EnergyLogNotifier extends AsyncNotifier<Map<String, GameEnergy>> {
         Map.unmodifiable({
           ...games,
           id: (games[id] ?? GameEnergy()).plus(
-            tdpWatts: tdp?.current,
+            key: EnergyKey(
+              tdpWatts: tdp?.current,
+              mode: mode,
+              fpsLimit: switch (display.fpsLimit) {
+                null || 0 => null,
+                final fps => fps,
+              },
+            ),
             watts: watts,
             gpu: telemetry?.gpuPercent,
+            brightness: brightness == null ? null : (brightness * 100).round(),
           ),
         }),
       );

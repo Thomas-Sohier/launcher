@@ -21,11 +21,17 @@ import 'package:switch_launcher/src/providers/compositor_providers.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/osd_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
+import 'package:switch_launcher/src/providers/quick_settings_providers.dart';
 import 'package:switch_launcher/src/shared/notifications/level_osd.dart';
 import 'package:switch_launcher/src/shared/notifications/native_osd_port.dart';
 import 'package:switch_launcher/src/shared/notifications/toast_provider.dart';
 
-final _settingsState = StateProvider<Settings>((_) => const Settings());
+const _eco = Settings(
+  eco: BatteryEcoSettings(thresholdPercent: 15, tdpWatts: 10),
+);
+const _ecoOff = Settings(eco: BatteryEcoSettings(enabled: false));
+
+final _settingsState = StateProvider<Settings>((_) => _eco);
 final _inGameState = StateProvider<bool>((_) => true);
 
 class _Battery implements BatteryPort {
@@ -90,6 +96,24 @@ class _Window implements GuideWindowPlatform {
   Future<void> hide() async => calls.add('hide');
 }
 
+class _Light extends UnsupportedQuickSettings {
+  _Light(this.level);
+
+  double level;
+  bool fails = false;
+  final written = <double>[];
+
+  @override
+  Future<double?> readBrightness() async => level;
+
+  @override
+  Future<void> setBrightness(double value) async {
+    if (fails) return super.setBrightness(value);
+    written.add(value);
+    level = value;
+  }
+}
+
 class _RecordingApplier extends PerfProfileApplier {
   _RecordingApplier()
     : super(
@@ -100,19 +124,6 @@ class _RecordingApplier extends PerfProfileApplier {
       );
 
   final calls = <String>[];
-  final _ecoListeners = <void Function()>{};
-
-  @override
-  void Function() addEcoManualOverrideListener(void Function() listener) {
-    _ecoListeners.add(listener);
-    return () => _ecoListeners.remove(listener);
-  }
-
-  void triggerEcoManualOverride() {
-    for (final listener in List.of(_ecoListeners)) {
-      listener();
-    }
-  }
 
   @override
   Future<List<PerfField>> applyEcoCap({
@@ -138,8 +149,9 @@ BatteryStatus _at(
 
 void main() {
   (ProviderContainer, _Battery, _RecordingApplier, _Osd) setUpEco({
-    Settings settings = const Settings(eco: BatteryEcoSettings(enabled: true)),
+    Settings settings = _eco,
     bool inGame = true,
+    QuickSettingsPort quick = const UnsupportedQuickSettings(),
     String language = 'en',
     _Window? window,
   }) {
@@ -150,6 +162,7 @@ void main() {
       overrides: [
         batteryPortProvider.overrideWithValue(battery),
         perfProfileApplierProvider.overrideWithValue(applier),
+        quickSettingsPortProvider.overrideWithValue(quick),
         nativeOsdPortProvider.overrideWithValue(osd),
         guideWindowPlatformProvider.overrideWithValue(window ?? _Window()),
         settingsProvider.overrideWith((ref) => ref.watch(_settingsState)),
@@ -214,37 +227,16 @@ void main() {
     },
   );
 
-  test('plugging in restores and re-arms after manual override', () {
+  test('plugging in lifts the cap, unplugging puts it back', () {
     final (container, battery, applier, _) = setUpEco();
 
     battery.events.add(_at(14));
-    expect(container.read(batteryEcoStateProvider), isA<BatteryEcoActive>());
-
-    // User overrides manually.
-    applier.triggerEcoManualOverride();
-    expect(
-      container.read(batteryEcoStateProvider),
-      const BatteryEcoOverriddenUntilCharge(),
-    );
-
-    // Dropping further while still discharging does not reactivate.
-    battery.events.add(_at(10));
-    expect(
-      container.read(batteryEcoStateProvider),
-      const BatteryEcoOverriddenUntilCharge(),
-    );
-
-    // Plugging in clears the override.
     battery.events.add(_at(10, BatteryCharge.charging));
     expect(container.read(batteryEcoStateProvider), const BatteryEcoInactive());
 
-    // Unplugging again at low battery re-activates eco mode.
     applier.calls.clear();
     battery.events.add(_at(12));
-    expect(
-      container.read(batteryEcoStateProvider),
-      const BatteryEcoActive(tdpWatts: 10, fpsLimit: 30, refreshRate: 60),
-    );
+    expect(container.read(batteryEcoStateProvider), isA<BatteryEcoActive>());
     expect(applier.calls, ['apply:10:30:60']);
   });
 
@@ -254,15 +246,13 @@ void main() {
     battery.events.add(_at(12));
     expect(container.read(batteryEcoStateProvider), isA<BatteryEcoActive>());
 
-    container.read(_settingsState.notifier).state = const Settings();
+    container.read(_settingsState.notifier).state = _ecoOff;
     expect(container.read(batteryEcoStateProvider), const BatteryEcoInactive());
     expect(applier.calls, ['apply:10:30:60', 'clear']);
   });
 
   test('does nothing when disabled', () {
-    final (container, battery, applier, _) = setUpEco(
-      settings: const Settings(),
-    );
+    final (container, battery, applier, _) = setUpEco(settings: _ecoOff);
 
     battery.events.add(_at(5));
     expect(container.read(batteryEcoStateProvider), const BatteryEcoInactive());
@@ -276,7 +266,7 @@ void main() {
     expect(applier.calls, ['apply:10:30:60']);
 
     container.read(_settingsState.notifier).state = const Settings(
-      eco: BatteryEcoSettings(enabled: true, tdpWatts: 8, fpsLimit: 40),
+      eco: BatteryEcoSettings(thresholdPercent: 15, fpsLimit: 40),
     );
     expect(
       container.read(batteryEcoStateProvider),
@@ -322,5 +312,68 @@ void main() {
       'Mode éco activé · 10 W · 30 FPS',
       'Mode éco désactivé',
     ]);
+  });
+
+  group('brightness', () {
+    Future<(ProviderContainer, _Battery, _Light)> open(double level) async {
+      final light = _Light(level);
+      final (container, battery, _, _) = setUpEco(quick: light);
+      return (container, battery, light);
+    }
+
+    test('comes down with eco mode, back once plugged in', () async {
+      final (_, battery, light) = await open(.8);
+      battery.events.add(_at(12));
+      await pumpEventQueue();
+      expect(light.level, .5);
+      battery.events.add(_at(11));
+      await pumpEventQueue();
+      battery.events.add(_at(12, BatteryCharge.charging));
+      await pumpEventQueue();
+      expect(light.written, [.5, .8]);
+    });
+
+    test('never goes up', () async {
+      final (_, battery, light) = await open(.3);
+      battery.events
+        ..add(_at(12))
+        ..add(_at(12, BatteryCharge.charging));
+      await pumpEventQueue();
+      expect(light.written, isEmpty);
+    });
+
+    test('a level set by hand meanwhile is kept', () async {
+      final (_, battery, light) = await open(.8);
+      battery.events.add(_at(12));
+      await pumpEventQueue();
+      light.level = .7;
+      battery.events
+        ..add(_at(11))
+        ..add(_at(12, BatteryCharge.charging));
+      await pumpEventQueue();
+      expect(light.level, .7);
+      expect(light.written, [.5]);
+    });
+
+    test('a new cap starts from the level of the player', () async {
+      final (container, battery, light) = await open(.8);
+      battery.events.add(_at(12));
+      await pumpEventQueue();
+      for (final percent in [30, 100]) {
+        container.read(_settingsState.notifier).state = Settings(
+          eco: _eco.eco.copyWith(brightnessPercent: percent),
+        );
+        await pumpEventQueue();
+      }
+      expect(light.written, [.5, .3, .8]);
+    });
+
+    test('a refusal does not stop eco mode', () async {
+      final (container, battery, light) = await open(.8);
+      light.fails = true;
+      battery.events.add(_at(12));
+      await pumpEventQueue();
+      expect(container.read(batteryEcoStateProvider), isA<BatteryEcoActive>());
+    });
   });
 }

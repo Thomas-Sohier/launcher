@@ -4,6 +4,7 @@ import 'package:launcher_input/launcher_input.dart';
 import 'package:switch_launcher/src/config/config_model.dart';
 import 'package:switch_launcher/src/features/battery/models/charge_limit.dart';
 import 'package:switch_launcher/src/features/bluetooth/models/bluetooth_state.dart';
+import 'package:switch_launcher/src/features/energy/models/energy_forecast.dart';
 import 'package:switch_launcher/src/features/network/models/wifi_state.dart';
 import 'package:switch_launcher/src/features/network/models/wireguard_state.dart';
 import 'package:switch_launcher/src/features/profile/application/activity_stats_provider.dart';
@@ -48,6 +49,7 @@ class SettingsView {
     this.screenSize,
     this.capabilities = const MachineCapabilities(),
     this.chargeLimit = ChargeLimit.unsupported,
+    this.energyForecast = EnergyForecast.none,
     this.radios = ConnectivityStatus.unavailable,
     this.wifi = const WifiUnavailable(),
     this.bluetooth = const BluetoothUnavailable(),
@@ -86,6 +88,9 @@ class SettingsView {
   /// Where the charge stops; `capabilities` only says whether it can.
   final ChargeLimit chargeLimit;
 
+  /// What a power limit makes of the battery, from what games drew.
+  final EnergyForecast energyForecast;
+
   /// The Connections category: its switches, then what its lists hold.
   final ConnectivityStatus radios;
   final WifiState wifi;
@@ -120,6 +125,7 @@ class SettingsView {
       screenSize == other.screenSize &&
       capabilities == other.capabilities &&
       chargeLimit == other.chargeLimit &&
+      energyForecast == other.energyForecast &&
       radios == other.radios &&
       wifi == other.wifi &&
       bluetooth == other.bluetooth &&
@@ -141,6 +147,7 @@ class SettingsView {
     screenSize,
     capabilities,
     chargeLimit,
+    energyForecast,
     radios,
     wifi,
     bluetooth,
@@ -163,6 +170,7 @@ class SettingsView {
     screenSize: size,
     capabilities: capabilities,
     chargeLimit: chargeLimit,
+    energyForecast: energyForecast,
     radios: radios,
     wifi: wifi,
     bluetooth: bluetooth,

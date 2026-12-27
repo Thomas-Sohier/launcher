@@ -112,6 +112,15 @@ class QuickRowItem extends ConsumerWidget {
     if (row == QuickRow.advanced || row is QuickSectionToggle) {
       return _Fold(label: label, open: open, focused: focused);
     }
+    if (row == QuickRow.optimize) {
+      return ConsoleActionRow(
+        label: label,
+        description: detail,
+        trailingText: view.text.isEmpty ? null : view.text,
+        focused: focused,
+        disabledReason: reason,
+      );
+    }
     if (view.fraction case final fraction?) {
       final muted =
           row == QuickRow.volume &&

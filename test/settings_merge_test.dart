@@ -165,7 +165,7 @@ final _fields =
         get: (s) => s.energy.screenOffMinutes,
       ),
       'energy.autoSleepMinutes': (
-        set: (s) => s.copyWith(energy: s.energy.copyWith(autoSleepMinutes: 15)),
+        set: (s) => s.copyWith(energy: s.energy.copyWith(autoSleepMinutes: 30)),
         get: (s) => s.energy.autoSleepMinutes,
       ),
       'energy.smartDock': (
@@ -183,8 +183,12 @@ final _fields =
         ),
         get: (s) => s.energy.lowControllerBatteryWarningPercent,
       ),
+      'energy.panelSavingLevel': (
+        set: (s) => s.copyWith(energy: s.energy.copyWith(panelSavingLevel: 3)),
+        get: (s) => s.energy.panelSavingLevel,
+      ),
       'eco.enabled': (
-        set: (s) => s.copyWith(eco: s.eco.copyWith(enabled: true)),
+        set: (s) => s.copyWith(eco: s.eco.copyWith(enabled: false)),
         get: (s) => s.eco.enabled,
       ),
       'eco.thresholdPercent': (
@@ -192,12 +196,16 @@ final _fields =
         get: (s) => s.eco.thresholdPercent,
       ),
       'eco.tdpWatts': (
-        set: (s) => s.copyWith(eco: s.eco.copyWith(tdpWatts: 8)),
+        set: (s) => s.copyWith(eco: s.eco.copyWith(tdpWatts: 7)),
         get: (s) => s.eco.tdpWatts,
       ),
       'eco.fpsLimit': (
         set: (s) => s.copyWith(eco: s.eco.copyWith(fpsLimit: 40)),
         get: (s) => s.eco.fpsLimit,
+      ),
+      'eco.brightnessPercent': (
+        set: (s) => s.copyWith(eco: s.eco.copyWith(brightnessPercent: 40)),
+        get: (s) => s.eco.brightnessPercent,
       ),
       'powerProfile.enabled': (
         set: (s) =>
@@ -414,9 +422,9 @@ void main() {
     expect(defaults.home.filters, isFalse);
     expect(defaults.energy.lowBatteryWarningPercent, 15);
     expect(defaults.energy.lowControllerBatteryWarningPercent, 25);
-    expect(defaults.eco.enabled, isFalse);
-    expect(defaults.eco.thresholdPercent, 15);
-    expect(defaults.eco.tdpWatts, 10);
+    expect(defaults.eco.enabled, isTrue);
+    expect(defaults.eco.thresholdPercent, 30);
+    expect(defaults.eco.tdpWatts, 8);
     expect(defaults.eco.fpsLimit, 30);
 
     expect(

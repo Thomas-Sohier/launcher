@@ -83,6 +83,7 @@ const togglePerfFields = {
 /// Performance rows drawn as segments, one per value.
 const segmentedPerfFields = {
   PerfField.performanceProfile,
+  PerfField.renderScalePercent,
   PerfField.scalingFilter,
   PerfField.scalingMode,
   PerfField.vrs,
@@ -363,6 +364,7 @@ const _performanceAdvancedFields = <PerfField>[
 ];
 
 const _displayFields = <PerfField>[
+  PerfField.renderScalePercent,
   PerfField.scalingFilter,
   PerfField.sharpness,
   PerfField.perfOverlayLevel,
@@ -391,6 +393,8 @@ String? _perfFieldDescription(PerfField field) => switch (field) {
     'Physical cores assigned to the game process (no kernel hotplug)',
   PerfField.epp => 'Hints the CPU frequency governor (amd_pstate_epp)',
   PerfField.sharpness => 'Used by FSR and NIS scaling filters',
+  PerfField.renderScalePercent =>
+    'Fewer pixels, fewer watts: best with the FSR image filter. Steam games, at the next start',
   PerfField.displayScalePercent =>
     'Toolkit UI scale (QT/GDK, 100–250 %) applied at launch; does not change Gamescope render resolution',
   _ => null,
@@ -409,6 +413,7 @@ GameConfigCategory _categoryForPerfField(PerfField field) => switch (field) {
   PerfField.epp => GameConfigCategory.performance,
   PerfField.perfOverlayLevel ||
   PerfField.displayScalePercent ||
+  PerfField.renderScalePercent ||
   PerfField.scalingMode ||
   PerfField.scalingFilter ||
   PerfField.sharpness ||

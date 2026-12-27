@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:launcher_ui/launcher_ui.dart';
 import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
 import 'package:switch_launcher/src/features/energy/models/game_energy.dart';
+import 'package:switch_launcher/src/features/quick_menu/models/perf_presentation.dart';
+import 'package:switch_launcher/src/i18n/strings.dart';
 import 'package:switch_launcher/src/providers/battery_providers.dart';
 import 'package:switch_launcher/src/shared/scope/launcher_scope.dart';
 
@@ -16,6 +18,16 @@ class PowerDrawLines extends ConsumerWidget {
   static const _maxLimits = 3;
 
   final String applicationId;
+
+  /// `TDP 10 W · 40 FPS`, or the mode of the console.
+  static String _limits(AppStrings strings, EnergyKey key) => [
+    switch (key) {
+      EnergyKey(:final tdpWatts?) => 'TDP $tdpWatts W',
+      EnergyKey(:final mode?) => quickModeLabel(strings, mode),
+      _ => strings.text('Auto'),
+    },
+    if (key.fpsLimit case final fps?) '$fps FPS',
+  ].join(' · ');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,13 +47,14 @@ class PowerDrawLines extends ConsumerWidget {
           strings.text('Power draw'),
           strings.powerDraw(watts, fullCharge: fullChargeAt(watts, capacity)),
         ),
-        for (final (tdp, average) in energy.mostPlayed(_maxLimits))
+        for (final (key, average) in energy.mostPlayed(_maxLimits))
           ModalDetailLine(
-            'TDP $tdp W',
+            _limits(strings, key),
             strings.powerDraw(
               average.watts,
               fullCharge: fullChargeAt(average.watts, capacity),
               gpuPercent: average.gpuPercent?.round(),
+              brightnessPercent: average.brightnessPercent?.round(),
             ),
           ),
       ],

@@ -770,6 +770,14 @@ chaque ligne regarde sa valeur, donc un cran de volume ne reconstruit que la
 sienne (`test/quick_menu_rebuild_test.dart`). *Avancé* déplié replie le bloc du haut en un résumé. Les
 écritures de profil se suivent dans `PerfMenuNotifier.serialize`.
 
+**Menu rapide — autonomie.** `quick_menu/application/quick_energy.dart` tire du
+journal de consommation l'estimation sous le TDP (`quickForecastProvider`) et
+les conseils (`quickAdviceProvider`, règles pures dans
+`energy/models/energy_advice.dart`). *Optimiser ce jeu* est tenu par
+`gameTunerProvider` (`app/game_tuner.dart`), nourri par `SessionFollower` : il
+survit à la fermeture du menu, et son état (`TuningIdle`, `TuningRunning`,
+`TuningDone`) est tout ce que la ligne affiche.
+
 **Répétition des directions maintenues.** Les backends manette ne donnent que
 des fronts (appui / relâchement) ; `app/shell/input/key_repeater.dart`
 (`KeyRepeater`, délai 400 ms puis 90 ms) rejoue ↑ ↓ ← → via `ShellController.navigate`

@@ -548,6 +548,55 @@ sudo rm /etc/systemd/system/switch-launcher-wifi-reset.service \
 sudo systemctl daemon-reload
 ```
 
+## 5 quinquies. Piloter le launcher à distance
+
+Envoyer un bouton (`busctl`, sans `sudo`), appui puis relâchement :
+
+```bash
+for v in true false; do
+  busctl --system call org.shadowblip.InputPlumber \
+    /org/shadowblip/InputPlumber/CompositeDevice0 \
+    org.shadowblip.Input.CompositeDevice SendEvent sv DBus:ui_down b $v
+done
+```
+
+- `DBus:ui_*` (`ui_guide`, `ui_quick`, `ui_accept`, `ui_back`, `ui_up`…,
+  `ui_l1`, `ui_r1`) : seul le launcher les reçoit. **À utiliser dès qu'un jeu
+  est ouvert.** `Gamepad:Button:South` et les autres partent au jeu.
+- **Capturer l'écran avant chaque validation** : le dock retient sa dernière
+  position, et une touche de trop y ouvre *Bureau* ou *Alimentation*. Retour :
+  `steamosctl switch-to-game-mode`.
+- Capture avec les menus du launcher (seulement quand l'un d'eux est affiché),
+  écrite dans `/tmp/gamescope.png` :
+  ```bash
+  DISPLAY=:0 xprop -root -f GAMESCOPECTRL_REQUEST_SCREENSHOT 32c \
+    -set GAMESCOPECTRL_REQUEST_SCREENSHOT 2
+  ```
+  Sinon, l'image du jeu ou de l'accueil seule :
+  `XDG_RUNTIME_DIR=/run/user/1000 GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 gamescopectl screenshot /tmp/x.png`
+- Taille de l'écran des jeux Steam : `DISPLAY=:1 xrandr | grep '\*'` ; qui
+  l'écrit : `DISPLAY=:0 xprop -root -spy GAMESCOPE_XWAYLAND_MODE_CONTROL`. Le
+  client Steam y remet `1, 2560, 1600, 1` ~0,3 s avant le processus du jeu.
+- `perf_profiles.json` et `config.toml` : le launcher garde les profils en
+  mémoire. Remplacer les fichiers, puis redémarrer la session aussitôt.
+
+Règle udev (rétroéclairage, `sudo` requis), fichier copié depuis
+`deploy/udev/` :
+
+```bash
+sudo cp 99-switch-launcher-legion-go.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=hid --subsystem-match=cpu --subsystem-match=drm
+```
+
+Écriture de `panel_power_savings` refusée (« Périphérique ou ressource
+occupé ») alors que les droits sont bons : KWin a pris le réglage pendant un
+passage par le Bureau (propriété DRM `adaptive backlight modulation` à `off` au
+lieu de `sysfs`), et il le garde après le retour en mode jeu. Redémarrer la
+console.
+
+---
+
 ## 6. À ne pas faire
 
 - Ne pas créer l'override de session

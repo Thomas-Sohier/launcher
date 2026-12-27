@@ -7,6 +7,7 @@ class MachineCapabilities {
   const MachineCapabilities({
     this.screenBlanking = false,
     this.chargeLimit = false,
+    this.panelSaving = false,
     this.hasBattery = false,
     this.canLearnGuide = true,
     this.ledControl = false,
@@ -21,6 +22,9 @@ class MachineCapabilities {
 
   /// The battery's charge can be limited here.
   final bool chargeLimit;
+
+  /// The built-in panel can trade a little colour for less backlight.
+  final bool panelSaving;
 
   /// The machine reports a battery.
   final bool hasBattery;
@@ -48,6 +52,7 @@ class MachineCapabilities {
       other is MachineCapabilities &&
       screenBlanking == other.screenBlanking &&
       chargeLimit == other.chargeLimit &&
+      panelSaving == other.panelSaving &&
       hasBattery == other.hasBattery &&
       canLearnGuide == other.canLearnGuide &&
       ledControl == other.ledControl &&
@@ -60,6 +65,7 @@ class MachineCapabilities {
   int get hashCode => Object.hash(
     screenBlanking,
     chargeLimit,
+    panelSaving,
     hasBattery,
     canLearnGuide,
     ledControl,

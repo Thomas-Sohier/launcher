@@ -31,6 +31,7 @@ import 'package:switch_launcher/src/lifecycle/linux/systemd_scopes.dart';
 import 'package:switch_launcher/src/providers/bootstrap_cancellation.dart';
 import 'package:switch_launcher/src/providers/config_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
+import 'package:switch_launcher/src/providers/game_resolution_providers.dart';
 import 'package:switch_launcher/src/providers/input_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
 import 'package:switch_launcher/src/shared/logging/log.dart';
@@ -139,6 +140,13 @@ final processPortProvider = Provider<ProcessPort>((ref) {
     (application) async {
       final profiles = await ref.read(perfProfilesProvider.future);
       final config = profiles.resolveConfigForGame(application.id);
+      await ref
+          .read(gameResolutionSessionProvider)
+          .begin(
+            application.launchSpec.steamAppId == null
+                ? null
+                : config.renderScalePercent,
+          );
       return applyLaunchConfig(
         application,
         prepareEnhancements: ref.read(enhancementSessionProvider).prepare,

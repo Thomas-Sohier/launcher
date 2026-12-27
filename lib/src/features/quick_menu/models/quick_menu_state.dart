@@ -109,6 +109,9 @@ enum QuickRow implements QuickItem {
   fpsLimit,
   refreshRate,
 
+  /// The "Optimise this game" assistant: A starts or stops it.
+  optimize,
+
   /// Fixed GPU clock on or off; [gpuClock] is its value.
   gpuManual,
   gpuClock,
@@ -190,6 +193,7 @@ bool isQuickInstantItem(QuickItem item) =>
     item.isTile ||
     item is QuickSectionToggle ||
     item == QuickRow.advanced ||
+    item == QuickRow.optimize ||
     item == QuickRow.wireGuard ||
     isQuickToggleItem(item);
 
@@ -274,6 +278,7 @@ class QuickMachine {
     this.wireGuard = const WireGuardUnavailable(),
     this.toggles = const SystemToggles(),
     this.externalScreen = false,
+    this.frameRateKnown = false,
   });
 
   final QuickSettings settings;
@@ -289,6 +294,9 @@ class QuickMachine {
   /// The session shows on an external screen: the brightness of the built-in
   /// panel would change nothing the player sees.
   final bool externalScreen;
+
+  /// The session says how many frames reach the screen.
+  final bool frameRateKnown;
 
   /// The output in use, the first one while none says it is.
   AudioRoute? get audioRoute =>
@@ -316,6 +324,8 @@ class QuickMachine {
       settings.tdp != null || settings.profiles.contains(customProfile),
     QuickRow.fpsLimit => perf.display.fpsLimit != null,
     QuickRow.refreshRate => perf.display.screenRates.isNotEmpty,
+    QuickRow.optimize =>
+      perf.hasGame && frameRateKnown && available(QuickRow.tdp),
     QuickRow.gpuManual => settings.gpuClock != null,
     QuickRow.gpuClock => settings.gpuClock?.manual ?? false,
     QuickRow.cpuBoost => settings.cpuBoost != null,
@@ -343,6 +353,10 @@ class QuickMachine {
       'Turned off by airplane mode',
     QuickRow.wireGuard when !available(row) => 'No tunnel set up',
     QuickRow.scope when !available(row) => 'No game running',
+    QuickRow.optimize when !available(QuickRow.tdp) =>
+      'The power of this machine cannot be set',
+    QuickRow.optimize when !available(row) =>
+      'This session gives no frame rate',
     QuickRow.performance when available(row) && settings.profile == null =>
       'The current mode cannot be read',
     QuickRow.refreshRate when available(row) && !_rateKnown =>
@@ -519,11 +533,12 @@ List<QuickSectionLines> quickTabSections(
     ),
     (
       section: QuickSection.power,
-      lines: const [
-        [QuickRow.performance],
-        [QuickRow.tdp],
-        [QuickRow.fpsLimit],
-        [QuickRow.refreshRate],
+      lines: [
+        const [QuickRow.performance],
+        const [QuickRow.tdp],
+        const [QuickRow.fpsLimit],
+        const [QuickRow.refreshRate],
+        if (machine.perf.hasGame) const [QuickRow.optimize],
       ],
     ),
     (

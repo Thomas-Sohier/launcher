@@ -13,8 +13,10 @@ import 'package:switch_launcher/src/features/help/help_bubble.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/connectivity_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/game_usage_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/perf_menu_provider.dart';
+import 'package:switch_launcher/src/features/quick_menu/application/quick_energy.dart';
 import 'package:switch_launcher/src/features/quick_menu/application/quick_menu_provider.dart';
 import 'package:switch_launcher/src/features/quick_menu/models/quick_menu_state.dart';
+import 'package:switch_launcher/src/features/quick_menu/presentation/quick_advice_card.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_graphics_tab.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_perf_tab.dart';
 import 'package:switch_launcher/src/features/quick_menu/presentation/quick_row.dart';
@@ -52,7 +54,10 @@ class QuickMenu extends ConsumerWidget {
     final usage =
         menu.tab == QuickMenuTab.performance &&
         ref.watch(gameUsageProvider.select((u) => u != null));
-    final layout = (content, usage);
+    final advice = menu.tab == QuickMenuTab.performance
+        ? ref.watch(quickAdviceProvider.select((a) => a.length))
+        : 0;
+    final layout = (content, usage, advice);
     return ModalPresence(
       child: ModalScope(
         builder: (context) => ModalPanel(
@@ -131,6 +136,7 @@ class _Section extends StatelessWidget {
           child,
         ],
         if (id == QuickSection.scope) const QuickPerfTab(),
+        if (id == QuickSection.power) const QuickAdviceCard(),
       ],
     );
   }

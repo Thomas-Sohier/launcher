@@ -436,10 +436,23 @@ Le launcher ne gère pas le mixage audio. Le routage et la sortie audio restent 
   `$XDG_STATE_HOME/switch-launcher/play_time.json`, enregistré à chaque pause et
   fin et toutes les 5 min. Affiché sur la ligne « Dernier lancement ».
 - **Consommation par jeu** (`features/energy/`) : un échantillon par minute
-  (`EnergyRate` d'UPower, TDP, charge GPU) tant que l'application est à l'écran
-  et sur batterie, moyenné par TDP dans
+  (`EnergyRate` d'UPower, TDP ou mode, limite d'images, charge GPU, luminosité)
+  tant que l'application est à l'écran et sur batterie, moyenné par TDP et limite
+  d'images dans
   `$XDG_STATE_HOME/switch-launcher/energy_log.json` (écrit tous les cinq
-  échantillons et à la fin). Affiché dans *Options › Informations*.
+  échantillons et à la fin). Affiché dans *Options › Informations* ; donne aussi
+  l'estimation sous les curseurs de puissance et les conseils du menu rapide.
+- **Optimiser ce jeu** (`app/game_tuner.dart`) : baisse le TDP de 2 W en 2 W,
+  5 s de repos puis 30 s de mesure par palier (3 relevés au moins), et garde le
+  plus bas qui tient 95 % de la limite d'images, à 1 W près. Les images/s
+  viennent de `FrameRatePort` : sous gamescope, le tube `$GAMESCOPE_STATS` lu par
+  un `cat` que l'on peut arrêter. Rien n'est enregistré avant la fin.
+- **Résolution de rendu** (`features/game_resolution/`) : à chaque lancement par
+  Steam, taille du Xwayland des jeux (serveur 1) par
+  `GAMESCOPE_XWAYLAND_MODE_CONTROL` ; rendue à l'écran à la fin de la session.
+  Le client Steam écrit la même propriété juste avant de créer le processus du
+  jeu : la nôtre est réécrite une fois dès que ce processus est suivi.
+  Rien n'est écrit tant que personne n'a choisi moins de 100 %.
 
 ## 7. Gestion des entrées (input)
 
@@ -513,8 +526,10 @@ aucune touche ne reste enfoncée. En cas d'échec, un message s'affiche.
 
 ### Extinction de l'écran (session gamescope dédiée)
 À l'accueil, sans application au premier plan ni lancement, l'écran s'atténue
-30 s avant le délai puis s'éteint ; la machine ne dort pas. `screen_off_minutes` :
-0 (jamais), 2, 5, 10, 15 ou 30, défaut 5. Une session *En pause* ne l'empêche
+30 s avant le délai puis s'éteint ; la machine s'endort ensuite, sur batterie,
+après `auto_sleep_minutes` (0, 15 ou 30, défaut 15), le délai repartant du
+débranchement si elle était branchée. `screen_off_minutes` :
+0 (jamais), 2, 5, 10, 15 ou 30, défaut 2. Une session *En pause* ne l'empêche
 pas. L'appui qui rallume ne déclenche rien. La luminosité est rendue au réveil, à
 la reprise de veille et à l'arrêt. Après un plantage ou un `SIGKILL`, le script
 de session rallume les écrans, et le launcher les remet dans l'état voulu à son

@@ -13,6 +13,7 @@ enum PerfField {
   scalingFilter,
   sharpness,
   displayScalePercent,
+  renderScalePercent,
   allowTearing,
   vrs,
   performanceProfile,
@@ -36,6 +37,7 @@ class GamePerfProfile {
     this.scalingFilter,
     this.sharpness,
     this.displayScalePercent,
+    this.renderScalePercent,
     this.allowTearing,
     this.vrs,
     this.performanceProfile,
@@ -64,6 +66,10 @@ class GamePerfProfile {
   /// `25`), applied at launch via `QT_SCALE_FACTOR`, `GDK_SCALE` and
   /// `GDK_DPI_SCALE`. Null inherits / leaves environment untouched.
   final int? displayScalePercent;
+
+  /// Share of the screen's width and height a Steam game draws, gamescope
+  /// enlarging the picture (`100`, `75`, `50`). Read when the game starts.
+  final int? renderScalePercent;
   final bool? allowTearing;
   final VrsMode? vrs;
   final String? performanceProfile;
@@ -95,6 +101,7 @@ class GamePerfProfile {
     PerfField.scalingFilter => scalingFilter,
     PerfField.sharpness => sharpness,
     PerfField.displayScalePercent => displayScalePercent,
+    PerfField.renderScalePercent => renderScalePercent,
     PerfField.allowTearing => allowTearing,
     PerfField.vrs => vrs,
     PerfField.performanceProfile => performanceProfile,
@@ -124,6 +131,7 @@ class GamePerfProfile {
     scalingFilter: scalingFilter ?? base.scalingFilter,
     sharpness: sharpness ?? base.sharpness,
     displayScalePercent: displayScalePercent ?? base.displayScalePercent,
+    renderScalePercent: renderScalePercent ?? base.renderScalePercent,
     allowTearing: allowTearing ?? base.allowTearing,
     vrs: vrs ?? base.vrs,
     performanceProfile: performanceProfile ?? base.performanceProfile,
@@ -153,6 +161,9 @@ class GamePerfProfile {
     displayScalePercent: field == PerfField.displayScalePercent
         ? value as int?
         : displayScalePercent,
+    renderScalePercent: field == PerfField.renderScalePercent
+        ? value as int?
+        : renderScalePercent,
     allowTearing: field == PerfField.allowTearing
         ? value as bool?
         : allowTearing,
@@ -186,6 +197,7 @@ class GamePerfProfile {
     scalingFilter: scalingFilter,
     sharpness: sharpness,
     displayScalePercent: displayScalePercent,
+    renderScalePercent: renderScalePercent,
     allowTearing: allowTearing,
     vrs: vrs,
     performanceProfile: performanceProfile,
@@ -213,6 +225,7 @@ class GamePerfProfile {
     scalingFilter: scalingFilter,
     sharpness: sharpness,
     displayScalePercent: displayScalePercent,
+    renderScalePercent: renderScalePercent,
     allowTearing: allowTearing,
     vrs: vrs,
     performanceProfile: performanceProfile,
@@ -257,6 +270,7 @@ class GamePerfProfile {
       scalingFilter: e('scalingFilter', ScalingFilter.values),
       sharpness: i('sharpness'),
       displayScalePercent: i('displayScalePercent'),
+      renderScalePercent: i('renderScalePercent'),
       allowTearing: json['allowTearing'] is bool
           ? json['allowTearing']! as bool
           : null,

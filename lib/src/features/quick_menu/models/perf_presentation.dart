@@ -89,6 +89,7 @@ const quickIcons = <QuickRow, IconData>{
   QuickRow.gyroscope: LucideIcons.compass,
   QuickRow.scope: LucideIcons.gamepad2,
   QuickRow.refreshRate: LucideIcons.refreshCw,
+  QuickRow.optimize: LucideIcons.leaf,
   QuickRow.gpuManual: LucideIcons.circuitBoard,
   QuickRow.halfRateShading: LucideIcons.blend,
   QuickRow.hdr: LucideIcons.sun,
@@ -124,6 +125,7 @@ const quickRowLabels = <QuickRow, String>{
   QuickRow.tdp: 'Power (TDP)',
   QuickRow.fpsLimit: 'Frame limit',
   QuickRow.refreshRate: 'Display refresh',
+  QuickRow.optimize: 'Optimise this game',
   QuickRow.gpuManual: 'Manual GPU clock',
   QuickRow.gpuClock: 'GPU frequency',
   QuickRow.cpuBoost: 'CPU turbo boost',
@@ -154,6 +156,7 @@ IconData perfFieldIcon(PerfField field) => switch (field) {
   PerfField.scalingFilter => LucideIcons.ratio,
   PerfField.sharpness => LucideIcons.aperture,
   PerfField.displayScalePercent => LucideIcons.zoomIn,
+  PerfField.renderScalePercent => LucideIcons.image,
   PerfField.allowTearing => LucideIcons.refreshCwOff,
   PerfField.vrs => LucideIcons.blend,
   PerfField.perfOverlayLevel => LucideIcons.activity,
@@ -174,6 +177,7 @@ String perfFieldLabel(PerfField field) => switch (field) {
   PerfField.scalingFilter => 'Image',
   PerfField.sharpness => 'Sharpness',
   PerfField.displayScalePercent => 'Display scale',
+  PerfField.renderScalePercent => 'Render resolution',
   PerfField.allowTearing => 'Allow tearing',
   PerfField.vrs => 'VRS',
   PerfField.perfOverlayLevel => 'Stats',
@@ -220,15 +224,27 @@ HelpBubbleState? perfFieldHelp(PerfField field) => switch (field) {
   PerfField.fpsLimit => const HelpBubbleState('FPS limit', [
     'Caps how many frames per second the game outputs (Gamescope frame limiter).',
     'A lower cap saves battery, lowers heat and smooths out uneven frame times. When MAKO frame generation is on, this limit counts generated frames too.',
+    'The screen follows the limit. Where a faster rate is needed it is shown next to the limit, for example 48 FPS · 144 Hz: on battery, 30 or 60 FPS cost less.',
   ], note: 'Saved per game and restored automatically when you leave it.'),
   PerfField.refreshRate => const HelpBubbleState('Screen refresh rate', [
     'Sets the physical refresh rate of the screen in Hz (for example 60 Hz or 144 Hz).',
-    'This is separate from the FPS limit: choose a multiple of your FPS limit (e.g. 60 Hz for 30 or 60 FPS, 120 Hz for 40 or 60 FPS) for the smoothest motion.',
+    'This is separate from the FPS limit: motion is smoothest at a multiple of it, for example 60 Hz for 30 or 60 FPS, 144 Hz for 48 or 72 FPS.',
+    'On battery, prefer 60 Hz: the screen draws less.',
   ], note: 'Saved per game and restored automatically when you leave it.'),
   PerfField.sharpness => const HelpBubbleState('Sharpness', [
     'Controls edge sharpening applied by the FSR and NIS scaling filters.',
     'Has no visible effect when another scaling filter is active.',
   ]),
+  PerfField.renderScalePercent => const HelpBubbleState(
+    'Render resolution',
+    [
+      'The size a Steam game draws in; gamescope enlarges the picture to the screen.',
+      'Fewer pixels ask less of the graphics processor: the same frame rate holds with fewer watts.',
+      'Choose FSR as image filter to keep the picture sharp. The game may also need the new size in its own settings.',
+    ],
+    note:
+        'Applies the next time the game starts. Games started without Steam keep the size of the screen.',
+  ),
   PerfField.displayScalePercent => const HelpBubbleState('Display scale', [
     'Passes toolkit scaling environment variables (QT_SCALE_FACTOR, GDK_SCALE, GDK_DPI_SCALE) when starting this app or game.',
     'Useful for desktop apps or launchers that draw too small on high-DPI displays.',
@@ -274,6 +290,16 @@ HelpBubbleState? quickRowHelp(
   QuickRow.gpuClock => perfFieldHelp(PerfField.gpuClockMhz),
   QuickRow.fpsLimit => perfFieldHelp(PerfField.fpsLimit),
   QuickRow.refreshRate => perfFieldHelp(PerfField.refreshRate),
+  QuickRow.optimize => const HelpBubbleState(
+    'Optimise this game',
+    [
+      'Looks for the lowest power limit that keeps the game at its frame limit, two watts at a time.',
+      'Choose the frame limit first, press A, close the menu and play a demanding scene for a few minutes. Opening a menu starts the current step again.',
+      'Press A again to stop: the former settings come back.',
+    ],
+    note:
+        'The result is saved in the profile of the game. In a heavier scene, one or two more watts may be needed.',
+  ),
   QuickSectionToggle.mako => enhancementSystemHelp(mako_mod.mako, missing),
   QuickSectionToggle.optiscaler => enhancementSystemHelp(
     opti_mod.optiscaler,
@@ -313,7 +339,7 @@ String formatPerfFieldValue(
       quickFilterLabels[value as ScalingFilter] ?? '',
     ),
     PerfField.sharpness => '$value',
-    PerfField.displayScalePercent => '$value %',
+    PerfField.displayScalePercent || PerfField.renderScalePercent => '$value %',
     PerfField.vrs => switch (value as VrsMode) {
       VrsMode.off => strings.text('Off'),
       VrsMode.x2 => '×2',
@@ -347,6 +373,7 @@ String perfUnavailableReason(PerfField field, DisplayPerfState display) =>
       PerfField.scalingFilter ||
       PerfField.scalingMode ||
       PerfField.sharpness ||
+      PerfField.renderScalePercent ||
       PerfField.allowTearing => 'Not available without gamescope',
       PerfField.perfOverlayLevel => 'Not available: MangoHud is not running',
       PerfField.vrs => 'Not available in this session',

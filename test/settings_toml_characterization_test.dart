@@ -63,6 +63,8 @@ battery_eco_enabled = true
 battery_eco_threshold_percent = 20
 battery_eco_tdp_watts = 8
 battery_eco_fps_limit = 40
+battery_eco_brightness_percent = 60
+panel_saving_level = 2
 ac_battery_profile_enabled = false
 ac_tdp_watts = 28
 ac_refresh_rate = 60
@@ -105,6 +107,8 @@ low_controller_battery_warning_percent = -1
 battery_eco_threshold_percent = 2
 battery_eco_tdp_watts = 40.6
 battery_eco_fps_limit = 43
+battery_eco_brightness_percent = 7
+panel_saving_level = 9
 ac_tdp_watts = 1
 ac_refresh_rate = 90
 battery_tdp_watts = "low"
@@ -202,6 +206,8 @@ const _everyKeyLoaded = <String, dynamic>{
     r'''battery_eco_threshold_percent''': 20,
     r'''battery_eco_tdp_watts''': 8,
     r'''battery_eco_fps_limit''': 40,
+    r'''battery_eco_brightness_percent''': 60,
+    r'''panel_saving_level''': 2,
     r'''ac_battery_profile_enabled''': false,
     r'''ac_tdp_watts''': 28,
     r'''ac_refresh_rate''': 60,
@@ -270,6 +276,8 @@ battery_eco_enabled = true
 battery_eco_threshold_percent = 20
 battery_eco_tdp_watts = 8
 battery_eco_fps_limit = 40
+battery_eco_brightness_percent = 60
+panel_saving_level = 2
 ac_battery_profile_enabled = false
 ac_tdp_watts = 28
 ac_refresh_rate = 60
@@ -323,18 +331,20 @@ const _invalidLoaded = <String, dynamic>{
     r'''sound_device''': r'''default''',
     r'''screen_off_minutes''': 10,
     r'''auto_sleep_minutes''': 30,
-    r'''led_mode''': r'''accent''',
+    r'''led_mode''': r'''off''',
     r'''rumble_intensity''': r'''high''',
     r'''low_battery_warning_percent''': 25,
     r'''low_controller_battery_warning_percent''': 25,
-    r'''battery_eco_enabled''': false,
+    r'''battery_eco_enabled''': true,
     r'''battery_eco_threshold_percent''': 5,
     r'''battery_eco_tdp_watts''': 15,
     r'''battery_eco_fps_limit''': 45,
+    r'''battery_eco_brightness_percent''': 20,
+    r'''panel_saving_level''': 4,
     r'''ac_battery_profile_enabled''': true,
     r'''ac_tdp_watts''': 5,
     r'''ac_refresh_rate''': 60,
-    r'''battery_tdp_watts''': 15,
+    r'''battery_tdp_watts''': 10,
     r'''battery_refresh_rate''': 60,
     r'''target_gamepad''': r'''xb360''',
     r'''smart_dock_enabled''': false,
@@ -389,18 +399,20 @@ sound_volume = 1.0
 sound_device = 'default'
 screen_off_minutes = 10
 auto_sleep_minutes = 30
-led_mode = 'accent'
+led_mode = 'off'
 rumble_intensity = 'high'
 low_battery_warning_percent = 25
 low_controller_battery_warning_percent = 25
-battery_eco_enabled = false
+battery_eco_enabled = true
 battery_eco_threshold_percent = 5
 battery_eco_tdp_watts = 15
 battery_eco_fps_limit = 45
+battery_eco_brightness_percent = 20
+panel_saving_level = 4
 ac_battery_profile_enabled = true
 ac_tdp_watts = 5
 ac_refresh_rate = 60
-battery_tdp_watts = 15
+battery_tdp_watts = 10
 battery_refresh_rate = 60
 target_gamepad = 'xb360'
 smart_dock_enabled = false
@@ -448,20 +460,22 @@ const _emptyLoaded = <String, dynamic>{
     r'''sound_effects''': true,
     r'''sound_volume''': 0.7,
     r'''sound_device''': r'''default''',
-    r'''screen_off_minutes''': 5,
-    r'''auto_sleep_minutes''': 0,
-    r'''led_mode''': r'''accent''',
+    r'''screen_off_minutes''': 2,
+    r'''auto_sleep_minutes''': 15,
+    r'''led_mode''': r'''off''',
     r'''rumble_intensity''': r'''high''',
     r'''low_battery_warning_percent''': 15,
     r'''low_controller_battery_warning_percent''': 25,
-    r'''battery_eco_enabled''': false,
-    r'''battery_eco_threshold_percent''': 15,
-    r'''battery_eco_tdp_watts''': 10,
+    r'''battery_eco_enabled''': true,
+    r'''battery_eco_threshold_percent''': 30,
+    r'''battery_eco_tdp_watts''': 8,
     r'''battery_eco_fps_limit''': 30,
+    r'''battery_eco_brightness_percent''': 50,
+    r'''panel_saving_level''': 0,
     r'''ac_battery_profile_enabled''': true,
     r'''ac_tdp_watts''': 25,
     r'''ac_refresh_rate''': 144,
-    r'''battery_tdp_watts''': 15,
+    r'''battery_tdp_watts''': 10,
     r'''battery_refresh_rate''': 60,
     r'''target_gamepad''': r'''xb360''',
     r'''smart_dock_enabled''': false,
@@ -514,20 +528,22 @@ animations = true
 sound_effects = true
 sound_volume = 0.7
 sound_device = 'default'
-screen_off_minutes = 5
-auto_sleep_minutes = 0
-led_mode = 'accent'
+screen_off_minutes = 2
+auto_sleep_minutes = 15
+led_mode = 'off'
 rumble_intensity = 'high'
 low_battery_warning_percent = 15
 low_controller_battery_warning_percent = 25
-battery_eco_enabled = false
-battery_eco_threshold_percent = 15
-battery_eco_tdp_watts = 10
+battery_eco_enabled = true
+battery_eco_threshold_percent = 30
+battery_eco_tdp_watts = 8
 battery_eco_fps_limit = 30
+battery_eco_brightness_percent = 50
+panel_saving_level = 0
 ac_battery_profile_enabled = true
 ac_tdp_watts = 25
 ac_refresh_rate = 144
-battery_tdp_watts = 15
+battery_tdp_watts = 10
 battery_refresh_rate = 60
 target_gamepad = 'xb360'
 smart_dock_enabled = false
@@ -608,10 +624,9 @@ const _badValueOutcomes = <String, String>{
   r'''sound_volume''': r'''throws | throws | 0.0 | 1.0 | 1.0 | 1.0 | throws''',
   r'''sound_device''':
       r'''zz | default | default | default | default | default | default''',
-  r'''screen_off_minutes''': r'''5 | 5 | 5 | 15 | 30 | 2 | 5''',
-  r'''auto_sleep_minutes''': r'''0 | 0 | 0 | 15 | 30 | 15 | 0''',
-  r'''led_mode''':
-      r'''accent | accent | accent | accent | accent | accent | accent''',
+  r'''screen_off_minutes''': r'''2 | 2 | 2 | 15 | 30 | 2 | 2''',
+  r'''auto_sleep_minutes''': r'''15 | 15 | 15 | 15 | 30 | 15 | 15''',
+  r'''led_mode''': r'''off | off | off | off | off | off | off''',
   r'''rumble_intensity''':
       r'''high | high | high | high | high | high | high''',
   r'''low_battery_warning_percent''': r'''15 | 15 | 15 | 15 | 25 | 5 | 15''',
@@ -619,14 +634,17 @@ const _badValueOutcomes = <String, String>{
       r'''25 | 25 | 25 | 15 | 25 | 5 | 25''',
   r'''battery_eco_enabled''':
       r'''throws | true | throws | throws | throws | throws | throws''',
-  r'''battery_eco_threshold_percent''': r'''15 | 15 | 5 | 15 | 30 | 5 | 15''',
-  r'''battery_eco_tdp_watts''': r'''10 | 10 | 5 | 13 | 15 | 5 | 10''',
+  r'''battery_eco_threshold_percent''': r'''30 | 30 | 5 | 15 | 30 | 5 | 30''',
+  r'''battery_eco_tdp_watts''': r'''8 | 8 | 5 | 13 | 15 | 5 | 8''',
   r'''battery_eco_fps_limit''': r'''30 | 30 | 30 | 30 | 60 | 30 | 30''',
+  r'''battery_eco_brightness_percent''':
+      r'''50 | 50 | 20 | 20 | 100 | 20 | 50''',
+  r'''panel_saving_level''': r'''0 | 0 | 0 | 4 | 4 | 3 | 0''',
   r'''ac_battery_profile_enabled''':
       r'''throws | true | throws | throws | throws | throws | throws''',
   r'''ac_tdp_watts''': r'''25 | 25 | 5 | 13 | 30 | 5 | 25''',
   r'''ac_refresh_rate''': r'''144 | 144 | 144 | 60 | 144 | 60 | 144''',
-  r'''battery_tdp_watts''': r'''15 | 15 | 5 | 13 | 30 | 5 | 15''',
+  r'''battery_tdp_watts''': r'''10 | 10 | 5 | 13 | 30 | 5 | 10''',
   r'''battery_refresh_rate''': r'''60 | 60 | 60 | 60 | 144 | 60 | 60''',
   r'''target_gamepad''':
       r'''xb360 | xb360 | xb360 | xb360 | xb360 | xb360 | xb360''',

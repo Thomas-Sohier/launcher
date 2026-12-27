@@ -14,6 +14,7 @@ import 'package:switch_launcher/src/providers/controller_profile_providers.dart'
 import 'package:switch_launcher/src/providers/dock_providers.dart';
 import 'package:switch_launcher/src/providers/enhancement_providers.dart';
 import 'package:switch_launcher/src/providers/epp_providers.dart';
+import 'package:switch_launcher/src/providers/frame_rate_providers.dart';
 import 'package:switch_launcher/src/providers/level_osd_provider.dart';
 import 'package:switch_launcher/src/providers/network_providers.dart';
 import 'package:switch_launcher/src/providers/perf_providers.dart';
@@ -147,6 +148,7 @@ final quickMachineProvider = Provider.autoDispose(
     wireGuard: ref.watch(wireGuardProvider),
     toggles: ref.watch(systemTogglesProvider),
     externalScreen: ref.watch(onExternalScreenProvider),
+    frameRateKnown: ref.watch(frameRatePortProvider).isSupported,
   ),
 );
 

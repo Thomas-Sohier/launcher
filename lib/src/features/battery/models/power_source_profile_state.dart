@@ -48,25 +48,3 @@ final class PowerSourceProfileActive extends PowerSourceProfileState {
   String toString() =>
       'PowerSourceProfileActive(pluggedIn: $pluggedIn, $tdpWatts W, $refreshRate Hz)';
 }
-
-/// User manually adjusted a field managed by the AC/Battery profile; stay out
-/// of the way until the power source (`pluggedIn`) changes.
-final class PowerSourceProfileOverriddenUntilChange
-    extends PowerSourceProfileState {
-  const PowerSourceProfileOverriddenUntilChange({required this.pluggedIn});
-
-  final bool pluggedIn;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PowerSourceProfileOverriddenUntilChange &&
-          other.pluggedIn == pluggedIn;
-
-  @override
-  int get hashCode => Object.hash(runtimeType, pluggedIn);
-
-  @override
-  String toString() =>
-      'PowerSourceProfileOverriddenUntilChange(pluggedIn: $pluggedIn)';
-}

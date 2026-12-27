@@ -32,6 +32,11 @@ int? pairedRefreshRate(int fpsLimit, List<int> screenRates) {
       sorted.last;
 }
 
+/// The refresh rate worth showing next to a frame limit: the one in force when
+/// it is not the lowest of the screen, since it draws more. Null otherwise.
+int? costlyRefreshRate(int? hz, List<int> screenRates) =>
+    hz != null && screenRates.any((rate) => rate < hz) ? hz : null;
+
 /// What choosing [value] for [field] writes, [saved] being what the edited
 /// profile says so far: a frame limit brings its refresh rate with it.
 ///

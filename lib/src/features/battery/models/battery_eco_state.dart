@@ -48,18 +48,3 @@ final class BatteryEcoActive extends BatteryEcoState {
   String toString() =>
       'BatteryEcoActive($tdpWatts W, $fpsLimit FPS, $refreshRate Hz)';
 }
-
-/// User manually adjusted a capped setting; stay out of the way until plugged
-/// in or battery recovers above the hysteresis threshold.
-final class BatteryEcoOverriddenUntilCharge extends BatteryEcoState {
-  const BatteryEcoOverriddenUntilCharge();
-
-  @override
-  bool operator ==(Object other) => other is BatteryEcoOverriddenUntilCharge;
-
-  @override
-  int get hashCode => runtimeType.hashCode;
-
-  @override
-  String toString() => 'BatteryEcoOverriddenUntilCharge()';
-}

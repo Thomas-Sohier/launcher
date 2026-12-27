@@ -858,11 +858,9 @@ void main() {
         },
       );
 
-      test('manual override clears eco cap and triggers callback without '
-          'reverting user tweak', () async {
+      test('a manual tweak escapes the cap, which keeps the rest', () async {
         final d = _Display(log, refreshRate: 144, screenRates: [60, 144]);
         final q = _Quick(log);
-        var overridden = 0;
         final eco = PerfProfileApplier(
           profiles: () async => const PerfProfiles(
             apps: {'g': GamePerfProfile(fpsLimit: 0, refreshRate: 144)},
@@ -871,27 +869,19 @@ void main() {
           quick: q,
           overlay: _Overlay(log),
           delay: (_) async {},
-        )..addEcoManualOverrideListener(() => overridden++);
+        );
 
         await eco.apply('g');
         await eco.applyEcoCap(tdpWatts: 10, fpsLimit: 30);
         expect(eco.isEcoCapActive, isTrue);
 
-        // Non-capped field does not override.
-        eco.markTouched(PerfField.sharpness);
-        expect(overridden, 0);
-        expect(eco.isEcoCapActive, isTrue);
-
-        // Capped field triggers override once.
-        log.clear();
+        await q.setTdp(14);
         eco.markTouched(PerfField.tdpWatts);
-        expect(overridden, 1);
-        expect(eco.isEcoCapActive, isFalse);
-        expect(log, isEmpty);
+        log.clear();
 
-        // Clearing afterwards is a no-op.
         await eco.clearEcoCap();
-        expect(log, isEmpty);
+        // Neither the power nor its mode is written.
+        expect(log, ['fps:0', 'hz:144']);
       });
 
       test('re-applies active eco cap on game launch, including games with '

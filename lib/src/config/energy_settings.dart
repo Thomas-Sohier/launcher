@@ -7,6 +7,7 @@ class EnergySettings extends ConfigValue {
     this.screenOffMinutes = defaultScreenOffMinutes,
     this.autoSleepMinutes = defaultAutoSleepMinutes,
     this.smartDock = false,
+    this.panelSavingLevel = 0,
     this.lowBatteryWarningPercent = defaultLowBatteryWarningPercent,
     this.lowControllerBatteryWarningPercent =
         defaultLowControllerBatteryWarningPercent,
@@ -16,18 +17,25 @@ class EnergySettings extends ConfigValue {
   /// 0 = never), one of [screenOffChoices]. Only where the launcher blanks the
   /// screen itself (dedicated gamescope session).
   final int screenOffMinutes;
-  static const defaultScreenOffMinutes = 5;
+  static const defaultScreenOffMinutes = 2;
   static const screenOffChoices = [0, 2, 5, 10, 15, 30];
 
   /// Minutes after screen-off before entering suspend (`s2idle`) while on
   /// battery (`auto_sleep_minutes`, 0 = never), one of [autoSleepChoices].
   final int autoSleepMinutes;
-  static const defaultAutoSleepMinutes = 0;
+  static const defaultAutoSleepMinutes = 15;
   static const autoSleepChoices = [0, 15, 30];
 
   /// Smart dock mode (`smart_dock_enabled`): blanks internal screen and routes
   /// audio to HDMI/DP when an external display is connected.
   final bool smartDock;
+
+  /// Backlight saving of the built-in panel while on battery
+  /// (`panel_saving_level`, 0 = off, clamped to [maxPanelSavingLevel]): the
+  /// panel dims its backlight and brightens the picture to make up for it, at
+  /// the cost of some colour accuracy.
+  final int panelSavingLevel;
+  static const maxPanelSavingLevel = 4;
 
   /// Battery level triggering the low-battery warning
   /// (`low_battery_warning_percent`, 0 = off), one of
@@ -46,6 +54,10 @@ class EnergySettings extends ConfigValue {
     screenOffMinutes: _screenOffFrom(m['screen_off_minutes']),
     autoSleepMinutes: _autoSleepFrom(m['auto_sleep_minutes']),
     smartDock: (m['smart_dock_enabled'] as bool?) ?? false,
+    panelSavingLevel: switch (m['panel_saving_level']) {
+      final num level => level.round().clamp(0, maxPanelSavingLevel),
+      _ => 0,
+    },
     lowBatteryWarningPercent: _lowBatteryWarningFrom(
       m['low_battery_warning_percent'],
       fallback: defaultLowBatteryWarningPercent,
@@ -63,7 +75,8 @@ class EnergySettings extends ConfigValue {
   }
 
   static int _autoSleepFrom(Object? value) {
-    if (value is! num || value <= 0) return defaultAutoSleepMinutes;
+    if (value is! num || value < 0) return defaultAutoSleepMinutes;
+    if (value == 0) return 0;
     return nearestChoice(autoSleepChoices.skip(1), value);
   }
 
@@ -77,12 +90,14 @@ class EnergySettings extends ConfigValue {
     int? screenOffMinutes,
     int? autoSleepMinutes,
     bool? smartDock,
+    int? panelSavingLevel,
     int? lowBatteryWarningPercent,
     int? lowControllerBatteryWarningPercent,
   }) => EnergySettings(
     screenOffMinutes: screenOffMinutes ?? this.screenOffMinutes,
     autoSleepMinutes: autoSleepMinutes ?? this.autoSleepMinutes,
     smartDock: smartDock ?? this.smartDock,
+    panelSavingLevel: panelSavingLevel ?? this.panelSavingLevel,
     lowBatteryWarningPercent:
         lowBatteryWarningPercent ?? this.lowBatteryWarningPercent,
     lowControllerBatteryWarningPercent:
@@ -95,6 +110,7 @@ class EnergySettings extends ConfigValue {
     screenOffMinutes,
     autoSleepMinutes,
     smartDock,
+    panelSavingLevel,
     lowBatteryWarningPercent,
     lowControllerBatteryWarningPercent,
   ];
@@ -103,10 +119,11 @@ class EnergySettings extends ConfigValue {
 /// Automatic Battery Eco Max mode when the battery gets low.
 class BatteryEcoSettings extends ConfigValue {
   const BatteryEcoSettings({
-    this.enabled = false,
+    this.enabled = true,
     this.thresholdPercent = defaultThresholdPercent,
     this.tdpWatts = defaultTdpWatts,
     this.fpsLimit = defaultFpsLimit,
+    this.brightnessPercent = defaultBrightnessPercent,
   });
 
   /// `battery_eco_enabled`.
@@ -115,14 +132,14 @@ class BatteryEcoSettings extends ConfigValue {
   /// Battery percentage activating automatic eco mode
   /// (`battery_eco_threshold_percent`), clamped to 5..30 % in steps of 5.
   final int thresholdPercent;
-  static const defaultThresholdPercent = 15;
+  static const defaultThresholdPercent = 30;
   static const minThresholdPercent = 5;
   static const maxThresholdPercent = 30;
 
   /// Transient TDP ceiling (W) in automatic eco mode
   /// (`battery_eco_tdp_watts`), clamped to 5..15 W.
   final int tdpWatts;
-  static const defaultTdpWatts = 10;
+  static const defaultTdpWatts = 8;
   static const minTdpWatts = 5;
   static const maxTdpWatts = 15;
 
@@ -132,24 +149,40 @@ class BatteryEcoSettings extends ConfigValue {
   static const defaultFpsLimit = 30;
   static const fpsChoices = [30, 40, 45, 60];
 
+  /// Brightness ceiling (%) in automatic eco mode
+  /// (`battery_eco_brightness_percent`), clamped to 20..100 % in steps of 5;
+  /// [maxBrightnessPercent] leaves the brightness alone.
+  final int brightnessPercent;
+  static const defaultBrightnessPercent = 50;
+  static const minBrightnessPercent = 20;
+  static const maxBrightnessPercent = 100;
+
   factory BatteryEcoSettings.fromMap(Map<String, dynamic> m) =>
       BatteryEcoSettings(
-        enabled: (m['battery_eco_enabled'] as bool?) ?? false,
-        thresholdPercent: _thresholdFrom(m['battery_eco_threshold_percent']),
+        enabled: (m['battery_eco_enabled'] as bool?) ?? true,
+        thresholdPercent: _stepFrom(
+          m['battery_eco_threshold_percent'],
+          defaultThresholdPercent,
+          minThresholdPercent,
+          maxThresholdPercent,
+        ),
         tdpWatts: switch (m['battery_eco_tdp_watts']) {
           final num w => w.round().clamp(minTdpWatts, maxTdpWatts),
           _ => defaultTdpWatts,
         },
         fpsLimit: _fpsFrom(m['battery_eco_fps_limit']),
+        brightnessPercent: _stepFrom(
+          m['battery_eco_brightness_percent'],
+          defaultBrightnessPercent,
+          minBrightnessPercent,
+          maxBrightnessPercent,
+        ),
       );
 
-  static int _thresholdFrom(Object? value) {
-    if (value is! num) return defaultThresholdPercent;
-    final clamped = value.clamp(minThresholdPercent, maxThresholdPercent);
-    return ((clamped / 5).round() * 5).clamp(
-      minThresholdPercent,
-      maxThresholdPercent,
-    );
+  /// [value] to the nearest step of 5, between [min] and [max].
+  static int _stepFrom(Object? value, int fallback, int min, int max) {
+    if (value is! num) return fallback;
+    return ((value.clamp(min, max) / 5).round() * 5).clamp(min, max);
   }
 
   static int _fpsFrom(Object? value) {
@@ -162,15 +195,23 @@ class BatteryEcoSettings extends ConfigValue {
     int? thresholdPercent,
     int? tdpWatts,
     int? fpsLimit,
+    int? brightnessPercent,
   }) => BatteryEcoSettings(
     enabled: enabled ?? this.enabled,
     thresholdPercent: thresholdPercent ?? this.thresholdPercent,
     tdpWatts: tdpWatts ?? this.tdpWatts,
     fpsLimit: fpsLimit ?? this.fpsLimit,
+    brightnessPercent: brightnessPercent ?? this.brightnessPercent,
   );
 
   @override
-  List<Object?> get values => [enabled, thresholdPercent, tdpWatts, fpsLimit];
+  List<Object?> get values => [
+    enabled,
+    thresholdPercent,
+    tdpWatts,
+    fpsLimit,
+    brightnessPercent,
+  ];
 }
 
 /// Automatic AC vs battery performance profile switching.
@@ -201,7 +242,7 @@ class PowerProfileSettings extends ConfigValue {
   /// Transient TDP ceiling (W) on battery (`battery_tdp_watts`), clamped to
   /// 5..30 W.
   final int batteryTdpWatts;
-  static const defaultBatteryTdpWatts = 15;
+  static const defaultBatteryTdpWatts = 10;
 
   /// Transient refresh rate ceiling (Hz) on battery (`battery_refresh_rate`).
   final int batteryRefreshRate;

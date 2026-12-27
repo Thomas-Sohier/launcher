@@ -163,8 +163,32 @@ Claude peut lancer les commandes pendant que tu regardes l'écran.
 
 - [ ] **VRS** : gain et perte de qualité dans un jeu lourd.
 - [ ] **Capture d'écran** par gamescope : image correcte, sans ralentissement.
-- [ ] **Définition par jeu** : 1280×800 ou 1920×1200 avec FSR, watts gagnés face
-      à 2560×1600.
+
+## 9 bis. Autonomie
+
+Validé le 27/12/2026 sauf mention contraire.
+
+- [x] *Paramètres › Énergie & écran › Ce qui compte le plus › Autonomie max* :
+      sur batterie, un jeu réglé à 18 W passe à 8 W et 60 Hz (14,6 W pour toute
+      la machine sur l'écran titre de Longshot, ~22,7 W relevés à 18 W le même
+      jour).
+- [x] TDP changé à la main dans un jeu (14 W), puis un autre jeu lancé : ce
+      dernier retrouve le plafond de batterie (profil à 10 W, 8 W appliqués).
+- [x] *Optimiser ce jeu* (sinon : `$GAMESCOPE_STATS` est vide dans
+      l'environnement du launcher) : écran titre de Longshot, de 12 à 5 W en
+      gardant ~59 images/s ; valeur gardée dans le profil. MangoHud au même
+      moment : 59,3 images/s en moyenne, mais 37 pour le 1 % le plus lent.
+- [ ] Le même essai en pleine partie, dans une scène chargée.
+- [x] Menu Guide ouvert sur un jeu en pause : luminosité baissée puis écran
+      éteint au délai choisi ; la première touche ne fait que rallumer.
+- [ ] Pendant l'essai : ouvrir le menu, mettre en pause, fermer le jeu.
+- [ ] Sous 30 % de batterie : luminosité baissée, boost coupé, tout revient au
+      branchement.
+- [ ] *Économie de rétroéclairage* : ligne présente, watts à 0 puis 3, couleurs
+      acceptables ; la valeur tient après une veille.
+- [x] *Résolution de rendu* 1280 × 800 sur SpeedRunners : fenêtre du jeu en
+      1280 × 800, image plein écran, launcher net, taille rendue à la fermeture.
+- [ ] La même avec FSR et un jeu 3D (Proton) : watts gagnés face à 2560 × 1600.
 
 ## 10. Pause par cgroup
 

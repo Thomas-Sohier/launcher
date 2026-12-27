@@ -122,4 +122,47 @@ void main() {
       async.flushMicrotasks();
     });
   });
+
+  test('unplugging with the screen off starts the sleep delay', () {
+    fakeAsync((async) {
+      var sleepCalls = 0;
+      var onBattery = false;
+      final blanker =
+          ScreenBlanker(
+              screens: ScreenArbiter(_FakeScreenPower()),
+              readBrightness: () async => 0.8,
+              writeBrightness: (_) async {},
+              onSleep: () async => sleepCalls++,
+              isOnBattery: () => onBattery,
+              monotonic: () => async.elapsed,
+              timer: Timer.new,
+            )
+            ..setDelay(const Duration(minutes: 2))
+            ..setSleepDelay(const Duration(minutes: 15));
+
+      async.elapse(const Duration(hours: 10));
+      expect(sleepCalls, 0);
+      onBattery = true;
+      blanker.unplugged();
+      async.elapse(const Duration(minutes: 14));
+      expect(sleepCalls, 0);
+      async.elapse(const Duration(minutes: 1));
+      expect(sleepCalls, 1);
+
+      // Asked once per time off.
+      blanker.unplugged();
+      async.elapse(const Duration(hours: 1));
+      expect(sleepCalls, 1);
+
+      // Awake: nothing to start over.
+      blanker
+        ..activity()
+        ..unplugged();
+      async.elapse(const Duration(minutes: 1));
+      expect(sleepCalls, 1);
+
+      unawaited(blanker.dispose());
+      async.flushMicrotasks();
+    });
+  });
 }

@@ -394,7 +394,7 @@ class _NoAutoHomeApplier extends PerfProfileApplier {
   });
 
   @override
-  Future<List<PerfField>> enterHome() async => const [];
+  Future<List<PerfField>> enterHome({bool gameEnded = false}) async => const [];
 }
 
 void main() {
@@ -585,6 +585,39 @@ void main() {
       expect(machine.blockedReason(row), isNotNull, reason: row.name);
       expect(machine.enabled(row), isFalse, reason: row.name);
     }
+  });
+
+  test('optimising needs a game, its frame rate and a settable power', () {
+    const settings = QuickSettings(tdp: TdpRange(min: 5, max: 30, current: 15));
+    const game = PerfMenuState(appId: 'steam:1');
+    expect(
+      items(
+        QuickMenuTab.performance,
+        const QuickMachine(settings: settings, frameRateKnown: true),
+      ),
+      isNot(contains(QuickRow.optimize)),
+    );
+    const ready = QuickMachine(
+      settings: settings,
+      perf: game,
+      frameRateKnown: true,
+    );
+    expect(items(QuickMenuTab.performance, ready), contains(QuickRow.optimize));
+    expect(ready.enabled(QuickRow.optimize), isTrue);
+    expect(
+      const QuickMachine(
+        settings: settings,
+        perf: game,
+      ).blockedReason(QuickRow.optimize),
+      'This session gives no frame rate',
+    );
+    expect(
+      const QuickMachine(
+        perf: game,
+        frameRateKnown: true,
+      ).blockedReason(QuickRow.optimize),
+      'The power of this machine cannot be set',
+    );
   });
 
   test('sharpness only exists with FSR or NIS', () {

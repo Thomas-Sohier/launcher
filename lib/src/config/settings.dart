@@ -55,7 +55,7 @@ class Settings extends ConfigValue {
     List<String> quickPins = defaultQuickPins,
     this.quickMenuComplete = false,
     this.trackPlayTime = true,
-    this.ledMode = LedMode.accent,
+    this.ledMode = LedMode.off,
     this.rumbleIntensity = RumbleIntensity.high,
     this.targetGamepad = GamepadTarget.xb360,
     this.updateChannel = UpdateChannel.stable,
@@ -176,7 +176,7 @@ class Settings extends ConfigValue {
       },
       quickMenuComplete: (m['quick_menu_complete'] as bool?) ?? false,
       trackPlayTime: (m['track_play_time'] as bool?) ?? true,
-      ledMode: LedMode.values.asNameMap()[m['led_mode']] ?? LedMode.accent,
+      ledMode: LedMode.values.asNameMap()[m['led_mode']] ?? LedMode.off,
       rumbleIntensity:
           RumbleIntensity.values.asNameMap()[m['rumble_intensity']] ??
           RumbleIntensity.high,
@@ -331,6 +331,8 @@ class Settings extends ConfigValue {
       'battery_eco_threshold_percent': eco.thresholdPercent,
       'battery_eco_tdp_watts': eco.tdpWatts,
       'battery_eco_fps_limit': eco.fpsLimit,
+      'battery_eco_brightness_percent': eco.brightnessPercent,
+      'panel_saving_level': energy.panelSavingLevel,
       'ac_battery_profile_enabled': powerProfile.enabled,
       'ac_tdp_watts': powerProfile.acTdpWatts,
       'ac_refresh_rate': powerProfile.acRefreshRate,

@@ -307,9 +307,23 @@ constatés sont dans [`BUGS.md`](BUGS.md).
   `EnergyFull` d'UPower justes et assez frais (comparer à `power_now`), TDP lu en
   jeu, coût d'un relevé par minute. Un jeu enregistré à 8 W reste à 8 W au
   lancement sur batterie (`journal : set tdpWatts`).
-- [ ] **Calibrage guidé du TDP** (« Optimiser ce jeu ») : tester 15, 13, 11 puis
-  9 W et proposer le plus bas qui tient les images/s. Il manque une source
-  d'images/s : essayer `--stats-path` de gamescope sur la console.
+- [x] **Calibrage guidé du TDP** (« Optimiser ce jeu ») : `app/game_tuner.dart`,
+  images/s lues dans le tube `$GAMESCOPE_STATS` de gamescope.
+- [ ] **Lot autonomie, reste à valider sur la Legion Go** (essayé le 27/12/2026,
+  détail dans `docs/legion_go_tests.md` § 9 bis) :
+  - *Économie de rétroéclairage* : règle udev installée et droits vérifiés, mais
+    écriture refusée (`EBUSY`) après un passage par le Bureau : KWin y met la
+    propriété DRM `adaptive backlight modulation` à `off`, et seul le
+    compositeur en place peut la remettre à `sysfs`. À refaire juste après un
+    redémarrage : l'écriture passe-t-elle, et combien de watts gagnés ?
+  - Mode Éco sous le seuil de batterie, veille automatique, débranchement et
+    rebranchement : à faire console en main.
+  - Gain en watts de la résolution de rendu sur un jeu 3D.
+  - Après un plantage du launcher en jeu, la résolution de rendu reste jusqu'au
+    redémarrage de la session.
+- [ ] **Assistant *Optimiser ce jeu*, saccades** : il ne connaît que la moyenne
+  de gamescope (300 images). Une valeur qui garde 59 images/s de moyenne peut
+  saccader (1 % le plus lent à 37 au TDP retenu). Piste : durée de chaque image.
 - [ ] **Profil secteur et TDP par jeu** : sur secteur, 25 W remplace toujours le
   TDP d'un jeu réglé plus bas ; à décider.
 - [ ] **CPU au repos** : ~57 % d'un cœur à l'accueil, causé par la pulsation

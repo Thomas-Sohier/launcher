@@ -1,8 +1,8 @@
 // Automatic AC vs Battery performance profile controller.
 //
 // Listens to the machine battery stream and the AC/Battery profile settings,
-// applies or clears the transient profile on `PerfProfileApplier`, and respects
-// manual overrides until the power source (`pluggedIn`) changes.
+// and applies or clears the transient profile on `PerfProfileApplier`, which
+// leaves alone the fields the player sets by hand in a game.
 
 import 'dart:async';
 
@@ -21,23 +21,9 @@ final powerSourceProfileStateProvider =
 
 class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
   BatteryStatus? _lastStatus;
-  bool? _lastPluggedIn;
 
   @override
   PowerSourceProfileState build() {
-    final applier = ref.read(perfProfileApplierProvider);
-    final removeOverrideListener = applier.addPowerSourceManualOverrideListener(
-      () {
-        if (!ref.mounted) return;
-        final current = state;
-        if (current is PowerSourceProfileActive) {
-          state = PowerSourceProfileOverriddenUntilChange(
-            pluggedIn: current.pluggedIn,
-          );
-        }
-      },
-    );
-
     final sub = ref.read(batteryPortProvider).watch().listen(
       (status) {
         _lastStatus = status;
@@ -52,10 +38,7 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
       (_, _) => _evaluate(),
     );
 
-    ref.onDispose(() {
-      sub.cancel();
-      removeOverrideListener();
-    });
+    ref.onDispose(sub.cancel);
 
     return const PowerSourceProfileInactive();
   }
@@ -66,7 +49,6 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
     final status = _lastStatus;
 
     if (!settings.powerProfile.enabled) {
-      _lastPluggedIn = status?.pluggedIn;
       final wasActive = state is PowerSourceProfileActive;
       state = const PowerSourceProfileInactive();
       if (wasActive) {
@@ -78,13 +60,6 @@ class PowerSourceProfileNotifier extends Notifier<PowerSourceProfileState> {
     if (status == null) return;
 
     final pluggedIn = status.pluggedIn;
-    final transition = _lastPluggedIn != null && _lastPluggedIn != pluggedIn;
-    _lastPluggedIn = pluggedIn;
-
-    if (state is PowerSourceProfileOverriddenUntilChange && !transition) {
-      return;
-    }
-
     final target = PowerSourceProfileActive(
       pluggedIn: pluggedIn,
       tdpWatts: pluggedIn

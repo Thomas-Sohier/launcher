@@ -168,7 +168,7 @@ Code : `app/shell/shell_controller.dart`, `app/shell/input/`. Tests :
 | RG-ENT-09 | Tactile : le premier appui sélectionne, le second vaut **A**. |
 | RG-ENT-10 | Un curseur en butée le signale par un son différent de celui du déplacement. Une touche sans effet sur la surface affichée joue ce même son ; aucune n'est muette. |
 | RG-ENT-11 | Si le service de manette redémarre (InputPlumber), le launcher la **reprend seul**, avec l'isolation qui correspond à la situation du moment (launcher, menu ou jeu) ; aucune touche ne reste enfoncée. |
-| RG-ENT-12 | En session de jeu gamescope, l'écran d'un accueil au repos s'atténue 30 s avant le délai choisi, puis s'éteint ; jamais avec une application au premier plan ou en démarrage. La machine ne dort pas. |
+| RG-ENT-12 | En session de jeu gamescope, l'écran d'un accueil au repos s'atténue 30 s avant le délai choisi, puis s'éteint ; jamais avec une application au premier plan ou en démarrage, mais bien avec le menu Guide ouvert sur un jeu en pause. Sur batterie, la machine s'endort après *Veille automatique* (15 min par défaut) ; débranchée écran éteint, le délai part de là. |
 | RG-ENT-13 | L'appui qui rallume un écran éteint ne fait rien d'autre, relâchement et répétition compris. Sur un écran seulement atténué, il agit. |
 | RG-ENT-14 | Le clavier virtuel ouvert prend toutes les touches, clavier physique compris ; seuls le volume et le bouton power passent. |
 | RG-ENT-15 | Un texte n'est changé que s'il est validé (**+**, **OK**, Entrée) : **B**, Échap, Guide ou un changement de page l'abandonnent. |
@@ -201,11 +201,14 @@ fermeture). Tests : `quick_menu_test.dart`,
 | RG-PERF-16 | Une option qui ne change pas en jeu, ou dont le système n'a pas été chargé au démarrage du jeu, dit qu'elle s'appliquera au prochain démarrage. |
 | RG-PERF-17 | Un système graphique qui échoue affiche un message ; le jeu démarre sans lui. |
 | RG-PERF-18 | Les options de lancement d'un jeu Steam ne sont modifiées que Steam fermé, après une copie, et seulement par l'ajout ou le retrait de notre commande. Une ligne ambiguë n'est pas touchée. Un échec est dit, et le jeu démarre quand même. |
-| RG-PERF-19 | Trois couches automatiques passent au-dessus du profil, sans jamais le modifier : *Profil secteur / batterie* (sur secteur, fixe TDP et fréquence ; sur batterie, les plafonne sans jamais les relever), puis le *mode éco* (plafond : il ne fait qu'abaisser) ; sur l'accueil, un plafond 60 Hz / 8 W. Une couche retirée rend la main à ce qu'il y a dessous, avec sa valeur **du moment**. Elles valent aussi pour un jeu sans aucun réglage. |
-| RG-PERF-20 | Un réglage fait à la main sur un champ d'une couche l'annule : la valeur choisie reste, le reste de la couche garde la sienne jusqu'à la fermeture du jeu. Le mode éco se réarme après une charge, le profil secteur / batterie au prochain branchement ou débranchement. |
+| RG-PERF-19 | Trois couches automatiques passent au-dessus du profil, sans jamais le modifier : *Profil secteur / batterie* (sur secteur, fixe TDP et fréquence ; sur batterie, les plafonne sans jamais les relever), puis le *mode éco* (plafond : il ne fait qu'abaisser ; il coupe aussi le boost CPU et baisse la luminosité, rendue ensuite sauf si le joueur l'a changée) ; sur l'accueil, un plafond 60 Hz / 8 W. Une couche retirée rend la main à ce qu'il y a dessous, avec sa valeur **du moment**. Elles valent aussi pour un jeu sans aucun réglage. |
+| RG-PERF-20 | Un réglage fait à la main sur un champ d'une couche l'annule : la valeur choisie reste, le reste de la couche garde la sienne jusqu'à la fermeture du jeu. Le jeu suivant retrouve les couches entières. Le mode éco se réarme après une charge, le profil secteur / batterie au prochain branchement ou débranchement. |
 | RG-PERF-21 | Un plafond ne quitte pas le mode `low-power` (sauf si le profil secteur l'a déjà fait). Celui de la batterie ne le quitte pas non plus. |
-| RG-PERF-22 | La consommation d'un jeu est relevée une fois par minute, sur batterie et jeu à l'écran seulement, et moyennée par TDP. Rien n'est affiché avant 5 min. Le launcher ne change aucun réglage d'après ces chiffres. |
-| RG-PERF-23 | La fréquence d'écran suit la limite d'images, depuis le menu rapide, la configuration de jeu et les Paramètres : la plus basse fréquence de l'écran qui en est un multiple, sinon la plus basse qui suffit, la plus haute sans limite. Remettre la limite à « hériter » retire aussi la fréquence qu'elle avait amenée ; une fréquence choisie autrement reste. |
+| RG-PERF-22 | La consommation d'un jeu est relevée une fois par minute, sur batterie et jeu à l'écran seulement, et moyennée par TDP (ou mode) et limite d'images. Rien n'est affiché avant 5 min. Le launcher ne change aucun réglage d'après ces chiffres : il estime l'autonomie et donne des conseils, sur batterie seulement, deux au plus. |
+| RG-PERF-23 | La fréquence d'écran suit la limite d'images, depuis le menu rapide, la configuration de jeu et les Paramètres : la plus basse fréquence de l'écran qui en est un multiple, sinon la plus basse qui suffit, la plus haute sans limite. Remettre la limite à « hériter » retire aussi la fréquence qu'elle avait amenée ; une fréquence choisie autrement reste. Une fréquence au-dessus de la plus basse est écrite à côté de la limite. |
+| RG-PERF-24 | *Optimiser ce jeu* n'enregistre rien avant d'avoir fini. L'arrêter rétablit le profil du jeu ; fermer le jeu l'arrête ; un TDP changé entre-temps l'arrête et reste. Une pause ou un menu recommence l'essai en cours. |
+| RG-PERF-25 | La résolution de rendu ne vaut que pour un jeu lancé par Steam, à son prochain lancement, et ne passe jamais à l'application suivante. Elle est réécrite une fois dès que le processus du jeu est suivi : Steam impose la sienne juste avant de le créer. Un refus n'empêche pas le lancement. |
+| RG-PERF-26 | Un choix d'autonomie (*Autonomie max*, *Équilibré*, *Performance*) écrit des réglages ordinaires, modifiables ensuite un par un ; les profils des jeux ne bougent pas. |
 
 ## 6. Batteries et notifications — `RG-NOT`
 
@@ -246,7 +249,7 @@ Tests : `config_test.dart`, `config_reload_test.dart`,
 | `~/.config/switch-launcher/config.toml` | réglages, applications ajoutées, favoris, masquées | absent : recréé ; illisible en cours de route : RG-CFG-02 |
 | `$XDG_STATE_HOME/switch-launcher/history.json` | historique | historique vide |
 | `$XDG_STATE_HOME/switch-launcher/play_time.json` | temps de jeu par application | aucun temps joué |
-| `$XDG_STATE_HOME/switch-launcher/energy_log.json` | consommation par jeu et par TDP | aucune mesure |
+| `$XDG_STATE_HOME/switch-launcher/energy_log.json` | consommation par jeu, par TDP et limite d'images | aucune mesure |
 | `$XDG_STATE_HOME/switch-launcher/perf_profiles.json` | profils de performance | profils vides |
 | `$XDG_STATE_HOME/switch-launcher/launcher.log` | journal, tourné à 1 Mio | le launcher tourne sans |
 
