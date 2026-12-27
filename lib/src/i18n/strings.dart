@@ -471,6 +471,16 @@ class AppStrings {
       ? '${_gigabytes(free)} Go libres sur ${_gigabytes(total, noDecimals: true)}'
       : '${_gigabytes(free)} GB free of ${_gigabytes(total, noDecimals: true)}';
 
+  /// State of a single feature, singular: the "Disabled" key of the games
+  /// sources is plural in French.
+  String enabled({required bool on}) =>
+      isFrench ? (on ? 'Activé' : 'Désactivé') : (on ? 'Enabled' : 'Disabled');
+
+  /// Free space of the storage health check: "3,2 Go libres (8 %)".
+  String freeSpace(int free, int percent) => isFrench
+      ? '${_gigabytes(free)} Go libres ($percent %)'
+      : '${_gigabytes(free)} GB free ($percent%)';
+
   /// Display size in physical pixels: "1920 × 1080".
   String resolution(Size size) =>
       '${size.width.round()} × ${size.height.round()}';
@@ -1478,8 +1488,6 @@ const _fr = <String, String>{
   'Active': 'Actif',
   'Inactive': 'Inactif',
   'Not detected': 'Non détecté',
-  'Sysfs': 'Sysfs',
-  'Enabled': 'Activé',
   'Level': 'Niveau',
   'Domain': 'Domaine',
   'Debug': 'Débogage',

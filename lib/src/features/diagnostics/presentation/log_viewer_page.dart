@@ -247,7 +247,7 @@ class _LogEntryRow extends StatelessWidget {
     final (levelLabel, levelColor) = switch (entry.level) {
       LogLevel.debug => ('DEBUG', colors.muted),
       LogLevel.info => ('INFO', colors.accent),
-      LogLevel.warning => ('WARN', colors.dangerSoft),
+      LogLevel.warning => ('WARN', colors.warning),
       LogLevel.error => ('ERROR', colors.danger),
     };
     final detail = entry.detail;

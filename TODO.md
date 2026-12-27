@@ -58,8 +58,12 @@ constatés sont dans [`BUGS.md`](BUGS.md).
 - [x] **Cache de jaquettes d'émulation** : index `URL → <sha1>.img`
   (`index.json`) dans `EmulatorLibrary` pointant vers le cache par contenu
   partagé avec les tuiles, sans doublon sur disque.
-- [ ] **Page Santé en français** : le détail du stockage (« 3.2 GB free (8%) »,
-  `linux_system_health.dart`) reste en anglais.
+- [x] **Page Santé en français** : le backend rend des valeurs typées, que
+  `HealthServiceLine` met en mots dans la langue choisie (« 3,2 Go libres
+  (8 %) »).
+- [ ] **Pied de page des Paramètres** : « Modifications appliquées en direct… »
+  s'affiche aussi sur les pages en lecture seule (Journal, État du système,
+  Statistiques d'activité).
 - [ ] **Connexions, limites** : pas de réseau Wi-Fi masqué, WEP ou à identifiant
   (802.1X) ; pas d'implémentation hors Linux ni sans NetworkManager.
 - [ ] **Fond d'écran** : couleur unie ou image en config seulement ; pas de

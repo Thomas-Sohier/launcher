@@ -39,7 +39,6 @@ class LinuxSystemHealth implements SystemHealthPort {
   /// Storage warning threshold: less than 10% free OR less than 5 GB free.
   static const double minFreeRatio = 0.10;
   static const int minFreeBytes = 5 * 1000 * 1000 * 1000;
-  static const double _gigabyte = 1000 * 1000 * 1000;
 
   final CommandRunner _run;
   final AsyncFileReader _readFile;
@@ -90,36 +89,34 @@ class LinuxSystemHealth implements SystemHealthPort {
   HealthCheckItem _checkInputPlumber() {
     final active = _isInputPlumberAvailable();
     return HealthCheckItem(
-      id: 'inputplumber',
-      labelKey: 'InputPlumber',
+      service: HealthService.inputPlumber,
       status: active ? HealthStatus.ok : HealthStatus.unavailable,
-      detail: active ? 'Active' : 'Inactive',
+      detail: HealthStateDetail(
+        active ? HealthState.active : HealthState.inactive,
+      ),
     );
   }
 
   HealthCheckItem _checkCompositor() {
     if (isGamescopeSession(_environment)) {
       return const HealthCheckItem(
-        id: 'compositor',
-        labelKey: 'Compositor',
+        service: HealthService.compositor,
         status: HealthStatus.ok,
-        detail: 'gamescope',
+        detail: HealthNameDetail('gamescope'),
       );
     }
     final swaySock = _environment['SWAYSOCK'];
     if (swaySock != null && swaySock.isNotEmpty) {
       return const HealthCheckItem(
-        id: 'compositor',
-        labelKey: 'Compositor',
+        service: HealthService.compositor,
         status: HealthStatus.ok,
-        detail: 'Sway',
+        detail: HealthNameDetail('Sway'),
       );
     }
     return const HealthCheckItem(
-      id: 'compositor',
-      labelKey: 'Compositor',
+      service: HealthService.compositor,
       status: HealthStatus.warning,
-      detail: 'Not detected',
+      detail: HealthStateDetail(HealthState.notDetected),
     );
   }
 
@@ -128,24 +125,21 @@ class LinuxSystemHealth implements SystemHealthPort {
       final result = await _run('nmcli', const ['general', 'status']);
       if (result.exitCode == 0) {
         return const HealthCheckItem(
-          id: 'network_manager',
-          labelKey: 'NetworkManager',
+          service: HealthService.networkManager,
           status: HealthStatus.ok,
-          detail: 'Available',
+          detail: HealthStateDetail(HealthState.available),
         );
       }
       return const HealthCheckItem(
-        id: 'network_manager',
-        labelKey: 'NetworkManager',
+        service: HealthService.networkManager,
         status: HealthStatus.warning,
-        detail: 'Inactive',
+        detail: HealthStateDetail(HealthState.inactive),
       );
     } on ProcessException {
       return const HealthCheckItem(
-        id: 'network_manager',
-        labelKey: 'NetworkManager',
+        service: HealthService.networkManager,
         status: HealthStatus.unavailable,
-        detail: 'Not installed',
+        detail: HealthStateDetail(HealthState.notInstalled),
       );
     }
   }
@@ -155,10 +149,9 @@ class LinuxSystemHealth implements SystemHealthPort {
       final result = await _run('upower', const ['--version']);
       if (result.exitCode == 0) {
         return const HealthCheckItem(
-          id: 'upower',
-          labelKey: 'UPower',
+          service: HealthService.uPower,
           status: HealthStatus.ok,
-          detail: 'Available',
+          detail: HealthStateDetail(HealthState.available),
         );
       }
     } on ProcessException {
@@ -167,27 +160,26 @@ class LinuxSystemHealth implements SystemHealthPort {
     final powerSupplyPath = p.join(_root, 'sys', 'class', 'power_supply');
     if (await _directoryHasEntries(powerSupplyPath)) {
       return const HealthCheckItem(
-        id: 'upower',
-        labelKey: 'UPower',
+        service: HealthService.uPower,
         status: HealthStatus.ok,
-        detail: 'Sysfs',
+        detail: HealthNameDetail('Sysfs'),
       );
     }
     return const HealthCheckItem(
-      id: 'upower',
-      labelKey: 'UPower',
+      service: HealthService.uPower,
       status: HealthStatus.unavailable,
-      detail: 'Unavailable',
+      detail: HealthStateDetail(HealthState.unavailable),
     );
   }
 
   Future<HealthCheckItem> _checkUmuRun() async {
     final found = await _findInPath('umu-run');
     return HealthCheckItem(
-      id: 'umu_run',
-      labelKey: 'umu-run',
+      service: HealthService.umuRun,
       status: found ? HealthStatus.ok : HealthStatus.unavailable,
-      detail: found ? 'Detected' : 'Not installed',
+      detail: HealthStateDetail(
+        found ? HealthState.detected : HealthState.notInstalled,
+      ),
     );
   }
 
@@ -198,10 +190,11 @@ class LinuxSystemHealth implements SystemHealthPort {
     ];
     final found = await _findInPath('mako-launch', extraDirs: extraDirs);
     return HealthCheckItem(
-      id: 'mako',
-      labelKey: 'MAKO',
+      service: HealthService.mako,
       status: found ? HealthStatus.ok : HealthStatus.unavailable,
-      detail: found ? 'Detected' : 'Not installed',
+      detail: HealthStateDetail(
+        found ? HealthState.detected : HealthState.notInstalled,
+      ),
     );
   }
 
@@ -211,10 +204,9 @@ class LinuxSystemHealth implements SystemHealthPort {
     );
     if (content == null) {
       return const HealthCheckItem(
-        id: 'cgroup_memory',
-        labelKey: 'Memory cgroup',
+        service: HealthService.memoryCgroup,
         status: HealthStatus.unavailable,
-        detail: 'Unavailable',
+        detail: HealthStateDetail(HealthState.unavailable),
       );
     }
     final controllers = content
@@ -223,10 +215,11 @@ class LinuxSystemHealth implements SystemHealthPort {
         .where((s) => s.isNotEmpty);
     final enabled = controllers.contains('memory');
     return HealthCheckItem(
-      id: 'cgroup_memory',
-      labelKey: 'Memory cgroup',
+      service: HealthService.memoryCgroup,
       status: enabled ? HealthStatus.ok : HealthStatus.warning,
-      detail: enabled ? 'Enabled' : 'Disabled',
+      detail: HealthStateDetail(
+        enabled ? HealthState.enabled : HealthState.disabled,
+      ),
     );
   }
 
@@ -236,10 +229,9 @@ class LinuxSystemHealth implements SystemHealthPort {
       output = await _run.checked(['df', '-P', '-k', diskPath]);
     } on CommandException {
       return const HealthCheckItem(
-        id: 'storage',
-        labelKey: 'Storage',
+        service: HealthService.storage,
         status: HealthStatus.error,
-        detail: 'Unavailable',
+        detail: HealthStateDetail(HealthState.unavailable),
       );
     }
     final lines = output
@@ -257,20 +249,17 @@ class LinuxSystemHealth implements SystemHealthPort {
       final freeBytes = freeKiB * 1024;
       final freeRatio = freeBytes / totalBytes;
       final freePercent = (freeRatio * 100).round().clamp(0, 100);
-      final freeGb = (freeBytes / _gigabyte).toStringAsFixed(1);
       final low = freeRatio < minFreeRatio || freeBytes < minFreeBytes;
       return HealthCheckItem(
-        id: 'storage',
-        labelKey: 'Storage',
+        service: HealthService.storage,
         status: low ? HealthStatus.warning : HealthStatus.ok,
-        detail: '$freeGb GB free ($freePercent%)',
+        detail: HealthFreeSpace(freeBytes: freeBytes, freePercent: freePercent),
       );
     }
     return const HealthCheckItem(
-      id: 'storage',
-      labelKey: 'Storage',
+      service: HealthService.storage,
       status: HealthStatus.error,
-      detail: 'Unavailable',
+      detail: HealthStateDetail(HealthState.unavailable),
     );
   }
 

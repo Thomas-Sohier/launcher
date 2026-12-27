@@ -186,6 +186,7 @@ class _SettingsContentHost extends ConsumerWidget {
                 ),
               ),
               HealthSubPage() => HealthPage(
+                fixedItems: preview?.health,
                 parentTitle: context.launcher.strings.text(
                   kSettingsSchema[category].title,
                 ),

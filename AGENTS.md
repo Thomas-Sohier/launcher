@@ -162,6 +162,9 @@ visé est soulevé, aucune animation n'est figée à mi-course) :
 | `settings_wifi_network_stays_1920x1080.png`, `settings_wifi_stays_help_1920x1080.png` | même page, *Rester sur cette borne* activé et sélectionné, rappel **+** ; puis sa bulle d'aide |
 | `settings_wifi_band_1920x1080.png` | choix de la bande, par-dessus la page du réseau : *Automatique* sélectionné, 2,4 GHz, 5 GHz en service, 6 GHz |
 | `settings_about_1920x1080.png` | Paramètres › Système › Informations système (sous-menu en lecture seule avec fil d'Ariane) : machine, système, noyau, démarré depuis, disque, affichage, adresse IP |
+| `diagnostics_journal_1920x1080.png` | Paramètres › Système › Journal (français) : filtres *Niveau* et *Domaine*, lignes info, avertissement, erreur et débogage, erreur sélectionnée avec son détail, liste qui défile |
+| `diagnostics_health_1920x1080.png` | Paramètres › Système › État du système (français) : les huit services, actifs, indisponible, en avertissement et en erreur ; *Stockage* faible sélectionné (« 3,2 Go libres (8 %) ») |
+| `settings_statistics_1920x1080.png` | Paramètres › Profil › Statistiques d'activité (français) : résumé, jeux les plus joués, derniers lancements |
 
 Pour écouter les effets sonores (synthétisés, joués via ALSA) :
 `dart run tool/play_sounds.dart` ; `--wav build/sounds` les exporte en WAV.

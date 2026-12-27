@@ -62,23 +62,28 @@ void main() {
 
       final items = await health.runChecks();
       expect(items, hasLength(8));
-      expect(items.map((i) => i.id).toList(), [
-        'inputplumber',
-        'compositor',
-        'network_manager',
-        'upower',
-        'umu_run',
-        'mako',
-        'cgroup_memory',
-        'storage',
-      ]);
+      expect(items.map((i) => i.service).toList(), HealthService.values);
       for (final item in items) {
-        expect(item.status, HealthStatus.ok, reason: '${item.id} should be ok');
+        expect(
+          item.status,
+          HealthStatus.ok,
+          reason: '${item.service.name} should be ok',
+        );
         // No raw OS path leaks into the contract.
-        expect(item.detail ?? '', isNot(contains('/')));
+        if (item.detail case HealthNameDetail(:final name)) {
+          expect(name, isNot(contains('/')));
+        }
       }
-      expect(items[1].detail, 'gamescope');
-      expect(items[7].detail, contains('50%'));
+      expect(items.map((i) => i.detail).toList(), const [
+        HealthStateDetail(HealthState.active),
+        HealthNameDetail('gamescope'),
+        HealthStateDetail(HealthState.available),
+        HealthStateDetail(HealthState.available),
+        HealthStateDetail(HealthState.detected),
+        HealthStateDetail(HealthState.detected),
+        HealthStateDetail(HealthState.enabled),
+        HealthFreeSpace(freeBytes: 51200000000, freePercent: 50),
+      ]);
       expect(
         commands,
         containsAll([
@@ -125,17 +130,29 @@ void main() {
           },
         );
 
-        final items = {for (final i in await health.runChecks()) i.id: i};
-        expect(items['inputplumber']!.status, HealthStatus.unavailable);
-        expect(items['compositor']!.status, HealthStatus.ok);
-        expect(items['compositor']!.detail, 'Sway');
-        expect(items['network_manager']!.status, HealthStatus.warning);
-        expect(items['upower']!.status, HealthStatus.ok);
-        expect(items['upower']!.detail, 'Sysfs');
-        expect(items['umu_run']!.status, HealthStatus.unavailable);
-        expect(items['mako']!.status, HealthStatus.unavailable);
-        expect(items['cgroup_memory']!.status, HealthStatus.warning);
-        expect(items['storage']!.status, HealthStatus.warning);
+        final items = {for (final i in await health.runChecks()) i.service: i};
+        expect(
+          items[HealthService.inputPlumber]!.status,
+          HealthStatus.unavailable,
+        );
+        expect(items[HealthService.compositor]!.status, HealthStatus.ok);
+        expect(
+          items[HealthService.compositor]!.detail,
+          const HealthNameDetail('Sway'),
+        );
+        expect(
+          items[HealthService.networkManager]!.status,
+          HealthStatus.warning,
+        );
+        expect(items[HealthService.uPower]!.status, HealthStatus.ok);
+        expect(
+          items[HealthService.uPower]!.detail,
+          const HealthNameDetail('Sysfs'),
+        );
+        expect(items[HealthService.umuRun]!.status, HealthStatus.unavailable);
+        expect(items[HealthService.mako]!.status, HealthStatus.unavailable);
+        expect(items[HealthService.memoryCgroup]!.status, HealthStatus.warning);
+        expect(items[HealthService.storage]!.status, HealthStatus.warning);
       },
     );
 
@@ -161,12 +178,26 @@ void main() {
             throw ProcessException(exe, args, 'missing');
           },
         );
-        final lowItems = {for (final i in await lowSpace.runChecks()) i.id: i};
-        expect(lowItems['compositor']!.status, HealthStatus.warning);
-        expect(lowItems['network_manager']!.status, HealthStatus.unavailable);
-        expect(lowItems['upower']!.status, HealthStatus.unavailable);
-        expect(lowItems['cgroup_memory']!.status, HealthStatus.unavailable);
-        expect(lowItems['storage']!.status, HealthStatus.warning);
+        final lowItems = {
+          for (final i in await lowSpace.runChecks()) i.service: i,
+        };
+        expect(
+          lowItems[HealthService.compositor]!.status,
+          HealthStatus.warning,
+        );
+        expect(
+          lowItems[HealthService.networkManager]!.status,
+          HealthStatus.unavailable,
+        );
+        expect(
+          lowItems[HealthService.uPower]!.status,
+          HealthStatus.unavailable,
+        );
+        expect(
+          lowItems[HealthService.memoryCgroup]!.status,
+          HealthStatus.unavailable,
+        );
+        expect(lowItems[HealthService.storage]!.status, HealthStatus.warning);
 
         final failedDf = LinuxSystemHealth(
           environment: const {},
@@ -175,8 +206,10 @@ void main() {
           directoryHasEntries: (_) async => false,
           runner: (exe, args) async => ProcessResult(0, 1, '', 'df failed'),
         );
-        final errItems = {for (final i in await failedDf.runChecks()) i.id: i};
-        expect(errItems['storage']!.status, HealthStatus.error);
+        final errItems = {
+          for (final i in await failedDf.runChecks()) i.service: i,
+        };
+        expect(errItems[HealthService.storage]!.status, HealthStatus.error);
       },
     );
   });
@@ -188,10 +221,9 @@ void main() {
   test('systemHealthProvider runs checks and supports refresh()', () async {
     final port = _FakeHealthPort(const [
       HealthCheckItem(
-        id: 'compositor',
-        labelKey: 'Compositor',
+        service: HealthService.compositor,
         status: HealthStatus.ok,
-        detail: 'gamescope',
+        detail: HealthNameDetail('gamescope'),
       ),
     ]);
     final container = ProviderContainer(
@@ -205,10 +237,9 @@ void main() {
 
     port.items = const [
       HealthCheckItem(
-        id: 'compositor',
-        labelKey: 'Compositor',
+        service: HealthService.compositor,
         status: HealthStatus.warning,
-        detail: 'Not detected',
+        detail: HealthStateDetail(HealthState.notDetected),
       ),
     ];
     await container.read(systemHealthProvider.notifier).refresh();
@@ -217,52 +248,77 @@ void main() {
     expect(port.calls, 2);
   });
 
-  testWidgets('HealthPage renders all health statuses cleanly', (tester) async {
-    const items = [
-      HealthCheckItem(
-        id: 'inputplumber',
-        labelKey: 'InputPlumber',
-        status: HealthStatus.ok,
-        detail: 'Active',
-      ),
-      HealthCheckItem(
-        id: 'storage',
-        labelKey: 'Storage',
-        status: HealthStatus.warning,
-        detail: '3.2 GB free (8%)',
-      ),
-      HealthCheckItem(
-        id: 'mako',
-        labelKey: 'MAKO',
-        status: HealthStatus.unavailable,
-        detail: 'Not installed',
-      ),
-      HealthCheckItem(
-        id: 'other',
-        labelKey: 'Storage',
-        status: HealthStatus.error,
-        detail: 'Unavailable',
-      ),
-    ];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: LauncherScope(
-          theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
-          strings: const AppStrings('en'),
-          assetsRoot: '',
-          child: const LauncherStyleScope.settings(
-            child: Scaffold(
-              body: HealthPage(selectedIndex: 0, fixedItems: items),
+  for (final (language, title, warning, error, active, storage, lines) in [
+    (
+      'en',
+      'System health',
+      'Warning',
+      'Error',
+      'Active',
+      '3.2 GB free (8%)',
+      ['Storage', 'Memory cgroup', 'Disabled', 'Not installed'],
+    ),
+    (
+      'fr',
+      'État du système',
+      'Avertissement',
+      'Erreur',
+      'Actif',
+      '3,2 Go libres (8 %)',
+      ['Stockage', 'Cgroup mémoire', 'Désactivé', 'Non installé'],
+    ),
+  ]) {
+    testWidgets('HealthPage words all health statuses in $language', (
+      tester,
+    ) async {
+      const items = [
+        HealthCheckItem(
+          service: HealthService.inputPlumber,
+          status: HealthStatus.ok,
+          detail: HealthStateDetail(HealthState.active),
+        ),
+        HealthCheckItem(
+          service: HealthService.storage,
+          status: HealthStatus.warning,
+          detail: HealthFreeSpace(freeBytes: 3200000000, freePercent: 8),
+        ),
+        HealthCheckItem(
+          service: HealthService.mako,
+          status: HealthStatus.unavailable,
+          detail: HealthStateDetail(HealthState.notInstalled),
+        ),
+        HealthCheckItem(
+          service: HealthService.memoryCgroup,
+          status: HealthStatus.error,
+          detail: HealthStateDetail(HealthState.disabled),
+        ),
+      ];
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: LauncherScope(
+              theme: LauncherTheme(accent: const Color(0xFF38BDF8)),
+              strings: AppStrings(language),
+              assetsRoot: '',
+              child: const LauncherStyleScope.settings(
+                child: Scaffold(
+                  body: HealthPage(selectedIndex: 0, fixedItems: items),
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    expect(find.text('System health'), findsOneWidget);
-    expect(find.text('InputPlumber'), findsOneWidget);
-    // The state of the first service, and the detail it gave.
-    expect(find.text('Active'), findsNWidgets(2));
-    expect(find.text('Warning'), findsOneWidget);
-    expect(find.text('Error'), findsOneWidget);
-  });
+      );
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('InputPlumber'), findsOneWidget);
+      // The state of the first service, and the detail it gave.
+      expect(find.text(active), findsNWidgets(2));
+      expect(find.text(warning), findsOneWidget);
+      expect(find.text(error), findsOneWidget);
+      expect(find.text(storage), findsOneWidget);
+      for (final line in lines) {
+        expect(find.text(line), findsOneWidget);
+      }
+    });
+  }
 }

@@ -44,7 +44,9 @@ import 'package:switch_launcher/src/features/controllers/application/legion_go_b
 import 'package:switch_launcher/src/features/controllers/models/controller_battery.dart';
 import 'package:switch_launcher/src/features/controllers/models/detected_controllers.dart';
 import 'package:switch_launcher/src/features/controllers/presentation/controllers_page.dart';
+import 'package:switch_launcher/src/features/diagnostics/application/log_viewer_provider.dart';
 import 'package:switch_launcher/src/features/diagnostics/models/health_check.dart';
+import 'package:switch_launcher/src/features/diagnostics/models/log_entry.dart';
 import 'package:switch_launcher/src/features/energy/application/energy_log.dart';
 import 'package:switch_launcher/src/features/energy/models/game_energy.dart';
 import 'package:switch_launcher/src/features/enhancements/models/enhancement.dart';
@@ -185,6 +187,89 @@ const _activity = ActivityStats(
     ),
   ],
 );
+
+/// Every probed service: healthy, warning, missing and failing ones.
+const _healthReport = [
+  HealthCheckItem(
+    service: HealthService.inputPlumber,
+    status: HealthStatus.ok,
+    detail: HealthStateDetail(HealthState.active),
+  ),
+  HealthCheckItem(
+    service: HealthService.compositor,
+    status: HealthStatus.ok,
+    detail: HealthNameDetail('gamescope'),
+  ),
+  HealthCheckItem(
+    service: HealthService.networkManager,
+    status: HealthStatus.error,
+    detail: HealthStateDetail(HealthState.inactive),
+  ),
+  HealthCheckItem(
+    service: HealthService.uPower,
+    status: HealthStatus.ok,
+    detail: HealthNameDetail('Sysfs'),
+  ),
+  HealthCheckItem(
+    service: HealthService.umuRun,
+    status: HealthStatus.unavailable,
+    detail: HealthStateDetail(HealthState.notInstalled),
+  ),
+  HealthCheckItem(
+    service: HealthService.mako,
+    status: HealthStatus.ok,
+    detail: HealthStateDetail(HealthState.detected),
+  ),
+  HealthCheckItem(
+    service: HealthService.memoryCgroup,
+    status: HealthStatus.warning,
+    detail: HealthStateDetail(HealthState.disabled),
+  ),
+  HealthCheckItem(
+    service: HealthService.storage,
+    status: HealthStatus.warning,
+    detail: HealthFreeSpace(freeBytes: 3200000000, freePercent: 8),
+  ),
+];
+
+/// Newest first, more than one screen of them.
+final _logEntries = [
+  for (final (index, (level, domain, message, detail)) in const [
+    (LogLevel.info, 'lifecycle', 'Resumed steam:1091500', null),
+    (
+      LogLevel.warning,
+      'network',
+      'Wi-Fi scan timed out, keeping last list',
+      null,
+    ),
+    (
+      LogLevel.error,
+      'audio',
+      'Could not switch the audio output',
+      'error: wpctl set-default 55 exited with code 1\n'
+          '#0 LinuxAudioRoute.select\n'
+          '#1 AudioRouteNotifier.select',
+    ),
+    (LogLevel.info, 'lifecycle', 'Paused steam:1091500 for the Guide', null),
+    (LogLevel.info, 'input', 'Xbox Wireless Controller connected', null),
+    (LogLevel.debug, 'catalog', 'Scanned 42 entries in 180 ms', null),
+    (LogLevel.info, 'catalog', 'Steam library refreshed', null),
+    (LogLevel.warning, 'battery', 'Charge limit is not supported', null),
+    (LogLevel.info, 'lifecycle', 'Launched steam:1091500', null),
+    (LogLevel.error, 'update', 'Release check failed', 'error: host not found'),
+    (LogLevel.info, 'config', 'Loaded config.toml', null),
+    (LogLevel.info, 'compositor', 'Connected to gamescope', null),
+    (LogLevel.debug, 'input', 'Grabbed /dev/input/event12', null),
+    (LogLevel.info, 'app', 'Launcher started', null),
+  ].indexed)
+    LogEntry(
+      timestamp: _kNow.subtract(Duration(seconds: 37 * index)),
+      level: level,
+      domain: domain,
+      message: message,
+      detail: detail,
+    ),
+];
 
 Settings _mockupProfile(Settings settings) =>
     settings.copyWith(user: settings.user.copyWith(name: 'Alex'));
@@ -3050,13 +3135,11 @@ void main() {
           ),
           health: const [
             HealthCheckItem(
-              id: 'inputplumber',
-              labelKey: 'InputPlumber',
+              service: HealthService.inputPlumber,
               status: HealthStatus.ok,
             ),
             HealthCheckItem(
-              id: 'network',
-              labelKey: 'NetworkManager',
+              service: HealthService.networkManager,
               status: HealthStatus.warning,
             ),
           ],
@@ -3069,6 +3152,102 @@ void main() {
       (t) => capture(t, 'mockup_${name}_1280x720', 1280, 720, screen),
     );
   }
+
+  /// A sub-page of Settings, in French, under a scope that freezes the clock.
+  Widget settingsSubPage(
+    String category,
+    String row,
+    SettingsSubPage Function(int returnRow) subPage, {
+    int rowIndex = 0,
+    ActivityStats activityStats = ActivityStats.empty,
+    List<HealthCheckItem>? health,
+    List<Override> overrides = const [],
+  }) => ProviderScope(
+    overrides: [clockProvider.overrideWithValue(() => _kNow), ...overrides],
+    child: settings(
+      language: 'fr',
+      categoryIndex: catIndex(category),
+      onContent: true,
+      rowIndex: rowIndex,
+      subPage: subPage(rowIndexOf(category, row)),
+      activityStats: activityStats,
+      health: health,
+      change: (settings) => settings.copyWith(language: 'fr'),
+    ),
+  );
+
+  testWidgets(
+    'diagnostics journal 1920x1080',
+    (t) => capture(
+      t,
+      'diagnostics_journal_1920x1080',
+      1920,
+      1080,
+      settingsSubPage(
+        'System',
+        'Logs',
+        LogViewerSubPage.new,
+        overrides: [
+          logViewerProvider.overrideWithBuild(
+            (ref, notifier) => LogViewerState(
+              load: LogLoadReady(_logEntries),
+              selectedIndex: 2,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+  testWidgets(
+    'diagnostics health 1920x1080',
+    (t) => capture(
+      t,
+      'diagnostics_health_1920x1080',
+      1920,
+      1080,
+      settingsSubPage(
+        'System',
+        'System health',
+        HealthSubPage.new,
+        // Storage, the last line.
+        rowIndex: _healthReport.length - 1,
+        health: _healthReport,
+      ),
+    ),
+  );
+  testWidgets(
+    'Settings activity statistics 1920x1080',
+    (t) => capture(
+      t,
+      'settings_statistics_1920x1080',
+      1920,
+      1080,
+      settingsSubPage(
+        'Profile',
+        'Activity statistics',
+        ActivityStatsSubPage.new,
+        rowIndex: 2,
+        activityStats: ActivityStats(
+          totalPlayTime: _activity.totalPlayTime,
+          playedGamesCount: _activity.playedGamesCount,
+          topGames: _activity.topGames,
+          recentLaunches: [
+            for (final (index, ago) in const [
+              Duration(hours: 2),
+              Duration(days: 1),
+              Duration(days: 4),
+            ].indexed)
+              GameActivityEntry(
+                id: _activity.topGames[index].id,
+                title: _activity.topGames[index].title,
+                playTime: _activity.topGames[index].playTime,
+                lastPlayedAt: _kNow.subtract(ago),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
   testWidgets(
     'help of a Wi-Fi network 1920x1080',
     (t) => capture(
